@@ -1,0 +1,15 @@
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/legacy/**)",
+      "Write(/legacy/**)",
+      "Bash(git -C legacy push:*)",
+      "Bash(git -C legacy commit:*)",
+      "Bash(gh pr create --repo opengovsg/postmangovsg:*)",
+      "Bash(gh issue create --repo opengovsg/postmangovsg:*)"
+    ]
+  }
+}

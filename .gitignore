@@ -1,0 +1,4 @@
+# Read-only clone of the legacy app (opengovsg/postmangovsg). Never committed here.
+/legacy/
+node_modules/
+.env
