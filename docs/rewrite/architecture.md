@@ -318,7 +318,7 @@ Admin
   `partman.part_config`/`part_config_sub` (v5 syntax; RDS PG17 ships
   5.2.x/5.4.x). Those need `rds_superuser`/`CREATEROLE`, which `migrator` doesn't have and must not get
   (least privilege, 8.2/8.3). Drizzle migrations,
-  run as `migrator`, create tables and call `partman.create_parent` (infra-expert, 2026-10-16).
+  run as `migrator`, create tables and call `partman.create_parent` (D-040).
 - **Partition maintenance:** premake ≥ 3 monthly `deliveries` and ≥ 4 weekly `delivery_events`
   partitions. An hourly BullMQ job scheduler in worker-jobs (same heartbeat alarm as other jobs, 7.2)
   calls `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator` with a fixed
