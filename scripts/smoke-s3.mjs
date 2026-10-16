@@ -1,0 +1,78 @@
+// Proves the local S3 stand-in (SeaweedFS, D-041) does what the app needs from S3 (infra.md §1):
+// presigned PUT, presigned GET with a content-disposition override, multipart upload, and a CORS
+// preflight from the web origin. Path-style is a local-only setting.
+// Usage: docker compose up -d && pnpm smoke:s3
+import {
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListBucketsCommand,
+  PutObjectCommand,
+  S3Client,
+  UploadPartCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+process.env.AWS_ENDPOINT_URL_S3 ??= 'http://localhost:8333';
+const s3 = new S3Client({
+  region: 'ap-southeast-1',
+  forcePathStyle: true,
+  // The SDK otherwise signs a CRC32 of the *empty* body into presigned PUT URLs, so the browser's
+  // upload fails with BadDigest (real S3 too). The app's S3 client needs the same setting.
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  credentials: { accessKeyId: 'local', secretAccessKey: 'localsecret' },
+});
+const check = (ok, what) => {
+  if (!ok) {
+    console.error(`FAIL: ${what}`);
+    process.exit(1);
+  }
+  console.log(`OK: ${what}`);
+};
+
+const { Buckets = [] } = await s3.send(new ListBucketsCommand({}));
+const names = Buckets.map((b) => b.Name);
+check(['uploads', 'attachments', 'exports', 'audit'].every((b) => names.includes(b)), `buckets ${names.join(', ')}`);
+
+const Key = `smoke/${Date.now()}.csv`;
+const putUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: 'uploads', Key, ContentType: 'text/csv' }), { expiresIn: 300 });
+const put = await fetch(putUrl, { method: 'PUT', headers: { 'content-type': 'text/csv' }, body: 'email\na@b.sg\n' });
+check(put.ok, `presigned PUT (${put.status})`);
+
+const getUrl = await getSignedUrl(
+  s3,
+  new GetObjectCommand({
+    Bucket: 'uploads',
+    Key,
+    ResponseContentDisposition: 'attachment; filename="recipients.csv"',
+    ResponseContentType: 'application/octet-stream',
+  }),
+  { expiresIn: 300 },
+);
+const get = await fetch(getUrl);
+check(
+  get.ok && get.headers.get('content-disposition') === 'attachment; filename="recipients.csv"' && (await get.text()) === 'email\na@b.sg\n',
+  `presigned GET with content-disposition (${get.headers.get('content-disposition')})`,
+);
+
+const big = Buffer.alloc(5 * 1024 * 1024, 'a'); // parts other than the last must be >= 5 MiB
+const mpKey = `smoke/${Date.now()}-multipart.bin`;
+const { UploadId } = await s3.send(new CreateMultipartUploadCommand({ Bucket: 'exports', Key: mpKey }));
+const parts = [];
+for (const [i, Body] of [big, Buffer.from('tail')].entries()) {
+  const { ETag } = await s3.send(new UploadPartCommand({ Bucket: 'exports', Key: mpKey, UploadId, PartNumber: i + 1, Body }));
+  parts.push({ ETag, PartNumber: i + 1 });
+}
+await s3.send(new CompleteMultipartUploadCommand({ Bucket: 'exports', Key: mpKey, UploadId, MultipartUpload: { Parts: parts } }));
+const head = await s3.send(new HeadObjectCommand({ Bucket: 'exports', Key: mpKey }));
+check(head.ContentLength === big.length + 4, `multipart upload (${head.ContentLength} bytes)`);
+
+const preflight = await fetch(putUrl, {
+  method: 'OPTIONS',
+  headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type' },
+});
+check(
+  preflight.headers.get('access-control-allow-origin') === 'http://localhost:5173',
+  `CORS preflight from http://localhost:5173 (${preflight.status}, allow-origin ${preflight.headers.get('access-control-allow-origin')})`,
+);

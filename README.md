@@ -64,6 +64,7 @@ BuildKit secret and is not stored in any layer.
 ```sh
 docker compose up -d --build
 pnpm smoke:email       # sends a test email through the fake SES and checks it arrived
+pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 stand-in
 ```
 
 | What | Where |
@@ -71,6 +72,7 @@ pnpm smoke:email       # sends a test email through the fake SES and checks it a
 | Web (Vite dev server) | http://localhost:5173 |
 | API | http://localhost:3000/health |
 | Mail sink (fake SES) | http://localhost:8005 (JSON at `/messages`) |
+| S3 (SeaweedFS) | http://localhost:8333, path-style, key `local` / secret `localsecret`; buckets `uploads`, `attachments`, `exports`, `audit` |
 | ElasticMQ (SQS) | http://localhost:9324, UI http://localhost:9325 |
 | Postgres | `localhost:5432`, db `postwoman`; roles use password = role name (`migrator`, `api`, ...) |
 | Redis | `localhost:6379` |
