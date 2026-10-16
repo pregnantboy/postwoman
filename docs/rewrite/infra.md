@@ -240,6 +240,9 @@ Each ECS service has its own task role; the execution role is separate.
   tables (architecture §4.1).
 - `audit_log` is INSERT/SELECT only (architecture §8.3).
 - `migrator` owns the schema; `readonly` is for reporting.
+- Roles and their `ALTER ROLE` timeouts are created by the per-environment bootstrap SQL run by the
+  master user, not by migrations (§9). `jobs` may `EXECUTE` `ops.run_partition_maintenance()`, its only
+  DDL path.
 - The RDS-managed master password lives in Secrets Manager for break-glass only.
 
 **SCPs** (ours, or confirm the landing zone has equivalents):
@@ -388,7 +391,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Queues | SQS oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; `send` waiting > 0 while the limiter is idle, or not decreasing for 10 min while a run is `running` (stuck or paused group); reconciler re-enqueues > 0 (signals lost jobs); **reconciler or sweeper heartbeat missing** |
 | Delivery health | `unconfirmed` deliveries > 0.1% of a run |
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
-| RDS | CPU > 70%; free storage < 20%; connections > 80%; oldest transaction > 10 min; `deliveries` dead tuples > 20%; **fewer than 2 premade future partitions** for `deliveries` or `delivery_events` (catches silent pg_partman maintenance failure; inserts fail once premade partitions run out) |
+| RDS | CPU > 70%; free storage < 20%; connections > 80%; oldest transaction > 10 min; `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
 | ElastiCache | Memory > 60% (with `noeviction`, full means writes fail and sending stops); replication lag; failover event; CPU > 70% (Redis is single-threaded) |
 | ECS | Task restarts > 3 per 10 min |
 | Synthetics | Failing 2 runs in a row |
@@ -493,19 +496,27 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
     partitions ahead.
   - `delivery_events` weekly by `occurred_at`, with partitions dropped after 30 days.
   - Redaction **deletes** rows, so emptied `deliveries` partitions are dropped.
-  - **Extension bootstrap:** `CREATE SCHEMA partman; CREATE EXTENSION pg_partman WITH SCHEMA partman`
-    needs `rds_superuser` (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html`).
-    It runs once per environment as the RDS master user (locally from `/docker-entrypoint-initdb.d`),
-    which then grants `migrator` USAGE on `partman` and DML on its config tables. `migrator` is **not**
-    given `rds_superuser`. RDS PG17 ships pg_partman 5.x (5.2.4 on 17.6-17.9, 5.4.3 on 17.10+), so
-    migrations use v5 syntax.
-  - **Maintenance** (architecture §5.2): an hourly BullMQ job scheduler in `worker-jobs` calls
-    `partman.run_maintenance()` (not pg_cron: one scheduler, no parameter-group restart). It creates
-    and drops partitions, which is DDL, and the `jobs` role is DML-only, so it calls a `SECURITY DEFINER`
-    wrapper owned by `migrator` (fixed `search_path`, does nothing else, EXECUTE granted to `jobs`).
-    The session sets a short `lock_timeout` (e.g. 5 s) so a DDL lock never queues behind a long
-    transaction and blocks sends; a timed-out run is retried next hour. Premake covers several missed
-    runs: `deliveries` ≥ 3 months, `delivery_events` ≥ 4 weeks. Alarm in §7.
+  - **Bootstrap vs migrations** (architecture §5.2): one bootstrap SQL file (owned by fullstack-engineer
+    under `packages/core/src/db/`) runs once per environment as the RDS master user: in AWS by the human
+    (Pulumi or by hand), locally from `/docker-entrypoint-initdb.d`, and in the Testcontainers setup. It
+    creates the roles (`api`, `worker`, `jobs`, `migrator`, `readonly`), their `ALTER ROLE` timeouts, the
+    `partman` schema and `CREATE EXTENSION pg_partman`, which need `CREATEROLE`/`rds_superuser`
+    (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html`). `migrator` is **not**
+    given `rds_superuser`. Drizzle migrations run as `migrator` and only create tables and call
+    `partman.create_parent`. RDS PG17 ships pg_partman 5.x (5.2.4 on 17.6-17.9, 5.4.3 on 17.10+), so
+    v5 syntax.
+  - **Maintenance:** an hourly BullMQ job scheduler in `worker-jobs` calls
+    `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator` (so new
+    children are migrator-owned and retention drops work) with a fixed `search_path` and
+    `SET lock_timeout = '5s'`, whose body only calls `partman.run_maintenance()` (not
+    `run_maintenance_proc()`: a definer routine can't commit). `jobs` gets `EXECUTE` on it and no other
+    DDL. The lock timeout stops partition DDL from queuing behind a long transaction and stalling every
+    insert on `deliveries`; a timed-out run retries next hour. Not pg_cron: one scheduler, no
+    parameter-group restart. Premake: `deliveries` ≥ 3 months, `delivery_events` ≥ 4 weeks.
+  - **Default partitions are kept**, so an insert never fails mid-send. Rows in a default partition
+    block creating the partition for that range, so maintenance for it fails until the rows are moved
+    (`partman.partition_data_proc`, run by an operator as `migrator`). Two alarms in §7 catch this
+    long before it happens.
 - **Vacuum:**
   - `deliveries` has 3 indexes (architecture §5.1 is canonical): PK `(id, queued_at)`,
     `(active_run_id, chunk_no)`, and `UNIQUE (first_run_id, import_row_no, queued_at)`.
@@ -757,3 +768,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-15 | infra-expert → system-architect (IE-5, v2) | `migration.md` v2 | Confirmed: under sending authorization, events go to the sender's (Postwoman's) configuration set, and bounces/complaints count against Postwoman's account. Pilot: sync over VPC peering (not a nightly snapshot share); Postwoman needs its own permanent primary hostname distinct from the legacy names (Q-009); restrict pilot login to synced users to avoid id/email collisions; SES production access is needed by T-35d. 12 of the 14 v1 findings are not yet in v2 (DKIM plan and id gap are in); stale infra § references listed | Pending SA's v3. The plan is feasible once these are applied; no escalation |
 | 2026-10-15 | infra-expert (IE-6, final) | `migration.md` v3, architecture v3 cross-references | All 14 IE-5 findings present (D-032); stale § references fixed in both docs; peering at T-60d matches §3; pilot on final hostnames matches §2. One gap sent to system-architect: during the pilot, restrict Postwoman login to users already synced from legacy (or upsert by email keeping the legacy id), so a pilot officer's first login can't create a user that collides with the nightly sync | **Resolved:** system-architect applied it (pilot login limited to synced users, upsert by email), plus Postwoman's own primary hostname in Q-009, the T-35d quota gate and MAIL FROM at republish. IE-5 and IE-6 closed |
 | 2026-10-16 | system-architect → infra-expert | infra.md §9 stale `deliveries` keys; arch §5.2 partman points (c5a8f98) | Index keys pre-dated FE-2 C1/C2; maintenance caller, template storage params, extension privilege | §9 aligned to arch §5.1 keys. Agreed: BullMQ hourly `run_maintenance()` (via a `migrator`-owned SECURITY DEFINER wrapper, short `lock_timeout`), storage params on the template before `create_parent`, extension created by the master user in a bootstrap (not `migrator` with `rds_superuser`); partitions-ahead alarm added to §7 |
+| 2026-10-16 | system-architect → infra-expert | Bootstrap + maintenance detail (arch 2b469b8) | Roles/timeouts/extension in a master-user bootstrap; `ops.run_partition_maintenance()` wraps `run_maintenance()`; keep default partitions | **Agreed** and mirrored in §4.3, §7, §9. Added: `SET lock_timeout` on the wrapper; default-partition rows block that range's maintenance until moved |
