@@ -142,16 +142,21 @@ Security groups (only these flows):
 - Legacy's problem was a 150-connection pool per process (`legacy/backend/src/core/config.ts:286-304`).
 - Fixed pools are enough: 10 per task, about 160 at max scale (§9), against about 1,700
   `max_connections` on a 16 GiB Aurora instance (Aurora's default is derived from instance memory).
-- **Session timeouts are per service, set at connect time** (D-046: one `server_user` for every app
-  service, so `ALTER ROLE` can't differ by service). Each ECS task definition (and compose service)
-  sets `PGOPTIONS`, which node-postgres sends as libpq startup options (`pg` 8.23.1 reads it,
-  `lib/connection-parameters.js:9-22,83`). No RDS Proxy, so startup options don't pin anything.
+- **Session timeouts are per service, set at connect time** (D-050: one `server_user` for every app
+  service, so `ALTER ROLE` can't differ by service). Config key **`DB_OPTIONS`** (plain, not secret,
+  validated by the app config schema), set per service in each ECS task definition and compose
+  service, is passed as `options` to both the writer and reader pools and sent as libpq startup
+  options. It overrides any `options` in the URL or `PGOPTIONS`. Not in the URL: the `server_user`
+  URL secrets are shared by three services whose timeouts differ (agreed with fullstack-engineer).
+  No RDS Proxy, so startup options don't pin anything.
 
-  | Service | `PGOPTIONS` |
+  | Service | `DB_OPTIONS` |
   |---|---|
   | `api`, `worker-send` | `-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s` |
   | `worker-jobs` | `-c statement_timeout=5min -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=10min` (matches the oldest-transaction alarm, §7) |
   | `migrate` | `-c lock_timeout=10s -c idle_in_transaction_session_timeout=60s` |
+
+  Local `worker --role=all` uses the `worker-jobs` value.
 
   Cluster parameter group safety net: `idle_in_transaction_session_timeout = 60000` cluster-wide (also catches
   human `psql` sessions holding back vacuum on `deliveries`). Never a cluster-wide `statement_timeout`
@@ -282,8 +287,8 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 | Session signing key | api | Rotatable; keep the previous key for verification for 24 h |
 | one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`) | api | |
 | ElastiCache RBAC password | api, worker-* | Rotate via an RBAC user swap |
-| DB writer (cluster endpoint) URL + reader endpoint URL as `server_user` (D-050, D-051) | api, worker-* | Contain the password; injected as ECS `secrets`. Include `sslmode=verify-full` |
-| DB writer URL as `migrator_user` | migrate | Same |
+| `DATABASE_URL` (cluster endpoint) + `DATABASE_READ_URL` (reader endpoint) as `server_user` (D-050, D-051) | api, worker-* | Contain the password; injected as ECS `secrets`. Whether the URL carries `sslmode=verify-full&sslrootcert=…` or TLS comes from app config is settled in S-007; the secret format follows that |
+| `DATABASE_URL` as `migrator_user` | migrate | Same |
 
 **BullMQ Pro licence token (npm private registry).**
 - It is a **build-time secret only**, never in a task definition, image or runtime secret.
@@ -711,7 +716,7 @@ source of truth. This section records what infra needs from it, as built and rev
 | `worker` | app image, `--role=all`, as `server_user` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split |
 | `web` | Dockerfile `build` stage, Vite dev server :5173 | In prod the SPA is served by `api` (D-027) |
 
-All ports are bound to `127.0.0.1`. `migrate` connects as `migrator_user`, every app service as `server_user`, each with its own `PGOPTIONS` (§3).
+All ports are bound to `127.0.0.1`. `migrate` connects as `migrator_user`, every app service as `server_user`, each with its own `DB_OPTIONS` (§3).
 
 **Image** (`Dockerfile`, one image for api, worker, migrate and the local fake SES): Node 24 slim
 runtime, production dependencies only, runs as `node` (uid 1000) with root-owned app files. The BullMQ
@@ -721,8 +726,8 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 
 **Configuration.** One config schema in `packages/core`; compose uses only its names. AWS endpoint
 overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
-`AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Local-only settings:
-`PGPASSWORD`, S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
+`AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL` and `DB_OPTIONS` (§3, §5); locally both
+URLs point at the one server. Local-only settings: S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
 overrides (`POSTGRES_HOST_PORT`, `API_HOST_PORT`). Secrets are plain placeholder environment variables
 locally (no Secrets Manager stand-in), under the names the ECS task definitions inject in prod.
 
@@ -825,3 +830,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | infra-expert (D-046) | Existing prod DB with `migrator_user`/`server_user`, writer + reader URLs | Per-service roles and the roles bootstrap no longer apply | §1, §2, §3, §4.3, §5, §7, §9, §10, §12, §14 updated: timeouts per service via `PGOPTIONS`; `server_user` grants and `audit_log` insert-only in migrations; wrapper owned by `migrator_user`, EXECUTE to `server_user`; extension install A/B/C pending Q-I15; reader at writer class, lag-tolerant reads only, lag alarm. DB-side details sent to system-architect |
 | 2026-10-16 | infra-expert (D-051) | Q-I15 answers | RDS Multi-AZ instance assumptions | Switched to Aurora PostgreSQL ≥ 17.10: writer + reader `db.r7g.large`, I/O-Optimized in prod, `AuroraReplicaLag` alarm, PITR + locked-vault cluster snapshots, failover < 60 s, `25006` reconnect note, cost. pg_partman by the human's one-off script (§9). IAM DB auth removed; URLs with passwords in Secrets Manager; TLS forced (`rds.force_ssl`, `verify-full`) |
 | 2026-10-16 | system-architect → infra-expert | Aurora reader conflicts; pg_partman major | Confirm behaviour without RDS-only knob names | Confirmed from the Aurora PostgreSQL replication doc: reader queries can be cancelled on recovery conflicts and should be retried; no parameter named or tuned. pg_partman on Aurora PG 17.10/17.11 is 5.4.3 (major 5) |
+| 2026-10-16 | infra-expert ↔ fullstack-engineer | How timeouts reach node-postgres with URL config | `PGOPTIONS` env vs URL `options` vs a config key | Agreed: `DATABASE_URL`, `DATABASE_READ_URL` (secrets), `DB_OPTIONS` (plain, per service, includes idle-in-transaction). TLS source (URL `sslmode`/`sslrootcert` vs app `ssl.ca`) settled in S-007 |
