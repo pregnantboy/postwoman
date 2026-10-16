@@ -43,8 +43,9 @@ it('accepts SES v2 SendEmail from the AWS SDK with an endpoint override, then li
   expect(index).toContain('Hello &lt;there&gt;');
 });
 
-it('rejects content it does not support with the SES error shape', async () => {
-  const res = await fetch(`${base}/v2/email/outbound-emails`, { method: 'POST', body: '{"Content":{"Raw":{}}}' });
+it.each(['{"Content":{"Raw":{}}}', '{not json'])('rejects %s with the SES error shape and keeps serving', async (body) => {
+  const res = await fetch(`${base}/v2/email/outbound-emails`, { method: 'POST', body });
   expect(res.status).toBe(400);
   expect(res.headers.get('x-amzn-errortype')).toBe('BadRequestException');
+  expect((await fetch(`${base}/messages`)).ok).toBe(true);
 });

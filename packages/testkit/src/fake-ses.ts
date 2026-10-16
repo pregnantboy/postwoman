@@ -43,7 +43,14 @@ export function createFakeSes(): { server: Server; messages: StoredMessage[] } {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (req.method === 'POST' && url.pathname === '/v2/email/outbound-emails') {
-      return sendEmail(JSON.parse((await readBody(req)) || '{}') as SendEmailRequest, res);
+      let body: SendEmailRequest;
+      try {
+        body = JSON.parse((await readBody(req)) || '{}') as SendEmailRequest;
+      } catch {
+        res.setHeader('x-amzn-ErrorType', 'BadRequestException');
+        return json(res, 400, { message: 'invalid JSON' });
+      }
+      return sendEmail(body, res);
     }
     if (req.method === 'GET' && url.pathname === '/messages') return json(res, 200, messages);
     const html = /^\/messages\/([\w-]+)\/html$/.exec(url.pathname);

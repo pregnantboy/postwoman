@@ -21,8 +21,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --offline && pnpm build
 
 FROM build AS prod-deps
+# Fresh install: --prod over the full install would leave dev packages in node_modules/.pnpm.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --prod --frozen-lockfile --offline
+    rm -rf node_modules apps/*/node_modules packages/*/node_modules \
+    && pnpm install --prod --frozen-lockfile --offline
 
 FROM node:24.22.0-trixie-slim
 ENV NODE_ENV=production
