@@ -1,22 +1,15 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-16)
+## Resume here (2026-10-16, Sprint 1)
 
-- **State:** Rewrite Plan v1 is **done**. All 7 kickoff deliverables exist and passed a cross-doc
-  consistency pass. **Stack is locked (D-037). No application code has been written.**
-- **Waiting on the human:** the go-ahead to start code (D-001 still applies until then).
-- **Read first, in this order:** `decisions.md` (canonical facts + D-001..D-037), `backlog.md`
-  (v1.0, MVP cut line, estimates), `architecture.md` (v3.1), `adr/0001-0004`, `infra.md` (v0.5),
-  `migration.md` (v3), `ux/journeys.md`, `legacy-inventory.md`.
-- **Scope in one line:** email only via SES; mailing lists with per-list/per-officer unsubscribe;
-  officer "stop sending"; Express 5, React + Vite, Postgres 17 + Drizzle, BullMQ Pro, pnpm,
-  docker-compose locally; Pulumi IaC written by the human; no OpenAPI.
-- **First stories once the human says go:** S-001 (pnpm monorepo + Express skeleton + CI),
-  S-002 (docker-compose), S-003 (migrations), S-031s (TipTap legacy-HTML spike, gates the editor).
-- **Earliest-deadline open question:** Q-009 (Postwoman's own hostname + DNS ownership), needed by
-  T-90d or the pilot slips. All open questions are in `decisions.md`.
-- **Reference code:** `legacy/` (read-only) and `reference/usesend` (AGPL, study only; gitignored).
-- **Effort:** MVP 231 engineer-days (P0 185, P1 46), ~277 with 20% contingency.
+- **State:** Build phase started (D-038 lifts D-001). Sprint 1 = **S-001, S-002, S-003, S-031s** on
+  branch `build/sprint-1`. Rewrite Plan v1 (below the Sprint 1 section) is done.
+- **Process:** only fullstack-engineer writes code. Commit -> engineer messages the reviewer with the
+  commit range -> reviewer reviews `git diff <range>` only -> findings to engineer + PM -> fix commit.
+  A story is done when its backlog AC pass with lint, typecheck and test output pasted to PM.
+- **No push, no PR** without the human. CI yaml is run locally with the same commands; GitHub
+  Actions run is unverified until the human pushes (needs `NPM_TASKFORCESH_TOKEN` repo secret).
+- **Open for the human:** Q-021 (real legacy bodies for S-031s), plus Q-009 (hostname, earliest deadline).
 
 Owner: product-manager (lead). From phase 2, teammates report status **by message to the lead ("main")**
 and the lead updates this file, so five agents don't overwrite each other's edits (D-002).
@@ -34,6 +27,58 @@ Phases (in order):
 4. Consistency pass, then summary to the human
 
 Notes files under `docs/rewrite/notes/` are owned by the teammate named in the file name.
+
+# Sprint 1 (build): foundations
+
+Branch `build/sprint-1`. Teammates report by message to the lead; the lead edits this file (D-002).
+Review protocol (D-038): engineer commits small, messages the reviewer with `git log`/commit range;
+reviewers review only that range, never edit `apps/`, `packages/`, compose or CI, and send findings
+to the engineer and PM. Disagreements go to PM in writing with a proposed resolution.
+
+## fullstack-engineer (builds)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-7 | S-001 monorepo + Express 5 skeleton + CI | FE-5 layout (`notes/fullstack-engineer-estimates.md`), `architecture.md` §3, §4.1, §4.2, ADR-0002 | root `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.npmrc`, `apps/{api,worker,web}`, `packages/{core,contracts,templating,crypto-protected,testkit}` (stubs where empty), `.github/workflows/ci.yml` | `pnpm i && pnpm build && pnpm test` from clean clone; strict TS; `route()` helper with required `auth`/`access` + Zod schemas; a test fails if a route lacks schemas or access policy; central error handler (legacy celebrate shape on `/v1`); pino-http redacting authorization, cookie, bodies, citizen query strings; module-boundary lint rule; health endpoint; CI runs lint, typecheck, unit, integration; output pasted | todo |
+| FE-8 | S-002 docker-compose full local stack | FE-5 compose list, `infra.md` §12 points 1-7, `architecture.md` §4.3 | `docker-compose.yml`, Dockerfile(s), `packages/testkit` fake SES, `scripts/smoke-email.*`, README section | `docker compose up` starts postgres:17+pg_partman, redis:7.2 noeviction, MinIO (+bucket init), ElasticMQ (`provider-events` + DLQ), fake SES, migrate, api, worker (`--role=all`, `split-workers` profile), web; image build uses BuildKit secret for the BullMQ Pro token (never a copied `.npmrc`); fake SES accepts SES v2 `SendEmail`, stores and lists messages; smoke script sends via AWS SDK SES v2 with endpoint override and the message appears in the sink. **Not in scope:** event emission to ElasticMQ and force-bounce hooks (S-060 prerequisite) | todo |
+| FE-9 | S-003 migrations + seed | `architecture.md` §5, §5.1, §5.2, ADR-0001, ADR-0003, ADR-0004 | `packages/core/src/db/**` (Drizzle schema, SQL migrations), seed script, `*.int.test.ts` | Every §5.1 table; deliveries partitioned monthly by `queued_at` and delivery_events weekly via pg_partman; deliveries ≤ 3 indexes, `fillfactor=85`; sequences start at legacy max + 10,000,000 (configurable placeholder); `suppression_policy` seeded; migrations run forward from empty against Testcontainers Postgres 17; `drizzle-kit check` clean; seed creates a whitelisted officer for local login. Land as two commits: tables, then partitioning | todo |
+| FE-10 | S-031s TipTap 3 legacy-HTML import spike | `ux/editor-survey.md` (exit criteria), `notes/fullstack-engineer-editor-notes.md`, UX-7 checklist, `legacy/frontend/src/components/common/rich-text-editor/**` incl. `test-utils/htmlFromWord/` | spike code under `apps/web` (or `packages/*`), report `docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md` | Every Word fixture + ≥ 20 bodies loaded into TipTap 3 and serialised back; report lists every diff per fixture, classified (cosmetic / meaning-changing / dropped); states plainly that real stored bodies were not available (Q-021) and how many synthetic bodies were used; recommendation accept/reject TipTap; reviewed by UX-8 | todo |
+| FE-11 | Address review findings | SA/IE/UX review messages | fix commits | Every finding fixed, or disputed in writing to PM with reasons | todo |
+| FE-12 | Local run guide | all of the above | `README.md` (Local development section) | A new engineer can go from clone to logged-in local stack and see a test email; commands verified by running them | todo |
+
+## system-architect (reviews code fit)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-7 | Write review checklists before code lands | `architecture.md` §4.1, §4.2, §5, ADR-0001..0004 | `docs/rewrite/notes/system-architect-sprint1-checklists.md` | Checklist A (S-001: route() fields, enforcement test, error shapes, redaction paths, module boundaries, tx-first writes, one config schema); checklist B (S-003: table by table from §5.1, partitions, indexes, sequences, policy seed) | todo |
+| SA-8 | Review S-001 commit range | FE-7 commits, checklist A | message to engineer + PM; log in checklist file | Every checklist item pass/fail with file:line | todo |
+| SA-9 | Review S-003 commit range | FE-9 commits, checklist B | same | Same; mismatches with §5 resolved by code fix or by an architecture.md edit you make | todo |
+| SA-10 | Cross-review infra-expert's compose/CI findings | IE-8/IE-9 findings | message to infra-expert + PM | Agree or disagree per finding with reasons | todo |
+| SA-11 | Keep architecture.md in step | anything the build changed | `architecture.md` + review log | Docs match the code at sprint end; deviations logged | todo |
+
+## infra-expert (reviews compose/CI parity)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-7 | Write parity checklist before code lands | `infra.md` §4.2, §5, §12, FE-5 compose list | `docs/rewrite/notes/infra-expert-sprint1-checklist.md` | §12 points 1-7; CI (no static AWS keys, OIDC later, token as secret, `drizzle-kit check`, Testcontainers); Dockerfile (BuildKit secret, non-root, one image for api+worker) | todo |
+| IE-8 | Review docker-compose + Dockerfile range | FE-8 commits | message to engineer + PM; log in checklist | Pass/fail per item with file:line; run `docker compose config` to check it parses | todo |
+| IE-9 | Review CI workflow range | FE-7 CI commits | same | Same | todo |
+| IE-10 | Cross-review architect's S-003 findings for RDS ops fit | SA-9 findings, migrations | message to system-architect + PM | Partitions, pg_partman maintenance, `ALTER ROLE` timeouts, IAM-auth readiness checked | todo |
+| IE-11 | Keep infra.md §12 in step | final compose | `infra.md` §12 + review log | Matches the built compose | todo |
+
+## ux-designer (reviews the editor spike)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-7 | Editor acceptance checklist, before the spike report | `ux/editor-survey.md` §2, §3 exit criteria, D-030, `ux/accessibility.md`, `ux/components.md` | `docs/rewrite/ux/editor-spike-checklist.md` | Numbered, testable items the report must answer (what an officer must see preserved, what may change, what triggers the D-030 read-only fallback); sent to engineer | todo |
+| UX-8 | Review S-031s report | FE-10 report + diff listing | message to engineer + PM; verdict appended to checklist file | Each checklist item pass/fail; accept/reject recommendation with reasons | todo |
+| UX-9 | Buildability of the D-030 fallback | FE-10 findings | `ux/` updates if needed | Read-only preview + "what was dropped" list wireframed or confirmed against spike reality | todo |
+| UX-10 | Web skeleton a11y baseline check | FE-7 `apps/web` | message to engineer + PM | `lang`, page title, skip link, focus outline, error page per `accessibility.md`; findings or pass | todo |
+| UX-11 | Keep ux/ docs in step | spike outcome | `ux/editor-survey.md` | Survey reflects the spike verdict | todo |
+
+---
+
+# Rewrite Plan v1 (done)
 
 ## product-manager (PM)
 

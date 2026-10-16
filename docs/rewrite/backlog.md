@@ -11,7 +11,7 @@ Feature IDs (`F-NN`, `M-01`, `G-NN`) are from `legacy-inventory.md`; journeys (`
   last MVP sprint or behind a flag. `P2` = after MVP.
 - **Owner**: who builds it. `FE` = fullstack-engineer. `Human` = the human (Pulumi IaC, D-018).
   `PM` = product-manager. Design inputs are cited per story.
-- **Status**: `todo` for every story until the human gives the go-ahead for code (D-001).
+- **Status**: `todo`, `in progress`, `in review`, `done`. Code go-ahead given 2026-10-16 (D-038).
 - **Estimate**: size and engineer-days from fullstack-engineer (FE-4): `S` ≤ 2, `M` 3–5, `L` 6–10.
   Anything bigger than `L` is split. Days are focused days for **one** engineer, including tests;
   they exclude review, meetings, pen-test fixes and the human's Pulumi work. Add 20% contingency.
@@ -42,9 +42,9 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-001 | pnpm monorepo with `apps/api`, `apps/worker`, `apps/web` and shared packages (FE-5 layout) | `pnpm i && pnpm build && pnpm test` passes from a clean clone; strict TS; lint, typecheck and tests run in CI on every PR | P0 | FE | M 4 | todo |
-| S-002 | docker-compose that runs the whole stack locally (D-018) | One command starts Postgres, Redis/Valkey, API, worker, web, an SES stand-in and an S3 stand-in; a test email sent locally appears in the mail sink; documented in README | P0 | FE | M 4 | todo |
-| S-003 | Database migrations and seed data | Migrations run forwards from empty in CI against real Postgres (Testcontainers); seed creates a whitelisted officer for local login | P0 | FE | S 2 | todo |
+| S-001 | pnpm monorepo with `apps/api`, `apps/worker`, `apps/web` and shared packages (FE-5 layout) | `pnpm i && pnpm build && pnpm test` passes from a clean clone; strict TS; lint, typecheck and tests run in CI on every PR | P0 | FE | M 4 | in progress |
+| S-002 | docker-compose that runs the whole stack locally (D-018) | One command starts Postgres, Redis/Valkey, API, worker, web, an SES stand-in and an S3 stand-in; a test email sent locally appears in the mail sink; documented in README | P0 | FE | M 4 | in progress |
+| S-003 | Database migrations and seed data | Migrations run forwards from empty in CI against real Postgres (Testcontainers); seed creates a whitelisted officer for local login | P0 | FE | S 2 | in progress |
 | S-004 | Audit log | Every officer and admin write action (create/send/stop/delete campaign, list changes, API key changes, suppression policy changes) records actor, action, target, time; append-only; arch §8.3 | P0 | FE | M 3 | todo |
 | S-005 | Observability hooks | Structured logs with request IDs, no secrets or recipient addresses in logs, metrics for queue depth and SES send rate, health endpoints for API and worker; infra.md observability section | P1 | FE | M 3 | todo |
 | S-006 | AWS environments in Pulumi (dev/staging/prod) from `infra.md` | Resources, IAM and networking match `infra.md`; staging has SES production access at ≥ 500/s for load tests | P0 | Human | n/a | todo |
@@ -72,7 +72,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
 | S-030 | Email message fields (F-20) | From name, from address (own or verified custom), subject, body, reply-to (default: officer's email); validation as `legacy/backend/src/email/services/email-template.service.ts` | P0 | FE | M 3 | todo |
-| S-031s | Editor spike (D-020): legacy HTML import corpus + sanitiser allow-list test | Corpus of legacy Word fixtures (`legacy/frontend/src/components/common/rich-text-editor/test-utils/htmlFromWord/`) + ≥ 20 stored legacy bodies loaded into TipTap 3; written report lists every diff; PM accepts or rejects the editor choice | P0 | FE | M 3 | todo |
+| S-031s | Editor spike (D-020): legacy HTML import corpus + sanitiser allow-list test | Corpus of legacy Word fixtures (`legacy/frontend/src/components/common/rich-text-editor/test-utils/htmlFromWord/`) + ≥ 20 stored legacy bodies loaded into TipTap 3; written report lists every diff; PM accepts or rejects the editor choice | P0 | FE | M 3 | in progress |
 | S-031a | Editor core (F-21) on TipTap 3 | SGDS-style toolbar; bold/italic/underline, colour, H1/H2/H4, alignment, nested lists, links with variables, images by URL from allowed hosts, `{{variable}}` node; Tab leaves the editor; keyboard and screen-reader checks per `ux/accessibility.md` | P0 | FE | L 7 | todo |
 | S-031b | Editor: tables, Word paste, legacy HTML load | The S-031s corpus round-trips with only the diffs listed and accepted in the spike report; a legacy message that can't import cleanly opens as a read-only preview with "Copy into a new message" listing exactly what was dropped, never silently (D-030); tables up to 20×20; Word paste fixtures pass | P0 | FE | M 5 | todo |
 | S-038 | Fallback values `{{name\|there}}` (D-025) | Pre-pass before the parity templating; legacy templates render byte-identical with the pre-pass on | P1 | FE | M 3 | todo |
