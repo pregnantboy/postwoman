@@ -1,0 +1,104 @@
+# infra-expert Sprint 1 parity checklist (IE-7) and review log (IE-8, IE-9, IE-10)
+
+Owner: infra-expert. Date: 2026-10-16. Branch `build/sprint-1`.
+
+Covers docker-compose, the Dockerfile(s) and CI for **S-001/S-002** (FE-7, FE-8), checked against
+`infra.md` §4.2 (CI/CD), §5 (secrets), §12 (local development), `architecture.md` §4.3 and the FE-5
+compose list (`notes/fullstack-engineer-estimates.md`, authoritative per D-026). Stack per D-037.
+
+How it is used:
+- **Blocking** = fails the story's review until fixed or disputed to PM. **Advisory** = recommended,
+  does not block Sprint 1.
+- I review only the commit range the engineer sends (D-038). Verdict, `file:line` and commit are
+  filled in per item at review time, in the log at the bottom.
+- Reviewer limitation: `docker compose up` of the app services needs `NPM_TASKFORCESH_TOKEN` in my
+  shell. If I don't have it, I run `docker compose config` and start only the stand-in services, and
+  say so in the log.
+
+## Out of scope this sprint (not failed if absent)
+
+- Fake SES **event emission** to ElasticMQ, SNS raw-delivery format, force-bounce/complaint/throttle
+  hooks: S-060 prerequisite (FE-8 DoD). §12 points 3-4 are checked only for the parts below.
+- The SQS consumer in `worker-jobs` (S-060).
+- Any deploy job, ECR push, OIDC role use (no AWS accounts yet; §4.2 roles are the human's Pulumi).
+- Per-service DB roles locally (C-14) is advisory; scope proposal sent to PM.
+
+## A. docker-compose (`docker-compose.yml`, FE-8)
+
+| ID | Check | Source | Blocking | How to verify |
+|---|---|---|---|---|
+| C-1 | `postgres` is built `FROM postgres:17` (pin a 17.x minor, ideally matching the RDS target minor) with `postgresql-17-partman`. The installed pg_partman version is recorded in the Dockerfile and its **major is 5** (RDS PG17 ships 5.2.4 on 17.6-17.9 and 5.4.3 on 17.10+, `docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-extensions.html`). Migrations use v5 `create_parent` syntax (`p_type => 'range'`) | §12.1, §1 | yes | read Dockerfile; `docker compose exec postgres psql -c "select extversion from pg_extension where extname='pg_partman'"` |
+| C-2 | `CREATE SCHEMA partman; CREATE EXTENSION pg_partman WITH SCHEMA partman` (and `pg_cron` if chosen, see C-15) run in a **superuser bootstrap step** (locally `/docker-entrypoint-initdb.d/*.sql`), **not inside a Drizzle migration**. On RDS creating the extension needs `rds_superuser` (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html`), and `migrator` won't have it, so a migration that creates it passes locally and fails in prod | §4.3 DB users, §12.1 | yes | grep migrations for `CREATE EXTENSION` = fail |
+| C-3 | `redis:7.2` with `--maxmemory-policy noeviction` on the command line | §12.2, §1 | yes | `docker compose exec redis redis-cli config get maxmemory-policy` |
+| C-4 | Redis connection (BullMQ Pro, sessions) takes TLS and username/password **from config** (`rediss://user:pass@host` URL or explicit flags), not a hardcoded plain-TCP host/port. Prod is ElastiCache TLS + RBAC user `app` | §12.2, §4.3 | yes | read the config schema and the connection factory |
+| C-5 | `sqs` is ElasticMQ with a config file defining `provider-events` with `deadLettersQueue { name = "provider-events-dlq", maxReceiveCount = 5 }` and `defaultVisibilityTimeout = 60 seconds`, matching §1. Nothing writes to it yet; that's fine | §12.3 (scoped), §1 | yes | read the ElasticMQ conf; `aws --endpoint-url http://localhost:9324 sqs list-queues` against **ElasticMQ only** |
+| C-6 | Fake SES accepts SES v2 `SendEmail` (`POST /v2/email/outbound-emails`), returns a `MessageId`, stores and lists the message; the smoke script sends via `@aws-sdk/client-sesv2` with the endpoint override and the message appears in the sink. The app records the returned `MessageId` (S-060 correlates on it, plus the `delivery_id` tag) | §12.4 (scoped), FE-8 DoD | yes | run `scripts/smoke-email.*`; check the sink lists it |
+| C-7 | Fake SES does **not** emit `Send` events when emission is added later (only Delivery, Bounce, Complaint, Reject, DeliveryDelay, Open). Recorded now so S-060 doesn't regress it | §12.4 | no (S-060) | — |
+| C-8 | MinIO init creates the four §1 buckets **`uploads`, `attachments`, `exports`, `audit`**, under the same names (or name config keys) the app uses in prod. App S3 client uses path-style addressing only via an explicit local-only flag | §1, §12 | yes | read init step; `mc ls` |
+| C-9 | **One image.** `build:` is declared once; `migrate`, `api` and `worker` (+ split-workers services) reuse it via `image:` and differ only by `command`. Three separate builds = fail | §1 worker row, §4.2 migrations | yes | `docker compose config` and count `build:` keys |
+| C-10 | **Worker roles.** Default `docker compose up` runs one `worker --role=all`. Profile `split-workers` runs `--role=send` and `--role=jobs`. The two modes are **mutually exclusive**: an unprofiled `worker` plus `--profile split-workers` would start three consumers. Acceptable shapes: `worker` in a default profile that `split-workers` doesn't enable, or a documented `docker compose --profile split-workers up worker-send worker-jobs …` | §12.5 | yes | `docker compose config --services` and `docker compose --profile split-workers config --services` |
+| C-11 | Startup order: healthchecks on postgres, redis, minio, elasticmq, ses; `migrate` `depends_on` them with `condition: service_healthy`; `api`/`worker` depend on `migrate` with `condition: service_completed_successfully` | FE-5 (migrate before api/worker) | yes | read compose; `docker compose up` from empty volumes twice |
+| C-12 | **Env var names.** One config schema (Zod, in `packages/core`, SA checklist A "one config schema"); compose uses exactly those names; no compose-only names. Local-only variables are an explicit, documented list and are unset in prod. AWS endpoint overrides use the SDK-standard **`AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3`**, which SDK for JavaScript v3 reads natively (`docs.aws.amazon.com/sdkref/latest/guide/feature-ss-endpoints.html`, identifiers from `.../ss-endpoints-table.html`), so prod simply omits them and code has no endpoint branch. Proposed names below | §12.6, §5 | yes (single schema, no compose-only names); names themselves negotiable | grep compose env keys vs the schema |
+| C-13 | **DB auth is config-driven.** Locally a password; in prod an RDS IAM auth token per new connection over TLS (§5 point 4). The DB client must accept discrete `PG*` settings plus a password provider (node-postgres accepts an async `password` function), not only a static URL with an embedded password. Overlaps IE-10 | §5.4, §1 | yes | read the Drizzle/pg client factory |
+| C-14 | Services connect as per-purpose roles (`migrator` runs migrations; `api`, `worker`, `jobs` with DML grants) created by an init script, so GRANTs and `ALTER ROLE … SET statement_timeout` are exercised locally before staging. Single superuser locally hides missing grants until staging | §4.3 DB users, §3 session settings | **advisory** (not in FE-8 DoD; scope proposal to PM) | read init SQL and service env |
+| C-15 | pg_partman maintenance runs locally by **the same mechanism as prod** (pending decision, sent to system-architect + PM): `pg_cron` (needs `shared_preload_libraries=pg_cron` locally too, and `postgresql-17-cron`), or a BullMQ job calling a `SECURITY DEFINER` wrapper owned by `migrator`. Not `pg_partman_bgw`, which isn't the AWS-documented path | §9 partitioning, arch §4.1 | yes once decided; until then the S-003 migrations must at least `premake` enough partitions that local and tests don't depend on maintenance | read compose `command:` for postgres, migrations |
+| C-16 | Secrets in compose are dev-only placeholder values (no real keys), plain env vars; no Secrets Manager stand-in | §12.6 | yes | read compose |
+| C-17 | Ports bound to `127.0.0.1` for stand-ins (Postgres, Redis, MinIO, ElasticMQ) | good practice | advisory | read compose |
+
+### Proposed env var names (C-12)
+
+Proposed, not decided. The final list goes into `infra.md` §12 at IE-11 so the human's Pulumi task
+definitions use the same names.
+
+| Name | Local | Prod (ECS) |
+|---|---|---|
+| `NODE_ENV`, `LOG_LEVEL` | plain | plain |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` | plain | plain (RDS endpoint; user per service) |
+| `PGPASSWORD` | plain (local only) | **unset**; IAM token instead |
+| `DB_IAM_AUTH` | `false` | `true` |
+| `PGSSLMODE` (or equivalent flag) | `disable` | `verify-full` with the RDS CA bundle |
+| `REDIS_URL` | `redis://redis:6379` | `rediss://app:<secret>@<primary-endpoint>:6379` (password from Secrets Manager) |
+| `AWS_REGION` | `ap-southeast-1` | `ap-southeast-1` |
+| `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3` | stand-in URLs (local only) | **unset** |
+| `S3_FORCE_PATH_STYLE` | `true` (local only) | unset |
+| `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` | dummy values for the stand-ins (local only) | **unset**; task role |
+| `S3_BUCKET_UPLOADS`, `S3_BUCKET_ATTACHMENTS`, `S3_BUCKET_EXPORTS`, `S3_BUCKET_AUDIT` | MinIO names | real bucket names |
+| `SQS_PROVIDER_EVENTS_URL` | ElasticMQ URL | SQS URL |
+| `SES_CONFIGURATION_SET` | any | `postwoman-<env>` set |
+| Secrets (`SESSION_SECRET`, `UNSUBSCRIBE_HMAC_KEY_V1`, `UNSUBSCRIBE_HMAC_ALGO_V1`, `API_KEY_SALT_V1`, …) | dev placeholders | ECS `secrets` from Secrets Manager (§5) |
+
+## B. Dockerfile(s) (FE-8)
+
+| ID | Check | Source | Blocking | How to verify |
+|---|---|---|---|---|
+| D-1 | BullMQ Pro token arrives only as a **BuildKit secret mount** consumed in the same `RUN` as `pnpm install` (`RUN --mount=type=secret,id=npm_token,…`). The committed `.npmrc` containing `${NPM_TASKFORCESH_TOKEN}` (no literal token) may be copied; what must never exist is an `ARG`/`ENV` holding the token, a generated `.npmrc` with the literal token, or a layer containing it | §5, §12.7 | yes | `docker history --no-trunc <img> \| grep -i token`; grep Dockerfile for `ARG NPM`/`ENV NPM` |
+| D-2 | Compose wires the secret: top-level `secrets: npm_token: environment: NPM_TASKFORCESH_TOKEN` and `build.secrets: [npm_token]`, so `docker compose build` works without a manual `--secret` flag. If the Dockerfile uses the `env=` mount form, its `# syntax=docker/dockerfile:1.x` line must be recent enough for it (verify at review, don't assume) | §12.7 | yes | `docker compose build` with the env var set |
+| D-3 | Multi-stage: build stage has dev deps and pnpm store; **runtime stage** is `node:24-*-slim` (or alpine/distroless), production deps only (`pnpm deploy --prod` or equivalent), no pnpm store, no source maps of secrets, no `.git` | D-037, §1 Images | yes | `docker image ls` size; `docker run --rm <img> ls` |
+| D-4 | Runtime runs as **non-root** (`USER node` or a numeric UID); app files not writable by that user | §4.3 (least privilege) | yes | `docker run --rm <img> id` |
+| D-5 | **One image for api + worker + migrate**, entry chosen by command (`node apps/api/…`, `node apps/worker/… --role=…`, migrate script). No per-app Dockerfile | §1, §4.2 | yes | Dockerfile count; compose `command:` |
+| D-6 | No AWS CLI and no entrypoint that fetches secrets or writes `.env` (legacy `legacy/backend/docker-entrypoint.sh:4` pattern) | §5 points 1-2 | yes | read Dockerfile/entrypoint |
+| D-7 | `.dockerignore` excludes `.git`, `node_modules`, `legacy/`, `reference/`, `docs/`, `.env*` | hygiene, image size | yes (`legacy/`, `reference/`, `.env*`); others advisory | read `.dockerignore` |
+| D-8 | Handles SIGTERM (exec-form `CMD`, or `tini`/`--init`) so ECS stops drain BullMQ workers cleanly | §9 (scale-in), arch §8 leases | advisory | read `CMD` |
+| D-9 | Base images pinned by tag at least; digest pinning recommended | supply chain | advisory | read `FROM` |
+
+## C. CI (`.github/workflows/ci.yml`, FE-7)
+
+| ID | Check | Source | Blocking | How to verify |
+|---|---|---|---|---|
+| I-1 | **No static AWS keys**: no `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` anywhere in workflows or repo secrets references | §4.2 | yes | `grep -rn AWS_ .github/` |
+| I-2 | Top-level `permissions: contents: read`. `id-token: write` appears only on a future deploy job (none should exist yet; pass if absent). Any future AWS step uses `aws-actions/configure-aws-credentials` with `role-to-assume` (the §4.2 `gha-*` roles) | §4.2 | yes | read workflow |
+| I-3 | BullMQ Pro token only as `${{ secrets.NPM_TASKFORCESH_TOKEN }}`, exposed as env to the install step only; never echoed; not passed to steps that run untrusted PR code with `pull_request_target` (don't use `pull_request_target`) | §5 | yes | read workflow |
+| I-4 | `pnpm install --frozen-lockfile`; Node 24 via `actions/setup-node` with pnpm cache | D-037, S-001 | yes | read workflow |
+| I-5 | Steps: lint, typecheck, unit tests, **integration tests with Testcontainers** (Postgres 17 + pg_partman image, Redis 7.2) on the runner's Docker, not via compose | FE-7 DoD, D-037 | yes | read workflow |
+| I-6 | **`drizzle-kit check`** runs (D-019) | D-019, §12 | yes | read workflow |
+| I-7 | Each CI step calls the **same root `pnpm` script** the engineer runs locally; no CI-only logic. Since GitHub Actions can't run this sprint (D-038), the engineer pastes local output per step | D-038 | yes | compare workflow steps to root `package.json` scripts; pasted output |
+| I-8 | Image build job (optional this sprint) uses `docker/build-push-action` with `secrets: npm_token=…` and **does not push** | §5, §4.2 | yes if present | read workflow |
+| I-9 | Secret scanning kept from legacy (`detect-secrets` or gitleaks; `legacy/.github/workflows/ci.yml`) | §13 | advisory | read workflow |
+| I-10 | Actions pinned (major tag minimum; full SHA recommended, common in government repos) | supply chain | advisory | read workflow |
+| I-11 | `concurrency` group cancels superseded runs; job `timeout-minutes` set | cost hygiene | advisory | read workflow |
+
+## Review log
+
+| Date | Task | Range | Item | Verdict | file:line | Notes |
+|---|---|---|---|---|---|---|
+| 2026-10-16 | IE-7 | — | Checklist written and sent to fullstack-engineer; C-2 and C-15 sent to system-architect + PM | — | — | |
