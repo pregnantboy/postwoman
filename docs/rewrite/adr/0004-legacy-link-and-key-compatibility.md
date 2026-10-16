@@ -1,6 +1,6 @@
 # ADR 0004: Versioned compatibility for legacy unsubscribe links, protected email, attachments and API keys
 
-- Status: accepted (2026-10-16, stack locked by D-037). Originally proposed 2026-10-15. Requirement decided (D-007)
+- Status: **superseded by D-045 (2026-10-16)**: Postwoman is a brand-new app; legacy links and API keys are out of scope and no legacy data is ported. Kept for the record; nothing below is to be built. Previously accepted (2026-10-16, stack locked by D-037). Originally proposed 2026-10-15. Requirement decided (D-007)
 - Owner: system-architect. Reviewers: fullstack-engineer (FE-2), infra-expert (IE-4, hostnames)
 - Related: `docs/rewrite/architecture.md` section 9; `docs/rewrite/migration.md` (SA-5)
 

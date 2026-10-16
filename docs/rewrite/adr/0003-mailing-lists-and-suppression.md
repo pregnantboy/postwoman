@@ -1,8 +1,8 @@
 # ADR 0003: Mailing lists, two suppression scopes (list and officer), global blacklist
 
 - Status: accepted (2026-10-16). Direction decided by the human (D-013). The Q-008 defaults were
-  confirmed by the human in D-036: list and officer scopes, enforced, email-only, and legacy
-  unsubscribes imported as enforced officer-scope suppressions. Originally proposed 2026-10-15.
+  confirmed by the human in D-036: list and officer scopes, enforced, email-only. The legacy-import part
+  of D-036 is superseded by D-045 (no legacy data, no legacy links; amended 2026-10-16). Originally proposed 2026-10-15.
 - Owner: system-architect. Reviewers: fullstack-engineer (FE-2), product-manager
 - Related: `docs/rewrite/architecture.md` sections 5.1, 5.3, 6.1, 9
 
@@ -51,16 +51,14 @@
    campaigns, and an officer-scope unsubscribe doesn't suppress the officer's lists. This is
    predictable for officers; widening it is a policy change.
 7. **Links:**
-   - New emails carry `/unsubscribe/v2?t=<token>`. The token is **opaque**: AES-GCM encryption of
+   - Emails carry `/unsubscribe?t=<token>`. The token is **opaque**: AES-GCM encryption of
      `(version, scope_type, scope_id, source_campaign_id, recipient_normalised)` under a dedicated key.
-     It can't be forged or moved to another address or scope, and unlike legacy v1 (`r=<email>`) it
+     It can't be forged or moved to another address or scope, and unlike legacy's link (`r=<email>`) it
      puts no email in URLs or edge logs.
-   - Headers: `List-Unsubscribe: <https://.../unsubscribe/v2/one-click?t=...>` and
+   - Headers: `List-Unsubscribe: <https://.../unsubscribe/one-click?t=...>` and
      `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058). One-click is a no-UI POST
      (`via='one_click'`). The browser link opens the page with reason and "subscribe me back"
      (sets `lifted_at`) (F-55).
-   - Legacy `/unsubscribe/v1` links (all from one-off legacy campaigns) write an officer-scope row for
-     the legacy campaign's owner, found in the `legacy_campaigns` map (ADR 0004, D-043).
 8. **Officer controls:** officers see suppressed recipients per list and for their one-off campaigns,
    with reason and date. They cannot lift a suppression the citizen created. Only the citizen can,
    via "subscribe me back". The weekly digest (F-56) lists new suppressions per scope.
@@ -85,9 +83,7 @@
 - An officer can't route around their own officer-scope suppressions by uploading a new CSV, which is
   the point. They can still reach the citizen through a list (separate scope) if the citizen is on it.
   The review screen should make that visible (ux-designer).
-- Migrating legacy `unsubscribers` rows as enforced officer-scope suppressions is an open PM question
-  (architecture section 10, item 6). The table supports either choice (`via='migrated'`, with or
-  without `lifted_at`).
+- No legacy `unsubscribers` are imported (D-045), so suppressions start empty.
 - Teams (G-01): a team-owned list uses `('list', id)` unchanged. A team-wide scope is one policy row
   plus one scope value.
 - Gmail/Yahoo bulk-sender one-click requirements are met for new mail.
