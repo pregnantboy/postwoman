@@ -141,7 +141,7 @@ Security groups (only these flows):
 - Fixed pools are enough: 10 per task, about 160 at max scale (§9), against about 1,700
   `max_connections` on a 16 GB instance.
 - Session settings (`statement_timeout`, `idle_in_transaction_session_timeout`, `lock_timeout`) are
-  set with `ALTER ROLE`.
+  set with `ALTER ROLE` in the master-user bootstrap SQL, not in migrations (D-040, §9).
 - Revisit if total pool size passes about 500. Adding the proxy later is a change of endpoint only.
 
 **Egress.**
