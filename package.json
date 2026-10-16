@@ -18,7 +18,7 @@
     "smoke:email": "node scripts/smoke-email.mjs",
     "smoke:s3": "node scripts/smoke-s3.mjs",
     "image:build": "docker build --secret id=npm_token,env=NPM_TASKFORCESH_TOKEN -t postwoman-app .",
-    "secrets:scan": "docker run --rm -v \"$PWD:/repo\" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner"
+    "secrets:scan": "docker run --rm --user \"$(id -u):$(id -g)\" -v \"$PWD:/repo\" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",
