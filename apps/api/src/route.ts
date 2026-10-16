@@ -46,6 +46,16 @@ export interface RouteDef<P extends z.ZodType, Q extends z.ZodType, B extends z.
 }
 
 const guarded = new WeakSet<object>();
+const allowedMiddleware = new WeakSet<object>();
+
+/**
+ * Marks app-wide middleware (parsers, logging, 404, error handler) as allowed. Anything else
+ * mounted with `app.use()` is reported by findUnguardedRoutes, since it could answer requests.
+ */
+export function middleware<T extends object>(fn: T): T {
+  allowedMiddleware.add(fn);
+  return fn;
+}
 const AUTHS: readonly Auth[] = ['session', 'apiKey', 'public'];
 
 export function route<P extends z.ZodType, Q extends z.ZodType, B extends z.ZodType>(
@@ -88,11 +98,15 @@ function parse<S extends z.ZodType>(schema: S, value: unknown, segment: string):
 }
 
 interface Layer {
-  route?: { path: string; stack: { method?: string; handle: object }[] };
+  name: string;
+  route?: { path: string; methods: Record<string, boolean>; stack: { handle: object }[] };
   handle: { stack?: Layer[] };
 }
 
-/** Lists routes that were registered around `route()`, e.g. a raw `app.get()`. */
+/**
+ * Lists handlers registered around `route()`: a raw `app.get()`, or a responder mounted with
+ * `app.use()` that isn't marked with middleware().
+ */
 export function findUnguardedRoutes(app: Express): string[] {
   const found: string[] = [];
   const walk = (stack: Layer[]) => {
@@ -100,10 +114,13 @@ export function findUnguardedRoutes(app: Express): string[] {
       if (layer.route) {
         const last = layer.route.stack.at(-1);
         if (layer.route.stack.length !== 1 || !last || !guarded.has(last.handle)) {
-          found.push(`${last?.method ?? '?'} ${layer.route.path}`);
+          const methods = Object.keys(layer.route.methods);
+          found.push(`${methods.length === 1 ? methods[0] : 'all'} ${layer.route.path}`);
         }
       } else if (layer.handle.stack) {
         walk(layer.handle.stack);
+      } else if (!allowedMiddleware.has(layer.handle)) {
+        found.push(`use ${layer.name}`);
       }
     }
   };

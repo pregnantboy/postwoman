@@ -5,7 +5,7 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { ApiErrorBody } from '@postwoman/contracts';
 import { AppError } from '@postwoman/core';
-import { noBody, noParams, noQuery, publicAccess, route } from './route.js';
+import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
 // (api_validation) rather than the body parser (legacy/backend/src/core/loaders/express.loader.ts).
@@ -14,29 +14,30 @@ const BODY_LIMIT = '10mb';
 /** `routes` registers extra routes before the 404 and error handlers (used by tests). */
 export function createApp({ logger, routes }: { logger: Logger; routes?: (app: Express) => void }): Express {
   const app = express();
-  app.use(helmet());
-  app.use(
-    pinoHttp({
-      logger,
-      genReqId: () => randomUUID(),
-      // Bodies, query strings and params are never logged: citizen URLs carry emails
-      // (`/unsubscribe/v1?r=`, architecture.md §8.2). Request headers are kept, credentials redacted;
-      // response headers (Set-Cookie) are not logged.
-      serializers: {
-        req: (req: { id: string; method: string; url: string; headers: object; remoteAddress: string }) => ({
-          id: req.id,
-          method: req.method,
-          url: req.url.split('?')[0],
-          headers: req.headers,
-          remoteAddress: req.remoteAddress,
-        }),
-        res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
-      },
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
-    }),
-  );
-  app.use(express.json({ limit: BODY_LIMIT }));
-  app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT }));
+  // Bodies, query strings and params are never logged: citizen URLs carry emails
+  // (`/unsubscribe/v1?r=`, architecture.md §8.2). Request headers are kept, credentials redacted;
+  // response headers (Set-Cookie) are not logged.
+  const logging = pinoHttp({
+    logger,
+    genReqId: () => randomUUID(),
+    serializers: {
+      req: (req: { id: string; method: string; url: string; headers: object; remoteAddress: string }) => ({
+        id: req.id,
+        method: req.method,
+        url: req.url.split('?')[0],
+        headers: req.headers,
+        remoteAddress: req.remoteAddress,
+      }),
+      res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+    },
+    // Referer can carry a citizen URL with its query string (`/unsubscribe/v1?r=<email>`).
+    redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers.referer'],
+  });
+
+  app.use(middleware(helmet()));
+  app.use(middleware(logging));
+  app.use(middleware(express.json({ limit: BODY_LIMIT })));
+  app.use(middleware(express.urlencoded({ extended: false, limit: BODY_LIMIT })));
 
   route(app, {
     method: 'get',
@@ -51,10 +52,12 @@ export function createApp({ logger, routes }: { logger: Logger; routes?: (app: E
 
   routes?.(app);
 
-  app.use((_req: Request, res: Response) => {
-    res.status(404).json({ code: 'not_found', message: 'Not found' } satisfies ApiErrorBody);
-  });
-  app.use(errorHandler);
+  app.use(
+    middleware((_req: Request, res: Response) => {
+      res.status(404).json({ code: 'not_found', message: 'Not found' } satisfies ApiErrorBody);
+    }),
+  );
+  app.use(middleware(errorHandler));
   return app;
 }
 

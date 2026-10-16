@@ -67,7 +67,11 @@ describe('route enforcement', () => {
     const router = express.Router();
     router.post('/nested-raw', (_req, res) => res.send('x'));
     app.use('/v1', router);
-    expect(findUnguardedRoutes(app)).toEqual(['get /raw', 'post /nested-raw']);
+    app.use('/v1/sneaky', function sneaky(_req, res) {
+      res.send('x');
+    });
+    app.all('/every', (_req, res) => res.send('x'));
+    expect(findUnguardedRoutes(app)).toEqual(['get /raw', 'post /nested-raw', 'use sneaky', 'all /every']);
   });
 
   it('refuses a route without access policy or schemas', () => {
@@ -145,13 +149,18 @@ describe('request logging', () => {
     const { base, logs } = start(testRoutes);
     await fetch(`${base}/v1/send`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: 'Bearer auth-secret', cookie: 's=cookie-secret' },
+      headers: {
+        'content-type': 'application/json',
+        authorization: 'Bearer auth-secret',
+        cookie: 's=cookie-secret',
+        referer: 'https://legacy.postman.gov.sg/unsubscribe/v1?c=1&r=referer-citizen@example.com',
+      },
       body: JSON.stringify({ recipient: 'body-marker@example.com' }),
     });
     await fetch(`${base}/unsubscribe/v1?c=1&r=citizen@example.com&h=abc`);
     const out = logs();
     expect(out).toContain('/unsubscribe/v1');
-    for (const secret of ['auth-secret', 'cookie-secret', 'set-cookie-secret', 'body-marker', 'citizen@example.com', 'r=']) {
+    for (const secret of ['auth-secret', 'cookie-secret', 'set-cookie-secret', 'body-marker', 'citizen@example.com', 'r=', 'referer-citizen']) {
       expect(out).not.toContain(secret);
     }
   });
