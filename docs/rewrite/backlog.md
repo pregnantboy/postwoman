@@ -168,7 +168,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-121 | .xlsx upload (S-045) | P2 | D-022 fast follow |
 | S-122 | Agency-shared mailing lists | P2 | Needs teams |
 | S-123 | Webhooks for transactional email status to agency systems | P2 | useSend has it; not in legacy |
-| S-090 | Custom from-addresses per agency (F-80) | P2 | Below the line by D-052 |
+| S-090 | Custom from-addresses per agency (F-80) | P2 | Planned after MVP (D-052); one Postwoman sender until then |
 | S-091 | Admin: whitelist, agencies, logos (F-05, F-81, G-02) | P2 | Below the line by D-052 |
 | S-092 | Admin: site banner (F-91, F-92) | P2 | Below the line by D-052 |
 | S-113 | Agency custom from-domain DKIM | P2 | Below the line by D-052; needed with S-090 |
