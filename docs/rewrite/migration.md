@@ -57,7 +57,7 @@ Source: legacy Postgres (models in `legacy/backend/src/**/models/`). Target: Pos
 | `email_templates`, `email_messages`, `statistics`, `job_queue` history | — | **Not migrated (D-043).** No bodies, recipients, delivery reports or counts. Officers are told to send, or export reports, from legacy before T0 (section 6.3). |
 | `protected_messages` (`legacy/backend/src/core/models/protected_message.ts`) | `protected_messages` (`version=1`) | **All rows**, byte-for-byte, with `legacy_campaign_id` set (and `campaign_id` null). `/p/1/:id` links must keep working indefinitely (D-007). |
 | `common_attachments` + S3 objects (`COMMON_ATTACHMENT_BUCKET_NAME`) | `common_attachments` + `attachments` bucket | All rows (`legacy/backend/src/email/models/common-attachment.ts`, owner = `user_id`). Objects are copied with the **same UUID keys** by **S3 Batch Operations** (Copy, with an S3 Inventory manifest and a completion report for the audit trail) at **T-14d**, then a `CopyObject` delta at T0 for objects newer than the manifest (IE-5 #9). Copies **replace tags with an empty set**, so a copied scan tag can't pre-approve a file (only GuardDuty may set it, infra.md §1). Copies fire `ObjectCreated`, so GuardDuty scans them; scanning finishes long before T0, and links to unscanned objects fail closed. Rehearsal 1 must verify that Batch Ops copies trigger scans. Prerequisites **[legacy ops]**: confirm the legacy bucket's **region** (residency, as Q-001) and encryption (grant the Batch Ops role decrypt if it's a CMK), and add a source bucket policy allowing the Postwoman Batch Ops role `GetObject`/`GetObjectVersion`. Legacy files found infected will return 410; tell their owners. |
-| `email_messages_transactional` (+ `_cc`) | — | **Not migrated** (delivery history, D-043). `GET /v1/transactional/email/:id` for a message sent before T0 returns 404 after the switch; announced to API-key contacts in the T-14d notice. *Open with PM: migrating the last 30 days of metadata (legacy stores no bodies) would keep those status lookups working.* |
+| `email_messages_transactional` (+ `_cc`) | — | **Not migrated** (delivery history; D-043, D-044). `GET /v1/transactional/email/:id` for a message sent before T0 returns 404 after the switch; announced to API-key contacts in the T-14d notice. |
 | `email_ops`, `job_queue`, `workers` | — | Not migrated. Legacy is drained before the final copy (section 5, T0). |
 | SMS / Telegram / GovSG tables, `credentials`, `user_credentials`, `managed_list_campaigns` | — | Not migrated (D-010, D-011, D-015; `managed_list_campaigns` is unused, SA-1 §7). Archived with the legacy snapshot (section 9). |
 
@@ -192,10 +192,13 @@ Also in this section:
     the create → review → test → send → report journey without support; any defects are fixed or
     accepted by the PM.
 - **T-14d:** final notice to all officers and API-key contacts (section 6.3). It covers: the date;
+  that officers must export anything they need from legacy before T0, as legacy is not readable after
+  it (D-044);
   the expected officer outage (from rehearsal timing); that API keys and the API URL don't change;
   that API-driven campaigns now get duplicate removal and invalid/suppressed-row skipping
-  automatically (D-029); that unsubscribes will now be enforced; and that legacy campaign ids return 404
-  on the campaign API, because campaigns are not migrated (D-043, PM ruling 2026-10-16).
+  automatically (D-029); that unsubscribes will now be enforced; and that, because no history is migrated
+  (D-043, D-044), legacy campaign ids return 404 on the campaign API and `GET /v1/transactional/email/:id`
+  returns 404 for messages sent before T0.
   DNS preparation **[DNS owner]**, which needs **Q-009 answered**:
   - TTLs on `postman.gov.sg`, `legacy.postman.gov.sg` and `api.postman.gov.sg` lowered to 60 s, and
     kept there until the rollback window closes at T+3d.
@@ -298,8 +301,9 @@ Identified from the legacy DB at T-90d by a read-only query **[legacy ops]**:
 - Recipients are de-duplicated by default and reviewed before send (D-008).
 - Delivery data is deleted 30 days after sending (it was hidden before).
 - Officers can stop a campaign; resuming is a retry.
-- **Postwoman starts with an empty campaign list (D-043).** Past campaigns, templates, recipient lists
-  and delivery reports are not carried over: send or export what you need from legacy before T0.
+- **Postwoman starts with an empty campaign list (D-043, D-044).** Past campaigns, templates, recipient
+  lists and delivery reports are not carried over. **Export anything you need from legacy before T0:
+  legacy is not readable after T0**, when its officer screens close and its hostname moves to Postwoman.
   Legacy links in citizens' inboxes (unsubscribe, protected email, attachments) keep working.
 
 ## 7. Verification suite (run in rehearsals and at T0)
@@ -365,7 +369,7 @@ window short.
 | Q-013 | BullMQ Pro licence for production | Licence in place before the first prod deploy | T-30d |
 | Q-014 | Legacy MOM deployment (`api-mom.postman.gov.sg`, Amplify branch `momgovsg`, `legacy/amplify.yml`) | Out of scope until answered (D-029). If it's a separate stack with its own DB, it needs its own run of this plan (same scripts, a separate target or tenant decision) | T-90d |
 | D-043 | Scheduled legacy campaigns (D-029 (3) superseded) | Not migrated; owners of sends due at or after T0 emailed at T-14d and T-1d (5.1) | T-14d |
-| D-043 | Transactional status lookups for pre-T0 messages | Not migrated (404); PM may choose to migrate 30 days of metadata | T-14d |
+| D-044 | Transactional status lookups for pre-T0 messages | Not migrated; 404 after T0, in the T-14d integrator notice (decided) | T-14d |
 | D-029 | API-driven campaigns (F-75) | D-008 defaults auto-applied; **announced to integrators in the T-14d notice** (decided) | T-14d |
 | D-029, D-032 | Pilot | **On**: 2-3 agencies, ≥ 14 days, final hostnames (section 5.1) | T-35d |
 | D-029 | Rollback window | 3 days (decided) | — |
@@ -406,3 +410,4 @@ window short.
 | 2026-10-15 | infra-expert IE-5 (on v2) | Delegated-send events; pilot sync path, own hostname, user-id collision, SES gate at T-35d; MAIL FROM at republish | All applied (4, 5.1); peering by T-40d at the latest |
 | 2026-10-15 | infra-expert IE-6 | Stale infra.md § numbers | Fixed (§2→§2, §6 SES, §7 alarms, §8 backup, §9 quota, §11 residency/hostnames) |
 | 2026-10-16 | product-manager (D-043) | No campaigns, templates, recipients or history migrated | Applied (v4): `legacy_campaigns` map for v1 unsubscribes and digests; protected payloads and attachments kept for links only; scheduled sends never fire, owners emailed; offsets kept so stale ids never resolve to new rows (1, 2, 5, 6.3, 7, 10, 11) |
+| 2026-10-16 | human (D-044) | Transactional history; legacy readability | Not migrated, 404 announced at T-14d; officers export before T0, legacy unreadable after T0 (2, 5.1, 6.3, 10) |

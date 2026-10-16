@@ -161,7 +161,8 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   Officer `/api` routes use the same `{ code, message }` envelope; validation errors there may add
   `fields: [{ path, message }]` for forms. `/v1` never gets `fields`.
 - `auth` (`session` | `apiKey` | `public`) and `access` (the `canAccess` policy) are required fields.
-- A test fails if any route is registered without schemas or an access policy. That is how
+- A test fails if any route is registered without schemas or an access policy, or if any `app.use()`
+  handler is not a router or explicitly marked as app-wide middleware (`middleware()`). That is how
   "validation on every route" is enforced, now that there's no schema-first framework.
 - Express 5 forwards rejected promises from async handlers to the error middleware, so no wrapper is needed.
 - Logging is pino-http with redaction of `authorization`, `cookie`, request bodies, and query strings
@@ -186,24 +187,25 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
 
 ### 4.3 Local stack (docker-compose, D-018)
 
-fullstack-engineer owns `docker-compose.yml`, and their FE-5 list (`notes/fullstack-engineer-estimates.md`)
-is authoritative (D-026). This section mirrors it:
+fullstack-engineer owns `docker-compose.yml`, and it is authoritative (D-026). This section mirrors the
+file as built in Sprint 1 (S-002):
 
 | Service | Image | Purpose |
 |---|---|---|
-| `postgres` | Postgres **17** with pg_partman | App DB; migrations run by `migrate` |
+| `postgres` | `docker/postgres` (Postgres 17 + pg_partman 5) | App DB; `bootstrap.sql` runs from `initdb.d` (D-040) |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` (switch to `valkey/valkey:8` together with prod after Q-017) | BullMQ Pro, sessions, OTPs, rate limits |
-| `s3` | MinIO | Uploads, attachments, exports |
-| `ses` | fake SES v2 server from `packages/testkit` | Accepts `SendEmail`, stores messages (web UI), emits only the prod event set (Delivery, Bounce, Complaint, Reject, DeliveryDelay, Open) as SNS raw-delivery bodies to `sqs`; can force bounce, complaint and throttle per address (also used by integration tests) |
+| `s3`, `s3-init` | SeaweedFS (D-041; replaces MinIO) | Buckets `uploads`, `attachments`, `exports`, `audit` |
+| `ses` | fake SES v2 server from `packages/testkit` | Accepts `SendEmail`, stores and lists messages. **With S-060:** emits only the prod event set (Delivery, Bounce, Complaint, Reject, DeliveryDelay, Open) as SNS raw-delivery bodies to `sqs`, and forces bounce, complaint and throttle per address |
 | `sqs` | ElasticMQ | `provider-events` queue + DLQ (stands in for SNS -> SQS) |
-| `migrate` | app image | One-shot schema migration |
+| `migrate` | app image | One-shot: migrations as `migrator`, then the dev seed |
 | `api` | app image | Express 5; serves the SPA build in prod mode |
-| `worker` | app image, `--role=all\|send\|jobs` | `all` locally; `send` and `jobs` are the two ECS services in AWS |
+| `worker` (or `worker-send` + `worker-jobs` under the `split-workers` profile) | app image, `--role=all\|send\|jobs` | `all` locally; `send` and `jobs` are the two ECS services in AWS |
 | `web` | Vite dev server | Proxies `/api` to `api` |
 
 Not emulated: GuardDuty (a stub marks attachments clean), one.gov.sg (OTP login only), Secrets Manager
 (env vars locally). The app image build needs the BullMQ Pro token as a BuildKit secret mount, never a
-copied `.npmrc` (FE-2 A7). infra.md §12 matches this list.
+copied `.npmrc` (FE-2 A7); pnpm 11 reads its auth line from user-level npmrc, not the repo `.npmrc`.
+infra.md §12 matches this list.
 
 ## 5. Data model
 
@@ -275,7 +277,7 @@ Campaigns
 Lists and suppression (ADR 0003; scopes per D-022)
 - `mailing_lists(id, owner_user_id, team_id, name, member_count, created_at, deleted_at)`.
 - `mailing_list_members(list_id, recipient_normalised, params jsonb, added_at, source_import_id)`, PK `(list_id, recipient_normalised)`.
-- `legacy_campaigns(id, owner_user_id, name)`: legacy EMAIL campaign ids, kept only so `/unsubscribe/v1` finds the
+- `legacy_campaigns(id, owner_user_id, name)` (built in S-110b with the two columns below; D-044): legacy EMAIL campaign ids, kept only so `/unsubscribe/v1` finds the
   officer scope and the digest can name the campaign. Never listed or opened as a campaign (D-043). Owned by `recipients`.
 - `suppressions(id, scope_type 'list'|'officer', scope_id, recipient_normalised, source_campaign_id null, source_legacy_campaign_id null, reason null,
   via 'link_v1'|'link_v2'|'one_click'|'migrated', created_at, digest_sent_at, lifted_at)`. Partial
@@ -697,6 +699,7 @@ pilot on; MOM out of scope until Q-014; webhooks post-MVP as backlog S-123). Sti
 | 2026-10-16 | infra-expert (pre-IE-10) | `CREATE EXTENSION`/roles need rds_superuser; maintenance is DDL but `jobs` is DML-only | Agreed: bootstrap SQL for roles, timeouts, extension; BullMQ scheduler calls a migrator-owned `SECURITY DEFINER` wrapper of `run_maintenance()`; premake 3/4; default partitions + alarms (5.2). Follow-up: 5 s `lock_timeout` on the wrapper; template table before `create_parent`; migrator gets partman grants, never rds_superuser; REINDEX alarm-driven only. Kept `ALTER ROLE` timeouts in the bootstrap (setting another role's config needs CREATEROLE/ADMIN) |
 | 2026-10-16 | system-architect SA-9 (S-003 code) | Doc gaps found reviewing `52e059f` | Specified: cross-module `schema.ts` imports for FKs only (4.1); `notices` columns from the code; transactional `subject`/`body_html`/`reply_to` (bodies kept 30 days needs somewhere to keep them); `suppression_policy` read-only for app roles (8.2) |
 | 2026-10-16 | product-manager (D-043) | No legacy campaigns migrated | Applied: editor row (3) drops the D-030 fallback; id rationale (5) keeps the offsets for collision safety; new `legacy_campaigns` map, `protected_messages.legacy_campaign_id`, `suppressions.source_legacy_campaign_id` (5.1); §9 rows. Schema change sent to fullstack-engineer |
+| 2026-10-16 | system-architect SA-11 (sprint end) | Docs vs code at HEAD | 4.3 mirrors the built compose (SeaweedFS D-041, bootstrap via initdb, migrate + seed, split-workers profile, fake SES events deferred to S-060, user-level npmrc); 4.2 enforcement covers unmarked `app.use()`; `legacy_campaigns` columns marked S-110b (D-044). No other drift found |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
