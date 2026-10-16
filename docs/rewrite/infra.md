@@ -514,13 +514,37 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
   - Redaction **deletes** rows, so emptied `deliveries` partitions are dropped.
   - **Installing pg_partman (D-046, replaces D-040's bootstrap).** pg_partman is **not** a trusted
     extension on Aurora/RDS (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.FeatureSupport.Extensions.html`),
-    so `CREATE EXTENSION` needs `rds_superuser`. **The human runs a short script once per environment**
-    as the master user (D-051), before the first `migrate`: `CREATE SCHEMA partman`,
-    `CREATE EXTENSION pg_partman SCHEMA partman`, then to `migrator_user`: `GRANT ALL ON SCHEMA
-    partman`, `ALL ON ALL TABLES` and `EXECUTE ON ALL FUNCTIONS/PROCEDURES IN SCHEMA partman`, and
-    `CREATE, TEMPORARY ON DATABASE`. It creates no roles and sets no role defaults. The same file runs
-    locally from `/docker-entrypoint-initdb.d` and in the Testcontainers setup. After an engine minor
-    upgrade that ships a newer pg_partman, the human runs `ALTER EXTENSION pg_partman UPDATE`.
+    so `CREATE EXTENSION` needs `rds_superuser`. **The human runs this script once per environment**
+    as the master user, connected to the app database, before the first `migrate` (D-051). It creates
+    no roles and sets no role defaults, and it is idempotent, so re-running it is safe. The same file
+    runs locally from `/docker-entrypoint-initdb.d` and in the Testcontainers setup.
+
+    ```sql
+    -- Postwoman pg_partman setup (infra.md §9, D-050/D-051). Run as the master user
+    -- (rds_superuser), connected to the Postwoman database. Idempotent.
+    CREATE SCHEMA IF NOT EXISTS partman;
+    CREATE EXTENSION IF NOT EXISTS pg_partman SCHEMA partman;  -- 5.x on Aurora PG 17.10+
+
+    -- migrator_user calls create_parent, owns the partitions, and runs maintenance through
+    -- ops.run_partition_maintenance() (pg_partman README grants for a non-superuser).
+    GRANT ALL ON SCHEMA partman TO migrator_user;
+    GRANT ALL ON ALL TABLES IN SCHEMA partman TO migrator_user;
+    GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA partman TO migrator_user;
+    GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA partman TO migrator_user;
+
+    -- Drizzle's migrator runs CREATE SCHEMA IF NOT EXISTS for its journal (schema ops), which
+    -- checks CREATE on the database; pg_partman needs TEMPORARY. Skip if migrator_user owns the DB.
+    DO $$ BEGIN
+      EXECUTE format('GRANT CREATE, TEMPORARY ON DATABASE %I TO migrator_user', current_database());
+    END $$;
+    -- On PG15+ only the database owner can create in schema public by default.
+    GRANT USAGE, CREATE ON SCHEMA public TO migrator_user;
+    ```
+
+    *Check first:* if `migrator_user` already owns the database or schema `public`, the last two
+    grants are no-ops. After an engine minor upgrade that ships a newer pg_partman, run
+    `ALTER EXTENSION pg_partman UPDATE;` and then the four `partman` grants again (new functions aren't
+    covered by the earlier `ON ALL FUNCTIONS`).
   - **Everything else needs no superuser** and lives in migrations run by `migrator_user`: tables,
     schema `ops` (needs `CREATE` on the database), `create_parent`, and the grants to `server_user`
     (`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES` and `USAGE, SELECT ON ALL SEQUENCES IN SCHEMA
