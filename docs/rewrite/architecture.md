@@ -312,10 +312,20 @@ Admin
 
 ### 5.2 Retention, partitioning, vacuum
 
-- **Partition maintenance:** migrations create the pg_partman config with premade future partitions.
-  `partman.run_maintenance()` is called by an hourly BullMQ job scheduler in worker-jobs (same
-  mechanism and heartbeat alarm as every other scheduled job, 7.2), not pg_cron. Per-table storage
-  parameters for `deliveries` are set where pg_partman copies them to new children (its template table).
+- **Bootstrap vs migrations.** A bootstrap SQL file, run once per environment by the RDS master user
+  (locally by `/docker-entrypoint-initdb.d` and by the Testcontainers setup), creates the roles, their
+  `ALTER ROLE` timeouts, the `partman` schema and `CREATE EXTENSION pg_partman` (v5 syntax; RDS PG17 ships
+  5.2.x/5.4.x). Those need `rds_superuser`/`CREATEROLE`, which `migrator` doesn't have. Drizzle migrations,
+  run as `migrator`, create tables and call `partman.create_parent` (infra-expert, 2026-10-16).
+- **Partition maintenance:** premake ≥ 3 monthly `deliveries` and ≥ 4 weekly `delivery_events`
+  partitions. An hourly BullMQ job scheduler in worker-jobs (same heartbeat alarm as other jobs, 7.2)
+  calls `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator` with a fixed
+  `search_path` that only calls `partman.run_maintenance()`; `jobs` gets `EXECUTE` on it and nothing else
+  DDL. It wraps the function, not `run_maintenance_proc()`, because a `SECURITY DEFINER` routine can't
+  run transaction control. Not pg_cron: one scheduler, no parameter-group restart. Default partitions are
+  kept, so an insert never fails at send time; alarms fire when the furthest-ahead partition is fewer
+  than 2 intervals away or a default partition has rows (infra.md §7). Per-table storage parameters for
+  `deliveries` are set on pg_partman's template table so new children inherit them.
 - **Redaction (F-52, D-022): delete, not null.** A nightly `jobs:redaction` deletes `deliveries`
   and `import_rows` for campaigns whose last run finished more than 30 days ago,
   plus the S3 import CSV. Counts survive in `campaign_stats_shards`. Export is refused afterwards, as
@@ -666,6 +676,7 @@ pilot on; MOM out of scope until Q-014; webhooks post-MVP as backlog S-123). Sti
 | 2026-10-15 | IE-4 (v2) #11 | Account-level SES suppression list on | Agreed: a send to an account-suppressed address yields a bounce event, mapped to `skipped_blacklisted` and added to `email_blacklist` |
 | 2026-10-15 | lead / infra-expert | Cache engine wording | "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey" (3, 4, 4.3) |
 | 2026-10-16 | system-architect (SA-7/SA-11) | Gaps found writing the Sprint 1 checklists | Specified: officer `/api` error envelope (4.2); no FK on `delivery_events` ids (5.1); identity `BY DEFAULT` for preserved ids (5); `run_maintenance()` via a BullMQ scheduler, storage params via the partman template (5.2). `notices` columns still open: taken from the S-003 code |
+| 2026-10-16 | infra-expert (pre-IE-10) | `CREATE EXTENSION`/roles need rds_superuser; maintenance is DDL but `jobs` is DML-only | Agreed: bootstrap SQL for roles, timeouts, extension; BullMQ scheduler calls a migrator-owned `SECURITY DEFINER` wrapper of `run_maintenance()`; premake 3/4; default partitions + alarms (5.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
