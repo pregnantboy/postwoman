@@ -173,6 +173,7 @@ to an enum is awkward in migrations); enums aren't a fail.
 | Date | Range | Story | Result | Findings sent |
 |---|---|---|---|---|
 | 2026-10-16 | `58f8d27..a96c0e2` | S-001 | **2 fails** (A11, A22), rest pass or n/a. Lint, typecheck, 23 unit tests green in a clean worktree (pnpm 11.21.0, Node 24.18.0) | engineer + PM, 2026-10-16 |
+| 2026-10-16 | `84c58a0..52e059f` | S-003 | **2 fails** (B2, B27 test), 3 should-fix, rest pass. Lint, `db:check`, 25 unit and 14 int tests green in a clean worktree; my probe confirmed maintenance-created children get the reloptions and app-role grants | engineer + PM, 2026-10-16 |
 
 ### SA-8: S-001 `58f8d27..a96c0e2` (commit `a96c0e2`)
 
@@ -207,3 +208,41 @@ to an enum is awkward in migrations); enums aren't a fail.
 | A28 | pass | no `SET` in the range |
 | A29 | pass for scripts; CI n/a for SA | `package.json:9-15`. `ci.yml` (`1602967`) reviewed and passed by infra-expert as IE-9; SA-10 agreed with every IE-9 finding (2026-10-16) |
 | A30 | pass | `package.json:5-8`, `.nvmrc` |
+
+### SA-9: S-003 `84c58a0..52e059f` (`50ac5cf` tables, `52e059f` partitioning)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| B1 | pass | `0000_tables.sql:199-207`, `:353` unique `lower(email)`; int test `migrate.int.test.ts:68-70` |
+| B2 | **fail** | `0000_tables.sql:156` column is `logo_s_3_key` (drizzle snake_case split `logoS3Key`); `identity/schema.ts:9`. Fix: `text('logo_s3_key')`, regenerate 0000 (never applied anywhere) |
+| B3 | pass | `0000:183-188` (`pattern` unique, used by seed), `:160-165` |
+| B4 | pass | `0000:167-181`, `:352` partial unique `client_id WHERE scheme='v2'` |
+| B5 | pass | `0000:190-197` `UNIQUE NULLS NOT DISTINCT` |
+| B6, B7 | pass | `0000:209-214`; no session/OTP tables |
+| B8, B9, B10 | pass | `0000:30-49`; no `cancelled`; both CHECKs; `team_id` no FK. Default `target_type='import'` accepted (choice 4) |
+| B11-B15 | pass | `0000:64-84`, `:224-251`, `:51-62` |
+| B16-B21 | pass | `0000:253-293`, `:216-222`, `:354` (unique partial, preferred); `0001_suppression_policy_seed.sql:3-5` |
+| B22-B24 | pass | `0000:86-97`, `:118-141` |
+| B25 | pass | `0002_partitioning.sql:15-22` monthly, premake 3, default kept (`migrate.int.test.ts:108-120`) |
+| B26 | pass | 3 indexes only: `0000:138-139`, `:351`; test `migrate.int.test.ts:122-129` |
+| B27 | **fail (test only)** | Template before `create_parent` (`0002:7-22`) and every existing child checked (`migrate.int.test.ts:131-140`), but no child created by a `run_maintenance()` call is checked, as B27 asks. Behaviour is right: my probe (premake 6, wrapper as `jobs`) gave new children with all three reloptions, readable by `api`. Fix: add that case |
+| B28 | pass | `0000:336-338` |
+| B29, B30 | pass | `0002:24-34`, `0000:143-151`; test `:98-106` |
+| B31 | pass | no FK on `delivery_events` |
+| B32 | pass | `0000:99-116` |
+| B33 | pass | `0002:40-52` (definer, `search_path = partman, pg_temp`, `lock_timeout 5s`, revoke PUBLIC, grant `jobs`); test `migrate.int.test.ts:155-170` incl. `jobs` has no DDL of its own |
+| B34 | pass, doc gap | `0000:304-325`. `body_deleted_at` exists but there's no body column: legacy never stored bodies. architecture §5.1 now specifies `subject`/`body_html`/`reply_to`, added with S-082 |
+| B35, B36 | pass | `0000:295-302`, `:1-11` (actor ids plain columns) |
+| B37 | pass | `admin/schema.ts`, `0000:13-28`; copied into §5.1 |
+| B38, B39 | pass | `0000:31,200,305` `BY DEFAULT ... START WITH 10000000`; `db/columns.ts:4-14` named placeholder; tests `:52-66` |
+| B40 | pass | `pnpm db:check` "Everything's fine"; 0000 edited by hand for `PARTITION BY` (choice 3, accepted: never applied outside test containers) |
+| B41 | pass | two commits |
+| B42 | pass except B27 item | `migrate.int.test.ts` on `docker/postgres/Dockerfile` (17.11 + partman 5.5.0) |
+| B43 | pass | `bootstrap.sql`; no `CREATE EXTENSION/ROLE` or `ALTER ROLE` in migrations. Timeout values marked PROPOSED (IE-10) |
+| B44 | pass | `seed.ts:28-30` refuses `NODE_ENV=production` |
+| B45 | pass | none present |
+| B46 | pass | `migrate.int.test.ts:12-20` migrates as `migrator`, twice |
+| A26 (carried) | pass | `db/client.ts:9-24` |
+
+Should-fix (not blocking): `migrate.ts:11` comment says migrator needs no CREATE on the database, contradicting `bootstrap.sql:32-35`; `bootstrap.sql:50` grants `USAGE` on `ops` to `api`/`worker`/`readonly`, only `jobs` needs it; add a comment at `0000:141,151` that `PARTITION BY` is hand-written (drizzle-kit can't express it) so a regenerate doesn't drop it.
+Accepted choices: schema-to-schema FK imports (now in arch §4.1); `CREATE ON DATABASE` + pg_partman README grants for migrator (passed to infra-expert, IE-10); broad DML until S-004, which must also make `suppression_policy` read-only for app roles (arch §8.2).

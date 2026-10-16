@@ -147,7 +147,9 @@ flowchart TB
 | `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2) | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
 
 Conventions: every module write method takes a transaction handle (`tx`), so callers compose
-multi-module writes (e.g. audit + action) in one transaction (FE-2 C7).
+multi-module writes (e.g. audit + action) in one transaction (FE-2 C7). Each module declares its tables
+in its own `schema.ts`; a `schema.ts` may import another module's `schema.ts` only to declare a foreign
+key (lint-enforced, S-003). Queries still go through the owning module's `index.ts`.
 
 ### 4.2 HTTP surface
 
@@ -303,12 +305,14 @@ Sending
 
 Transactional
 - `transactional_emails(...)` and `transactional_email_recipients(email_id, email, kind 'cc'|'bcc', error_code)`,
-  with the same fields as `legacy/backend/src/email/models/email-message-transactional.ts`. Bodies
-  are deleted after 30 days (D-022).
+  with the same fields as `legacy/backend/src/email/models/email-message-transactional.ts`, plus
+  `subject`, `body_html` and `reply_to` (legacy never stored them) and `body_deleted_at`. Bodies are
+  nulled after 30 days (D-022; columns added with S-082).
 - Redis `idem:<user>:<key>` (24 h result) + `idemlock:<user>:<key>` (SET NX, 60 s) for `Idempotency-Key`. The pattern is the same idea as useSend's (section 10).
 
 Admin
-- `notices`, `notice_dismissals` (F-91, F-92). `audit_log(id, at, actor_user_id, actor_api_key_id, actor_ip, action, resource_type, resource_id, details jsonb)`, insert-only (8.3).
+- `notices(id, title, body, starts_at, ends_at, created_by, created_at)`, `notice_dismissals(notice_id, user_id, dismissed_at)`
+  PK `(notice_id, user_id)` (F-91, F-92). `audit_log(id, at, actor_user_id, actor_api_key_id, actor_ip, action, resource_type, resource_id, details jsonb)`, insert-only (8.3).
 
 ### 5.2 Retention, partitioning, vacuum
 
@@ -550,7 +554,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   CSV uploads aren't scanned (parsed as text, never served).
 - Secrets: separate Secrets Manager entries (unsubscribe HMAC v1, v2 token key, OIDC key, API key salt
   v1, session secret). SES via the task role. No baked `.env` (IE-1 hazard 1).
-- DB: IAM auth, users `api`, `worker` (worker-send), `jobs` (worker-jobs), `migrator` (schema owner), `readonly`; DML only on each module's tables; `audit_log` insert-only (infra.md §4.3).
+- DB: IAM auth, users `api`, `worker` (worker-send), `jobs` (worker-jobs), `migrator` (schema owner), `readonly`; DML only on each module's tables; `audit_log` insert-only; `suppression_policy` read-only for app roles, because it changes only by migration (D-033) (infra.md §4.3; grants narrowed in S-004).
   Redis: TLS + AUTH, private subnets.
 - Protected email: v1 decrypt stays; v2 uses a modern KDF (ADR 0004). Unlock rate-limited.
 
@@ -681,6 +685,7 @@ pilot on; MOM out of scope until Q-014; webhooks post-MVP as backlog S-123). Sti
 | 2026-10-15 | lead / infra-expert | Cache engine wording | "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey" (3, 4, 4.3) |
 | 2026-10-16 | system-architect (SA-7/SA-11) | Gaps found writing the Sprint 1 checklists | Specified: officer `/api` error envelope (4.2); no FK on `delivery_events` ids (5.1); identity `BY DEFAULT` for preserved ids (5); `run_maintenance()` via a BullMQ scheduler, storage params via the partman template (5.2). `notices` columns still open: taken from the S-003 code |
 | 2026-10-16 | infra-expert (pre-IE-10) | `CREATE EXTENSION`/roles need rds_superuser; maintenance is DDL but `jobs` is DML-only | Agreed: bootstrap SQL for roles, timeouts, extension; BullMQ scheduler calls a migrator-owned `SECURITY DEFINER` wrapper of `run_maintenance()`; premake 3/4; default partitions + alarms (5.2). Follow-up: 5 s `lock_timeout` on the wrapper; template table before `create_parent`; migrator gets partman grants, never rds_superuser; REINDEX alarm-driven only. Kept `ALTER ROLE` timeouts in the bootstrap (setting another role's config needs CREATEROLE/ADMIN) |
+| 2026-10-16 | system-architect SA-9 (S-003 code) | Doc gaps found reviewing `52e059f` | Specified: cross-module `schema.ts` imports for FKs only (4.1); `notices` columns from the code; transactional `subject`/`body_html`/`reply_to` (bodies kept 30 days needs somewhere to keep them); `suppression_policy` read-only for app roles (8.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
