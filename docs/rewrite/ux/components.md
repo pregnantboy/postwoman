@@ -33,9 +33,9 @@ not carried over. Legacy components are listed so FE can see what each replaces.
 | Footer | `sgds-footer` | public pages | `landing/Landing.tsx` footer | |
 | Button | `sgds-button`, `sgds-icon-button` | everywhere | `common/primary-button`, `text-button`, `next-button`, `action-button` | Min target 44×44 px for primary actions, 24×24 px minimum anywhere (WCAG 2.5.8). Loading state: label changes ("Sending…") and `aria-disabled`. |
 | Text input, textarea | `sgds-input`, `sgds-textarea` | forms | `common/text-input`, `text-area` | Visible label above, hint below label, error text above the field, linked with `aria-describedby` (verify the hint + error wiring, FE-3). |
-| Select | `sgds-select`, `sgds-combo-box` | from address | `common/dropdown/Dropdown.tsx` | Native `select` unless search is needed. |
+| Select | `sgds-select`, `sgds-combo-box` | test-send recipient picker (from-address picker is post-MVP, D-052) | `common/dropdown/Dropdown.tsx` | Native `select` unless search is needed. |
 | Checkbox, radio | `sgds-checkbox(-group)`, `sgds-radio(-group)` | forms | `common/checkbox`, `Radio/SimpleRadioButton.tsx` | Grouped in `fieldset` with `legend`. |
-| Toggle | `sgds-switch` | logo | `common/toggle-switch` | Only for instant on/off settings. |
+| Toggle | `sgds-switch` | none in MVP (agency logo toggle is post-MVP, D-052) | `common/toggle-switch` | Only for instant on/off settings. |
 | Alert (inline) | `sgds-alert` | everywhere | `common/error-block`, `warning-block`, `info-block`, `message-block` | Never auto-dismiss errors. `role="alert"` only for errors that appear after an action. |
 | Modal dialog | `sgds-modal` | confirm, schedule, create | `common/modal/Modal.tsx`, `common/confirm-modal/ConfirmModal.tsx` | See pattern P-5. Role is fixed to `dialog` (no `alertdialog`); `sgds-close` is cancelable, so blocking backdrop and Escape is possible (FE-3). |
 | Description list | `sgds-description-list` | confirm summary | none | Holds the D-009 summary. |

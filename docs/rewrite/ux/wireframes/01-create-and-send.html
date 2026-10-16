@@ -143,9 +143,9 @@
       <div>
         <h3>Message</h3>
         <label for="f2fn">Sender name</label>
-        <input id="f2fn" value="Ministry of Health">
-        <label for="f2fa">From address</label>
-        <select id="f2fa"><option>info@mail.postman.gov.sg (default)</option><option>flu@moh.gov.sg</option></select>
+        <input id="f2fn" value="Ministry of Health" aria-describedby="f2fnh">
+        <p class="hint" id="f2fnh">Emails are sent from [sender address]. Replies go to the reply-to address below.</p>
+        <p class="hint">Sender name only (D-052): one Postwoman sender address for every campaign. The from-address dropdown is <strong>post-MVP</strong>.</p>
         <label for="f2s">Subject</label>
         <p class="hint">Keep it short. Type {{ or use Insert field to personalise.</p>
         <input id="f2s" value="Your flu jab at {{clinic}}">
@@ -176,7 +176,7 @@
         <label for="f2r">Replies go to</label>
         <p class="hint">Leave blank to receive replies at you@agency.gov.sg.</p>
         <input id="f2r" type="email">
-        <label><input type="checkbox" style="width:auto"> Show agency logo</label>
+        <p class="hint">"Show agency logo" toggle: <strong>post-MVP</strong> (D-052).</p>
         <label><input type="checkbox" style="width:auto"> BCC me on every email</label>
         <div class="row"><button class="primary">Next: Recipients</button></div>
 
@@ -239,7 +239,7 @@
   <h2 id="f5h">5. Review and send: ready, with recipient switcher</h2>
   <div class="screen">
     <h3>Review and send</h3>
-    <div class="card"><h4>Message <a href="#">Edit message</a></h4>From: Ministry of Health &lt;info@mail.postman.gov.sg&gt;<br>Subject: Your flu jab at {{clinic}}<br>Replies to: you@agency.gov.sg</div>
+    <div class="card"><h4>Message <a href="#">Edit message</a></h4>From: Ministry of Health &lt;[sender address]&gt;<br>Subject: Your flu jab at {{clinic}}<br>Replies to: you@agency.gov.sg</div>
     <div class="card"><h4>Recipients <a href="#">Edit recipients</a></h4><strong>4,812 will receive this</strong> from mailing list 'Oct flu list'<br>Not sending to: 312 invalid · 48 duplicates removed · 27 unsubscribed · 3 bounced before</div>
     <div class="card"><h4>Test <a href="#">Edit test</a></h4>Sent to you@agency.gov.sg at 10:44, after your last change.</div>
 
@@ -250,7 +250,7 @@
       <button aria-label="Next recipient">Next ›</button>
       <label for="f5q" style="margin:0">Find</label><input id="f5q" style="max-width:220px" placeholder="email or name">
     </div>
-    <div class="preview">[Masthead] [Agency logo]<br><strong>Your flu jab at Bukit Batok Polyclinic</strong><br>Dear Lim Mei, your flu vaccination is at Bukit Batok Polyclinic on 24 Oct…<br>[Footer · Unsubscribe from 'Oct flu list']</div>
+    <div class="preview">[Masthead]<br><strong>Your flu jab at Bukit Batok Polyclinic</strong><br>Dear Lim Mei, your flu vaccination is at Bukit Batok Polyclinic on 24 Oct…<br>[Footer · Unsubscribe from 'Oct flu list']</div>
 
     <div class="row"><button class="primary">Send now</button><button>Schedule</button></div>
   </div>
@@ -265,7 +265,7 @@
       <h3 id="f6t">Send this campaign now?</h3>
       <dl class="summary" id="f6d">
         <dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
-        <dt>From</dt><dd>Ministry of Health &lt;info@mail.postman.gov.sg&gt;</dd>
+        <dt>From</dt><dd>Ministry of Health &lt;[sender address]&gt;</dd>
         <dt>Subject</dt><dd>Your flu jab at {{clinic}}</dd>
         <dt>Recipients</dt><dd>4,812 from mailing list 'Oct flu list'</dd>
         <dt>Starts</dt><dd>Now</dd>
@@ -281,7 +281,7 @@
     <h4>Error (dialog stays open, nothing hidden)</h4>
     <div class="dialog">
       <h3>Send this campaign now?</h3>
-      <div class="alert err" role="alert">We couldn't start this campaign. Nothing was sent. Reason: the from address flu@moh.gov.sg is no longer verified. <a href="#">Change from address</a></div>
+      <div class="alert err" role="alert">We couldn't start this campaign. Nothing was sent. Reason: the service is busy. Try again in a minute.</div>
       <div class="row"><button class="primary">Try again</button><button>Go back</button></div>
     </div>
     <p>Success: go to the campaign page in the <strong>Starting</strong> state (wireframe 03, frame 3).</p>

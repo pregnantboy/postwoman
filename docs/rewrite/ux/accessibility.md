@@ -41,7 +41,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 
 | SC | Requirement | How |
 |---|---|---|
-| 1.1.1 Non-text content | Text alternatives | Icons decorative (`aria-hidden`) and always paired with text. Progress bars have an `aria-label` with the numbers. Agency logo `alt` = agency name. |
+| 1.1.1 Non-text content | Text alternatives | Icons decorative (`aria-hidden`) and always paired with text. Progress bars have an `aria-label` with the numbers. Agency logo `alt` = agency name (post-MVP, D-052). |
 | 1.3.1 Info and relationships | Structure in markup | Headings per step, `fieldset`/`legend` for radio groups, table `th scope` and `caption`, `dl` in the confirm summary, labels linked to inputs. |
 | 1.3.2 Meaningful sequence | Reading order | DOM order matches the visual order; the stepper comes before the step content. |
 | 1.3.5 Identify input purpose | `autocomplete` | `email` on sign-in and test send, `one-time-code` on OTP. |
@@ -112,7 +112,8 @@ Citizens reach these from email clients on phones, often with large text setting
   Decrypted content is rendered with the editor's semantic HTML (headings, lists, tables with
   headers).
 - **Emails themselves** (F-24): the email theme uses real text (not images of text), `lang`,
-  logical heading order, alt text on the agency logo, a link-styled unsubscribe with a clear name,
+  logical heading order, alt text on the masthead image (and on the agency logo when it returns
+  post-MVP, D-052), a link-styled unsubscribe with a clear name,
   and at least 4.5:1 contrast. The editor warns when an image has no alt text.
 
 ---

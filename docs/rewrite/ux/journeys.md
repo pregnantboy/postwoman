@@ -54,7 +54,7 @@ The step order stays the same as legacy email so officers who used Postman recog
 | Step | Contents |
 |---|---|
 | 0. Create | Name + type (Email or Password-protected email) |
-| 1. Message | From, subject, body, reply-to, logo, BCC me |
+| 1. Message | Sender name, subject, body, reply-to, BCC me |
 | 2. Recipients | Mailing list or one-off CSV, then review |
 | 3. Test | Send a test email, filled with a chosen recipient's data |
 | 4. Review and send | Checklist, preview with recipient switcher, send now or schedule |
@@ -107,9 +107,15 @@ checked against the CSV after upload. "BCC to me" saves instantly while everythi
 Next (#11).
 
 **New:**
-- Same fields: sender name, from address (dropdown of verified addresses, F-80), subject, rich-text
-  body (F-21; editor choice in `editor-survey.md`), reply-to (validated as an email address), logo
-  toggle (F-24), BCC me (F-25).
+- Fields: sender name, subject, rich-text body (F-21; editor choice in `editor-survey.md`),
+  reply-to (validated as an email address), BCC me (F-25).
+- **Sender name only** (D-052): every campaign is sent from one Postwoman sender address. The
+  officer types the display name ("Ministry of Health"; letters, numbers, spaces, dashes and
+  underscores, checked on blur, as legacy does in
+  `settings/update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:74-83`).
+  The address is shown beside it as fixed text: "Emails are sent from [sender address]. Replies go to the reply-to address." **Post-MVP
+  (D-052):** the from-address dropdown of verified agency addresses (F-80) and the agency logo
+  toggle (F-24).
 - **Insert field** button in the editor toolbar and subject field. It lists the fields available
   from the chosen recipients, plus `recipient`. Typing `{{` opens the same list. Fields render as
   highlighted tokens. (Same idea as useSend, which scopes the variable list to the chosen contact
@@ -192,7 +198,7 @@ the test.
 - "Fill fields using:" a recipient picker (defaults to row 1, shows that recipient's address).
 - Success: "Test sent to you@agency.gov.sg at 10:42 using row 1 (tan.ah.kow@example.com)."
 - A test is **required once per campaign, and again after the message changes** (D-022): any
-  change to subject, from address, reply-to, body or attachments (`architecture.md` §5.1). The
+  change to subject, sender name, reply-to, body or attachments (`architecture.md` §5.1). The
   review step shows "You changed the message after your last test" as a blocker, and the server
   blocks send too.
 
@@ -206,7 +212,7 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
 
 **New:**
 - **Review page:** a checklist card per step (Message, Recipients, Test), each with an Edit link
-  and its key facts: from address, subject, source list or file, will-receive count, removed
+  and its key facts: sender name, subject, source list or file, will-receive count, removed
   counts, test status. Blockers appear at the top as an error summary with links.
 - **Preview with recipient switcher:** "Previewing recipient 1 of 4,812" with Previous / Next and
   a search. The preview shows the themed email as citizens see it.
@@ -216,8 +222,8 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
   gets initial focus.
   - While the request is in flight: the button shows "Starting…" and the dialog can't be
     dismissed.
-  - On error: the dialog stays open and shows the reason, for example "The from address
-    flu@moh.gov.sg is no longer verified. Nothing was sent." with Try again.
+  - On error: the dialog stays open and shows the reason, for example "We couldn't start this
+    campaign: the service is busy. Nothing was sent." with Try again.
   - On success: go to the campaign page in the **Starting** state (J7). Feedback is a small "Tell
     us how this went" link on that page after sending completes, not a modal (F-93).
 - **Schedule dialog** (F-46): date and time inputs labelled "Singapore time (SGT)". A live
@@ -344,7 +350,11 @@ email to a list or a file of recipients." Primary action: "Create campaign".
 
 **Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
 
-### J9. Manage from addresses (no wireframe)
+### J9. Manage from addresses (post-MVP, D-052; no wireframe)
+
+**Not in MVP.** D-052 drops custom from addresses and the admin console: campaigns use one
+Postwoman sender address with the officer's sender name (J2), so MVP has no Settings > From
+addresses page. The design below is kept for when custom addresses return.
 
 **Legacy:** `settings/custom-from-address/CustomFromAddress.tsx` and its verify/update modals.
 Adding a from address is a FormSG request plus a manual backend step. Verify and update failures
@@ -353,18 +363,18 @@ are dead ends with no retry (#21). Edit and verify are unlabelled icons (UX-1 §
 **New:** Settings > From addresses. Table: Address, Display name, Status (Verified / Pending /
 Failed, in words), Used by (draft and scheduled campaigns), actions "Send test" and "Edit name" as
 labelled buttons.
-- Request a new address: **MVP keeps the legacy FormSG link** ("Request a from address", opens
+- Request a new address: **first release keeps the legacy FormSG link** ("Request a from address", opens
   the form, `settings/custom-from-address/CustomFromAddress.tsx:129-137`). An in-app form routed
   to the admin console (G-02), with status "Requested on 12 Oct. We'll email you when it's
   ready.", is **P2** (D-034, S-124).
 - Edit display name: name field (letters, numbers, spaces, dashes, underscores, validated on
-  blur, as in `update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:74-83`) and a
+  blur, as in `settings/update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:74-83`) and a
   test address. Failure keeps the form filled with "Try again".
 - An address that stops verifying shows on every draft that uses it, and blocks Review and send
   with a link to pick another.
 - Telegram and SMS tabs removed (D-010, D-015).
 
-**Fixes:** #21. **Implements:** F-80, F-82, G-02.
+**Fixes (post-MVP):** #21. **Implements (post-MVP):** F-80, F-82, G-02.
 
 ### J10. Manage mailing lists (no wireframe; new, M-01)
 
@@ -445,6 +455,17 @@ visible countdown, and there's no way to change the email once the OTP is sent.
 auto-save, so a timeout never loses work. "Resend code in 24 s" countdown (announced only when it ends).
 "Use a different email" link. The OTP field accepts paste and uses `autocomplete="one-time-code"`
 (WCAG 3.3.8). one.gov.sg button stays behind config (F-02).
+
+Who can sign in (D-052): any email address ending in `.gov.sg`. There's no agency domain list to
+maintain. The field hint reads "Your .gov.sg email, for example name@agency.gov.sg" (legacy
+placeholder, `login-input/LoginInput.tsx:183`). Errors are shown under the field
+(`aria-invalid`, `aria-describedby`) and focus stays in it:
+- Empty: "Enter your email address."
+- Not an email: "Enter an email address in the format name@agency.gov.sg."
+- Not `.gov.sg`: "Use your .gov.sg work email. Postwoman is only for public officers."
+
+The browser checks the format first, but the server is the gate: it applies the same `.gov.sg`
+rule before sending a code, and the page shows its message in the same place.
 
 **Implements:** F-01, F-02, F-03.
 
@@ -558,7 +579,7 @@ Dependencies raised in FE-3, both resolved in `architecture.md` v3 (review log):
 | J6 Protected email | S-037, S-044, S-072 |
 | J7 Track and report | S-061, S-062, S-055 (stop/resume), S-056 (retry), S-057 (halt), S-058 (completion email), S-060 |
 | J8 Campaign list | S-020, S-022, S-101 |
-| J9 From addresses | S-090 (incl. used-by and Review block, D-034), S-091 (admin), S-124 (in-app request form, P2) |
+| J9 From addresses (post-MVP, D-052) | S-090, S-091 (admin), S-124 (in-app request form) |
 | J10 Mailing lists | S-042, S-053 |
 | J11 Unsubscribe | S-070, S-071 |
 | J12 API keys | S-080, S-081 |
