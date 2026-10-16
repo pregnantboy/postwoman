@@ -205,5 +205,5 @@ to an enum is awkward in migrations); enums aren't a fail.
 | A25, A27 | n/a | no cross-module or write code yet |
 | A26 | n/a | FE-9 |
 | A28 | pass | no `SET` in the range |
-| A29 | pass for scripts, CI carried | `package.json:9-15`; `.github/workflows/ci.yml` is not in this range (IE-9 reviews it) |
+| A29 | pass for scripts; CI n/a for SA | `package.json:9-15`. `ci.yml` (`1602967`) reviewed and passed by infra-expert as IE-9; SA-10 agreed with every IE-9 finding (2026-10-16) |
 | A30 | pass | `package.json:5-8`, `.nvmrc` |
