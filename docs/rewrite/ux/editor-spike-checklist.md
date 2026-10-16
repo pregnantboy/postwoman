@@ -83,7 +83,8 @@ same message looks slightly different; cosmetic diffs are listed but never trigg
 
 Reviewed: `docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md` (commit 1ef633e), with
 code in `apps/web/src/editor/` (7de69c5). I read the side-by-side file's HTML but can't render
-it, so the image rows S03, S04 and S10 still need a human to look at them in a browser (see 3 below).
+it. The one visual question, image spacing in rows S03, S04 and S10, was settled from the email
+theme instead (see 3 below).
 
 **Recommendation: accept TipTap 3 (D-020 stands). Provisional on Q-021, with the conditions
 below.** For officers, every legacy-shaped body (40 of 40) opens in the normal editor with no
@@ -118,9 +119,11 @@ Conditions (backlog changes are proposed to PM):
    token can't be announced or Tab can't leave the editor, reopen D-020 (runner-up Lexical).
 2. **Re-run the harness on real bodies** when Q-021 is answered. Any fallback on a real
    legacy-editor body reopens this verdict.
-3. **S-031b: save an image-only paragraph as `<div>`**, as legacy does, unless the side-by-side
-   shows no visible spacing change. Many campaigns open with an agency logo, so a spacing shift on
-   every reused template would look like a bug to officers (U9).
+3. **S-031b: save an image-only paragraph as `<div>`**, as legacy does. Settled without a browser
+   check: the legacy email theme gives `p` a 16px top and bottom margin and `div` none
+   (`legacy/shared/src/theme/email-theme.mustache:111-113`), so `div`→`p` adds up to 32px around
+   every image in sent mail. Many campaigns open with an agency logo, so this shift would look like
+   a bug to officers (U9). Now in S-031b's AC.
 4. **S-031b: drop list names the lost words** instead of "some text", with one line per
    change that describes the change. For example, S18 shows one line, "The table caption "Fees"
    becomes the first row of the table", not "1 table caption, 1 table cell"

@@ -319,7 +319,7 @@
 <!-- Frame 8. D-030 fallback, confirmed against the S-031s spike (docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md §C; verdict in ux/editor-spike-checklist.md). Legacy loads any stored body into draft-js with no check (legacy/frontend/src/components/common/rich-text-editor/RichTextEditor.tsx:497-508; utils/Converter.ts:815-834). -->
 <section class="frame" id="f8" aria-labelledby="f8h">
   <h2 id="f8h">8. Message from the old editor: checking, opens normally, read-only, copy confirm, copied, check failed</h2>
-  <p class="note">Appears when an officer duplicates a legacy campaign (F-13) or opens a migrated draft. The app loads the stored body into the editor, saves it, and compares the two (spike C4). The result is cached per body, so the check runs once. The check runs in a detached editor and never auto-saves: the stored body changes only when the officer confirms "Copy into a new message". In the read-only state the body is excluded from auto-save, while subject, sender and reply-to still save. It fires only on a meaning-changing difference (checklist C1). In the spike, 0 of 40 bodies saved by the old editor fired, so most officers only ever see "opens normally".</p>
+  <p class="note">Appears when an officer duplicates a legacy campaign (F-13) or opens a migrated draft. The app loads the stored body into the editor, saves it, and compares the two (spike C4). The result is cached per body, so the check runs once (proposed: <code>email_templates.body_origin</code> and a cached <code>body_check</code> keyed by a hash of the body; schema change pending system-architect and PM). The check runs in a detached headless editor, and the live editor isn't created until it resolves, so nothing auto-saves: the stored body changes only when the officer confirms "Copy into a new message". In the read-only state the body is excluded from auto-save, while subject, sender and reply-to still save. It fires only on a meaning-changing difference (checklist C1). In the spike, 0 of 40 bodies saved by the old editor fired, so most officers only ever see "opens normally".</p>
   <div class="screen">
     <h4>Checking (first open only; up to about 1 s for a large table)</h4>
     <div class="editor"><div class="body" role="status"><span class="spin">Opening the message from the old editor</span></div></div>
@@ -357,7 +357,7 @@
       </div>
       <div class="row"><button class="primary">Copy without these</button><button>Go back</button></div>
     </div>
-    <p class="hint">The list uses the spike's officer phrases (report §C3), with one line per change: the spike's "1 table caption, 1 table cell" for S18 describes a single change, so it's shown once. It names the lost words, never "some text" (UX-8 condition 4). If the check found something it can't name, the copy is not offered. The message stays read-only and the banner says "Contact us to edit this message" (checklist C3).</p>
+    <p class="hint">The list uses the spike's officer phrases (report §C3), with one line per change: the spike's "1 table caption, 1 table cell" for S18 describes a single change, so it's shown once. It names the lost words, never "some text" (UX-8 condition 4). Every difference the classifier finds produces a line, so there's no "can't name" state. A compare that throws is shown as "Check failed" below.</p>
 
     <h4>Copied</h4>
     <div class="alert ok" role="status">Copied into a new message. Changed: the table caption "Fees" is now the first row of the table. <button style="min-height:32px">Dismiss</button></div>

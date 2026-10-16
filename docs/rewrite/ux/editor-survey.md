@@ -3,7 +3,8 @@
 Owners: ux-designer (officer-facing criteria, §2-§3) and fullstack-engineer (technical criteria,
 §4, merged from `docs/rewrite/notes/fullstack-engineer-editor-notes.md` with credit). PM decides.
 Status: **decided (D-020): TipTap 3, storing HTML, with our own toolbar. Runner-up: Lexical.**
-§6 decided as D-030. **Spike S-031s done (2026-10-16): TipTap 3 accepted, provisional on Q-021**
+§6 decided as D-030. **Spike S-031s done (2026-10-16): ux-designer and fullstack-engineer recommend accepting TipTap 3,
+provisional on Q-021; the human decides**
 (§5 "Spike result"; item-by-item verdict in `editor-spike-checklist.md`).
 
 Verification: versions, licences and dates were checked by fullstack-engineer on the npm registry
@@ -129,7 +130,7 @@ Both sides agree, for different reasons:
 
 **Spike result (S-031s, 2026-10-16).** Report: `docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md`;
 checklist and verdict: `editor-spike-checklist.md`. Recommendation: **accept TipTap 3**, provisional
-until real stored bodies are tested (Q-021).
+until real stored bodies are tested (Q-021). The final accept/reject decision is with the human.
 1. T2: **met provisionally.** 40 of 40 bodies shaped like legacy saves (the 18 converter test strings
    plus 22 synthetic ones) open with no meaning-changing difference, and all bodies are stable on a
    second save. One allowlist-only body (`<caption>`) falls back to D-030, as designed.
@@ -139,8 +140,9 @@ until real stored bodies are tested (Q-021).
 4. U2: **met, with one gap.** It needs a Word clean-up step ported from legacy `RichTextPasting.ts`
    (TipTap alone fails), and a single pasted paragraph loses its alignment (fix in S-031b).
 
-Changes from the spike for S-031a/b: an image-only paragraph saves as `<div>` like legacy, unless
-a visual check shows no spacing shift; the drop list names lost words; `<caption>` stays a
+Changes from the spike for S-031a/b (adopted into the backlog): an image-only paragraph saves as
+`<div>` like legacy, because the email theme's `p` margin would add up to 32px around each image
+(`legacy/shared/src/theme/email-theme.mustache:111-113`); the drop list names lost words; `<caption>` stays a
 fallback case for MVP; the import check and the editor chunk are measured in a real browser.
 
 **Acceptance criteria** (backlog stories S-031s spike, S-031a editor core, S-031b tables / paste /
