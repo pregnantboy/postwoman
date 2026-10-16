@@ -174,6 +174,7 @@ to an enum is awkward in migrations); enums aren't a fail.
 |---|---|---|---|---|
 | 2026-10-16 | `58f8d27..a96c0e2` | S-001 | **2 fails** (A11, A22), rest pass or n/a. Lint, typecheck, 23 unit tests green in a clean worktree (pnpm 11.21.0, Node 24.18.0) | engineer + PM, 2026-10-16 |
 | 2026-10-16 | `84c58a0..52e059f` | S-003 | **2 fails** (B2, B27 test), 3 should-fix, rest pass. Lint, `db:check`, 25 unit and 14 int tests green in a clean worktree; my probe confirmed maintenance-created children get the reloptions and app-role grants | engineer + PM, 2026-10-16 |
+| 2026-10-16 | `7cccb8d`, `a8b7eed` (fix commits) | S-001, S-003 | **All fails closed** (A11, A22, B2, B25, B27) plus the 3 should-fixes and IE-10's bootstrap items. At `a8b7eed`: lint, typecheck, `db:check`, 109 unit, 15 int tests green in a clean worktree | engineer + PM, 2026-10-16 |
 
 ### SA-8: S-001 `58f8d27..a96c0e2` (commit `a96c0e2`)
 
@@ -248,3 +249,17 @@ Should-fix (not blocking): `migrate.ts:11` comment says migrator needs no CREATE
 Accepted choices: schema-to-schema FK imports (now in arch §4.1); `CREATE ON DATABASE` + pg_partman README grants for migrator (passed to infra-expert, IE-10); broad DML until S-004, which must also make `suppression_policy` read-only for app roles (arch §8.2).
 
 IE-10 cross-review (2026-10-16): agreed with all of it: `infinite_time_partitions` (B25 now fail), `--passWithNoTests` removal (blocking, as in SA-10), `GRANT migrator TO CURRENT_USER` before `AUTHORIZATION migrator` / `ALTER DEFAULT PRIVILEGES FOR ROLE migrator` (PG16+ CREATEROLE master), PG17 `transaction_timeout` values, B27 test gap (same finding).
+
+### Re-review of fix commits (2026-10-16)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| A11 | pass | `7cccb8d`: `apps/api/src/route.ts` `middleware()` marker; unmarked `app.use()` layers reported as `use <name>`, `app.all()` as `all`; `app.ts` marks helmet, pino-http, both parsers, 404, error handler; `app.test.ts` expects `use sneaky` and `all /every` |
+| A22 | pass | `7cccb8d`: `req.headers.referer` in `redact` (`app.ts`); logging test sends a Referer with `r=<email>` |
+| B2 | pass | `a8b7eed`: `identity/schema.ts:9` `text('logo_s3_key')`; `0000_tables.sql` and snapshots updated |
+| B25 | pass | `a8b7eed`: `0002_partitioning.sql` `infinite_time_partitions = true` for both; asserted in the part_config test |
+| B27 | pass | `a8b7eed`: `migrate.int.test.ts` "partitions made later by maintenance..." (premake 6, wrapper as `jobs`, ≥ 3 new children with all reloptions, readable by `api`) |
+| Should-fixes | pass | `migrate.ts:11` comment corrected; `bootstrap.sql` `USAGE ON SCHEMA ops TO jobs` only; hand-written comments at `0000` `PARTITION BY` lines |
+| IE-10 items | pass (infra-expert owns the verdict) | `GRANT migrator TO CURRENT_USER`, conditional `rds_iam`, `transaction_timeout` values, `test:int` without `--passWithNoTests` |
+
+S-001 and S-003 have no open SA findings. Carried, outside these stories: C-13 IAM password provider (before first AWS deploy), grant narrowing and read-only `suppression_policy` (S-004), transactional body columns (S-082).
