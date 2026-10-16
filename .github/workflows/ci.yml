@@ -31,6 +31,7 @@ jobs:
           NPM_TASKFORCESH_TOKEN: ${{ secrets.NPM_TASKFORCESH_TOKEN }}
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm db:check
       - run: pnpm test
       - run: pnpm build
 

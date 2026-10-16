@@ -3,7 +3,7 @@ import { loadConfig } from './config.js';
 
 describe('loadConfig', () => {
   it('applies defaults', () => {
-    expect(loadConfig({})).toEqual({ NODE_ENV: 'development', LOG_LEVEL: 'info', PORT: 3000 });
+    expect(loadConfig({})).toMatchObject({ NODE_ENV: 'development', LOG_LEVEL: 'info', PORT: 3000, DB_POOL_MAX: 10 });
   });
 
   it('names the bad key without printing its value', () => {

@@ -11,7 +11,10 @@
     "typecheck": "tsc -b && pnpm --filter @postwoman/web typecheck",
     "lint": "eslint .",
     "test": "vitest run --project unit",
-    "test:int": "vitest run --project int --passWithNoTests"
+    "test:int": "vitest run --project int --passWithNoTests",
+    "db:check": "pnpm --filter @postwoman/core db:check",
+    "db:migrate": "node packages/core/dist/db/migrate.js",
+    "db:seed": "node packages/core/dist/db/seed.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,5 +1,6 @@
 // Code in packages/core/src/<module>/ may reach another module only through <module>/index.ts
 // (FE-5 rule 1, ADR 0002). Top-level files in core/src (config.ts, errors.ts) are shared by all.
+// One exception: a schema.ts may import another module's schema.ts, for foreign keys only.
 import path from 'node:path';
 
 const CORE_SRC = `${path.sep}packages${path.sep}core${path.sep}src${path.sep}`;
@@ -29,7 +30,8 @@ export default {
       const source = node.source?.value;
       if (typeof source !== 'string' || !source.startsWith('.')) return;
       const to = locate(path.resolve(path.dirname(context.filename), source));
-      if (to && to[0] !== from[0] && !INDEX.has(to[1])) {
+      const fkOnly = from[1] === 'schema.ts' && /^schema\.(js|ts)$/.test(to?.[1] ?? '');
+      if (to && to[0] !== from[0] && !INDEX.has(to[1]) && !fkOnly) {
         context.report({ node: node.source, messageId: 'deep', data: { module: to[0], source } });
       }
     };

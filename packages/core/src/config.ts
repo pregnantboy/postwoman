@@ -6,6 +6,13 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  PGHOST: z.string().default('localhost'),
+  PGPORT: z.coerce.number().int().default(5432),
+  PGDATABASE: z.string().default('postwoman'),
+  PGUSER: z.string().default('api'),
+  // Local only. In AWS the password is an RDS IAM token (infra.md §5); that lands with S-006.
+  PGPASSWORD: z.string().optional(),
+  DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
 });
 
 export type Config = z.infer<typeof schema>;

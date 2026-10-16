@@ -1,0 +1,126 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  unique,
+} from 'drizzle-orm/pg-core';
+import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
+import { campaigns } from '../campaigns/schema.js';
+
+// architecture.md §5.1 Sending.
+export const campaignRuns = pgTable(
+  'campaign_runs',
+  {
+    id: id(),
+    campaignId: ref().notNull().references(() => campaigns.id),
+    kind: text().notNull(),
+    status: text().notNull().default('materialising'),
+    chunkCount: integer().notNull().default(0),
+    materialisedAt: tstz(),
+    finishedAt: tstz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('campaign_runs_kind_check', isIn(t.kind, ['initial', 'retry'])),
+    check('campaign_runs_status_check', isIn(t.status, ['materialising', 'running', 'stopped', 'halted', 'done'])),
+  ],
+);
+
+export const DELIVERY_STATUSES = [
+  'queued',
+  'sending',
+  'accepted',
+  'delivered',
+  'opened',
+  'bounced',
+  'complained',
+  'rejected',
+  'failed',
+  'unsent',
+  'skipped_blacklisted',
+  'skipped_unsubscribed',
+  'invalid',
+  'unconfirmed',
+] as const;
+
+// One row per recipient for the life of the campaign. At most 3 indexes (PK, chunk lookup, unique
+// key); status is not indexed so updates can be HOT (IE-4 #5, FE-2 C1/C2).
+export const deliveries = pgTable(
+  'deliveries',
+  {
+    id: bigint({ mode: 'number' }).generatedByDefaultAsIdentity(),
+    campaignId: ref().notNull().references(() => campaigns.id),
+    firstRunId: ref().notNull().references(() => campaignRuns.id),
+    activeRunId: ref().notNull().references(() => campaignRuns.id),
+    chunkNo: integer().notNull(),
+    importRowNo: integer().notNull(),
+    recipient: text().notNull(),
+    params: jsonb().notNull().default({}),
+    status: text().notNull().default('queued'),
+    attempt: integer().notNull().default(0),
+    leaseUntil: tstz(),
+    providerMessageId: text(),
+    errorClass: text(),
+    errorCode: text(),
+    errorDetail: text(),
+    queuedAt: tstz().notNull(), // set once at materialise, never changes
+    sentAt: tstz(),
+    deliveredAt: tstz(),
+    openedAt: tstz(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.id, t.queuedAt] }),
+    index('deliveries_active_run_chunk_idx').on(t.activeRunId, t.chunkNo),
+    unique('deliveries_first_run_row_key').on(t.firstRunId, t.importRowNo, t.queuedAt),
+    check('deliveries_status_check', isIn(t.status, DELIVERY_STATUSES)),
+  ],
+);
+
+// No FKs on delivery_id/transactional_id: deliveries is partitioned, events can outlive redacted
+// rows, and weekly partition drops must not cascade (architecture.md §5.1).
+export const deliveryEvents = pgTable(
+  'delivery_events',
+  {
+    providerEventId: text().notNull(),
+    occurredAt: tstz().notNull(),
+    deliveryId: bigint({ mode: 'number' }),
+    transactionalId: bigint({ mode: 'number' }),
+    type: text().notNull(),
+    raw: jsonb().notNull(),
+  },
+  (t) => [unique('delivery_events_provider_event_key').on(t.providerEventId, t.occurredAt)],
+);
+
+const counter = () => bigint({ mode: 'number' }).notNull().default(0);
+
+// 16 shards per campaign, summed on read: no hot stats row (IE-4 #3, FE-2 C3).
+export const campaignStatsShards = pgTable(
+  'campaign_stats_shards',
+  {
+    campaignId: ref().notNull().references(() => campaigns.id),
+    shard: smallint().notNull(),
+    accepted: counter(),
+    delivered: counter(),
+    opened: counter(),
+    bounced: counter(),
+    complained: counter(),
+    rejected: counter(),
+    failed: counter(),
+    unsent: counter(),
+    skippedBlacklisted: counter(),
+    skippedUnsubscribed: counter(),
+    invalid: counter(),
+    unconfirmed: counter(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.shard] }),
+    check('campaign_stats_shards_shard_check', sql`${t.shard} BETWEEN 0 AND 15`),
+  ],
+);

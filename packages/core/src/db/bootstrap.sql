@@ -1,0 +1,51 @@
+-- Postgres bootstrap (D-040). Run once per environment by the master user, before the first migrate:
+-- in AWS by the human (Pulumi or runbook), locally from /docker-entrypoint-initdb.d, and by the
+-- Testcontainers setup. Creates what migrator must not be able to: roles, their timeouts, and the
+-- pg_partman extension. Idempotent. Passwords are not set here: locally see
+-- docker/postgres/local-passwords.sql; in AWS grant rds_iam to each login role (infra.md §5).
+
+DO $$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['migrator', 'api', 'worker', 'jobs', 'readonly'] LOOP
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('CREATE ROLE %I LOGIN', r);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Session timeouts by role, not by SET in app code (architecture.md §5.2). PROPOSED values,
+-- pending infra-expert: interactive roles fail fast; jobs runs chunked imports/exports.
+ALTER ROLE api SET statement_timeout = '30s';
+ALTER ROLE api SET lock_timeout = '10s';
+ALTER ROLE api SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE worker SET statement_timeout = '30s';
+ALTER ROLE worker SET lock_timeout = '10s';
+ALTER ROLE worker SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE jobs SET statement_timeout = '5min';
+ALTER ROLE jobs SET lock_timeout = '10s';
+ALTER ROLE jobs SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE readonly SET statement_timeout = '5min';
+ALTER ROLE readonly SET default_transaction_read_only = on;
+ALTER ROLE migrator SET lock_timeout = '10s';
+
+-- migrator owns the schema objects. CREATE on the database because drizzle's migrator runs
+-- CREATE SCHEMA IF NOT EXISTS for its journal schema, which checks the privilege even if it exists.
+GRANT USAGE, CREATE ON SCHEMA public TO migrator;
+DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO migrator', current_database()); END $$;
+CREATE SCHEMA IF NOT EXISTS ops AUTHORIZATION migrator;
+
+-- pg_partman v5 in its own schema; migrator calls create_parent and owns the partitions.
+CREATE SCHEMA IF NOT EXISTS partman;
+CREATE EXTENSION IF NOT EXISTS pg_partman SCHEMA partman;
+GRANT USAGE ON SCHEMA partman TO migrator;
+GRANT SELECT, INSERT, UPDATE, DELETE ON partman.part_config, partman.part_config_sub TO migrator;
+
+-- App roles: DML on migrator's tables. Narrowing to each module's tables and insert-only
+-- audit_log is S-004 (infra.md §4.3).
+GRANT USAGE ON SCHEMA public, ops TO api, worker, jobs, readonly;
+ALTER DEFAULT PRIVILEGES FOR ROLE migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO api, worker, jobs;
+ALTER DEFAULT PRIVILEGES FOR ROLE migrator IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO api, worker, jobs;
+ALTER DEFAULT PRIVILEGES FOR ROLE migrator IN SCHEMA public GRANT SELECT ON TABLES TO readonly;

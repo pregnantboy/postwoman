@@ -1,2 +1,3 @@
-// Public interface of the db module. Other modules import only this file (lint rule postwoman/module-boundaries).
-export {};
+// Public interface of the db module: client, transaction helper, column helpers for schema files.
+export { createDb, withTx, type Db, type Tx } from './client.js';
+export * from './columns.js';

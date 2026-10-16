@@ -1,0 +1,121 @@
+import { sql } from 'drizzle-orm';
+import { boolean, check, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
+import { campaigns } from '../campaigns/schema.js';
+import { users } from '../identity/schema.js';
+
+// architecture.md §5.1 Lists and suppression; ADR 0003; scopes per D-022, D-036.
+export const mailingLists = pgTable('mailing_lists', {
+  id: id(),
+  ownerUserId: ref().notNull().references(() => users.id),
+  teamId: ref(), // reserved for teams (G-01, D-014)
+  name: text().notNull(),
+  memberCount: integer().notNull().default(0),
+  createdAt: createdAt(),
+  deletedAt: tstz(),
+});
+
+export const imports = pgTable(
+  'imports',
+  {
+    id: id(),
+    campaignId: ref().references(() => campaigns.id),
+    mailingListId: ref().references(() => mailingLists.id),
+    s3Key: text().notNull(),
+    etag: text(),
+    filename: text().notNull(),
+    status: text().notNull().default('processing'),
+    rowCount: integer().notNull().default(0),
+    invalidCount: integer().notNull().default(0),
+    duplicateCount: integer().notNull().default(0),
+    blacklistedCount: integer().notNull().default(0),
+    unsubscribedCount: integer().notNull().default(0),
+    error: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('imports_status_check', isIn(t.status, ['processing', 'ready', 'failed', 'superseded'])),
+    check('imports_target_check', sql`num_nonnulls(${t.campaignId}, ${t.mailingListId}) = 1`),
+  ],
+);
+
+export const importRows = pgTable(
+  'import_rows',
+  {
+    importId: ref()
+      .notNull()
+      .references(() => imports.id, { onDelete: 'cascade' }),
+    rowNo: integer().notNull(),
+    recipientNormalised: text().notNull(),
+    params: jsonb().notNull().default({}),
+    problem: text(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.importId, t.rowNo] }),
+    check('import_rows_problem_check', isIn(t.problem, ['invalid', 'duplicate', 'blacklisted', 'unsubscribed'])),
+  ],
+);
+
+export const mailingListMembers = pgTable(
+  'mailing_list_members',
+  {
+    listId: ref()
+      .notNull()
+      .references(() => mailingLists.id, { onDelete: 'cascade' }),
+    recipientNormalised: text().notNull(),
+    params: jsonb().notNull().default({}),
+    addedAt: createdAt(),
+    sourceImportId: ref().references(() => imports.id, { onDelete: 'set null' }),
+  },
+  (t) => [primaryKey({ columns: [t.listId, t.recipientNormalised] })],
+);
+
+export const suppressions = pgTable(
+  'suppressions',
+  {
+    id: id(),
+    scopeType: text().notNull(),
+    scopeId: ref().notNull(), // list id or officer (user) id, so no FK
+    recipientNormalised: text().notNull(),
+    sourceCampaignId: ref().references(() => campaigns.id),
+    reason: text(), // optional, asked after unsubscribing (D-022)
+    via: text().notNull(),
+    createdAt: createdAt(),
+    digestSentAt: tstz(),
+    liftedAt: tstz(),
+  },
+  (t) => [
+    check('suppressions_scope_type_check', isIn(t.scopeType, ['list', 'officer'])),
+    check('suppressions_via_check', isIn(t.via, ['link_v1', 'link_v2', 'one_click', 'migrated'])),
+    // One active suppression per scope and address.
+    uniqueIndex('suppressions_active_key')
+      .on(t.scopeType, t.scopeId, t.recipientNormalised)
+      .where(sql`${t.liftedAt} IS NULL`),
+  ],
+);
+
+// Seeded by migration, changed only by audited migration (D-033).
+export const suppressionPolicy = pgTable(
+  'suppression_policy',
+  {
+    campaignTargetType: text().primaryKey(),
+    recordsScope: text().notNull(),
+    enforced: boolean().notNull(),
+  },
+  (t) => [
+    check('suppression_policy_target_check', isIn(t.campaignTargetType, ['list', 'import'])),
+    check('suppression_policy_scope_check', isIn(t.recordsScope, ['list', 'officer'])),
+  ],
+);
+
+// Global; includes complaints (D-006).
+export const emailBlacklist = pgTable(
+  'email_blacklist',
+  {
+    recipientNormalised: text().primaryKey(),
+    reason: text().notNull(),
+    sourceEventId: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [check('email_blacklist_reason_check', isIn(t.reason, ['hard_bounce', 'complaint', 'manual']))],
+);
