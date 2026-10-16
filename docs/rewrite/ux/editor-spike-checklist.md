@@ -3,7 +3,10 @@
 Owner: ux-designer. Input to fullstack-engineer's S-031s report
 (`docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md`); reviewed against this file in UX-8.
 Basis: `editor-survey.md` §2 (U1-U9), §5 exit criteria, §6 / D-030; `accessibility.md`.
-Status: **provisional** until real stored bodies arrive (Q-021).
+Status: **closed.** TipTap 3 accepted (D-042). After D-043 (no legacy messages are migrated or
+opened in the editor), sections B and C and verdict conditions 2, 4 and 6 are kept for the record
+only. Still live: A7 (re-save stability), D (Word paste), E (T3, keyboard and screen reader) and
+verdict conditions 1, 3, 5 and 7.
 
 The question for officers is simple: **if I reopen an old message, or paste from Word, will citizens
 receive what I meant to send?** Every item below is a yes/no the report must answer with evidence.

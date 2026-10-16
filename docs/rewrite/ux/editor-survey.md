@@ -2,10 +2,10 @@
 
 Owners: ux-designer (officer-facing criteria, §2-§3) and fullstack-engineer (technical criteria,
 §4, merged from `docs/rewrite/notes/fullstack-engineer-editor-notes.md` with credit). PM decides.
-Status: **decided (D-020): TipTap 3, storing HTML, with our own toolbar. Runner-up: Lexical.**
-§6 decided as D-030. **Spike S-031s done (2026-10-16): ux-designer and fullstack-engineer recommend accepting TipTap 3,
-provisional on Q-021; the human decides**
-(§5 "Spike result"; item-by-item verdict in `editor-spike-checklist.md`).
+Status: **decided (D-020): TipTap 3, storing HTML, with our own toolbar. Accepted after the S-031s
+spike (D-042, 2026-10-16).** No legacy messages are migrated or opened in the editor (D-043), so
+legacy import (U9, T2) and the D-030 fallback (§6) no longer apply. Word paste stays in scope.
+Spike result in §5; item-by-item verdict in `editor-spike-checklist.md`.
 
 Verification: versions, licences and dates were checked by fullstack-engineer on the npm registry
 and GitHub API on 2026-10-15. ux-designer had no web access; officer ratings come from the
@@ -47,7 +47,7 @@ repeat it.
 | U6 | **Tables**, including those pasted from Word | Appointment and payment details are tabular |
 | U7 | **Keyboard and screen reader**: toolbar reachable and operable by keyboard, Tab leaves the editor, formatting announced, fields readable | WCAG 2.2 AA (`accessibility.md`); officers include assistive tech users |
 | U8 | **Preview fidelity**: what the officer sees is close to what citizens receive in Outlook and Gmail | Wrong-looking emails are a content mistake |
-| U9 | **Old templates open unchanged** when an officer duplicates a legacy campaign | Officers reuse past campaigns (F-13); a reformatted template looks like a bug |
+| U9 | **Saved messages reopen unchanged**: a Postwoman message saved, reopened and duplicated (F-13) looks the same. *Originally "legacy templates open unchanged"; legacy import dropped by D-043.* | Officers reuse past campaigns; a reformatted message looks like a bug |
 
 ## 3. Candidates: officer-facing assessment
 
@@ -80,7 +80,7 @@ facts §3.1); see that file for the test method behind each criterion.
 | # | Criterion |
 |---|---|
 | T1 | Email-client-safe output (tables, inline styles, no classes or flex/grid, sized images) |
-| T2 | Legacy HTML import is lossless for the corpus (Word fixtures + ~20 stored bodies) |
+| T2 | Legacy HTML import is lossless for the corpus (Word fixtures + ~20 stored bodies). *Stored-body import dropped by D-043; the re-save stability part stays* |
 | T3 | Output stays inside the legacy XSS allowlist (`xss-options.ts:33-108`) |
 | T4 | Variable node serialises to exactly `{{name}}`; variables allowed in `href` and `img[src]` |
 | T5 | Headless testability in jsdom (Vitest) |
@@ -116,7 +116,7 @@ Both sides agree, for different reasons:
   closest to Word and Outlook, supports tables, and lets us meet WCAG 2.2 AA ourselves. Builders
   and block editors don't fit how officers write.
 - **Engineering (fullstack-engineer):** HTML storage matches the parity pipeline, the
-  transactional API and migrated campaigns. The schema can be held inside the allowlist (T3), and
+  transactional API (and, before D-043, migrated campaigns). The schema can be held inside the allowlist (T3), and
   the editor is testable headless (T5). It's MIT and actively released.
 
 **Spike exit criteria** (both owners agreed and sign off):
@@ -129,11 +129,11 @@ Both sides agree, for different reasons:
 4. U2: pasting the Word fixtures keeps headings, lists, links and tables.
 
 **Spike result (S-031s, 2026-10-16).** Report: `docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md`;
-checklist and verdict: `editor-spike-checklist.md`. Recommendation: **accept TipTap 3**, provisional
-until real stored bodies are tested (Q-021). The final accept/reject decision is with the human.
-1. T2: **met provisionally.** 40 of 40 bodies shaped like legacy saves (the 18 converter test strings
-   plus 22 synthetic ones) open with no meaning-changing difference, and all bodies are stable on a
-   second save. One allowlist-only body (`<caption>`) falls back to D-030, as designed.
+checklist and verdict: `editor-spike-checklist.md`. **Accepted (D-042).** The real-body caveat
+(Q-021) was dropped by D-043.
+1. T2: **met.** 40 of 40 bodies shaped like legacy saves open with no meaning-changing difference,
+   and all 59 bodies are stable on a second save. After D-043 only the re-save stability result
+   still matters (U9).
 2. T3: **met.** 500 random documents pass `filterXSS` unchanged.
 3. U7: **not tested** (no toolbar yet). Moved into S-031a's definition of done; D-020 reopens if
    Tab can't leave the editor or field tokens can't be announced.
@@ -141,14 +141,15 @@ until real stored bodies are tested (Q-021). The final accept/reject decision is
    (TipTap alone fails), and a single pasted paragraph loses its alignment (fix in S-031b).
 
 Changes from the spike for S-031a/b (adopted into the backlog): an image-only paragraph saves as
-`<div>` like legacy, because the email theme's `p` margin would add up to 32px around each image
-(`legacy/shared/src/theme/email-theme.mustache:111-113`); the drop list names lost words; `<caption>` stays a
-fallback case for MVP; the import check and the editor chunk are measured in a real browser.
+`<div>`, because the email theme's `p` margin would add up to 32px around each image
+(`legacy/shared/src/theme/email-theme.mustache:111-113`); a single pasted paragraph keeps its
+alignment; the editor chunk is measured in a real browser. The drop list, `<caption>` fallback and
+import-check items went away with D-043.
 
-**Acceptance criteria** (backlog stories S-031s spike, S-031a editor core, S-031b tables / paste /
-legacy load, S-038 fallbacks):
+**Acceptance criteria** (backlog stories S-031s spike, S-031a editor core, S-031b tables and
+paste, S-038 fallbacks):
 1. Fixed toolbar with labelled buttons: bold, italic, underline, heading (Normal, H1, H2, H4, as
-   in legacy `RichTextEditor.tsx:67-70`, so stored templates keep their headings), bulleted and
+   in legacy `RichTextEditor.tsx:67-70`, which officers already know), bulleted and
    numbered list, alignment, link, image, table, attachment, Insert field. Keyboard: Tab moves into
    and out of the toolbar and editor; arrow keys inside the toolbar; standard shortcuts
    (Ctrl/Cmd+B, I, U, K).
@@ -163,9 +164,13 @@ legacy load, S-038 fallbacks):
    as tables.
 6. Paste from Word/Outlook passes the legacy fixtures as regression tests.
 7. Preview renders through the same server renderer used for sending (U8).
-8. Opening a legacy template and saving without edits produces equivalent output (U9, T2).
+8. Reopening or duplicating a saved message and saving without edits produces identical output (U9).
 
-## 6. Legacy bodies that don't import cleanly (decided, D-030)
+## 6. Legacy bodies that don't import cleanly (superseded by D-043)
+
+No legacy message is ever opened in the editor (D-043), so this fallback is not built. The
+wireframe (former frame 8 of `wireframes/01-create-and-send.html`) and component were removed.
+The officer UI has no HTML mode. The original D-030 design is kept below for the record.
 
 If the T2 spike shows loss for some stored legacy bodies:
 
@@ -180,8 +185,4 @@ fullstack-engineer first proposed an "edit as HTML" mode (FE notes §4) and with
 this: officers won't hand-write HTML that the sanitiser then strips, and there is less to build.
 Nothing is dropped silently, and the spike measures how often this happens.
 
-Spike outcome: the fallback fired for 0 of 40 bodies shaped like legacy saves, so most officers
-will never see it. It is buildable as specified. The same load-save-compare runs in the browser on
-first open and is cached per body. The interaction, including checking, copied and check-failed
-states, is wireframed in `wireframes/01-create-and-send.html` frame 8 (component OldMessageNotice
-in `components.md`).
+Spike outcome, before D-043: the fallback fired for 0 of 40 bodies shaped like legacy saves.

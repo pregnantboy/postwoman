@@ -338,9 +338,11 @@ Load errors show "Couldn't load this campaign. Retry" instead of "Page not found
 Duplicate (F-13) says what is copied: "Copies the message and settings. Recipients and test sends
 are not copied." This matches legacy's template-only duplicate (F-13).
 
-Migrated campaigns (D-029): a campaign that was still scheduled in legacy at cutover arrives as a
-draft with a banner: "This was scheduled in the old Postman for Tue 20 Oct, 9:00 am SGT. It has
-not been sent. Check it and schedule it again." The officer also gets an email.
+No legacy campaigns are migrated (D-043, superseding D-029 (3)): every officer starts with an
+empty list, and Duplicate only copies Postwoman campaigns. Officers will look for their old
+campaigns, so the empty state (P-9) says where they are: "Campaigns you sent from the old Postman
+aren't here. You can still view them at legacy.postman.gov.sg until [switch-off date]." Primary
+action: "Create campaign". After switch-off, the sentence about legacy is removed.
 
 **Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
 
@@ -501,7 +503,8 @@ Backend: a stop flag checked by workers before each hand-off, plus Stopping and 
 | — | Upload row cap | 1,000,000 rows per file (D-022). |
 
 Field fallback values (`{{name|there}}`, J2): P1 after the parity port (D-025).
-Editor: TipTap 3, storing HTML, with our own toolbar (D-020; `editor-survey.md`).
+Editor: TipTap 3, storing HTML, with our own toolbar (D-020, accepted after the spike in D-042;
+`editor-survey.md`). Legacy messages are never opened in it (D-043); Word paste stays.
 
 Dependencies raised in FE-3, both resolved in `architecture.md` v3 (review log):
 - "Keep duplicates" opt-out (D-008): FE-2 C1 fixed by a unique key on
@@ -557,7 +560,7 @@ Dependencies raised in FE-3, both resolved in `architecture.md` v3 (review log):
 | J5 Review, send, schedule | S-023 (blockers), S-051, S-054 |
 | J6 Protected email | S-037, S-044, S-072 |
 | J7 Track and report | S-061, S-062, S-055 (stop/resume), S-056 (retry), S-057 (halt), S-058 (completion email), S-060 |
-| J8 Campaign list | S-020, S-022, S-101, S-110a (migrated drafts) |
+| J8 Campaign list | S-020, S-022, S-101 |
 | J9 From addresses | S-090 (incl. used-by and Review block, D-034), S-091 (admin), S-124 (in-app request form, P2) |
 | J10 Mailing lists | S-042, S-053 |
 | J11 Unsubscribe | S-070, S-071 |

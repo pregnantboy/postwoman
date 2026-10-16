@@ -77,7 +77,6 @@
   <a href="#f5">5 Review: ready</a>
   <a href="#f6">6 Confirm send</a>
   <a href="#f7">7 Schedule</a>
-  <a href="#f8">8 Old-editor message</a>
 </nav>
 <main>
 
@@ -313,59 +312,6 @@
       <div class="alert err" role="alert">Error state: "We couldn't schedule this campaign. Nothing has changed. Try again." (No page reload.)</div>
     </div>
     <p>Success: campaign page in the <strong>Scheduled</strong> state (wireframe 03, frame 1).</p>
-  </div>
-</section>
-
-<!-- Frame 8. D-030 fallback, confirmed against the S-031s spike (docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md §C; verdict in ux/editor-spike-checklist.md). Legacy loads any stored body into draft-js with no check (legacy/frontend/src/components/common/rich-text-editor/RichTextEditor.tsx:497-508; utils/Converter.ts:815-834). -->
-<section class="frame" id="f8" aria-labelledby="f8h">
-  <h2 id="f8h">8. Message from the old editor: checking, opens normally, read-only, copy confirm, copied, check failed</h2>
-  <p class="note">Appears when an officer duplicates a legacy campaign (F-13) or opens a migrated draft. The app loads the stored body into the editor, saves it, and compares the two (spike C4). The result is cached per body, so the check runs once (proposed: <code>email_templates.body_origin</code> and a cached <code>body_check</code> keyed by a hash of the body; schema change pending system-architect and PM). The check runs in a detached headless editor, and the live editor isn't created until it resolves, so nothing auto-saves: the stored body changes only when the officer confirms "Copy into a new message". In the read-only state the body is excluded from auto-save, while subject, sender and reply-to still save. It fires only on a meaning-changing difference (checklist C1). In the spike, 0 of 40 bodies saved by the old editor fired, so most officers only ever see "opens normally".</p>
-  <div class="screen">
-    <h4>Checking (first open only; up to about 1 s for a large table)</h4>
-    <div class="editor"><div class="body" role="status"><span class="spin">Opening the message from the old editor</span></div></div>
-    <p class="hint">Toolbar is hidden until the check finishes, so nothing can be typed into a message that may switch to read-only.</p>
-
-    <h4>Opens normally (no meaning-changing difference)</h4>
-    <p>Normal Message step (frame 2), with no banner. Cosmetic-only differences (for example a colour written as <code>rgb(1, 2, 3)</code>) don't interrupt the officer (checklist C2).</p>
-
-    <h4>Read-only (a meaning-changing difference was found)</h4>
-    <label id="f8bl">Message</label>
-    <div class="alert warn" id="f8w">
-      <strong>Some formatting from the old editor can't be edited here.</strong>
-      This message is shown exactly as recipients will get it. To change it, copy it into a new message.
-      <div class="row" style="margin-top:8px"><button class="primary" aria-haspopup="dialog">Copy into a new message</button></div>
-    </div>
-    <div class="preview" aria-labelledby="f8bl" aria-describedby="f8w">
-      <p>Dear <span class="token">{{name}}</span>,</p>
-      <table style="border-collapse:collapse"><caption><strong>Fees</strong></caption>
-        <tr><th style="border:1px solid #999;padding:4px">Item</th><th style="border:1px solid #999;padding:4px">Fee</th></tr>
-        <tr><td style="border:1px solid #999;padding:4px">Form</td><td style="border:1px solid #999;padding:4px">$10</td></tr></table>
-      <p>Ministry of Health</p>
-    </div>
-    <p class="hint">Preview = the stored HTML after the sanitiser, rendered by the same renderer as test sends (U8). Fields are highlighted, and unknown fields are flagged as in frame 2. No toolbar, no caret. The rest of the step (subject, sender, reply-to) stays editable.</p>
-    <p class="hint"><strong>Proposed, PM to confirm:</strong> the old message can be tested and sent unchanged. It is the HTML legacy already sent, and it passes the same sanitiser at send. Only editing is blocked.</p>
-
-    <h4>Copy confirm (sgds-modal; initial focus on "Go back")</h4>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f8t" aria-describedby="f8d">
-      <h3 id="f8t">Copy into a new message?</h3>
-      <div id="f8d">
-        <p>The new message replaces this one in this draft. These parts will change:</p>
-        <ul>
-          <li>The table caption "Fees" becomes the first row of the table</li>
-        </ul>
-        <p class="hint">Everything else, including fields and links, is copied. To get the old message back, duplicate the original campaign again.</p>
-      </div>
-      <div class="row"><button class="primary">Copy without these</button><button>Go back</button></div>
-    </div>
-    <p class="hint">The list uses the spike's officer phrases (report §C3), with one line per change: the spike's "1 table caption, 1 table cell" for S18 describes a single change, so it's shown once. It names the lost words, never "some text" (UX-8 condition 4). Every difference the classifier finds produces a line, so there's no "can't name" state. A compare that throws is shown as "Check failed" below.</p>
-
-    <h4>Copied</h4>
-    <div class="alert ok" role="status">Copied into a new message. Changed: the table caption "Fees" is now the first row of the table. <button style="min-height:32px">Dismiss</button></div>
-    <p class="hint">Normal editor (frame 2). The note stays until dismissed or the officer leaves the step. Focus moves to the editor. Any earlier test send is marked out of date (D-022).</p>
-
-    <h4>Check failed (error in the compare)</h4>
-    <div class="alert err" role="alert">We couldn't open this message for editing. It's shown read-only below and can still be sent as it is. <button style="min-height:32px">Try again</button></div>
-    <p class="hint">Fails safe: shown read-only, never loaded half-imported. Copy is not offered until a check succeeds.</p>
   </div>
 </section>
 
