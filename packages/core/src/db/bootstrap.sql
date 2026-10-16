@@ -38,8 +38,12 @@ CREATE SCHEMA IF NOT EXISTS ops AUTHORIZATION migrator;
 -- pg_partman v5 in its own schema; migrator calls create_parent and owns the partitions.
 CREATE SCHEMA IF NOT EXISTS partman;
 CREATE EXTENSION IF NOT EXISTS pg_partman SCHEMA partman;
-GRANT USAGE ON SCHEMA partman TO migrator;
-GRANT SELECT, INSERT, UPDATE, DELETE ON partman.part_config, partman.part_config_sub TO migrator;
+-- Grants as in pg_partman's README for a non-superuser maintainer role.
+GRANT ALL ON SCHEMA partman TO migrator;
+GRANT ALL ON ALL TABLES IN SCHEMA partman TO migrator;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA partman TO migrator;
+GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA partman TO migrator;
+DO $$ BEGIN EXECUTE format('GRANT TEMPORARY ON DATABASE %I TO migrator', current_database()); END $$;
 
 -- App roles: DML on migrator's tables. Narrowing to each module's tables and insert-only
 -- audit_log is S-004 (infra.md §4.3).

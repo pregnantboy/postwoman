@@ -28,7 +28,8 @@ const q = async (sql: string, params: unknown[] = []) => (await migrator.query(s
 
 describe('migrations from empty, as migrator (B46)', () => {
   it('creates every architecture §5.1 table', async () => {
-    const rows = await q(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`);
+    const rows = await q(`SELECT relname AS tablename FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND NOT relispartition ORDER BY 1`);
     expect(rows.map((r) => r.tablename)).toEqual(
       [
         'agencies', 'allowed_emails', 'api_keys', 'audit_log', 'campaign_runs', 'campaign_stats_shards',
@@ -82,6 +83,87 @@ describe('migrations from empty, as migrator (B46)', () => {
     try {
       await api.query(`INSERT INTO agencies (name) VALUES ('Test Agency')`);
       expect((await api.query(`SELECT count(*)::int AS n FROM agencies`)).rows[0].n).toBe(2);
+    } finally {
+      await api.end();
+    }
+  });
+});
+
+describe('partitioning (pg_partman v5)', () => {
+  it('uses pg_partman major 5, as RDS PG17 does', async () => {
+    const [row] = await q(`SELECT extversion FROM pg_extension WHERE extname = 'pg_partman'`);
+    expect(row.extversion).toMatch(/^5\./);
+  });
+
+  it('registers deliveries monthly and delivery_events weekly with 30-day drop', async () => {
+    expect(
+      await q(`SELECT parent_table, partition_interval, premake, retention, retention_keep_table
+               FROM partman.part_config ORDER BY 1`),
+    ).toEqual([
+      { parent_table: 'public.deliveries', partition_interval: '1 mon', premake: 3, retention: null, retention_keep_table: true },
+      { parent_table: 'public.delivery_events', partition_interval: '7 days', premake: 4, retention: '30 days', retention_keep_table: false },
+    ]);
+  });
+
+  it('premakes future partitions and keeps a default partition', async () => {
+    const children = async (parent: string) =>
+      (await q(`SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                WHERE i.inhparent = $1::regclass`, [parent])).map((r) => r.relname as string);
+    const future = async (parent: string) =>
+      (await q(`SELECT count(*)::int AS n FROM partman.show_partitions($1) p
+                JOIN LATERAL partman.show_partition_info(p.partition_schemaname || '.' || p.partition_tablename) i ON true
+                WHERE i.child_start_time > now()`, [parent]))[0].n as number;
+    expect(await children('public.deliveries')).toContain('deliveries_default');
+    expect(await children('public.delivery_events')).toContain('delivery_events_default');
+    expect(await future('public.deliveries')).toBeGreaterThanOrEqual(3);
+    expect(await future('public.delivery_events')).toBeGreaterThanOrEqual(4);
+  });
+
+  it('deliveries has exactly the 3 allowed indexes', async () => {
+    const rows = await q(`SELECT indexname FROM pg_indexes WHERE tablename = 'deliveries' ORDER BY 1`);
+    expect(rows.map((r) => r.indexname)).toEqual([
+      'deliveries_active_run_chunk_idx',
+      'deliveries_first_run_row_key',
+      'deliveries_id_queued_at_pk',
+    ]);
+  });
+
+  it('every deliveries partition carries the storage params', async () => {
+    const rows = await q(`SELECT c.relname, c.reloptions FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                          WHERE i.inhparent = 'public.deliveries'::regclass`);
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows) {
+      expect(row.reloptions, row.relname).toEqual(
+        expect.arrayContaining(['fillfactor=85', 'autovacuum_vacuum_scale_factor=0.01', 'autovacuum_vacuum_cost_limit=2000']),
+      );
+    }
+  });
+
+  it('routes a delivery into the current month partition', async () => {
+    await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'c') `, [LEGACY_ID_START]);
+    const [{ id: campaignId }] = await q(`SELECT id FROM campaigns WHERE name = 'c'`);
+    const [{ id: runId }] = await q(`INSERT INTO campaign_runs (campaign_id, kind) VALUES ($1, 'initial') RETURNING id`, [campaignId]);
+    await q(
+      `INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, queued_at)
+       VALUES ($1, $2, $2, 0, 1, 'a@b.sg', now())`,
+      [campaignId, runId],
+    );
+    const [row] = await q(`SELECT tableoid::regclass::text AS part FROM deliveries`);
+    expect(row.part).toMatch(/^deliveries_p\d{8}$/);
+  });
+
+  it('jobs can run maintenance through the wrapper but has no DDL of its own', async () => {
+    const jobs = await pgc.client('jobs');
+    try {
+      await jobs.query(`SELECT ops.run_partition_maintenance()`);
+      await expect(jobs.query(`CREATE TABLE public.x (id int)`)).rejects.toThrow(/permission denied/);
+      await expect(jobs.query(`SELECT partman.run_maintenance()`)).rejects.toThrow(/permission denied/);
+    } finally {
+      await jobs.end();
+    }
+    const api = await pgc.client('api');
+    try {
+      await expect(api.query(`SELECT ops.run_partition_maintenance()`)).rejects.toThrow(/permission denied/);
     } finally {
       await api.end();
     }

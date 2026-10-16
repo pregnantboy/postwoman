@@ -15,6 +15,13 @@
       "when": 1792138464183,
       "tag": "0001_suppression_policy_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792138638576,
+      "tag": "0002_partitioning",
+      "breakpoints": true
     }
   ]
 }
