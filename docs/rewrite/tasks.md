@@ -57,7 +57,7 @@ to the engineer and PM. Disagreements go to PM in writing with a proposed resolu
 | SA-8 | Review S-001 commit range | FE-7 commits, checklist A | message to engineer + PM; log in checklist file | Every checklist item pass/fail with file:line | done |
 | SA-9 | Review S-003 commit range | FE-9 commits, checklist B | same | Same; mismatches with §5 resolved by code fix or by an architecture.md edit you make | done |
 | SA-10 | Cross-review infra-expert's compose/CI findings | IE-8/IE-9 findings | message to infra-expert + PM | Agree or disagree per finding with reasons | done |
-| SA-11 | Keep architecture.md in step | anything the build changed | `architecture.md` + review log | Docs match the code at sprint end; deviations logged | in progress (D-043 doc updates) |
+| SA-11 | Keep architecture.md in step | anything the build changed | `architecture.md` + review log | Docs match the code at sprint end; deviations logged | done |
 
 ## infra-expert (reviews compose/CI parity)
 
@@ -77,7 +77,7 @@ to the engineer and PM. Disagreements go to PM in writing with a proposed resolu
 | UX-8 | Review S-031s report | FE-10 report + diff listing | message to engineer + PM; verdict appended to checklist file | Each checklist item pass/fail; accept/reject recommendation with reasons | done |
 | UX-9 | Buildability of the D-030 fallback | FE-10 findings | `ux/` updates if needed | Read-only preview + "what was dropped" list wireframed or confirmed against spike reality | superseded by D-043 |
 | UX-10 | Web skeleton a11y baseline check | FE-7 `apps/web` | message to engineer + PM | `lang`, page title, skip link, focus outline, error page per `accessibility.md`; findings or pass | done |
-| UX-11 | Keep ux/ docs in step | spike outcome | `ux/editor-survey.md` | Survey reflects the spike verdict | in progress (D-043 doc updates) |
+| UX-11 | Keep ux/ docs in step | spike outcome | `ux/editor-survey.md` | Survey reflects the spike verdict | done |
 
 ---
 
