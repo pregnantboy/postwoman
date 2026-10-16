@@ -71,7 +71,7 @@ the static `web` SPA.
 | `api` (Express 5, D-037: officer routes, public API `/v1`, citizen routes; transactional email sent synchronously) | Elastic Beanstalk Docker + a second "callback" EB environment (`legacy/.github/workflows/deploy-eb.yml:71-216`) | ECS on Fargate, behind a public ALB with a regional AWS WAF | No public provider callbacks exist any more, so one service is enough |
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
-| PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | RDS for **PostgreSQL 17** (engine **17.10 or later**, which ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11) with the `pg_partman` extension, Multi-AZ instance (prod), gp3 400 GiB, IAM DB auth, users `api`/`worker`/`jobs`/`migrator`/`readonly`, no read replica for MVP, **no RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora is the alternative (Q-I6) |
+| PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Existing prod PostgreSQL 17 with a writer URL and a reader-endpoint URL (D-046)**: engine **17.10 or later** (ships pg_partman 5.4.3 on both RDS and Aurora PostgreSQL; local and tests use `postgres:17.11`, so target 17.11) with the `pg_partman` extension. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Reader** at the writer's instance class (§9). **No RDS Proxy** (agreed, §3). *Confirm* whether it is Aurora PostgreSQL or an RDS Multi-AZ DB cluster (a reader endpoint means one of the two), and whether the URLs carry passwords or use IAM auth (Q-I15) | §9 covers sizing and the partitioning/vacuum plan. D-046 replaces the per-service roles of D-040 |
 | SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
 | S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; lifecycle delete after 30 days), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`), Block Public Access, versioning, TLS-only bucket policy. **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, expose `ETag` (browser multipart, S-044), max age 3000 s. App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
@@ -98,7 +98,7 @@ the static `web` SPA.
 | Data | Synthetic only | Synthetic only; **no copies of prod data** | Real |
 | SES | Sandbox (verified recipients only) | **Production access with max send rate ≥ 500/s**, plus an app-level recipient allowlist (OGP test domains, `*@simulator.amazonses.com`). The sandbox's 1/s cap makes load tests impossible (§9) | Production access, raised quota (§6) |
 | AZs | 2 | 2 | 2 |
-| RDS | Single-AZ `db.t4g.small` | Single-AZ `db.t4g.medium` (prod class for load tests) | Multi-AZ `db.r7g.large` |
+| RDS | Single instance `db.t4g.small`, no reader | Single instance `db.t4g.medium`, no reader (prod class for load tests) | Writer `db.r7g.large` + 1 reader `db.r7g.large` in the other AZ (D-046) |
 | ElastiCache | 1 × `cache.t4g.small` | 1 × `cache.t4g.small` (prod class for load tests) | 2 × `cache.m7g.large`, Multi-AZ |
 | ECS | api 1, worker-send 1, worker-jobs 1 | Same as dev, scaled for load tests | §9 |
 | NAT | 1 | 1 | 1 per AZ |
@@ -142,19 +142,21 @@ Security groups (only these flows):
 - Legacy's problem was a 150-connection pool per process (`legacy/backend/src/core/config.ts:286-304`).
 - Fixed pools are enough: 10 per task, about 160 at max scale (§9), against about 1,700
   `max_connections` on a 16 GB instance.
-- Session settings (`statement_timeout`, `idle_in_transaction_session_timeout`, `lock_timeout`) are
-  set with `ALTER ROLE` in the master-user bootstrap SQL, not in migrations (D-040, §9).
-  Values (IE-10, `packages/core/src/db/bootstrap.sql`):
+- **Session timeouts are per service, set at connect time** (D-046: one `server_user` for every app
+  service, so `ALTER ROLE` can't differ by service). Each ECS task definition (and compose service)
+  sets `PGOPTIONS`, which node-postgres sends as libpq startup options (`pg` 8.23.1 reads it,
+  `lib/connection-parameters.js:9-22,83`). No RDS Proxy, so startup options don't pin anything.
 
-  | Role | `statement_timeout` | `lock_timeout` | `idle_in_transaction_session_timeout` | `transaction_timeout` (PG17) |
-  |---|---|---|---|---|
-  | `api`, `worker` | 30 s | 10 s | 60 s | 60 s |
-  | `jobs` | 5 min | 10 s | 60 s | 10 min (matches the oldest-transaction alarm, §7) |
-  | `readonly` | 5 min, `default_transaction_read_only` | — | 60 s | 10 min |
-  | `migrator` | — | 10 s | 60 s | — |
+  | Service | `PGOPTIONS` |
+  |---|---|
+  | `api`, `worker-send` | `-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s` |
+  | `worker-jobs` | `-c statement_timeout=5min -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=10min` (matches the oldest-transaction alarm, §7) |
+  | `migrate` | `-c lock_timeout=10s -c idle_in_transaction_session_timeout=60s` |
 
-  `readonly` needs the idle and transaction caps most: an open reporting transaction holds back the
-  vacuum horizon on `deliveries`. The maintenance wrapper overrides `lock_timeout` to 5 s (§9).
+  Parameter group safety net: `idle_in_transaction_session_timeout = 60000` cluster-wide (also catches
+  human `psql` sessions holding back vacuum on `deliveries`). Never a cluster-wide `statement_timeout`
+  or `transaction_timeout`: they would break migrations and operator work. The maintenance wrapper sets
+  its own `lock_timeout` of 5 s (§9).
 - Revisit if total pool size passes about 500. Adding the proxy later is a change of endpoint only.
 
 **Egress.**
@@ -218,10 +220,10 @@ Each ECS service has its own task role; the execution role is separate.
 
 | Role | Allowed | Not allowed |
 |---|---|---|
-| `api` | `s3:PutObject` on `uploads/*` and `attachments/incoming/*` (presign); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the identity ARNs and configuration-set ARNs (transactional + test sends); `ses:GetEmailIdentity`, `ses:CreateEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes` on `identity/*` (custom From verification, F-80; admin-only route); `rds-db:connect` as `api` | `s3:DeleteObject`, `ses:DeleteEmailIdentity`, `iam:*`, SQS |
-| `worker-send` | `ses:SendEmail` on the identity ARNs + configuration-set ARNs; `rds-db:connect` as `worker` | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications); `rds-db:connect` as `jobs` | SES identity management |
-| `migrate` | `rds-db:connect` as `migrator` | Everything else |
+| `api` | `s3:PutObject` on `uploads/*` and `attachments/incoming/*` (presign); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the identity ARNs and configuration-set ARNs (transactional + test sends); `ses:GetEmailIdentity`, `ses:CreateEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes` on `identity/*` (custom From verification, F-80; admin-only route); `rds-db:connect` as `server_user` only if IAM DB auth is used (Q-I15) | `s3:DeleteObject`, `ses:DeleteEmailIdentity`, `iam:*`, SQS |
+| `worker-send` | `ses:SendEmail` on the identity ARNs + configuration-set ARNs; `rds-db:connect` as `server_user` if IAM auth (Q-I15) | S3, SQS, SES identity management |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications); `rds-db:connect` as `server_user` if IAM auth (Q-I15) | SES identity management |
+| `migrate` | `rds-db:connect` as `migrator_user` if IAM auth (Q-I15) | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
 **SES conditions.**
@@ -237,15 +239,18 @@ Each ECS service has its own task role; the execution role is separate.
   the `@dangerous` category partly covers.
 - Reachable only from the app security groups.
 
-**Database users.**
-- `api` (api), `worker` (worker-send) and `jobs` (worker-jobs) get DML only on their modules'
-  tables (architecture §4.1).
-- `audit_log` is INSERT/SELECT only (architecture §8.3).
-- `migrator` owns the schema; `readonly` is for reporting.
-- Roles and their `ALTER ROLE` timeouts are created by the per-environment bootstrap SQL run by the
-  master user, not by migrations (§9). `jobs` may `EXECUTE` `ops.run_partition_maintenance()`, its only
-  DDL path.
-- The RDS-managed master password lives in Secrets Manager for break-glass only.
+**Database users (D-046).**
+- **`migrator_user`** owns every app table, schema `ops` and the pg_partman partitions; only the
+  `migrate` task uses it.
+- **`server_user`** is used by `api`, `worker-send` and `worker-jobs`: DML on app tables, granted by a
+  migration that `migrator_user` runs (§9). `audit_log` stays INSERT/SELECT only for it (architecture
+  §8.3). Accepted loss: no per-module or per-service DB least privilege; module boundaries are enforced
+  in code (lint rule) and IAM still differs per service.
+- `server_user` may `EXECUTE` `ops.run_partition_maintenance()`, its only DDL path. `api` can therefore
+  call it too, which is harmless (idempotent, 5 s lock timeout).
+- *Assumption to confirm (Q-I15):* the same two user names exist in dev and staging, since migrations
+  name `server_user`.
+- The master password stays break-glass only, unless the extension install needs option C in §9.
 
 **SCPs** (ours, or confirm the landing zone has equivalents):
 - Deny every region except `ap-southeast-1`, with exemptions for IAM, STS, Route 53, Support and
@@ -275,6 +280,8 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 | Session signing key | api | Rotatable; keep the previous key for verification for 24 h |
 | one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`) | api | |
 | ElastiCache RBAC password | api, worker-* | Rotate via an RBAC user swap |
+| DB writer URL + reader URL as `server_user` (D-046) | api, worker-* | Injected as ECS `secrets` if they carry passwords; plain config if IAM auth (Q-I15) |
+| DB writer URL as `migrator_user` | migrate | Same |
 
 **BullMQ Pro licence token (npm private registry).**
 - It is a **build-time secret only**, never in a task definition, image or runtime secret.
@@ -385,7 +392,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Queues | SQS oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; `send` waiting > 0 while the limiter is idle, or not decreasing for 10 min while a run is `running` (stuck or paused group); reconciler re-enqueues > 0 (signals lost jobs); **reconciler or sweeper heartbeat missing** |
 | Delivery health | `unconfirmed` deliveries > 0.1% of a run |
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
-| RDS | CPU > 70%; free storage < 20%; connections > 80%; oldest transaction > 10 min; `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
+| RDS | CPU > 70%; free storage < 20%; connections > 80%; oldest transaction > 10 min; **reader replica lag > 30 s** (D-046); `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
 | ElastiCache | Memory > 60% (with `noeviction`, full means writes fail and sending stops); replication lag; failover event; CPU > 70% (Redis is single-threaded) |
 | ECS | Task restarts > 3 per 10 min |
 | Synthetics | Failing 2 runs in a row |
@@ -483,6 +490,12 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
 updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, plus index writes.
 - **`db.r7g.large` Multi-AZ, 400 GiB gp3.** The database starts empty (D-045), so 400 GiB is for the IOPS baseline, not data. At ≥ 400 GiB, RDS gp3 gives a 12,000 IOPS / 500 MiB/s
   baseline at no extra IOPS charge.
+- **Reader endpoint (D-046):** one reader at the writer's class (`db.r7g.large`) in the other AZ. It
+  is the failover target, so a smaller reader would leave an underpowered writer after failover. Use
+  it only for lag-tolerant reads: exports, reports, dashboards and officer list views. Never for the
+  send pipeline, claims, idempotency checks or any read-after-write path. If the reader is down, the
+  reader URL falls back to the writer (Aurora's reader endpoint does this when no reader exists;
+  otherwise the app falls back by config). Alarm on lag (§7).
 - **Load-test gate:** CPU > 60% or rising commit latency at target rate means moving to
   `db.r7g.xlarge` (one 60-120 s failover).
 - **Partitioning** (architecture v3 §5, agreed):
@@ -490,26 +503,39 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
     partitions ahead.
   - `delivery_events` weekly by `occurred_at`, with partitions dropped after 30 days.
   - Redaction **deletes** rows, so emptied `deliveries` partitions are dropped.
-  - **Bootstrap vs migrations** (architecture §5.2): one bootstrap SQL file (owned by fullstack-engineer
-    under `packages/core/src/db/`) runs once per environment as the RDS master user: in AWS by the human
-    (Pulumi or by hand), locally from `/docker-entrypoint-initdb.d`, and in the Testcontainers setup. It
-    creates the roles (`api`, `worker`, `jobs`, `migrator`, `readonly`), their `ALTER ROLE` timeouts, the
-    `partman` schema and `CREATE EXTENSION pg_partman`, which need `CREATEROLE`/`rds_superuser`
-    (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html`). `migrator` is **not**
-    given `rds_superuser`. Drizzle migrations run as `migrator` and only create tables and call
-    `partman.create_parent`. RDS PG17 ships pg_partman 5.x (5.2.4 on 17.6-17.9, 5.4.3 on 17.10+), so
-    v5 syntax.
-  - **Maintenance:** an hourly BullMQ job scheduler in `worker-jobs` calls
-    `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator` (so new
-    children are migrator-owned and retention drops work) with a fixed `search_path` and
+  - **Installing pg_partman (D-046, replaces D-040's bootstrap).** pg_partman is **not** a trusted
+    extension on RDS/Aurora (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.FeatureSupport.Extensions.html`),
+    so `CREATE EXTENSION` needs `rds_superuser` once per environment. There is no roles bootstrap:
+    the users exist. In order of preference, depending on Q-I15:
+    - **A. `migrator_user` already has `rds_superuser`:** the first migration runs
+      `CREATE SCHEMA IF NOT EXISTS partman; CREATE EXTENSION IF NOT EXISTS pg_partman SCHEMA partman`.
+      Nothing to run by hand and no new task. Locally the dev-only role script makes `migrator_user` a
+      superuser to match.
+    - **B. It doesn't, and the human runs one short script once per environment** as the master user:
+      the `partman` schema, the extension, `GRANT ALL ON SCHEMA partman`, `ALL ON ALL TABLES` and
+      `EXECUTE ON ALL FUNCTIONS/PROCEDURES IN SCHEMA partman` to `migrator_user`, and
+      `CREATE, TEMPORARY ON DATABASE` if missing. This is not a roles bootstrap.
+    - **C. Neither:** a `db-init` one-off ECS task (same image) runs that same idempotent script
+      before `migrate` on every deploy; only its execution role can read the master secret. It costs a
+      task definition, `ecs:RunTask` for the deploy role, and the master secret stops being
+      break-glass only.
+  - **Everything else needs no superuser** and lives in migrations run by `migrator_user`: tables,
+    schema `ops` (needs `CREATE` on the database), `create_parent`, and the grants to `server_user`
+    (`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES` and `USAGE, SELECT ON ALL SEQUENCES IN SCHEMA
+    public`, plus `ALTER DEFAULT PRIVILEGES IN SCHEMA public` with no `FOR ROLE`, because the owner
+    sets its own defaults; `REVOKE UPDATE, DELETE ON audit_log`). That removes the earlier
+    "master acts as migrator" problem entirely.
+  - **Maintenance:** an hourly BullMQ job scheduler in `worker-jobs` (connected as `server_user`) calls
+    `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator_user` (so new
+    children are owned by `migrator_user` and retention drops work) with a fixed `search_path` and
     `SET lock_timeout = '5s'`, whose body only calls `partman.run_maintenance()` (not
-    `run_maintenance_proc()`: a definer routine can't commit). `jobs` gets `EXECUTE` on it and no other
-    DDL. The lock timeout stops partition DDL from queuing behind a long transaction and stalling every
+    `run_maintenance_proc()`: a definer routine can't commit). `server_user` gets `EXECUTE` on it and no
+    other DDL. The lock timeout stops partition DDL from queuing behind a long transaction and stalling every
     insert on `deliveries`; a timed-out run retries next hour. Not pg_cron: one scheduler, no
     parameter-group restart. Premake: `deliveries` ≥ 3 months, `delivery_events` ≥ 4 weeks.
   - **Default partitions are kept**, so an insert never fails mid-send. Rows in a default partition
     block creating the partition for that range, so maintenance for it fails until the rows are moved
-    (`partman.partition_data_proc`, run by an operator as `migrator`). Two alarms in §7 catch this
+    (`partman.partition_data_proc`, run by an operator as `migrator_user`). Two alarms in §7 catch this
     long before it happens.
 - **Vacuum:**
   - `deliveries` has 3 indexes (architecture §5.1 is canonical): PK `(id, queued_at)`,
@@ -561,7 +587,7 @@ plus migrate 5, gives about 155.
 |---|---:|---:|---:|---|
 | ECS Fargate | 40 | 60 | 200 | api 2 × (1 vCPU, 2 GB); worker-send 1-2 + burst; worker-jobs 1 |
 | ALB + public IPv4 | 30 | 30 | 45 | ~10 LCU; 4 IPv4 |
-| RDS PostgreSQL | 30 | 75 | 580 | Multi-AZ `db.r7g.large`, 400 GiB gp3, backups |
+| RDS PostgreSQL | 30 | 75 | 580 | Writer + reader `db.r7g.large` (replaces the non-readable Multi-AZ standby at about the same cost), 400 GiB gp3, backups. If Aurora: storage + I/O billed separately; prefer I/O-Optimized for the write-heavy send path. Recheck once Q-I15 says which engine |
 | ElastiCache (Redis OSS) | 20 | 20 | 290 | 2 × `cache.m7g.large`; dev/staging 1 × `t4g.small`. Valkey would be ~20% less |
 | NAT gateways | 45 | 45 | 100 | 1 / 1 / 2; low egress |
 | VPC interface endpoints | 0 | 0 | 115 | 6 × 2 AZs |
@@ -648,17 +674,17 @@ source of truth. This section records what infra needs from it, as built and rev
 
 | Service | Image | Prod counterpart and parity notes |
 |---|---|---|
-| `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | RDS PostgreSQL 17.11 (§1). `packages/core/src/db/bootstrap.sql` runs from `/docker-entrypoint-initdb.d` as superuser, as the master user runs it in AWS (D-040); `docker/postgres/local-passwords.sql` (password = role name) replaces RDS IAM auth. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
+| `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally an init script creates `migrator_user` and `server_user` (they already exist in AWS, D-046) and the pg_partman extension step (§9 option A, B or C); passwords are local-only. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally; TLS + RBAC come from config (S-007) |
 | `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1). Nothing writes to it until S-060 |
 | `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally, per bucket in prod (§1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
 | `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. Event emission (prod event set only, SNS raw format, no `Send`) and force-bounce hooks come with S-060 |
-| `migrate` | app image, as `migrator` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
-| `api` | app image, as `api` | ECS service `api` |
-| `worker` | app image, `--role=all`, as `worker` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split (`worker-jobs` as `jobs`) |
+| `migrate` | app image, as `migrator_user` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
+| `api` | app image, as `server_user` | ECS service `api` |
+| `worker` | app image, `--role=all`, as `server_user` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split |
 | `web` | Dockerfile `build` stage, Vite dev server :5173 | In prod the SPA is served by `api` (D-027) |
 
-All ports are bound to `127.0.0.1`. Every service connects to Postgres as its own role.
+All ports are bound to `127.0.0.1`. `migrate` connects as `migrator_user`, every app service as `server_user`, each with its own `PGOPTIONS` (§3).
 
 **Image** (`Dockerfile`, one image for api, worker, migrate and the local fake SES): Node 24 slim
 runtime, production dependencies only, runs as `node` (uid 1000) with root-owned app files. The BullMQ
@@ -675,7 +701,7 @@ locally (no Secrets Manager stand-in), under the names the ECS task definitions 
 
 **CI** (`.github/workflows/ci.yml`) runs the same root `pnpm` scripts as local development: lint,
 typecheck, `db:check` (`drizzle-kit check`), unit tests, build, integration tests on Testcontainers
-(the same `docker/postgres` image and bootstrap), a no-push image build, and gitleaks over the git
+(the same `docker/postgres` image and extension step), a no-push image build, and gitleaks over the git
 history. It has `contents: read`, no AWS credentials, and the token only on install and image-build
 steps. A future deploy job uses the OIDC roles in §4.2.
 
@@ -747,6 +773,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | Q-I12 [Q-018] | SES tenants per agency (reputation isolation, extra cost): evaluate for MVP or later? | One agency's bounces stop everyone otherwise |
 | Q-I13 [Q-019] | *Withdrawn:* sending authorization from legacy; agencies publish new DKIM (D-045, S-113) | — |
 | [Q-013] | BullMQ Pro licence for government production | Cost line §10 |
+| Q-I15 (D-046) | Existing prod DB: (1) Aurora PostgreSQL or RDS Multi-AZ DB cluster, and engine version (needs ≥ 17.10)? (2) Does `migrator_user` have `rds_superuser`? If not, will you run the short extension script once per environment (§9 B), or should a `db-init` task do it (§9 C)? (3) Do the URLs carry passwords, or IAM auth? (4) Same user names in dev and staging? | Extension install path, IAM, S-007 scope, cost |
 | Q-I14 [Q-022] | *Withdrawn:* legacy-hosted logos (D-045) | — |
 
 ## 15. Review log
@@ -768,3 +795,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | infra-expert (IE-12) | `migration.md` v4 (a7c6e08, c6a04c7, 81ae4a1), D-043, D-044 | Infra assumptions about migrating campaign history | Changed: §3 peering window (T-60d, matching migration §5.1) and what it carries; §4.3 `migration-copy` role for the attachments-only Batch Ops copy; §8 legacy-archive row; §9 RDS starts nearly empty; §10 one-off migration costs. No volume or cost line assumed migrated history. D-032(2) wording sent to PM (archive holds no recipient-level rows) |
 | 2026-10-16 | system-architect → infra-expert (IE-12) | Logo location | Logos in `attachments/logos/<agency_id>/<sha256>.<ext>`, served by `api` at a stable `/assets/agency-logos/...` URL after the scan-tag check (not presigned: emails load them for years) | Applied: `migrate` gets PutObject on `attachments/logos/*` only (§4.3); `api` already reads `attachments`. Q-I14 added for legacy-hosted logos. Archive wording waits for PM's D-032(2) ruling |
 | 2026-10-16 | infra-expert (D-045) | Scope change: brand-new app, empty DB | Legacy-migration infrastructure | Removed: legacy VPC peering (§3), `migration-copy` role and logo PutObject (§4.3), sending authorization (§4.3, §6), imported v1 secrets (§5), legacy archive (§8), migration costs (§10), DNS takeover and Cloudflare notes (§11 item 9), Q-I13/Q-I14/Q-020/Tokyo. Kept from Sprint 1: bootstrap SQL, role timeouts, bucket CORS, ECS init, RDS ≥ 17.10. Older review-log rows describe superseded plans |
+| 2026-10-16 | infra-expert (D-046) | Existing prod DB with `migrator_user`/`server_user`, writer + reader URLs | Per-service roles and the roles bootstrap no longer apply | §1, §2, §3, §4.3, §5, §7, §9, §10, §12, §14 updated: timeouts per service via `PGOPTIONS`; `server_user` grants and `audit_log` insert-only in migrations; wrapper owned by `migrator_user`, EXECUTE to `server_user`; extension install A/B/C pending Q-I15; reader at writer class, lag-tolerant reads only, lag alarm. DB-side details sent to system-architect |
