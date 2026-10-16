@@ -32,7 +32,7 @@ off legacy for email. It is a brand-new app with an empty database: no legacy da
 | P1 | 46 | ~55 |
 | **MVP (P0 + P1)** | **231** | **~277 (about 55 engineer-weeks for one engineer; ~28 weeks for two, if the work splits cleanly)** |
 
-**Totals are stale after D-043/D-044/D-045** (S-031b and S-110b shrank, S-007 added, S-110a lost campaigns); The P0 bucket is smaller (migration epic and legacy-link stories removed, pilot moved below the line, S-007 added); recompute from the size labels before using these numbers.
+**Totals are stale after D-043..D-052** (S-031b and S-110b shrank, S-007 added, S-110a lost campaigns); The P0 bucket is smaller (migration epic and legacy-link stories removed, pilot moved below the line, S-007 added); recompute from the size labels before using these numbers.
 
 Conditional priorities, pending usage data (Q-002): S-012 one.gov.sg login moves to P0 if most
 officers already use it; S-083 campaign API moves to P2 if no agency uses it. If the MVP must
@@ -57,7 +57,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-010 | Email OTP login (F-01) | 8-character OTP, 10-minute expiry, 4 attempts, 30 s resend wait, domain whitelist; same error copy as `legacy/frontend/src/components/login/Login.tsx`; rate limited per IP and per email; resend countdown and a "use a different email" link (J13) | P0 | FE | M 4 | todo |
+| S-010 | Email OTP login (F-01) | 8-character OTP, 10-minute expiry, 4 attempts, 30 s resend wait, accepts any email whose domain is `gov.sg` or ends in `.gov.sg` (D-052); same error copy as `legacy/frontend/src/components/login/Login.tsx`; rate limited per IP and per email; resend countdown and a "use a different email" link (J13) | P0 | FE | M 4 | todo |
 | S-011 | Sessions and logout (F-03) | httpOnly, Secure, SameSite cookie; server-side session store (arch §3); 401 sends the officer to login keeping the intended page; 30-minute idle timeout with a warning 2 minutes before and a "Stay signed in" button (WCAG 2.2.1, D-034); 12-hour absolute session limit | P0 | FE | M 3 | todo |
 | S-012 | one.gov.sg OIDC login behind config (F-02) | Login button shown only when configured; PKCE + private_key_jwt; central-logout hint after logout, as `legacy/frontend/src/components/login/OneGovSgLogoutToast.tsx` | P1 | FE | M 4 | todo |
 | S-013 | Owner-only access to campaigns, lists and keys (F-06) | Every route checks ownership, including cancel/stop (fixes `/campaigns/:id/cancel`, SA-1 §6); data model has the reserved `team_id` (D-014) | P0 | FE | M 3 | todo |
@@ -75,14 +75,14 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-030 | Email message fields (F-20) | From name, from address (own or verified custom), subject, body, reply-to (default: officer's email); validation as `legacy/backend/src/email/services/email-template.service.ts` | P0 | FE | M 3 | todo |
+| S-030 | Email message fields (F-20) | From name (display name), from address fixed to the one Postwoman sender (D-052), subject, body, reply-to (default: officer's email); validation as `legacy/backend/src/email/services/email-template.service.ts` | P0 | FE | M 3 | todo |
 | S-031s | Editor spike (D-020): legacy HTML import corpus + sanitiser allow-list test | Corpus of legacy Word fixtures (`legacy/frontend/src/components/common/rich-text-editor/test-utils/htmlFromWord/`) + ≥ 20 stored legacy bodies loaded into TipTap 3; written report lists every diff; PM accepts or rejects the editor choice | P0 | FE | M 3 | done (TipTap accepted, D-042). Stored-body AC never met; superseded by D-043. Verdict rests on Word fixtures + legacy converter strings |
 | S-031a | Editor core (F-21) on TipTap 3 | SGDS-style toolbar; bold/italic/underline, colour, H1/H2/H4, alignment, nested lists, links with variables, images by URL from allowed hosts, `{{variable}}` node; Tab leaves the editor; keyboard and screen-reader checks per `ux/accessibility.md` run in a real browser with NVDA and VoiceOver: Tab leaves the editor, toolbar buttons have accessible names, a field is announced as "field: name" (if Tab-out or the field announcement can't be made to work, D-020 reopens); the editor route's bundle size is measured in a real browser (S-031s findings 6, UX-8) | P0 | FE | L 7 | todo |
 | S-031b | Editor: tables and Word paste | Tables up to 20×20; paste never loses cell text; merged cells kept; merge selected cells and split merged cells from the table toolbar, with keyboard and screen-reader support (D-047); sanitiser allows `colspan`/`rowspan` on `th` and the property test covers it (D-048); table toolbar per `ux/components.md` TableToolbar and wireframe 01 frame 8; port the spike's Word clean-up (`apps/web/src/editor/word-paste.ts`) and add Google Docs and Outlook paste fixtures; Word paste fixtures pass; an image-only paragraph saves as `<div>`, because the legacy email theme gives `<p>` a 16px margin (`legacy/shared/src/theme/email-theme.mustache:111-113`); a single pasted Word paragraph keeps its alignment. No legacy-body import or read-only fallback (D-043) | P0 | FE | Scope: 6-8 files in `apps/web/src/editor` + tests; depends on S-031a and on Google Docs/Outlook paste samples captured by a human; risk low (paste/save proven in spike), medium (table toolbar a11y incl. merge/split, D-047) | todo |
 | S-038 | Fallback values `{{name\|there}}` (D-025) | Pre-pass before the parity templating; legacy templates render byte-identical with the pre-pass on | P1 | FE | M 3 | todo |
 | S-032 | Templating parity (F-23) | Case-insensitive `{{keyword}}`, `_url`/`_link` auto-link, `\n` handling and sanitisation produce byte-identical output to `legacy/shared/src/templating/*.ts` on a fixture set taken from legacy tests; missing-column check on Message and Recipients steps | P0 | FE | M 4 | todo |
 | S-033 | Server-side allowed image hosts (D-006) | API rejects bodies with images outside the allow-list, for UI and API callers | P0 | FE | S 1 | todo |
-| S-034 | Email theme and branding (F-24, F-81) | Agency logo toggle, `.gov.sg` masthead rule, preheader, footer with unsubscribe link; matches `legacy/shared/src/theme/index.ts` | P0 | FE | M 3 | todo |
+| S-034 | Email theme and branding (F-24) | `.gov.sg` masthead rule, preheader, footer with unsubscribe link; matches `legacy/shared/src/theme/index.ts` | P0 | FE | M 3 | todo |
 | S-035 | BCC me at send time (F-25) | Toggle applies to the send even if changed after upload | P1 | FE | S 1 | todo |
 | S-036 | File attachment links (F-22) | Upload ≤ 50 MB; content-type check and malware scan before the link works; link served as download with a safe content type | P1 | FE | M 5 | todo |
 | S-037 | Password-protected email, v2 (F-28) | Message A requires `{{protectedlink}}`; Message B encrypted in the browser with a stronger KDF tagged `v2`; officer warned before leaving the page (no draft of Message B) | P1 | FE | M 5 | todo |
@@ -142,9 +142,6 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-090 | Custom from addresses (F-80) | List, verify, edit display name, " via Postwoman" suffix rule; OGP admin adds an address after DKIM is set up; used-by column; Review and send is blocked when a draft's from address stops verifying. Officer requests for new addresses stay on the existing FormSG form in MVP; an in-app request form is P2 (S-124) | P0 | FE | M 5 | todo |
-| S-091 | Admin: officer whitelist and agencies (F-05, G-02) | OGP admin can whitelist domains/officers, set agency name and logo; audit logged | P1 | FE | M 4 | todo |
-| S-092 | Admin: site banner (F-91, F-92) | Admin sets a banner (message, severity, dates) on login and dashboard; replaces env-var banner and announcement modal | P1 | FE | S 2 | todo |
 | S-093 | Admin: suppression policy (ADR-0003) | Admin can change scope/enforcement per campaign type; audit logged. Moved to P2 (FE-4): in MVP the policy is a table seeded by migration, changed only by audited migrations (D-033) | P2 | FE | S 2 | todo |
 
 ## E10. Help and public pages
@@ -159,8 +156,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-111 | Launch runbook and rollback (D-045) | Go-live steps for the new app on its own hostname (Q-009), rollback rehearsed on staging; go/no-go includes granted SES quota in the new account, alarms live, bootstrap SQL run (D-040); no data cutover | P0 | FE + Human | S: runbook doc + staging/prod smoke script; depends on Pulumi envs, S-113, Q-009; risk low for FE | todo |
-| S-113 | Agency custom from-domains in the new SES account (D-045) | Every agency custom from-domain verified with new DKIM records in the Postwoman prod account in `ap-southeast-1` before launch; agencies told which DNS records to publish | P0 | Human + PM | n/a | todo |
+| S-111 | Launch runbook and rollback (D-045) | Go-live steps for the new app on its own hostname (Q-009), rollback rehearsed on staging; go/no-go includes granted SES quota in the new account, Postwoman sender domain verified with DKIM/DMARC, alarms live, pg_partman script run (D-051); no data cutover | P0 | FE + Human | S: runbook doc + staging/prod smoke script; depends on Pulumi envs, S-113, Q-009; risk low for FE | todo |
 
 ---
 
@@ -172,6 +168,10 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-121 | .xlsx upload (S-045) | P2 | D-022 fast follow |
 | S-122 | Agency-shared mailing lists | P2 | Needs teams |
 | S-123 | Webhooks for transactional email status to agency systems | P2 | useSend has it; not in legacy |
+| S-090 | Custom from-addresses per agency (F-80) | P2 | Below the line by D-052 |
+| S-091 | Admin: whitelist, agencies, logos (F-05, F-81, G-02) | P2 | Below the line by D-052 |
+| S-092 | Admin: site banner (F-91, F-92) | P2 | Below the line by D-052 |
+| S-113 | Agency custom from-domain DKIM | P2 | Below the line by D-052; needed with S-090 |
 | S-112 | Sunset notices for SMS/Telegram/GovSG agencies and how to move to Postwoman | P2 | Moved below the line by D-045 |
 | S-114 | Pilot with 2-3 volunteer agencies before wider launch | P2 | Moved below the line by D-045 |
 | S-125 | Legacy link compatibility (unsubscribe v1, `/p/1`, `/v1/attachments`, legacy API keys) | P2 | Out of scope (D-045); revisit protected-message links if needed |
