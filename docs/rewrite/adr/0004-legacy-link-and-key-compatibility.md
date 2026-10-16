@@ -24,8 +24,10 @@ Every externally held artefact gets an explicit **version**. Postwoman **reads b
 
 1. **Unsubscribe:** `/unsubscribe/v1` validated with the migrated HMAC key and algorithm, using a
    constant-time compare that returns 400 on a length mismatch (legacy throws 500; FE-1 8). It records
-   a `suppressions` row with `scope_type='officer'` for the migrated campaign's owner, `via='link_v1'`
-   (legacy campaigns are one-off CSV; ADR 0003). `/unsubscribe/v2` per ADR 0003.
+   a `suppressions` row with `scope_type='officer'` for the legacy campaign's owner, `via='link_v1'`
+   (legacy campaigns are one-off CSV; ADR 0003). Campaigns themselves are not migrated (D-043), so the
+   owner comes from a `legacy_campaigns(id, owner_user_id, name)` map migrated for this purpose; the
+   name feeds the weekly digest. A valid link whose `c` isn't in the map yet (only possible before the last T0 delta) shows "try again later" and logs an error; it never fakes success. Legacy would have failed on its foreign key (`legacy/backend/src/core/services/unsubscriber.service.ts`). `/unsubscribe/v2` per ADR 0003.
    v1 support is kept indefinitely (cheap, and old emails live in inboxes for years).
 2. **Protected email:** `protected_messages.version` plus `kdf_params`. The v1 unlock path is a
    byte-compatible port with known-answer tests from legacy-encrypted fixtures. New campaigns write v2
@@ -62,7 +64,8 @@ Every externally held artefact gets an explicit **version**. Postwoman **reads b
 
 - Two code paths each for unsubscribe, protected unlock and API-key verification, each covered by
   known-answer tests against legacy-generated fixtures.
-- Migration must carry `UNSUBSCRIBE_HMAC_*`, `API_KEY_SALT_V1`, the `protected_messages` table and
-  the attachment objects exactly (SA-5).
+- Migration must carry `UNSUBSCRIBE_HMAC_*`, `API_KEY_SALT_V1`, the `protected_messages` table, the
+  `legacy_campaigns` map and the attachment objects exactly (SA-5). Nothing else about legacy campaigns
+  moves (D-043, 2026-10-16).
 - Old weak artefacts stay valid. v1 API keys disappear within 6 months. v1 protected messages and
   unsubscribe links remain valid by design.

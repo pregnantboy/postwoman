@@ -60,7 +60,7 @@
      (`via='one_click'`). The browser link opens the page with reason and "subscribe me back"
      (sets `lifted_at`) (F-55).
    - Legacy `/unsubscribe/v1` links (all from one-off legacy campaigns) write an officer-scope row for
-     the migrated campaign's owner (ADR 0004).
+     the legacy campaign's owner, found in the `legacy_campaigns` map (ADR 0004, D-043).
 8. **Officer controls:** officers see suppressed recipients per list and for their one-off campaigns,
    with reason and date. They cannot lift a suppression the citizen created. Only the citizen can,
    via "subscribe me back". The weekly digest (F-56) lists new suppressions per scope.

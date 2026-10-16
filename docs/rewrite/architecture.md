@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v3.2 (2026-10-16, SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v3.3 (2026-10-16, D-043 no campaign migration; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. Awaiting fullstack-engineer FE-2. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -67,8 +67,8 @@ flowchart LR
 | Runtime / repo | Node.js 24 LTS, TypeScript strict, **pnpm workspaces** | decided (D-017, D-037) | One language; current LTS | Node 22 LTS |
 | API | **Express 5** + Zod validation middleware on every route + pino-http with log redaction. **No OpenAPI generation** (out of scope) | decided (D-037) | Most familiar and mature Node framework; legacy uses Express (`legacy/backend/src/core/loaders/express.loader.ts`). Per-route validation is our convention, enforced in review and by a test (4.2) | Fastify, NestJS, Hono (useSend) |
 | Frontend | React 19 + Vite SPA, React Router, TanStack Query; **static build served by the `api` container behind the ALB** (no CloudFront) | decided (D-037; no-CloudFront D-027) | Logged-in app, no SEO; citizen URLs carry PII, so TLS and logs stay in ap-southeast-1 | Next.js (useSend); CloudFront + S3 |
-| Email editor | **TipTap 3** (ProseMirror), with extensions for legacy inline styles, tables and `{{keyword}}` in `href`; gated by the legacy-HTML spike (backlog S-031s). A legacy body that can't be imported cleanly opens as a read-only preview with "Copy into a new message" and a list of what was dropped; no raw-HTML editing for officers (D-030) | decided (D-020, D-030) | Maintained; loads legacy draft-js HTML if extended (FE-2 1.1) | Lexical, Maily |
-| Database | **PostgreSQL 17** on RDS Multi-AZ instance, **no RDS Proxy**, small fixed pools, IAM auth | decided (D-037) | Source of truth for per-recipient state; straight copy from legacy RDS | Aurora; Multi-AZ DB cluster |
+| Email editor | **TipTap 3** (ProseMirror), storing HTML, with extensions for inline styles, tables, Word paste and `{{keyword}}` in `href`; accepted after the S-031s spike (D-042). No legacy body is ever loaded into it, because no legacy campaigns are migrated (D-043; D-030's read-only fallback is superseded). No raw-HTML editing for officers | decided (D-020, D-042, D-043) | Maintained; email-safe HTML output passes the legacy sanitiser (S-031s) | Lexical, Maily |
+| Database | **PostgreSQL 17** on RDS Multi-AZ instance, **no RDS Proxy**, small fixed pools, IAM auth | decided (D-037) | Source of truth for per-recipient state; officers and reference data copied from legacy RDS (D-043) | Aurora; Multi-AZ DB cluster |
 | ORM | **Drizzle** + drizzle-kit SQL migrations (section 3.1) | decided (D-019) | Raw-SQL-heavy pipeline, partitioning; `COPY` inside the same transaction as the advisory lock (fullstack-engineer) | Prisma |
 | Queues | **BullMQ Pro** on ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey. Node-based, Multi-AZ, cluster mode off, `noeviction`, `removeOnComplete`/`removeOnFail` on every queue | decided (D-016) | Groups for per-campaign fairness and stop; global limiter for the SES account rate; delayed jobs; job schedulers | n/a |
 | Inbound SES events | Config set -> SNS -> SQS `provider-events` (raw delivery, queue policy) -> worker-jobs | decided (D-037, D-006) | No public email callback endpoint (D-006) | HTTPS SNS (legacy, useSend) |
@@ -139,7 +139,7 @@ flowchart TB
 |---|---|---|---|
 | `identity` | `users`, `domains`, `agencies`, `allowed_emails`, `api_keys`, `feature_flags`; Redis `sess:*`, `otp:*` | OTP + one.gov.sg login, sessions, API keys, whitelist, flags (F-01..F-05, F-70) | `legacy/backend/src/core/services/auth.service.ts`, `one-gov-sg.service.ts`, `api-key.service.ts` |
 | `campaigns` | `campaigns`, `email_templates`, `protected_messages`, `common_attachments` | Drafts, templates, preview, test send (re-test required after the message changes, D-022), schedule, protected email, attachments (F-10..F-25, F-28, F-40, F-44, F-46) | `legacy/backend/src/core/routes/campaign.routes.ts`, `legacy/backend/src/email/` |
-| `recipients` | `mailing_lists`, `mailing_list_members`, `imports`, `import_rows`, `suppressions`, `suppression_policy`, `email_blacklist` | Import, validation, dedupe, lists, unsubscribe, blacklist (F-30..F-33, F-54..F-56, M-01) | `legacy/backend/src/core/services/upload.service.ts`, `parse-csv.service.ts`, `unsubscriber.service.ts` |
+| `recipients` | `mailing_lists`, `mailing_list_members`, `imports`, `import_rows`, `suppressions`, `suppression_policy`, `email_blacklist`, `legacy_campaigns` | Import, validation, dedupe, lists, unsubscribe, blacklist (F-30..F-33, F-54..F-56, M-01) | `legacy/backend/src/core/services/upload.service.ts`, `parse-csv.service.ts`, `unsubscriber.service.ts` |
 | `delivery` | `campaign_runs`, `deliveries`, `delivery_events`, `campaign_stats_shards`; queue `send` | Materialise, send, stop/halt, stats, export, retention (F-15, F-48..F-52, G-03) | `legacy/docs/sending.md`, `legacy/worker/src/core/loaders/message-worker/` |
 | `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `idem:*`, `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
 | `providers` | `from_addresses`; SES client; SES limiter for non-campaign mail | Sending, custom From and DKIM checks (F-53, F-80) | `legacy/backend/src/email/services/custom-domain.service.ts` |
@@ -207,11 +207,14 @@ copied `.npmrc` (FE-2 A7). infra.md §12 matches this list.
 
 ## 5. Data model
 
-Postgres 17. `snake_case`, `bigint` ids, `timestamptz`. **Legacy integer ids are preserved** for users,
-campaigns and transactional emails (sequences start at legacy max + 10,000,000, so pilot-created rows never collide with legacy rows created meanwhile), and UUIDs for protected
-messages and attachments. Those three ids are `GENERATED BY DEFAULT AS IDENTITY` (never `ALWAYS`), so the
-legacy import can insert explicit ids. Legacy links (`/unsubscribe/v1?c=<campaignId>`), bookmarks and API clients
-holding ids then resolve without a mapping table (`migration.md`). Owner-scoped tables carry `owner_user_id`
+Postgres 17. `snake_case`, `bigint` ids, `timestamptz`. **Legacy ids are kept** for users, for the
+`legacy_campaigns` map, and (UUIDs) for protected messages and attachments. No legacy campaigns,
+templates, recipients or transactional history are migrated (D-043). The `users`, `campaigns` and
+`transactional_emails` sequences still start at legacy max + 10,000,000: pilot-created users never
+collide with legacy users created meanwhile, and a stale legacy campaign or transactional id held by an
+API client or bookmark can never resolve to a new row of the same owner. Those three ids are
+`GENERATED BY DEFAULT AS IDENTITY` (never `ALWAYS`), so the legacy import can insert explicit user ids.
+`/unsubscribe/v1?c=<campaignId>` resolves through `legacy_campaigns` (`migration.md`, ADR 0004). Owner-scoped tables carry `owner_user_id`
 plus a nullable `team_id` reserved for G-01 (D-014). All access checks go through `canAccess(user, resource)`.
 
 ```mermaid
@@ -233,6 +236,9 @@ erDiagram
   deliveries ||--o{ delivery_events : "SES events"
   campaigns ||--o{ campaign_stats_shards : "16 counter shards"
   campaigns ||--o{ protected_messages : has
+  legacy_campaigns ||--o{ protected_messages : "migrated /p/1"
+  legacy_campaigns ||--o{ suppressions : "v1 unsubscribe"
+  users ||--o{ legacy_campaigns : owned
 ```
 
 ### 5.1 Tables (MVP)
@@ -261,14 +267,17 @@ Campaigns
 - `email_templates(campaign_id, subject, body_html, from, reply_to, show_logo, params[])`.
 - `imports(id, campaign_id | mailing_list_id, s3_key, etag, filename, status 'processing'|'ready'|'failed'|'superseded', counts..., error, created_at)`.
 - `import_rows(import_id, row_no, recipient_normalised, params jsonb, problem null|'invalid'|'duplicate'|'blacklisted'|'unsubscribed')`.
-- `protected_messages(id uuid, campaign_id, recipient, payload, password_hash, version 1|2, kdf_params jsonb)` (F-28, ADR 0004, D-023).
+- `protected_messages(id uuid, campaign_id null, legacy_campaign_id null, recipient, payload, password_hash, version 1|2, kdf_params jsonb)`,
+  exactly one of the two campaign ids set (migrated v1 rows point at `legacy_campaigns`) (F-28, ADR 0004, D-023, D-043).
   Protected campaigns always use `target_type='import'`: mailing lists never store passwords (D-024).
 - `common_attachments(id uuid, owner_user_id, original_name, content_type, size, sha256, scan_status 'pending'|'clean'|'infected', s3_key)` (F-22, F-58).
 
 Lists and suppression (ADR 0003; scopes per D-022)
 - `mailing_lists(id, owner_user_id, team_id, name, member_count, created_at, deleted_at)`.
 - `mailing_list_members(list_id, recipient_normalised, params jsonb, added_at, source_import_id)`, PK `(list_id, recipient_normalised)`.
-- `suppressions(id, scope_type 'list'|'officer', scope_id, recipient_normalised, source_campaign_id, reason null,
+- `legacy_campaigns(id, owner_user_id, name)`: legacy EMAIL campaign ids, kept only so `/unsubscribe/v1` finds the
+  officer scope and the digest can name the campaign. Never listed or opened as a campaign (D-043). Owned by `recipients`.
+- `suppressions(id, scope_type 'list'|'officer', scope_id, recipient_normalised, source_campaign_id null, source_legacy_campaign_id null, reason null,
   via 'link_v1'|'link_v2'|'one_click'|'migrated', created_at, digest_sent_at, lifted_at)`. Partial
   index on `(scope_type, scope_id, recipient_normalised) WHERE lifted_at IS NULL`. The reason is
   optional and asked for after the unsubscribe (D-022).
@@ -579,8 +588,8 @@ bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retenti
 
 | Artefact | Legacy shape | Postwoman |
 |---|---|---|
-| Unsubscribe | `https://legacy.postman.gov.sg/unsubscribe/v1?c=&r=&h=` (`legacy/worker/src/core/loaders/message-worker/email.class.ts#generateUnsubLink`) | Same path; migrated `UNSUBSCRIBE_HMAC_KEY_V1`; writes an officer-scope suppression (`via='link_v1'`). |
-| Protected email | `https://legacy.postman.gov.sg/p/1/<uuid>` (`legacy/backend/src/core/services/protected.service.ts`) | v1 unlock byte-compatible; table migrated as-is. |
+| Unsubscribe | `https://legacy.postman.gov.sg/unsubscribe/v1?c=&r=&h=` (`legacy/worker/src/core/loaders/message-worker/email.class.ts#generateUnsubLink`) | Same path; migrated `UNSUBSCRIBE_HMAC_KEY_V1`; `c` looked up in `legacy_campaigns` for the owner; writes an officer-scope suppression (`via='link_v1'`, `source_legacy_campaign_id`). A valid link whose `c` isn't in the map yet (only possible before the last T0 delta) shows "try again later" and raises an error log; it never fakes success. |
+| Protected email | `https://legacy.postman.gov.sg/p/1/<uuid>` (`legacy/backend/src/core/services/protected.service.ts`) | v1 unlock byte-compatible; payloads migrated as-is, linked to `legacy_campaigns`, never shown as campaigns (D-043). |
 | Attachment | `https://api.postman.gov.sg/v1/attachments/<uuid>/<fileName>` (`legacy/backend/src/core/routes/common-attachment.routes.ts`) | Same path on the API; scan check, then a presigned 302. |
 | API keys | `<name>_v1_<key>`, bcrypt + `API_KEY_SALT_V1` (`legacy/backend/src/core/services/api-key.service.ts`) | v1 verified as before; new keys v2. |
 | SES events for legacy mail | `X-SMTPAPI` ids | Stay on legacy's SNS subscription until it is switched off (SA-5). |
@@ -614,12 +623,12 @@ tRPC dashboard, Hono public API, Prisma, BullMQ (OSS), TipTap editor, a separate
 | Double opt-in, contact book properties, templates library | `ContactBook.doubleOptIn*`, `Template` model | **No** for MVP (templates: maybe later) | Officer-uploaded lists, not self-subscribe. |
 | Body cleanup | Nightly job nulls email bodies after N days (`jobs/cleanup-email-bodies.ts`) | **Adopt** (30 days, D-022) | Same rule. |
 | Stack | Next.js + tRPC + Prisma | **No** | A separate SPA + Express 5 suits our split api/worker deployables (D-037); ORM per 3.1. |
-| Editor | TipTap 2 with a JSON document rendered to email HTML via `jsx-email` (`packages/email-editor`) | Input to D-020 (ux-designer / fullstack-engineer) | It stores JSON, not HTML; we must load legacy HTML bodies. |
+| Editor | TipTap 2 with a JSON document rendered to email HTML via `jsx-email` (`packages/email-editor`) | Input to D-020 (ux-designer / fullstack-engineer) | It stores JSON, not HTML; we store email-safe HTML that passes the legacy sanitiser. |
 
 ## 11. Open questions (not decided here)
 
 Answered: earlier questions in D-015, D-022 and D-029 (protected messages kept until a policy is set;
-API campaigns get the review defaults; scheduled legacy campaigns migrate as drafts; 3-day rollback;
+API campaigns get the review defaults; 3-day rollback;
 pilot on; MOM out of scope until Q-014; webhooks post-MVP as backlog S-123). Still open with the human:
 
 1. Q-009: hostnames / DNS ownership (the default, take over the legacy hostnames, is designed in; section 9).
@@ -687,6 +696,7 @@ pilot on; MOM out of scope until Q-014; webhooks post-MVP as backlog S-123). Sti
 | 2026-10-16 | system-architect (SA-7/SA-11) | Gaps found writing the Sprint 1 checklists | Specified: officer `/api` error envelope (4.2); no FK on `delivery_events` ids (5.1); identity `BY DEFAULT` for preserved ids (5); `run_maintenance()` via a BullMQ scheduler, storage params via the partman template (5.2). `notices` columns still open: taken from the S-003 code |
 | 2026-10-16 | infra-expert (pre-IE-10) | `CREATE EXTENSION`/roles need rds_superuser; maintenance is DDL but `jobs` is DML-only | Agreed: bootstrap SQL for roles, timeouts, extension; BullMQ scheduler calls a migrator-owned `SECURITY DEFINER` wrapper of `run_maintenance()`; premake 3/4; default partitions + alarms (5.2). Follow-up: 5 s `lock_timeout` on the wrapper; template table before `create_parent`; migrator gets partman grants, never rds_superuser; REINDEX alarm-driven only. Kept `ALTER ROLE` timeouts in the bootstrap (setting another role's config needs CREATEROLE/ADMIN) |
 | 2026-10-16 | system-architect SA-9 (S-003 code) | Doc gaps found reviewing `52e059f` | Specified: cross-module `schema.ts` imports for FKs only (4.1); `notices` columns from the code; transactional `subject`/`body_html`/`reply_to` (bodies kept 30 days needs somewhere to keep them); `suppression_policy` read-only for app roles (8.2) |
+| 2026-10-16 | product-manager (D-043) | No legacy campaigns migrated | Applied: editor row (3) drops the D-030 fallback; id rationale (5) keeps the offsets for collision safety; new `legacy_campaigns` map, `protected_messages.legacy_campaign_id`, `suppressions.source_legacy_campaign_id` (5.1); §9 rows. Schema change sent to fullstack-engineer |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 

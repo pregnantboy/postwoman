@@ -1,6 +1,7 @@
 # Migration and cutover plan (SA-5)
 
-Owner: system-architect. Status: **draft v3 (2026-10-15)**: applies D-029 (pilot on, rulings),
+Owner: system-architect. Status: **draft v4 (2026-10-16)**: applies **D-043 (no legacy campaigns, templates,
+recipients or delivery history are migrated; Postwoman starts with an empty campaign list)**. v3 (2026-10-15) applies D-029 (pilot on, rulings),
 D-032 (IE-5 rulings) and all 14 IE-5 findings (infra.md §15). Written against `architecture.md` v3
 and `infra.md` v0.4. Awaiting infra-expert feasibility review (IE-5).
 
@@ -23,14 +24,20 @@ each one is marked **[legacy ops]**.
 2. **Rehearse, then repeat.** The migration is a set of idempotent scripts. They run end to end at
    least twice against a restored copy of the prod snapshot, in an isolated VPC with no SES access
    (infra.md §8 "restore drill"), before the real run.
-3. **Copy, don't transform, where links depend on bytes.** Templates, protected payloads, ids and
-   attachment keys move byte-for-byte (FE-1 1.2, 7).
-4. **Preserve legacy ids.** User, campaign and transactional email integer ids, and protected-message
-   and attachment UUIDs, keep their legacy values. Postwoman sequences start at legacy max + 10,000,000
-   (architecture §5). The gap covers legacy rows created during the pilot and by slow-DNS API clients
-   after the switch (IE-5 #4a). So `/unsubscribe/v1?c=<campaignId>`, bookmarks and API clients resolve without
-   a mapping table.
-5. **Legacy stays restorable during hypercare** (rollback, section 8).
+3. **Copy, don't transform, where links depend on bytes.** Protected payloads, attachment keys and
+   ids move byte-for-byte (FE-1 7).
+4. **Migrate officers and what citizens' links need, nothing else (D-043).** Officers, agencies,
+   domains, from-addresses, API key hashes, the blacklist and unsubscribes move. Campaigns, templates,
+   recipients and delivery history do not. Already-sent links keep working through three things kept
+   only for them and never shown as campaigns: protected payloads, attachment objects, and a
+   `legacy_campaigns(id, owner_user_id, name)` map for `/unsubscribe/v1` (ADR 0004).
+5. **Keep legacy ids, and keep id spaces apart.** User ids, legacy campaign ids (in the map) and
+   protected-message and attachment UUIDs keep their legacy values. Postwoman's `users`, `campaigns`
+   and `transactional_emails` sequences start at legacy max + 10,000,000 (architecture §5). The gap
+   covers legacy rows created during the pilot and by slow-DNS API clients after the switch (IE-5 #4a),
+   and means a stale legacy campaign or transactional id held by an API client or bookmark can never
+   resolve to a new Postwoman row of the same owner.
+6. **Legacy stays restorable during hypercare** (rollback, section 8).
 
 ## 2. What moves, and how
 
@@ -45,16 +52,12 @@ Source: legacy Postgres (models in `legacy/backend/src/**/models/`). Target: Pos
 | `api_keys` (`legacy/backend/src/core/models/user/api-key.ts`) | `api_keys` (`scheme='v1'`) | Non-deleted keys with `valid_until > now`. Copy legacy `hash` (the full `name_v1_<bcrypt minus salt>` string, `legacy/backend/src/core/services/api-key.service.ts#getApiKeyHash`) into `secret_hash`, plus `last_five`, `label`, `valid_until` and `notification_contacts`. `client_id` stays null: **v1 lookup is equality on that full string**, recomputed with migrated `API_KEY_SALT_V1` (ADR 0004). Only v2 keys use `client_id`. They expire naturally within 6 months; reminders (F-71) tell owners to rotate to v2. |
 | `email_from_address` | `from_addresses` | All rows. Each must be re-verified in the new SES account before it can be used (section 4). |
 | `email_blacklist` | `email_blacklist` | All rows, `reason='hard_bounce'` (legacy doesn't record a reason), recipient lowercased. Re-run at T0 and T+14d to pick up late bounces. |
-| `unsubscribers` (`legacy/backend/src/core/models/unsubscriber.ts`) | `suppressions` | **D-022:** each non-deleted row becomes an enforced **officer-scope** suppression: `scope_id` = the legacy campaign's `user_id`, recipient lowercased, `via='migrated'`, keeping `reason`, `created_at`, `sent_at` → `digest_sent_at`. Soft-deleted rows (citizen re-subscribed) are not migrated. Duplicates collapse by `(officer, recipient)`. Officers are told at cutover (section 6.3). |
-| `campaigns` (type `EMAIL` only) | `campaigns` | Same id, name, owner, `protect` → `kind`, `should_bcc_to_me` → `bcc_me`, `deleted_at`. Status mapping: no job → `draft`; `READY` with future `visible_at` → **`draft`, with the intended send time kept in a migration note and emailed to the officer** (D-029; D-022 requires a re-test before send, and migrated campaigns have none, so they must not fire unattended); everything sent → `sent` (or `halted` if `halted=true`). SMS, Telegram and GovSG campaigns are not migrated (section 6). |
-| `email_templates` | `email_templates` | Byte-for-byte `subject`, `body`, `from`, `reply_to`, `show_logo`, `params`. No re-sanitising (FE-1 1.2). |
-| `email_messages` for **draft and scheduled** campaigns | `imports` + `import_rows` (status `ready`) | So officers keep their uploaded recipients. Rows are re-validated by the Postwoman import rules, and problems are flagged for review (D-008). The officer must re-confirm and re-test before sending (D-022). |
-| `email_messages` for campaigns **sent within the last 30 days** | one `campaign_runs` row (`done`) + `deliveries` | So delivery reports (F-52) stay downloadable until each campaign's 30-day expiry. **`queued_at` / `materialised_at` and the run's `finished_at` are set from the legacy job (`job_queue.created_at` / `updated_at` of the LOGGED job), not from T0.** Otherwise every migrated row would land in the T0 partition and the 30-day redaction clock would restart at cutover. Legacy statuses map: `SUCCESS` → `delivered`, `READ` → `opened`, `INVALID_RECIPIENT` + hard bounce → `bounced`, `ERROR` → `failed`, null → `unsent`. |
-| `email_messages` older than 30 days | — | Not migrated. Legacy already refuses export after 30 days (`legacy/backend/src/core/middlewares/campaign.middleware.ts#isCampaignRedacted`). |
-| `statistics` (EMAIL campaigns) | `campaign_stats_shards` (shard 0) | All rows, so historical counts stay visible. |
-| `protected_messages` (`legacy/backend/src/core/models/protected_message.ts`) | `protected_messages` (`version=1`) | **All rows**, byte-for-byte. `/p/1/:id` links must keep working indefinitely (D-007). |
-| `common_attachments` + S3 objects (`COMMON_ATTACHMENT_BUCKET_NAME`) | `common_attachments` + `attachments` bucket | All rows. Objects are copied with the **same UUID keys** by **S3 Batch Operations** (Copy, with an S3 Inventory manifest and a completion report for the audit trail) at **T-14d**, then a `CopyObject` delta at T0 for objects newer than the manifest (IE-5 #9). Copies **replace tags with an empty set**, so a copied scan tag can't pre-approve a file (only GuardDuty may set it, infra.md §1). Copies fire `ObjectCreated`, so GuardDuty scans them; scanning finishes long before T0, and links to unscanned objects fail closed. Rehearsal 1 must verify that Batch Ops copies trigger scans. Prerequisites **[legacy ops]**: confirm the legacy bucket's **region** (residency, as Q-001) and encryption (grant the Batch Ops role decrypt if it's a CMK), and add a source bucket policy allowing the Postwoman Batch Ops role `GetObject`/`GetObjectVersion`. Legacy files found infected will return 410; tell their owners. |
-| `email_messages_transactional` (+ `_cc`), last 30 days | `transactional_emails` (+ recipients) | Same ids, so `GET /v1/transactional/email/:id` keeps working for 30 days. Bodies older than 30 days are not migrated (D-022). |
+| `unsubscribers` (`legacy/backend/src/core/models/unsubscriber.ts`) | `suppressions` | **D-022:** each non-deleted row becomes an enforced **officer-scope** suppression: `scope_id` = the legacy campaign's `user_id`, `source_legacy_campaign_id` = the legacy campaign id (`source_campaign_id` null), recipient lowercased, `via='migrated'`, keeping `reason`, `created_at`, `sent_at` → `digest_sent_at`. Soft-deleted rows (citizen re-subscribed) are not migrated. Duplicates collapse by `(officer, recipient)`. Officers are told at cutover (section 6.3). |
+| `campaigns` (type `EMAIL` only) | `legacy_campaigns(id, owner_user_id, name)` | **Not migrated as campaigns (D-043).** Only the id, owner and name of every EMAIL campaign, including deleted ones (their links are still in inboxes), so `/unsubscribe/v1?c=` can find the officer scope and the weekly digest (F-56) can name the campaign, as legacy does (`legacy/sst/packages/functions/src/cron-jobs/unsub-digest/helper.ts`). Never listed or opened in the officer UI. Legacy drafts and still-scheduled sends are not carried (D-043 supersedes D-029 (3)); see section 5.1. |
+| `email_templates`, `email_messages`, `statistics`, `job_queue` history | — | **Not migrated (D-043).** No bodies, recipients, delivery reports or counts. Officers are told to send, or export reports, from legacy before T0 (section 6.3). |
+| `protected_messages` (`legacy/backend/src/core/models/protected_message.ts`) | `protected_messages` (`version=1`) | **All rows**, byte-for-byte, with `legacy_campaign_id` set (and `campaign_id` null). `/p/1/:id` links must keep working indefinitely (D-007). |
+| `common_attachments` + S3 objects (`COMMON_ATTACHMENT_BUCKET_NAME`) | `common_attachments` + `attachments` bucket | All rows (`legacy/backend/src/email/models/common-attachment.ts`, owner = `user_id`). Objects are copied with the **same UUID keys** by **S3 Batch Operations** (Copy, with an S3 Inventory manifest and a completion report for the audit trail) at **T-14d**, then a `CopyObject` delta at T0 for objects newer than the manifest (IE-5 #9). Copies **replace tags with an empty set**, so a copied scan tag can't pre-approve a file (only GuardDuty may set it, infra.md §1). Copies fire `ObjectCreated`, so GuardDuty scans them; scanning finishes long before T0, and links to unscanned objects fail closed. Rehearsal 1 must verify that Batch Ops copies trigger scans. Prerequisites **[legacy ops]**: confirm the legacy bucket's **region** (residency, as Q-001) and encryption (grant the Batch Ops role decrypt if it's a CMK), and add a source bucket policy allowing the Postwoman Batch Ops role `GetObject`/`GetObjectVersion`. Legacy files found infected will return 410; tell their owners. |
+| `email_messages_transactional` (+ `_cc`) | — | **Not migrated** (delivery history, D-043). `GET /v1/transactional/email/:id` for a message sent before T0 returns 404 after the switch; announced to API-key contacts in the T-14d notice. *Open with PM: migrating the last 30 days of metadata (legacy stores no bodies) would keep those status lookups working.* |
 | `email_ops`, `job_queue`, `workers` | — | Not migrated. Legacy is drained before the final copy (section 5, T0). |
 | SMS / Telegram / GovSG tables, `credentials`, `user_credentials`, `managed_list_campaigns` | — | Not migrated (D-010, D-011, D-015; `managed_list_campaigns` is unused, SA-1 §7). Archived with the legacy snapshot (section 9). |
 
@@ -177,9 +180,9 @@ Also in this section:
     (the pilot sends via sending authorization), so the quota gate moves from T0 to T-35d. Its task
     role needs `ses:SendEmail` on the legacy identity ARNs (cross-account; infra.md §4.3).
   - **Seed:** before the pilot, a partial migration loads reference data with legacy ids: users,
-    domains, agencies, `from_addresses`, `email_blacklist`, and unsubscribes as officer-scope
-    suppressions. Postwoman's id sequences start at **legacy max + 10,000,000**.
-  - **Sync:** one way, legacy → Postwoman, nightly (users, blacklist, unsubscribes), over the
+    domains, agencies, `from_addresses`, `email_blacklist`, the `legacy_campaigns` map, and unsubscribes
+    as officer-scope suppressions. Postwoman's id sequences start at **legacy max + 10,000,000**.
+  - **Sync:** one way, legacy → Postwoman, nightly (users, blacklist, `legacy_campaigns`, unsubscribes), over the
     peering path with the read-only user. There is no reverse sync. Pilot unsubscribes live in
     Postwoman only, which is acceptable: legacy's own hard-bounce blacklist still protects its sends.
   - **API keys:** pilot officers keep using legacy's API host until T0. The pilot covers the officer
@@ -216,15 +219,19 @@ Also in this section:
 - **T-1d:** **legacy SMS, Telegram and GovSG sending stops** (D-032, IE-5 #11). Their campaigns are
   blocked and their transactional endpoints are switched off in legacy, so the last provider status
   callbacks finish on legacy before `api.postman.gov.sg` moves. Legacy banner (F-91 env var)
-  announces the window. Officers are asked not to schedule legacy email campaigns that would start
-  during the window; any still scheduled migrate as drafts (D-029).
+  announces the window.
+- **Scheduled legacy campaigns (D-043; replaces D-029 (3)).** Nothing is migrated, so a legacy email
+  campaign scheduled for T0 or later **never sends**. At T-14d and again at T-1d, a read-only query
+  **[legacy ops]** lists EMAIL campaigns with a `READY` job whose `visible_at` ≥ T0, and their owners
+  are emailed: bring the send forward in legacy, or re-create the campaign in Postwoman after T0
+  (only pilot officers can log in to Postwoman before T0). At T0 step 2 those jobs stay `READY` and are discarded with legacy.
 
 ### 5.2 T0 (cutover window)
 
 | Step | Action | Owner |
 |---|---|---|
 | 1 | Legacy officer UI shows a maintenance page (Cloudflare Worker, as in `legacy/docs/downtime-procedure/index.md`). Citizen routes (`/unsubscribe`, `/p/`) and the API stay up. | [legacy ops] |
-| 2 | Wait until legacy `job_queue` has no `ENQUEUED`/`SENDING`/`SENT` jobs (everything `LOGGED` or future `READY`), then scale legacy sender and logger to 0. | [legacy ops] |
+| 2 | Wait until legacy `job_queue` has no `ENQUEUED`/`SENDING`/`SENT` jobs (everything `LOGGED` or future `READY`), then scale legacy sender and logger to 0. Future `READY` jobs never run; their owners were told (5.1). | [legacy ops] |
 | 3 | Confirm the `legacy-callback.postman.gov.sg` SNS subscription (T-7d) is still delivering, and keep that environment running. | [legacy ops] |
 | 4 | **Migrate from the legacy primary over the peering path** with the read-only user (IE-5 #3), not from a restored snapshot: the restore takes hours and would set the outage. A snapshot is still taken now, for rollback and the archive. Run the scripts (section 2). `CopyObject` delta for attachments newer than the T-14d manifest. | migration runner |
 | 5 | Run the verification suite (section 7). Go/no-go. | team + PM |
@@ -233,8 +240,9 @@ Also in this section:
 | 8 | The legacy API environment stays up, reachable by clients with cached DNS, **until T+24h**. Its transactional sends happen in legacy and are picked up by the deltas (IE-5 #4c). Then it is scaled to 1 and kept warm for rollback. | [legacy ops] |
 
 **Deltas (IE-5 #4b).** A 60 s TTL is not a 60 s cutover: some clients cache DNS longer (JVM
-defaults, resolvers that ignore TTL). Delta copies of `email_messages_transactional` (+ `_cc`),
-`unsubscribers`, `email_blacklist` and any other written table run at **T0+15 min, T0+1 h and
+defaults, resolvers that ignore TTL). Delta copies of `campaigns` (into `legacy_campaigns`, for
+campaigns created through the legacy API after the switch), `unsubscribers`, `email_blacklist` and any
+other migrated table run at **T0+15 min, T0+1 h and
 T0+24 h**. They are keyed on **legacy id > the previous high-water mark** (plus `updated_at` for rows
 that change), not on `updated_at` alone. The +10,000,000 id gap means no Postwoman row can take an id
 a delta still needs.
@@ -289,20 +297,24 @@ Identified from the legacy DB at T-90d by a read-only query **[legacy ops]**:
 - Recipients are de-duplicated by default and reviewed before send (D-008).
 - Delivery data is deleted 30 days after sending (it was hidden before).
 - Officers can stop a campaign; resuming is a retry.
+- **Postwoman starts with an empty campaign list (D-043).** Past campaigns, templates, recipient lists
+  and delivery reports are not carried over: send or export what you need from legacy before T0.
+  Legacy links in citizens' inboxes (unsubscribe, protected email, attachments) keep working.
 
 ## 7. Verification suite (run in rehearsals and at T0)
 
 | Check | Pass condition |
 |---|---|
 | Row counts per migrated table | Equal to the legacy query with the same filters; mismatches listed |
-| Checksums | `md5` of ordered `(id, body)` for `email_templates` and `(id, payload, password_hash)` for `protected_messages` match legacy |
+| Checksums | `md5` of ordered `(id, payload, password_hash)` for `protected_messages` matches legacy |
+| Legacy campaign map | Count of `legacy_campaigns` equals legacy EMAIL campaigns incl. deleted; no row appears in `campaigns`; every `protected_messages.legacy_campaign_id` resolves |
 | Unsubscribe v1 | 20 links generated from legacy data with the legacy formula (`legacy/worker/src/core/loaders/message-worker/email.class.ts#generateUnsubLink`) validate in Postwoman and create officer-scope suppressions; a tampered `h` returns 400 |
 | Protected v1 | Known-answer fixtures (legacy-encrypted, FE-1 7) decrypt in the new unlock page |
 | API key v1 | A key created in legacy **staging** just before rehearsal authenticates against Postwoman staging; prod verified with a canary key created by OGP ops in legacy **before the T-7d rehearsal snapshot**, so it is migrated |
 | Attachments | Sample of 100 UUIDs: `GET /v1/attachments/:id/:name` returns 302 to a working presigned URL after the scan |
 | Suppressions | Count of officer-scope suppressions equals the distinct `(campaign.user_id, lower(recipient))` over non-deleted `unsubscribers` |
 | Blacklist | Count equal; a materialise dry run skips a blacklisted address |
-| Ids | Sequences = legacy max + 10,000,000; a new campaign gets an id in the gap range; delta high-water marks recorded |
+| Ids | `users`, `campaigns`, `transactional_emails` sequences = legacy max + 10,000,000 (campaign and transactional max taken from legacy, though their rows aren't migrated); a new campaign gets an id above every `legacy_campaigns.id`; delta high-water marks recorded |
 
 ## 8. Rollback
 
@@ -351,7 +363,8 @@ window short.
 | Q-001 | Were recipient CSVs ever stored in Tokyo (`postmangovsg-{dev,prod}-upload` in `ap-northeast-1`, `legacy/customHttp.yml:21-22`)? | Method (IE-5 #14) **[legacy ops]**: `ListBuckets` is global, so list all buckets and run `GetBucketLocation` on each, especially `postmangovsg-{dev,prod}-upload`. If those names exist but not in the legacy account (`HeadBucket` with expected-bucket-owner), the CSP was allowing **someone else's bucket**: a security finding. Read the prod secret's `AWS_REGION`; the S3 client defaults to `ap-southeast-1` (`legacy/backend/src/core/config.ts`), so Tokyo presigned URLs would only have worked with `AWS_REGION=ap-northeast-1`. Broaden this to a multi-region resource sweep of the legacy account (Resource Explorer / Tag Editor), which also answers Q-011. If Tokyo objects exist: inventory them, **do not migrate**, delete securely with the data owner's approval, and record it in the residency sign-off. Otherwise record that the CSP entry was stale. | T-90d |
 | Q-013 | BullMQ Pro licence for production | Licence in place before the first prod deploy | T-30d |
 | Q-014 | Legacy MOM deployment (`api-mom.postman.gov.sg`, Amplify branch `momgovsg`, `legacy/amplify.yml`) | Out of scope until answered (D-029). If it's a separate stack with its own DB, it needs its own run of this plan (same scripts, a separate target or tenant decision) | T-90d |
-| D-029 | Migrated scheduled campaigns | Draft + email to the officer with the intended time (decided) | T-14d |
+| D-043 | Scheduled legacy campaigns (D-029 (3) superseded) | Not migrated; owners of sends due at or after T0 emailed at T-14d and T-1d (5.1) | T-14d |
+| D-043 | Transactional status lookups for pre-T0 messages | Not migrated (404); PM may choose to migrate 30 days of metadata | T-14d |
 | D-029 | API-driven campaigns (F-75) | D-008 defaults auto-applied; **announced to integrators in the T-14d notice** (decided) | T-14d |
 | D-029, D-032 | Pilot | **On**: 2-3 agencies, ≥ 14 days, final hostnames (section 5.1) | T-35d |
 | D-029 | Rollback window | 3 days (decided) | — |
@@ -364,7 +377,7 @@ window short.
 | Plan part | Stories |
 |---|---|
 | Accounts, config, reference data (section 2: users, domains, agencies, keys, from addresses, blacklist, suppressions) | S-110a |
-| History and payloads (campaigns, templates, 30-day deliveries, transactional, protected, attachments) | S-110b |
+| Link payloads only (D-043): `legacy_campaigns` map, protected messages, attachments | S-110b (scope shrinks; PM to update) |
 | T0 runbook, deltas, rollback (sections 5, 8) | S-111 |
 | Sunset notices (section 6) | S-112 |
 | Custom domain DKIM: sending authorization, then republish (section 4; Q-019) | S-113 (backlog text to be updated by the PM for the per-account finding, as infra-expert also noted) |
@@ -391,3 +404,4 @@ window short.
 | 2026-10-15 | IE-5 #14 | Tokyo check method | Adopted, plus the multi-region sweep (10) |
 | 2026-10-15 | infra-expert IE-5 (on v2) | Delegated-send events; pilot sync path, own hostname, user-id collision, SES gate at T-35d; MAIL FROM at republish | All applied (4, 5.1); peering by T-40d at the latest |
 | 2026-10-15 | infra-expert IE-6 | Stale infra.md § numbers | Fixed (§2→§2, §6 SES, §7 alarms, §8 backup, §9 quota, §11 residency/hostnames) |
+| 2026-10-16 | product-manager (D-043) | No campaigns, templates, recipients or history migrated | Applied (v4): `legacy_campaigns` map for v1 unsubscribes and digests; protected payloads and attachments kept for links only; scheduled sends never fire, owners emailed; offsets kept so stale ids never resolve to new rows (1, 2, 5, 6.3, 7, 10, 11) |
