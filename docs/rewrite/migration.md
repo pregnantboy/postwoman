@@ -194,7 +194,8 @@ Also in this section:
 - **T-14d:** final notice to all officers and API-key contacts (section 6.3). It covers: the date;
   the expected officer outage (from rehearsal timing); that API keys and the API URL don't change;
   that API-driven campaigns now get duplicate removal and invalid/suppressed-row skipping
-  automatically (D-029); and that unsubscribes will now be enforced.
+  automatically (D-029); that unsubscribes will now be enforced; and that legacy campaign ids return 404
+  on the campaign API, because campaigns are not migrated (D-043, PM ruling 2026-10-16).
   DNS preparation **[DNS owner]**, which needs **Q-009 answered**:
   - TTLs on `postman.gov.sg`, `legacy.postman.gov.sg` and `api.postman.gov.sg` lowered to 60 s, and
     kept there until the rollback window closes at T+3d.
