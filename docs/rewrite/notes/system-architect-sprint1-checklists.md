@@ -276,7 +276,11 @@ S-001 and S-003 have no open SA findings. Carried, outside these stories: C-13 I
 | P6 | S-110b plan (`legacy_campaigns`, `protected_messages.legacy_campaign_id`, `suppressions.source_legacy_campaign_id`) | Never built | D-045 drops it |
 | P7 | `packages/crypto-protected` (stub) | No v1 decrypt or legacy known-answer fixtures; v2 only | ADR 0004 superseded |
 
-How to land P1-P4: a new `0003` migration (0000 is already in local compose volumes), plus `drizzle-kit
+| P8 | `identity/schema.ts` (`domains`, `agencies`, `allowed_emails`, `users.domain_id`, `users.is_admin`); `providers/schema.ts` (`from_addresses`); `admin/schema.ts` (`notices`, `notice_dismissals`); `feature_flags` scope CHECK | Drop now: the three identity tables, both `users` columns, `from_addresses`, `notices`, `notice_dismissals`; `feature_flags.scope` CHECK becomes `('global','user')` (D-052) | Nothing reads or writes them in MVP and the database is empty; re-adding a table post-MVP is one migration, while keeping unused tables invites code against them |
+| P9 | `campaigns/schema.ts` `email_templates` | Rename `from` to `from_name` (display name only); drop `show_logo` | One sender address, no agency logos in MVP (D-052) |
+| P10 | `db/seed.ts`, `migrate.int.test.ts` seed test | Seed creates only a dev user (or nothing, since first OTP login creates the user); remove the agency/domain/whitelist inserts | No whitelist tables (D-052) |
+
+How to land P1-P4 and P8-P9: a new `0003` migration (0000 is already in local compose volumes), plus `drizzle-kit
 generate` for the schema.ts changes, `db:check` clean. No data to convert anywhere. Unchanged on purpose:
 partitioning, bootstrap/roles (D-040), `transactional_emails` legacy-shaped columns (the /v1 contract is
 kept, S-082), templating parity package (it backs the kept transactional contract).

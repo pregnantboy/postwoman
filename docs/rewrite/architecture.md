@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.2 (2026-10-16, D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.3 (2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. Awaiting fullstack-engineer FE-2. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -23,7 +23,8 @@ ADRs: [0001 queue and send pipeline](adr/0001-bullmq-pro-queue-postgres-state.md
   callbacks. Send-rate controls (F-45) and the credential queue estimate (F-47) are gone.
 - Officer features: every email feature in `legacy-inventory.md` marked `rebuild` or `change`, plus
   mailing lists with suppression (M-01, D-013, ADR 0003), recipient review (D-008), **stop sending**
-  (G-03, D-022: holds the unsent queue, Stopped state, resume = retry), and an admin console (G-02).
+  (G-03, D-022: holds the unsent queue, Stopped state, resume = retry). No admin console, whitelist,
+  agencies or custom From addresses in MVP (D-052; below the cut line, not dropped).
 - Not in MVP but must not be blocked: teams (G-01, D-014).
 - Backlog: the stories implementing each part are mapped in section 13 (backlog v1.0, D-031).
 - **Brand-new app with its own empty database (D-045).** No legacy data is ported and legacy links
@@ -139,13 +140,13 @@ flowchart TB
 
 | Module | Owns | Responsibilities | Main legacy reference |
 |---|---|---|---|
-| `identity` | `users`, `domains`, `agencies`, `allowed_emails`, `api_keys`, `feature_flags`; Redis `sess:*`, `otp:*` | OTP + one.gov.sg login, sessions, API keys, whitelist, flags (F-01..F-05, F-70) | `legacy/backend/src/core/services/auth.service.ts`, `one-gov-sg.service.ts`, `api-key.service.ts` |
+| `identity` | `users`, `api_keys`, `feature_flags`; Redis `sess:*`, `otp:*` | OTP + one.gov.sg login for any `.gov.sg` address (D-052), sessions, API keys, flags (F-01, F-02, F-04, F-70) | `legacy/backend/src/core/services/auth.service.ts`, `one-gov-sg.service.ts`, `api-key.service.ts` |
 | `campaigns` | `campaigns`, `email_templates`, `protected_messages`, `common_attachments` | Drafts, templates, preview, test send (re-test required after the message changes, D-022), schedule, protected email, attachments (F-10..F-25, F-28, F-40, F-44, F-46) | `legacy/backend/src/core/routes/campaign.routes.ts`, `legacy/backend/src/email/` |
 | `recipients` | `mailing_lists`, `mailing_list_members`, `imports`, `import_rows`, `suppressions`, `suppression_policy`, `email_blacklist` | Import, validation, dedupe, lists, unsubscribe, blacklist (F-30..F-33, F-54..F-56, M-01) | `legacy/backend/src/core/services/upload.service.ts`, `parse-csv.service.ts`, `unsubscriber.service.ts` |
 | `delivery` | `campaign_runs`, `deliveries`, `delivery_events`, `campaign_stats_shards`; queue `send` | Materialise, send, stop/halt, stats, export, retention (F-15, F-48..F-52, G-03) | `legacy/docs/sending.md`, `legacy/worker/src/core/loaders/message-worker/` |
 | `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `idem:*`, `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
-| `providers` | `from_addresses`; SES client; SES limiter for non-campaign mail | Sending, custom From and DKIM checks (F-53, F-80) | `legacy/backend/src/email/services/custom-domain.service.ts` |
-| `admin` | `notices`, `notice_dismissals`, `audit_log` | Admin console (G-02), banners + announcements (F-91, F-92), audit | `legacy/backend/src/scripts/whitelisting/` |
+| `providers` | SES client; SES limiter for non-campaign mail; the one sender address (config) | Sending from one Postwoman address with the officer's display name and reply-to (D-052); custom From (F-80) is post-MVP | `legacy/backend/src/email/services/email-template.service.ts` |
+| `admin` | `audit_log` | Audit (8.3). Admin console, banners and announcements (G-02, F-91, F-92) are post-MVP (D-052) | `legacy/backend/src/core/services/` |
 | `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2) | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
 
 Conventions: every module write method takes a transaction handle (`tx`), so callers compose
@@ -182,11 +183,6 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   API-driven campaigns get the D-008 review defaults automatically: dedupe on, invalid and suppressed
   rows skipped, counts in the response (D-029). SMS, Telegram and GovSG paths return `410 Gone`,
   pointing to the sunset notice.
-- Agency logos in emails: `GET /assets/agency-logos/<agency_id>/<sha256>.<ext>` on the primary host, served by `api`
-  from S3 (only after a clean scan) with a long immutable cache. The route builds exactly one key,
-  `logos/<agency_id>/<sha256>.<ext>`, from validated params (numeric id, 64-hex sha256, `png|jpg|gif`; no SVG),
-  so old emails keep their logo after a change and it can never read other `attachments/*` objects (infra-expert IE-12). Email clients load it for years, so it
-  can't be a short-lived presigned URL. Logos are uploaded by admins (F-81); none are copied from legacy (D-045).
 - Citizen routes, all on Postwoman's own hostname: `/unsubscribe?t=` and one-click `/unsubscribe/one-click?t=`
   (**acts on POST only**; a GET shows the page and changes nothing, so link scanners can't unsubscribe
   people; FE-2 D2), `/p/:id` protected unlock, `/attachments/:id/:fileName`. Rate-limited per IP. No legacy
@@ -224,8 +220,6 @@ plus a nullable `team_id` reserved for G-01 (D-014). All access checks go throug
 
 ```mermaid
 erDiagram
-  agencies ||--o{ domains : has
-  domains ||--o{ users : "email domain"
   users ||--o{ api_keys : owns
   users ||--o{ mailing_lists : owns
   users ||--o{ campaigns : owns
@@ -246,10 +240,10 @@ erDiagram
 ### 5.1 Tables (MVP)
 
 Identity
-- `users(id, email unique lowercase, domain_id, rate_limit_per_s default 10, is_admin, created_at, disabled_at)`.
-  Hand-inserted-user whitelist bypass becomes an admin action on `allowed_emails` (F-01, F-05;
-  `legacy/backend/src/core/models/user/user.ts`).
-- `domains(id, pattern, agency_id)`, `agencies(id, name, logo_s3_key)` (F-81; object in the `attachments` bucket at `logos/<agency_id>/<sha256>.<ext>`), `allowed_emails(email, added_by, reason)`.
+- `users(id, email unique lowercase, rate_limit_per_s default 10, created_at, disabled_at)`, created on first
+  successful OTP. Login accepts an address only if its domain is exactly `gov.sg` or ends in `.gov.sg`,
+  checked on the normalised domain part (so `evilgov.sg` and `gov.sg.example.com` fail) (D-052; legacy
+  matched a `domains` whitelist, `legacy/backend/src/core/models/user/user.ts`).
 - Redis: `sess:<id>` (**30-minute idle timeout** refreshed on activity, with a 2-minute client warning and
   "Stay signed in"; **12-hour absolute limit**; D-034), `user_sess:<userId>` set
   for "log out everywhere"; `otp:<email>` (legacy rules: 8 chars, 4 tries, 10 min, 30 s resend;
@@ -257,8 +251,7 @@ Identity
   Officers just log in again.
 - `api_keys(id, user_id, label, client_id unique, secret_hash, last_five, valid_until, notification_contacts[], last_used_at, deleted_at)`.
   Keys are `pw_<clientId>_<secret>`, looked up by `client_id` and verified against `secret_hash` (SHA-256 of a 256-bit secret).
-- `feature_flags(key, scope 'global'|'user'|'agency', scope_id, value jsonb)` replaces `user_experimental` (F-04).
-- `from_addresses(email, display_name, verified_at, verified_by)` (F-80).
+- `feature_flags(key, scope 'global'|'user', scope_id, value jsonb)` replaces `user_experimental` (F-04).
 
 Campaigns
 - `campaigns(id, owner_user_id, team_id, name, kind 'standard'|'protected', status 'draft'|'scheduled'|'sending'|'stopped'|'halted'|'sent',
@@ -267,7 +260,9 @@ Campaigns
   no cancelled state). `last_test_sent_hash` is a hash over **subject, from, reply-to, body and the
   attachment set** at the last test send. Send is blocked until a re-test if any of them changed
   (D-022, D-034).
-- `email_templates(campaign_id, subject, body_html, from, reply_to, show_logo, params[])`.
+- `email_templates(campaign_id, subject, body_html, from_name, reply_to, params[])`. Mail goes from the one
+  Postwoman sender address with `from_name` as the display name and `reply_to` defaulting to the officer (D-052).
+  No agency logo in MVP (the logo part of S-034 is below the cut line).
 - `imports(id, campaign_id | mailing_list_id, s3_key, etag, filename, status 'processing'|'ready'|'failed'|'superseded', counts..., error, created_at)`.
 - `import_rows(import_id, row_no, recipient_normalised, params jsonb, problem null|'invalid'|'duplicate'|'blacklisted'|'unsubscribed')`.
 - `protected_messages(id uuid, campaign_id, recipient, payload, password_hash, kdf_params jsonb)`: PBKDF2-SHA256 via
@@ -310,19 +305,18 @@ Sending
 - `campaign_stats_shards(campaign_id, shard 0..15, counters...)`. Writers pick a random shard and
   batch their increments per chunk or SQS batch. Reads sum the shards. This removes the hot stats row
   (IE-4 #3, FE-2 C3).
-- Agencies: nullable `agencies.ses_tenant` keeps SES tenants per agency possible later (Q-018), without
-  a schema change.
 
 Transactional
 - `transactional_emails(...)` and `transactional_email_recipients(email_id, email, kind 'cc'|'bcc', error_code)`,
   with the same fields as `legacy/backend/src/email/models/email-message-transactional.ts`, plus
   `subject`, `body_html` and `reply_to` (legacy never stored them) and `body_deleted_at`. Bodies are
   nulled after 30 days (D-022; columns added with S-082).
+  A request `from` other than the Postwoman sender gets legacy's 400 `invalid_from_address` (D-052;
+  `legacy/backend/src/core/errors/rest-api.errors.ts`); a display name is allowed.
 - Redis `idem:<user>:<key>` (24 h result) + `idemlock:<user>:<key>` (SET NX, 60 s) for `Idempotency-Key`. The pattern is the same idea as useSend's (section 10).
 
 Admin
-- `notices(id, title, body, starts_at, ends_at, created_by, created_at)`, `notice_dismissals(notice_id, user_id, dismissed_at)`
-  PK `(notice_id, user_id)` (F-91, F-92). `audit_log(id, at, actor_user_id, actor_api_key_id, actor_ip, action, resource_type, resource_id, details jsonb)`, insert-only (8.3).
+- `audit_log(id, at, actor_user_id, actor_api_key_id, actor_ip, action, resource_type, resource_id, details jsonb)`, insert-only (8.3).
 
 ### 5.2 Retention, partitioning, vacuum
 
@@ -396,8 +390,8 @@ written, the rest of it stays on the writer.
 | Campaign list, mailing-list index and member pages, suppressed-recipients pages | Anything in a write transaction, and every read after a write in the same request or job |
 | Delivery report and list exports (keyset pages; retry a page on a replica conflict, SQLSTATE 40001) | Campaign detail and editor load, including the autosave version check (S-023) |
 | Stats and progress dashboards (`campaign_stats_shards` sums) | Campaign status, send/schedule/stop/resume state, and the test-send gate (`last_test_sent_hash`) |
-| Admin lists (users, agencies, notices), audit-log viewer | Recipient review counts once an import flips to `ready` (the officer goes straight from upload to review) |
-| Candidate scans by digest and reminder jobs (their per-row writes go to the writer) | Login (`users`, `allowed_emails`, domain whitelist), API-key lookup (a revoked key must fail at once), `canAccess` ownership checks |
+| Audit-log queries for support | Recipient review counts once an import flips to `ready` (the officer goes straight from upload to review) |
+| Candidate scans by digest and reminder jobs (their per-row writes go to the writer) | Login (`users`), API-key lookup (a revoked key must fail at once), `canAccess` ownership checks |
 | | Send pipeline: materialise (`eligible_recipients()` must see an unsubscribe made seconds ago), claims, run-status checks, result writes, reconciler, sweeper, event ingest |
 | | Citizen routes: unsubscribe, one-click, protected unlock, attachment scan check |
 | | Transactional API, including `GET /v1/transactional/email/:id` (integrators poll right after `POST`) |
@@ -585,7 +579,8 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   (`transactional:email`, `campaigns`), defaulting to all.
 - `canAccess` on every resource route; a test asserts that every route registers a policy (prevents
   the legacy missing cancel check, SA-1 section 6).
-- Admin console (G-02): `users.is_admin`, step-up OTP, audited.
+- Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
+  rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.
 
 ### 8.2 Input, content, infra security (D-006)
 
@@ -633,14 +628,13 @@ bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retenti
 | Campaigns | created, template saved, recipients imported, test sent, sent, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
 | Lists | created, members imported, member removed, list deleted |
 | Citizen | unsubscribe / resubscribe (scope recorded), one-click |
-| Settings | from address verified, agency logo changed |
-| Admin | whitelist, admin grant/revoke, user disabled, notice published, feature flag or `suppression_policy` changed |
+| Ops | user disabled, feature flag or `suppression_policy` changed (by audited migration or SQL) |
 
 ## 9. Legacy coexistence (D-045)
 
 Postwoman is a separate app. It shares no data, hostnames, secrets, SES identities or links with legacy,
-and legacy keeps its own hostnames until it is switched off (outside this plan). Officers start fresh;
-agencies verify their custom From domains again in Postwoman's SES account (S-113).
+and legacy keeps its own hostnames until it is switched off (outside this plan). Officers start fresh,
+and all mail goes from one Postwoman sender address (D-052).
 
 | Legacy artefact | Postwoman |
 |---|---|
@@ -687,7 +681,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 2. Q-012: real volumes and SES quota (sets the limiter numbers and worker counts).
 3. Q-013: BullMQ Pro licence for government production.
 5. Q-017: BullMQ Pro on Valkey (until then, Redis OSS 7.1).
-6. Q-018: SES tenants per agency (`agencies.ses_tenant` reserved).
+6. Q-018: SES tenants per agency (post-MVP; needs agencies, D-052).
 
 ## 12. Review log
 
@@ -752,6 +746,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | infra-expert (D-046 DB design) | No roles bootstrap; extension per Q-I15; grants in migrations; timeouts per service via `PGOPTIONS` | Agreed, replacing my `ALTER ROLE` + `SET LOCAL` proposal (simpler, no `CREATEROLE`). Added: revoke writes on `suppression_policy` as well as `audit_log` (5.2, 8.2) |
 | 2026-10-16 | human (D-049, D-051) | Aurora PostgreSQL ≥ 17.10; human installs pg_partman; password URLs; same user names; protected messages kept forever | Applied (v4.2): §3 row, diagram, 5.2 extension step and protected retention, 5.4 checked for Aurora's reader endpoint (still holds: default writer, reader only for lag-tolerant reads; locally both URLs one DB), 7.3 failover, 8.2 secrets and DB auth, §11 closed |
 | 2026-10-16 | infra-expert (D-051 Aurora details) | pg_partman 5.4.3 + `ALTER EXTENSION` after upgrades; failover `25006` on stale writer connections; lag alarm; `verify-full` TLS with CA bundle in the image | Agreed and applied (5.2, 5.4, 7.3, 8.2) |
+| 2026-10-16 | human (D-052) | Any `.gov.sg` login; one sender; no admin, agencies, whitelist, custom From, banner or logos in MVP | Applied (v4.3): §1, 4.1 modules, logo route removed (4.2), 5.1 tables (`users` without `domain_id`/`is_admin`; no `domains`/`agencies`/`allowed_emails`/`from_addresses`/`notices`; `email_templates.from_name`), 5.4, 8.1, 8.3, §9, §11, §13. Schema drops added to S-008 proposals |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
@@ -784,7 +779,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | SES events, progress, export, blacklist (§6.4, §5.2) | S-060..S-063 |
 | Citizen routes: unsubscribe, one-click, protected unlock, attachments (§4.2, ADR 0003) | S-070, S-072, S-073 (legacy-link parts dropped by D-045; S-071 dropped) |
 | Public API (§4.2) | S-080..S-083 |
-| Custom From, admin, notices (§4.1) | S-090..S-093 (S-093 is P2, D-033) |
-| Launch (§9; `migration.md` launch note) | S-111 (go-live/rollback runbook), S-113 (agency DKIM in the new SES account); migration stories dropped, S-112/S-114 below the cut line (D-045) |
-| Post-MVP hooks kept open (`team_id`, `ses_tenant`) | S-120, S-122, S-123 |
+| Custom From, admin, notices | S-090..S-093 below the cut line (D-052; S-093 P2, D-033) |
+| Launch (§9; `migration.md` launch note) | S-111 (go-live/rollback runbook); S-113 agency DKIM below the cut line (D-052); migration stories dropped, S-112/S-114 below the cut line (D-045) |
+| Post-MVP hooks kept open (`team_id`) | S-120, S-122, S-123 |
 
