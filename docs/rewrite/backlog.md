@@ -48,6 +48,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-004 | Audit log | Every officer and admin write action (create/send/stop/delete campaign, list changes, API key changes, suppression policy changes) records actor, action, target, time; append-only; arch §8.3 | P0 | FE | M 3 | todo |
 | S-005 | Observability hooks | Structured logs with request IDs, no secrets or recipient addresses in logs, metrics for queue depth and SES send rate, health endpoints for API and worker; infra.md observability section | P1 | FE | M 3 | todo |
 | S-006 | AWS environments in Pulumi (dev/staging/prod) from `infra.md` | Resources, IAM and networking match `infra.md`; staging has SES production access at ≥ 500/s for load tests | P0 | Human | n/a | todo |
+| S-007 | AWS-ready data clients (arch §3, infra.md §3, §5) | DB client gets RDS IAM-token password provider + TLS (rds CA bundle); Redis client TLS + RBAC user; both config-driven, off locally, on in AWS; tested against a TLS-enabled local container; must land before the first AWS deploy | P0 | FE | S 2 (PM estimate, FE to confirm) | todo |
 
 ## E1. Access and accounts (J13)
 
