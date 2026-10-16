@@ -398,7 +398,7 @@
     </div>
     <p><span class="live" role="status">Cells merged. Their text is now in one cell.</span> <span class="hint" id="f8m3">(Merge cells: "Select 2 or more cells next to each other to merge.")</span></p>
     <p class="hint">No text is removed (D-039): each cell's text becomes its own line in the merged cell. The caret stays in the merged cell, so Split cell is now available. Split cell puts the text in the first cell and leaves the new cells empty; announced as "Cell split into 3." Ctrl/Cmd+Z undoes either.</p>
-    <p class="hint"><strong>Pending human decision:</strong> merging header cells. The legacy allowlist has no <code>colspan</code>/<code>rowspan</code> on <code>th</code> (<code>legacy/shared/src/templating/xss-options.ts:68-69</code>). If it isn't widened, Merge cells is unavailable in the header row with the reason "Header cells can't be merged".</p>
+    <p class="hint">Header cells merge the same way (D-048: our sanitiser allows <code>colspan</code>/<code>rowspan</code> on <code>th</code>, which legacy didn't, <code>legacy/shared/src/templating/xss-options.ts:68-69</code>).</p>
 
     <h4>State 4: table at the 20×20 limit</h4>
     <div class="editor">
