@@ -400,6 +400,10 @@ written, the rest of it stays on the writer.
 | | Transactional API, including `GET /v1/transactional/email/:id` (integrators poll right after `POST`) |
 | | Redaction and partition maintenance |
 
+Prod has a reader at the writer's instance class (it is the failover target) with a lag alarm. Replica
+recovery conflicts are handled by retrying the page, not by raising `max_standby_streaming_delay` (adds
+lag) or enabling `hot_standby_feedback` (bloats `deliveries` on the writer) (infra.md §9).
+
 In code, `core/src/db` exports `db` (writer) and `dbRead` (reader). Module read methods that may use the
 reader take the handle as a parameter, so the choice is visible at the call site (S-008).
 
