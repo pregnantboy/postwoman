@@ -68,7 +68,7 @@ same message looks slightly different; cosmetic diffs are listed but never trigg
 | D2 | Strikethrough is dropped (legacy behaviour; not in the toolbar) | `RichTextPasting.test.ts:45, 66` | Text kept, strike removed. Either way, reported |
 | D3 | Word fonts, sizes, `mso-*` styles, classes and comments are stripped; output passes `filterXSS` unchanged (T3) | `RichTextPasting.ts` | No foreign attributes in output |
 | D4 | Nested tables: legacy unwraps a single-cell nested table and renders only the inner table otherwise | `RichTextPasting.test.ts:57-58, 78-79` | Report what TipTap does; **no cell text lost** |
-| D5 | Merged-cell table: legacy **loses a cell's text** (`test2.1` is missing from `RichTextPasting.test.ts:80`). The new editor must not lose text; it may flatten the merge and show "merged cells split" (D-039) | `RichTextPasting.test.ts:59, 80` | All cell text present |
+| D5 | Merged-cell table: legacy flattens it into paragraphs, keeping all five cell texts (`tableMerged.txt` has `rowspan="2"` on test1.1 and no "test2.1"; corrected in UX-8, it was wrongly stated here as lost text). The new editor must not lose text; it may flatten the merge and show "merged cells split" (D-039) | `RichTextPasting.test.ts:59, 80`; `test-utils/htmlFromWord/tableMerged.txt` | All cell text present |
 
 ## E. Also in the spike exit criteria (report or mark *not tested*)
 
@@ -79,6 +79,50 @@ same message looks slightly different; cosmetic diffs are listed but never trigg
 | E3 | U7: toolbar buttons have accessible names and `aria-pressed` state; arrow keys move within the toolbar | Names listed |
 | E4 | U7: a field token is announced as "field: name" (NVDA and VoiceOver, or *not tested*) | Transcript or *not tested* |
 
-## Verdict (UX-8)
+## Verdict (UX-8, 2026-10-16)
 
-*To be appended after the report arrives.*
+Reviewed: `docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md` (commit 1ef633e), with
+code in `apps/web/src/editor/` (7de69c5). I read the side-by-side file's HTML but can't render
+it, so the image rows S03, S04 and S10 still need a human to look at them in a browser (see 3 below).
+
+**Recommendation: accept TipTap 3 (D-020 stands). Provisional on Q-021, with the conditions
+below.** For officers, every legacy-shaped body (40 of 40) opens in the normal editor with no
+lost words, links, fields, list items or table cells, and saving twice doesn't change anything.
+The one fallback case (S18 `<caption>`) is a shape the old editor never produced, and the
+fallback names what it drops.
+
+| Item | Result | Note |
+|---|---|---|
+| A1-A5, A7, A8 | Pass | Corpora kept separate, A3 runs after `filterXSS`, 6 normalisation rules listed, 59 of 59 stable on a second save, gaps listed |
+| A6 | Pass | Static file present; rendering not checked by me (see above) |
+| B1-B13, B17 | Pass | B3 and B4 differ only by the synonyms and spacing in A4 rules 3-4. B9 fixed on save rather than left as a cosmetic diff |
+| B14 | Pass, cosmetic | Image `<div>` becomes `<p>`: possible extra margin around every legacy image. Condition 3 |
+| B15, B16 | Pass on load; warnings not tested | Missing-alt and image-host warnings move to S-031a |
+| B18 | Partial, accepted | `th` and `colspan` kept; `caption` becomes a row and fires the fallback, named "1 table caption, 1 table cell". Acceptable for MVP |
+| B19 | Pass | S01-S23 |
+| C1, C2, C5, C6 | Pass | Fires only on meaning-changing diffs; 0 false positives; 0 of 40 legacy-shaped bodies fire |
+| C3 | Pass, one follow-up | "some text" is too vague for an officer to act on. Condition 4 |
+| C4 | Pass | Same compare in the browser on open, about 600 ms for 20×20 in jsdom; cache the result per body |
+| D1 | Pass, one gap | A single-paragraph paste loses its alignment. Condition 5 |
+| D2-D4 | Pass | |
+| D5 | Pass | Table and all text kept. The checklist premise was wrong (corrected above); D-039 still holds |
+| E1 | Pass | 500 random documents, fixed seed, in CI |
+| E2-E4 | Not tested | No toolbar built. Condition 1 |
+
+Spike exit criteria (`editor-survey.md` §5): 1 (T2) met provisionally, 2 (T3) met, 3 (U7) **not
+tested**, 4 (U2) met with one gap.
+
+Conditions (backlog changes are proposed to PM):
+1. **S-031a definition of done includes E2-E4** in a real browser with NVDA and VoiceOver. The
+   toolbar is ours and ProseMirror only binds Tab in lists, so the risk is low. If the field
+   token can't be announced or Tab can't leave the editor, reopen D-020 (runner-up Lexical).
+2. **Re-run the harness on real bodies** when Q-021 is answered. Any fallback on a real
+   legacy-editor body reopens this verdict.
+3. **S-031b: save an image-only paragraph as `<div>`**, as legacy does, unless the side-by-side
+   shows no visible spacing change. Many campaigns open with an agency logo, so a spacing shift on
+   every reused template would look like a bug to officers (U9).
+4. **S-031b: drop list names the lost words** instead of "some text".
+5. **S-031b: a single pasted paragraph keeps its alignment** (close the pasted slice).
+6. **S-031b: `<caption>`** stays a fallback case for MVP. Add a caption node only if Q-021 data
+   shows real bodies use it.
+7. **S-031a: measure** the C4 compare and the editor chunk (T8) in a real browser.
