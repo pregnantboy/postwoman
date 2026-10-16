@@ -62,6 +62,14 @@
   .radio-cards label { font-weight:normal; border:2px solid var(--line); padding:12px; width:220px; margin:0; }
   .radio-cards label.sel { border-color:var(--ink); }
   .spin::after { content:" ◌"; }
+  .tbar { display:flex; flex-wrap:wrap; gap:4px; align-items:center; border-top:1px dashed var(--line); padding-top:6px; margin-top:6px; }
+  .tbar button { min-height:32px; padding:2px 8px; font-size:14px; }
+  .tbar button[aria-disabled="true"] { opacity:.45; cursor:not-allowed; }
+  .tbar button.focus { outline:3px solid var(--ink); outline-offset:2px; }
+  table.grid { border-collapse:collapse; margin:8px 0; }
+  table.grid td, table.grid th { border:1px solid var(--line); padding:4px 10px; min-width:90px; text-align:left; }
+  table.grid .sel { background:#cfe0ff; outline:2px solid var(--ink); }
+  .live { font-size:13px; color:var(--muted); border:1px dotted var(--line); padding:2px 6px; display:inline-block; }
 </style>
 </head>
 <body>
@@ -77,6 +85,7 @@
   <a href="#f5">5 Review: ready</a>
   <a href="#f6">6 Confirm send</a>
   <a href="#f7">7 Schedule</a>
+  <a href="#f8">8 Table toolbar</a>
 </nav>
 <main>
 
@@ -312,6 +321,102 @@
       <div class="alert err" role="alert">Error state: "We couldn't schedule this campaign. Nothing has changed. Try again." (No page reload.)</div>
     </div>
     <p>Success: campaign page in the <strong>Scheduled</strong> state (wireframe 03, frame 1).</p>
+  </div>
+</section>
+
+<!-- Frame 8. Table editing in the Message step (frame 2). Implements S-031b, D-039, D-047. Spec: components.md TableToolbar; accessibility.md 2.1.2. Replaces legacy common/rich-text-editor/controls/TableControl.tsx, which only inserts a table from a grid (no row, column, merge or split editing). -->
+<section class="frame" id="f8" aria-labelledby="f8h">
+  <h2 id="f8h">8. Table toolbar: caret in a cell, cells selected, merged, 20×20 limit</h2>
+  <p class="note">The "Table" group appears in the editor toolbar only while the caret or a cell selection is in a table. It's part of the same toolbar: Tab reaches it, arrow keys move inside it (roving tabindex). Each button follows the editor's own check (TipTap <code>can()</code>). A button that can't be used is <code>aria-disabled="true"</code> with a reason in <code>aria-describedby</code>, and stays in the arrow-key order so the reason can be heard. Arrow keys move between cells, Shift+Arrow selects cells, and Tab leaves the editor (it never moves to the next cell or adds a row). One polite live region (dotted box) announces selections and results.</p>
+  <div class="screen">
+
+    <h4>State 1: caret in a cell (default)</h4>
+    <div class="editor">
+      <div class="toolbar">B · I · U · Colour · Heading · Align · List · Link · Image · Table · Attachment · Insert field ▾
+        <div class="tbar" role="toolbar" aria-label="Table">
+          <strong style="font-size:14px">Table:</strong>
+          <button>Add row above</button><button>Add row below</button><button>Add column left</button><button>Add column right</button>
+          <button>Delete row</button><button>Delete column</button>
+          <button aria-pressed="true">Header row</button>
+          <button class="focus" aria-disabled="true" aria-describedby="f8m1">Merge cells</button>
+          <button aria-disabled="true" aria-describedby="f8s1">Split cell</button>
+          <button>Delete table</button>
+        </div>
+      </div>
+      <div class="body">
+        <table class="grid">
+          <tr><th>Item</th><th>Date</th><th>Venue</th></tr>
+          <tr><td>Flu jab|</td><td>{{date}}</td><td>{{clinic}}</td></tr>
+          <tr><td>Follow-up</td><td>4 Nov</td><td>Same clinic</td></tr>
+        </table>
+      </div>
+    </div>
+    <p class="hint">Focus is on "Merge cells" (ring). The screen reader reads: "Merge cells, dimmed, button. <span id="f8m1">Select 2 or more cells next to each other to merge.</span>" Split cell: "<span id="f8s1">Put the cursor in a merged cell to split it.</span>"</p>
+
+    <h4>State 2: three cells selected (Shift+Right twice from "Follow-up"), Merge available</h4>
+    <div class="editor">
+      <div class="toolbar">
+        <div class="tbar" role="toolbar" aria-label="Table" style="border:0;margin:0;padding:0">
+          <strong style="font-size:14px">Table:</strong>
+          <button>Add row above</button><button>Add row below</button><button>Add column left</button><button>Add column right</button>
+          <button>Delete row</button><button>Delete column</button><button aria-pressed="true">Header row</button>
+          <button class="focus">Merge cells</button>
+          <button aria-disabled="true" aria-describedby="f8s2">Split cell</button>
+          <button>Delete table</button>
+        </div>
+      </div>
+      <div class="body">
+        <table class="grid">
+          <tr><th>Item</th><th>Date</th><th>Venue</th></tr>
+          <tr><td>Flu jab</td><td>{{date}}</td><td>{{clinic}}</td></tr>
+          <tr><td class="sel">Follow-up</td><td class="sel">4 Nov</td><td class="sel">Same clinic</td></tr>
+        </table>
+      </div>
+    </div>
+    <p><span class="live" role="status">3 cells selected, row 3, columns 1 to 3.</span> <span class="hint" id="f8s2">(Split cell: "Put the cursor in a merged cell to split it.")</span></p>
+    <p class="hint">An L-shaped or non-adjacent selection keeps Merge unavailable, with the same reason. Mouse: drag across cells. Selected cells have a fill <em>and</em> an outline, not colour alone (1.4.1, 1.4.11).</p>
+
+    <h4>State 3: after Merge cells</h4>
+    <div class="editor">
+      <div class="toolbar">
+        <div class="tbar" role="toolbar" aria-label="Table" style="border:0;margin:0;padding:0">
+          <strong style="font-size:14px">Table:</strong>
+          <button>Add row above</button><button>Add row below</button><button>Add column left</button><button>Add column right</button>
+          <button>Delete row</button><button>Delete column</button><button aria-pressed="true">Header row</button>
+          <button aria-disabled="true" aria-describedby="f8m3">Merge cells</button>
+          <button class="focus">Split cell</button>
+          <button>Delete table</button>
+        </div>
+      </div>
+      <div class="body">
+        <table class="grid">
+          <tr><th>Item</th><th>Date</th><th>Venue</th></tr>
+          <tr><td>Flu jab</td><td>{{date}}</td><td>{{clinic}}</td></tr>
+          <tr><td colspan="3">Follow-up<br>4 Nov<br>Same clinic|</td></tr>
+        </table>
+      </div>
+    </div>
+    <p><span class="live" role="status">Cells merged. Their text is now in one cell.</span> <span class="hint" id="f8m3">(Merge cells: "Select 2 or more cells next to each other to merge.")</span></p>
+    <p class="hint">No text is removed (D-039): each cell's text becomes its own line in the merged cell. The caret stays in the merged cell, so Split cell is now available. Split cell puts the text in the first cell and leaves the new cells empty; announced as "Cell split into 3." Ctrl/Cmd+Z undoes either.</p>
+    <p class="hint"><strong>Pending human decision:</strong> merging header cells. The legacy allowlist has no <code>colspan</code>/<code>rowspan</code> on <code>th</code> (<code>legacy/shared/src/templating/xss-options.ts:68-69</code>). If it isn't widened, Merge cells is unavailable in the header row with the reason "Header cells can't be merged".</p>
+
+    <h4>State 4: table at the 20×20 limit</h4>
+    <div class="editor">
+      <div class="toolbar">
+        <div class="tbar" role="toolbar" aria-label="Table" style="border:0;margin:0;padding:0">
+          <strong style="font-size:14px">Table:</strong>
+          <button aria-disabled="true" aria-describedby="f8l">Add row above</button><button aria-disabled="true" aria-describedby="f8l">Add row below</button>
+          <button aria-disabled="true" aria-describedby="f8l">Add column left</button><button aria-disabled="true" aria-describedby="f8l">Add column right</button>
+          <button>Delete row</button><button>Delete column</button><button aria-pressed="true">Header row</button>
+          <button aria-disabled="true">Merge cells</button><button aria-disabled="true">Split cell</button><button>Delete table</button>
+        </div>
+      </div>
+      <div class="body"><p class="hint">[20 rows × 20 columns]</p></div>
+    </div>
+    <p class="hint" id="f8l">Tables can have up to 20 rows and 20 columns. (Read out for each unavailable Add button. Rows and columns are limited separately: at 20 rows and 8 columns, only the Add row buttons are unavailable.)</p>
+
+    <h4>Delete table</h4>
+    <p class="hint">No confirm dialog: Ctrl/Cmd+Z restores the table, and the live region says "Table deleted. Press Ctrl+Z to undo." (Cmd on Mac.)</p>
   </div>
 </section>
 
