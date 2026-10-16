@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.0 (2026-10-16, D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.1 (2026-10-16, D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. Awaiting fullstack-engineer FE-2. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -70,7 +70,7 @@ flowchart LR
 | API | **Express 5** + Zod validation middleware on every route + pino-http with log redaction. **No OpenAPI generation** (out of scope) | decided (D-037) | Most familiar and mature Node framework; legacy uses Express (`legacy/backend/src/core/loaders/express.loader.ts`). Per-route validation is our convention, enforced in review and by a test (4.2) | Fastify, NestJS, Hono (useSend) |
 | Frontend | React 19 + Vite SPA, React Router, TanStack Query; **static build served by the `api` container behind the ALB** (no CloudFront) | decided (D-037; no-CloudFront D-027) | Logged-in app, no SEO; citizen URLs carry PII, so TLS and logs stay in ap-southeast-1 | Next.js (useSend); CloudFront + S3 |
 | Email editor | **TipTap 3** (ProseMirror), storing HTML, with extensions for inline styles, tables, Word paste and `{{keyword}}` in `href`; accepted after the S-031s spike (D-042). No legacy body is ever loaded into it, because no legacy campaigns are migrated (D-043; D-030's read-only fallback is superseded). No raw-HTML editing for officers | decided (D-020, D-042, D-043) | Maintained; email-safe HTML output passes the legacy sanitiser (S-031s) | Lexical, Maily |
-| Database | **PostgreSQL 17** on RDS Multi-AZ instance, **no RDS Proxy**, small fixed pools, IAM auth | decided (D-037) | Source of truth for per-recipient state; starts empty (D-045) | Aurora; Multi-AZ DB cluster |
+| Database | **PostgreSQL 17** on RDS, **no RDS Proxy**, small fixed pools, IAM auth. **Two users** provided by the environment, `migrator_user` and `server_user`, and **two URLs**: writer and read (reader endpoint); routing rules in 5.4 | decided (D-037, D-046) | Source of truth for per-recipient state; starts empty (D-045) | Aurora; Multi-AZ DB cluster |
 | ORM | **Drizzle** + drizzle-kit SQL migrations (section 3.1) | decided (D-019) | Raw-SQL-heavy pipeline, partitioning; `COPY` inside the same transaction as the advisory lock (fullstack-engineer) | Prisma |
 | Queues | **BullMQ Pro** on ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey. Node-based, Multi-AZ, cluster mode off, `noeviction`, `removeOnComplete`/`removeOnFail` on every queue | decided (D-016) | Groups for per-campaign fairness and stop; global limiter for the SES account rate; delayed jobs; job schedulers | n/a |
 | Inbound SES events | Config set -> SNS -> SQS `provider-events` (raw delivery, queue policy) -> worker-jobs | decided (D-037, D-006) | No public email callback endpoint (D-006) | HTTPS SNS (legacy, useSend) |
@@ -205,7 +205,7 @@ file as built in Sprint 1 (S-002):
 | `s3`, `s3-init` | SeaweedFS (D-041; replaces MinIO) | Buckets `uploads`, `attachments`, `exports`, `audit` |
 | `ses` | fake SES v2 server from `packages/testkit` | Accepts `SendEmail`, stores and lists messages. **With S-060:** emits only the prod event set (Delivery, Bounce, Complaint, Reject, DeliveryDelay, Open) as SNS raw-delivery bodies to `sqs`, and forces bounce, complaint and throttle per address |
 | `sqs` | ElasticMQ | `provider-events` queue + DLQ (stands in for SNS -> SQS) |
-| `migrate` | app image | One-shot: migrations as `migrator`, then the dev seed |
+| `migrate` | app image | One-shot: migrations as `migrator_user`, then the dev seed |
 | `api` | app image | Express 5; serves the SPA build in prod mode |
 | `worker` (or `worker-send` + `worker-jobs` under the `split-workers` profile) | app image, `--role=all\|send\|jobs` | `all` locally; `send` and `jobs` are the two ECS services in AWS |
 | `web` | Vite dev server | Proxies `/api` to `api` |
@@ -326,25 +326,29 @@ Admin
 
 ### 5.2 Retention, partitioning, vacuum
 
-- **Bootstrap vs migrations.** A bootstrap SQL file, run once per environment by the RDS master user
-  (locally by `/docker-entrypoint-initdb.d` and by the Testcontainers setup), creates the roles, their
-  `ALTER ROLE` timeouts, the `partman` schema, `CREATE EXTENSION pg_partman` and migrator's `USAGE` on `partman` plus DML on
-  `partman.part_config`/`part_config_sub` (v5 syntax; RDS PG17 ships
-  5.2.x/5.4.x). Those need `rds_superuser`/`CREATEROLE`, which `migrator` doesn't have and must not get
-  (least privilege, 8.2/8.3). Drizzle migrations,
-  run as `migrator`, create tables and call `partman.create_parent` (D-040).
+- **Users and bootstrap (D-046, replaces the role part of D-040).** The environment provides two login
+  users: `migrator_user` (owns the schema, runs migrations) and `server_user` (api and every worker).
+  Postwoman creates no roles in AWS. A small bootstrap SQL file, run once per environment by the RDS
+  master user (locally by `/docker-entrypoint-initdb.d`, which also creates the two users with local
+  passwords, and by the Testcontainers setup), does only what needs `rds_superuser`/`CREATEROLE`:
+  the `partman` schema, `CREATE EXTENSION pg_partman` (v5), `migrator_user`'s `USAGE` on `partman`
+  and DML on `partman.part_config`/`part_config_sub`, and the `ALTER ROLE` defaults in the last bullet.
+  `migrator_user` never gets `rds_superuser` or `CREATEROLE`. Drizzle migrations, run as
+  `migrator_user`, create tables, call `partman.create_parent` and grant `server_user` its table rights (8.2).
 - **Partition maintenance:** premake ≥ 3 monthly `deliveries` and ≥ 4 weekly `delivery_events`
   partitions, with `infinite_time_partitions = true` on both, so premake counts from now() and not from the
-  newest row (otherwise a quiet stretch sends inserts to the default partition; infra-expert IE-10). An hourly BullMQ job scheduler in worker-jobs (same heartbeat alarm as other jobs, 7.2)
-  calls `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator` with a fixed
+  newest row (otherwise a quiet stretch sends inserts to the default partition; infra-expert IE-10). An hourly
+  BullMQ job scheduler in worker-jobs (same heartbeat alarm as other jobs, 7.2) calls
+  `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator_user` with a fixed
   `search_path` and `SET lock_timeout = '5s'` that only calls `partman.run_maintenance()` (partition DDL
-  must not queue behind a long transaction and block every insert; a timed-out run retries next hour); `jobs` gets `EXECUTE` on it and nothing else
-  DDL. It wraps the function, not `run_maintenance_proc()`, because a `SECURITY DEFINER` routine can't
-  run transaction control. Not pg_cron: one scheduler, no parameter-group restart. Default partitions are
-  kept, so an insert never fails at send time; alarms fire when the furthest-ahead partition is fewer
-  than 2 intervals away or a default partition has rows (infra.md §7). Per-table storage parameters for
-  `deliveries` go on a template table created by the migration **before** `create_parent` (passed as
-  `p_template_table`), because template changes only reach children created afterwards.
+  must not queue behind a long transaction and block every insert; a timed-out run retries next hour).
+  `server_user` gets `EXECUTE` on it and no DDL of its own. It wraps the function, not
+  `run_maintenance_proc()`, because a `SECURITY DEFINER` routine can't run transaction control. Not
+  pg_cron: one scheduler, no parameter-group restart. Default partitions are kept, so an insert never
+  fails at send time; alarms fire when the furthest-ahead partition is fewer than 2 intervals away or a
+  default partition has rows (infra.md §7). Per-table storage parameters for `deliveries` go on a
+  template table created by the migration **before** `create_parent` (passed as `p_template_table`),
+  because template changes only reach children created afterwards. Maintenance always runs on the writer.
 - **Redaction (F-52, D-022): delete, not null.** A nightly `jobs:redaction` deletes `deliveries`
   and `import_rows` for campaigns whose last run finished more than 30 days ago,
   plus the S3 import CSV. Counts survive in `campaign_stats_shards`. Export is refused afterwards, as
@@ -357,8 +361,13 @@ Admin
 - Vacuum: per-table `autovacuum_vacuum_scale_factor=0.01` on `deliveries`, a parameter group per
   infra.md, `REINDEX CONCURRENTLY` only when the bloat alarm fires (not scheduled). **No long transactions**: imports
   commit in chunks, and exports use keyset pagination in short transactions, never a long cursor (IE-4 #6).
-- DB connections: no RDS Proxy. Pools of about 10 per task. Timeouts are set with `ALTER ROLE`, not
-  session `SET`. Only `pg_advisory_xact_lock` is used (IE-4 #1).
+- DB connections: no RDS Proxy. Two pools per task (writer about 10, reader about 5). Only
+  `pg_advisory_xact_lock` is used (IE-4 #1). **Timeouts:** one app user means one set of role defaults,
+  sized for interactive work: `server_user` gets `statement_timeout = '30s'`, `lock_timeout = '10s'`,
+  `idle_in_transaction_session_timeout = '60s'`, `transaction_timeout = '60s'`. The few long jobs (import
+  chunks, export pages, redaction) raise them with `SET LOCAL` inside their own transaction, which is
+  safe because there is no RDS Proxy to pin (the original reason for `ALTER ROLE` only, IE-4 #1).
+  `migrator_user`: `lock_timeout = '10s'`, `idle_in_transaction_session_timeout = '60s'`.
 
 ### 5.3 Legacy "managed lists": what they were and why M-01 differs
 
@@ -370,6 +379,28 @@ a saved CSV to reuse, with no members and no suppression. All three were dropped
 unlinked `managed_list_id` (`20230710101423-create_managed_list_campaigns.js`). No code uses it.
 **The repository does not record why lists were removed** (shallow clone, no design doc), and we don't
 guess. M-01 is a different feature: real members and enforced suppression (ADR 0003).
+
+### 5.4 Writer and reader (D-046)
+
+The app gets a writer URL and a read URL. Where there is no replica (local, tests, or prod until one
+exists) both URLs point at the same instance, so the code path is the same everywhere. **The default is
+the writer**; a query uses the reader only if it is on the left-hand list. Once a request or job has
+written, the rest of it stays on the writer.
+
+| On the **reader** (seconds of lag are fine) | On the **writer** (read-your-writes or correctness) |
+|---|---|
+| Campaign list, mailing-list index and member pages, suppressed-recipients pages | Anything in a write transaction, and every read after a write in the same request or job |
+| Delivery report and list exports (keyset pages; retry a page on a replica conflict, SQLSTATE 40001) | Campaign detail and editor load, including the autosave version check (S-023) |
+| Stats and progress dashboards (`campaign_stats_shards` sums) | Campaign status, send/schedule/stop/resume state, and the test-send gate (`last_test_sent_hash`) |
+| Admin lists (users, agencies, notices), audit-log viewer | Recipient review counts once an import flips to `ready` (the officer goes straight from upload to review) |
+| Candidate scans by digest and reminder jobs (their per-row writes go to the writer) | Login (`users`, `allowed_emails`, domain whitelist), API-key lookup (a revoked key must fail at once), `canAccess` ownership checks |
+| | Send pipeline: materialise (`eligible_recipients()` must see an unsubscribe made seconds ago), claims, run-status checks, result writes, reconciler, sweeper, event ingest |
+| | Citizen routes: unsubscribe, one-click, protected unlock, attachment scan check |
+| | Transactional API, including `GET /v1/transactional/email/:id` (integrators poll right after `POST`) |
+| | Redaction and partition maintenance |
+
+In code, `core/src/db` exports `db` (writer) and `dbRead` (reader). Module read methods that may use the
+reader take the handle as a parameter, so the choice is visible at the call site (S-008).
 
 ## 6. Sending at scale
 
@@ -565,7 +596,12 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   CSV uploads aren't scanned (parsed as text, never served).
 - Secrets: separate Secrets Manager entries (unsubscribe token key, OIDC key, session secret). No legacy
   secrets are carried over (D-045). SES via the task role. No baked `.env` (IE-1 hazard 1).
-- DB: IAM auth, users `api`, `worker` (worker-send), `jobs` (worker-jobs), `migrator` (schema owner), `readonly`; DML only on each module's tables; `audit_log` insert-only; `suppression_policy` read-only for app roles, because it changes only by migration (D-033) (infra.md §4.3; grants narrowed in S-004).
+- DB: IAM auth, two users from the environment (D-046): `migrator_user` (schema owner) and `server_user`
+  (api and all workers; DML on app tables, `EXECUTE` on the partition-maintenance wrapper, no DDL).
+  Module ownership is enforced in code (boundary lint, ADR 0002), not by DB roles. Two table-level
+  exceptions for `server_user` stay, because they protect records rather than modules: `audit_log`
+  `SELECT, INSERT` only (insert-only, 8.3) and `suppression_policy` `SELECT` only (changes only by
+  migration, D-033). Granted by migrations (S-004). The reader uses the same `server_user`.
   Redis: TLS + AUTH, private subnets.
 - Protected email: PBKDF2-SHA256 600k in the browser (D-023). Unlock rate-limited: 5 failed tries per message, then 15 minutes, plus per-IP limits.
 
@@ -698,6 +734,7 @@ post-MVP as backlog S-123). Still open with the human:
 | 2026-10-16 | product-manager (D-043) | No legacy campaigns migrated | Applied: editor row (3) drops the D-030 fallback; id rationale (5) keeps the offsets for collision safety; new `legacy_campaigns` map, `protected_messages.legacy_campaign_id`, `suppressions.source_legacy_campaign_id` (5.1); §9 rows. Schema change sent to fullstack-engineer |
 | 2026-10-16 | system-architect SA-11 (sprint end) | Docs vs code at HEAD | 4.3 mirrors the built compose (SeaweedFS D-041, bootstrap via initdb, migrate + seed, split-workers profile, fake SES events deferred to S-060, user-level npmrc); 4.2 enforcement covers unmarked `app.use()`; `legacy_campaigns` columns marked S-110b (D-044). No other drift found |
 | 2026-10-16 | human (D-045) | Brand-new app: no data ported, no legacy links or keys | Applied (v4.0): scope (1); citizen routes on own hostname (4.2); ids from 1, no offsets, no `legacy_campaigns`, one API-key scheme, one protected-message format, `suppressions.via` without legacy values (5, 5.1); secrets and crypto (8); §9 rewritten as coexistence; ADR 0004 superseded. S-003 schema simplifications proposed to PM for next sprint |
+| 2026-10-16 | human (D-046) | Two DB users (`migrator_user`, `server_user`), writer + read URLs | Applied (v4.1): §3 row; 5.2 bootstrap now extension + grants + role defaults only, wrapper owned by `migrator_user` with `EXECUTE` to `server_user`, `SET LOCAL` for long jobs; new 5.4 writer/reader rules (default writer); 8.2 grants: no per-module roles, keep insert-only `audit_log` and read-only `suppression_policy`. Bootstrap/wrapper design sent to infra-expert |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
