@@ -172,3 +172,38 @@ to an enum is awkward in migrations); enums aren't a fail.
 
 | Date | Range | Story | Result | Findings sent |
 |---|---|---|---|---|
+| 2026-10-16 | `58f8d27..a96c0e2` | S-001 | **2 fails** (A11, A22), rest pass or n/a. Lint, typecheck, 23 unit tests green in a clean worktree (pnpm 11.21.0, Node 24.18.0) | engineer + PM, 2026-10-16 |
+
+### SA-8: S-001 `58f8d27..a96c0e2` (commit `a96c0e2`)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| A1 | pass | 5 packages, 3 apps; `packages/core/src/{identity,campaigns,recipients,delivery,transactional,providers,admin,db}/index.ts` |
+| A2 | pass | `tsconfig.base.json:7-8` (`strict`, `noUncheckedIndexedAccess`) |
+| A3 | pass, deviation accepted | `.npmrc:1-3` registry only; auth line goes in user-level `~/.npmrc` (pnpm 11 won't expand env vars in a project `.npmrc`). Docker and CI must mount it there: sent to infra-expert (IE-8/IE-9) |
+| A4 | pass | `packages/core/src/config.ts:5-21`; used by `apps/api/src/main.ts:5`, `apps/worker/src/main.ts:13` |
+| A5 | n/a | lands with the first story that needs it |
+| A6 | pass | `apps/api/src/*` is wiring only |
+| A7 | pass | `apps/worker/src/main.ts:6-12` |
+| A8 | pass | `apps/api/src/route.ts:33-46` |
+| A9 | pass | `route.ts:22-31` (`noParams`/`noQuery` strict, `noBody = z.undefined()`, convention stated) |
+| A10 | pass | `route.ts:65-71` |
+| A11 | **fail** | `route.ts:96-112` walks only route layers and routers. A responder mounted with `app.use('/v1/sneaky', fn)` is not reported (reproduced). Fix: any non-route, non-router layer must be in a named allowlist; add that case to `app.test.ts:60-71`. Cosmetic: an `app.all()` route is labelled with its last expanded method (`unsubscribe /allroute`) |
+| A12 | pass | `app.ts:41-50` |
+| A13 | pass | `app.test.ts:114-125` |
+| A14 | pass | `packages/core/src/errors.ts:3-13`, `app.ts:75-93` registered last |
+| A15 | pass | `app.test.ts:90-98`, `app.ts:84` |
+| A16 | pass | `app.ts:62-80`, `app.test.ts:107-112` |
+| A17 | pass | `app.ts:88-92`, `app.test.ts:114-125` |
+| A18 | pass | `app.ts:84`, `app.test.ts:100-105`, `packages/contracts/src/index.ts:2-7` |
+| A19 | n/a | message text is S-082 |
+| A20 | pass | `app.ts:33-35`, `app.test.ts:144-157` |
+| A21 | pass | `app.ts:26-32` (no body in serializer), `app.test.ts:154` |
+| A22 | **fail** | URL query is stripped (`app.ts:29`), but request headers are logged whole (`app.ts:30`), so `Referer: .../unsubscribe/v1?r=citizen@example.com` lands in the log verbatim (reproduced). helmet's `Referrer-Policy` doesn't bind link scanners, other origins or old clients. Fix: add `req.headers.referer` to `redact` (`app.ts:35`) and to the logging test |
+| A23 | pass | `app.ts:21`, `:91` |
+| A24 | pass | `eslint-rules/module-boundaries.js`, `eslint-rules/module-boundaries.test.ts:18-26`, `eslint.config.js:7-31` |
+| A25, A27 | n/a | no cross-module or write code yet |
+| A26 | n/a | FE-9 |
+| A28 | pass | no `SET` in the range |
+| A29 | pass for scripts, CI carried | `package.json:9-15`; `.github/workflows/ci.yml` is not in this range (IE-9 reviews it) |
+| A30 | pass | `package.json:5-8`, `.nvmrc` |
