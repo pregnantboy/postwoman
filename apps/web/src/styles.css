@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+/* 2.4.7 Focus visible: 2px+ ring with 3:1 contrast on white. */
+:focus-visible {
+  outline: 3px solid #1a56db;
+  outline-offset: 2px;
+}
+
+/* 2.4.1 Bypass blocks: hidden until focused. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  padding: 0.5rem 1rem;
+  background: #fff;
+  color: #1a56db;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+header,
+main {
+  padding: 1rem;
+}

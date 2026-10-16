@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import type { Logger } from 'pino';
+import { pinoHttp } from 'pino-http';
+import type { ApiErrorBody } from '@postwoman/contracts';
+import { AppError } from '@postwoman/core';
+import { noBody, noParams, noQuery, publicAccess, route } from './route.js';
+
+// Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
+// (api_validation) rather than the body parser (legacy/backend/src/core/loaders/express.loader.ts).
+const BODY_LIMIT = '10mb';
+
+/** `routes` registers extra routes before the 404 and error handlers (used by tests). */
+export function createApp({ logger, routes }: { logger: Logger; routes?: (app: Express) => void }): Express {
+  const app = express();
+  app.use(helmet());
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: () => randomUUID(),
+      // Bodies, query strings and params are never logged: citizen URLs carry emails
+      // (`/unsubscribe/v1?r=`, architecture.md §8.2). Request headers are kept, credentials redacted;
+      // response headers (Set-Cookie) are not logged.
+      serializers: {
+        req: (req: { id: string; method: string; url: string; headers: object; remoteAddress: string }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url.split('?')[0],
+          headers: req.headers,
+          remoteAddress: req.remoteAddress,
+        }),
+        res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+      },
+      redact: ['req.headers.authorization', 'req.headers.cookie'],
+    }),
+  );
+  app.use(express.json({ limit: BODY_LIMIT }));
+  app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT }));
+
+  route(app, {
+    method: 'get',
+    path: '/health',
+    auth: 'public',
+    access: publicAccess,
+    params: noParams,
+    query: noQuery,
+    body: noBody,
+    handler: (_input, _req, res) => res.json({ status: 'ok' }),
+  });
+
+  routes?.(app);
+
+  app.use((_req: Request, res: Response) => {
+    res.status(404).json({ code: 'not_found', message: 'Not found' } satisfies ApiErrorBody);
+  });
+  app.use(errorHandler);
+  return app;
+}
+
+// Body-parser error types, as listed in legacy/backend/src/core/loaders/express.loader.ts.
+const BODY_PARSER_ERRORS = new Set([
+  'encoding.unsupported',
+  'entity.parse.failed',
+  'entity.verify.failed',
+  'request.aborted',
+  'request.size.invalid',
+  'stream.encoding.set',
+  'parameters.too.many',
+  'charset.unsupported',
+  'entity.too.large',
+]);
+
+/** One `{ code, message }` shape everywhere, as legacy's restApiErrorMiddleware. */
+function errorHandler(err: unknown, req: Request, res: Response, next: NextFunction) {
+  if (res.headersSent) return next(err);
+  const type = (err as { type?: unknown } | null)?.type;
+  if (typeof type === 'string' && BODY_PARSER_ERRORS.has(type)) {
+    err = new AppError(400, 'malformed', 'Malformed request body');
+  }
+  if (err instanceof AppError) {
+    const body: ApiErrorBody = { code: err.code, message: err.message };
+    // The public /v1 contract keeps legacy's two-key body.
+    if (err.fields && !req.originalUrl.startsWith('/v1')) body.fields = err.fields;
+    res.status(err.status).json(body);
+    return;
+  }
+  req.log.error({ err }, 'Unexpected error');
+  res.status(500).json({
+    code: 'internal_server',
+    message: `Internal Server Error. Please reach out to us with tracking ID ${String(req.id)} for more info.`,
+  } satisfies ApiErrorBody);
+}

@@ -1,0 +1,32 @@
+import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+import moduleBoundaries from './eslint-rules/module-boundaries.js';
+
+// Workspaces are imported by package name and entry point only, never by deep path.
+const entryOnly = {
+  group: ['@postwoman/*/*', '**/packages/**', '**/apps/**'],
+  message: 'Import workspace packages by name through their entry point.',
+};
+// Browser-side and shared packages must not pull in server-only code (FE-5).
+const serverOnly = {
+  group: ['@postwoman/core', '@postwoman/testkit'],
+  message: 'Server-only package; not allowed in browser or shared code.',
+};
+
+export default defineConfig(
+  { ignores: ['legacy/', 'reference/', '**/dist/', '**/node_modules/'] },
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  {
+    plugins: { postwoman: { rules: { 'module-boundaries': moduleBoundaries } } },
+    rules: {
+      'postwoman/module-boundaries': 'error',
+      'no-restricted-imports': ['error', { patterns: [entryOnly] }],
+    },
+  },
+  {
+    files: ['apps/web/**', 'packages/contracts/**', 'packages/templating/**', 'packages/crypto-protected/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [entryOnly, serverOnly] }] },
+  },
+);
