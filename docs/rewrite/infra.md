@@ -1,7 +1,7 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.8, after D-050/D-051 (existing Aurora PostgreSQL, two DB users).** Checked against:
-- `decisions.md` D-001..D-051;
+Owner: infra-expert. Status: **v0.9, after D-052 (one Postwoman sender identity, no admin console).** Checked against:
+- `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
 - D-045: Postwoman starts with an empty database on its own hostname. No legacy data, links, API keys
@@ -226,15 +226,16 @@ Each ECS service has its own task role; the execution role is separate.
 
 | Role | Allowed | Not allowed |
 |---|---|---|
-| `api` | `s3:PutObject` on `uploads/*` and `attachments/incoming/*` (presign); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the identity ARNs and configuration-set ARNs (transactional + test sends); `ses:GetEmailIdentity`, `ses:CreateEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes` on `identity/*` (custom From verification, F-80; admin-only route) | `s3:DeleteObject`, `ses:DeleteEmailIdentity`, `iam:*`, SQS |
-| `worker-send` | `ses:SendEmail` on the identity ARNs + configuration-set ARNs | S3, SQS, SES identity management |
+| `api` | `s3:PutObject` on `uploads/*` and `attachments/incoming/*` (presign); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
+| `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
 | `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications) | SES identity management |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
 **SES conditions.**
-- The worker's `ses:SendEmail` may use a `ses:FromAddress` condition only if the From values are
-  enumerable. With agency custom From domains they are not, so scope by identity ARN instead.
+- There is one sender identity (D-052), so `ses:SendEmail` is scoped to its single identity ARN plus the
+  configuration-set ARNs. Add a `ses:FromAddress` condition too if the app sends from a fixed list of
+  addresses on that domain.
 - Add `aws:SourceVpce` = the `email` endpoint, so stolen task credentials can't send from outside the
   VPC.
 
@@ -343,27 +344,22 @@ specific roles, never `*` in the account:
   (`reference/usesend/apps/web/src/server/service/ses-settings-service.ts`).
 
 **Identities:**
-- **System sender domain** (legacy `mail.postman.gov.sg`, `legacy/backend/src/core/config.ts:842-843`;
-  Postwoman's is to be decided, Q-009):
+- **One Postwoman sender identity (D-052)** for every email, campaign and transactional, on Postwoman's
+  own domain (legacy used `mail.postman.gov.sg`, `legacy/backend/src/core/config.ts:842-843`;
+  Postwoman's is to be decided, Q-009). Created by IaC:
   - Easy DKIM (2048-bit);
   - **custom MAIL FROM** subdomain (`bounce.<domain>`, MX + SPF), so SPF aligns for DMARC;
   - DMARC record published by the zone owner.
-- **Agency custom From domains** (F-80): verified through the admin flow (`api` role above), with the
-  same Easy DKIM + custom MAIL FROM pattern. useSend does the same (custom MAIL FROM `mail.<domain>`,
-  `reference/usesend/apps/web/src/server/aws/ses.ts:99-102`). It uses BYODKIM with 1024-bit keys,
-  which we do not copy: Easy DKIM rotates automatically and is 2048-bit.
-
-**DKIM for agency domains (S-113, D-045).** DKIM tokens are per identity, per account and per
-region. Postwoman runs in **new AWS accounts** (§2), so every agency custom From domain is verified
-afresh in the Postwoman prod account and the agency publishes its new DKIM CNAMEs (and MAIL FROM MX +
-SPF) before sending. Plan agency DNS-team lead time and track status per domain. There is no sending
-authorization from the legacy account (Q-019 closed).
+- **No agency custom From domains in MVP** (D-052; S-113 is below the cut line). Agencies publish no
+  DNS records, the app creates no SES identities at runtime, and there is no admin console. If custom
+  From domains return, they come back with the runtime identity flow and the IAM above.
 
 **Optional, recommended for evaluation: SES tenants per agency.**
 - SES tenant management isolates reputation per tenant. SES can automatically pause only the
   offending tenant instead of putting the whole account under review, and AWS Trust & Safety can
   enforce at tenant level (`docs.aws.amazon.com/ses/latest/dg/tenants.html`).
-- For a shared government sender, that stops one agency's bad list from stopping every agency's mail.
+- With one shared sender identity (D-052), every agency shares one reputation, so this matters more:
+  it stops one agency's bad list from stopping every agency's mail.
 - Costs:
   - extra per-tenant pricing;
   - `TenantName` on every send;
@@ -666,8 +662,8 @@ Optional add-ons not included:
        (`docs.aws.amazon.com/waf/latest/developerguide/logging-cw-logs.html`).
      The human would have to accept that.
    - Route 53: hostnames only. IAM/STS: identities only.
-3. **SES region and identities** (§6). Postwoman sends only from `ap-southeast-1`; agency domains
-   publish new DKIM records for the new account (S-113).
+3. **SES region and identities** (§6). Postwoman sends only from `ap-southeast-1`, from one sender
+   identity on its own domain (D-052).
 4. *Withdrawn:* Tokyo upload buckets (Q-001), moot after D-045.
 5. **Third parties.**
    - Datadog/Sentry (Q-010).
@@ -777,10 +773,9 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **ECS task definitions:** set `linuxParameters.initProcessEnabled = true` (compose uses `init: true`), so
   SIGTERM reaches Node and BullMQ workers drain on scale-in and deploys. The image runs as `node`
   (uid 1000); `readonlyRootFilesystem` can be enabled once the app is confirmed not to write outside `/tmp`.
-- **Not in IaC:** agency custom From identities. The app creates them at runtime through the admin
-  flow (F-80), as useSend does
-  (`reference/usesend/apps/web/src/server/service/domain-service.ts`). IaC must not delete them on
-  `pulumi up`.
+- **SES in IaC:** the one sender identity (Easy DKIM, MAIL FROM, and the DKIM/MX/SPF records in the
+  Route 53 zone), both configuration sets and their event destinations. Nothing is created at runtime
+  (D-052).
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Checklist:** every §1 row, §3 SG flow, §4.3 role, §5 secret, §6 SES item, §7 alarm and §9
@@ -802,7 +797,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | Q-I9 [Q-012] | Expected volumes and the SES quota to request (legacy's numbers as a guide) | Sizing (§9) |
 | Q-I10 [Q-015] | Pulumi state backend: S3 in `ap-southeast-1` (proposed) or Pulumi Cloud? | Residency of IaC state |
 | Q-I11 [Q-017] | Does the BullMQ Pro vendor support Valkey on ElastiCache? If yes, switch from Redis OSS to save about 20% | Cost, support |
-| Q-I12 [Q-018] | SES tenants per agency (reputation isolation, extra cost): evaluate for MVP or later? | One agency's bounces stop everyone otherwise |
+| Q-I12 [Q-018] | SES tenants per agency (reputation isolation, extra cost): evaluate for MVP or later? | With one shared sender (D-052), one agency's bounces stop everyone otherwise |
 | Q-I13 [Q-019] | *Withdrawn:* sending authorization from legacy; agencies publish new DKIM (D-045, S-113) | — |
 | [Q-013] | BullMQ Pro licence for government production | Cost line §10 |
 | Q-I15 (D-046) | *Answered (D-051):* Aurora PostgreSQL ≥ 17.10; the human installs pg_partman (§9); passwords in the DB URLs with TLS, no IAM DB auth for now; same user names everywhere | — |
@@ -831,3 +826,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | infra-expert (D-051) | Q-I15 answers | RDS Multi-AZ instance assumptions | Switched to Aurora PostgreSQL ≥ 17.10: writer + reader `db.r7g.large`, I/O-Optimized in prod, `AuroraReplicaLag` alarm, PITR + locked-vault cluster snapshots, failover < 60 s, `25006` reconnect note, cost. pg_partman by the human's one-off script (§9). IAM DB auth removed; URLs with passwords in Secrets Manager; TLS forced (`rds.force_ssl`, `verify-full`) |
 | 2026-10-16 | system-architect → infra-expert | Aurora reader conflicts; pg_partman major | Confirm behaviour without RDS-only knob names | Confirmed from the Aurora PostgreSQL replication doc: reader queries can be cancelled on recovery conflicts and should be retried; no parameter named or tuned. pg_partman on Aurora PG 17.10/17.11 is 5.4.3 (major 5) |
 | 2026-10-16 | infra-expert ↔ fullstack-engineer | How timeouts reach node-postgres with URL config | `PGOPTIONS` env vs URL `options` vs a config key | Agreed: `DATABASE_URL`, `DATABASE_READ_URL` (secrets), `DB_OPTIONS` (plain, per service, includes idle-in-transaction). TLS source (URL `sslmode`/`sslrootcert` vs app `ssl.ca`) settled in S-007 |
+| 2026-10-16 | infra-expert (D-052) | One Postwoman sender identity, no admin console | Agency custom From domains | Removed: runtime identity IAM on `api` (now explicitly denied), agency DKIM section, the "not in IaC" runtime identities note. SES `SendEmail` scoped to the single identity ARN; the identity and its DNS records are in IaC; Q-I12 rationale strengthened |
