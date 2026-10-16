@@ -6,7 +6,7 @@ import { createdAt, id, isIn, legacyId, ref, tstz } from '../db/index.js';
 export const agencies = pgTable('agencies', {
   id: id(),
   name: text().notNull(),
-  logoS3Key: text(),
+  logoS3Key: text('logo_s3_key'), // explicit: snake_case casing would give logo_s_3_key
   sesTenant: text(), // Q-018: SES tenants per agency, later, without a schema change
 });
 

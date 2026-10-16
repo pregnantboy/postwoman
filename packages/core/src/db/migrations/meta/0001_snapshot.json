@@ -1159,8 +1159,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "logo_s_3_key": {
-          "name": "logo_s_3_key",
+        "logo_s3_key": {
+          "name": "logo_s3_key",
           "type": "text",
           "primaryKey": false,
           "notNull": false

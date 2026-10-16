@@ -29,6 +29,11 @@ SELECT partman.create_parent(
   p_premake => 4
 );
 --> statement-breakpoint
+-- Premake counts from now(), not from the newest row, so a quiet spell never leaves inserts in the
+-- default partition (whose rows would then block creating that range's partition).
+UPDATE partman.part_config SET infinite_time_partitions = true
+WHERE parent_table IN ('public.deliveries', 'public.delivery_events');
+--> statement-breakpoint
 -- Events are kept 30 days; old weekly partitions are dropped, not detached.
 UPDATE partman.part_config SET retention = '30 days', retention_keep_table = false
 WHERE parent_table = 'public.delivery_events';

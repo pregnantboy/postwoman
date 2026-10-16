@@ -95,13 +95,13 @@ describe('partitioning (pg_partman v5)', () => {
     expect(row.extversion).toMatch(/^5\./);
   });
 
-  it('registers deliveries monthly and delivery_events weekly with 30-day drop', async () => {
+  it('registers deliveries monthly and delivery_events weekly with 30-day drop, premade from now()', async () => {
     expect(
-      await q(`SELECT parent_table, partition_interval, premake, retention, retention_keep_table
+      await q(`SELECT parent_table, partition_interval, premake, infinite_time_partitions, retention, retention_keep_table
                FROM partman.part_config ORDER BY 1`),
     ).toEqual([
-      { parent_table: 'public.deliveries', partition_interval: '1 mon', premake: 3, retention: null, retention_keep_table: true },
-      { parent_table: 'public.delivery_events', partition_interval: '7 days', premake: 4, retention: '30 days', retention_keep_table: false },
+      { parent_table: 'public.deliveries', partition_interval: '1 mon', premake: 3, infinite_time_partitions: true, retention: null, retention_keep_table: true },
+      { parent_table: 'public.delivery_events', partition_interval: '7 days', premake: 4, infinite_time_partitions: true, retention: '30 days', retention_keep_table: false },
     ]);
   });
 
@@ -150,6 +150,34 @@ describe('partitioning (pg_partman v5)', () => {
     );
     const [row] = await q(`SELECT tableoid::regclass::text AS part FROM deliveries`);
     expect(row.part).toMatch(/^deliveries_p\d{8}$/);
+  });
+
+  it('partitions made later by maintenance get the storage params and app grants (B27)', async () => {
+    const children = async () =>
+      (await q(`SELECT c.relname, c.reloptions FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+                WHERE i.inhparent = 'public.deliveries'::regclass`)) as { relname: string; reloptions: string[] }[];
+    const before = new Set((await children()).map((c) => c.relname));
+    await q(`UPDATE partman.part_config SET premake = 6 WHERE parent_table = 'public.deliveries'`);
+    const jobs = await pgc.client('jobs');
+    try {
+      await jobs.query(`SELECT ops.run_partition_maintenance()`);
+    } finally {
+      await jobs.end();
+    }
+    const added = (await children()).filter((c) => !before.has(c.relname));
+    expect(added.length).toBeGreaterThanOrEqual(3);
+    for (const child of added) {
+      expect(child.reloptions, child.relname).toEqual(
+        expect.arrayContaining(['fillfactor=85', 'autovacuum_vacuum_scale_factor=0.01', 'autovacuum_vacuum_cost_limit=2000']),
+      );
+    }
+    const api = await pgc.client('api');
+    try {
+      await api.query(`SELECT count(*) FROM public.${added[0]!.relname}`);
+    } finally {
+      await api.end();
+    }
+    await q(`UPDATE partman.part_config SET premake = 3 WHERE parent_table = 'public.deliveries'`);
   });
 
   it('jobs can run maintenance through the wrapper but has no DDL of its own', async () => {
