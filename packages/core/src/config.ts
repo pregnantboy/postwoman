@@ -13,6 +13,8 @@ const schema = z.object({
   // Local only. In AWS the password is an RDS IAM token (infra.md §5); that lands with S-006.
   PGPASSWORD: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
+  // rediss://user:pass@host:6379 in AWS (TLS + RBAC user, infra.md §4.3).
+  REDIS_URL: z.string().default('redis://localhost:6379'),
 });
 
 export type Config = z.infer<typeof schema>;

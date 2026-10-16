@@ -26,6 +26,10 @@ export default defineConfig(
     },
   },
   {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly', fetch: 'readonly' } },
+  },
+  {
     files: ['apps/web/**', 'packages/contracts/**', 'packages/templating/**', 'packages/crypto-protected/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [entryOnly, serverOnly] }] },
   },

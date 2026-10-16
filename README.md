@@ -37,3 +37,48 @@ prompt from [`docs/rewrite/KICKOFF.md`](docs/rewrite/KICKOFF.md).
 Tips: in the agent panel below the prompt, use the Up/Down arrows and Enter to open a teammate and message it directly,
 Ctrl+T to see the task list. Set `"teammateMode": "auto"` in `~/.claude/settings.json` for tmux
 split panes.
+
+## Local development
+
+Needs Node 24, pnpm 11 (`npm i -g pnpm@11.21.0`), Docker with Compose v2, and a BullMQ Pro npm
+token in `NPM_TASKFORCESH_TOKEN`.
+
+pnpm 11 won't expand environment variables in the committed `.npmrc`, so add the auth line to your
+**user** `~/.npmrc` once. Keep the single quotes: the file holds the placeholder, not the token.
+
+```sh
+echo '//npm.taskforce.sh/:_authToken=${NPM_TASKFORCESH_TOKEN}' >> ~/.npmrc
+```
+
+Install and run the checks CI runs:
+
+```sh
+pnpm install
+pnpm lint && pnpm typecheck && pnpm db:check && pnpm test && pnpm build
+pnpm test:int          # Testcontainers; needs Docker
+```
+
+Run the whole stack. The first build takes a few minutes; the token reaches the image build as a
+BuildKit secret and is not stored in any layer.
+
+```sh
+docker compose up -d --build
+pnpm smoke:email       # sends a test email through the fake SES and checks it arrived
+```
+
+| What | Where |
+|---|---|
+| Web (Vite dev server) | http://localhost:5173 |
+| API | http://localhost:3000/health |
+| Mail sink (fake SES) | http://localhost:8005 (JSON at `/messages`) |
+| ElasticMQ (SQS) | http://localhost:9324, UI http://localhost:9325 |
+| Postgres | `localhost:5432`, db `postwoman`; roles use password = role name (`migrator`, `api`, ...) |
+| Redis | `localhost:6379` |
+
+`migrate` applies the migrations and seeds a whitelisted officer, `officer@open.gov.sg`. If 5432 or
+3000 is taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before `docker compose up`.
+
+The worker runs both queues (`--role=all`). To run them as the two prod services instead:
+`docker compose --profile split-workers up -d --scale worker=0`.
+
+Reset everything, including the database: `docker compose down -v`.

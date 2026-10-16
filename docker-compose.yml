@@ -1,0 +1,145 @@
+# Full local stack (D-018). Service list: docs/rewrite/notes/fullstack-engineer-estimates.md (FE-5, D-026).
+# Needs NPM_TASKFORCESH_TOKEN in your shell for the image build (BullMQ Pro).
+#   docker compose up --build        everything, worker runs --role=all
+#   docker compose --profile split-workers up --scale worker=0   send and jobs as separate workers
+
+name: postwoman
+
+# One image (built once, by the `ses` service) for every app service; the command picks the role.
+x-app: &app
+  image: postwoman-app
+  pull_policy: never
+  init: true
+  environment: &app-env
+    NODE_ENV: development
+    LOG_LEVEL: info
+    PGHOST: postgres
+    PGDATABASE: postwoman
+    REDIS_URL: redis://redis:6379
+
+x-worker-env: &worker-env
+  <<: *app-env
+  PGUSER: worker
+  PGPASSWORD: worker
+
+x-worker-depends: &worker-depends
+  redis: { condition: service_healthy }
+  migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    build: docker/postgres
+    image: postwoman-postgres
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postwoman
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # D-040: the same bootstrap the master user runs in AWS, then local-only passwords.
+      - ./packages/core/src/db/bootstrap.sql:/docker-entrypoint-initdb.d/01-bootstrap.sql:ro
+      - ./docker/postgres/local-passwords.sql:/docker-entrypoint-initdb.d/02-local-passwords.sql:ro
+    ports: ['127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'] # override if 5432 is taken
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d postwoman']
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7.2
+    command: ['redis-server', '--maxmemory-policy', 'noeviction']
+    ports: ['127.0.0.1:6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      retries: 30
+
+  sqs:
+    image: softwaremill/elasticmq-native:1.6.14
+    volumes:
+      - ./docker/elasticmq.conf:/opt/elasticmq.conf:ro
+    ports: ['127.0.0.1:9324:9324', '127.0.0.1:9325:9325']
+    healthcheck:
+      test: ['CMD-SHELL', "wget -q -O /dev/null 'http://localhost:9324/?Action=ListQueues'"]
+      interval: 2s
+      retries: 30
+
+  ses:
+    <<: *app
+    build:
+      context: .
+      secrets: [npm_token]
+    command: ['node', 'packages/testkit/dist/fake-ses-main.js']
+    environment: {}
+    ports: ['127.0.0.1:8005:8005']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8005/messages').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ['sh', '-c', 'node packages/core/dist/db/migrate.js && node packages/core/dist/db/seed.js']
+    environment:
+      <<: *app-env
+      PGUSER: migrator
+      PGPASSWORD: migrator
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ['node', 'apps/api/dist/main.js']
+    environment:
+      <<: *app-env
+      PGUSER: api
+      PGPASSWORD: api
+    ports: ['127.0.0.1:${API_HOST_PORT:-3000}:3000']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      retries: 30
+
+  worker:
+    <<: *app
+    command: ['node', 'apps/worker/dist/main.js', '--role=all']
+    environment: *worker-env
+    depends_on: *worker-depends
+
+  worker-send:
+    <<: *app
+    profiles: [split-workers]
+    command: ['node', 'apps/worker/dist/main.js', '--role=send']
+    environment: *worker-env
+    depends_on: *worker-depends
+
+  worker-jobs:
+    <<: *app
+    profiles: [split-workers]
+    command: ['node', 'apps/worker/dist/main.js', '--role=jobs']
+    environment:
+      <<: *app-env
+      PGUSER: jobs
+      PGPASSWORD: jobs
+    depends_on: *worker-depends
+
+  web:
+    build:
+      context: .
+      target: build
+      secrets: [npm_token]
+    image: postwoman-web-dev
+    command: ['pnpm', '--filter', '@postwoman/web', 'dev', '--host', '0.0.0.0']
+    environment:
+      API_PROXY_TARGET: http://api:3000
+    ports: ['127.0.0.1:5173:5173']
+    depends_on:
+      api: { condition: service_healthy }
+
+secrets:
+  npm_token:
+    environment: NPM_TASKFORCESH_TOKEN
+
+volumes:
+  pgdata:

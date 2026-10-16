@@ -1,0 +1,12 @@
+.git
+.github
+.codex
+.claude
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+legacy
+reference
+docs
+.env*
+AGENTS.md

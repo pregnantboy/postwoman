@@ -31,4 +31,5 @@ if (import.meta.main) {
   const { db, pool } = createDb(config);
   await seed(db);
   await pool.end();
+  console.log(`seeded; local officer: ${SEED_OFFICER_EMAIL}`);
 }

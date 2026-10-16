@@ -7,3 +7,4 @@ allowBuilds:
   cpu-features: false # optional ssh2 speed-up, unused (testcontainers)
   ssh2: false
   protobufjs: false # postinstall is only a version notice
+  msgpackr-extract: false # BullMQ Pro: prebuilt binaries load without the install script

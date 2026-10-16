@@ -16,4 +16,5 @@ if (import.meta.main) {
   const { db, pool } = createDb(loadConfig());
   await runMigrations(db);
   await pool.end();
+  console.log('migrations applied');
 }

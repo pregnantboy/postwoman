@@ -14,9 +14,11 @@
     "test:int": "vitest run --project int --passWithNoTests",
     "db:check": "pnpm --filter @postwoman/core db:check",
     "db:migrate": "node packages/core/dist/db/migrate.js",
-    "db:seed": "node packages/core/dist/db/seed.js"
+    "db:seed": "node packages/core/dist/db/seed.js",
+    "smoke:email": "node scripts/smoke-email.mjs"
   },
   "devDependencies": {
+    "@aws-sdk/client-sesv2": "^3.1152.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.2",
     "eslint": "^10.12.0",
