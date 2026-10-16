@@ -282,8 +282,12 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 - It is **injected as a GitHub Actions secret** (repo-level; it is not environment-specific).
 - In the image build it is passed as a **BuildKit secret mount** (`--secret id=npm_token`), so it
   never lands in an image layer.
-- `pnpm install` reads it from `.npmrc` (`//<registry>/:_authToken=${NPM_TASKFORCESH_TOKEN}`, the name used in FE-5) with the
-  value coming from the environment, never committed.
+- pnpm 11 does not expand environment variables in a committed project `.npmrc`, so the committed
+  `.npmrc` only names the `@taskforcesh` registry. The auth line
+  `//npm.taskforce.sh/:_authToken=${NPM_TASKFORCESH_TOKEN}` (a placeholder, never the literal token)
+  goes in the **user** `.npmrc`: a CI step writes it to `~/.npmrc`, the image build stage writes it the
+  same way, and developers add it once. The value comes from the environment: the repo secret on the
+  CI install step only, the BuildKit secret mount in the image build, and the developer's shell locally.
 - Developers need it too, for local `pnpm install`. Each developer sets the environment variable from
   the vault. Revoke and reissue it when people leave.
 - The licence terms for government production use are open (Q-013).

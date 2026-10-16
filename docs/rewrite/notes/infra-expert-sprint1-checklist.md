@@ -103,3 +103,16 @@ definitions use the same names.
 |---|---|---|---|---|---|---|
 | 2026-10-16 | IE-7 | — | Checklist written and sent to fullstack-engineer; C-2 and C-15 sent to system-architect + PM | — | — | |
 | 2026-10-16 | IE-10 (pre-code) | — | C-2, C-14, C-15 | agreed with system-architect (arch 2b469b8, infra 9) | — | Bootstrap SQL for roles/timeouts/extension; definer wrapper for maintenance; default partitions + 2 alarms |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-1 no AWS keys | pass | `.github/workflows/ci.yml` (whole file) |  |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-2 permissions | pass | ci.yml:8-9 | `contents: read`; no `id-token`, no deploy job |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-3 token handling | pass | ci.yml:28-31, 47-50 | Secret only in install-step env; `pull_request` not `_target`. ~/.npmrc holds the `${...}` placeholder, not the token. pnpm 11 env expansion in user config verified by the engineer, not by me |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-4 frozen install, Node 24 | pass | ci.yml:22-24, 29; package.json `packageManager` pnpm@11.21.0; .nvmrc `24` |  |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-5 Testcontainers integration | pass (provisional) | ci.yml:37-52; package.json `test:int` | `--passWithNoTests` must be removed in the FE-9 commit that adds the first `*.int.test.ts` (blocking then) |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-6 drizzle-kit check | open | — | Lands with FE-9 |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-7 same root scripts; local output | pass (shape) / output pending | ci.yml:29-35, 48-52 | Every step is a bare root `pnpm` script. My own clean-clone run was denied by the permission system, so local output must be pasted by the engineer |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-8 image build job | n/a | — | Recommend after FE-8: build (no push) with the BuildKit secret, so Dockerfile breakage shows in CI |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-9 secret scanning | fail (advisory) | — | Recommend gitleaks or detect-secrets this sprint, given the token handling |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-10 action pins | pass | ci.yml:20-22, 41-43 | SHA pins with version comments; SHAs not independently checked by me |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | I-11 concurrency/timeouts | pass, one advisory | ci.yml:11-13, 18, 39 | `cancel-in-progress` also cancels `main` runs; suggest `${{ github.event_name == 'pull_request' }}` |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | extra: checkout credentials | advisory | ci.yml:20, 41 | `persist-credentials: false` on checkout |
+| 2026-10-16 | IE-9 | a96c0e2..1602967 | extra: infra.md §5/§12.7 drift | infra-expert action | infra.md §5 | FE-5 `.npmrc` env-expansion design replaced by a user-level placeholder line; I update infra.md §5 and §12 |
