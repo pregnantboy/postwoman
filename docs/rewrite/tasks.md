@@ -9,10 +9,17 @@
   A story is done when its backlog AC pass with lint, typecheck and test output pasted to PM.
 - **No push, no PR** without the human. CI yaml is run locally with the same commands; GitHub
   Actions run is unverified until the human pushes (needs `NPM_TASKFORCESH_TOKEN` repo secret).
-- **Sprint 1 result:** S-001, S-002, S-003, S-031s done (reviews passed). TipTap accepted (D-042). New
-  human decisions: D-041 SeaweedFS, D-043 no legacy campaigns migrated (supersedes D-030). Follow-ups:
-  S-007 (IAM DB auth + TLS) before first AWS deploy; CI unverified until the human pushes.
-- **Open for the human:** Q-009 (hostname, earliest deadline) and the other open questions in decisions.md.
+- **Sprint 1 result:** S-001, S-002, S-003, S-031s done (reviews passed; CI verified locally only).
+  Decisions this sprint: D-038 (build starts), D-039 (merged cells, human to confirm), D-040 (bootstrap
+  SQL per environment), D-041 (SeaweedFS), D-042 (TipTap accepted), D-043 (no legacy campaigns
+  migrated; supersedes D-030, D-029(3)), D-044 (links kept; no transactional history; export before T0).
+- **Human actions:** push `build/sprint-1` (stacked on `docs/rewrite-plan-v1`) and add the
+  `NPM_TASKFORCESH_TOKEN` repo secret; Pulumi needs infra.md §1 (RDS ≥ 17.10, bucket CORS), §3 (role
+  timeouts), §9 (run bootstrap SQL once per env, D-040), §13 (ECS init process); capture Google Docs and
+  Outlook paste samples for S-031b; answer Q-009 (hostname, earliest deadline).
+- **Next sprint candidates:** S-004 audit log (also narrows DB grants), S-010/S-011 login + sessions,
+  S-031a editor core, S-007 before any AWS deploy. MVP totals in backlog.md need re-totalling.
+- **Open for the human:** Q-009 and the other open questions in decisions.md.
 
 Owner: product-manager (lead). From phase 2, teammates report status **by message to the lead ("main")**
 and the lead updates this file, so five agents don't overwrite each other's edits (D-002).
