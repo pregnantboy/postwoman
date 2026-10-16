@@ -200,7 +200,7 @@ file as built in Sprint 1 (S-002):
 
 | Service | Image | Purpose |
 |---|---|---|
-| `postgres` | `docker/postgres` (Postgres 17 + pg_partman 5) | App DB; `bootstrap.sql` runs from `initdb.d` (D-040) |
+| `postgres` | `docker/postgres` (Postgres 17 + pg_partman 5) | App DB; `initdb.d` creates the two users and installs pg_partman (D-046) |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` (switch to `valkey/valkey:8` together with prod after Q-017) | BullMQ Pro, sessions, OTPs, rate limits |
 | `s3`, `s3-init` | SeaweedFS (D-041; replaces MinIO) | Buckets `uploads`, `attachments`, `exports`, `audit` |
 | `ses` | fake SES v2 server from `packages/testkit` | Accepts `SendEmail`, stores and lists messages. **With S-060:** emits only the prod event set (Delivery, Bounce, Complaint, Reject, DeliveryDelay, Open) as SNS raw-delivery bodies to `sqs`, and forces bounce, complaint and throttle per address |
@@ -326,15 +326,17 @@ Admin
 
 ### 5.2 Retention, partitioning, vacuum
 
-- **Users and bootstrap (D-046, replaces the role part of D-040).** The environment provides two login
+- **Users and extension (D-046, replaces the role part of D-040).** The environment provides two login
   users: `migrator_user` (owns the schema, runs migrations) and `server_user` (api and every worker).
-  Postwoman creates no roles in AWS. A small bootstrap SQL file, run once per environment by the RDS
-  master user (locally by `/docker-entrypoint-initdb.d`, which also creates the two users with local
-  passwords, and by the Testcontainers setup), does only what needs `rds_superuser`/`CREATEROLE`:
-  the `partman` schema, `CREATE EXTENSION pg_partman` (v5), `migrator_user`'s `USAGE` on `partman`
-  and DML on `partman.part_config`/`part_config_sub`, and the `ALTER ROLE` defaults in the last bullet.
-  `migrator_user` never gets `rds_superuser` or `CREATEROLE`. Drizzle migrations, run as
-  `migrator_user`, create tables, call `partman.create_parent` and grant `server_user` its table rights (8.2).
+  Postwoman creates no roles and sets no `ALTER ROLE` defaults. pg_partman is not a trusted extension on
+  RDS, so `CREATE SCHEMA partman` + `CREATE EXTENSION pg_partman` (v5) + `migrator_user`'s partman grants
+  need `rds_superuser` once per environment. Who runs that is open with the human (infra.md Q-I15): the
+  first migration if `migrator_user` has `rds_superuser`, else a short one-off script run by the human or
+  a db-init task with the master secret. Locally, `/docker-entrypoint-initdb.d` (and the Testcontainers
+  setup) creates the two users and runs the same script. Everything else is in migrations run as
+  `migrator_user`: tables, the `ops` schema, `create_parent`, and the `server_user` grants (8.2) with
+  `ALTER DEFAULT PRIVILEGES IN SCHEMA public` (no `FOR ROLE`), so partitions created later by maintenance
+  are covered too (infra.md §4.3, §9).
 - **Partition maintenance:** premake ≥ 3 monthly `deliveries` and ≥ 4 weekly `delivery_events`
   partitions, with `infinite_time_partitions = true` on both, so premake counts from now() and not from the
   newest row (otherwise a quiet stretch sends inserts to the default partition; infra-expert IE-10). An hourly
@@ -362,12 +364,11 @@ Admin
   infra.md, `REINDEX CONCURRENTLY` only when the bloat alarm fires (not scheduled). **No long transactions**: imports
   commit in chunks, and exports use keyset pagination in short transactions, never a long cursor (IE-4 #6).
 - DB connections: no RDS Proxy. Two pools per task (writer about 10, reader about 5). Only
-  `pg_advisory_xact_lock` is used (IE-4 #1). **Timeouts:** one app user means one set of role defaults,
-  sized for interactive work: `server_user` gets `statement_timeout = '30s'`, `lock_timeout = '10s'`,
-  `idle_in_transaction_session_timeout = '60s'`, `transaction_timeout = '60s'`. The few long jobs (import
-  chunks, export pages, redaction) raise them with `SET LOCAL` inside their own transaction, which is
-  safe because there is no RDS Proxy to pin (the original reason for `ALTER ROLE` only, IE-4 #1).
-  `migrator_user`: `lock_timeout = '10s'`, `idle_in_transaction_session_timeout = '60s'`.
+  `pg_advisory_xact_lock` is used (IE-4 #1). **Timeouts per service, via the `PGOPTIONS` env var**
+  (read by node-postgres at connect), not `ALTER ROLE`, since one user serves every service: `api` and
+  `worker-send` statement 30 s, lock 10 s, idle-in-transaction 60 s, transaction 60 s; `worker-jobs`
+  5 min / 10 s / 60 s / 10 min; `migrate` lock 10 s, idle-in-transaction 60 s. The parameter group also
+  sets `idle_in_transaction_session_timeout = 60s` as a safety net (infra.md §3, §9).
 
 ### 5.3 Legacy "managed lists": what they were and why M-01 differs
 
@@ -598,10 +599,11 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   secrets are carried over (D-045). SES via the task role. No baked `.env` (IE-1 hazard 1).
 - DB: IAM auth, two users from the environment (D-046): `migrator_user` (schema owner) and `server_user`
   (api and all workers; DML on app tables, `EXECUTE` on the partition-maintenance wrapper, no DDL).
-  Module ownership is enforced in code (boundary lint, ADR 0002), not by DB roles. Two table-level
-  exceptions for `server_user` stay, because they protect records rather than modules: `audit_log`
-  `SELECT, INSERT` only (insert-only, 8.3) and `suppression_policy` `SELECT` only (changes only by
-  migration, D-033). Granted by migrations (S-004). The reader uses the same `server_user`.
+  Module ownership is enforced in code (boundary lint, ADR 0002), not by DB roles; IAM still differs per
+  service. Migrations grant `server_user` DML on all tables and sequences in `public`, then revoke two
+  things that protect records rather than modules: `UPDATE, DELETE` on `audit_log` (insert-only, 8.3) and
+  `INSERT, UPDATE, DELETE` on `suppression_policy` (changes only by migration, D-033) (S-004). The reader
+  uses the same `server_user`.
   Redis: TLS + AUTH, private subnets.
 - Protected email: PBKDF2-SHA256 600k in the browser (D-023). Unlock rate-limited: 5 failed tries per message, then 15 minutes, plus per-IP limits.
 
@@ -735,6 +737,7 @@ post-MVP as backlog S-123). Still open with the human:
 | 2026-10-16 | system-architect SA-11 (sprint end) | Docs vs code at HEAD | 4.3 mirrors the built compose (SeaweedFS D-041, bootstrap via initdb, migrate + seed, split-workers profile, fake SES events deferred to S-060, user-level npmrc); 4.2 enforcement covers unmarked `app.use()`; `legacy_campaigns` columns marked S-110b (D-044). No other drift found |
 | 2026-10-16 | human (D-045) | Brand-new app: no data ported, no legacy links or keys | Applied (v4.0): scope (1); citizen routes on own hostname (4.2); ids from 1, no offsets, no `legacy_campaigns`, one API-key scheme, one protected-message format, `suppressions.via` without legacy values (5, 5.1); secrets and crypto (8); §9 rewritten as coexistence; ADR 0004 superseded. S-003 schema simplifications proposed to PM for next sprint |
 | 2026-10-16 | human (D-046) | Two DB users (`migrator_user`, `server_user`), writer + read URLs | Applied (v4.1): §3 row; 5.2 bootstrap now extension + grants + role defaults only, wrapper owned by `migrator_user` with `EXECUTE` to `server_user`, `SET LOCAL` for long jobs; new 5.4 writer/reader rules (default writer); 8.2 grants: no per-module roles, keep insert-only `audit_log` and read-only `suppression_policy`. Bootstrap/wrapper design sent to infra-expert |
+| 2026-10-16 | infra-expert (D-046 DB design) | No roles bootstrap; extension per Q-I15; grants in migrations; timeouts per service via `PGOPTIONS` | Agreed, replacing my `ALTER ROLE` + `SET LOCAL` proposal (simpler, no `CREATEROLE`). Added: revoke writes on `suppression_policy` as well as `audit_log` (5.2, 8.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
