@@ -223,7 +223,7 @@ to an enum is awkward in migrations); enums aren't a fail.
 | B11-B15 | pass | `0000:64-84`, `:224-251`, `:51-62` |
 | B16-B21 | pass | `0000:253-293`, `:216-222`, `:354` (unique partial, preferred); `0001_suppression_policy_seed.sql:3-5` |
 | B22-B24 | pass | `0000:86-97`, `:118-141` |
-| B25 | pass | `0002_partitioning.sql:15-22` monthly, premake 3, default kept (`migrate.int.test.ts:108-120`) |
+| B25 | **fail (IE-10, agreed)** | `0002_partitioning.sql:15-30` monthly/weekly, premake 3/4, default kept, but `infinite_time_partitions` is not set (default false), so premake counts from the newest row. Fix: set it true for both tables, and assert it in `migrate.int.test.ts:98-106` |
 | B26 | pass | 3 indexes only: `0000:138-139`, `:351`; test `migrate.int.test.ts:122-129` |
 | B27 | **fail (test only)** | Template before `create_parent` (`0002:7-22`) and every existing child checked (`migrate.int.test.ts:131-140`), but no child created by a `run_maintenance()` call is checked, as B27 asks. Behaviour is right: my probe (premake 6, wrapper as `jobs`) gave new children with all three reloptions, readable by `api`. Fix: add that case |
 | B28 | pass | `0000:336-338` |
@@ -246,3 +246,5 @@ to an enum is awkward in migrations); enums aren't a fail.
 
 Should-fix (not blocking): `migrate.ts:11` comment says migrator needs no CREATE on the database, contradicting `bootstrap.sql:32-35`; `bootstrap.sql:50` grants `USAGE` on `ops` to `api`/`worker`/`readonly`, only `jobs` needs it; add a comment at `0000:141,151` that `PARTITION BY` is hand-written (drizzle-kit can't express it) so a regenerate doesn't drop it.
 Accepted choices: schema-to-schema FK imports (now in arch §4.1); `CREATE ON DATABASE` + pg_partman README grants for migrator (passed to infra-expert, IE-10); broad DML until S-004, which must also make `suppression_policy` read-only for app roles (arch §8.2).
+
+IE-10 cross-review (2026-10-16): agreed with all of it: `infinite_time_partitions` (B25 now fail), `--passWithNoTests` removal (blocking, as in SA-10), `GRANT migrator TO CURRENT_USER` before `AUTHORIZATION migrator` / `ALTER DEFAULT PRIVILEGES FOR ROLE migrator` (PG16+ CREATEROLE master), PG17 `transaction_timeout` values, B27 test gap (same finding).

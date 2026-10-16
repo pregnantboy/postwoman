@@ -324,7 +324,8 @@ Admin
   (least privilege, 8.2/8.3). Drizzle migrations,
   run as `migrator`, create tables and call `partman.create_parent` (D-040).
 - **Partition maintenance:** premake ≥ 3 monthly `deliveries` and ≥ 4 weekly `delivery_events`
-  partitions. An hourly BullMQ job scheduler in worker-jobs (same heartbeat alarm as other jobs, 7.2)
+  partitions, with `infinite_time_partitions = true` on both, so premake counts from now() and not from the
+  newest row (otherwise a quiet stretch sends inserts to the default partition; infra-expert IE-10). An hourly BullMQ job scheduler in worker-jobs (same heartbeat alarm as other jobs, 7.2)
   calls `ops.run_partition_maintenance()`, a `SECURITY DEFINER` function owned by `migrator` with a fixed
   `search_path` and `SET lock_timeout = '5s'` that only calls `partman.run_maintenance()` (partition DDL
   must not queue behind a long transaction and block every insert; a timed-out run retries next hour); `jobs` gets `EXECUTE` on it and nothing else
