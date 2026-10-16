@@ -180,6 +180,9 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   API-driven campaigns get the D-008 review defaults automatically: dedupe on, invalid and suppressed
   rows skipped, counts in the response (D-029). SMS, Telegram and GovSG paths return `410 Gone`,
   pointing to the sunset notice.
+- Agency logos in emails: `GET /assets/agency-logos/<agency_id>/<sha256>.<ext>` on the primary host, served by `api`
+  from S3 (only after a clean scan) with a long immutable cache. Email clients load it for years, so it
+  can't be a short-lived presigned URL (legacy embedded a public `logo_uri`, `legacy/backend/src/email/services/email.service.ts:93`).
 - Citizen routes: `/unsubscribe/v1`, `/unsubscribe/v2`, one-click (**acts on POST only**; a GET shows the
   page and changes nothing, so link scanners can't unsubscribe people; FE-2 D2), `/p/:version/:id` unlock,
   `/v1/attachments/:id/:fileName`. Rate-limited per IP.
@@ -249,7 +252,7 @@ Identity
 - `users(id, email unique lowercase, domain_id, rate_limit_per_s default 10, is_admin, created_at, disabled_at)`.
   Hand-inserted-user whitelist bypass becomes an admin action on `allowed_emails` (F-01, F-05;
   `legacy/backend/src/core/models/user/user.ts`).
-- `domains(id, pattern, agency_id)`, `agencies(id, name, logo_s3_key)` (F-81), `allowed_emails(email, added_by, reason)`.
+- `domains(id, pattern, agency_id)`, `agencies(id, name, logo_s3_key)` (F-81; object in the `attachments` bucket at `logos/<agency_id>/<sha256>.<ext>`), `allowed_emails(email, added_by, reason)`.
 - Redis: `sess:<id>` (**30-minute idle timeout** refreshed on activity, with a 2-minute client warning and
   "Stay signed in"; **12-hour absolute limit**; D-034), `user_sess:<userId>` set
   for "log out everywhere"; `otp:<email>` (legacy rules: 8 chars, 4 tries, 10 min, 30 s resend;
