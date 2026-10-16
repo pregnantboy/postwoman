@@ -1,0 +1,195 @@
+# Component inventory and interaction patterns (UX-4)
+
+Owner: ux-designer. Status: FE-3 reviewed; changes applied (review log in §4).
+Inputs: `wireframes/01-create-and-send.html`, `02-choose-recipients.html`, `03-track-delivery.html`,
+`journeys.md`, `legacy-screen-audit.md`.
+
+## About SGDS
+
+Align with the Singapore Government Design System (SGDS) for the masthead, typography, colour
+tokens, spacing and base controls, so Postwoman looks and behaves like other gov.sg services.
+
+**Package (confirmed in FE-3):** `@govtechsg/sgds-web-component` **3.30.0** (MIT, released
+2026-10-14; Lit web components with React wrappers under `@govtechsg/sgds-web-component/react`),
+checked by fullstack-engineer against its `custom-elements.json`. Not `@govtechsg/sgds-react`
+(last release May 2025). FE-3 confirmed that the elements and attributes exist; **each element's
+a11y behaviour still needs an axe and keyboard pass in sprint 1.** Where SGDS has no match, we
+build a Postwoman component on SGDS tokens.
+
+Rule: use the SGDS component as is wherever it exists. Build our own only for the product-specific
+pieces in §2.
+
+Legacy references: the legacy visual tokens (`legacy/frontend/src/styles/base/_colours.scss`) are
+not carried over. Legacy components are listed so FE can see what each replaces.
+
+---
+
+## 1. Base components (from SGDS)
+
+| Component | SGDS v3 element (FE-3) | Used in | Replaces legacy | Notes |
+|---|---|---|---|---|
+| Masthead | `sgds-masthead` | every page | `components/landing/banner/Banner.tsx` | Required on gov.sg sites. |
+| Top navigation | `sgds-mainnav` (+ `-item`, `-dropdown`, `-profile`) | every signed-in page | `common/nav-bar/NavBar.tsx` | Items: Campaigns, Mailing lists, Settings, Guide, Contact us, account menu. "Create" moves to a button on Campaigns. |
+| Footer | `sgds-footer` | public pages | `landing/Landing.tsx` footer | |
+| Button | `sgds-button`, `sgds-icon-button` | everywhere | `common/primary-button`, `text-button`, `next-button`, `action-button` | Min target 44×44 px for primary actions, 24×24 px minimum anywhere (WCAG 2.5.8). Loading state: label changes ("Sending…") and `aria-disabled`. |
+| Text input, textarea | `sgds-input`, `sgds-textarea` | forms | `common/text-input`, `text-area` | Visible label above, hint below label, error text above the field, linked with `aria-describedby` (verify the hint + error wiring, FE-3). |
+| Select | `sgds-select`, `sgds-combo-box` | from address | `common/dropdown/Dropdown.tsx` | Native `select` unless search is needed. |
+| Checkbox, radio | `sgds-checkbox(-group)`, `sgds-radio(-group)` | forms | `common/checkbox`, `Radio/SimpleRadioButton.tsx` | Grouped in `fieldset` with `legend`. |
+| Toggle | `sgds-switch` | logo | `common/toggle-switch` | Only for instant on/off settings. |
+| Alert (inline) | `sgds-alert` | everywhere | `common/error-block`, `warning-block`, `info-block`, `message-block` | Never auto-dismiss errors. `role="alert"` only for errors that appear after an action. |
+| Modal dialog | `sgds-modal` | confirm, schedule, create | `common/modal/Modal.tsx`, `common/confirm-modal/ConfirmModal.tsx` | See pattern P-5. Role is fixed to `dialog` (no `alertdialog`); `sgds-close` is cancelable, so blocking backdrop and Escape is possible (FE-3). |
+| Description list | `sgds-description-list` | confirm summary | none | Holds the D-009 summary. |
+| System banner | `sgds-system-banner` | downtime notices (F-91) | `common/info-banner/InfoBanner.tsx` | Not sticky (WCAG 2.4.11). |
+| Table | `sgds-table`, `sgds-data-table` | lists, breakdowns | `campaigns/Campaigns.tsx` table | `th scope`, caption, numeric columns right-aligned. |
+| Pagination | `sgds-pagination` | lists | `common/pagination/Pagination.tsx` | |
+| Tabs | `sgds-tab-group`, `sgds-tab`, `sgds-tab-panel` | list detail (Recipients / Unsubscribed) | `common/CampaignHeaderTabs` | Arrow-key navigation (verify, FE-3). |
+| Badge | `sgds-badge` | status, campaign type | `classes/Campaign.ts` status text | Never colour alone; always a word. |
+| Progress bar | `sgds-progress-bar` (`value`, `ariaLabel`) | upload | `common/progress-bar` | `role="progressbar"` with value. |
+| Skeleton | `sgds-skeleton` | loading | spinners (`bx-loader-alt`) | `aria-busy="true"` on the region. |
+| Date and time input | `sgds-datepicker` (date only) + native `input type="time"` | schedule | `scheduling-modal/SchedulingModal.tsx` | SGDS has no time picker (FE-3). Labels must say SGT. Store UTC, show SGT. |
+| File upload | `sgds-file-upload` | recipients | `common/file-input/FileInput.tsx` | Must have a button; drag-drop is optional (WCAG 2.5.7). Verify it renders a real button (FE-3). |
+| Side navigation | `sgds-sidenav` | settings | `common/side-nav/SideNav.tsx` | |
+| Toast | `sgds-toast` | sign-out notice only | `login/OneGovSgLogoutToast.tsx` | Avoid toasts for anything the officer must act on. |
+
+## 2. Postwoman components (build on SGDS tokens)
+
+| Component | What it does | States | Wireframe | Replaces legacy |
+|---|---|---|---|---|
+| **CampaignStepper** | Vertical list of steps with per-step status (badge: "4,812", "Not sent", "Fix 2"). All steps navigable. | current, complete, needs attention | 01 f2 | `common/progress-pane/ProgressPane.tsx`. Custom build: `sgds-stepper` can't show per-step badges (FE-3). |
+| **SaveIndicator** | Shows auto-save state next to the campaign title. Saves go to a draft PATCH with a version check (FE-3). | saving, saved (time), failed + Retry, changed elsewhere (409) + Reload | 01 f2 | `save-draft-modal/SaveDraftModal.tsx` |
+| **FieldPicker** | "Insert field" menu in the editor and subject; also opens when typing `{{`. Lists recipient columns. | no recipients yet, columns listed, unknown field flagged | 01 f2 | none (keywords typed by hand) |
+| **FieldToken** | Highlighted `{{field}}` in editor and preview. | known, unknown (error style + text) | 01 f2 | `rich-text-editor/decorators/VariableDecorator.tsx` |
+| **RichTextEditor** | Email body editor (F-21): **TipTap 3, storing HTML, with our own toolbar** (D-020). Toolbar buttons are real buttons with names. Acceptance criteria in `editor-survey.md` §5. | default, focus, read-only preview | 01 f2 | `common/rich-text-editor/**` (draft-js) |
+| **FallbackPopover** | Set text used when a field is empty for a recipient. **P1** (D-025), after the templating parity port; the editor's field node carries the fallback from day one. Pattern from useSend `packages/email-editor/src/nodes/variable.tsx:169-240`, studied only (D-021). | no fallback, fallback set | 01 f2 | none |
+| **TestSendPanel** | Address(es), "fill fields using" recipient picker, send button, result. | idle, sending, success (with row used), error, out of date | 01 f3 | `email/EmailCredentials.tsx`, `EmailValidationInput.tsx` |
+| **SourceChooser** | Radio cards: mailing list or one-off file. | lists exist, no lists | 02 f1 | none |
+| **ListPicker** | Searchable radio table of mailing lists. | loading, populated, no match, empty, error | 02 f2 | none (M-01) |
+| **RecipientUpload** | Drop zone + Choose file, sample download, "save as list". | idle, uploading (%), checking (rows), error | 02 f3, f4 | `common/csv-upload/CsvUpload.tsx`, `sample-csv/SampleCsv.tsx` |
+| **CountTiles** | Will receive / Invalid / Duplicates removed / Unsubscribed / Bounced before, each with an action. | values, zero (tile hidden except "Will receive"), updating | 02 f5 | `CsvUpload.tsx` summary |
+| **FieldCheck** | List of message fields: found / missing / empty in N rows. | all found, some missing | 02 f5 | none |
+| **InvalidRowsTable** | Row, value, plain-language reason; download; continue without. | rows, skipped | 02 f6 | none |
+| **ReviewChecklist** | One card per step with Edit link, plus an error summary of blockers. | blockers, ready | 01 f4, f5 | `email/EmailSend.tsx` |
+| **RecipientPreview** | Themed email rendered for recipient N with Previous / Next / Find, rendered on the server and shown in a sandboxed iframe (FE-3). | loading, ready, recipient not found | 01 f5 | `common/preview-block`, `email-preview-block` |
+| **ConfirmSummaryDialog** | Alert dialog with a definition list (campaign, from, subject, recipients + source, starts) and an action-and-size primary button. | default, in flight, error | 01 f6, f7 | `common/confirm-modal/ConfirmModal.tsx` |
+| **SchedulePicker** | Date + time (SGT), live sentence "Sends on … in N days", past-time error. | default, error | 01 f7 | `scheduling-modal/SchedulingModal.tsx` |
+| **StatusBanner** | Campaign state heading, sentence, actions. One per state in J7. | scheduled, queued, starting, sending, stopping, stopped, sent, sent with failures, halted | 03 f1–f8 | `*Detail.tsx` headers, `CampaignScheduledInfo.tsx` |
+| **DeliveryBreakdown** | Table of status, meaning, count. | loading, live, final | 03 f4 | `ProgressDetails.tsx` stats table |
+| **LiveUpdateNote** | "Updated 10:52:05", stale warning, Refresh now. | fresh, stale, failed | 03 f4, f9 | `ProgressDetails.tsx` "Stats last retrieved" |
+| **ReportDownload** | Report button with text state and expiry date. | unavailable, preparing, ready, downloading, failed, expired | 03 f10 | `common/export-recipients/ExportRecipients.tsx` |
+| **SecretOnceField** | Shows an API key once, Copy, "I've saved this key" tick before closing. | shown, copied | (J12) | `settings/api-key/CopyModal.tsx` |
+| **PasteRecipients** | Text box for short lists, one address per line, optional header row; goes through the same review as upload. Pattern from useSend `contacts/[contactBookId]/bulk-upload-contacts.tsx:429-459`, studied only. | empty, parsed (counts), error | (J10) | none |
+| **ListSummary** | Mailing list detail header: totals, unsubscribed, columns, recent campaigns. Pattern from useSend `contacts/[contactBookId]/page.tsx:279-426`. | loading, ready | (J10) | none |
+| **EmptyState** | Short sentence, why it matters, one primary action. | per page | 02 f1, f2 | various "There's nothing to show yet!" |
+
+---
+
+## 3. Interaction patterns
+
+### P-1 Saving
+- Drafts auto-save 1 s after typing stops and on blur (F-14). One save model for every field
+  (fixes legacy #11, BCC me).
+- Failed saves keep retrying with backoff and show "Couldn't save" + Retry until they succeed.
+  Leaving the page with unsaved changes asks for confirmation.
+- Saves are raw draft saves with a version number. If the draft changed in another tab, the save
+  is rejected (409) and the officer sees "This draft was changed in another tab" with Reload; the
+  unsaved text is kept on screen to copy. Template checks (fields, sanitising) run separately and
+  never delete recipients (FE-3; legacy did, `legacy/backend/src/email/services/email-template.service.ts:96-163`).
+- Exception: protected-email Message B is never saved (J6). Its step shows a permanent notice and
+  the leave-page confirmation is always on while it has text.
+
+### P-2 Validation and errors
+- Validate on blur and on submit, not on every keystroke. Never block typing.
+- Field errors: text above the field, red border plus an icon (not colour alone), field gets
+  `aria-invalid="true"` and `aria-describedby` to the message.
+- Page-level blockers: an error summary at the top, focused on arrival, each item a link to the
+  field (Review step).
+- Error copy always has: what happened, why if known, what to do. No raw server messages without
+  a sentence around them. Errors never auto-hide (legacy `CreateUpdateModal.tsx:23-29` hides them
+  after 5 s).
+
+### P-3 Loading
+- Under 300 ms: show nothing. Over 300 ms: skeletons for content regions, button label change for
+  actions ("Sending…", "Starting…").
+- Long server work (CSV checking, sending): show progress in numbers, say the officer can leave,
+  and restore the same state on return.
+
+### P-4 Live data (polling)
+- Campaign stats and CSV checking are polled (F-30, F-50). The frontend never infers a status the
+  backend didn't return (fixes #13, #18).
+- On poll failure, keep last values, show "Couldn't refresh at hh:mm:ss", keep retrying, offer
+  Refresh now. The "Updated" time is the server's `updated_at`, not the browser clock (FE-3).
+- Progress with an unknown total (CSV checking while streaming) shows a running count ("7,100
+  rows checked"), never a made-up percentage.
+- Screen readers: one polite live region with a summary sentence, throttled to one announcement
+  per 30 s and on state changes (Sending → Sent). Tables are not live regions.
+
+### P-5 Dialogs
+- `role="dialog"` with `aria-modal`, labelled by the title and described by the summary
+  (`aria-describedby`). SGDS's `sgds-modal` doesn't offer `alertdialog`; `dialog` plus a
+  description is acceptable for confirmations (FE-3).
+- Focus moves into the dialog on open, is trapped while open, and returns to the trigger on close.
+- Escape closes, except while a request is in flight.
+- Clicking the backdrop does nothing for confirmations (prevents accidental cancel or confirm).
+- Initial focus: the first field for forms; the safe button ("Go back", "Keep sending") for
+  confirmations.
+
+### P-6 Consequential actions (send, schedule, stop, retry, delete, cancel schedule)
+- The confirm names the object and the size: "Send to 4,812 recipients", "Retry 12", "Delete 'Oct
+  flu list' (5,202 recipients)".
+- Not offered when unsafe: Delete is not shown for Scheduled or Sending campaigns or lists in use.
+- Errors stay in the dialog, with a statement of what did and didn't happen ("Nothing was sent").
+- Destructive buttons use the danger style plus a verb label; never "Yes" / "OK".
+
+### P-7 Time
+- Every time shown to officers is SGT and says so where it can be ambiguous (schedule, stopped
+  at, report expiry). Format: "Tue 20 Oct 2026, 9:00 am SGT". Relative time alongside ("in 4
+  days") where it helps.
+
+### P-8 Numbers
+- Thousands separators, tabular figures in tables, right-aligned numeric columns.
+- The "Will receive" number is computed once on the server and reused everywhere (review, confirm,
+  campaign page) so the officer never sees two different counts.
+
+### P-9 Empty states
+- One sentence of what goes here, one of why it's useful, one primary action. No illustrations
+  required (legacy used large images, e.g. `Campaigns.tsx:559-563`).
+
+### P-10 Focus and navigation
+- Every interactive element is a real `button`, `a` or form control. No clickable `div`/`i`
+  (legacy `DropdownFilter.tsx`, `ProgressPane.tsx`, `Credentials.tsx`, UX-1 §4.5).
+- Visible focus indicator on everything, at least 2 px, 3:1 contrast.
+- Sticky elements (masthead, info banner, top nav) must not cover the focused element (WCAG
+  2.4.11). Legacy's sticky info banner (`Dashboard.tsx:19-36`) is replaced by a non-sticky notice.
+- After a step change, focus goes to the step heading.
+
+---
+
+## 4. Review log (UX-6)
+
+Outcomes of fullstack-engineer's FE-3 buildability review. Their side is recorded in
+`docs/rewrite/notes/fullstack-engineer-reviews.md`.
+
+FE-3 verdict: all three wireframes **buildable with changes** (2026-10-15).
+
+| # | Issue raised (FE-3) | Decision | Changed in |
+|---|---|---|---|
+| 1 | SGDS package and element mapping | Adopted `@govtechsg/sgds-web-component` 3.30.0 and the element names | components.md §1 |
+| 2 | `sgds-modal` has no `alertdialog` role | Accepted: `role="dialog"` + `aria-describedby`; block backdrop/Escape with cancelable `sgds-close` | components.md P-5, §1; wireframes 01 f6, 03 f1/f5/f7; accessibility.md 4.1.2 |
+| 3 | `sgds-datepicker` is date-only | Native time input with SGDS styling, labelled SGT | components.md §1; 01 f7 |
+| 4 | `sgds-stepper` can't show per-step badges | Build CampaignStepper ourselves | components.md §2 |
+| 5 | Auto-save must not re-run the legacy template save that deletes recipients; two tabs can collide | Draft PATCH with version check; new "changed in another tab" state; checks run separately | components.md P-1, SaveIndicator; 01 f2 |
+| 6 | Field fallback `{{name\|there}}` is new syntax | Agreed: **P1** (D-025), as a pre-pass after the parity port; field node carries a fallback attribute from the start | journeys.md J2; components.md FallbackPopover; 01 f2 |
+| 7 | Keep-duplicates toggle conflicts with a DB unique constraint (FE-2 C1) | Kept in the design (D-008 requires the opt-out); C1 fixed in `architecture.md` v3 §5.1 | 02 f5 (comment) |
+| 8 | Unsubscribed/bounced tiles must be recomputed at view time | Agreed; no UX change (tiles already say "will receive" now) | 02 f5 (comment) |
+| 9 | Row-cap error can't state the exact total | Copy changed to "more than 1,000,000 rows" | 02 f4; journeys.md J3 |
+| 10 | CSV checking total unknown while streaming | Copy changed to a running count; pattern added | 02 f3; components.md P-4 |
+| 11 | Report all row errors, not only the first | Error lists rows and offers a download of all problem rows | 02 f4 |
+| 12 | Retry excludes "unconfirmed" messages | Added an Unconfirmed row to the breakdown and a line in the retry confirm | 03 f4, f7; journeys.md J7 |
+| 13 | "Minutes left" needs a rate | Based on the last 30 s, hidden when the rate is 0 | 03 f4 |
+| 14 | Stop/resume needs the FE-2 A2 queue fix | Kept as designed (D-022); A2 fixed in `architecture.md` v3 §6.2, §6.5 | 03 f5 (comment) |
+| 15 | Preview rendered server-side in a sandboxed iframe | Agreed | components.md RecipientPreview |
+| 16 | Stale test enforced server-side (content hash) | Agreed; no UX change | — |
+| 17 | Element a11y not yet verified | Sprint 1 axe + keyboard pass per SGDS element | components.md §1; accessibility.md §5 |
+
+All 17 outcomes are also recorded on fullstack-engineer's side (`notes/fullstack-engineer-reviews.md`,
+FE-3 outcomes), with 01, 02 and 03 confirmed buildable. UX-6 closed 2026-10-15.

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 02: Choose recipients | Postwoman</title>
+<!--
+  Low-fidelity wireframe. Self-contained: no external CSS, fonts or scripts.
+  Journey: J3 (and the list parts of J10) in docs/rewrite/ux/journeys.md.
+  Replaces legacy common/csv-upload/CsvUpload.tsx, create/email/EmailRecipients.tsx,
+  common/file-input/FileInput.tsx, common/sample-csv/SampleCsv.tsx.
+  Implements F-30, F-31, F-32, M-01, D-008, D-013.
+  Legacy paths are shortened: common/... and custom-hooks/... are relative to
+  legacy/frontend/src/components/; create/... and settings/... to legacy/frontend/src/components/dashboard/;
+  services/... to legacy/frontend/src/. Paths starting legacy/ are full.
+  Bare file names in frame comments: see the list above, plus ProgressDetails.tsx =
+  common/progress-details/ProgressDetails.tsx.
+-->
+<style>
+  :root { --ink:#222; --muted:#666; --line:#999; --soft:#eee; --err:#b00020; --ok:#1b6e3a; --warn:#7a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:#f6f6f6; }
+  header.doc, nav.jump { background:#fff; border-bottom:1px solid var(--line); padding:12px 24px; }
+  nav.jump a { margin-right:12px; }
+  main { padding:24px; max-width:1100px; margin:auto; }
+  .frame { background:#fff; border:2px solid var(--ink); margin:0 0 40px; }
+  .frame > h2 { margin:0; padding:8px 16px; background:var(--ink); color:#fff; font-size:15px; }
+  .frame > .note { padding:8px 16px; background:#fffbe6; border-bottom:1px solid var(--line); font-size:14px; }
+  .screen { padding:16px; }
+  label { display:block; font-weight:600; margin-top:12px; }
+  .hint { color:var(--muted); font-size:14px; margin:2px 0 4px; }
+  input, select { font:inherit; width:100%; max-width:520px; padding:8px; border:1px solid var(--line); background:#fff; }
+  button { font:inherit; padding:8px 14px; border:2px solid var(--ink); background:#fff; min-height:44px; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; }
+  button.link { border:0; text-decoration:underline; padding:4px; min-height:24px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+  .alert { border:2px solid var(--line); padding:8px 12px; margin:12px 0; max-width:760px; }
+  .alert.err { border-color:var(--err); color:var(--err); }
+  .alert.ok { border-color:var(--ok); color:var(--ok); }
+  .alert.warn { border-color:var(--warn); color:var(--warn); }
+  .radio-cards { display:flex; gap:12px; flex-wrap:wrap; }
+  .radio-cards label { font-weight:normal; border:2px solid var(--line); padding:12px; width:300px; margin:0; }
+  .radio-cards label.sel { border-color:var(--ink); }
+  table { border-collapse:collapse; width:100%; max-width:900px; margin-top:8px; }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
+  th { background:var(--soft); }
+  .skel { background:var(--soft); color:transparent; }
+  .drop { border:2px dashed var(--line); padding:24px; text-align:center; max-width:760px; }
+  .bar { height:12px; border:1px solid var(--ink); max-width:520px; }
+  .bar > span { display:block; height:100%; background:var(--ink); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px; max-width:960px; }
+  .tile { border:2px solid var(--line); padding:12px; }
+  .tile.main { border-color:var(--ink); }
+  .tile .n { font-size:28px; font-weight:700; }
+  .empty { border:1px dashed var(--line); padding:24px; max-width:760px; text-align:center; }
+  .spin::after { content:" ◌"; }
+</style>
+</head>
+<body>
+<header class="doc"><strong>Wireframe 02: Choose recipients</strong> (journey J3). Step 2 of the campaign. Email only (D-015). Example data is fictional.</header>
+<nav class="jump" aria-label="Frames in this wireframe">
+  <a href="#f1">1 Pick a source</a>
+  <a href="#f2">2 Mailing list picker</a>
+  <a href="#f3">3 Upload</a>
+  <a href="#f4">4 Upload errors</a>
+  <a href="#f5">5 Review</a>
+  <a href="#f6">6 Fix invalid rows</a>
+</nav>
+<main>
+
+<!-- Frame 1. New (M-01). Legacy had only CSV upload. -->
+<section class="frame" id="f1" aria-labelledby="f1h">
+  <h2 id="f1h">1. Pick a source: officer with lists, officer with none</h2>
+  <div class="screen">
+    <h3>Recipients</h3>
+    <fieldset style="border:0;padding:0">
+      <legend class="hint">Who should get this campaign?</legend>
+      <div class="radio-cards">
+        <label class="sel"><input type="radio" name="f1s" checked style="width:auto"> <strong>Use a mailing list</strong><br><span class="hint">People who unsubscribe from a list won't get future campaigns sent to it.</span></label>
+        <label><input type="radio" name="f1s" style="width:auto"> <strong>Upload a file for this campaign only</strong><br><span class="hint">A one-off CSV. You can save it as a list.</span></label>
+      </div>
+    </fieldset>
+    <h4>No lists yet</h4>
+    <div class="radio-cards">
+      <label><input type="radio" name="f1t" disabled style="width:auto"> <strong>Use a mailing list</strong><br><span class="hint">You don't have any mailing lists yet. Upload a file below and tick "Save as a mailing list".</span></label>
+      <label class="sel"><input type="radio" name="f1t" checked style="width:auto"> <strong>Upload a file for this campaign only</strong></label>
+    </div>
+  </div>
+</section>
+
+<!-- Frame 2. New (M-01). -->
+<section class="frame" id="f2" aria-labelledby="f2h">
+  <h2 id="f2h">2. Mailing list picker: loading, populated, no match, error</h2>
+  <p class="note">Radio-button rows (one list per campaign). Columns help the officer check the list matches the message fields.</p>
+  <div class="screen">
+    <label for="f2q">Search your mailing lists</label>
+    <input id="f2q" type="search" value="flu">
+    <h4>Loading</h4>
+    <table aria-busy="true"><tr><th>List</th><th>Recipients</th><th>Columns</th><th>Updated</th></tr>
+      <tr><td class="skel">xxxxxxxxxxxx</td><td class="skel">xxxx</td><td class="skel">xxxxxxxx</td><td class="skel">xxxxx</td></tr>
+      <tr><td class="skel">xxxxxxxxxxxx</td><td class="skel">xxxx</td><td class="skel">xxxxxxxx</td><td class="skel">xxxxx</td></tr></table>
+    <h4>Populated</h4>
+    <table>
+      <caption class="hint" style="text-align:left">2 lists match "flu"</caption>
+      <tr><th scope="col">List</th><th scope="col">Recipients</th><th scope="col">Columns</th><th scope="col">Updated</th></tr>
+      <tr><td><label style="margin:0"><input type="radio" name="f2l" checked style="width:auto"> Oct flu list</label></td><td>5,202 (27 unsubscribed)</td><td>recipient, name, date</td><td>12 Oct 2026</td></tr>
+      <tr><td><label style="margin:0"><input type="radio" name="f2l" style="width:auto"> Flu 2025 seniors</label></td><td>18,940</td><td>recipient, name, clinic, date</td><td>3 Nov 2025</td></tr>
+    </table>
+    <div class="row"><button class="primary">Use 'Oct flu list'</button></div>
+    <h4>No match</h4>
+    <div class="empty">No lists match "vaccine". <button class="link">Clear search</button></div>
+    <h4>Error</h4>
+    <div class="alert err" role="alert">We couldn't load your mailing lists. <button>Retry</button></div>
+  </div>
+</section>
+
+<!-- Frame 3. Replaces common/file-input/FileInput.tsx, common/csv-upload/CsvUpload.tsx (processing poll). Implements F-30. WCAG 2.5.7: button path for upload. -->
+<section class="frame" id="f3" aria-labelledby="f3h">
+  <h2 id="f3h">3. Upload: idle, uploading, checking</h2>
+  <div class="screen">
+    <h3>Upload a file</h3>
+    <p>Your file needs a <strong>recipient</strong> column with email addresses and a column for each field in your message: <code>name</code>, <code>date</code>.</p>
+    <div class="drop">Drag a CSV file here, or<br><button class="primary">Choose file</button><p class="hint">CSV only (.csv). Up to 1,000,000 rows and 200 MB. <a href="#">Download a sample file with your fields</a></p></div>
+    <label><input type="checkbox" checked style="width:auto"> Save these recipients as a new mailing list</label>
+    <label for="f3n">List name</label><input id="f3n" value="Oct flu list">
+
+    <h4>Uploading</h4>
+    <p>flu-oct.csv · 2.1 MB</p>
+    <div class="bar" role="progressbar" aria-label="Uploading flu-oct.csv" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100"><span style="width:60%"></span></div>
+    <p class="hint">60% · <button class="link">Cancel upload</button></p>
+
+    <h4>Checking (server side, polled)</h4>
+    <p role="status" class="spin">Checking rows… 7,100 checked so far</p>
+    <p class="hint">The total isn't known until checking finishes (the file is read as a stream), so no percentage is shown.</p>
+    <p class="hint">You can leave this page. We'll keep checking and show the results when you come back. Other steps stay open.</p>
+  </div>
+</section>
+
+<!-- Frame 4. Error copy replaces services/upload.service.ts:82,195-197 generic messages. Fixes #6. -->
+<section class="frame" id="f4" aria-labelledby="f4h">
+  <h2 id="f4h">4. Upload errors: wrong type, missing column, too large, network</h2>
+  <p class="note">Each error says what happened and how to fix it. Focus moves to the error. The drop zone stays available for a new file.</p>
+  <div class="screen">
+    <div class="alert err" role="alert"><strong>flu-oct.xlsx is an Excel file.</strong> In Excel choose File &gt; Save As &gt; CSV UTF-8 (Comma delimited), then upload the new file.</div>
+    <div class="alert err" role="alert"><strong>We couldn't find a recipient column.</strong> Your columns are: Email, Name, Date. Rename the email column to <code>recipient</code> and upload again.</div>
+    <div class="alert err" role="alert"><strong>This file has more than 1,000,000 rows.</strong> That's the limit for one file. Split it into smaller files.</div>
+    <div class="alert err" role="alert"><strong>flu-oct.csv is 240 MB.</strong> The limit is 200 MB. Remove columns you don't use in the message, or split the file. (Checked before upload starts.)</div>
+    <div class="alert err" role="alert"><strong>The upload stopped</strong> because the connection dropped. <button>Try again</button> (flu-oct.csv is still selected)</div>
+    <div class="alert err" role="alert"><strong>3 rows have more columns than the header</strong> (rows 2, 14 and 31). This usually means a comma inside a value. Put that value in double quotes. <button class="link">Download the rows with problems</button></div>
+    <p class="hint">FE-3: lists up to the first 20 problem rows plus a download of all of them, not only the first error.</p>
+  </div>
+</section>
+
+<!-- Frame 5. Replaces CsvUpload.tsx summary and EmailRecipients.tsx warning/preview. Implements D-008 (counts, de-dup default), D-013 (list suppression), F-54 (blacklist). Fixes #2, #3, #4, #12. -->
+<section class="frame" id="f5" aria-labelledby="f5h">
+  <h2 id="f5h">5. Review: counts, duplicates toggle, field check, sample rows</h2>
+  <p class="note">The "Will receive" number is the one repeated in the confirm dialog. Changing the duplicates toggle updates it live (polite announcement).</p>
+  <div class="screen">
+    <h3>Recipients: 'Oct flu list' <button class="link">Change</button></h3>
+    <div class="tiles">
+      <div class="tile main"><div class="n">4,812</div><strong>Will receive this</strong><p class="hint">Valid, one message each.</p></div>
+      <div class="tile"><div class="n">312</div><strong>Invalid</strong><p class="hint">Addresses we can't send to.</p><button class="link">View and fix</button></div>
+      <div class="tile"><div class="n">48</div><strong>Duplicates removed</strong><p class="hint">Each person gets one message.</p><button class="link">Download</button></div>
+      <div class="tile"><div class="n">27</div><strong>Unsubscribed from this list</strong><p class="hint">They asked to stop getting emails from this list. One-off file: "Unsubscribed from your earlier campaigns" (officer scope, D-022).</p><button class="link">Download</button></div>
+      <div class="tile"><div class="n">3</div><strong>Bounced before</strong><p class="hint">These addresses bounced in earlier campaigns.</p></div>
+    </div>
+    <!-- FE-3: the keep-duplicates toggle needed FE-2 C1 (unique constraint), fixed in architecture.md v3 §5.1. Unsubscribed and bounced tiles are recomputed each time this page loads. -->
+    <label><input type="checkbox" style="width:auto" aria-describedby="f5dh"> Keep duplicates (send more than one message to the same person)</label>
+    <p class="hint" id="f5dh">Off by default. Turn on only if each row is a different message, for example one per appointment.</p>
+
+    <h4>Fields in your message</h4>
+    <ul>
+      <li>✓ <code>name</code> found</li>
+      <li>✓ <code>date</code> found</li>
+      <li style="color:var(--err)">✗ <code>clinic</code> is missing from this list. <a href="#">Edit message</a> or upload a list with a <code>clinic</code> column.</li>
+    </ul>
+
+    <h4>First 5 recipients</h4>
+    <label for="f5q">Find a recipient</label><input id="f5q" type="search" style="max-width:320px">
+    <table><caption class="hint" style="text-align:left">Showing 5 of 4,812</caption>
+      <tr><th scope="col">#</th><th scope="col">recipient</th><th scope="col">name</th><th scope="col">date</th></tr>
+      <tr><td>1</td><td>tan.ah.kow@example.com</td><td>Tan Ah Kow</td><td>24 Oct</td></tr>
+      <tr><td>2</td><td>lim.mei@example.com</td><td>Lim Mei</td><td>24 Oct</td></tr>
+      <tr><td>3</td><td>raj.k@example.com</td><td>Rajesh K</td><td><em style="color:var(--warn)">(empty)</em></td></tr>
+    </table>
+    <div class="alert warn">41 rows have an empty <code>date</code>. Their message will show a blank there. <button class="link">View rows</button> <a href="#">Set a fallback in the message</a> <span class="hint">(P1, D-025)</span></div>
+    <div class="row"><button class="primary">Next: Test</button></div>
+  </div>
+</section>
+
+<!-- Frame 6. New. Legacy found invalid recipients only after send (ProgressDetails.tsx "Invalid"). -->
+<section class="frame" id="f6" aria-labelledby="f6h">
+  <h2 id="f6h">6. Fix invalid rows: view, download, continue or re-upload</h2>
+  <div class="screen">
+    <h3>312 invalid rows</h3>
+    <table>
+      <tr><th scope="col">Row</th><th scope="col">recipient</th><th scope="col">Why</th></tr>
+      <tr><td>14</td><td>tan@example</td><td>Missing the part after the dot (e.g. .com)</td></tr>
+      <tr><td>87</td><td>lim mei@example.com</td><td>Contains a space</td></tr>
+      <tr><td>102</td><td>(empty)</td><td>No address</td></tr>
+    </table>
+    <p class="hint">Showing 3 of 312. Pagination as on the campaign list.</p>
+    <div class="row">
+      <button>Download invalid rows (CSV with a "why" column)</button>
+      <button>Upload a fixed file</button>
+      <button class="primary">Continue without these 312</button>
+    </div>
+    <div class="alert ok" role="status">After "Continue without": the Invalid tile reads "312 skipped" and the review blocker clears.</div>
+    <p>List variant: "Upload a fixed file" offers <strong>Replace all recipients</strong> or <strong>Add recipients</strong>, then shows "+120 new, 4 already in list, 0 removed" before saving (J10).</p>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

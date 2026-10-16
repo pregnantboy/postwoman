@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 01: Create and send an email campaign | Postwoman</title>
+<!--
+  Low-fidelity wireframe. Self-contained: no external CSS, fonts or scripts.
+  Journeys: J1, J2, J4, J5 in docs/rewrite/ux/journeys.md. Email only (D-015).
+  Legacy paths in frame comments are shortened: common/... and custom-hooks/... are relative to
+  legacy/frontend/src/components/; create/... and settings/... to legacy/frontend/src/components/dashboard/;
+  services/... to legacy/frontend/src/. Paths starting legacy/ are full.
+  Grey boxes = layout only. Real visual language comes from SGDS (see components.md).
+-->
+<style>
+  :root { --ink:#222; --muted:#666; --line:#999; --soft:#eee; --bg:#fff; --err:#b00020; --ok:#1b6e3a; --warn:#7a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:#f6f6f6; }
+  header.doc, nav.jump { background:#fff; border-bottom:1px solid var(--line); padding:12px 24px; }
+  nav.jump a { margin-right:12px; }
+  main { padding:24px; max-width:1100px; margin:auto; }
+  .frame { background:var(--bg); border:2px solid var(--ink); margin:0 0 40px; }
+  .frame > h2 { margin:0; padding:8px 16px; background:var(--ink); color:#fff; font-size:15px; }
+  .frame > .note { padding:8px 16px; background:#fffbe6; border-bottom:1px solid var(--line); font-size:14px; }
+  .screen { padding:16px; }
+  .masthead { font-size:12px; background:var(--soft); padding:4px 8px; }
+  .topnav { display:flex; gap:16px; border-bottom:1px solid var(--line); padding:8px; }
+  .titlebar { display:flex; justify-content:space-between; align-items:center; padding:12px 8px; border-bottom:1px solid var(--line); }
+  .save { font-size:14px; color:var(--muted); }
+  .layout { display:grid; grid-template-columns:220px 1fr; gap:16px; padding-top:16px; }
+  ol.stepper { list-style:none; padding:0; margin:0; border-right:1px solid var(--line); }
+  ol.stepper li { padding:8px; border-left:4px solid transparent; }
+  ol.stepper li[aria-current] { border-left-color:var(--ink); font-weight:bold; background:var(--soft); }
+  .badge { display:inline-block; border:1px solid var(--line); padding:0 6px; font-size:12px; border-radius:8px; }
+  label { display:block; font-weight:600; margin-top:12px; }
+  .hint { color:var(--muted); font-size:14px; margin:2px 0 4px; }
+  input, select, textarea { font:inherit; width:100%; max-width:520px; padding:8px; border:1px solid var(--line); background:#fff; }
+  .editor { border:1px solid var(--line); max-width:720px; }
+  .toolbar { border-bottom:1px solid var(--line); padding:6px; background:var(--soft); font-size:14px; }
+  .editor .body { padding:8px; min-height:140px; }
+  .token { background:#ddd; border:1px dashed #555; padding:0 3px; }
+  .token.bad { background:#fde; border-color:var(--err); }
+  .pop { border:2px solid var(--ink); background:#fff; padding:8px; max-width:340px; margin-top:8px; }
+  button { font:inherit; padding:8px 14px; border:2px solid var(--ink); background:#fff; min-height:44px; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; }
+  button[disabled] { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+  .alert { border:2px solid var(--line); padding:8px 12px; margin:12px 0; max-width:720px; }
+  .alert.err { border-color:var(--err); color:var(--err); }
+  .alert.ok { border-color:var(--ok); color:var(--ok); }
+  .alert.warn { border-color:var(--warn); color:var(--warn); }
+  .err-text { color:var(--err); font-size:14px; }
+  .dialog { border:2px solid var(--ink); max-width:560px; margin:16px auto; padding:16px; background:#fff; box-shadow:0 0 0 9999px rgba(0,0,0,.15) inset; }
+  .dialog h3 { margin-top:0; }
+  dl.summary { display:grid; grid-template-columns:140px 1fr; gap:4px 12px; margin:12px 0; }
+  dl.summary dt { color:var(--muted); }
+  dl.summary dd { margin:0; font-weight:600; }
+  .card { border:1px solid var(--line); padding:12px; margin:8px 0; max-width:720px; }
+  .card h4 { margin:0 0 4px; display:flex; justify-content:space-between; }
+  .preview { border:1px dashed var(--line); padding:12px; max-width:720px; background:#fafafa; }
+  .radio-cards { display:flex; gap:12px; flex-wrap:wrap; }
+  .radio-cards label { font-weight:normal; border:2px solid var(--line); padding:12px; width:220px; margin:0; }
+  .radio-cards label.sel { border-color:var(--ink); }
+  .spin::after { content:" ◌"; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <strong>Wireframe 01: Create and send an email campaign</strong>
+  (journeys J1, J2, J4, J5). Low fidelity. Example data is fictional.
+</header>
+<nav class="jump" aria-label="Frames in this wireframe">
+  <a href="#f1">1 Create dialog</a>
+  <a href="#f2">2 Message</a>
+  <a href="#f3">3 Test</a>
+  <a href="#f4">4 Review: blockers</a>
+  <a href="#f5">5 Review: ready</a>
+  <a href="#f6">6 Confirm send</a>
+  <a href="#f7">7 Schedule</a>
+</nav>
+<main>
+
+<!-- Frame 1. Replaces legacy create/create-modal/CreateModal.tsx. Implements F-11. Fixes UX-1 #22, #25. -->
+<section class="frame" id="f1" aria-labelledby="f1h">
+  <h2 id="f1h">1. Create campaign dialog: empty, then error</h2>
+  <p class="note">Opens from "Create campaign" on the list or the nav. Initial focus on Campaign name. Escape or Cancel closes. Email only (D-015): the only choice left is plain or password-protected.</p>
+  <div class="screen">
+    <div class="dialog" role="dialog" aria-labelledby="f1t" aria-modal="true">
+      <h3 id="f1t">Create a campaign</h3>
+      <label for="f1n">Campaign name</label>
+      <p class="hint" id="f1nh">Only you see this. For example "Flu jab reminder, Oct 2026".</p>
+      <input id="f1n" aria-describedby="f1nh">
+      <fieldset style="border:0;padding:0;margin-top:12px">
+        <legend><strong>Type</strong> <span class="hint">You can't change this later.</span></legend>
+        <div class="radio-cards">
+          <label class="sel"><input type="radio" name="f1c" checked style="width:auto"> Email<br><span class="hint">Most campaigns</span></label>
+          <label><input type="radio" name="f1c" style="width:auto"> Password-protected email<br><span class="hint">Sensitive content, unlocked with a password per recipient</span></label>
+        </div>
+      </fieldset>
+      <div class="row"><button class="primary">Create campaign</button><button>Cancel</button></div>
+    </div>
+
+    <h3>State: error (name missing, then server error)</h3>
+    <div class="dialog">
+      <h3>Create a campaign</h3>
+      <label for="f1n2">Campaign name</label>
+      <p class="err-text" id="f1e">Enter a campaign name.</p>
+      <input id="f1n2" aria-invalid="true" aria-describedby="f1e" style="border-color:var(--err)">
+      <div class="alert err" role="alert">We couldn't create the campaign: the service is busy. Your details are kept. Try again.</div>
+      <div class="row"><button class="primary">Create campaign</button><button>Cancel</button></div>
+      <p class="hint">Loading: button reads "Creating…" and is disabled until the response arrives.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Frame 2. Replaces legacy create/email/EmailTemplate.tsx and save-draft-modal/SaveDraftModal.tsx. Implements F-14, F-20, F-21, F-23, F-24, F-25. Fixes #11, #12. -->
+<section class="frame" id="f2" aria-labelledby="f2h">
+  <h2 id="f2h">2. Message step: auto-save states, field picker, field check, fallback</h2>
+  <p class="note">All steps open at any time (free navigation). Auto-save after 1 s idle and on blur. The save indicator is a polite live region. "Insert field" lists the chosen recipients' columns. Editor: TipTap 3 with our own toolbar (D-020, editor-survey.md).</p>
+  <div class="screen">
+    <div class="masthead">A Singapore Government Agency Website</div>
+    <div class="topnav"><strong>Postwoman</strong><span>Campaigns</span><span>Mailing lists</span><span>Settings</span><span>Guide</span><span>Contact us</span><span style="margin-left:auto">you@agency.gov.sg · Sign out</span></div>
+    <div class="titlebar">
+      <div><strong>Flu jab reminder, Oct 2026</strong> <span class="badge">Draft</span></div>
+      <div><span class="save" role="status">Saved 10:42</span> <button>Back to campaigns</button></div>
+    </div>
+    <div class="layout">
+      <ol class="stepper" aria-label="Campaign steps">
+        <li aria-current="step">1 Message</li>
+        <li>2 Recipients <span class="badge">4,812</span></li>
+        <li>3 Test <span class="badge">Not sent</span></li>
+        <li>4 Review and send</li>
+      </ol>
+      <div>
+        <h3>Message</h3>
+        <label for="f2fn">Sender name</label>
+        <input id="f2fn" value="Ministry of Health">
+        <label for="f2fa">From address</label>
+        <select id="f2fa"><option>info@mail.postman.gov.sg (default)</option><option>flu@moh.gov.sg</option></select>
+        <label for="f2s">Subject</label>
+        <p class="hint">Keep it short. Type {{ or use Insert field to personalise.</p>
+        <input id="f2s" value="Your flu jab at {{clinic}}">
+        <label id="f2bl">Message</label>
+        <div class="editor" aria-labelledby="f2bl">
+          <div class="toolbar">B · I · U · Colour · Heading · Align · List · Link · Image · Table · Attachment · <button style="min-height:32px;padding:2px 8px" aria-haspopup="listbox">Insert field ▾</button></div>
+          <div class="body">Dear <span class="token">{{name}}</span>,<br>Your flu vaccination is at <span class="token bad">{{clinic}}</span> on <span class="token">{{date}}</span>.<br><br>Ministry of Health</div>
+        </div>
+        <div class="alert warn" role="status"><strong>{{clinic}}</strong> isn't a column in 'Oct flu list'. Add the column to your list or remove the field. <a href="#">Go to Recipients</a></div>
+        <p class="hint">Before recipients are chosen this reads: "We'll check these fields when you add recipients."</p>
+
+        <h4>Insert field menu (open)</h4>
+        <div class="pop" role="listbox" aria-label="Fields from 'Oct flu list'">
+          <div role="option" aria-selected="true"><strong>name</strong> · e.g. Tan Ah Kow</div>
+          <div role="option">date · e.g. 24 Oct</div>
+          <div role="option">recipient · the email address</div>
+          <p class="hint">From 'Oct flu list'. Arrow keys to choose, Enter to insert, Escape to close.</p>
+        </div>
+
+        <h4>Field selected: set a fallback (P1, D-025: not in the first release; the empty-value warning ships in MVP)</h4>
+        <div class="pop">
+          <label for="f2fb" style="margin-top:0">If <code>name</code> is empty, use</label>
+          <input id="f2fb" value="there">
+          <p class="hint">41 recipients have no name. They'll see "Dear there,".</p>
+          <div class="row" style="margin-top:8px"><button class="primary">Save fallback</button><button>Remove field</button></div>
+        </div>
+
+        <label for="f2r">Replies go to</label>
+        <p class="hint">Leave blank to receive replies at you@agency.gov.sg.</p>
+        <input id="f2r" type="email">
+        <label><input type="checkbox" style="width:auto"> Show agency logo</label>
+        <label><input type="checkbox" style="width:auto"> BCC me on every email</label>
+        <div class="row"><button class="primary">Next: Recipients</button></div>
+
+        <h4>Save indicator states (top right)</h4>
+        <ul>
+          <li><span class="save spin">Saving</span></li>
+          <li><span class="save">Saved 10:42</span></li>
+          <li><span class="err-text">Couldn't save. Check your connection.</span> <button style="min-height:32px">Retry</button> (stays until saved; leaving the page asks for confirmation)</li>
+          <li><span class="err-text">This draft was changed in another tab or window at 10:45.</span> <button style="min-height:32px">Reload the latest version</button> (FE-3: the server rejects a stale save with 409. Your unsaved text is shown below the banner so it can be copied, not lost.)</li>
+        </ul>
+        <p class="hint">Saving a draft never removes uploaded recipients (legacy did when fields changed, FE-3; legacy/backend/src/email/services/email-template.service.ts:96-163).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Frame 3. Replaces legacy create/email/EmailCredentials.tsx + EmailValidationInput.tsx. Implements F-40, D-022 (re-test after edits). Fixes #8. -->
+<section class="frame" id="f3" aria-labelledby="f3h">
+  <h2 id="f3h">3. Test step: idle, sending, success, error, out of date</h2>
+  <p class="note">A test is required once, and again after the message changes (D-022). The officer chooses which recipient's data fills the fields.</p>
+  <div class="screen">
+    <h3>Send a test email</h3>
+    <label for="f3to">Send a test to</label>
+    <p class="hint" id="f3toh">Up to 5 addresses, separated by commas.</p>
+    <input id="f3to" type="email" multiple value="you@agency.gov.sg" aria-describedby="f3toh">
+    <label for="f3row">Fill fields using</label>
+    <select id="f3row"><option>Row 1: tan.ah.kow@example.com</option><option>Search recipients…</option></select>
+    <div class="row"><button class="primary">Send test email</button></div>
+
+    <h4>Sending</h4>
+    <div class="row"><button class="primary" disabled>Sending…</button></div>
+    <h4>Success</h4>
+    <div class="alert ok" role="status">Test sent to you@agency.gov.sg at 10:44 using row 1 (tan.ah.kow@example.com). Check your inbox, then continue.</div>
+    <h4>Error</h4>
+    <div class="alert err" role="alert">The test didn't send: "you@agency" isn't a valid email address. Fix it and try again.</div>
+    <h4>Out of date (message changed)</h4>
+    <div class="alert warn">You changed the message after your last test at 10:44. Send another test before sending.</div>
+  </div>
+</section>
+
+<!-- Frame 4. Replaces legacy create/email/EmailSend.tsx (send step). Implements F-44. Fixes #3, #12. -->
+<section class="frame" id="f4" aria-labelledby="f4h">
+  <h2 id="f4h">4. Review and send: blockers</h2>
+  <p class="note">The error summary at the top receives focus when the page opens with blockers. Each item links to the field that fixes it. Send and Schedule are disabled with the reason stated in text, not only by greying.</p>
+  <div class="screen">
+    <div class="alert err" role="alert" tabindex="-1">
+      <strong>3 things to fix before you can send</strong>
+      <ul>
+        <li><a href="#">Message uses {{clinic}}, which isn't in your recipients</a></li>
+        <li><a href="#">312 invalid rows: continue without them or upload a fixed file</a></li>
+        <li><a href="#">You changed the message after your last test: send another test</a></li>
+      </ul>
+    </div>
+    <div class="row"><button class="primary" disabled aria-describedby="f4why">Send now</button><button disabled aria-describedby="f4why">Schedule</button><span id="f4why" class="hint">Fix the 3 items above first.</span></div>
+  </div>
+</section>
+
+<!-- Frame 5. Replaces legacy create/email/EmailSend.tsx. Implements F-44. Fixes #1, #4. -->
+<section class="frame" id="f5" aria-labelledby="f5h">
+  <h2 id="f5h">5. Review and send: ready, with recipient switcher</h2>
+  <div class="screen">
+    <h3>Review and send</h3>
+    <div class="card"><h4>Message <a href="#">Edit message</a></h4>From: Ministry of Health &lt;info@mail.postman.gov.sg&gt;<br>Subject: Your flu jab at {{clinic}}<br>Replies to: you@agency.gov.sg</div>
+    <div class="card"><h4>Recipients <a href="#">Edit recipients</a></h4><strong>4,812 will receive this</strong> from mailing list 'Oct flu list'<br>Not sending to: 312 invalid · 48 duplicates removed · 27 unsubscribed · 3 bounced before</div>
+    <div class="card"><h4>Test <a href="#">Edit test</a></h4>Sent to you@agency.gov.sg at 10:44, after your last change.</div>
+
+    <h4>Preview</h4>
+    <div class="row" style="margin-top:0">
+      <button aria-label="Previous recipient">‹ Previous</button>
+      <span role="status">Previewing recipient 2 of 4,812: lim.mei@example.com</span>
+      <button aria-label="Next recipient">Next ›</button>
+      <label for="f5q" style="margin:0">Find</label><input id="f5q" style="max-width:220px" placeholder="email or name">
+    </div>
+    <div class="preview">[Masthead] [Agency logo]<br><strong>Your flu jab at Bukit Batok Polyclinic</strong><br>Dear Lim Mei, your flu vaccination is at Bukit Batok Polyclinic on 24 Oct…<br>[Footer · Unsubscribe from 'Oct flu list']</div>
+
+    <div class="row"><button class="primary">Send now</button><button>Schedule</button></div>
+  </div>
+</section>
+
+<!-- Frame 6. Replaces legacy common/confirm-modal/ConfirmModal.tsx + feedback-modal/FeedbackModal.tsx on send. Implements D-009, F-44, F-93. Fixes #1, #14, #15. -->
+<section class="frame" id="f6" aria-labelledby="f6h">
+  <h2 id="f6h">6. Confirm send: default, starting, error</h2>
+  <p class="note">Built on sgds-modal (role="dialog" with aria-describedby on the summary; SGDS has no alertdialog, FE-3). Backdrop click does nothing; Escape is blocked while starting (preventDefault on sgds-close). Initial focus on "Go back" (safe default). Escape = Go back, except while starting. The primary label repeats the action and size. No feedback form here; a small feedback link appears on the campaign page after sending completes.</p>
+  <div class="screen">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f6t" aria-describedby="f6d">
+      <h3 id="f6t">Send this campaign now?</h3>
+      <dl class="summary" id="f6d">
+        <dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
+        <dt>From</dt><dd>Ministry of Health &lt;info@mail.postman.gov.sg&gt;</dd>
+        <dt>Subject</dt><dd>Your flu jab at {{clinic}}</dd>
+        <dt>Recipients</dt><dd>4,812 from mailing list 'Oct flu list'</dd>
+        <dt>Starts</dt><dd>Now</dd>
+      </dl>
+      <p>You can stop sending once it starts, but emails already sent can't be recalled.</p>
+      <div class="row"><button class="primary">Send to 4,812 recipients</button><button>Go back</button></div>
+    </div>
+    <p class="hint">One-off file: "Recipients: 4,812 from flu-oct.csv".</p>
+
+    <h4>Starting (request in flight; dialog can't be dismissed)</h4>
+    <div class="dialog"><h3>Send this campaign now?</h3><div class="row"><button class="primary" disabled>Starting…</button><button disabled>Go back</button></div></div>
+
+    <h4>Error (dialog stays open, nothing hidden)</h4>
+    <div class="dialog">
+      <h3>Send this campaign now?</h3>
+      <div class="alert err" role="alert">We couldn't start this campaign. Nothing was sent. Reason: the from address flu@moh.gov.sg is no longer verified. <a href="#">Change from address</a></div>
+      <div class="row"><button class="primary">Try again</button><button>Go back</button></div>
+    </div>
+    <p>Success: go to the campaign page in the <strong>Starting</strong> state (wireframe 03, frame 3).</p>
+  </div>
+</section>
+
+<!-- Frame 7. Replaces legacy create/scheduling-modal/SchedulingModal.tsx. Implements F-46. Fixes #19. -->
+<section class="frame" id="f7" aria-labelledby="f7h">
+  <h2 id="f7h">7. Schedule: pick time (SGT), past-time error, confirm</h2>
+  <p class="note">Date: sgds-datepicker. Time: native time input with SGDS styling (sgds-datepicker is date-only, FE-3). Stored in UTC, shown in SGT.</p>
+  <div class="screen">
+    <div class="dialog" role="dialog" aria-labelledby="f7t">
+      <h3 id="f7t">Schedule 'Flu jab reminder, Oct 2026'</h3>
+      <div class="row" style="margin-top:0">
+        <div><label for="f7d">Date</label><input id="f7d" type="date" value="2026-10-20" style="max-width:200px"></div>
+        <div><label for="f7t2">Time (Singapore time, SGT)</label><input id="f7t2" type="time" value="09:00" style="max-width:160px"></div>
+      </div>
+      <p role="status"><strong>Sends on Tue 20 Oct 2026, 9:00 am SGT, in 4 days.</strong></p>
+      <div class="row"><button class="primary">Continue</button><button>Cancel</button></div>
+    </div>
+
+    <h4>Error: time in the past</h4>
+    <div class="dialog">
+      <h3>Schedule 'Flu jab reminder, Oct 2026'</h3>
+      <label for="f7e">Time (Singapore time, SGT)</label>
+      <p class="err-text" id="f7eh">Choose a time after 10:50 am today.</p>
+      <input id="f7e" type="time" value="08:00" aria-invalid="true" aria-describedby="f7eh" style="max-width:160px;border-color:var(--err)">
+      <div class="row"><button class="primary">Continue</button><button>Cancel</button></div>
+    </div>
+
+    <h4>Confirm (same summary as frame 6)</h4>
+    <div class="dialog">
+      <h3>Schedule this campaign?</h3>
+      <dl class="summary"><dt>Recipients</dt><dd>4,812 from mailing list 'Oct flu list'</dd><dt>Starts</dt><dd>Tue 20 Oct 2026, 9:00 am SGT</dd></dl>
+      <p class="hint">Recipients are checked again at send time: anyone who unsubscribes from the list before then is skipped.</p>
+      <div class="row"><button class="primary">Schedule for 20 Oct, 9:00 am</button><button>Go back</button></div>
+      <div class="alert err" role="alert">Error state: "We couldn't schedule this campaign. Nothing has changed. Try again." (No page reload.)</div>
+    </div>
+    <p>Success: campaign page in the <strong>Scheduled</strong> state (wireframe 03, frame 1).</p>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

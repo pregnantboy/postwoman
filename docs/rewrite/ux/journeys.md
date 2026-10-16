@@ -1,0 +1,573 @@
+# Officer journeys (UX-2)
+
+Owner: ux-designer. Status: draft for FE-3 review.
+Inputs: `legacy-screen-audit.md` (UX-1), `legacy-inventory.md` (PM-1, feature IDs `F-NN`, `M-01`,
+`G-NN`), `decisions.md` (D-001 to D-032), `backlog.md` v1.0 (story IDs `S-NNN`, mapped in §7),
+`architecture.md` v3, `reference/usesend/apps/web` (design reference only, D-021).
+
+Pain-point references like **#13** point to the numbered list in `legacy-screen-audit.md` §4.
+Legacy paths are relative to `legacy/frontend/src/` unless written in full.
+
+Scope: **email only, via Amazon SES** (D-015). SMS, Telegram, GovSG WhatsApp and demo campaigns
+are dropped (D-010 to D-012, D-015). Mailing lists (M-01) are new MVP scope. Stop sending (G-03) is
+in MVP (D-022). Teams (G-01) are post-MVP: one short future journey, no wireframes (D-014).
+
+---
+
+## 0. Design principles
+
+These come from the costliest legacy mistakes (UX-1 §4) and apply to every journey.
+
+1. **Say exactly what will happen before it happens.** Every irreversible action names its object
+   and size, for example "Send 'Flu jab reminder' to 4,812 recipients". There is no generic
+   "Are you sure?" (#1, D-009).
+2. **Show the real state, never an optimistic one.** No screen says "sent" until the backend says
+   so. Errors are always shown (#13, #14).
+3. **Catch mistakes at the earliest step.** Recipients are checked when they are uploaded. Missing
+   personalisation fields show up while writing, not after sending (#3, #12, D-008).
+4. **Nothing is lost by accident.** Drafts save themselves (F-14). Where content can't be stored
+   (protected email Message B), the app blocks accidental navigation and says why (#7).
+5. **A way back from every mistake that is still in progress.** A sending campaign can be stopped
+   (D-022). A scheduled one can be cancelled.
+6. **Plain language, Singapore time.** All times are shown in SGT and labelled (#19). No jargon
+   like "credentials have been validated" (#8).
+
+---
+
+## 1. Top 3 journeys (wireframed)
+
+Chosen by the lead, agreeing with the UX-1 guess and adjusted for mailing lists:
+
+| # | Journey | Why it is top 3 | Wireframe |
+|---|---|---|---|
+| 1 | Create and send an email campaign | Email is the default channel and needs no setup (`components/dashboard/create/create-modal/CreateModal.tsx:21`, `Campaigns.tsx:565`), and now the only channel. It ends at the most consequential click in the product. | `wireframes/01-create-and-send.html` |
+| 2 | Choose recipients: CSV or mailing list, review, fix errors | Every campaign passes through it. It is where wrong-recipient mistakes start (#1 to #6), and mailing lists (M-01) are new here. | `wireframes/02-choose-recipients.html` |
+| 3 | Track delivery and export the report | Officers come back to it after every send. Legacy shows false and dead-end states here (#13, #16, #17, #20). | `wireframes/03-track-delivery.html` |
+
+---
+
+## 2. Campaign flow at a glance
+
+The step order stays the same as legacy email so migrating officers recognise it
+(`components/dashboard/create/email/EmailCreate.tsx:18-23`).
+
+| Step | Contents |
+|---|---|
+| 0. Create | Name + type (Email or Password-protected email) |
+| 1. Message | From, subject, body, reply-to, logo, BCC me |
+| 2. Recipients | Mailing list or one-off CSV, then review |
+| 3. Test | Send a test email, filled with a chosen recipient's data |
+| 4. Review and send | Checklist, preview with recipient switcher, send now or schedule |
+
+Rules that hold whatever order the officer works in:
+
+- **Free navigation.** Every step can be opened at any time from the stepper. Legacy locks steps
+  ahead of `progress` (`components/common/progress-pane/ProgressPane.tsx:55`). Because drafts save
+  themselves, the officer can't lose work by jumping around.
+- **Review and send is the only gate.** It lists every blocker with a link to the step that fixes
+  it (missing field in the message, invalid file, no test sent, test out of date). Send and
+  Schedule stay disabled until the list is empty. This is needed because officers will edit the
+  message after choosing recipients, and the other way round.
+- **Field matching is checked in two places** (#12). On the Message step, the "Insert field" menu
+  lists the columns of the chosen recipients (if chosen) and flags any `{{field}}` the recipients
+  don't have. On the Recipients step, the review shows which message fields were found and which
+  are missing. The same check blocks Review and send.
+- **Auto-save** (F-14) saves 1 s after typing stops and on leaving a field, with a visible
+  "Saving… / Saved 10:42 / Couldn't save, retry" indicator next to the campaign name. "Finish this
+  later" becomes "Back to campaigns". No save-draft modal (`create/save-draft-modal/SaveDraftModal.tsx`
+  goes away).
+
+---
+
+## 3. Journeys
+
+Each journey lists the legacy behaviour, the pain points it fixes, the new design, and the features
+and decisions it implements.
+
+### J1. Create a campaign (wireframed in 01)
+
+**Legacy:** a modal asks for name and an irreversible channel choice
+(`create/create-modal/CreateModal.tsx`). Five radios including Telegram and WhatsApp. No loading
+state; it opens from the nav bar even mid-draft (#25).
+
+**New:**
+- Dialog: Campaign name (required, 1 to 100 characters, inline error) and Type radio cards:
+  Email, Password-protected email. The note "You can't change this later" stays for the type.
+- The Create button shows a spinner and stays disabled while creating. Server errors show inside
+  the dialog with the reason.
+- If the officer opens Create from the nav while on a draft, nothing is lost (auto-save), so no
+  warning is needed.
+
+**Fixes:** #22, #25, #26. **Implements:** F-11, D-010, D-011, D-015.
+
+### J2. Write and personalise the message (wireframed in 01)
+
+**Legacy:** `create/email/EmailTemplate.tsx`. Keywords are typed by hand in `{{ }}` and only
+checked against the CSV after upload. "BCC to me" saves instantly while everything else saves on
+Next (#11).
+
+**New:**
+- Same fields: sender name, from address (dropdown of verified addresses, F-80), subject, rich-text
+  body (F-21; editor choice in `editor-survey.md`), reply-to (validated as an email address), logo
+  toggle (F-24), BCC me (F-25).
+- **Insert field** button in the editor toolbar and subject field. It lists the fields available
+  from the chosen recipients, plus `recipient`. Typing `{{` opens the same list. Fields render as
+  highlighted tokens. (Same idea as useSend, which scopes the variable list to the chosen contact
+  book: `reference/usesend/apps/web/src/app/(dashboard)/campaigns/[campaignId]/edit/page.tsx:168-177`.)
+- **Fallback for empty values** (borrowed from useSend's variable node,
+  `reference/usesend/packages/email-editor/src/nodes/variable.tsx:169-240`): selecting a field token
+  lets the officer set text to use when a recipient's value is empty, for example "Dear
+  {{name|there}}". This answers the "41 rows have an empty `date`" warning in J3. It is new
+  syntax (the legacy parser rejects `|`, `legacy/shared/src/templating/template-client.ts:91-97`),
+  so no old template contains it. **P1 (D-025; story S-038), agreed with fullstack-engineer:** built as a
+  pre-pass after the F-23 parity port so the parity fixtures stay untouched. The editor's field
+  node carries a fallback attribute from the start. In MVP the empty-value warning still shows.
+- **Unknown fields** (a `{{field}}` the recipients don't have) show an inline warning under the
+  editor: "`{{clinic}}` isn't a column in 'Oct flu list'. Add the column or remove the field." If
+  no recipients have been chosen yet, the hint is neutral: "We'll check these fields when you add
+  recipients."
+- One save model: everything auto-saves, including BCC me.
+
+**Fixes:** #11, #12. **Implements:** F-20, F-21, F-23, F-24, F-25, F-14.
+
+### J3. Choose recipients (wireframed in 02)
+
+**Legacy:** CSV upload only (`common/csv-upload/CsvUpload.tsx`, `create/email/EmailRecipients.tsx`).
+Duplicates are kept and the warning disappears after the first upload (#2). The summary is just
+"{n} recipients" (#3). The preview shows row 1 only, unlabelled (#4). Excel files must be converted
+by hand (#6).
+
+**New:**
+1. **Pick a source.** Two radio cards: "Use a mailing list" and "Upload a file for this campaign
+   only". If the officer has no lists, the list card explains how to make one and the upload card
+   is pre-selected.
+2. **Mailing list.** Searchable table of the officer's lists: name, number of recipients, columns,
+   last updated. States: loading (skeleton rows), empty, no search match, error with Retry.
+3. **Upload.** Drop zone plus a "Choose file" button (dragging is optional, WCAG 2.5.7). Accepts
+   `.csv` only in MVP; `.xlsx` is a fast follow (D-022, S-121). Up to **1,000,000 rows and
+   200 MB per file** (D-022, `architecture.md` §5). The sample file download stays (`common/sample-csv/SampleCsv.tsx`) and uses the
+   message's fields.
+   - Uploading: progress bar with file name and percentage.
+   - Checking: "Checking rows… 7,100 checked so far" (polling, F-30). No percentage, because the
+     total isn't known while the file streams (FE-3). The officer can leave; the step shows the
+     same state on return.
+   - "Save these recipients as a new mailing list" checkbox with a list name field (M-01).
+4. **Review** (D-008). Count tiles, each with a plain description and a "View" or "Download"
+   action:
+   - **Will receive:** valid, de-duplicated, not suppressed.
+   - **Invalid:** "312 rows have an email address we can't send to." Download the rows with a
+     reason column, fix them and re-upload, or continue without them.
+   - **Duplicates removed:** "48 repeated addresses were removed. Each person gets one message."
+     Toggle: "Keep duplicates (send more than one message to the same person)", off by default.
+   - **Unsubscribed:** for a list campaign, "Unsubscribed from this list"; for a one-off file,
+     "Unsubscribed from your earlier campaigns" (officer scope, enforced, including legacy
+     unsubscribes imported at cutover). The two scopes don't cross (D-013, D-022, ADR-0003).
+   - **Won't be sent (bounced before):** global blacklist (F-54).
+   - Field check: "Fields in your message: `name` found, `clinic` missing." Plus empty-value
+     counts per field ("41 rows have an empty `date`"), with a link to set a fallback (J2).
+   - First 5 rows as a table, plus a search box: "Find a recipient".
+5. **Errors**, each with the fix in the message itself:
+   - Not a CSV: "This is an Excel file. In Excel choose File > Save As > CSV UTF-8, then upload
+     again."
+   - No `recipient` column: "We couldn't find a `recipient` column. Your columns are: Email, Name,
+     Clinic. Rename the email column to `recipient`."
+   - Too large: "This file has more than 1,000,000 rows. That's the limit for one file." (The
+     server stops reading at the cap, so the exact total isn't known; FE-3.) Or, checked before
+     upload: "This file is 240 MB. The limit is 200 MB."
+   - Row problems (for example a row with too many columns): list the first 20 problem rows and
+     offer a download of all of them, not only the first error (FE-3).
+   - Upload failed (network): Retry, file kept selected.
+
+**Fixes:** #2, #3, #4, #5 (demo truncation gone with D-012), #6 (partly), #12.
+**Implements:** F-30, F-31, F-32, M-01, D-008, D-013, D-022.
+
+### J4. Test send (wireframed in 01)
+
+**Legacy:** required, and worded as credential validation (#8,
+`create/email/EmailCredentials.tsx:84-85`). The officer can't tell which recipient's data filled
+the test.
+
+**New:**
+- "Send a test to" (prefilled with the officer's email, editable, up to 5 addresses).
+- "Fill fields using:" a recipient picker (defaults to row 1, shows that recipient's address).
+- Success: "Test sent to you@agency.gov.sg at 10:42 using row 1 (tan.ah.kow@example.com)."
+- A test is **required once per campaign, and again after the message changes** (D-022): any
+  change to subject, from address, reply-to, body or attachments (`architecture.md` §5.1). The
+  review step shows "You changed the message after your last test" as a blocker, and the server
+  blocks send too.
+
+**Fixes:** #8. **Implements:** F-40, D-022.
+
+### J5. Review, send now or schedule (wireframed in 01)
+
+**Legacy:** the send step shows a bare recipient count and the row 1 preview
+(`create/email/EmailSend.tsx`). The confirm is generic (#1). Errors are swallowed (#14). A feedback
+iframe takes over the modal (#15). Scheduling has no timezone and reloads the page on error (#19).
+
+**New:**
+- **Review page:** a checklist card per step (Message, Recipients, Test), each with an Edit link
+  and its key facts: from address, subject, source list or file, will-receive count, removed
+  counts, test status. Blockers appear at the top as an error summary with links.
+- **Preview with recipient switcher:** "Previewing recipient 1 of 4,812" with Previous / Next and
+  a search. The preview shows the themed email as citizens see it.
+- **Confirm send dialog** (D-009): title "Send this campaign now?" and a definition list: Campaign,
+  From, Recipients ("4,812 from mailing list 'Oct flu list'"), Starts ("Now"). The primary button
+  repeats the action and size: "Send to 4,812 recipients". The cancel button says "Go back" and
+  gets initial focus.
+  - While the request is in flight: the button shows "Starting…" and the dialog can't be
+    dismissed.
+  - On error: the dialog stays open and shows the reason, for example "The from address
+    flu@moh.gov.sg is no longer verified. Nothing was sent." with Try again.
+  - On success: go to the campaign page in the **Starting** state (J7). Feedback is a small "Tell
+    us how this went" link on that page after sending completes, not a modal (F-93).
+- **Schedule dialog** (F-46): date and time inputs labelled "Singapore time (SGT)". A live
+  sentence under them: "Sends on Tue 20 Oct 2026, 9:00 am SGT, in 4 days." (useSend shows a
+  similar readout, `reference/usesend/apps/web/src/app/(dashboard)/campaigns/schedule-campaign.tsx:243-251`,
+  but without a timezone.) Past times show an inline error. Then the same confirm summary, with
+  "Starts: Tue 20 Oct 2026, 9:00 am SGT". Errors keep the dialog open with the reason (no reload).
+- **Scheduled campaign:** shows the time in SGT, "Reschedule" and "Cancel schedule (goes back to
+  draft)". Cancel uses a confirm that names the campaign and the time.
+
+Not borrowed from useSend: its send-now confirm is "Are you sure you want to send this campaign
+now? Yes / Cancel" (`schedule-campaign.tsx:261-282`), the generic pattern D-009 rules out.
+
+**Fixes:** #1, #14, #15, #19. **Implements:** F-44, F-46, F-93, D-009.
+
+### J6. Password-protected email (no wireframe)
+
+**Legacy:** `create/email/ProtectedEmailRecipients.tsx`. Message A (the email, must include
+`{{protectedlink}}`) and Message B (the content behind the password). Message B is encrypted in the
+browser and never stored; it's lost on refresh or going back (#7, lines 163-166).
+
+**New:**
+- Same flow as J2 to J5, with a "Protected content" step after Message. The step says up front:
+  "For security, Postwoman never stores this content. It only exists in this browser tab until
+  you upload recipients."
+- **Auto-save does not cover Message B.** That is deliberate (F-28 security). To prevent
+  accidental loss:
+  - leaving the page, closing the tab or switching steps while Message B has unsaved text asks
+    for confirmation ("You'll lose the protected content");
+  - encryption runs on "Encrypt and upload", after which the content is safe in its encrypted
+    form and the warning goes away;
+  - Message A and everything else auto-save normally.
+- Recipients CSV needs `recipient` and `password`. Review shows rows missing a password as
+  invalid. Protected campaigns use a one-off CSV only; mailing lists never hold passwords, because
+  a stored password list would be a high-value secret the server must never see (D-024).
+- **Password guidance** (D-023), shown inline on the protected-recipients step before upload, and
+  repeated as review warnings:
+  - "Passwords must be at least 8 characters." Shorter passwords make the row invalid.
+  - "Don't use only an NRIC number or a date of birth. They're easy to guess." Rows whose password
+    looks like only an NRIC or only a date get a warning count ("120 passwords look like a date of
+    birth only"), with a download of those rows.
+  - "Send the password by a different channel than this email, for example SMS from your own
+    system or a letter." The Message A hint no longer suggests telling citizens the password rule
+    in the email.
+  - This replaces the legacy Message A placeholder, which suggested "birthday (DDMMYYYY) followed
+    by the last 4 characters of your NRIC" (`create/email/EmailTemplate.tsx:87-88`).
+- Test send unlocks with a chosen recipient's password; the success message says which row.
+- Citizen unlock page (`components/protected/Protected.tsx`) is rebuilt with the same behaviour
+  and keeps old `v1` links working (D-007). New lockout (D-023): after 5 wrong passwords the
+  message locks for 15 minutes. The page says so plainly before and after:
+  - after the 2nd wrong try: "That password didn't work. You have 3 more tries before this message is
+    locked for 15 minutes."
+  - when locked: "This message is locked for 15 minutes because the password was entered wrongly
+    5 times. You can try again at 3:42 pm. If you've lost your password, contact the sender:
+    {agency}."
+  - The time is shown as a clock time (SGT), not a live countdown, so nothing changes on screen
+    while the citizen waits.
+  - The separate per-IP limit (S-072) shows a friendly "Too many requests" page, not a raw 429.
+
+**Fixes:** #7. **Implements:** F-28, F-33, D-007, D-023, D-024.
+
+### J7. Track delivery and export the report (wireframed in 03)
+
+**Legacy:** `create/email/EmailDetail.tsx`, `common/progress-details/ProgressDetails.tsx`,
+`common/export-recipients/ExportRecipients.tsx`. False "has been sent!" before the first poll
+(#13). Retry is shown during normal sending (#16). Halted is a dead end (#17). Report availability
+is in a tooltip only (#20).
+
+**New:** one campaign page with a status banner, progress, breakdown and report.
+
+| State | Banner (example) | Actions |
+|---|---|---|
+| Scheduled | "Scheduled for Tue 20 Oct 2026, 9:00 am SGT" | Reschedule, Cancel schedule |
+| Queued | "Waiting to start. Other campaigns are sending first." | Stop sending |
+| Starting | "Starting… Your campaign has been accepted. Sending begins in a few seconds." | Stop sending |
+| Sending | "Sending: 2,140 of 4,812 (44%). About 3 minutes left." | Stop sending |
+| Stopping | "Stopping… Messages already handed to SES will still arrive." | none |
+| Stopped | "You stopped this campaign. 2,186 sent, 2,626 not sent." | Resume sending |
+| Sent | "Sent to 4,750 of 4,812. 62 couldn't be delivered." | Retry 12 failed, Download report |
+| Halted | "Postwoman halted this campaign: 156 of 1,200 emails (13%) bounced." | see below |
+
+- **Starting** replaces the false "sent" flash. The page never claims more than the backend
+  returned.
+- **Breakdown table** with plain descriptions: Delivered, Sent (waiting for delivery report),
+  Not sent yet, Failed (we can retry), Invalid address, Bounced, Unsubscribed, Unconfirmed (handed
+  to SES but no result came back). Each row links to the matching filter in the report.
+- **Retry** appears only when sending has finished and some messages failed with a retryable
+  error. It is labelled with the count: "Retry 12 failed messages" (F-51). Unconfirmed messages
+  are excluded by default, because they may have arrived (D-022). When there are any, the retry
+  confirm says so and offers an unticked "Also retry 5 unconfirmed (some people may get it twice)"
+  (S-056).
+- **Halted** (F-48) gives next steps: (1) Download the bounced addresses; (2) "Remove bounced
+  addresses from 'Oct flu list'" for list campaigns; (3) "Resume sending to the 3,612 not yet
+  sent" (bounced and blacklisted addresses are skipped automatically, F-54); (4) "Get help" with
+  the campaign ID prefilled.
+- **Live updates:** polled (F-50). "Updated 10:42:05" shown. If a poll fails, the last numbers
+  stay with "Couldn't refresh. Retrying…" and a manual Refresh button. Never blank.
+- **Report:** "Download delivery report (CSV)". While sending: "Available when sending finishes."
+  First minute after: "Preparing report…". Ready: button. Visible expiry line: "Available until
+  14 Nov 2026 (30 days after sending)" (F-52). After expiry: "This report expired on
+  14 Nov 2026." The row in the campaign list shows the same.
+- Completion email for **every** campaign when it finishes, halts or a scheduled send fails
+  (D-022, S-058; legacy only emailed for scheduled and halted campaigns, F-49).
+
+**Fixes:** #13, #16, #17, #18 (status from the backend), #20.
+**Implements:** F-48, F-49, F-50, F-51, F-52, G-03, D-022.
+
+### J8. Find and manage campaigns (no wireframe)
+
+**Legacy:** `components/dashboard/campaigns/Campaigns.tsx`. The status filter lacks Sending and
+Halted (#17). Delete is available in any status and doesn't name the campaign (#23). Rename has no
+cancel.
+
+**New:** same table (F-10) with a Status filter for every state, a "Needs attention" chip for
+Halted and Stopped campaigns, a delete confirm that names the campaign and is not offered for
+Scheduled or Sending campaigns (cancel or stop first), and rename with Save and Cancel (Escape).
+Load errors show "Couldn't load this campaign. Retry" instead of "Page not found" (#24).
+Duplicate (F-13) says what is copied: "Copies the message and settings. Recipients and test sends
+are not copied." This matches legacy's template-only duplicate (F-13).
+
+Migrated campaigns (D-029): a campaign that was still scheduled in legacy at cutover arrives as a
+draft with a banner: "This was scheduled in the old Postman for Tue 20 Oct, 9:00 am SGT. It has
+not been sent. Check it and schedule it again." The officer also gets an email.
+
+**Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
+
+### J9. Manage from addresses (no wireframe)
+
+**Legacy:** `settings/custom-from-address/CustomFromAddress.tsx` and its verify/update modals.
+Adding a from address is a FormSG request plus a manual backend step. Verify and update failures
+are dead ends with no retry (#21). Edit and verify are unlabelled icons (UX-1 §4.5).
+
+**New:** Settings > From addresses. Table: Address, Display name, Status (Verified / Pending /
+Failed, in words), Used by (draft and scheduled campaigns), actions "Send test" and "Edit name" as
+labelled buttons.
+- Request a new address: **MVP keeps the legacy FormSG link** ("Request a from address", opens
+  the form, `settings/custom-from-address/CustomFromAddress.tsx:129-137`). An in-app form routed
+  to the admin console (G-02), with status "Requested on 12 Oct. We'll email you when it's
+  ready.", is **P2** (D-034, S-124).
+- Edit display name: name field (letters, numbers, spaces, dashes, underscores, validated on
+  blur, as in `update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:74-83`) and a
+  test address. Failure keeps the form filled with "Try again".
+- An address that stops verifying shows on every draft that uses it, and blocks Review and send
+  with a link to pick another.
+- Telegram and SMS tabs removed (D-010, D-015).
+
+**Fixes:** #21. **Implements:** F-80, F-82, G-02.
+
+### J10. Manage mailing lists (no wireframe; new, M-01)
+
+Legacy had managed lists and removed them
+(`legacy/backend/src/database/migrations/20230710095720-remove-managed-list.js`). Defaults follow
+Q-008: a list belongs to the officer who made it, and one-off CSVs remain possible. The layout
+borrows from useSend's contact books (`reference/usesend/apps/web/src/app/(dashboard)/contacts/`).
+
+- **Lists page** (new nav item "Mailing lists"): table of Name, Recipients, Unsubscribed, Columns,
+  Last updated, Used by. Empty state: "Keep a list of people you email often. Each list has its own
+  unsubscribe." with "Create a mailing list".
+- **List detail** (pattern from useSend's contact book page, `contacts/[contactBookId]/page.tsx:279-426`):
+  a summary with total and unsubscribed counts, the list's columns (the fields campaigns can use),
+  and recent campaigns sent to it. Tabs: Recipients, Unsubscribed.
+- **Create:** name, optional description, then add recipients by **upload** (same upload and
+  review as J3) or by **paste** for short lists: a text box taking one address per line, with an
+  optional header row (pattern from useSend's bulk upload "Text Input" tab,
+  `contacts/[contactBookId]/bulk-upload-contacts.tsx:429-459`). Paste goes through the same review.
+- **Update:** "Replace all recipients" or "Add recipients", with the same review. A diff summary
+  before saving: "+120 new, 4 already in list, 0 removed." The save button states the count
+  ("Add 120 recipients"), as useSend does (`bulk-upload-contacts.tsx:609-616`).
+- **Unsubscribed tab:** who unsubscribed, when and their reason. Unsubscribed people stay
+  suppressed even if a new upload includes them; the review shows them under "Unsubscribed from
+  this list" (D-013). useSend states the same rule in its upload dialog: "Cannot change from
+  unsubscribed to subscribed via upload" (`bulk-upload-contacts.tsx:423-425`).
+- **Weekly digest** (F-56) becomes per list.
+- **Delete list:** blocked while a scheduled or sending campaign uses it. The confirm names the
+  list and the number of recipients.
+
+Not borrowed: useSend's double opt-in toggle and emoji per list (`contacts/[contactBookId]/page.tsx:229-258,430-476`).
+Officers upload lists they already hold; double opt-in is a product decision, not a UX one.
+
+**Implements:** M-01, D-013, F-55, F-56.
+
+### J11. Citizen unsubscribe (no wireframe)
+
+**Legacy:** `components/unsubscribe/Unsubscribe.tsx`. A reason is required before unsubscribing.
+It doesn't stop future sends (F-55).
+
+**New:**
+- The page names the sender, the list and the address: "Stop emails from Ministry of Health, list
+  'Flu vaccination reminders', to tan.ah.kow@example.com?" (showing the address is borrowed from
+  useSend, `reference/usesend/apps/web/src/app/unsubscribe/page.tsx:130-136`).
+- One "Unsubscribe" button in a plain form POST, so it works without JavaScript (useSend does the
+  same with a server action, `unsubscribe/page.tsx:145-149`).
+- The reason is optional and asked after unsubscribing ("Tell us why (optional)") (D-022).
+- Confirmation: "You won't get emails from this list again." plus "Subscribe me back".
+- One-click unsubscribe (RFC 8058) from mail clients needs no page (D-013).
+- Legacy links and the `test` version from test emails keep working (D-007,
+  `Unsubscribe.tsx:48-50`).
+- One-off CSV campaigns: the unsubscribe is **enforced** for that officer's future one-off
+  campaigns (officer scope, D-022, ADR-0003), replacing the earlier advisory default (Q-008 b).
+  Copy: "You won't get more emails like this from {sender name}, {agency}." Legacy v1 links write
+  the same officer-scope suppression (ADR-0004).
+- Too many requests from one address (per-IP limit, S-070): a friendly page, "Too many requests.
+  Wait a minute and try again", not a raw 429.
+
+**Implements:** F-55, D-007, D-013, D-022.
+
+### J12. API keys (no wireframe)
+
+**Legacy:** `settings/api-key/ApiKey.tsx`, `CreateUpdateModal.tsx`, `CopyModal.tsx`. Works well.
+Gaps: no empty state, errors auto-hide after 5 s (accessibility, timing), expiry is only a date.
+
+**New:** same flow (F-70), for the email APIs only (D-015). An empty state explains what keys are
+for. Errors stay until fixed. An expiry badge ("Expires in 12 days") and reminder emails (F-71).
+The copy-once dialog can't be dismissed by clicking outside until the officer ticks "I've saved
+this key".
+
+**Implements:** F-70, F-71.
+
+### J13. Sign in (no wireframe)
+
+**Legacy:** `components/login/login-input/LoginInput.tsx`. Resend is enabled after 30 s with no
+visible countdown, and there's no way to change the email once the OTP is sent.
+
+**New:** same rules (F-01). Sessions end after 30 minutes idle, with a warning 2 minutes before
+("You'll be signed out at 10:42 am. Stay signed in") and a 12-hour absolute limit (D-034). Drafts
+auto-save, so a timeout never loses work. "Resend code in 24 s" countdown (announced only when it ends).
+"Use a different email" link. The OTP field accepts paste and uses `autocomplete="one-time-code"`
+(WCAG 3.3.8). one.gov.sg button stays behind config (F-02).
+
+**Implements:** F-01, F-02, F-03.
+
+### J14. Teams (future, post-MVP, D-014; no wireframe)
+
+Not built in MVP. Recorded so the MVP doesn't paint us into a corner.
+
+- An officer creates a team for their unit and invites colleagues by gov.sg email.
+- Campaigns, mailing lists and from addresses can belong to a team. Team members can view, edit
+  drafts, and stop a sending campaign while the owner is away (#28).
+- Roles: Member (create, edit, send) and Viewer (read reports). An "Approver" role (a second
+  person confirms a send) is worth testing with agencies, since it directly attacks wrong-send
+  mistakes.
+- MVP implications for design: show an "Owner" column wherever we list campaigns and lists, so
+  adding a team later is a column change, not a redesign.
+
+---
+
+## 4. Stop sending (G-03, decided D-022)
+
+Legacy has no way to stop a send (`ProgressDetails.tsx`, unused GA event `PAUSE_SENDING` in
+`services/ga.service.ts:12`). useSend has Pause / Resume
+(`reference/usesend/apps/web/src/app/(dashboard)/campaigns/toggle-pause-campaign.tsx`), which
+confirms the pattern is buildable; we don't copy its icon-only, unconfirmed button.
+
+- **Stop sending** is available while Queued, Starting and Sending.
+- The confirm names the campaign and the numbers: "Stop 'Flu jab reminder'? 2,140 messages have
+  already been sent and can't be recalled. 2,672 won't be sent unless you resume."
+- On confirm, messages not yet handed to SES stay unsent. Messages already handed over can't be
+  recalled; they finish and appear in the report normally. The page shows "Stopping…" until the
+  workers confirm, then **Stopped**.
+- **Resume sending** reuses the F-51 retry semantics: it sends to everyone not yet sent, skipping
+  anyone already sent.
+- A stopped campaign can't be edited. To fix a wrong message, the officer duplicates it, fixes it,
+  and sends it to the "Not sent" CSV downloaded from the stopped campaign. A one-click "Send
+  corrected version to the rest" is post-MVP.
+- Stopped campaigns show in "Needs attention" on the campaign list.
+
+Backend: a stop flag checked by workers before each hand-off, plus Stopping and Stopped statuses
+(system-architect to confirm against the BullMQ Pro design, D-016).
+
+---
+
+## 5. Scope questions (all answered)
+
+| # | Question | Answer |
+|---|---|---|
+| UQ-1 | SMS campaigns on mailing lists? | Moot: email only (D-015). |
+| UQ-2 | Excel uploads? | CSV only in MVP; `.xlsx` fast follow (D-022). |
+| UQ-3 | Stop sending? | In MVP, as proposed (D-022). |
+| UQ-4 | Unsubscribe reason optional? | Yes, asked after unsubscribing (D-022). |
+| UQ-5 | Re-test after message changes? | Yes (D-022). |
+| — | Upload row cap | 1,000,000 rows per file (D-022). |
+
+Field fallback values (`{{name|there}}`, J2): P1 after the parity port (D-025).
+Editor: TipTap 3, storing HTML, with our own toolbar (D-020; `editor-survey.md`).
+
+Dependencies raised in FE-3, both resolved in `architecture.md` v3 (review log):
+- "Keep duplicates" opt-out (D-008): FE-2 C1 fixed by a unique key on
+  `(first_run_id, import_row_no, queued_at)` (`architecture.md` §5.1).
+- Resume sending (D-022): FE-2 A2 fixed by `removeOnComplete` and a fresh retry run on resume
+  (`architecture.md` §6.2, §6.5).
+
+---
+
+## 6. Traceability
+
+| Pain point (UX-1 §4) | Fixed in |
+|---|---|
+| #1 generic confirm | J5 |
+| #2 duplicates | J3 |
+| #3 no recipient review | J3 |
+| #4 row-1-only preview | J3, J5 |
+| #5 silent truncation | dropped with demos (D-012) |
+| #6 Excel conversion | J3 (error copy); `.xlsx` fast follow (D-022) |
+| #7 Message B loss | J6 |
+| #8 confusing test send | J4 |
+| #9 no total SMS cost | dropped with SMS (D-015) |
+| #10 send rate lost on schedule | dropped with SMS (D-015) |
+| #11 two save models | J2 (auto-save) |
+| #12 late field mismatch | §2 rules, J2, J3 |
+| #13 false "sent" | J7 |
+| #14 swallowed errors | J5 |
+| #15 feedback modal | J5 |
+| #16 retry during sending | J7 |
+| #17 halted dead end, filter gaps | J7, J8 |
+| #18 browser-computed status | J7 (backend status) |
+| #19 schedule timezone, reload | J5 |
+| #20 report tooltip | J7 |
+| #21 verify dead ends | J9 |
+| #22 half-retired Telegram | dropped (D-010) |
+| #23 delete any status | J8 |
+| #24 load error as 404 | J8 |
+| #25 create mid-draft | J1 (auto-save) |
+| #26 stale empty-state copy | J1, J8 |
+| #27 plain-text secrets | dropped with SMS credentials (D-015) |
+| #28 no shared ownership | J14 (post-MVP) |
+
+---
+
+## 7. Backlog mapping (`backlog.md` v1.0)
+
+| Journey | Stories |
+|---|---|
+| J1 Create | S-021, S-101 |
+| J2 Message | S-030, S-031s, S-031a, S-031b, S-032, S-033, S-034, S-035, S-036, S-023 (auto-save), S-038 (fallbacks, P1) |
+| J3 Recipients | S-040, S-041, S-043, S-042 (save as list), S-053 (suppression counts), S-063 (blacklist) |
+| J4 Test | S-050 |
+| J5 Review, send, schedule | S-023 (blockers), S-051, S-054 |
+| J6 Protected email | S-037, S-044, S-072 |
+| J7 Track and report | S-061, S-062, S-055 (stop/resume), S-056 (retry), S-057 (halt), S-058 (completion email), S-060 |
+| J8 Campaign list | S-020, S-022, S-101, S-110a (migrated drafts) |
+| J9 From addresses | S-090 (incl. used-by and Review block, D-034), S-091 (admin), S-124 (in-app request form, P2) |
+| J10 Mailing lists | S-042, S-053 |
+| J11 Unsubscribe | S-070, S-071 |
+| J12 API keys | S-080, S-081 |
+| J13 Sign in | S-010, S-011, S-012 |
+| J14 Teams | S-120, S-122 |
+| Accessibility (all) | S-102 |
+
+UX details found without acceptance criteria in the consistency pass were accepted into the backlog
+by D-034 (S-050, S-040/S-041, S-042, S-022, S-090, S-010, S-057, S-080). Resolved with
+system-architect: there is no `cancelled` status (cancel schedule returns to draft; statuses are
+draft, scheduled, sending, stopped, halted, sent), and the re-test hash covers subject, from,
+reply-to, body and attachments (`architecture.md` §5.1).

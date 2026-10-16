@@ -1,0 +1,146 @@
+# Accessibility: meeting WCAG 2.2 AA (UX-5)
+
+Owner: ux-designer. Status: draft.
+Target: **WCAG 2.2 Level AA** for every officer page and both citizen pages (unsubscribe,
+protected email). Inputs: `components.md` (patterns P-1 to P-10), the three wireframes,
+`legacy-screen-audit.md` §4.5.
+
+Legacy citations are written as full paths from the repo root (`legacy/...`).
+
+Why it matters here: officers include people using screen readers, magnification and keyboard
+only, often working under time pressure. Citizen pages are reached from any email client on any
+device. An accessibility failure on the send path is also a safety failure: if an officer can't
+perceive the recipient count, they can't catch a wrong send.
+
+---
+
+## 1. Legacy failures and their fixes
+
+| Legacy issue (file) | WCAG | Fix in Postwoman |
+|---|---|---|
+| Filter dropdowns are clickable `div role=listbox` with no keyboard (`legacy/frontend/src/components/dashboard/campaigns/dropdown-filter/DropdownFilter.tsx:84-107`) | 2.1.1, 4.1.2 | Native `select` or SGDS select (components.md §1) |
+| Steps are `div role=menuitem` with `onClick`, not focusable (`legacy/frontend/src/components/common/progress-pane/ProgressPane.tsx:19-27`) | 2.1.1, 4.1.2 | CampaignStepper: `nav` > `ol` of links, `aria-current="step"` |
+| Verify/delete/edit are `<i onClick>` icons with no name (`legacy/frontend/src/components/dashboard/settings/credentials/Credentials.tsx:78-95`, `legacy/frontend/src/components/dashboard/settings/custom-from-address/CustomFromAddress.tsx:72-94`) | 2.1.1, 4.1.2, 2.5.8 | Labelled buttons ("Send test from flu@moh.gov.sg"), at least 24×24 px |
+| Send rate toggle is `div role=button` without key handling (`legacy/frontend/src/components/common/send-rate/SendRate.tsx:71-75`) | 2.1.1 | `details`/`summary` or a real button with `aria-expanded` |
+| Report export is a `div onClick`, state only in `title` tooltip (`legacy/frontend/src/components/common/export-recipients/ExportRecipients.tsx:160-213`) | 2.1.1, 1.3.1, 1.4.13 | ReportDownload: button plus visible state text |
+| Modal has no focus trap, no Escape, no dialog role (`legacy/frontend/src/components/common/modal/Modal.tsx`) | 2.1.2, 2.4.3, 4.1.2 | Pattern P-5 |
+| `<li>` inside `<p>` without a list (`legacy/frontend/src/components/dashboard/create/email/EmailRecipients.tsx:168-180`) | 1.3.1 | Real `ul` |
+| API key errors auto-hide after 5 s (`legacy/frontend/src/components/dashboard/settings/api-key/CreateUpdateModal.tsx:23-29`) | 2.2.1, 3.3.1 | Errors stay until fixed (P-2) |
+| OTP resend enabled after an invisible 30 s wait (`legacy/frontend/src/components/login/login-input/LoginInput.tsx:41,84-86`) | 3.3.2, 2.2.1 | Visible countdown; announced once when resend becomes available |
+| Sticky info banner moves to `position: fixed` on scroll (`legacy/frontend/src/components/dashboard/Dashboard.tsx:19-36`) | 2.4.11 | Non-sticky notice; any sticky header gets `scroll-padding-top` |
+| Progress bar is a bare `div` with a width, no role or value (`legacy/frontend/src/components/common/progress-bar/ProgressBar.tsx:20-25`) | 1.1.1, 4.1.2 | `role="progressbar"` or `role="img"` with a numeric label, plus a sentence with the numbers next to it |
+
+---
+
+## 2. How the design meets each relevant criterion
+
+Grouped by principle. "How" points to the pattern or component that carries it. Criteria not
+listed (for example audio or video) don't apply to Postwoman's UI.
+
+### Perceivable
+
+| SC | Requirement | How |
+|---|---|---|
+| 1.1.1 Non-text content | Text alternatives | Icons decorative (`aria-hidden`) and always paired with text. Progress bars have an `aria-label` with the numbers. Agency logo `alt` = agency name. |
+| 1.3.1 Info and relationships | Structure in markup | Headings per step, `fieldset`/`legend` for radio groups, table `th scope` and `caption`, `dl` in the confirm summary, labels linked to inputs. |
+| 1.3.2 Meaningful sequence | Reading order | DOM order matches the visual order; the stepper comes before the step content. |
+| 1.3.5 Identify input purpose | `autocomplete` | `email` on sign-in and test send, `one-time-code` on OTP. |
+| 1.4.1 Use of colour | Not colour alone | Status badges carry words. Errors have text and an icon. Unknown field tokens have a text warning. |
+| 1.4.3 Contrast (minimum) | 4.5:1 text, 3:1 large | SGDS tokens; check hint text grey and badge text. |
+| 1.4.4 Resize text | 200% | Rem-based type; no fixed-height containers for text. |
+| 1.4.10 Reflow | 320 px wide | Single column under 640 px. The stepper collapses to "Step 2 of 4: Recipients" with a menu. Data tables scroll horizontally inside their own region (allowed for tables). |
+| 1.4.11 Non-text contrast | 3:1 for controls, focus | Input borders, focus ring, toggle states, progress bar fill. |
+| 1.4.12 Text spacing | No clipping | No truncation of campaign names without a full-text alternative. |
+| 1.4.13 Content on hover or focus | Dismissible, persistent | No information only in tooltips (fixes the export tooltip). Any tooltip is dismissible with Escape and hoverable. |
+
+### Operable
+
+| SC | Requirement | How |
+|---|---|---|
+| 2.1.1 Keyboard | Everything by keyboard | P-10: only real controls. Editor toolbar reachable by Tab with arrow keys inside (roving tabindex). The FieldPicker opens with Enter or `{{`, arrow keys to choose. |
+| 2.1.2 No keyboard trap | Can leave | Dialog trap ends on close. The rich-text editor lets Tab leave (Tab is not captured for indentation; use the list buttons). |
+| 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit, which is a security requirement (D-034). The warning is an `sgds-modal` dialog with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
+| 2.2.2 Pause, stop, hide | Moving or auto-updating content | Live stats update in place without motion. The "Updated" time shows the last refresh. Polling continues, but announcements are throttled (P-4). |
+| 2.4.1 Bypass blocks | Skip link | "Skip to main content" first in the tab order. |
+| 2.4.2 Page titled | Useful titles | "Review and send · Flu jab reminder · Postwoman". The title changes on step change. |
+| 2.4.3 Focus order | Logical | Dialog focus rules (P-5). After a step change, focus goes to the step heading. After send, focus goes to the Starting banner heading. |
+| 2.4.4 Link purpose | In context | "Edit" links have visually hidden context ("Edit recipients"). |
+| 2.4.6 Headings and labels | Descriptive | Step headings name the step; buttons name the action and object ("Retry 12 failed messages"). |
+| 2.4.7 Focus visible | Always | 2 px+ focus ring, 3:1 against adjacent colours. |
+| **2.4.11 Focus not obscured (minimum)** (new in 2.2) | Focused item not hidden by sticky content | Masthead and nav are not sticky. If FE makes the top nav sticky, add `scroll-padding-top` equal to its height. Dialogs never sit over the focused element behind them, because focus is inside the dialog. |
+| 2.5.3 Label in name | Visible label matches accessible name | Button accessible names start with the visible text. |
+| **2.5.7 Dragging movements** (new in 2.2) | A non-drag alternative | File upload always has a "Choose file" button. No drag-to-reorder anywhere. |
+| **2.5.8 Target size (minimum)** (new in 2.2) | 24×24 CSS px | All controls at least 24×24 px; primary actions 44 px high. Table row actions are text buttons, not 16 px icons (`legacy/frontend/src/components/dashboard/settings/credentials/Credentials.tsx`). |
+
+### Understandable
+
+| SC | Requirement | How |
+|---|---|---|
+| 3.1.1 Language of page | `lang` | `lang="en"`. Citizen pages also set `lang` on any agency text in another language if known. |
+| 3.2.1 / 3.2.2 On focus / on input | No surprise context changes | Choosing a list or toggling duplicates updates counts in place; it never navigates. Auto-save never moves focus. |
+| 3.2.3 Consistent navigation | Same order | Top nav identical on every signed-in page. |
+| 3.2.4 Consistent identification | Same names | "Will receive", "Send test", "Download delivery report" use the same words everywhere. |
+| **3.2.6 Consistent help** (new in 2.2) | Help in the same place | "Guide" and "Contact us" are always in the top nav, same order. The halted banner's "Get help" goes to the same contact route. |
+| 3.3.1 Error identification | Described in text | P-2: text errors linked to the field; the page-level error summary on Review. |
+| 3.3.2 Labels or instructions | Clear labels | Visible labels; hints for format ("Up to 5 addresses, separated by commas"). The CSV requirements are stated before upload. |
+| 3.3.3 Error suggestion | Say how to fix | Every upload error states the fix (wireframe 02, frame 4). |
+| 3.3.4 Error prevention (legal, financial, data) | Reversible, checked or confirmed | Sending to citizens can't be undone. Review step + confirm dialog with the full summary (D-009), cancel schedule, stop sending (D-022). Deletes are confirmed and named. |
+| **3.3.7 Redundant entry** (new in 2.2) | Don't make people re-enter | The test send address is prefilled with the officer's email and remembered per officer. Recipients uploaded once can be saved as a mailing list and reused. Re-uploading a fixed file keeps the list name and settings. |
+| **3.3.8 Accessible authentication (minimum)** (new in 2.2) | No cognitive test to sign in | Email OTP: the field allows paste and `autocomplete="one-time-code"`; no CAPTCHA puzzles. Citizen protected-email page: password field allows paste and password managers, so the citizen can paste the password they received by the separate channel (D-023) rather than retype it. |
+
+### Robust
+
+| SC | Requirement | How |
+|---|---|---|
+| 4.1.2 Name, role, value | Correct semantics | Confirmations use `sgds-modal` with `role="dialog"`, `aria-modal`, a title and `aria-describedby` on the summary (SGDS has no `alertdialog`, FE-3). Native controls first. Custom widgets (stepper, field picker, editor toolbar, tabs) follow the ARIA Authoring Practices patterns. Toggle buttons use `aria-pressed`, disclosures `aria-expanded`. |
+| 4.1.3 Status messages | Announced without focus | Polite live regions: save indicator, CSV checking progress, count changes, test send result, campaign status summary (throttled). Errors after an action use `role="alert"`. |
+
+---
+
+## 3. Citizen pages
+
+Citizens reach these from email clients on phones, often with large text settings.
+
+- **Unsubscribe:** one heading naming the sender and list, one button. The reason is optional and
+  asked after unsubscribing (journeys.md J11). Works at 320 px and 400% zoom. No JavaScript
+  needed for the core action (a form POST), so it works in locked-down browsers.
+- **Protected email:** labelled password field, Show password toggle,
+  errors in text ("That password didn't work. You have 3 more tries before this message is
+  locked for 15 minutes."). The lockout (5 tries, 15 minutes, D-023) is stated as a clock time
+  in SGT, not a countdown (2.2.1: the limit is a security requirement, so it is exempt from being
+  adjustable, but it must be stated plainly).
+  Decrypted content is rendered with the editor's semantic HTML (headings, lists, tables with
+  headers).
+- **Emails themselves** (F-24): the email theme uses real text (not images of text), `lang`,
+  logical heading order, alt text on the agency logo, a link-styled unsubscribe with a clear name,
+  and at least 4.5:1 contrast. The editor warns when an image has no alt text.
+
+---
+
+## 4. Content guidance (for copy in the product)
+
+- Plain English, short sentences, active voice ("We couldn't send the test" not "Send preview
+  message failed", `legacy/frontend/src/services/email.service.ts:54`).
+- Say numbers, not "some": "312 invalid rows".
+- Times in SGT with the day name.
+- Avoid jargon: no "credentials", "params" or "template keywords" in officer copy; say "from
+  address" and "fields".
+
+---
+
+## 5. How we will check it
+
+| When | Check | Who |
+|---|---|---|
+| Design | This document; contrast checks on SGDS tokens; focus order annotated in wireframes | ux-designer |
+| Sprint 1 | axe + manual keyboard check of every SGDS v3 element we use (`@govtechsg/sgds-web-component` 3.30.0); FE-3 only confirmed they exist | fullstack-engineer + ux-designer |
+| Build (every PR) | Automated axe checks in component tests and end-to-end tests of the three top journeys; lint rule against click handlers on non-interactive elements | fullstack-engineer |
+| Before MVP release | Manual keyboard-only run of journeys 1 to 3; screen reader runs (NVDA + Firefox or Chrome on Windows, VoiceOver + Safari on macOS and iOS); 200% and 400% zoom; 320 px reflow; Windows high-contrast mode | ux-designer + fullstack-engineer |
+| Before MVP release | Usability sessions with at least 2 officers who use assistive technology, if the agency network allows | ux-designer, product-manager |
+| Ongoing | Accessibility statement page and a route for reporting problems, linked from the footer | product-manager |
+
+Known risks to watch:
+- **Rich-text editor:** editors are the hardest part to make accessible. The editor library choice
+  (F-21, FE-1 says draft-js must go) must be tested with screen readers before it is adopted.
+- **Live stats:** too many announcements during sending; keep the 30 s throttle (P-4).
+- **Large tables:** recipient previews and reports must paginate, not render thousands of rows.

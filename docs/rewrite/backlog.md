@@ -1,0 +1,182 @@
+# Postwoman backlog
+
+Owner: product-manager. Status: **v1.0**, estimates from fullstack-engineer (FE-4, `notes/fullstack-engineer-estimates.md`) included.
+Scope: **email only, via Amazon SES** (D-015). Stack and scope rules: `decisions.md`.
+Feature IDs (`F-NN`, `M-01`, `G-NN`) are from `legacy-inventory.md`; journeys (`J1`–`J14`) from
+`ux/journeys.md`; architecture sections (`arch §N`) from `architecture.md`; ADRs from `adr/`.
+
+## Conventions
+
+- **Priority**: `P0` = needed to switch off legacy email (MVP). `P1` = MVP, but can ship in the
+  last MVP sprint or behind a flag. `P2` = after MVP.
+- **Owner**: who builds it. `FE` = fullstack-engineer. `Human` = the human (Pulumi IaC, D-018).
+  `PM` = product-manager. Design inputs are cited per story.
+- **Status**: `todo` for every story until the human gives the go-ahead for code (D-001).
+- **Estimate**: size and engineer-days from fullstack-engineer (FE-4): `S` ≤ 2, `M` 3–5, `L` 6–10.
+  Anything bigger than `L` is split. Days are focused days for **one** engineer, including tests;
+  they exclude review, meetings, pen-test fixes and the human's Pulumi work. Add 20% contingency.
+- Every story's acceptance criteria (AC) include: tests written and passing; lint and typecheck
+  clean; behaviour that copies legacy cites the `legacy/` file.
+- The AC additions B1–B25 in `notes/fullstack-engineer-estimates.md` ("Backlog items implied by
+  FE-2 / FE-3 findings") are part of the named stories' AC; their effort is already in the estimates.
+
+## MVP cut line
+
+**MVP = every P0 and P1 story (epics E0–E11).** It is the smallest product that lets OGP switch
+off legacy for email and keep every already-sent link working (D-007). Everything under
+"Below the cut line" (E12) waits.
+
+| Bucket | Engineer-days | With 20% contingency |
+|---|---|---|
+| P0 | 185 | ~222 |
+| P1 | 46 | ~55 |
+| **MVP (P0 + P1)** | **231** | **~277 (about 55 engineer-weeks for one engineer; ~28 weeks for two, if the work splits cleanly)** |
+
+Conditional priorities, pending usage data (Q-002): S-012 one.gov.sg login moves to P0 if most
+officers already use it; S-083 campaign API moves to P2 if no agency uses it. If the MVP must
+shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of S-062.
+
+---
+
+## E0. Platform foundations
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-001 | pnpm monorepo with `apps/api`, `apps/worker`, `apps/web` and shared packages (FE-5 layout) | `pnpm i && pnpm build && pnpm test` passes from a clean clone; strict TS; lint, typecheck and tests run in CI on every PR | P0 | FE | M 4 | todo |
+| S-002 | docker-compose that runs the whole stack locally (D-018) | One command starts Postgres, Redis/Valkey, API, worker, web, an SES stand-in and an S3 stand-in; a test email sent locally appears in the mail sink; documented in README | P0 | FE | M 4 | todo |
+| S-003 | Database migrations and seed data | Migrations run forwards from empty in CI against real Postgres (Testcontainers); seed creates a whitelisted officer for local login | P0 | FE | S 2 | todo |
+| S-004 | Audit log | Every officer and admin write action (create/send/stop/delete campaign, list changes, API key changes, suppression policy changes) records actor, action, target, time; append-only; arch §8.3 | P0 | FE | M 3 | todo |
+| S-005 | Observability hooks | Structured logs with request IDs, no secrets or recipient addresses in logs, metrics for queue depth and SES send rate, health endpoints for API and worker; infra.md observability section | P1 | FE | M 3 | todo |
+| S-006 | AWS environments in Pulumi (dev/staging/prod) from `infra.md` | Resources, IAM and networking match `infra.md`; staging has SES production access at ≥ 500/s for load tests | P0 | Human | n/a | todo |
+
+## E1. Access and accounts (J13)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-010 | Email OTP login (F-01) | 8-character OTP, 10-minute expiry, 4 attempts, 30 s resend wait, domain whitelist; same error copy as `legacy/frontend/src/components/login/Login.tsx`; rate limited per IP and per email; resend countdown and a "use a different email" link (J13) | P0 | FE | M 4 | todo |
+| S-011 | Sessions and logout (F-03) | httpOnly, Secure, SameSite cookie; server-side session store (arch §3); 401 sends the officer to login keeping the intended page; 30-minute idle timeout with a warning 2 minutes before and a "Stay signed in" button (WCAG 2.2.1, D-034); 12-hour absolute session limit | P0 | FE | M 3 | todo |
+| S-012 | one.gov.sg OIDC login behind config (F-02) | Login button shown only when configured; PKCE + private_key_jwt; central-logout hint after logout, as `legacy/frontend/src/components/login/OneGovSgLogoutToast.tsx` | P1 | FE | M 4 | todo |
+| S-013 | Owner-only access to campaigns, lists and keys (F-06) | Every route checks ownership, including cancel/stop (fixes `/campaigns/:id/cancel`, SA-1 §6); data model has the reserved `team_id` (D-014) | P0 | FE | M 3 | todo |
+
+## E2. Campaign list and lifecycle (J1, J8)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-020 | Campaign list (F-10) | Paged list; search by name; filter by status (draft, scheduled, sending, stopped, sent, halted); sort by created/sent; empty, loading and error states per `ux/wireframes` | P0 | FE | M 4 | todo |
+| S-021 | Create campaign (F-11) | Name required; type: email or password-protected email; lands on the Message step | P0 | FE | S 1 | todo |
+| S-022 | Rename, delete, duplicate (F-12, F-13) | Delete is soft with a confirm naming the campaign; duplicate copies the message only, name "Copy of …"; delete not offered for scheduled or sending campaigns; duplicate dialog says what is copied | P1 | FE | S 2 | todo |
+| S-023 | Auto-save drafts and free step navigation (F-14) | Changes save without a modal; officer can open any step; "Review and send" lists every blocker with a link (J5) | P0 | FE | M 5 | todo |
+
+## E3. Message composition (J2, J6)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-030 | Email message fields (F-20) | From name, from address (own or verified custom), subject, body, reply-to (default: officer's email); validation as `legacy/backend/src/email/services/email-template.service.ts` | P0 | FE | M 3 | todo |
+| S-031s | Editor spike (D-020): legacy HTML import corpus + sanitiser allow-list test | Corpus of legacy Word fixtures (`legacy/frontend/src/components/common/rich-text-editor/test-utils/htmlFromWord/`) + ≥ 20 stored legacy bodies loaded into TipTap 3; written report lists every diff; PM accepts or rejects the editor choice | P0 | FE | M 3 | todo |
+| S-031a | Editor core (F-21) on TipTap 3 | SGDS-style toolbar; bold/italic/underline, colour, H1/H2/H4, alignment, nested lists, links with variables, images by URL from allowed hosts, `{{variable}}` node; Tab leaves the editor; keyboard and screen-reader checks per `ux/accessibility.md` | P0 | FE | L 7 | todo |
+| S-031b | Editor: tables, Word paste, legacy HTML load | The S-031s corpus round-trips with only the diffs listed and accepted in the spike report; a legacy message that can't import cleanly opens as a read-only preview with "Copy into a new message" listing exactly what was dropped, never silently (D-030); tables up to 20×20; Word paste fixtures pass | P0 | FE | M 5 | todo |
+| S-038 | Fallback values `{{name\|there}}` (D-025) | Pre-pass before the parity templating; legacy templates render byte-identical with the pre-pass on | P1 | FE | M 3 | todo |
+| S-032 | Templating parity (F-23) | Case-insensitive `{{keyword}}`, `_url`/`_link` auto-link, `\n` handling and sanitisation produce byte-identical output to `legacy/shared/src/templating/*.ts` on a fixture set taken from legacy tests; missing-column check on Message and Recipients steps | P0 | FE | M 4 | todo |
+| S-033 | Server-side allowed image hosts (D-006) | API rejects bodies with images outside the allow-list, for UI and API callers | P0 | FE | S 1 | todo |
+| S-034 | Email theme and branding (F-24, F-81) | Agency logo toggle, `.gov.sg` masthead rule, preheader, footer with unsubscribe link; matches `legacy/shared/src/theme/index.ts` | P0 | FE | M 3 | todo |
+| S-035 | BCC me at send time (F-25) | Toggle applies to the send even if changed after upload | P1 | FE | S 1 | todo |
+| S-036 | File attachment links (F-22) | Upload ≤ 50 MB; content-type check and malware scan before the link works; link served as download with a safe content type | P1 | FE | M 5 | todo |
+| S-037 | Password-protected email, v2 (F-28) | Message A requires `{{protectedlink}}`; Message B encrypted in the browser with a stronger KDF tagged `v2`; officer warned before leaving the page (no draft of Message B) | P1 | FE | M 5 | todo |
+
+## E4. Recipients and mailing lists (J3, J10)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-040 | CSV upload with async processing (F-30) | Direct-to-S3 upload; progress shown; ≤ 1M rows and the file-size cap from arch §5 (D-022); `recipient` column + template keywords required; UTF-8 BOM handled; sample CSV download; row problems list the first 20 rows plus a download of all, not just the first error | P0 | FE | L 7 | todo |
+| S-041 | Recipient review before send (F-31, F-32, D-008) | Shows valid, invalid (with reasons), duplicate and suppressed counts; downloadable invalid rows; de-duplicate on by default with an opt-out; validation at upload; depends on the data-model fix allowing kept duplicates (FE-3 C1, arch §5); field check shows each message field found/missing and counts of empty values (e.g. "41 rows have an empty date"); row problems list the first 20 rows plus a download of all of them | P0 | FE | M 5 | todo |
+| S-042 | Mailing lists: create, upload members, edit, delete (M-01) | Officer-owned lists (Q-008a); members de-duplicated; list shows member and unsubscribed counts; audit logged; add members by paste (one address per line) or upload; "add" vs "replace all" shows a diff summary before saving; list detail page with columns, recent campaigns and used-by; delete blocked while a scheduled or sending campaign uses the list; uploads never resubscribe an unsubscribed member | P0 | FE | L 8 | todo |
+| S-043 | Campaign targets a list or a one-off CSV (M-01) | Recipients step offers both; list campaigns snapshot members at send start | P0 | FE | M 3 | todo |
+| S-044 | Protected-email recipients (F-33) | `recipient,password` CSV validated and encrypted in the browser; passwords never sent to the server in plain text; one-off CSV only, never a mailing list (D-024) | P1 | FE | M 5 | todo |
+| S-045 | .xlsx upload (same as S-121) | Accepts .xlsx with the same rules as CSV | P2 | FE | — | todo |
+
+## E5. Test, send, schedule, stop (J4, J5, G-03)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-050 | Test send (F-40) | Sends the rendered first row to an address the officer gives; re-test required after the message changes (D-022); up to 5 test addresses (prefilled with the officer's email) and the officer picks which recipient row fills the fields (J4); re-test needed when subject, from, reply-to, body or attachments change | P0 | FE | M 3 | todo |
+| S-051 | Send confirmation (F-44, D-009) | Recipient preview with Previous/Next/Find across rows (J5); confirm shows campaign name, recipient count, list or file name, from address and subject; send errors shown, never swallowed; feedback form only after a confirmed send (F-93) | P0 | FE | M 5 | todo |
+| S-052a | Send pipeline core on BullMQ Pro (ADR-0001) | Materialise deliveries; chunk jobs (job ids without `:`); one group per campaign run; global limiter at 80% of 0.9 × SES quota (D-028); claim only `queued` rows; SES client `maxAttempts: 1`; forward-only result writes | P0 | FE | L 7 | todo |
+| S-052b | Send pipeline resilience + load test | SES throttling returns rows to `queued`; sweeper marks expired leases `unconfirmed`; reconciler rebuilds jobs after Redis loss; staging load test: 500k recipients at 360/s (D-028, 500/s quota) finish in ≤ 25 min with zero duplicate sends and zero throttling failures left in `failed` | P0 | FE | M 5 | todo |
+| S-053 | Suppression at send start (D-013, ADR-0003) | List and officer scopes plus the global blacklist applied once at send start; skipped recipients appear in the report as unsubscribed/blacklisted; policy is data, audit logged | P0 | FE | M 3 | todo |
+| S-054 | Schedule, reschedule, cancel (F-46) | Time picker shows SGT; must be in the future; cancel returns the campaign to draft; scheduled sends honour unsubscribes that arrive before start | P0 | FE | M 3 | todo |
+| S-055 | Stop and resume sending (G-03, D-022) | "Stop sending" holds every message not yet handed to SES: no new SES call for the run later than 5 s after Stop is confirmed (p95); Stopped state; "Resume" sends to everyone not yet sent; already-handed-over messages are reported | P0 | FE | M 4 | todo |
+| S-056 | Retry errored messages (F-51, F-15) | Retries errored/unsent only; unconfirmed excluded unless the officer opts in; a sent campaign can't be re-sent | P1 | FE | M 3 | todo |
+| S-057 | Auto-halt on bounces (F-48) | Halts at > 10 and > 10% hard bounces (legacy `legacy/docs/sending.md`); officer sees why and what to do next; next steps spelled out: download bounced addresses, remove them from the list (audited list change), resume to the rest | P0 | FE | M 3 | todo |
+| S-058 | Completion email (F-49, D-022) | Officer gets an email when any campaign finishes, halts or a scheduled send fails (deliberate change from legacy, which only emails for scheduled/halted; D-022) | P1 | FE | S 2 | todo |
+
+## E6. Tracking and reports (J7)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-060 | SES events via SNS → SQS (F-53, D-006) | Delivery, bounce, complaint, open events update deliveries; replayed events are no-ops and out-of-order events never move a delivery backwards (precedence table in arch §6); no public callback endpoint; complaints add to the blacklist (fixes `legacy/backend/src/email/utils/callback/parsers/ses.ts:221-229`) | P0 | FE | M 5 | todo |
+| S-061 | Live progress (F-50) | Counts for sent, delivered, bounced, invalid, unsubscribed/suppressed, unconfirmed; never shows "sent" before the first update (UX-1 pain point) | P0 | FE | M 4 | todo |
+| S-062 | Delivery report export (F-52) | CSV with recipient, status, reason, time; available after sending; nightly job deletes recipient data 30 days after sending (D-022); weekly digest of reports expiring in 7–14 days (F-95) | P0 | FE | L 6 | todo |
+| S-063 | Global blacklist (F-54) | Hard bounces and complaints suppress all future sends; transactional API rejects blacklisted main recipient as legacy | P0 | FE | S 2 | todo |
+
+## E7. Citizen-facing pages (J11)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-070 | Unsubscribe v2 with one-click (F-55, D-013) | Opaque token links; RFC 8058 `List-Unsubscribe-Post`; per-list or per-officer suppression; optional reason asked after (D-022); "subscribe me back"; per-IP rate limit returns 429 with a friendly page | P0 | FE | M 5 | todo |
+| S-071 | Legacy unsubscribe links keep working (D-007) | `/unsubscribe/v1?c&r&h` links from legacy emails validate with the imported HMAC key and create an officer-scope suppression (ADR-0004) | P0 | FE | S 2 | todo |
+| S-072 | Protected email unlock page v1 + v2 (F-28, D-007) | Legacy `/p/1/:id` links decrypt migrated payloads byte-for-byte; `v2` for new campaigns; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page | P0 | FE | M 4 | todo |
+| S-073 | Legacy attachment links keep working (F-58, D-007) | `/v1/attachments/:id/:name` from sent emails resolve after cutover; per-IP rate limit returns 429 with a friendly page | P0 | FE | S 2 | todo |
+
+## E8. Programmatic API (J12)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-080 | API keys (F-70) | Create (shown once), list (last 5 chars), edit contacts, delete; 6-month expiry; legacy keys keep working (ADR-0004); expiry badge in the list; the copy-once dialog can't close until the officer ticks "I've saved this key" | P0 | FE | M 4 | todo |
+| S-081 | API key expiry reminders (F-71) | Emails at 28/14/3/1 days to notification contacts, sent by an internal job (not via the public API) | P1 | FE | S 2 | todo |
+| S-082 | Transactional email API (F-72) | Same request/response contract as `legacy/backend/src/email/routes/email-transactional.routes.ts`, with contract fixtures from `legacy/backend/src/email/routes/tests/email-transactional.routes.test.ts` and `legacy/bruno/postman-email/`; cc/bcc ≤ 49; attachments ≤ 10 MB with the extension allow-list; classification, tag, disable_tracking; per-user rate limit; new optional idempotency key; bodies kept 30 days | P0 | FE | L 8 | todo |
+| S-083 | Campaign API via API key (F-75) | Create, upload, send email campaigns with an API key, as legacy (no OpenAPI, D-037) | P1 | FE | M 4 | todo |
+
+## E9. Settings and OGP admin (J9, G-02)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-090 | Custom from addresses (F-80) | List, verify, edit display name, " via Postwoman" suffix rule; OGP admin adds an address after DKIM is set up; used-by column; Review and send is blocked when a draft's from address stops verifying. Officer requests for new addresses stay on the existing FormSG form in MVP; an in-app request form is P2 (S-124) | P0 | FE | M 5 | todo |
+| S-091 | Admin: officer whitelist and agencies (F-05, G-02) | OGP admin can whitelist domains/officers, set agency name and logo; audit logged | P1 | FE | M 4 | todo |
+| S-092 | Admin: site banner (F-91, F-92) | Admin sets a banner (message, severity, dates) on login and dashboard; replaces env-var banner and announcement modal | P1 | FE | S 2 | todo |
+| S-093 | Admin: suppression policy (ADR-0003) | Admin can change scope/enforcement per campaign type; audit logged. Moved to P2 (FE-4): in MVP the policy is a table seeded by migration, changed only by audited migrations (D-033) | P2 | FE | S 2 | todo |
+
+## E10. Help and public pages
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-100 | Landing page (F-90) | Short page with sign-in, guide and contact links; counter optional | P1 | FE | S 1 | todo |
+| S-101 | Navigation, guide/contact links, error page (F-94, F-96) | Unknown routes show the error page, not a blank page | P0 | FE | S 2 | todo |
+| S-102 | Accessibility verification | axe checks in CI on every page; manual keyboard and screen-reader audit of the 3 wireframed journeys against `ux/accessibility.md` (WCAG 2.2 AA) before pilot | P0 | FE | M 3 | todo |
+
+## E11. Migration and cutover (`migration.md`)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-110a | Import legacy data: accounts and config | Officers, agencies, domains, campaigns + templates, API key hashes, blacklist, unsubscribes → enforced officer-scope suppressions (D-022); legacy ids kept; row counts reconciled | P0 | FE | M 5 | todo |
+| S-110b | Import legacy data: history and payloads | Delivery history within 30 days, protected payloads (byte-for-byte), attachment objects; reconciliation report; full dry run on a staging copy | P0 | FE | M 5 | todo |
+| S-111 | Cutover runbook and rollback | Steps, freeze window, DNS/hostname switch (Q-009), rollback rehearsed on staging; go/no-go includes: granted SES quota in the new account ≥ legacy's real peak, rollback rehearsed, delta copies at T0+15m/+1h/+24h (`migration.md`) | P0 | FE + Human | M 3 | todo |
+| S-112 | Sunset notices | Agencies using SMS, Telegram or GovSG get dated notice; officers told about enforced unsubscribes and the new confirm/stop flows | P0 | PM | n/a | todo |
+| S-113 | Custom from-domains: SES sending authorization, then DKIM republish (Q-019, `migration.md` §4); starts by T-75d, before the pilot (S-114) | Every agency custom from-domain verified (new DKIM records) in the **new Postwoman prod account** in `ap-southeast-1`, since DKIM is per account; SES sending authorization from the legacy account is the cutover fallback for agencies that miss the deadline (Q-019) | P0 | Human + PM | n/a | todo |
+| S-114 | Pilot with 2–3 volunteer agencies (D-029) | Pilot officers send real campaigns from Postwoman for at least 2 weeks before cutover; issues triaged; go/no-go review with PM | P0 | PM + FE | M 5 | todo |
+
+---
+
+## Below the cut line (E12, post-MVP)
+
+| ID | Story | Pri | Notes |
+|---|---|---|---|
+| S-120 | Teams and shared campaigns/lists (G-01, J14) | P2 | D-014; `team_id` reserved now |
+| S-121 | .xlsx upload (S-045) | P2 | D-022 fast follow |
+| S-122 | Agency-shared mailing lists | P2 | Needs teams |
+| S-123 | Webhooks for transactional email status to agency systems | P2 | useSend has it; not in legacy |
+| S-124 | In-app request form for a new custom from address, routed to the admin console | P2 | Replaces the FormSG request (F-80); D-034 |
+
+## Dropped (human-approved, not in backlog)
+
+Telegram (D-010), GovSG WhatsApp (D-011), demo campaigns and `/test` pages (D-012), SMS/Twilio
+and SendGrid (D-015).

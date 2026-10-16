@@ -9,10 +9,11 @@ platform for public officers to send mass email, SMS and Telegram messages to ci
    push, open PRs or file issues against it. Its read-only clone lives in `./legacy/`
    (run `scripts/fetch-legacy.sh` to create it).
 2. **All output goes to this repo (`pregnantboy/postwoman`).** Docs under `docs/rewrite/`,
-   code under `apps/`, `packages/` and `infra/`.
-3. **AWS only** for infrastructure. Design and write infrastructure as code; never deploy or call
-   AWS APIs with real credentials.
-4. **Stack:** TypeScript on Node.js, npm workspaces.
+   code under `apps/` and `packages/`; `infra/` (Pulumi) is the human's.
+3. **AWS only** for infrastructure. The team designs it in `docs/rewrite/infra.md`; the human writes
+   the IaC in Pulumi. Never deploy or call AWS APIs with real credentials.
+4. **Stack:** TypeScript on Node.js, pnpm workspaces. Email only, via Amazon SES. Queues: BullMQ Pro.
+   IaC is Pulumi, written by the human; the team documents infra in `docs/rewrite/infra.md` only.
 5. **Cite the legacy source.** When a doc or design describes existing behaviour, name the
    `legacy/...` file it came from.
 
@@ -22,8 +23,9 @@ platform for public officers to send mass email, SMS and Telegram messages to ci
 |---|---|
 | `docs/rewrite/backlog.md`, `docs/rewrite/decisions.md`, `docs/rewrite/legacy-inventory.md` | product-manager (lead) |
 | `docs/rewrite/architecture.md`, `docs/rewrite/adr/`, `docs/rewrite/migration.md` | system-architect |
-| `docs/rewrite/infra.md`, `infra/` | infra-expert |
+| `docs/rewrite/infra.md` | infra-expert |
+| `infra/` (Pulumi) | the human |
 | `docs/rewrite/ux/` | ux-designer |
-| `apps/`, `packages/`, root `package.json`, CI config | fullstack-engineer |
+| `apps/`, `packages/`, root `package.json`, `docker-compose.yml`, CI config | fullstack-engineer |
 
 To change a file you don't own, message its owner instead of editing it.
