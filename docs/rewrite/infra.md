@@ -499,10 +499,12 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
   it only for lag-tolerant reads: exports, reports, dashboards and officer list views. Never for the
   send pipeline, claims, idempotency checks or any read-after-write path. Aurora's reader endpoint
   connects to the writer when no reader is available, so dev and staging (no reader) need no special
-  config. Alarm on lag (§7). Long queries on an Aurora PostgreSQL reader can still be cancelled by
-  conflicts with replay (SQLSTATE 40001); exports keep pages short and retry the page. Leave
-  `max_standby_streaming_delay` and `hot_standby_feedback` at defaults (more lag, or bloat on
-  `deliveries` at the writer).
+  config. Alarm on lag (§7). Queries on an Aurora PostgreSQL reader can be cancelled with "canceling statement due
+  to conflict with recovery", for example during replication recovery after a writer restart; AWS
+  says the client can retry once the reader catches up
+  (`docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.html`).
+  Exports keep keyset pages in short transactions and retry a cancelled page. No reader parameter is
+  tuned for this; leave the cluster's replication settings at their defaults.
 - **Load-test gate:** CPU > 60% or rising commit latency at target rate means moving to
   `db.r7g.xlarge` (add the larger reader first, fail over to it, then resize the old writer).
 - **Partitioning** (architecture v3 §5, agreed):
@@ -798,3 +800,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | infra-expert (D-045) | Scope change: brand-new app, empty DB | Legacy-migration infrastructure | Removed: legacy VPC peering (§3), `migration-copy` role and logo PutObject (§4.3), sending authorization (§4.3, §6), imported v1 secrets (§5), legacy archive (§8), migration costs (§10), DNS takeover and Cloudflare notes (§11 item 9), Q-I13/Q-I14/Q-020/Tokyo. Kept from Sprint 1: bootstrap SQL, role timeouts, bucket CORS, ECS init, RDS ≥ 17.10. Older review-log rows describe superseded plans |
 | 2026-10-16 | infra-expert (D-046) | Existing prod DB with `migrator_user`/`server_user`, writer + reader URLs | Per-service roles and the roles bootstrap no longer apply | §1, §2, §3, §4.3, §5, §7, §9, §10, §12, §14 updated: timeouts per service via `PGOPTIONS`; `server_user` grants and `audit_log` insert-only in migrations; wrapper owned by `migrator_user`, EXECUTE to `server_user`; extension install A/B/C pending Q-I15; reader at writer class, lag-tolerant reads only, lag alarm. DB-side details sent to system-architect |
 | 2026-10-16 | infra-expert (D-051) | Q-I15 answers | RDS Multi-AZ instance assumptions | Switched to Aurora PostgreSQL ≥ 17.10: writer + reader `db.r7g.large`, I/O-Optimized in prod, `AuroraReplicaLag` alarm, PITR + locked-vault cluster snapshots, failover < 60 s, `25006` reconnect note, cost. pg_partman by the human's one-off script (§9). IAM DB auth removed; URLs with passwords in Secrets Manager; TLS forced (`rds.force_ssl`, `verify-full`) |
+| 2026-10-16 | system-architect → infra-expert | Aurora reader conflicts; pg_partman major | Confirm behaviour without RDS-only knob names | Confirmed from the Aurora PostgreSQL replication doc: reader queries can be cancelled on recovery conflicts and should be retried; no parameter named or tuned. pg_partman on Aurora PG 17.10/17.11 is 5.4.3 (major 5) |
