@@ -156,7 +156,8 @@ Security groups (only these flows):
   Parameter group safety net: `idle_in_transaction_session_timeout = 60000` cluster-wide (also catches
   human `psql` sessions holding back vacuum on `deliveries`). Never a cluster-wide `statement_timeout`
   or `transaction_timeout`: they would break migrations and operator work. The maintenance wrapper sets
-  its own `lock_timeout` of 5 s (§9).
+  its own `lock_timeout` of 5 s (§9). A specific long step may still raise a limit with `SET LOCAL`
+  inside its own transaction.
 - Revisit if total pool size passes about 500. Adding the proxy later is a change of endpoint only.
 
 **Egress.**
@@ -243,8 +244,8 @@ Each ECS service has its own task role; the execution role is separate.
 - **`migrator_user`** owns every app table, schema `ops` and the pg_partman partitions; only the
   `migrate` task uses it.
 - **`server_user`** is used by `api`, `worker-send` and `worker-jobs`: DML on app tables, granted by a
-  migration that `migrator_user` runs (§9). `audit_log` stays INSERT/SELECT only for it (architecture
-  §8.3). Accepted loss: no per-module or per-service DB least privilege; module boundaries are enforced
+  migration that `migrator_user` runs (§9). `audit_log` stays INSERT/SELECT only and `suppression_policy` SELECT only for
+  it (architecture §8.3, D-033). Accepted loss: no per-module or per-service DB least privilege; module boundaries are enforced
   in code (lint rule) and IAM still differs per service.
 - `server_user` may `EXECUTE` `ops.run_partition_maintenance()`, its only DDL path. `api` can therefore
   call it too, which is harmless (idempotent, 5 s lock timeout).
@@ -495,7 +496,10 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
   it only for lag-tolerant reads: exports, reports, dashboards and officer list views. Never for the
   send pipeline, claims, idempotency checks or any read-after-write path. If the reader is down, the
   reader URL falls back to the writer (Aurora's reader endpoint does this when no reader exists;
-  otherwise the app falls back by config). Alarm on lag (§7).
+  otherwise the app falls back by config). Alarm on lag (§7). Reads on the reader can be cancelled by
+  recovery conflicts (SQLSTATE 40001); exports retry the keyset page. Don't raise
+  `max_standby_streaming_delay` (adds lag) or enable `hot_standby_feedback` (bloats `deliveries` on the
+  writer).
 - **Load-test gate:** CPU > 60% or rising commit latency at target rate means moving to
   `db.r7g.xlarge` (one 60-120 s failover).
 - **Partitioning** (architecture v3 §5, agreed):
