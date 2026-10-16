@@ -1,0 +1,173 @@
+# Sprint 1 review checklists (SA-7)
+
+Owner: system-architect. Date: 2026-10-16. Used for SA-8 (S-001) and SA-9 (S-003).
+Sources: `architecture.md` §3, §4.1, §4.2, §5, §5.1, §5.2 (v3.1 + SA-11 edits of 2026-10-16), ADR 0001-0004,
+FE-5 layout and rules (`notes/fullstack-engineer-estimates.md`), `infra.md` §4.3, §9, decisions D-019, D-033, D-037.
+
+How the review works: I review only `git diff <range>`. Each item gets **pass**, **fail** (with
+`file:line` and the fix wanted) or **n/a this range** (the code that would be judged isn't in the
+range yet; it is carried to the next range, not failed). Items are phrased as observable outcomes:
+how you get there is your call unless the item names a mechanism.
+
+---
+
+## Checklist A: S-001 monorepo + Express 5 skeleton (FE-7)
+
+### A.1 Layout and config
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| A1 | Workspaces exactly as FE-5: `apps/{api,worker,web}`, `packages/{core,contracts,templating,crypto-protected,testkit}`; domain modules are **folders** in `packages/core/src/` (`identity`, `campaigns`, `recipients`, `delivery`, `transactional`, `providers`, `admin`, `db`), each with an `index.ts` public interface | FE-5; ADR 0002 | | |
+| A2 | `tsconfig.base.json` has `strict: true` (and `noUncheckedIndexedAccess` is welcome, not required); every workspace extends it | S-001 AC | | |
+| A3 | `.npmrc` reads the BullMQ Pro token from `${NPM_TASKFORCESH_TOKEN}`; no token value anywhere in the diff | FE-5; ADR 0001 consequences | | |
+| A4 | **One** Zod config schema, in `packages/core`, parsed once at startup by each app; apps don't read `process.env` elsewhere. Invalid config fails fast at boot with the failing key named (value not printed) | FE-5 rule 4; legacy has two schemas: `legacy/backend/src/core/config.ts` vs `legacy/worker/src/core/config.ts` | | |
+| A5 | Config includes `recipient_allowlist` (or a placeholder for it) so S-050/S-052 don't add a second config path. Not blocking if absent in S-001 | arch §8.2 | | |
+| A6 | `apps/*` are thin: wiring, config load, process lifecycle. No SQL, no business rules in `apps/api` or `apps/worker` | FE-5 rule 3; ADR 0002 | | |
+| A7 | `apps/worker` accepts `--role=all\|send\|jobs` (may be a stub that logs the role) | arch §4.3; FE-5 compose | | |
+
+### A.2 `route()` helper and enforcement
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| A8 | Every route is declared through one helper with fields `method`, `path`, `auth` (`'session' \| 'apiKey' \| 'public'`), `access` (a `canAccess`-style policy), `body`, `query`, `params` (Zod schemas), `handler`. `auth` and `access` are required in the type | arch §4.2 | | |
+| A9 | Routes with no input still declare schemas explicitly (e.g. an empty strict object), so "no schema" is never the default. Unknown keys: `body` schemas are `.strict()` or strip; say which in the helper doc comment | arch §4.2 | | |
+| A10 | Validation runs before the handler; the handler receives parsed (typed) values, not raw `req.body` | arch §4.2 | | |
+| A11 | **Enforcement test**: a test walks the registered app and fails if any route lacks schemas or an access policy. It must catch a route registered **around** the helper (raw `app.get()` / `router.post()`), not only a helper call with a missing field. A type-level required field is not this test. Evidence wanted: a test case that registers a raw route and asserts the check fails | arch §4.2, §8.1; D-037 trade-off | | |
+| A12 | Health endpoint goes through `route()` with `auth: 'public'` and an explicit named allow-all policy (e.g. `access: publicAccess`). I'll accept a documented exemption list instead only if it's a single constant the enforcement test reads | S-001 AC | | |
+| A13 | No async wrapper (`express-async-handler` etc.): Express 5 forwards rejected promises. A test throws in an async handler and gets the central error response, not a hang | arch §4.2 | | |
+
+### A.3 Error handling
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| A14 | One central error middleware, registered last. Domain code throws typed errors (status + code + message); the middleware maps them | arch §4.2; legacy `legacy/backend/src/core/errors/rest-api.errors.ts` | | |
+| A15 | `/v1` validation failure: **400 `{ code: 'api_validation', message: string }`**, exactly two keys | `legacy/backend/src/core/loaders/express.loader.ts:70-82`, `:105-119`; `legacy/backend/src/email/routes/tests/email-transactional.routes.test.ts:401-405` | | |
+| A16 | `/v1` malformed JSON body: **400 `{ code: 'malformed', message: 'Malformed request body' }`** | `express.loader.ts:84-103`; `rest-api.errors.ts` (`ApiMalformError`) | | |
+| A17 | Unexpected error: **500 `{ code: 'internal_server', message }`**; no stack, SQL or internal message in the body; full error logged | `express.loader.ts:262-283` | | |
+| A18 | Officer `/api` uses the same `{ code, message }` envelope; validation errors on `/api` may add `fields: [{ path, message }]` for forms. `/v1` never gets `fields` | arch §4.2 (SA-11 edit 2026-10-16) | | |
+| A19 | Scope note: S-001 checks the **shape and `code`** only. Per-field legacy message text (e.g. "body is a required string whose size must be...") is S-082's contract tests. Don't build a Joi-message emulator now | FE-2 D3; backlog S-082 | n/a | |
+
+### A.4 Logging (pino-http)
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| A20 | Test: a request with `Authorization: Bearer x` and `Cookie: s=y` produces a log line containing neither value; same for a response `Set-Cookie` | arch §4.2, §8.2 | | |
+| A21 | Request and response bodies are never logged (no serializer adds `req.body`/`res.body`). Test with a body containing a marker string | arch §4.2 | | |
+| A22 | Citizen routes (`/unsubscribe/*`, `/p/*`, `/v1/attachments/*`): the logged URL has **no query string**. Test: `GET /unsubscribe/v1?c=1&r=x@example.com` logs no `r=` and no `x@example.com`. (This needs a serializer on `url`, not a redact path.) If citizen routes don't exist yet, the test may hit a stub route under one of those prefixes | arch §8.2; D-027; legacy v1 links carry `r=<email>` | | |
+| A23 | A request id is generated per request and appears in logs and the 500 body (legacy put a trace id in the 500 message, `express.loader.ts:268-272`) | legacy parity | | |
+
+### A.5 Module boundaries and data access
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| A24 | Lint rule: code in `core/src/<module>/` imports another module only via `core/src/<other>/index.ts`; `apps/*` import `core` only via its package entry. Evidence wanted: a fixture or test with a deliberate deep import (`../delivery/repo`) that **fails** lint | FE-5 rule 1; ADR 0002 | | |
+| A25 | The only documented exception is `recipients.eligible_recipients()` used by `delivery`; it is exported from `recipients/index.ts`, not reached by path | FE-5 rule 1; FE-2 C6; arch §6.1 | n/a until S-053 | |
+| A26 | `core/src/db` exports the Drizzle client and a `withTx(fn)` helper; pool size from config (default about 10) | arch §5.2; infra.md §4.3 | | |
+| A27 | Every module **write** method takes `tx` as its first parameter (read methods may take a db handle or tx) | arch §4.1; FE-5 rule 2; FE-2 C7 | n/a until a write method exists | |
+| A28 | No session `SET statement_timeout`/`SET ...` in app code; timeouts belong to `ALTER ROLE` (infra.md) | arch §5.2; IE-4 #1 | | |
+
+### A.6 CI and scripts
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| A29 | Root scripts `lint`, `typecheck`, `test` (unit), `test:int` (Testcontainers), `build`; CI runs all of them. Output of a clean-clone `pnpm i && pnpm build && pnpm test` pasted to PM | S-001 AC; D-038 | | |
+| A30 | Node 24 pinned (`engines` and/or `.nvmrc`), pnpm version pinned (`packageManager`) | D-037 | | |
+
+Not reviewed in S-001 (later stories): CSRF header check and session cookie (S-011), Redis rate-limit
+store, helmet settings, `canAccess` real policies (S-013), audit log (S-004). Compose, Dockerfile and
+CI secrets are infra-expert's review (IE-8, IE-9).
+
+---
+
+## Checklist B: S-003 migrations + seed (FE-9)
+
+Conventions for every table: `snake_case`, `bigint` ids, `timestamptz`, FKs declared unless an item
+says otherwise. Status-like columns: `text` + `CHECK` preferred over Postgres enums (adding a value
+to an enum is awkward in migrations); enums aren't a fail.
+
+### B.1 Identity
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B1 | `users(id, email, domain_id, rate_limit_per_s default 10, is_admin default false, created_at, disabled_at null)`; email uniqueness is case-insensitive: unique index on `lower(email)` (or `citext` unique). A plain unique on `email` fails | arch §5.1; `legacy/backend/src/core/models/user/user.ts` | | |
+| B2 | `agencies(id, name, logo_s3_key null, ses_tenant null)` | arch §5.1 (Q-018) | | |
+| B3 | `domains(id, pattern, agency_id fk)`; `allowed_emails(email pk, added_by, reason)` | arch §5.1; F-01, F-05 | | |
+| B4 | `api_keys(id, user_id fk, label, scheme 'v1'\|'v2', client_id null, secret_hash, last_five, valid_until, notification_contacts text[], last_used_at, deleted_at)`; **unique index on `client_id` where `scheme = 'v2'`** (or unique non-null) | arch §5.1; ADR 0004 §4 | | |
+| B5 | `feature_flags(key, scope 'global'\|'user'\|'agency', scope_id null, value jsonb)` with a unique key over `(key, scope, scope_id)` that treats NULL `scope_id` as equal (`NULLS NOT DISTINCT`, PG 15+) | arch §5.1 | | |
+| B6 | `from_addresses(email pk, display_name, verified_at, verified_by)` | arch §5.1; F-80 | | |
+| B7 | No `sessions` or `otps` tables (Redis) | arch §5.1, §3 | | |
+
+### B.2 Campaigns
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B8 | `campaigns(id, owner_user_id fk, team_id null, name, kind 'standard'\|'protected', status 'draft'\|'scheduled'\|'sending'\|'stopped'\|'halted'\|'sent', target_type 'list'\|'import', mailing_list_id null fk, bcc_me, scheduled_at, last_test_sent_hash, deleted_at, created_at)`. **No `cancelled` status** | arch §5.1; S-054 | | |
+| B9 | `CHECK`s: `target_type='list'` ⇔ `mailing_list_id IS NOT NULL`; `kind='protected'` ⇒ `target_type='import'` | arch §5.1; D-024 | | |
+| B10 | `team_id` is nullable with **no FK** (no teams table yet) on `campaigns` and `mailing_lists` | arch §5; D-014 | | |
+| B11 | `email_templates(campaign_id pk/fk, subject, body_html, from, reply_to, show_logo, params text[])` | arch §5.1 | | |
+| B12 | `imports(id, campaign_id null, mailing_list_id null, s3_key, etag, filename, status 'processing'\|'ready'\|'failed'\|'superseded', counts..., error, created_at)` with `CHECK (num_nonnulls(campaign_id, mailing_list_id) = 1)` | arch §5.1 | | |
+| B13 | `import_rows(import_id, row_no, recipient_normalised, params jsonb, problem null\|'invalid'\|'duplicate'\|'blacklisted'\|'unsubscribed')`, PK `(import_id, row_no)` | arch §5.1 | | |
+| B14 | `protected_messages(id uuid, campaign_id, recipient, payload, password_hash, version 1\|2, kdf_params jsonb)` | arch §5.1; ADR 0004 §2; D-023 | | |
+| B15 | `common_attachments(id uuid, owner_user_id, original_name, content_type, size, sha256, scan_status 'pending'\|'clean'\|'infected' default 'pending', s3_key)` | arch §5.1; F-22, F-58 | | |
+
+### B.3 Lists and suppression
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B16 | `mailing_lists(id, owner_user_id, team_id null, name, member_count default 0, created_at, deleted_at)` | arch §5.1; ADR 0003 §1 | | |
+| B17 | `mailing_list_members(list_id, recipient_normalised, params jsonb, added_at, source_import_id)`, **PK `(list_id, recipient_normalised)`** | arch §5.1 | | |
+| B18 | `suppressions(id, scope_type 'list'\|'officer', scope_id, recipient_normalised, source_campaign_id null, reason null, via 'link_v1'\|'link_v2'\|'one_click'\|'migrated', created_at, digest_sent_at null, lifted_at null)`. `scope_id` has no FK (polymorphic) | arch §5.1; ADR 0003 §3 | | |
+| B19 | **Partial index** `(scope_type, scope_id, recipient_normalised) WHERE lifted_at IS NULL`. Unique is acceptable and preferred (one active suppression per scope and address) | arch §5.1; ADR 0003 §5 | | |
+| B20 | `suppression_policy(campaign_target_type pk, records_scope, enforced)` **seeded by migration** with exactly `('list','list',true)` and `('import','officer',true)`; not by the seed script, so every environment has it | arch §5.1; ADR 0003 §4; D-033 | | |
+| B21 | `email_blacklist(recipient_normalised pk, reason 'hard_bounce'\|'complaint'\|'manual', source_event_id null, created_at)` | arch §5.1; D-006 | | |
+
+### B.4 Sending
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B22 | `campaign_runs(id, campaign_id fk, kind 'initial'\|'retry', status 'materialising'\|'running'\|'stopped'\|'halted'\|'done', chunk_count, materialised_at, finished_at)` | arch §5.1 | | |
+| B23 | `deliveries` has every §5.1 column: `id, campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, params jsonb, status, attempt default 0, lease_until, provider_message_id, error_class, error_code, error_detail, queued_at not null, sent_at, delivered_at, opened_at` | arch §5.1 | | |
+| B24 | `deliveries.status` allows exactly: `queued, sending, accepted, delivered, opened, bounced, complained, rejected, failed, unsent, skipped_blacklisted, skipped_unsubscribed, invalid, unconfirmed` | arch §5.1, §7.1 | | |
+| B25 | `deliveries` is **`PARTITION BY RANGE (queued_at)`**, managed by pg_partman with a **1 month** interval and premade future partitions (≥ 2) | arch §5.1; infra.md §9 | | |
+| B26 | `deliveries` has **at most 3 indexes**, exactly: PK `(id, queued_at)`; `(active_run_id, chunk_no)`; `UNIQUE (first_run_id, import_row_no, queued_at)`. No index on `status`, `recipient` or `campaign_id`. Note: infra.md §9 still lists the pre-FE-2 keys `(run_id, chunk_no)` / `(run_id, recipient, queued_at)`; **architecture.md §5.1 is canonical**, infra-expert has been asked to align §9 | arch §5.1; FE-2 C1, C2; IE-4 #5 | | |
+| B27 | `deliveries` storage params: `fillfactor=85`, `autovacuum_vacuum_scale_factor=0.01`, `autovacuum_vacuum_cost_limit=2000`. They must reach the **partitions** (set on pg_partman's template table, or on each child), because a partitioned parent holds no storage. A test reads `pg_class.reloptions` on a child partition | arch §5.2; infra.md §9 | | |
+| B28 | FKs from `deliveries` to `campaigns` and `campaign_runs` are fine (partitioned table referencing a plain table) | arch §5.1 | | |
+| B29 | `delivery_events(provider_event_id, occurred_at, delivery_id null, transactional_id null, type, raw jsonb)`, **`PARTITION BY RANGE (occurred_at)`**, pg_partman **1 week** interval, retention **30 days** with tables dropped (not detached-and-kept) | arch §5.1, §5.2 | | |
+| B30 | `delivery_events` **`UNIQUE (provider_event_id, occurred_at)`** (the partition key must be in every unique key) | arch §5.1; §6.4 dedupe | | |
+| B31 | `delivery_events.delivery_id` has **no FK**: `deliveries` is partitioned (an FK would need `(id, queued_at)`), events can outlive redacted rows, and weekly drops must not cascade. Same for `transactional_id` | arch §5.1 (SA-11 edit 2026-10-16) | | |
+| B32 | `campaign_stats_shards(campaign_id, shard, counters...)`, PK `(campaign_id, shard)`, `CHECK (shard BETWEEN 0 AND 15)`; one counter column per delivery status the UI shows, `bigint default 0` | arch §5.1 | | |
+| B33 | Partition maintenance is **not** pg_cron. Migrations create the partman config and premade partitions; `partman.run_maintenance()` is called by an hourly BullMQ job scheduler in worker-jobs (the job itself can land with S-052/S-062; S-003 only needs the config to be callable). A test calls `run_maintenance()` once and it succeeds | arch §5.2 (SA-11 edit 2026-10-16); arch §7.2 (BullMQ schedulers) | | |
+
+### B.5 Transactional and admin
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B34 | `transactional_emails` carries the legacy columns: `id, user_id, from, recipient, params jsonb, attachments_metadata jsonb[], status, error_code, error_sub_type, accepted_at, sent_at, delivered_at, opened_at, classification, tag, created_at, updated_at`, plus `body_deleted_at` or equivalent for the 30-day body deletion | arch §5.1; `legacy/backend/src/email/models/email-message-transactional.ts:47-109`; D-022 | | |
+| B35 | `transactional_email_recipients(email_id, email, kind 'cc'\|'bcc', error_code)`, PK/unique `(email_id, email, kind)` | arch §5.1; `legacy/backend/src/email/models/email-message-transactional-cc.ts:18-50` | | |
+| B36 | `audit_log(id, at, actor_user_id, actor_api_key_id, actor_ip, action, resource_type, resource_id, details jsonb)`; no `updated_at`, no FK that would block deleting a user (actor ids are plain columns). Grants (insert-only) are S-004 / infra.md §4.3, not this range | arch §5.1, §8.3 | | |
+| B37 | `notices`, `notice_dismissals` exist; columns are under-specified in architecture.md, so I accept a reasonable proposal (`notices(id, title, body, starts_at, ends_at, created_by)`, `notice_dismissals(notice_id, user_id)` PK both) and will copy it into §5.1 | arch §5.1 (gap, SA-11) | | |
+
+### B.6 Ids and sequences
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B38 | `users.id`, `campaigns.id`, `transactional_emails.id` are `bigint GENERATED BY DEFAULT AS IDENTITY` (or a plain sequence default). **Not `GENERATED ALWAYS`**, or the legacy import can't insert legacy ids | arch §5; migration.md §1 | | |
+| B39 | Those three sequences start at **legacy max + 10,000,000**, from a named placeholder (one constant or migration parameter with a comment saying it is replaced from the legacy export before the pilot), not a bare magic number repeated in three places. Other tables' ids start at 1 | arch §5 | | |
+
+### B.7 Process and tests
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| B40 | Migrations are SQL files generated by drizzle-kit and hand-edited where Drizzle can't express it (partitioning, partman, partial indexes, storage params); `drizzle-kit check` is clean; the Drizzle schema doesn't fight the SQL (no drift reported) | D-019; arch §3.1 | | |
+| B41 | Two commits: tables, then partitioning (FE-9 DoD) | tasks.md FE-9 | | |
+| B42 | `*.int.test.ts` runs migrations forward from empty against Testcontainers **Postgres 17 with pg_partman** (the FE-5 image, not stock `postgres:17`) and asserts: partitions exist (`pg_inherits` / `partman.part_config` rows for both tables), the `deliveries` index count is 3, child-partition reloptions (B27), and the two `suppression_policy` rows | S-003 AC; FE-9 DoD | | |
+| B43 | `CREATE EXTENSION pg_partman` goes into a `partman` schema; the migration doesn't need superuser beyond what RDS `rds_superuser` grants (the `migrator` role) | infra.md §4.3; IE-10 will check | | |
+| B44 | Seed script (dev only, refuses to run when `NODE_ENV=production` or env is staging/prod) creates an agency, a domain and a whitelisted officer that can log in by OTP locally | S-003 AC | | |
+| B45 | No table for dropped channels (SMS, Telegram, GovSG), no `*_ops` tables, no `statistics` hot row | arch §1, §6.2; D-015 | | |
+
+---
+
+## Review log
+
+| Date | Range | Story | Result | Findings sent |
+|---|---|---|---|---|
