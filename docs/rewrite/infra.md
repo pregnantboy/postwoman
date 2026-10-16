@@ -388,7 +388,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Queues | SQS oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; `send` waiting > 0 while the limiter is idle, or not decreasing for 10 min while a run is `running` (stuck or paused group); reconciler re-enqueues > 0 (signals lost jobs); **reconciler or sweeper heartbeat missing** |
 | Delivery health | `unconfirmed` deliveries > 0.1% of a run |
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
-| RDS | CPU > 70%; free storage < 20%; connections > 80%; oldest transaction > 10 min; `deliveries` dead tuples > 20% |
+| RDS | CPU > 70%; free storage < 20%; connections > 80%; oldest transaction > 10 min; `deliveries` dead tuples > 20%; **fewer than 2 premade future partitions** for `deliveries` or `delivery_events` (catches silent pg_partman maintenance failure; inserts fail once premade partitions run out) |
 | ElastiCache | Memory > 60% (with `noeviction`, full means writes fail and sending stops); replication lag; failover event; CPU > 70% (Redis is single-threaded) |
 | ECS | Task restarts > 3 per 10 min |
 | Synthetics | Failing 2 runs in a row |
@@ -493,11 +493,27 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
     partitions ahead.
   - `delivery_events` weekly by `occurred_at`, with partitions dropped after 30 days.
   - Redaction **deletes** rows, so emptied `deliveries` partitions are dropped.
+  - **Extension bootstrap:** `CREATE SCHEMA partman; CREATE EXTENSION pg_partman WITH SCHEMA partman`
+    needs `rds_superuser` (`docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL_Partitions.html`).
+    It runs once per environment as the RDS master user (locally from `/docker-entrypoint-initdb.d`),
+    which then grants `migrator` USAGE on `partman` and DML on its config tables. `migrator` is **not**
+    given `rds_superuser`. RDS PG17 ships pg_partman 5.x (5.2.4 on 17.6-17.9, 5.4.3 on 17.10+), so
+    migrations use v5 syntax.
+  - **Maintenance** (architecture §5.2): an hourly BullMQ job scheduler in `worker-jobs` calls
+    `partman.run_maintenance()` (not pg_cron: one scheduler, no parameter-group restart). It creates
+    and drops partitions, which is DDL, and the `jobs` role is DML-only, so it calls a `SECURITY DEFINER`
+    wrapper owned by `migrator` (fixed `search_path`, does nothing else, EXECUTE granted to `jobs`).
+    The session sets a short `lock_timeout` (e.g. 5 s) so a DDL lock never queues behind a long
+    transaction and blocks sends; a timed-out run is retried next hour. Premake covers several missed
+    runs: `deliveries` ≥ 3 months, `delivery_events` ≥ 4 weeks. Alarm in §7.
 - **Vacuum:**
-  - `deliveries` has 3 indexes: PK `(id, queued_at)`, `(run_id, chunk_no)`, and unique
-    `(run_id, recipient, queued_at)`.
+  - `deliveries` has 3 indexes (architecture §5.1 is canonical): PK `(id, queued_at)`,
+    `(active_run_id, chunk_no)`, and `UNIQUE (first_run_id, import_row_no, queued_at)`.
   - `status` is not indexed and `fillfactor=85` is set, so status updates can be HOT.
   - Per-table `autovacuum_vacuum_scale_factor=0.01` and `autovacuum_vacuum_cost_limit=2000`.
+    A partitioned parent has no storage, so these and `fillfactor` go on the pg_partman template
+    table **before** `create_parent` makes the first children (or are also set on the children it
+    already made); template changes only reach children created afterwards.
   - Parameter group: `autovacuum_max_workers=5`, `maintenance_work_mem=1GB`,
     `autovacuum_naptime=15s`.
   - `REINDEX CONCURRENTLY` only when the bloat alarm fires (§7), not on a schedule.
@@ -740,3 +756,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-15 | infra-expert (IE-6) | Consistency pass | Checked against D-001..D-031, backlog v1.0, architecture v3, migration v1 | Changed in infra.md: cited D-027/D-028; pilot runs in prod on the final hostname (D-029); load-test acceptance is 500k at 360/s per S-052b (cost $50); worker `--role` flags and the compose profile per FE-5; question IDs mapped to Q-016/Q-020; section-renumbering map added. Sent to owners (not mine to edit): backlog S-052b says 400/s (D-028 gives 360/s); S-113 should mention per-account DKIM and the Q-019 fallback; architecture and migration.md cite old infra § numbers; decisions Q-010/Q-015/Q-016 cite old § numbers; migration.md v2 must still absorb IE-5 |
 | 2026-10-15 | infra-expert → system-architect (IE-5, v2) | `migration.md` v2 | Confirmed: under sending authorization, events go to the sender's (Postwoman's) configuration set, and bounces/complaints count against Postwoman's account. Pilot: sync over VPC peering (not a nightly snapshot share); Postwoman needs its own permanent primary hostname distinct from the legacy names (Q-009); restrict pilot login to synced users to avoid id/email collisions; SES production access is needed by T-35d. 12 of the 14 v1 findings are not yet in v2 (DKIM plan and id gap are in); stale infra § references listed | Pending SA's v3. The plan is feasible once these are applied; no escalation |
 | 2026-10-15 | infra-expert (IE-6, final) | `migration.md` v3, architecture v3 cross-references | All 14 IE-5 findings present (D-032); stale § references fixed in both docs; peering at T-60d matches §3; pilot on final hostnames matches §2. One gap sent to system-architect: during the pilot, restrict Postwoman login to users already synced from legacy (or upsert by email keeping the legacy id), so a pilot officer's first login can't create a user that collides with the nightly sync | **Resolved:** system-architect applied it (pilot login limited to synced users, upsert by email), plus Postwoman's own primary hostname in Q-009, the T-35d quota gate and MAIL FROM at republish. IE-5 and IE-6 closed |
+| 2026-10-16 | system-architect → infra-expert | infra.md §9 stale `deliveries` keys; arch §5.2 partman points (c5a8f98) | Index keys pre-dated FE-2 C1/C2; maintenance caller, template storage params, extension privilege | §9 aligned to arch §5.1 keys. Agreed: BullMQ hourly `run_maintenance()` (via a `migrator`-owned SECURITY DEFINER wrapper, short `lock_timeout`), storage params on the template before `create_parent`, extension created by the master user in a bootstrap (not `migrator` with `rds_superuser`); partitions-ahead alarm added to §7 |
