@@ -1,10 +1,10 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.5, after the IE-6 consistency pass.** Checked against:
-- `decisions.md` D-001..D-031;
+Owner: infra-expert. Status: **v0.6, after Sprint 1 and the IE-12 check against migration v4.** Checked against:
+- `decisions.md` D-001..D-044;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
-- `migration.md` v3, which includes all 14 IE-5 findings and D-032.
+- `migration.md` v4 (D-043, D-044: no legacy campaign history is migrated), which keeps all 14 IE-5 findings.
 
 SA-4 and IE-4 are complete. No disagreements remain.
 
@@ -172,7 +172,10 @@ timeout.
 - The transactional email size limit (1 MiB body + 10 MB attachments,
   `legacy/backend/src/core/config.ts:511-517,737-743`) is enforced in the app.
 
-**Migration-only connectivity** (`migration.md` §5; from T-45d to T+14d, then removed):
+**Migration-only connectivity** (`migration.md` §5; from T-60d, no later than T-40d, to T+14d, then
+removed). Since D-043 it carries only officers and config, `legacy_campaigns(id, owner_user_id, name)`,
+protected-message payloads, blacklist/unsubscribes and their deltas, and the pilot sync; no campaign
+or delivery history:
 - VPC peering between the legacy prod VPC (`vpc-0e71dfc6b3c022b7a`, `legacy/sst/stacks/MyStack.ts:99`)
   and the Postwoman prod VPC.
 - Routes only between the legacy RDS subnets and the Postwoman private-app subnets.
@@ -231,6 +234,7 @@ Each ECS service has its own task role; the execution role is separate.
 | `worker-send` | `ses:SendEmail` on the identity ARNs + configuration-set ARNs, **including the legacy account's authorized identity ARNs** during the sending-authorization period (`migration.md` §4; the same applies to `api` and `worker-jobs`). Events still go to Postwoman's own configuration set, and bounces/complaints count against Postwoman's account (`docs.aws.amazon.com/ses/latest/dg/sending-authorization-delegate-sender-tasks-notifications.html`); `rds-db:connect` as `worker` | S3, SQS, SES identity management |
 | `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications); `rds-db:connect` as `jobs` | SES identity management |
 | `migrate` | `rds-db:connect` as `migrator` | Everything else |
+| `migration-copy` (S3 Batch Operations, prod only, T-14d to T+14d, then deleted) | Trusted by `batchoperations.s3.amazonaws.com`. `s3:GetObject`/`GetObjectVersion` on the legacy attachments bucket (granted by its bucket policy, `migration.md` §2) and `kms:Decrypt` on its key if it is a CMK; `s3:PutObject` and `s3:PutObjectTagging` on `attachments/*` (copies replace tags with an empty set) with `kms:GenerateDataKey` on `files`; read the manifest and write the completion report in a migration prefix of `audit` | Any other bucket, including legacy upload (CSV) buckets: they are not copied (D-043), only deleted at decommission |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
 **SES conditions.**
@@ -422,6 +426,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | S3 `attachments` | Versioning; noncurrent versions expire after 30 days | While links must resolve (D-007) |
 | S3 `uploads` / `exports` | Lifecycle delete | 30 / 7 days |
 | S3 `audit` | Object Lock compliance | Q-I8 (placeholder 2 years) |
+| Legacy archive (`migration.md` §9, D-032) | One **redacted** snapshot of the final legacy DB, copied into the backup account vault (same region, re-encrypted with our key, Vault Lock). It is the only record of legacy campaigns after D-043; it holds no recipient-level rows | Human (Q-I8 / Q-016) |
 | Secrets / KMS | 30-day recovery windows, deny-delete, escrow for imported legacy keys | — |
 | Infrastructure | Recreated from Pulumi stacks; no hand-made resources (legacy is click-ops apart from the crons, IE-1 §7) | — |
 
@@ -502,7 +507,7 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
 
 **Postgres** (architecture §6.3): per message, about 1 insert + 2 batched updates + 1-2 event
 updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, plus index writes.
-- **`db.r7g.large` Multi-AZ, 400 GiB gp3.** At ≥ 400 GiB, RDS gp3 gives a 12,000 IOPS / 500 MiB/s
+- **`db.r7g.large` Multi-AZ, 400 GiB gp3.** The database starts nearly empty (D-043: only officers, config, `legacy_campaigns` and protected payloads move), so 400 GiB is for the IOPS baseline, not data. At ≥ 400 GiB, RDS gp3 gives a 12,000 IOPS / 500 MiB/s
   baseline at no extra IOPS charge.
 - **Load-test gate:** CPU > 60% or rising commit latency at target rate means moving to
   `db.r7g.xlarge` (one 60-120 s failover).
@@ -598,6 +603,11 @@ plus migrate 5, gives about 155.
 | **BullMQ Pro licence** (not AWS) | — | — | **TBD** | Vendor quote needed; a team licence may cover all environments. Procurement is open (Q-013). Not in the AWS total |
 
 **One-off:** the 500k-recipient load test costs about $50 of SES ($100 with the optional 1M run), plus a day of staging at prod size
+
+**One-off (migration, D-043 scope):** small. S3 Batch Operations for attachments only (per job plus
+per million objects), the GuardDuty scan of the copied attachment GB, and two rehearsal restores of a
+legacy snapshot for a few days each. Ongoing: the redacted legacy archive snapshot at backup storage
+rates; its size is known after redaction.
 (about $40).
 
 **Cost levers, biggest first:**
@@ -792,3 +802,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | system-architect → infra-expert | infra.md §9 stale `deliveries` keys; arch §5.2 partman points (c5a8f98) | Index keys pre-dated FE-2 C1/C2; maintenance caller, template storage params, extension privilege | §9 aligned to arch §5.1 keys. Agreed: BullMQ hourly `run_maintenance()` (via a `migrator`-owned SECURITY DEFINER wrapper, short `lock_timeout`), storage params on the template before `create_parent`, extension created by the master user in a bootstrap (not `migrator` with `rds_superuser`); partitions-ahead alarm added to §7 |
 | 2026-10-16 | system-architect → infra-expert | Bootstrap + maintenance detail (arch 2b469b8) | Roles/timeouts/extension in a master-user bootstrap; `ops.run_partition_maintenance()` wraps `run_maintenance()`; keep default partitions | **Agreed** and mirrored in §4.3, §7, §9. Added: `SET lock_timeout` on the wrapper; default-partition rows block that range's maintenance until moved |
 | 2026-10-16 | infra-expert (IE-7..IE-11) | Sprint 1 compose, Dockerfile, CI, migrations | Parity checklist, then reviews of FE-7/FE-8/FE-9 ranges; full log in `notes/infra-expert-sprint1-checklist.md` | All blocking findings fixed (dev deps in runtime image, postgres healthcheck race, `infinite_time_partitions`, RDS-master membership in bootstrap, `--passWithNoTests`). Added from the build: role timeouts (§3), RDS engine ≥ 17.10 (§1), bucket CORS + presign checksum setting (§1), ECS init process (§13), SeaweedFS (D-041). §12 rewritten to the built stack. Open: S-007 (IAM auth + TLS) before the first AWS deploy |
+| 2026-10-16 | infra-expert (IE-12) | `migration.md` v4 (a7c6e08, c6a04c7, 81ae4a1), D-043, D-044 | Infra assumptions about migrating campaign history | Changed: §3 peering window (T-60d, matching migration §5.1) and what it carries; §4.3 `migration-copy` role for the attachments-only Batch Ops copy; §8 legacy-archive row; §9 RDS starts nearly empty; §10 one-off migration costs. No volume or cost line assumed migrated history. D-032(2) wording sent to PM (archive holds no recipient-level rows) |
