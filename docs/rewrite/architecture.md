@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.1 (2026-10-16, D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.2 (2026-10-16, D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. Awaiting fullstack-engineer FE-2. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -70,7 +70,7 @@ flowchart LR
 | API | **Express 5** + Zod validation middleware on every route + pino-http with log redaction. **No OpenAPI generation** (out of scope) | decided (D-037) | Most familiar and mature Node framework; legacy uses Express (`legacy/backend/src/core/loaders/express.loader.ts`). Per-route validation is our convention, enforced in review and by a test (4.2) | Fastify, NestJS, Hono (useSend) |
 | Frontend | React 19 + Vite SPA, React Router, TanStack Query; **static build served by the `api` container behind the ALB** (no CloudFront) | decided (D-037; no-CloudFront D-027) | Logged-in app, no SEO; citizen URLs carry PII, so TLS and logs stay in ap-southeast-1 | Next.js (useSend); CloudFront + S3 |
 | Email editor | **TipTap 3** (ProseMirror), storing HTML, with extensions for inline styles, tables, Word paste and `{{keyword}}` in `href`; accepted after the S-031s spike (D-042). No legacy body is ever loaded into it, because no legacy campaigns are migrated (D-043; D-030's read-only fallback is superseded). No raw-HTML editing for officers | decided (D-020, D-042, D-043) | Maintained; email-safe HTML output passes the legacy sanitiser (S-031s) | Lexical, Maily |
-| Database | **PostgreSQL 17** on RDS, **no RDS Proxy**, small fixed pools, IAM auth. **Two users** provided by the environment, `migrator_user` and `server_user`, and **two URLs**: writer and read (reader endpoint); routing rules in 5.4 | decided (D-037, D-046) | Source of truth for per-recipient state; starts empty (D-045) | Aurora; Multi-AZ DB cluster |
+| Database | **Aurora PostgreSQL ≥ 17.10** (writer + built-in reader endpoint), **no RDS Proxy**, small fixed pools. **Two users**, `migrator_user` and `server_user`, same names in every environment, authenticated by **passwords in the DB URLs** over TLS (no IAM tokens for now). **Two URLs**: writer and reader; routing rules in 5.4 | decided (D-037, D-046, D-050, D-051) | Source of truth for per-recipient state; starts empty (D-045) | RDS Multi-AZ instance |
 | ORM | **Drizzle** + drizzle-kit SQL migrations (section 3.1) | decided (D-019) | Raw-SQL-heavy pipeline, partitioning; `COPY` inside the same transaction as the advisory lock (fullstack-engineer) | Prisma |
 | Queues | **BullMQ Pro** on ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey. Node-based, Multi-AZ, cluster mode off, `noeviction`, `removeOnComplete`/`removeOnFail` on every queue | decided (D-016) | Groups for per-campaign fairness and stop; global limiter for the SES account rate; delayed jobs; job schedulers | n/a |
 | Inbound SES events | Config set -> SNS -> SQS `provider-events` (raw delivery, queue policy) -> worker-jobs | decided (D-037, D-006) | No public email callback endpoint (D-006) | HTTPS SNS (legacy, useSend) |
@@ -119,7 +119,7 @@ flowchart TB
     jobs[jobs queue: import, materialise,<br/>export, digests, reminders,<br/>redaction, sweeper, reconciler,<br/>audit export]
     ingest[SQS consumer<br/>SES events]
   end
-  pg[(RDS PostgreSQL 17)]
+  pg[(Aurora PostgreSQL 17<br/>writer + reader)]
   redis[(ElastiCache Redis OSS 7.1<br/>then Valkey after Q-017<br/>BullMQ, sessions, OTP, rate limits)]
   sqs[[SQS provider-events + DLQ]]
   s3[(S3: uploads, attachments,<br/>exports, audit Object Lock)]
@@ -328,11 +328,10 @@ Admin
 
 - **Users and extension (D-046, replaces the role part of D-040).** The environment provides two login
   users: `migrator_user` (owns the schema, runs migrations) and `server_user` (api and every worker).
-  Postwoman creates no roles and sets no `ALTER ROLE` defaults. pg_partman is not a trusted extension on
-  RDS, so `CREATE SCHEMA partman` + `CREATE EXTENSION pg_partman` (v5) + `migrator_user`'s partman grants
-  need `rds_superuser` once per environment. Who runs that is open with the human (infra.md Q-I15): the
-  first migration if `migrator_user` has `rds_superuser`, else a short one-off script run by the human or
-  a db-init task with the master secret. Locally, `/docker-entrypoint-initdb.d` (and the Testcontainers
+  Postwoman creates no roles and sets no `ALTER ROLE` defaults. pg_partman is not a trusted extension, so
+  `CREATE SCHEMA partman` + `CREATE EXTENSION pg_partman` (v5) + `migrator_user`'s partman grants need
+  `rds_superuser` once per environment: **the human runs that short script as the master user** (D-051,
+  D-050 path B). Migrations assume it has run. Locally, `/docker-entrypoint-initdb.d` (and the Testcontainers
   setup) creates the two users and runs the same script. Everything else is in migrations run as
   `migrator_user`: tables, the `ops` schema, `create_parent`, and the `server_user` grants (8.2) with
   `ALTER DEFAULT PRIVILEGES IN SCHEMA public` (no `FOR ROLE`), so partitions created later by maintenance
@@ -356,9 +355,8 @@ Admin
   plus the S3 import CSV. Counts survive in `campaign_stats_shards`. Export is refused afterwards, as
   in legacy (`legacy/backend/src/core/middlewares/campaign.middleware.ts#isCampaignRedacted`). Empty
   monthly partitions are dropped (typically after 2-3 months) (IE-4 #5).
-- `protected_messages` are **not** redacted at 30 days: the citizen's `/p/:id` link must keep working, and
-  the payload is encrypted with a key the server never sees. Their retention period is a PM question
-  (section 11).
+- `protected_messages` are **kept forever** and never redacted, so citizens' `/p/:id` links never expire
+  (D-049). The payload is encrypted with a key the server never sees.
 - Transactional bodies: 30 days. `delivery_events`: weekly partitions dropped after 30 days. `audit_log`: per government retention (infra.md placeholder: 2 years in S3, 1 year in the DB).
 - Vacuum: per-table `autovacuum_vacuum_scale_factor=0.01` on `deliveries`, a parameter group per
   infra.md, `REINDEX CONCURRENTLY` only when the bloat alarm fires (not scheduled). **No long transactions**: imports
@@ -383,8 +381,11 @@ guess. M-01 is a different feature: real members and enforced suppression (ADR 0
 
 ### 5.4 Writer and reader (D-046)
 
-The app gets a writer URL and a read URL. Where there is no replica (local, tests, or prod until one
-exists) both URLs point at the same instance, so the code path is the same everywhere. **The default is
+The app gets a writer URL and a read URL: Aurora's cluster (writer) endpoint and its reader endpoint
+(D-051). The reader endpoint spreads connections across the Aurora replicas, which read the same shared
+storage, so lag is normally well under a second but is not zero; the rules below assume it can be
+seconds. Locally and in tests both URLs point at the same Postgres, so the code path is the same
+everywhere. **The default is
 the writer**; a query uses the reader only if it is on the left-hand list. Once a request or job has
 written, the rest of it stays on the writer.
 
@@ -400,9 +401,11 @@ written, the rest of it stays on the writer.
 | | Transactional API, including `GET /v1/transactional/email/:id` (integrators poll right after `POST`) |
 | | Redaction and partition maintenance |
 
-Prod has a reader at the writer's instance class (it is the failover target) with a lag alarm. Replica
-recovery conflicts are handled by retrying the page, not by raising `max_standby_streaming_delay` (adds
-lag) or enabling `hot_standby_feedback` (bloats `deliveries` on the writer) (infra.md §9).
+Prod has at least one Aurora replica at the writer's instance class (it is the failover target) with a
+replica-lag alarm. A reader query can still be cancelled while the replica applies changes from the
+writer: export pages run in short transactions and a cancelled page is retried. Reader settings are not
+tuned for long queries; infra-expert confirms the Aurora-specific parameters (infra.md §9). After a
+failover the reader endpoint can briefly point at a different instance; the pools reconnect.
 
 In code, `core/src/db` exports `db` (writer) and `dbRead` (reader). Module read methods that may use the
 reader take the handle as a parameter, so the choice is visible at the call site (S-008).
@@ -460,7 +463,7 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
   1. If `campaign_runs.status <> 'running'`, complete the job without sending.
   2. Claim: `UPDATE deliveries SET status='sending', attempt=attempt+1, lease_until=now()+'180 s'
      WHERE active_run_id=$1 AND chunk_no=$2 AND status='queued' RETURNING id, attempt, recipient, params`.
-     A redelivered job gets only rows still `queued`. The 180 s lease is longer than a Multi-AZ failover (IE-4 #2).
+     A redelivered job gets only rows still `queued`. The 180 s lease is longer than an Aurora failover (IE-4 #2).
   3. Send row by row with bounded concurrency, spread across the second. Re-check the run status
      every 10 messages. Render (templating, theme, opaque v2 unsubscribe link, RFC 8058 headers) and
      call `SendEmail` with `EmailTags` `delivery_id`, `run_id` (values `[A-Za-z0-9_-]`, FE-2).
@@ -562,7 +565,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 |---|---|
 | Worker task killed | BullMQ redelivers the stalled job, which skips claimed rows; those become `unconfirmed` after the lease. No dead-worker table or ECS `ListTasks` (`legacy/worker/src/core/loaders/message-worker/util/assignment.ts`). |
 | Redis failover | Sending pauses briefly; the reconciler rebuilds jobs; sessions lost. |
-| DB failover (60-120 s) | Jobs fail and retry with backoff; the 180 s lease covers it. |
+| DB failover (Aurora: usually well under a minute; budget 120 s) | Jobs fail and retry with backoff; the 180 s lease covers it. Pools drop dead connections and reconnect to the cluster endpoint. |
 | SES throttling / daily quota | Limiter below quota; manual backoff on throttle; on daily quota exhaustion, pause the `send` queue and alarm. |
 | Event backlog | SQS absorbs it; stats lag; alarm on queue age. |
 | Malware found | GuardDuty tag + event set the attachment to `infected`; the link returns 410; the officer is notified. |
@@ -599,9 +602,10 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   `response-content-type=application/octet-stream` (IE-4 #10).
   Transactional attachments (≤ 10 MB) aren't stored; SES scans outbound mail for viruses (infra-expert).
   CSV uploads aren't scanned (parsed as text, never served).
-- Secrets: separate Secrets Manager entries (unsubscribe token key, OIDC key, session secret). No legacy
+- Secrets: separate Secrets Manager entries (unsubscribe token key, OIDC key, session secret, and the DB URLs:
+  writer and reader for `server_user`, writer for `migrator_user`, each with its password, D-051). No legacy
   secrets are carried over (D-045). SES via the task role. No baked `.env` (IE-1 hazard 1).
-- DB: IAM auth, two users from the environment (D-046): `migrator_user` (schema owner) and `server_user`
+- DB: password auth over TLS (D-051), two users with the same names in every environment (D-046, D-050): `migrator_user` (schema owner) and `server_user`
   (api and all workers; DML on app tables, `EXECUTE` on the partition-maintenance wrapper, no DDL).
   Module ownership is enforced in code (boundary lint, ADR 0002), not by DB roles; IAM still differs per
   service. Migrations grant `server_user` DML on all tables and sequences in `public`, then revoke two
@@ -671,15 +675,14 @@ tRPC dashboard, Hono public API, Prisma, BullMQ (OSS), TipTap editor, a separate
 
 ## 11. Open questions (not decided here)
 
-Answered: earlier questions in D-015, D-022, D-029 and D-045 (no migration, no legacy links; webhooks
-post-MVP as backlog S-123). Still open with the human:
+Answered: earlier questions in D-015, D-022, D-029, D-045 (no migration, no legacy links; webhooks
+post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (Aurora, password URLs). Still open with the human:
 
 1. Q-009: Postwoman's own primary hostname and its DNS owner (narrowed by D-045).
 2. Q-012: real volumes and SES quota (sets the limiter numbers and worker counts).
 3. Q-013: BullMQ Pro licence for government production.
 5. Q-017: BullMQ Pro on Valkey (until then, Redis OSS 7.1).
 6. Q-018: SES tenants per agency (`agencies.ses_tenant` reserved).
-7. Retention of Postwoman's own `protected_messages` (Q-020 closed with D-045, but the question remains for new messages; raised to PM).
 
 ## 12. Review log
 
@@ -742,6 +745,7 @@ post-MVP as backlog S-123). Still open with the human:
 | 2026-10-16 | human (D-045) | Brand-new app: no data ported, no legacy links or keys | Applied (v4.0): scope (1); citizen routes on own hostname (4.2); ids from 1, no offsets, no `legacy_campaigns`, one API-key scheme, one protected-message format, `suppressions.via` without legacy values (5, 5.1); secrets and crypto (8); §9 rewritten as coexistence; ADR 0004 superseded. S-003 schema simplifications proposed to PM for next sprint |
 | 2026-10-16 | human (D-046) | Two DB users (`migrator_user`, `server_user`), writer + read URLs | Applied (v4.1): §3 row; 5.2 bootstrap now extension + grants + role defaults only, wrapper owned by `migrator_user` with `EXECUTE` to `server_user`, `SET LOCAL` for long jobs; new 5.4 writer/reader rules (default writer); 8.2 grants: no per-module roles, keep insert-only `audit_log` and read-only `suppression_policy`. Bootstrap/wrapper design sent to infra-expert |
 | 2026-10-16 | infra-expert (D-046 DB design) | No roles bootstrap; extension per Q-I15; grants in migrations; timeouts per service via `PGOPTIONS` | Agreed, replacing my `ALTER ROLE` + `SET LOCAL` proposal (simpler, no `CREATEROLE`). Added: revoke writes on `suppression_policy` as well as `audit_log` (5.2, 8.2) |
+| 2026-10-16 | human (D-049, D-051) | Aurora PostgreSQL ≥ 17.10; human installs pg_partman; password URLs; same user names; protected messages kept forever | Applied (v4.2): §3 row, diagram, 5.2 extension step and protected retention, 5.4 checked for Aurora's reader endpoint (still holds: default writer, reader only for lag-tolerant reads; locally both URLs one DB), 7.3 failover, 8.2 secrets and DB auth, §11 closed |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
