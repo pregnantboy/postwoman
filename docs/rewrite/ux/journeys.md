@@ -48,7 +48,7 @@ Chosen by the lead, agreeing with the UX-1 guess and adjusted for mailing lists:
 
 ## 2. Campaign flow at a glance
 
-The step order stays the same as legacy email so migrating officers recognise it
+The step order stays the same as legacy email so officers who used Postman recognise it
 (`components/dashboard/create/email/EmailCreate.tsx:18-23`).
 
 | Step | Contents |
@@ -160,8 +160,8 @@ by hand (#6).
    - **Duplicates removed:** "48 repeated addresses were removed. Each person gets one message."
      Toggle: "Keep duplicates (send more than one message to the same person)", off by default.
    - **Unsubscribed:** for a list campaign, "Unsubscribed from this list"; for a one-off file,
-     "Unsubscribed from your earlier campaigns" (officer scope, enforced, including legacy
-     unsubscribes imported at cutover). The two scopes don't cross (D-013, D-022, ADR-0003).
+     "Unsubscribed from your earlier campaigns" (officer scope, enforced). The two scopes don't
+     cross (D-013, D-022, ADR-0003).
    - **Won't be sent (bounced before):** global blacklist (F-54).
    - Field check: "Fields in your message: `name` found, `clinic` missing." Plus empty-value
      counts per field ("41 rows have an empty `date`"), with a link to set a fallback (J2).
@@ -266,7 +266,7 @@ browser and never stored; it's lost on refresh or going back (#7, lines 163-166)
     by the last 4 characters of your NRIC" (`create/email/EmailTemplate.tsx:87-88`).
 - Test send unlocks with a chosen recipient's password; the success message says which row.
 - Citizen unlock page (`components/protected/Protected.tsx`) is rebuilt with the same behaviour
-  and keeps old `v1` links working (D-007). New lockout (D-023): after 5 wrong passwords the
+  (Postwoman links only; legacy `/p/1` links are out of scope, D-045). New lockout (D-023): after 5 wrong passwords the
   message locks for 15 minutes. The page says so plainly before and after:
   - after the 2nd wrong try: "That password didn't work. You have 3 more tries before this message is
     locked for 15 minutes."
@@ -277,7 +277,7 @@ browser and never stored; it's lost on refresh or going back (#7, lines 163-166)
     while the citizen waits.
   - The separate per-IP limit (S-072) shows a friendly "Too many requests" page, not a raw 429.
 
-**Fixes:** #7. **Implements:** F-28, F-33, D-007, D-023, D-024.
+**Fixes:** #7. **Implements:** F-28, F-33, D-023, D-024.
 
 ### J7. Track delivery and export the report (wireframed in 03)
 
@@ -338,15 +338,9 @@ Load errors show "Couldn't load this campaign. Retry" instead of "Page not found
 Duplicate (F-13) says what is copied: "Copies the message and settings. Recipients and test sends
 are not copied." This matches legacy's template-only duplicate (F-13).
 
-No legacy campaigns are migrated (D-043, superseding D-029 (3)): every officer starts with an
-empty list, and Duplicate only copies Postwoman campaigns. Officers will look for their old
-campaigns, so the empty state (P-9) explains (D-044; the legacy hostname moves to Postwoman at
-cutover, so old campaigns can't be viewed there afterwards):
-- During the pilot: "Campaigns from the old Postman won't be moved to Postwoman. Export what you
-  need from Postman before [cutover date]."
-- After cutover: "Campaigns from the old Postman weren't moved to Postwoman."
-
-Primary action: "Create campaign".
+Postwoman starts with an empty database (D-045), so every officer's first visit shows the
+first-use state (P-9): "Your campaigns will appear here. Create your first campaign to send an
+email to a list or a file of recipients." Primary action: "Create campaign".
 
 **Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
 
@@ -419,16 +413,15 @@ It doesn't stop future sends (F-55).
 - The reason is optional and asked after unsubscribing ("Tell us why (optional)") (D-022).
 - Confirmation: "You won't get emails from this list again." plus "Subscribe me back".
 - One-click unsubscribe (RFC 8058) from mail clients needs no page (D-013).
-- Legacy links and the `test` version from test emails keep working (D-007,
-  `Unsubscribe.tsx:48-50`).
+- Unsubscribe links in test emails open a test version that changes nothing (as legacy does,
+  `Unsubscribe.tsx:48-50`). Legacy `v1` unsubscribe links are out of scope (D-045).
 - One-off CSV campaigns: the unsubscribe is **enforced** for that officer's future one-off
   campaigns (officer scope, D-022, ADR-0003), replacing the earlier advisory default (Q-008 b).
-  Copy: "You won't get more emails like this from {sender name}, {agency}." Legacy v1 links write
-  the same officer-scope suppression (ADR-0004).
+  Copy: "You won't get more emails like this from {sender name}, {agency}."
 - Too many requests from one address (per-IP limit, S-070): a friendly page, "Too many requests.
   Wait a minute and try again", not a raw 429.
 
-**Implements:** F-55, D-007, D-013, D-022.
+**Implements:** F-55, D-013, D-022.
 
 ### J12. API keys (no wireframe)
 
