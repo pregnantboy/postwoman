@@ -739,6 +739,9 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   - `ci` (OIDC roles §4.2, permissions boundary).
 
   Stack references link them.
+- **ECS task definitions:** set `linuxParameters.initProcessEnabled = true` (compose uses `init: true`), so
+  SIGTERM reaches Node and BullMQ workers drain on scale-in and deploys. The image runs as `node`
+  (uid 1000); `readonlyRootFilesystem` can be enabled once the app is confirmed not to write outside `/tmp`.
 - **Not in IaC:** agency custom From identities. The app creates them at runtime through the admin
   flow (F-80), as useSend does
   (`reference/usesend/apps/web/src/server/service/domain-service.ts`). IaC must not delete them on
