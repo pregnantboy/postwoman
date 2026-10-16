@@ -340,9 +340,13 @@ are not copied." This matches legacy's template-only duplicate (F-13).
 
 No legacy campaigns are migrated (D-043, superseding D-029 (3)): every officer starts with an
 empty list, and Duplicate only copies Postwoman campaigns. Officers will look for their old
-campaigns, so the empty state (P-9) says where they are: "Campaigns you sent from the old Postman
-aren't here. You can still view them at legacy.postman.gov.sg until [switch-off date]." Primary
-action: "Create campaign". After switch-off, the sentence about legacy is removed.
+campaigns, so the empty state (P-9) explains (D-044; the legacy hostname moves to Postwoman at
+cutover, so old campaigns can't be viewed there afterwards):
+- During the pilot: "Campaigns from the old Postman won't be moved to Postwoman. Export what you
+  need from Postman before [cutover date]."
+- After cutover: "Campaigns from the old Postman weren't moved to Postwoman."
+
+Primary action: "Create campaign".
 
 **Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
 
