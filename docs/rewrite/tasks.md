@@ -12,11 +12,10 @@
 - **Sprint 1 result:** S-001, S-002, S-003, S-031s done (reviews passed; CI verified locally only).
   Decisions this sprint: D-038 (build starts), D-039 (merged cells, human to confirm), D-040 (bootstrap
   SQL per environment), D-041 (SeaweedFS), D-042 (TipTap accepted), D-043 (no legacy campaigns
-  migrated; supersedes D-030, D-029(3)), D-044 (links kept; no transactional history; export before T0).
+  migrated), D-044, then **D-045: brand-new app, empty database, no legacy data or links** (supersedes D-007, D-029, D-032, D-035, D-043, D-044, ADR-0004; transactional API keeps the legacy contract).
 - **Human actions:** push `build/sprint-1` (stacked on `docs/rewrite-plan-v1`) and add the
-  `NPM_TASKFORCESH_TOKEN` repo secret; Pulumi needs infra.md §1 (RDS ≥ 17.10, bucket CORS), §3 (role
-  timeouts), §9 (run bootstrap SQL once per env, D-040), §13 (ECS init process); capture Google Docs and
-  Outlook paste samples for S-031b; answer Q-009 (hostname, earliest deadline).
+  `NPM_TASKFORCESH_TOKEN` repo secret; Pulumi needs the infra.md items listed in its Sprint 1 review log (being revised for D-045); capture Google Docs and
+  Outlook paste samples for S-031b; answer Q-009 (Postwoman's own hostname).
 - **Next sprint candidates:** S-004 audit log (also narrows DB grants), S-010/S-011 login + sessions,
   S-031a editor core, S-007 before any AWS deploy. MVP totals in backlog.md need re-totalling.
 - **Open for the human:** Q-009 and the other open questions in decisions.md.

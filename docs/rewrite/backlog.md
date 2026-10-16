@@ -23,7 +23,7 @@ Feature IDs (`F-NN`, `M-01`, `G-NN`) are from `legacy-inventory.md`; journeys (`
 ## MVP cut line
 
 **MVP = every P0 and P1 story (epics E0–E11).** It is the smallest product that lets OGP switch
-off legacy for email and keep every already-sent link working (D-007). Everything under
+off legacy for email. It is a brand-new app with an empty database: no legacy data is ported and legacy links are out of scope (D-045). Everything under
 "Below the cut line" (E12) waits.
 
 | Bucket | Engineer-days | With 20% contingency |
@@ -32,7 +32,7 @@ off legacy for email and keep every already-sent link working (D-007). Everythin
 | P1 | 46 | ~55 |
 | **MVP (P0 + P1)** | **231** | **~277 (about 55 engineer-weeks for one engineer; ~28 weeks for two, if the work splits cleanly)** |
 
-**Totals are stale after D-043/D-044** (S-031b and S-110b shrank, S-007 added, S-110a lost campaigns); fullstack-engineer to re-total.
+**Totals are stale after D-043/D-044/D-045** (S-031b and S-110b shrank, S-007 added, S-110a lost campaigns); fullstack-engineer to re-total.
 
 Conditional priorities, pending usage data (Q-002): S-012 one.gov.sg login moves to P0 if most
 officers already use it; S-083 campaign API moves to P2 if no agency uses it. If the MVP must
@@ -65,7 +65,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-020 | Campaign list (F-10) | Paged list; search by name; filter by status (draft, scheduled, sending, stopped, sent, halted); sort by created/sent; empty, loading and error states per `ux/wireframes`; the empty state says campaigns sent from the old Postman aren't migrated (D-043, D-044; `ux/journeys.md` J8); before cutover, pilot officers see "export what you need from Postman before [T0 date]" | P0 | FE | M 4 | todo |
+| S-020 | Campaign list (F-10) | Paged list; search by name; filter by status (draft, scheduled, sending, stopped, sent, halted); sort by created/sent; empty, loading and error states per `ux/wireframes`; the empty state invites the officer to create a first campaign (D-045) | P0 | FE | M 4 | todo |
 | S-021 | Create campaign (F-11) | Name required; type: email or password-protected email; lands on the Message step | P0 | FE | S 1 | todo |
 | S-022 | Rename, delete, duplicate (F-12, F-13) | Delete is soft with a confirm naming the campaign; duplicate copies the message only, name "Copy of …"; delete not offered for scheduled or sending campaigns; duplicate dialog says what is copied | P1 | FE | S 2 | todo |
 | S-023 | Auto-save drafts and free step navigation (F-14) | Changes save without a modal; officer can open any step; "Review and send" lists every blocker with a link (J5) | P0 | FE | M 5 | todo |
@@ -126,15 +126,13 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
 | S-070 | Unsubscribe v2 with one-click (F-55, D-013) | Opaque token links; RFC 8058 `List-Unsubscribe-Post`; per-list or per-officer suppression; optional reason asked after (D-022); "subscribe me back"; per-IP rate limit returns 429 with a friendly page | P0 | FE | M 5 | todo |
-| S-071 | Legacy unsubscribe links keep working (D-007) | `/unsubscribe/v1?c&r&h` links from legacy emails validate with the imported HMAC key and create an officer-scope suppression (ADR-0004) | P0 | FE | S 2 | todo |
-| S-072 | Protected email unlock page v1 + v2 (F-28, D-007) | Legacy `/p/1/:id` links decrypt migrated payloads byte-for-byte; `v2` for new campaigns; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page | P0 | FE | M 4 | todo |
-| S-073 | Legacy attachment links keep working (F-58, D-007) | `/v1/attachments/:id/:name` from sent emails resolve after cutover; per-IP rate limit returns 429 with a friendly page | P0 | FE | S 2 | todo |
+| S-072 | Protected email unlock page (F-28) | `v2` payloads for Postwoman campaigns decrypt in the browser; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page. Legacy `/p/1` links out of scope (D-045) | P0 | FE | FE to re-size after D-045 | todo |
 
 ## E8. Programmatic API (J12)
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-080 | API keys (F-70) | Create (shown once), list (last 5 chars), edit contacts, delete; 6-month expiry; legacy keys keep working (ADR-0004); expiry badge in the list; the copy-once dialog can't close until the officer ticks "I've saved this key" | P0 | FE | M 4 | todo |
+| S-080 | API keys (F-70) | Create (shown once), list (last 5 chars), edit contacts, delete; 6-month expiry; expiry badge in the list; the copy-once dialog can't close until the officer ticks "I've saved this key" | P0 | FE | M 4 | todo |
 | S-081 | API key expiry reminders (F-71) | Emails at 28/14/3/1 days to notification contacts, sent by an internal job (not via the public API) | P1 | FE | S 2 | todo |
 | S-082 | Transactional email API (F-72) | Same request/response contract as `legacy/backend/src/email/routes/email-transactional.routes.ts`, with contract fixtures from `legacy/backend/src/email/routes/tests/email-transactional.routes.test.ts` and `legacy/bruno/postman-email/`; cc/bcc ≤ 49; attachments ≤ 10 MB with the extension allow-list; classification, tag, disable_tracking; per-user rate limit; new optional idempotency key; bodies kept 30 days | P0 | FE | L 8 | todo |
 | S-083 | Campaign API via API key (F-75) | Create, upload, send email campaigns with an API key, as legacy (no OpenAPI, D-037) | P1 | FE | M 4 | todo |
@@ -156,16 +154,12 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-101 | Navigation, guide/contact links, error page (F-94, F-96) | Unknown routes show the error page, not a blank page | P0 | FE | S 2 | todo |
 | S-102 | Accessibility verification | axe checks in CI on every page; manual keyboard and screen-reader audit of the 3 wireframed journeys against `ux/accessibility.md` (WCAG 2.2 AA) before pilot | P0 | FE | M 3 | todo |
 
-## E11. Migration and cutover (`migration.md`)
+## E11. Launch (D-045; no data migration)
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-110a | Import legacy data: accounts and config | Officers, agencies, domains, from-addresses, API key hashes, blacklist, unsubscribes → enforced officer-scope suppressions (D-022); legacy ids kept; row counts reconciled. **No campaigns or templates** (D-043) | P0 | FE | M 5 | todo |
-| S-110b | Import legacy link artefacts (D-007, D-043) | Protected payloads byte-for-byte, attachment objects, `legacy_campaigns(id, owner_user_id, name)` incl. deleted campaigns, with the FK changes in arch §5.1 (new migration); none shown as campaigns; no delivery history; reconciliation report; full dry run on a staging copy | P0 | FE | Scope: one import module (4-5 files) + new migration + int test + reconciliation report; depends on S-110a, legacy DB read access and the human's cross-account S3 copy; risk medium (byte-exact payloads must decrypt) | todo |
-| S-111 | Cutover runbook and rollback | Steps, freeze window, DNS/hostname switch (Q-009), rollback rehearsed on staging; go/no-go includes: granted SES quota in the new account ≥ legacy's real peak, rollback rehearsed, delta copies at T0+15m/+1h/+24h (`migration.md`) | P0 | FE + Human | M 3 | todo |
-| S-112 | Sunset notices | Agencies using SMS, Telegram or GovSG get dated notice; officers told about enforced unsubscribes and the new confirm/stop flows; officers told that campaigns, drafts, scheduled sends and reports are not migrated, so export reports and send or bring forward pending campaigns before T0, because legacy is not readable after T0 (D-043, D-044); T-14d integrator notice: transactional status lookups and campaign API calls by legacy id return 404 after T0 (D-044) | P0 | PM | n/a | todo |
-| S-113 | Custom from-domains: SES sending authorization, then DKIM republish (Q-019, `migration.md` §4); starts by T-75d, before the pilot (S-114) | Every agency custom from-domain verified (new DKIM records) in the **new Postwoman prod account** in `ap-southeast-1`, since DKIM is per account; SES sending authorization from the legacy account is the cutover fallback for agencies that miss the deadline (Q-019) | P0 | Human + PM | n/a | todo |
-| S-114 | Pilot with 2–3 volunteer agencies (D-029) | Pilot officers send real campaigns from Postwoman for at least 2 weeks before cutover; issues triaged; go/no-go review with PM | P0 | PM + FE | M 5 | todo |
+| S-111 | Launch runbook and rollback (D-045) | Go-live steps for the new app on its own hostname (Q-009), rollback rehearsed on staging; go/no-go includes granted SES quota in the new account, alarms live, bootstrap SQL run (D-040); no data cutover | P0 | FE + Human | FE to re-size after D-045 | todo |
+| S-113 | Agency custom from-domains in the new SES account (D-045) | Every agency custom from-domain verified with new DKIM records in the Postwoman prod account in `ap-southeast-1` before launch; agencies told which DNS records to publish | P0 | Human + PM | n/a | todo |
 
 ---
 
@@ -177,6 +171,9 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-121 | .xlsx upload (S-045) | P2 | D-022 fast follow |
 | S-122 | Agency-shared mailing lists | P2 | Needs teams |
 | S-123 | Webhooks for transactional email status to agency systems | P2 | useSend has it; not in legacy |
+| S-112 | Sunset notices for SMS/Telegram/GovSG agencies and how to move to Postwoman | P2 | Moved below the line by D-045 |
+| S-114 | Pilot with 2-3 volunteer agencies before wider launch | P2 | Moved below the line by D-045 |
+| S-125 | Legacy link compatibility (unsubscribe v1, `/p/1`, `/v1/attachments`, legacy API keys) | P2 | Out of scope (D-045); revisit protected-message links if needed |
 | S-124 | In-app request form for a new custom from address, routed to the admin console | P2 | Replaces the FormSG request (F-80); D-034 |
 
 ## Dropped (human-approved, not in backlog)

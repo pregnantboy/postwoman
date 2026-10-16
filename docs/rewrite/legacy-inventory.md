@@ -40,7 +40,7 @@ Supporting surveys (full file lists, line refs):
 
 | ID | Feature | Channel | Legacy code path | Weight | Disposition | Notes |
 |---|---|---|---|---|---|---|
-| F-10 | Campaign list: 10/page, search by name, filter by channel/status, sort by created/sent | all | `FE/components/dashboard/campaigns/Campaigns.tsx`, `FE/components/dashboard/campaigns/dropdown-filter/DropdownFilter.tsx`, `BE/core/routes/campaign.routes.ts` | H | rebuild | Legacy campaigns are not carried over; officers start with an empty list (D-043, D-044). |
+| F-10 | Campaign list: 10/page, search by name, filter by channel/status, sort by created/sent | all | `FE/components/dashboard/campaigns/Campaigns.tsx`, `FE/components/dashboard/campaigns/dropdown-filter/DropdownFilter.tsx`, `BE/core/routes/campaign.routes.ts` | H | rebuild | No legacy data is ported; officers start with an empty list (D-045). |
 | F-11 | Create campaign (name + irreversible channel choice incl. "password protected email") | all | `FE/components/dashboard/create/create-modal/CreateModal.tsx`, `BE/core/routes/campaign.routes.ts` | H | rebuild | |
 | F-12 | Rename, delete (soft) campaign | all | `FE/components/dashboard/campaigns/Campaigns.tsx`, `BE/core/routes/campaign.routes.ts` | M | rebuild | |
 | F-13 | Duplicate campaign (template only, "Copy of …") | all | `FE/components/dashboard/create/duplicate-campaign-modal/DuplicateCampaignModal.tsx`, `BE/*/routes/*-campaign.routes.ts` (`/duplicate`) | M | rebuild | |
@@ -91,7 +91,7 @@ Supporting surveys (full file lists, line refs):
 |---|---|---|---|---|---|---|
 | F-50 | Live progress and stats (sent / error / unsent / invalid / delivered / unsubscribed), polled every 2 s | all | `FE/components/custom-hooks/use-poll-campaign-stats.ts`, `FE/components/common/progress-details/ProgressDetails.tsx`, `BE/*/routes/*-campaign.routes.ts` (`/stats`) | H | change | Fix the false "has been sent" state before first poll (UX-1). |
 | F-51 | Retry / resume errored and unsent messages | all | `FE/components/common/progress-details/ProgressDetails.tsx`, `BE/*/routes/*-campaign.routes.ts` (`/retry`) | M | rebuild | |
-| F-52 | Delivery report CSV export; expires 30 days after sending (redaction) | all | `FE/components/common/export-recipients/ExportRecipients.tsx`, `BE/core/middlewares/campaign.middleware.ts#isCampaignRedacted` | H | rebuild | 30-day retention is a data-protection rule; keep. Legacy reports are not migrated: officers export before T0 (D-043, D-044). |
+| F-52 | Delivery report CSV export; expires 30 days after sending (redaction) | all | `FE/components/common/export-recipients/ExportRecipients.tsx`, `BE/core/middlewares/campaign.middleware.ts#isCampaignRedacted` | H | rebuild | 30-day retention is a data-protection rule; keep. Legacy reports are not ported (D-045). |
 | F-53 | Provider delivery callbacks: SES via SNS, SendGrid (fallback), Twilio, Telegram bot, WhatsApp | all | `BE/email/routes/email-callback.routes.ts`, `BE/email/utils/callback/parsers/ses.ts`, `BE/sms/routes/sms-callback.routes.ts`, `BE/telegram/routes/telegram-callback.routes.ts`, `BE/govsg/routes/govsg-callback.routes.ts` | H | change | Postwoman: SES events only, via SNS → SQS with no public callback endpoint (D-006); fix complaint → blacklist bug (`ses.ts:221-229`, FE-1). Twilio, Telegram, WhatsApp and SendGrid callbacks dropped (D-010, D-011, D-015). |
 | F-54 | Email blacklist (hard bounces + complaints suppress future sends globally) | email | `BE/email/utils/callback/query.ts`, enqueue SQL in `BE/database/migrations/` | H | rebuild | |
 
