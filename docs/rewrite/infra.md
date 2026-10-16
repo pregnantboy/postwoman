@@ -669,38 +669,42 @@ Optional add-ons not included:
 
 ## 12. Local development
 
-The service list is owned by fullstack-engineer (D-026). The authoritative list is
-`docs/rewrite/notes/fullstack-engineer-estimates.md`, "docker-compose services". This section
-records only what infra needs from it. **Its stand-ins are accepted:**
-- **MinIO for S3** and **ElasticMQ for SQS**.
-- **The team's own fake SES v2 server** (`packages/testkit`), not LocalStack. It also serves the
-  integration tests, and LocalStack's SES v2 event coverage was unverified.
+The service list is owned by fullstack-engineer (D-026); the built `docker-compose.yml` is the
+source of truth. This section records what infra needs from it, as built and reviewed in Sprint 1
+(IE-8, `docs/rewrite/notes/infra-expert-sprint1-checklist.md`).
 
-The app reaches each AWS API through an endpoint override per client. Legacy has the same pattern
-(`AWS_ENDPOINT`, `legacy/backend/src/core/config.ts:231-236`).
+| Service | Image | Prod counterpart and parity notes |
+|---|---|---|
+| `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | RDS PostgreSQL 17.11 (§1). `packages/core/src/db/bootstrap.sql` runs from `/docker-entrypoint-initdb.d` as superuser, as the master user runs it in AWS (D-040); `docker/postgres/local-passwords.sql` (password = role name) replaces RDS IAM auth. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
+| `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally; TLS + RBAC come from config (S-007) |
+| `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1). Nothing writes to it until S-060 |
+| `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally, per bucket in prod (§1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
+| `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. Event emission (prod event set only, SNS raw format, no `Send`) and force-bounce hooks come with S-060 |
+| `migrate` | app image, as `migrator` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
+| `api` | app image, as `api` | ECS service `api` |
+| `worker` | app image, `--role=all`, as `worker` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split (`worker-jobs` as `jobs`) |
+| `web` | Dockerfile `build` stage, Vite dev server :5173 | In prod the SPA is served by `api` (D-027) |
 
-Parity requirements for the local stack. Points 1, 2 and 4 have been sent to fullstack-engineer.
-1. **Postgres 17 + `pg_partman`** (not `postgres:16`). This matches prod and architecture v3, and
-   partition management must work locally.
-2. **Cache engine:** `redis:7.2` with `--maxmemory-policy noeviction`, switching to
-   `valkey/valkey:8` together with prod once Q-017 confirms Valkey. That keeps local tests on prod's
-   engine. Plain TCP locally; prod uses TLS + an RBAC user, so TLS and credentials must be
-   config-driven.
-3. **ElasticMQ queues:** `provider-events` + DLQ. The fake SES writes events to the queue in the SNS
-   *raw delivery* format, exactly what prod's SQS receives (§1).
-4. **Fake SES events:** emit only the types prod subscribes to. Those are Delivery, Bounce, Complaint,
-   Reject, DeliveryDelay, and Open on the tracking set (§6). No Send events, so ingest code isn't
-   tested against an event prod never sends.
-5. **Worker roles** (agreed with FE-5): `worker --role=all` by default locally. Prod's two ECS
-   services run `--role=send` (`worker-send`) and `--role=jobs` (`worker-jobs`), and the compose
-   profile `split-workers` runs them separately.
+All ports are bound to `127.0.0.1`. Every service connects to Postgres as its own role.
 
-All seven points are accepted by fullstack-engineer. Without `SEND` events, `unconfirmed` rows
-reconcile only on Delivery, Bounce or Reject, which is accepted.
-6. **Secrets:** plain environment variables locally (there's no Secrets Manager stand-in). Names match
-   the ECS-injected environment variables in prod.
-7. **BullMQ Pro token:** the environment variable is `NPM_TASKFORCESH_TOKEN` (FE-5 `.npmrc`), passed
-   to image builds as a BuildKit secret (§5).
+**Image** (`Dockerfile`, one image for api, worker, migrate and the local fake SES): Node 24 slim
+runtime, production dependencies only, runs as `node` (uid 1000) with root-owned app files. The BullMQ
+Pro token enters only as a BuildKit secret (`npm_token` from `NPM_TASKFORCESH_TOKEN`) in the install
+step, through a user-level `.npmrc` placeholder line (§5); it is in no layer and no file of the image.
+Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
+
+**Configuration.** One config schema in `packages/core`; compose uses only its names. AWS endpoint
+overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
+`AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Local-only settings:
+`PGPASSWORD`, S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
+overrides (`POSTGRES_HOST_PORT`, `API_HOST_PORT`). Secrets are plain placeholder environment variables
+locally (no Secrets Manager stand-in), under the names the ECS task definitions inject in prod.
+
+**CI** (`.github/workflows/ci.yml`) runs the same root `pnpm` scripts as local development: lint,
+typecheck, `db:check` (`drizzle-kit check`), unit tests, build, integration tests on Testcontainers
+(the same `docker/postgres` image and bootstrap), a no-push image build, and gitleaks over the git
+history. It has `contents: read`, no AWS credentials, and the token only on install and image-build
+steps. A future deploy job uses the OIDC roles in §4.2.
 
 **What can't be emulated locally** (test these in dev/staging):
 - **SES deliverability and real events.** There are no real bounces, complaints, opens or
@@ -710,7 +714,7 @@ reconcile only on Delivery, Bounce or Reject, which is accepted.
 - **GuardDuty malware scan.** Locally, a dev-only job marks uploads `clean`. Staging tests the tag
   gate with the EICAR test file.
 - **IAM and KMS.** Task roles, the permissions boundary, `aws:SourceVpce` conditions, KMS key policies
-  and SSE-KMS (MinIO/ElasticMQ don't enforce them).
+  and SSE-KMS (SeaweedFS/ElasticMQ don't enforce them).
 - **SNS** (local events go straight to ElasticMQ), S3 object tags and the GuardDuty tag gate.
 - **RDS IAM auth, ElastiCache TLS/RBAC and failover, Multi-AZ.**
 - **ALB host rules, WAF, DNS Firewall, VPC endpoints, autoscaling, CloudWatch alarms, Object Lock
@@ -787,3 +791,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-15 | infra-expert (IE-6, final) | `migration.md` v3, architecture v3 cross-references | All 14 IE-5 findings present (D-032); stale § references fixed in both docs; peering at T-60d matches §3; pilot on final hostnames matches §2. One gap sent to system-architect: during the pilot, restrict Postwoman login to users already synced from legacy (or upsert by email keeping the legacy id), so a pilot officer's first login can't create a user that collides with the nightly sync | **Resolved:** system-architect applied it (pilot login limited to synced users, upsert by email), plus Postwoman's own primary hostname in Q-009, the T-35d quota gate and MAIL FROM at republish. IE-5 and IE-6 closed |
 | 2026-10-16 | system-architect → infra-expert | infra.md §9 stale `deliveries` keys; arch §5.2 partman points (c5a8f98) | Index keys pre-dated FE-2 C1/C2; maintenance caller, template storage params, extension privilege | §9 aligned to arch §5.1 keys. Agreed: BullMQ hourly `run_maintenance()` (via a `migrator`-owned SECURITY DEFINER wrapper, short `lock_timeout`), storage params on the template before `create_parent`, extension created by the master user in a bootstrap (not `migrator` with `rds_superuser`); partitions-ahead alarm added to §7 |
 | 2026-10-16 | system-architect → infra-expert | Bootstrap + maintenance detail (arch 2b469b8) | Roles/timeouts/extension in a master-user bootstrap; `ops.run_partition_maintenance()` wraps `run_maintenance()`; keep default partitions | **Agreed** and mirrored in §4.3, §7, §9. Added: `SET lock_timeout` on the wrapper; default-partition rows block that range's maintenance until moved |
+| 2026-10-16 | infra-expert (IE-7..IE-11) | Sprint 1 compose, Dockerfile, CI, migrations | Parity checklist, then reviews of FE-7/FE-8/FE-9 ranges; full log in `notes/infra-expert-sprint1-checklist.md` | All blocking findings fixed (dev deps in runtime image, postgres healthcheck race, `infinite_time_partitions`, RDS-master membership in bootstrap, `--passWithNoTests`). Added from the build: role timeouts (§3), RDS engine ≥ 17.10 (§1), bucket CORS + presign checksum setting (§1), ECS init process (§13), SeaweedFS (D-041). §12 rewritten to the built stack. Open: S-007 (IAM auth + TLS) before the first AWS deploy |
