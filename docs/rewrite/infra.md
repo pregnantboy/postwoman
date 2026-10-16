@@ -1,10 +1,12 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.6, after Sprint 1 and the IE-12 check against migration v4.** Checked against:
-- `decisions.md` D-001..D-044;
+Owner: infra-expert. Status: **v0.7, after D-045 (brand-new app, no legacy data ported).** Checked against:
+- `decisions.md` D-001..D-045;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
-- `migration.md` v4 (D-043, D-044: no legacy campaign history is migrated), which keeps all 14 IE-5 findings.
+- D-045: Postwoman starts with an empty database on its own hostname. No legacy data, links, API keys
+  or hostnames carry over, so the legacy-migration infrastructure from earlier versions (VPC peering
+  to legacy, cross-account copies, SES sending authorization, legacy archive, DNS takeover) is removed.
 
 SA-4 and IE-4 are complete. No disagreements remain.
 
@@ -65,14 +67,14 @@ the static `web` SPA.
 
 | Component | Legacy (IE-1) | AWS service and settings | Why |
 |---|---|---|---|
-| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml` | Citizen URLs carry personal data in the query string. Legacy v1 unsubscribe links contain the recipient's email (`/unsubscribe/v1?c=…&r=<email>&h=…`, ADR 0004), and these links live in inboxes forever. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
+| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml` | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
 | `api` (Express 5, D-037: officer routes, public API `/v1`, citizen routes; transactional email sent synchronously) | Elastic Beanstalk Docker + a second "callback" EB environment (`legacy/.github/workflows/deploy-eb.yml:71-216`) | ECS on Fargate, behind a public ALB with a regional AWS WAF | No public provider callbacks exist any more, so one service is enough |
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
 | PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | RDS for **PostgreSQL 17** (engine **17.10 or later**, which ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11) with the `pg_partman` extension, Multi-AZ instance (prod), gp3 400 GiB, IAM DB auth, users `api`/`worker`/`jobs`/`migrator`/`readonly`, no read replica for MVP, **no RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora is the alternative (Q-I6) |
 | SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
-| S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; lifecycle delete after 30 days), `attachments` (kept, D-007), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`), Block Public Access, versioning, TLS-only bucket policy. **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, expose `ETag` (browser multipart, S-044), max age 3000 s. App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
+| S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; lifecycle delete after 30 days), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`), Block Public Access, versioning, TLS-only bucket policy. **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, expose `ETag` (browser multipart, S-044), max age 3000 s. App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
 | Attachment malware scan (D-006) | None | GuardDuty Malware Protection for S3 on `attachments` only. EventBridge scan-result event → `worker` updates `scan_status`. Bucket policy **denies `GetObject` unless the tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND`**, except for the GuardDuty malware-protection role. That role (trusted by `malware-protection-plan.guardduty.amazonaws.com`) needs S3 read/tag permissions and `kms:Decrypt`/`GenerateDataKey` on `files` via S3 (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`). The bucket policy also **denies tagging `GuardDutyMalwareScanStatus` by any other principal**, so nobody can forge a clean tag. Copies, including the legacy migration copy, must not carry source tags | CSVs are not scanned: they are parsed as text and never served. SES virus-scans every outbound message, which covers transactional attachments |
 | "Separate download host" (architecture §8.2) | Inline from the API (`legacy/backend/src/core/routes/common-attachment.routes.ts`) | The API keeps `/v1/attachments/:id/:name`, checks `scan_status`, then returns a 302 to a **5-minute presigned S3 GET** with `response-content-disposition=attachment` and `response-content-type=application/octet-stream` | The S3 regional endpoint already is a different origin from the app, so there is no extra hostname, certificate or CloudFront, and it stays in-region |
 | Secrets | One shared Secrets Manager JSON dumped to `.env` (`legacy/backend/docker-entrypoint.sh:4`) | Secrets Manager, one secret per purpose, injected by ECS (§5) | |
@@ -91,7 +93,7 @@ the static `web` SPA.
 
 | | dev | staging | prod |
 |---|---|---|---|
-| Purpose | Integration of `main` | Release candidates, load tests, VAPT target | Live, including the pre-cutover **pilot** (D-029, S-114), which runs on the final prod hostname because pilot links live in inboxes forever |
+| Purpose | Integration of `main` | Release candidates, load tests, VAPT target | Live, on Postwoman's own hostname (Q-009). No pilot in MVP (D-045) |
 | Deploy | Every merge to `main` | Manual promotion of a dev-tested image digest | Same digest, GitHub Environment with required reviewers |
 | Data | Synthetic only | Synthetic only; **no copies of prod data** | Real |
 | SES | Sandbox (verified recipients only) | **Production access with max send rate ≥ 500/s**, plus an app-level recipient allowlist (OGP test domains, `*@simulator.amazonses.com`). The sandbox's 1/s cap makes load tests impossible (§9) | Production access, raised quota (§6) |
@@ -172,20 +174,6 @@ timeout.
 - The transactional email size limit (1 MiB body + 10 MB attachments,
   `legacy/backend/src/core/config.ts:511-517,737-743`) is enforced in the app.
 
-**Migration-only connectivity** (`migration.md` §5; from T-60d, no later than T-40d, to T+14d, then
-removed). Since D-043 it carries only officers and config, `legacy_campaigns(id, owner_user_id, name)`,
-protected-message payloads, blacklist/unsubscribes and their deltas, and the pilot sync; no campaign
-or delivery history:
-- VPC peering between the legacy prod VPC (`vpc-0e71dfc6b3c022b7a`, `legacy/sst/stacks/MyStack.ts:99`)
-  and the Postwoman prod VPC.
-- Routes only between the legacy RDS subnets and the Postwoman private-app subnets.
-- The legacy RDS security group allows 5432 only from the Postwoman `migrate` security group (a
-  cross-account SG reference works over same-region peering).
-- *Check first* that the legacy VPC CIDR doesn't overlap `10.30.0.0/16`. Pick the prod CIDR after
-  reading the legacy one.
-- The `migrate` task uses a password-auth read-only legacy DB user. Its credentials are a Postwoman
-  Secrets Manager secret, deleted at T+14d.
-
 **Operator access.** SSM Session Manager port forwarding (a small SSM-managed instance, or ECS Exec
 into a `db-shell` task) replaces the jumphost + EC2 Instance Connect + SSH (`legacy/connect-rds.sh`).
 There is no SSH and no public IP. Sessions are logged to CloudWatch Logs and S3, and the DB login uses
@@ -231,10 +219,9 @@ Each ECS service has its own task role; the execution role is separate.
 | Role | Allowed | Not allowed |
 |---|---|---|
 | `api` | `s3:PutObject` on `uploads/*` and `attachments/incoming/*` (presign); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the identity ARNs and configuration-set ARNs (transactional + test sends); `ses:GetEmailIdentity`, `ses:CreateEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes` on `identity/*` (custom From verification, F-80; admin-only route); `rds-db:connect` as `api` | `s3:DeleteObject`, `ses:DeleteEmailIdentity`, `iam:*`, SQS |
-| `worker-send` | `ses:SendEmail` on the identity ARNs + configuration-set ARNs, **including the legacy account's authorized identity ARNs** during the sending-authorization period (`migration.md` §4; the same applies to `api` and `worker-jobs`). Events still go to Postwoman's own configuration set, and bounces/complaints count against Postwoman's account (`docs.aws.amazon.com/ses/latest/dg/sending-authorization-delegate-sender-tasks-notifications.html`); `rds-db:connect` as `worker` | S3, SQS, SES identity management |
+| `worker-send` | `ses:SendEmail` on the identity ARNs + configuration-set ARNs; `rds-db:connect` as `worker` | S3, SQS, SES identity management |
 | `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications); `rds-db:connect` as `jobs` | SES identity management |
-| `migrate` | `rds-db:connect` as `migrator`; `s3:PutObject` on `attachments/logos/*` only, with `kms:GenerateDataKey` on `files` (legacy agency logos, `migration.md` §2) | Everything else |
-| `migration-copy` (S3 Batch Operations, prod only, T-14d to T+14d, then deleted) | Trusted by `batchoperations.s3.amazonaws.com`. `s3:GetObject`/`GetObjectVersion` on the legacy attachments bucket (granted by its bucket policy, `migration.md` §2) and `kms:Decrypt` on its key if it is a CMK; `s3:PutObject` and `s3:PutObjectTagging` on `attachments/*` (copies replace tags with an empty set) with `kms:GenerateDataKey` on `files`; read the manifest and write the completion report in a migration prefix of `audit` | Any other bucket, including legacy upload (CSV) buckets: they are not copied (D-043), only deleted at decommission |
+| `migrate` | `rds-db:connect` as `migrator` | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
 **SES conditions.**
@@ -284,9 +271,7 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 
 | Secret | Used by | Notes |
 |---|---|---|
-| Unsubscribe HMAC key + algorithm, **`v1` imported from legacy** (`UNSUBSCRIBE_HMAC_KEY_V1`, `UNSUBSCRIBE_HMAC_ALGO_V1`, `legacy/backend/src/core/config.ts:571-592`) | api | **Irreplaceable.** Losing it breaks every unsubscribe link already sent (D-007, ADR 0004). Protect with a 30-day recovery window, a deny-delete resource policy and an offline escrow copy (OGP key custody) |
-| Unsubscribe token key **`v2`** (AES-GCM, architecture/ADR 0004) | api, worker-send | Same protection. Versioned for rotation |
-| API-key salt, **`v1` imported from legacy** (`API_KEY_SALT_V1`, `legacy/backend/src/core/config.ts:547-559`) | api | Same protection. Needed until the last v1 key expires (6 months, ADR 0004) |
+| Unsubscribe token key (AES-GCM, architecture §8) | api, worker-send | **Irreplaceable**: losing it breaks every unsubscribe link already sent from Postwoman. 30-day recovery window, deny-delete resource policy, offline escrow copy (OGP key custody). Versioned for rotation |
 | Session signing key | api | Rotatable; keep the previous key for verification for 24 h |
 | one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`) | api | |
 | ElastiCache RBAC password | api, worker-* | Rotate via an RBAC user swap |
@@ -354,21 +339,11 @@ specific roles, never `*` in the account:
   `reference/usesend/apps/web/src/server/aws/ses.ts:99-102`). It uses BYODKIM with 1024-bit keys,
   which we do not copy: Easy DKIM rotates automatically and is 2048-bit.
 
-**Migration constraint (feeds SA-5): DKIM tokens are per identity, per account and per region.**
-Postwoman runs in **new AWS accounts** (§2), so every agency custom From domain needs new DKIM
-CNAMEs before cutover, even if legacy used `ap-southeast-1`. Legacy's two SES regions
-(`legacy/backend/src/email/services/custom-domain.service.ts:15-18,157-158`, Q-011) are moot for
-this. Options:
-- **(a) Agencies publish new DKIM CNAMEs** before cutover. Needs agency DNS-team lead time and
-  tracking per domain.
-- **(b) SES sending authorization**: the legacy account keeps the verified identities and authorizes
-  the Postwoman prod account to send as them, with an identity policy naming the Postwoman account.
-  No DNS changes at cutover. It only works if the identities are in `ap-southeast-1` and the legacy
-  account stays alive.
-- **(c) Both**: (b) at cutover, then (a) over the following months, then retire the legacy account.
-
-Recommendation: (c). Verify that sending authorization behaves with configuration sets and event
-destinations in the sending account before relying on it.
+**DKIM for agency domains (S-113, D-045).** DKIM tokens are per identity, per account and per
+region. Postwoman runs in **new AWS accounts** (§2), so every agency custom From domain is verified
+afresh in the Postwoman prod account and the agency publishes its new DKIM CNAMEs (and MAIL FROM MX +
+SPF) before sending. Plan agency DNS-team lead time and track status per domain. There is no sending
+authorization from the legacy account (Q-019 closed).
 
 **Optional, recommended for evaluation: SES tenants per agency.**
 - SES tenant management isolates reputation per tenant. SES can automatically pause only the
@@ -423,11 +398,10 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | RDS | Multi-AZ (prod) + PITR | 14 days |
 | RDS | AWS Backup daily snapshot, copied to a **same-region** vault in the log-archive/backup account with Vault Lock (compliance mode) | 14 days |
 | ElastiCache | Multi-AZ replica; daily snapshot | 1 day. Not source of truth: the reconciler rebuilds jobs from Postgres (architecture §6.5); sessions are lost on flush |
-| S3 `attachments` | Versioning; noncurrent versions expire after 30 days | While links must resolve (D-007) |
+| S3 `attachments` | Versioning; noncurrent versions expire after 30 days | While links in sent Postwoman emails must resolve |
 | S3 `uploads` / `exports` | Lifecycle delete | 30 / 7 days |
 | S3 `audit` | Object Lock compliance | Q-I8 (placeholder 2 years) |
-| Legacy archive (`migration.md` §9, D-032) | One **redacted** snapshot of the final legacy DB, copied into the backup account vault (same region, re-encrypted with our key, Vault Lock). It is the only record of legacy campaigns after D-043; it holds no recipient-level rows | Human (Q-I8 / Q-016) |
-| Secrets / KMS | 30-day recovery windows, deny-delete, escrow for imported legacy keys | — |
+| Secrets / KMS | 30-day recovery windows, deny-delete, escrow for the unsubscribe token key | — |
 | Infrastructure | Recreated from Pulumi stacks; no hand-made resources (legacy is click-ops apart from the crons, IE-1 §7) | — |
 
 **Backups extend retention.** Redaction is at 30 days (F-52, D-022), but backups keep data up to 14
@@ -507,7 +481,7 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
 
 **Postgres** (architecture §6.3): per message, about 1 insert + 2 batched updates + 1-2 event
 updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, plus index writes.
-- **`db.r7g.large` Multi-AZ, 400 GiB gp3.** The database starts nearly empty (D-043: only officers, config, `legacy_campaigns` and protected payloads move), so 400 GiB is for the IOPS baseline, not data. At ≥ 400 GiB, RDS gp3 gives a 12,000 IOPS / 500 MiB/s
+- **`db.r7g.large` Multi-AZ, 400 GiB gp3.** The database starts empty (D-045), so 400 GiB is for the IOPS baseline, not data. At ≥ 400 GiB, RDS gp3 gives a 12,000 IOPS / 500 MiB/s
   baseline at no extra IOPS charge.
 - **Load-test gate:** CPU > 60% or rising commit latency at target rate means moving to
   `db.r7g.xlarge` (one 60-120 s failover).
@@ -591,7 +565,7 @@ plus migrate 5, gives about 155.
 | ElastiCache (Redis OSS) | 20 | 20 | 290 | 2 × `cache.m7g.large`; dev/staging 1 × `t4g.small`. Valkey would be ~20% less |
 | NAT gateways | 45 | 45 | 100 | 1 / 1 / 2; low egress |
 | VPC interface endpoints | 0 | 0 | 115 | 6 × 2 AZs |
-| S3 | 5 | 5 | 25 | 500 GB attachments |
+| S3 | 5 | 5 | 25 | Attachments, growing from zero; 500 GB assumed after the first year |
 | AWS WAF (regional) | 15 | 15 | 25 | 1 web ACL, ~8 rules, ~5 M requests |
 | SES | 1 | 5 | 1,100 | 11 M emails × $0.10 per 1,000; no dedicated IPs; tenants not included |
 | SNS + SQS | 1 | 2 | 25 | ~25 M events/month (no `SEND`) |
@@ -604,11 +578,7 @@ plus migrate 5, gives about 155.
 
 **One-off:** the 500k-recipient load test costs about $50 of SES ($100 with the optional 1M run), plus a day of staging at prod size
 
-**One-off (migration, D-043 scope):** small. S3 Batch Operations for attachments only (per job plus
-per million objects), the GuardDuty scan of the copied attachment GB, and two rehearsal restores of a
-legacy snapshot for a few days each. Ongoing: the redacted legacy archive snapshot at backup storage
-rates; its size is known after redaction.
-(about $40).
+**One-off (migration):** none; no legacy data is ported (D-045).
 
 **Cost levers, biggest first:**
 1. SES volume ($100 per million emails).
@@ -631,17 +601,16 @@ Optional add-ons not included:
    copy. *Confirm* that in-region-only DR is acceptable (Q-I5).
 2. **Global services that may see data.**
    - **CloudFront: none (agreed with system-architect, §1).** If the human ever wants it back:
-     - TLS for citizen URLs (v1 unsubscribe with the email in the query string) terminates at global
-       edges;
+     - TLS for citizen URLs (unsubscribe, protected-email unlock) terminates at global edges;
      - standard logs must exclude the query string;
      - the cache policy must forward no query strings;
      - a CloudFront WAF web ACL lives in `us-east-1`, and its logs must be in the web ACL's region
        (`docs.aws.amazon.com/waf/latest/developerguide/logging-cw-logs.html`).
      The human would have to accept that.
    - Route 53: hostnames only. IAM/STS: identities only.
-3. **SES region and identities** (§6). Postwoman sends only from `ap-southeast-1`. Legacy may have
-   used two regions (Q-011). The DKIM migration options are in §6.
-4. **Tokyo upload buckets** (Q-001, `legacy/customHttp.yml:21-22`). Still open.
+3. **SES region and identities** (§6). Postwoman sends only from `ap-southeast-1`; agency domains
+   publish new DKIM records for the new account (S-113).
+4. *Withdrawn:* Tokyo upload buckets (Q-001), moot after D-045.
 5. **Third parties.**
    - Datadog/Sentry (Q-010).
    - **BullMQ Pro** runs in our VPC. The licence check is at install time from the vendor's private
@@ -664,18 +633,12 @@ Optional add-ons not included:
      `audit` bucket (Object Lock **compliance** mode, SSE-KMS, writer has PutObject only). The DB copy
      stays online for 1 year.
    - Retention placeholder: 2 years (Q-I8).
-9. **Hostnames** (D-007; the human decides, Q-009; details in `migration.md`). Proposal:
-   - All legacy hostnames point at the Postwoman ALB, with extra ACM certificates on the HTTPS
-     listener:
-     - `legacy.postman.gov.sg`: the SPA serves `/unsubscribe/v1` and `/p/1/:id`.
-     - `api.postman.gov.sg`: host-header rules allow only the compatibility paths
-       (`/v1/attachments/*`, `/v1/transactional/*`, `/v1/campaign*`, API-key routes); everything else
-       returns 404, and SMS/Telegram/GovSG paths return 410 per architecture §4.2.
-     - `postman.gov.sg`: an ALB redirect rule sends a 301 to `legacy.postman.gov.sg`, keeping path
-       and query.
-   - ACM DNS validation needs records in the `postman.gov.sg` zone (Cloudflare/GovTech today). Allow
-     lead time and lower TTLs before cutover.
-   - The MOM deployment (`api-mom.postman.gov.sg`, `legacy/amplify.yml:16-18`) is Q-014.
+9. **Hostnames** (D-045; the human decides the name, Q-009). Postwoman has **its own hostname**;
+   legacy hostnames (`legacy.postman.gov.sg`, `api.postman.gov.sg`, `postman.gov.sg`) stay with legacy
+   and are not touched. Proposal: a subdomain delegated to a Route 53 hosted zone in the prod account,
+   an ACM certificate in `ap-southeast-1` (DNS validation in that zone), and an ALIAS record to the
+   ALB. Integrators move to the new base URL and a new API key (S-082). The system sender domain and
+   its MAIL FROM subdomain live in the same zone (§6).
 
 ## 12. Local development
 
@@ -741,7 +704,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   encrypted secrets, outside Singapore. Avoid it unless approved (Q-015).
 - **One stack per environment**, each in its own account. Use typed stack config with values from
   §2, not `if (prod)` branches.
-- **Protect stateful resources.** RDS, ElastiCache, S3 buckets, KMS keys, imported-legacy-key secrets
+- **Protect stateful resources.** RDS, ElastiCache, S3 buckets, KMS keys, the unsubscribe token key secret
   and Route 53 zones get `protect: true` and `retainOnDelete: true`. RDS gets deletion protection.
 - **Suggested project split:**
   - `network`;
@@ -773,19 +736,18 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 |---|---|---|
 | Q-I1, Q-I3 | *Withdrawn:* Twilio/SMS (D-015) | — |
 | Q-I2 [Q-010] | Observability outside Singapore (Datadog US1, Sentry) acceptable, or AWS-native in-region only? | Residency |
-| Q-I4 [Q-009, Q-014] | Who owns the `postman.gov.sg` zone; Postwoman's hostname; does the MOM deployment migrate? | ACM, legacy links |
+| Q-I4 [Q-009] | Postwoman's own hostname, and who owns the parent zone (delegation to Route 53)? MOM part withdrawn (Q-014 moot, D-045) | ACM, ALB, SES sender domain |
 | Q-I5 [Q-016] | Accept in-region-only DR, and backups that keep data up to 14 days past redaction? | Residency vs resilience; privacy notice |
 | Q-I6 [Q-016] | RDS PostgreSQL Multi-AZ instance (proposed) vs Aurora PostgreSQL (faster failover, higher cost, Standard bills per I/O) | Cost vs RTO |
 | Q-I7 [Q-016] | GCC 2.0 accounts (which guardrails?) or an OGP-managed organization? | §3-§4 |
-| Q-I8 [Q-016] | Audit and log retention periods (IM8 / agency), **and the retention of the archived (redacted) legacy snapshot** (IE-5 #12)? | §7, §11 item 8, `migration.md` §9 |
-| [Q-020] | Protected-message retention (D-029: kept until a policy is set) | Backups and the legacy snapshot inherit it |
-| Q-I9 [Q-011, Q-012] | Legacy SES regions, current quota and volumes | Sizing, DKIM migration (§6) |
+| Q-I8 [Q-016] | Audit and log retention periods (IM8 / agency)? | §7, §11 item 8 |
+| Q-I9 [Q-012] | Expected volumes and the SES quota to request (legacy's numbers as a guide) | Sizing (§9) |
 | Q-I10 [Q-015] | Pulumi state backend: S3 in `ap-southeast-1` (proposed) or Pulumi Cloud? | Residency of IaC state |
 | Q-I11 [Q-017] | Does the BullMQ Pro vendor support Valkey on ElastiCache? If yes, switch from Redis OSS to save about 20% | Cost, support |
 | Q-I12 [Q-018] | SES tenants per agency (reputation isolation, extra cost): evaluate for MVP or later? | One agency's bounces stop everyone otherwise |
-| Q-I13 [Q-019] | DKIM cutover: agencies republish DKIM, or SES sending authorization from the legacy account, or both (recommended)? | Agency DNS lead time; keeping the legacy account alive |
+| Q-I13 [Q-019] | *Withdrawn:* sending authorization from legacy; agencies publish new DKIM (D-045, S-113) | — |
 | [Q-013] | BullMQ Pro licence for government production | Cost line §10 |
-| Q-I14 (T-90d sweep) | Are any legacy agency logos (`logo_uri`, embedded raw in already-sent emails, `legacy/backend/src/email/services/email.service.ts:93`) hosted in a legacy-account bucket? If yes, that bucket stays public-readable after decommission instead of being deleted (`migration.md` §2, §9 step 6) | Logos in sent emails break otherwise; the legacy account can't fully close |
+| Q-I14 [Q-022] | *Withdrawn:* legacy-hosted logos (D-045) | — |
 
 ## 15. Review log
 
@@ -805,3 +767,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | infra-expert (IE-7..IE-11) | Sprint 1 compose, Dockerfile, CI, migrations | Parity checklist, then reviews of FE-7/FE-8/FE-9 ranges; full log in `notes/infra-expert-sprint1-checklist.md` | All blocking findings fixed (dev deps in runtime image, postgres healthcheck race, `infinite_time_partitions`, RDS-master membership in bootstrap, `--passWithNoTests`). Added from the build: role timeouts (§3), RDS engine ≥ 17.10 (§1), bucket CORS + presign checksum setting (§1), ECS init process (§13), SeaweedFS (D-041). §12 rewritten to the built stack. Open: S-007 (IAM auth + TLS) before the first AWS deploy |
 | 2026-10-16 | infra-expert (IE-12) | `migration.md` v4 (a7c6e08, c6a04c7, 81ae4a1), D-043, D-044 | Infra assumptions about migrating campaign history | Changed: §3 peering window (T-60d, matching migration §5.1) and what it carries; §4.3 `migration-copy` role for the attachments-only Batch Ops copy; §8 legacy-archive row; §9 RDS starts nearly empty; §10 one-off migration costs. No volume or cost line assumed migrated history. D-032(2) wording sent to PM (archive holds no recipient-level rows) |
 | 2026-10-16 | system-architect → infra-expert (IE-12) | Logo location | Logos in `attachments/logos/<agency_id>/<sha256>.<ext>`, served by `api` at a stable `/assets/agency-logos/...` URL after the scan-tag check (not presigned: emails load them for years) | Applied: `migrate` gets PutObject on `attachments/logos/*` only (§4.3); `api` already reads `attachments`. Q-I14 added for legacy-hosted logos. Archive wording waits for PM's D-032(2) ruling |
+| 2026-10-16 | infra-expert (D-045) | Scope change: brand-new app, empty DB | Legacy-migration infrastructure | Removed: legacy VPC peering (§3), `migration-copy` role and logo PutObject (§4.3), sending authorization (§4.3, §6), imported v1 secrets (§5), legacy archive (§8), migration costs (§10), DNS takeover and Cloudflare notes (§11 item 9), Q-I13/Q-I14/Q-020/Tokyo. Kept from Sprint 1: bootstrap SQL, role timeouts, bucket CORS, ECS init, RDS ≥ 17.10. Older review-log rows describe superseded plans |
