@@ -58,7 +58,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | SC | Requirement | How |
 |---|---|---|
 | 2.1.1 Keyboard | Everything by keyboard | P-10: only real controls. Editor toolbar reachable by Tab with arrow keys inside (roving tabindex). The FieldPicker opens with Enter or `{{`, arrow keys to choose. |
-| 2.1.2 No keyboard trap | Can leave | Dialog trap ends on close. The rich-text editor lets Tab leave (Tab is not captured for indentation; use the list buttons). |
+| 2.1.2 No keyboard trap | Can leave | Dialog trap ends on close. The rich-text editor lets Tab leave (Tab is not captured for indentation; use the list buttons). Tables don't capture Tab either: arrow keys move between cells and Shift+Arrow selects cells for merging (TableToolbar, `components.md`). |
 | 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit, which is a security requirement (D-034). The warning is an `sgds-modal` dialog with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
 | 2.2.2 Pause, stop, hide | Moving or auto-updating content | Live stats update in place without motion. The "Updated" time shows the last refresh. Polling continues, but announcements are throttled (P-4). |
 | 2.4.1 Bypass blocks | Skip link | "Skip to main content" first in the tab order. |

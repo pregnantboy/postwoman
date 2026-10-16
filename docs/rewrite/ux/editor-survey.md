@@ -160,8 +160,9 @@ paste, S-038 fallbacks):
    URLs (legacy parity, `RichTextEditor.tsx:104-123`).
 4. Images: URL dialog with required alt text (or a "decorative" tick); host checked on the server
    (F-21, D-006).
-5. Tables: insert, add/remove row and column, header row, up to 20×20 (S-031b); Word tables paste
-   as tables.
+5. Tables: insert, add/remove row and column, header row, **merge and split cells** (D-047), up to
+   20×20 (S-031b); Word tables paste as tables, merged cells included. Controls, disabled states and
+   keyboard/screen-reader behaviour: TableToolbar in `components.md`.
 6. Paste from Word/Outlook passes the legacy fixtures as regression tests.
 7. Preview renders through the same server renderer used for sending (U8).
 8. Reopening or duplicating a saved message and saving without edits produces identical output (U9).

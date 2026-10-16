@@ -49,7 +49,7 @@ same message looks slightly different; cosmetic diffs are listed but never trigg
 | B15 | Image without alt text loads normally and shows the editor's missing-alt warning; it does **not** block load or fire the fallback | `accessibility.md` (editor warns on missing alt) | Loads; warning visible | Blocking or fallback here: fail (every legacy image would trigger it) |
 | B16 | Image from a host not on the allowed list still loads in the editor; the server decides at save/send (D-006) | `xss-options.ts:152-176` | Image visible in editor, host warning shown | Image silently removed: meaning-changing |
 | B17 | Tables: same rows, columns and cell text; inline styles on `table`, `tr`, `td` (border, collapse, min-width, padding, computed `width: NN.NNN%`) | `Converter.ts:71-84, 390-427, 440-448`; test strings `:77-79` | Cell count and cell text identical; styles kept | Cell, row, column or cell text lost or moved: meaning-changing. Border colour/padding/width changed: cosmetic, listed |
-| B18 | Table parts legacy's editor never produces but the allowlist permits: `th`, `caption`, `td[colspan,rowspan]` | `xss-options.ts:66-71` | Load, not stripped | Content lost: meaning-changing. Merged cells flattened with content kept: cosmetic, listed as "merged cells split" (D-039; merge/split editing is out of MVP) |
+| B18 | Table parts legacy's editor never produces but the allowlist permits: `th`, `caption`, `td[colspan,rowspan]` | `xss-options.ts:66-71` | Load, not stripped | Content lost: meaning-changing. Merged cells flattened with content kept: cosmetic, listed as "merged cells split" (D-039; merge/split editing was later brought into MVP by D-047, so merges should be kept) |
 | B19 | Synthetic stored bodies the test strings don't cover (add to the corpus): bare text not wrapped in `<p>`; H3/H5/H6; image with and without click-through link; `&nbsp;` runs; `<br />` inside a paragraph; runs of empty `<p></p>`; depth-4 mixed list; colour + bold + field in one run; field in `href` and `img[src]`; a 20×20 table; `<sup>`; a `<div>` wrapper with text | `Converter.ts:41-53, 228-245, 486-487, 826-831`; `xss-options.ts:64, 70` | Each one reported per A5-A7 | per items above |
 
 ## C. When the D-030 read-only fallback fires
@@ -71,7 +71,7 @@ same message looks slightly different; cosmetic diffs are listed but never trigg
 | D2 | Strikethrough is dropped (legacy behaviour; not in the toolbar) | `RichTextPasting.test.ts:45, 66` | Text kept, strike removed. Either way, reported |
 | D3 | Word fonts, sizes, `mso-*` styles, classes and comments are stripped; output passes `filterXSS` unchanged (T3) | `RichTextPasting.ts` | No foreign attributes in output |
 | D4 | Nested tables: legacy unwraps a single-cell nested table and renders only the inner table otherwise | `RichTextPasting.test.ts:57-58, 78-79` | Report what TipTap does; **no cell text lost** |
-| D5 | Merged-cell table: legacy flattens it into paragraphs, keeping all five cell texts (`tableMerged.txt` has `rowspan="2"` on test1.1 and no "test2.1"; corrected in UX-8, it was wrongly stated here as lost text). The new editor must not lose text; it may flatten the merge and show "merged cells split" (D-039) | `RichTextPasting.test.ts:59, 80`; `test-utils/htmlFromWord/tableMerged.txt` | All cell text present |
+| D5 | Merged-cell table: legacy flattens it into paragraphs, keeping all five cell texts (`tableMerged.txt` has `rowspan="2"` on test1.1 and no "test2.1"; corrected in UX-8, it was wrongly stated here as lost text). The new editor must not lose text (D-039). Since D-047 (merge/split in MVP) it should keep the merge, as the spike already does | `RichTextPasting.test.ts:59, 80`; `test-utils/htmlFromWord/tableMerged.txt` | All cell text present |
 
 ## E. Also in the spike exit criteria (report or mark *not tested*)
 
@@ -109,7 +109,7 @@ fallback names what it drops.
 | C4 | Pass | Same compare in the browser on open, about 600 ms for 20×20 in jsdom; cache the result per body |
 | D1 | Pass, one gap | A single-paragraph paste loses its alignment. Condition 5 |
 | D2-D4 | Pass | |
-| D5 | Pass | Table and all text kept. The checklist premise was wrong (corrected above); D-039 still holds |
+| D5 | Pass | Table, merges and all text kept. The checklist premise was wrong (corrected above); D-039 still holds, and D-047 makes keeping the merge the target |
 | E1 | Pass | 500 random documents, fixed seed, in CI |
 | E2-E4 | Not tested | No toolbar built. Condition 1 |
 
