@@ -50,12 +50,14 @@ pnpm 11 won't expand environment variables in the committed `.npmrc`, so add the
 echo '//npm.taskforce.sh/:_authToken=${NPM_TASKFORCESH_TOKEN}' >> ~/.npmrc
 ```
 
-Install and run the checks CI runs:
+Install and run the checks CI runs (`.github/workflows/ci.yml` calls exactly these scripts):
 
 ```sh
 pnpm install
 pnpm lint && pnpm typecheck && pnpm db:check && pnpm test && pnpm build
-pnpm test:int          # Testcontainers; needs Docker
+pnpm test:int          # migrations against Postgres 17 + pg_partman in Testcontainers; needs Docker
+pnpm image:build       # builds the app image, as the CI image job does
+pnpm secrets:scan      # gitleaks over the git history
 ```
 
 Run the whole stack. The first build takes a few minutes; the token reaches the image build as a
@@ -77,8 +79,12 @@ pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 st
 | Postgres | `localhost:5432`, db `postwoman`; roles use password = role name (`migrator`, `api`, ...) |
 | Redis | `localhost:6379` |
 
-`migrate` applies the migrations and seeds a whitelisted officer, `officer@open.gov.sg`. If 5432 or
-3000 is taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before `docker compose up`.
+`migrate` applies the migrations and seeds a whitelisted officer, `officer@open.gov.sg`. Login
+itself (email OTP) arrives with S-010; until then the web app is a shell page. If 5432 or 3000 is
+taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before `docker compose up`.
+
+After pulling changes to `packages/core/src/db/bootstrap.sql`, recreate the database with
+`docker compose down -v`: the bootstrap only runs on an empty volume.
 
 The worker runs both queues (`--role=all`). To run them as the two prod services instead:
 `docker compose --profile split-workers up -d --scale worker=0`.
