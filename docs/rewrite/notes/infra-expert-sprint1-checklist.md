@@ -11,9 +11,10 @@ How it is used:
   does not block Sprint 1.
 - I review only the commit range the engineer sends (D-038). Verdict, `file:line` and commit are
   filled in per item at review time, in the log at the bottom.
-- Reviewer limitation: `docker compose up` of the app services needs `NPM_TASKFORCESH_TOKEN` in my
-  shell. If I don't have it, I run `docker compose config` and start only the stand-in services, and
-  say so in the log.
+- Reviewer limitation (PM, 2026-10-16): running `pnpm install` or token-using image builds was denied
+  by the permission system. Until the human says otherwise, I run `docker compose config` and the
+  stand-in services myself, and the engineer pastes the full image build and `docker compose up`
+  output, which I review as evidence. Each log row marks its evidence as **(self)** or **(pasted)**.
 
 ## Out of scope this sprint (not failed if absent)
 
