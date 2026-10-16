@@ -331,7 +331,9 @@ Admin
   Postwoman creates no roles and sets no `ALTER ROLE` defaults. pg_partman is not a trusted extension, so
   `CREATE SCHEMA partman` + `CREATE EXTENSION pg_partman` (v5) + `migrator_user`'s partman grants need
   `rds_superuser` once per environment: **the human runs that short script as the master user** (D-051,
-  D-050 path B). Migrations assume it has run. Locally, `/docker-entrypoint-initdb.d` (and the Testcontainers
+  D-050 path B; it also grants `migrator_user` `CREATE` and `TEMPORARY` on the database). Migrations assume
+  it has run. Aurora PG 17.10+ ships pg_partman 5.4.3, so the v5 syntax holds; after an engine upgrade that
+  ships a newer pg_partman, the human runs `ALTER EXTENSION pg_partman UPDATE`. Locally, `/docker-entrypoint-initdb.d` (and the Testcontainers
   setup) creates the two users and runs the same script. Everything else is in migrations run as
   `migrator_user`: tables, the `ops` schema, `create_parent`, and the `server_user` grants (8.2) with
   `ALTER DEFAULT PRIVILEGES IN SCHEMA public` (no `FOR ROLE`), so partitions created later by maintenance
@@ -401,10 +403,11 @@ written, the rest of it stays on the writer.
 | | Transactional API, including `GET /v1/transactional/email/:id` (integrators poll right after `POST`) |
 | | Redaction and partition maintenance |
 
-Prod has at least one Aurora replica at the writer's instance class (it is the failover target) with a
-replica-lag alarm. A reader query can still be cancelled while the replica applies changes from the
-writer: export pages run in short transactions and a cancelled page is retried. Reader settings are not
-tuned for long queries; infra-expert confirms the Aurora-specific parameters (infra.md §9). After a
+Prod has at least one Aurora replica at the writer's instance class (it is the failover target), with an
+alarm when `AuroraReplicaLag` > 2 s for 5 minutes. A reader query can still be cancelled by a replay
+conflict (SQLSTATE 40001): export pages run in short transactions and a cancelled page is retried; the
+related parameters stay at their defaults (infra.md §9). Where there is no replica (dev, staging), the
+reader endpoint connects to the writer, so there is no fallback code. After a
 failover the reader endpoint can briefly point at a different instance; the pools reconnect.
 
 In code, `core/src/db` exports `db` (writer) and `dbRead` (reader). Module read methods that may use the
@@ -565,7 +568,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 |---|---|
 | Worker task killed | BullMQ redelivers the stalled job, which skips claimed rows; those become `unconfirmed` after the lease. No dead-worker table or ECS `ListTasks` (`legacy/worker/src/core/loaders/message-worker/util/assignment.ts`). |
 | Redis failover | Sending pauses briefly; the reconciler rebuilds jobs; sessions lost. |
-| DB failover (Aurora: usually well under a minute; budget 120 s) | Jobs fail and retry with backoff; the 180 s lease covers it. Pools drop dead connections and reconnect to the cluster endpoint. |
+| DB failover (Aurora: under 60 s, often under 30 s; budget 120 s) | Jobs fail and retry with backoff; the 180 s lease covers it. A pooled connection that lands on the old writer, now a reader, gets SQLSTATE `25006` (read-only transaction): treat it like a connection error, discard that client and retry, so pools heal onto the new writer. |
 | SES throttling / daily quota | Limiter below quota; manual backoff on throttle; on daily quota exhaustion, pause the `send` queue and alarm. |
 | Event backlog | SQS absorbs it; stats lag; alarm on queue age. |
 | Malware found | GuardDuty tag + event set the attachment to `infected`; the link returns 410; the officer is notified. |
@@ -605,7 +608,9 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 - Secrets: separate Secrets Manager entries (unsubscribe token key, OIDC key, session secret, and the DB URLs:
   writer and reader for `server_user`, writer for `migrator_user`, each with its password, D-051). No legacy
   secrets are carried over (D-045). SES via the task role. No baked `.env` (IE-1 hazard 1).
-- DB: password auth over TLS (D-051), two users with the same names in every environment (D-046, D-050): `migrator_user` (schema owner) and `server_user`
+- DB: password auth over TLS (D-051): the cluster forces SSL (`rds.force_ssl=1`) and the URLs use
+  `sslmode=verify-full` with the RDS CA bundle shipped in the image (`sslrootcert`; S-007). No `rds-db:connect` anywhere.
+  Two users with the same names in every environment (D-046, D-050): `migrator_user` (schema owner) and `server_user`
   (api and all workers; DML on app tables, `EXECUTE` on the partition-maintenance wrapper, no DDL).
   Module ownership is enforced in code (boundary lint, ADR 0002), not by DB roles; IAM still differs per
   service. Migrations grant `server_user` DML on all tables and sequences in `public`, then revoke two
@@ -746,6 +751,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | human (D-046) | Two DB users (`migrator_user`, `server_user`), writer + read URLs | Applied (v4.1): §3 row; 5.2 bootstrap now extension + grants + role defaults only, wrapper owned by `migrator_user` with `EXECUTE` to `server_user`, `SET LOCAL` for long jobs; new 5.4 writer/reader rules (default writer); 8.2 grants: no per-module roles, keep insert-only `audit_log` and read-only `suppression_policy`. Bootstrap/wrapper design sent to infra-expert |
 | 2026-10-16 | infra-expert (D-046 DB design) | No roles bootstrap; extension per Q-I15; grants in migrations; timeouts per service via `PGOPTIONS` | Agreed, replacing my `ALTER ROLE` + `SET LOCAL` proposal (simpler, no `CREATEROLE`). Added: revoke writes on `suppression_policy` as well as `audit_log` (5.2, 8.2) |
 | 2026-10-16 | human (D-049, D-051) | Aurora PostgreSQL ≥ 17.10; human installs pg_partman; password URLs; same user names; protected messages kept forever | Applied (v4.2): §3 row, diagram, 5.2 extension step and protected retention, 5.4 checked for Aurora's reader endpoint (still holds: default writer, reader only for lag-tolerant reads; locally both URLs one DB), 7.3 failover, 8.2 secrets and DB auth, §11 closed |
+| 2026-10-16 | infra-expert (D-051 Aurora details) | pg_partman 5.4.3 + `ALTER EXTENSION` after upgrades; failover `25006` on stale writer connections; lag alarm; `verify-full` TLS with CA bundle in the image | Agreed and applied (5.2, 5.4, 7.3, 8.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
