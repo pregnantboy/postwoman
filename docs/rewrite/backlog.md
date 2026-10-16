@@ -32,7 +32,7 @@ off legacy for email. It is a brand-new app with an empty database: no legacy da
 | P1 | 46 | ~55 |
 | **MVP (P0 + P1)** | **231** | **~277 (about 55 engineer-weeks for one engineer; ~28 weeks for two, if the work splits cleanly)** |
 
-**Totals are stale after D-043/D-044/D-045** (S-031b and S-110b shrank, S-007 added, S-110a lost campaigns); fullstack-engineer to re-total.
+**Totals are stale after D-043/D-044/D-045** (S-031b and S-110b shrank, S-007 added, S-110a lost campaigns); The P0 bucket is smaller (migration epic and legacy-link stories removed, pilot moved below the line, S-007 added); recompute from the size labels before using these numbers.
 
 Conditional priorities, pending usage data (Q-002): S-012 one.gov.sg login moves to P0 if most
 officers already use it; S-083 campaign API moves to P2 if no agency uses it. If the MVP must
@@ -126,7 +126,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
 | S-070 | Unsubscribe v2 with one-click (F-55, D-013) | Opaque token links; RFC 8058 `List-Unsubscribe-Post`; per-list or per-officer suppression; optional reason asked after (D-022); "subscribe me back"; per-IP rate limit returns 429 with a friendly page | P0 | FE | M 5 | todo |
-| S-072 | Protected email unlock page (F-28) | `v2` payloads for Postwoman campaigns decrypt in the browser; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page. Legacy `/p/1` links out of scope (D-045) | P0 | FE | FE to re-size after D-045 | todo |
+| S-072 | Protected email unlock page (F-28) | `v2` payloads for Postwoman campaigns decrypt in the browser; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page. Legacy `/p/1` links out of scope (D-045) | P0 | FE | S/M: ~5 files (crypto-protected v2 + known-answer tests, unlock page, one public route + D-023 limits); depends on S-010; risk low | todo |
 
 ## E8. Programmatic API (J12)
 
@@ -158,7 +158,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-111 | Launch runbook and rollback (D-045) | Go-live steps for the new app on its own hostname (Q-009), rollback rehearsed on staging; go/no-go includes granted SES quota in the new account, alarms live, bootstrap SQL run (D-040); no data cutover | P0 | FE + Human | FE to re-size after D-045 | todo |
+| S-111 | Launch runbook and rollback (D-045) | Go-live steps for the new app on its own hostname (Q-009), rollback rehearsed on staging; go/no-go includes granted SES quota in the new account, alarms live, bootstrap SQL run (D-040); no data cutover | P0 | FE + Human | S: runbook doc + staging/prod smoke script; depends on Pulumi envs, S-113, Q-009; risk low for FE | todo |
 | S-113 | Agency custom from-domains in the new SES account (D-045) | Every agency custom from-domain verified with new DKIM records in the Postwoman prod account in `ap-southeast-1` before launch; agencies told which DNS records to publish | P0 | Human + PM | n/a | todo |
 
 ---
