@@ -121,7 +121,10 @@ Conditions (backlog changes are proposed to PM):
 3. **S-031b: save an image-only paragraph as `<div>`**, as legacy does, unless the side-by-side
    shows no visible spacing change. Many campaigns open with an agency logo, so a spacing shift on
    every reused template would look like a bug to officers (U9).
-4. **S-031b: drop list names the lost words** instead of "some text".
+4. **S-031b: drop list names the lost words** instead of "some text", with one line per
+   change that describes the change. For example, S18 shows one line, "The table caption "Fees"
+   becomes the first row of the table", not "1 table caption, 1 table cell"
+   (`wireframes/01-create-and-send.html` frame 8).
 5. **S-031b: a single pasted paragraph keeps its alignment** (close the pasted slice).
 6. **S-031b: `<caption>`** stays a fallback case for MVP. Add a caption node only if Q-021 data
    shows real bodies use it.

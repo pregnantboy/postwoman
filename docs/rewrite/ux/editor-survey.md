@@ -3,7 +3,8 @@
 Owners: ux-designer (officer-facing criteria, §2-§3) and fullstack-engineer (technical criteria,
 §4, merged from `docs/rewrite/notes/fullstack-engineer-editor-notes.md` with credit). PM decides.
 Status: **decided (D-020): TipTap 3, storing HTML, with our own toolbar. Runner-up: Lexical.**
-§6 decided as D-030.
+§6 decided as D-030. **Spike S-031s done (2026-10-16): TipTap 3 accepted, provisional on Q-021**
+(§5 "Spike result"; item-by-item verdict in `editor-spike-checklist.md`).
 
 Verification: versions, licences and dates were checked by fullstack-engineer on the npm registry
 and GitHub API on 2026-10-15. ux-designer had no web access; officer ratings come from the
@@ -126,6 +127,22 @@ Both sides agree, for different reasons:
    "field: name".
 4. U2: pasting the Word fixtures keeps headings, lists, links and tables.
 
+**Spike result (S-031s, 2026-10-16).** Report: `docs/rewrite/notes/fullstack-engineer-s031s-spike-report.md`;
+checklist and verdict: `editor-spike-checklist.md`. Recommendation: **accept TipTap 3**, provisional
+until real stored bodies are tested (Q-021).
+1. T2: **met provisionally.** 40 of 40 bodies shaped like legacy saves (the 18 converter test strings
+   plus 22 synthetic ones) open with no meaning-changing difference, and all bodies are stable on a
+   second save. One allowlist-only body (`<caption>`) falls back to D-030, as designed.
+2. T3: **met.** 500 random documents pass `filterXSS` unchanged.
+3. U7: **not tested** (no toolbar yet). Moved into S-031a's definition of done; D-020 reopens if
+   Tab can't leave the editor or field tokens can't be announced.
+4. U2: **met, with one gap.** It needs a Word clean-up step ported from legacy `RichTextPasting.ts`
+   (TipTap alone fails), and a single pasted paragraph loses its alignment (fix in S-031b).
+
+Changes from the spike for S-031a/b: an image-only paragraph saves as `<div>` like legacy, unless
+a visual check shows no spacing shift; the drop list names lost words; `<caption>` stays a
+fallback case for MVP; the import check and the editor chunk are measured in a real browser.
+
 **Acceptance criteria** (backlog stories S-031s spike, S-031a editor core, S-031b tables / paste /
 legacy load, S-038 fallbacks):
 1. Fixed toolbar with labelled buttons: bold, italic, underline, heading (Normal, H1, H2, H4, as
@@ -160,3 +177,9 @@ If the T2 spike shows loss for some stored legacy bodies:
 fullstack-engineer first proposed an "edit as HTML" mode (FE notes §4) and withdrew it in favour of
 this: officers won't hand-write HTML that the sanitiser then strips, and there is less to build.
 Nothing is dropped silently, and the spike measures how often this happens.
+
+Spike outcome: the fallback fired for 0 of 40 bodies shaped like legacy saves, so most officers
+will never see it. It is buildable as specified. The same load-save-compare runs in the browser on
+first open and is cached per body. The interaction, including checking, copied and check-failed
+states, is wireframed in `wireframes/01-create-and-send.html` frame 8 (component OldMessageNotice
+in `components.md`).
