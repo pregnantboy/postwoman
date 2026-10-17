@@ -26,3 +26,13 @@ export async function startTlsRedis(certs: TestCerts): Promise<{ container: Star
     .start();
   return { container, port: container.getMappedPort(6379) };
 }
+
+/** Plain Redis 7.2, noeviction, as compose runs it. */
+export async function startRedis(): Promise<{ container: StartedTestContainer; url: string }> {
+  const container = await new GenericContainer('redis:7.2')
+    .withCommand(['redis-server', '--maxmemory-policy', 'noeviction'])
+    .withExposedPorts(6379)
+    .withWaitStrategy(Wait.forLogMessage('Ready to accept connections'))
+    .start();
+  return { container, url: `redis://${container.getHost()}:${container.getMappedPort(6379)}` };
+}

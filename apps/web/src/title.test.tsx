@@ -9,7 +9,7 @@ import { routes } from './routes.js';
 
 // UX-10: the browser title must be the page's, not index.html's static fallback.
 it.each([
-  ['/', 'Home · Postwoman'],
+  ['/login', 'Sign in · Postwoman'],
   ['/nope', 'Page not found · Postwoman'],
 ])('sets document.title on a client render of %s', async (path, title) => {
   document.head.innerHTML = '<title>Postwoman</title>';

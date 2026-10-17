@@ -49,7 +49,7 @@ function testRoutes(app: Express) {
 }
 
 const post = (url: string, body: string) =>
-  fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+  fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-postwoman-csrf': '1' }, body });
 
 describe('route enforcement', () => {
   it('every route in the real app goes through route()', () => {
@@ -128,7 +128,18 @@ describe('responses', () => {
     expect(logs()).toContain('hunter2'); // full error is logged, only the body hides it
   });
 
-  it('session auth denies until S-010; access false is 403', async () => {
+  it('a state-changing /api request without the CSRF header is 403, /v1 needs none', async () => {
+    const { base } = start(testRoutes);
+    const body = JSON.stringify({ recipient: 'a@b.sg' });
+    const bare = (path: string) => fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    const res = await bare('/api/send');
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ code: 'csrf', message: 'Missing CSRF header' });
+    expect((await bare('/v1/send')).status).toBe(200);
+    expect((await post(`${base}/api/send`, body)).status).toBe(200);
+  });
+
+  it('session auth without a session is 401; access false is 403', async () => {
     const { base } = start(testRoutes);
     expect((await fetch(`${base}/private`)).status).toBe(401);
     const denied = await fetch(`${base}/denied`);

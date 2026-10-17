@@ -122,10 +122,18 @@ services:
   api:
     <<: *app
     command: ['node', 'apps/api/dist/main.js']
-    environment: *server-env
+    environment:
+      <<: *server-env
+      # OTP mail goes to the fake SES (the SDK's own endpoint override; prod leaves it unset).
+      AWS_REGION: ap-southeast-1
+      AWS_ENDPOINT_URL_SESV2: http://ses:8005
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
     ports: ['127.0.0.1:${API_HOST_PORT:-3000}:3000']
     depends_on:
       migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      ses: { condition: service_healthy }
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 2s

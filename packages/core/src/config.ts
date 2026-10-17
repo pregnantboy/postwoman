@@ -23,11 +23,26 @@ const schema = z.object({
   DB_SSL_ROOT_CERT: z.string().optional(),
   // rediss://user:pass@host:6379 in AWS (TLS + RBAC user, infra.md §4.3).
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
+  // Proxy hops in front of the api: 1 behind the ALB, 0 locally. Sets req.ip for per-IP limits (S-010).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  // The one Postwoman sender (D-052). Q-027 is open, so production must set it; the default is local only.
+  MAIL_FROM: z.string().default('Postwoman <donotreply@postwoman.localhost>'),
+  // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
+  OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
+  // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
+  OTP_EMAIL_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
+  OTP_EMAIL_FAILS_PER_HOUR: z.coerce.number().int().min(1).default(10),
+  OTP_IP_SENDS_PER_15_MIN: z.coerce.number().int().min(1).default(100),
+  OTP_IP_VERIFIES_PER_15_MIN: z.coerce.number().int().min(1).default(200),
+  OTP_GLOBAL_SENDS_PER_10_MIN: z.coerce.number().int().min(1).default(3000),
 }).superRefine((c, ctx) => {
-  // TLS can be off only outside AWS (S-007).
+  // TLS can be off only outside AWS (S-007); local-only defaults can't reach production.
   if (c.NODE_ENV !== 'production') return;
-  if (!c.DB_SSL_ROOT_CERT) ctx.addIssue({ code: 'custom', path: ['DB_SSL_ROOT_CERT'], message: 'required' });
-  if (!c.REDIS_URL.startsWith('rediss://')) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'rediss://' });
+  const required = (key: keyof typeof c, ok: boolean) => ok || ctx.addIssue({ code: 'custom', path: [key], message: 'required' });
+  required('DB_SSL_ROOT_CERT', !!c.DB_SSL_ROOT_CERT);
+  required('REDIS_URL', c.REDIS_URL.startsWith('rediss://'));
+  required('MAIL_FROM', !c.MAIL_FROM.includes('.localhost>'));
+  required('OTP_HMAC_KEY', c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key');
 });
 
 export type Config = z.infer<typeof schema>;

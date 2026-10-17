@@ -1,11 +1,19 @@
 import { pino } from 'pino';
-import { loadConfig } from '@postwoman/core';
+import { createDb, createRedis, createSesMailer, loadConfig } from '@postwoman/core';
 import { createApp } from './app.js';
 
 const config = loadConfig();
 const logger = pino({ level: config.LOG_LEVEL });
-const server = createApp({ logger }).listen(config.PORT, () => {
+const { db, end } = createDb(config);
+const redis = createRedis(config.REDIS_URL);
+const app = createApp({ logger, auth: { db, redis, mailer: createSesMailer(config), config } });
+const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });
 
-process.on('SIGTERM', () => server.close());
+process.on('SIGTERM', () => {
+  server.close(async () => {
+    redis.disconnect();
+    await end();
+  });
+});

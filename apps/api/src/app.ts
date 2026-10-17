@@ -5,15 +5,21 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { ApiErrorBody } from '@postwoman/contracts';
 import { AppError } from '@postwoman/core';
+import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
 // (api_validation) rather than the body parser (legacy/backend/src/core/loaders/express.loader.ts).
 const BODY_LIMIT = '10mb';
 
-/** `routes` registers extra routes before the 404 and error handlers (used by tests). */
-export function createApp({ logger, routes }: { logger: Logger; routes?: (app: Express) => void }): Express {
+/**
+ * `auth` wires sessions and the login routes (left out by tests that don't need Redis or the DB).
+ * `routes` registers extra routes before the 404 and error handlers (used by tests).
+ */
+export function createApp({ logger, auth, routes }: { logger: Logger; auth?: AuthDeps; routes?: (app: Express) => void }): Express {
   const app = express();
+  // req.ip is the client, not the ALB, so per-IP limits and audit IPs are real (SA F6).
+  app.set('trust proxy', auth?.config.TRUST_PROXY_HOPS ?? 0);
   // Bodies, query strings and params are never logged: citizen URLs carry emails
   // (`/unsubscribe/v1?r=`, architecture.md §8.2). Request headers are kept, credentials redacted;
   // response headers (Set-Cookie) are not logged.
@@ -50,6 +56,10 @@ export function createApp({ logger, routes }: { logger: Logger; routes?: (app: E
     handler: (_input, _req, res) => res.json({ status: 'ok' }),
   });
 
+  if (auth) {
+    app.set('authenticate', createAuthenticate(auth));
+    authRoutes(app, auth);
+  }
   routes?.(app);
 
   app.use(
@@ -82,9 +92,13 @@ function errorHandler(err: unknown, req: Request, res: Response, next: NextFunct
     err = new AppError(400, 'malformed', 'Malformed request body');
   }
   if (err instanceof AppError) {
-    const body: ApiErrorBody = { code: err.code, message: err.message };
+    let body: ApiErrorBody = { code: err.code, message: err.message };
     // The public /v1 contract keeps legacy's two-key body.
-    if (err.fields && !req.originalUrl.startsWith('/v1')) body.fields = err.fields;
+    if (!req.originalUrl.startsWith('/v1')) {
+      if (err.fields) body.fields = err.fields;
+      body = { ...body, ...err.extra };
+    }
+    if (err.extra?.retryAfterSeconds) res.set('Retry-After', String(err.extra.retryAfterSeconds));
     res.status(err.status).json(body);
     return;
   }

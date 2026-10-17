@@ -22,7 +22,8 @@ export const publicAccess: AccessPolicy = () => true;
 /** Schemas for routes with no input. Express 5 leaves `req.body` undefined when no parser ran. */
 export const noParams = z.strictObject({});
 export const noQuery = z.strictObject({});
-export const noBody = z.undefined();
+// A JSON POST with nothing in it parses to {}, so that counts as no body too.
+export const noBody = z.union([z.undefined(), z.strictObject({})]);
 
 /**
  * Every route is declared through this helper (architecture.md §4.2). All fields are required.
@@ -43,7 +44,19 @@ export interface RouteDef<P extends z.ZodType, Q extends z.ZodType, B extends z.
     req: Request,
     res: Response,
   ) => unknown;
+  /** Session routes only: false for requests that must not count as activity, like the timeout poll (D-054 (3)). */
+  touch?: boolean;
 }
+
+/** Resolves the session for `auth: 'session'` (sets req.user) or throws 401; installed by createApp. */
+export type Authenticate = (req: Request, res: Response, opts: { touch: boolean }) => Promise<void>;
+
+/**
+ * Custom header on every state-changing /api request (arch §4.2). A cross-site form or fetch
+ * can't set it without a CORS preflight, which /api never answers, so SameSite=Lax plus this
+ * header stops CSRF, including on the pre-session OTP routes.
+ */
+export const CSRF_HEADER = 'x-postwoman-csrf';
 
 const guarded = new WeakSet<object>();
 const allowedMiddleware = new WeakSet<object>();
@@ -70,8 +83,16 @@ export function route<P extends z.ZodType, Q extends z.ZodType, B extends z.ZodT
   }
 
   const handle = async (req: Request, res: Response) => {
-    // Session and API-key auth land in S-010/S-070; until then they deny.
-    if (def.auth !== 'public') throw new AppError(401, 'unauthenticated', 'Unauthenticated');
+    if (def.method !== 'get' && req.originalUrl.startsWith('/api/') && req.get(CSRF_HEADER) !== '1') {
+      throw new AppError(403, 'csrf', 'Missing CSRF header');
+    }
+    if (def.auth === 'session') {
+      const authenticate = req.app.get('authenticate') as Authenticate | undefined;
+      if (!authenticate) throw new AppError(401, 'unauthenticated', 'Unauthenticated');
+      await authenticate(req, res, { touch: def.touch ?? true });
+    } else if (def.auth === 'apiKey') {
+      throw new AppError(401, 'unauthenticated', 'Unauthenticated'); // API keys land with S-070
+    }
     const input = {
       params: parse(def.params, req.params, 'params'),
       query: parse(def.query, req.query, 'query'),

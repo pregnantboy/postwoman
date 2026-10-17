@@ -1,0 +1,138 @@
+import type { Express, Request, Response } from 'express';
+import { z } from 'zod';
+import { AppError, admin, identity, withTx, type Config, type Db, type Mailer, type Redis } from '@postwoman/core';
+import { type AccessPolicy, type Authenticate, noBody, noParams, noQuery, publicAccess, route } from './route.js';
+
+export interface AuthDeps {
+  db: Db;
+  redis: Redis;
+  mailer: Mailer;
+  config: Config;
+}
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- Express's own extension point
+  namespace Express {
+    interface Request {
+      user?: identity.User;
+      sessionId?: string;
+    }
+  }
+}
+
+// Host-only, no Domain (legacy shared it across .postman.gov.sg, legacy/backend/src/core/config.ts:861).
+// Same attributes everywhere: browsers accept Secure cookies on http://localhost.
+export const SESSION_COOKIE = '__Host-pw_sess';
+const COOKIE = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;
+
+function sessionId(req: Request): string | undefined {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const [name, ...value] = part.trim().split('=');
+    if (name === SESSION_COOKIE) return value.join('=');
+  }
+  return undefined;
+}
+
+/** The page reads these to time its warnings (D-034); no extra request needed. */
+function sessionHeaders(res: Response, s: identity.Session) {
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Session-Idle-Expires-At', String(s.idleExpiresAt));
+  res.set('X-Session-Absolute-Expires-At', String(s.absoluteExpiresAt));
+}
+
+export function createAuthenticate({ db, redis }: AuthDeps): Authenticate {
+  return async (req, res, { touch }) => {
+    const id = sessionId(req);
+    const session = id ? await identity.getSession(redis, id, { touch }) : null;
+    const user = session && (await identity.activeUser(db, session.userId));
+    if (!id || !session || !user) {
+      if (id && session) await identity.deleteSession(redis, id); // disabled by ops (SA F19)
+      throw new AppError(401, 'unauthenticated', 'Sign in to carry on');
+    }
+    sessionHeaders(res, session);
+    req.user = user;
+    req.sessionId = id;
+  };
+}
+
+// The resource is the caller's own session, which `auth: 'session'` already proved.
+const ownSession: AccessPolicy = () => true;
+
+const email = z.string().max(254);
+// Spaces removed and upper-cased first, as the page does (J13); then exactly 8 from the alphabet.
+const otp = z
+  .string()
+  .max(64)
+  .transform((s) => s.replace(/\s/g, '').toUpperCase())
+  .pipe(z.string().regex(new RegExp(`^[${identity.OTP_ALPHABET}]{${identity.OTP_LENGTH}}$`)));
+
+export function authRoutes(app: Express, deps: AuthDeps) {
+  const { db, redis, config } = deps;
+  const otpDeps = { redis, config, mailer: deps.mailer };
+
+  route(app, {
+    method: 'post', path: '/api/auth/otp', auth: 'public', access: publicAccess,
+    params: noParams, query: noQuery, body: z.strictObject({ email }),
+    handler: async ({ body }, req, res) => {
+      const sent = await identity.requestOtp(otpDeps, { email: body.email, ip: req.ip ?? '' });
+      res.json(sent);
+    },
+  });
+
+  route(app, {
+    method: 'post', path: '/api/auth/login', auth: 'public', access: publicAccess,
+    params: noParams, query: noQuery, body: z.strictObject({ email, otp }),
+    handler: async ({ body }, req, res) => {
+      const ip = req.ip ?? '';
+      let address: string;
+      try {
+        address = await identity.verifyOtp(otpDeps, { email: body.email, otp: body.otp, ip });
+      } catch (err) {
+        if (err instanceof AppError && (err.code === 'otp_wrong' || err.code === 'otp_expired')) {
+          // Attempted address only; never the code (arch §8.3).
+          await withTx(db, (tx) =>
+            admin.audit(tx, { action: 'auth.login_failed', actorIp: ip, details: { email: identity.normaliseEmail(body.email), reason: err.code } }),
+          );
+        }
+        throw err;
+      }
+      const user = await identity.loginUser(db, { email: address, ip });
+      // Always a new id; whatever session the browser had before is ended (fixation, SA F13).
+      const old = sessionId(req);
+      if (old) await identity.deleteSession(redis, old);
+      const { id, session } = await identity.createSession(redis, user.id);
+      sessionHeaders(res, session);
+      res.cookie(SESSION_COOKIE, id, COOKIE).json({ user });
+    },
+  });
+
+  // Polled by the timeout warning, so it must not count as activity (D-054 (3)).
+  route(app, {
+    method: 'get', path: '/api/auth/session', auth: 'session', access: ownSession, touch: false,
+    params: noParams, query: noQuery, body: noBody,
+    handler: (_i, req, res) => res.json({ user: req.user }),
+  });
+
+  // "Stay signed in": any session request slides the idle timeout; this one does nothing else.
+  route(app, {
+    method: 'post', path: '/api/auth/session', auth: 'session', access: ownSession,
+    params: noParams, query: noQuery, body: noBody,
+    handler: (_i, req, res) => res.json({ user: req.user }),
+  });
+
+  for (const [path, everywhere] of [['/api/auth/logout', false], ['/api/auth/logout-everywhere', true]] as const) {
+    route(app, {
+      method: 'post', path, auth: 'session', access: ownSession, touch: false,
+      params: noParams, query: noQuery, body: noBody,
+      handler: async (_i, req, res) => {
+        const user = req.user!;
+        if (everywhere) await identity.deleteAllSessions(redis, user.id);
+        else await identity.deleteSession(redis, req.sessionId!);
+        await withTx(db, (tx) =>
+          admin.audit(tx, { action: everywhere ? 'auth.logout_everywhere' : 'auth.logout', actorUserId: user.id, actorIp: req.ip ?? null }),
+        );
+        res.clearCookie(SESSION_COOKIE, COOKIE).status(204).end();
+      },
+    });
+  }
+}

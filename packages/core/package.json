@@ -14,6 +14,7 @@
     "db:check": "drizzle-kit check"
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "^3.1152.0",
     "drizzle-orm": "0.45.4",
     "ioredis": "5.11.1",
     "pg": "^8.23.1",

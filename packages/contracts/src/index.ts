@@ -4,4 +4,7 @@ export interface ApiErrorBody {
   message: string;
   /** Officer `/api` validation errors only. */
   fields?: { path: string; message: string }[];
+  /** Officer `/api` only (login, J13). */
+  triesLeft?: number;
+  retryAfterSeconds?: number;
 }

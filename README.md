@@ -79,9 +79,21 @@ pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 st
 | Postgres | `localhost:5432`, db `postwoman`; users `migrator_user` and `server_user`, password = user name |
 | Redis | `localhost:6379` |
 
-`migrate` applies the migrations as `migrator_user` and seeds one officer, `officer@open.gov.sg`. Login
-itself (email OTP) arrives with S-010; until then the web app is a shell page. If 5432 or 3000 is
-taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before `docker compose up`.
+`migrate` applies the migrations as `migrator_user` and seeds one officer, `officer@open.gov.sg`.
+If 5432 or 3000 is taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before
+`docker compose up`.
+
+Sign in (S-010, S-011):
+1. Open http://localhost:5173 (use `localhost`, not `127.0.0.1`: the session cookie is `Secure`,
+   which browsers allow on `http://localhost` only). You land on **Sign in**.
+2. Enter any `.gov.sg` address, e.g. `officer@open.gov.sg`, and choose **Get code**. A first login
+   creates the user.
+3. Open the mail sink, http://localhost:8005, and copy the 8-character code from the newest
+   message ("One-Time Password (OTP) for Postwoman - …").
+4. Enter it and choose **Sign in**. **Sign out** and **Sign out everywhere** are on the home page.
+   Sessions end after 30 minutes without activity (warning 2 minutes before) or 12 hours.
+
+`pnpm --filter @postwoman/web e2e:stack` runs that flow in Chromium against the running stack.
 
 After pulling changes to `docker/postgres/local-users.sql` or `packages/core/src/db/pg-partman.sql`
 (the script the human runs in AWS), recreate the database with `docker compose down -v`: both only

@@ -1,0 +1,33 @@
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import * as admin from '../admin/index.js';
+import { type Db, withTx } from '../db/index.js';
+import { AppError } from '../errors.js';
+import { users } from './schema.js';
+
+export interface User {
+  id: number;
+  email: string;
+}
+
+/**
+ * After a correct code: creates the user on first login, in the same transaction as the
+ * login audit row, on the writer (arch §5.1, §5.4, §8.3). A disabled user can't log in.
+ */
+export function loginUser(db: Db, { email, ip }: { email: string; ip: string }): Promise<User> {
+  return withTx(db, async (tx) => {
+    await tx.execute(sql`INSERT INTO users (email) VALUES (${email}) ON CONFLICT (lower(email)) DO NOTHING`);
+    const [user] = await tx
+      .select({ id: users.id, email: users.email, disabledAt: users.disabledAt })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`);
+    if (!user || user.disabledAt) throw new AppError(403, 'account_disabled', 'This account is disabled');
+    await admin.audit(tx, { action: 'auth.login', actorUserId: user.id, actorIp: ip, resourceType: 'user', resourceId: user.id });
+    return { id: user.id, email: user.email };
+  });
+}
+
+/** Per request, from the writer, so ops SQL that disables a user takes effect at once (SA F19). */
+export async function activeUser(db: Db, id: number): Promise<User | null> {
+  const [user] = await db.select({ id: users.id, email: users.email }).from(users).where(and(eq(users.id, id), isNull(users.disabledAt)));
+  return user ?? null;
+}

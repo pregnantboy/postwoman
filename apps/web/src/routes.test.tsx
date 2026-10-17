@@ -8,8 +8,8 @@ const render = (path: string) =>
 
 describe('web shell', () => {
   it('has a page title, a skip link before everything else, and a main target', () => {
-    const html = render('/');
-    expect(html).toContain('<title>Home · Postwoman</title>');
+    const html = render('/login');
+    expect(html).toContain('<title>Sign in · Postwoman</title>');
     expect(html.indexOf('Skip to main content')).toBeLessThan(html.indexOf('<header'));
     expect(html).toMatch(/<a class="skip-link" href="#main">/);
     expect(html).toMatch(/<main id="main" tabindex="-1">/);
