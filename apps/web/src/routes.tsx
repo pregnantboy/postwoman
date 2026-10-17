@@ -3,7 +3,7 @@ import { isRouteErrorResponse, Outlet, useRouteError, type RouteObject } from 'r
 
 // Accessibility baseline (docs/rewrite/ux/accessibility.md): lang="en" in index.html, a page
 // title per page, "Skip to main content" first in tab order (2.4.1), visible focus (styles.css).
-function Page({ title, children }: { title: string; children: ReactNode }) {
+export function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <>
       <title>{`${title} · Postwoman`}</title>
@@ -58,6 +58,8 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <Home /> },
+      // Own chunk, so officers who never open the editor don't download it (S-031s T8).
+      { path: 'editor', lazy: () => import('./editor/EditorPage.js') },
       { path: '*', element: <NotFound /> },
     ],
   },

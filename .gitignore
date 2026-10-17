@@ -5,3 +5,5 @@ node_modules/
 reference/
 dist/
 *.tsbuildinfo
+playwright-report/
+test-results/

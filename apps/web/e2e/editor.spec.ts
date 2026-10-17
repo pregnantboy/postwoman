@@ -1,0 +1,220 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { gzipSync } from 'node:zlib';
+
+// S-031a in a real browser: keyboard, accessible names and axe. The screen-reader pass is manual
+// (docs/rewrite/notes/fullstack-engineer-editor-s031a-checklist.md).
+
+const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Message formatting' });
+const text = (page: Page) => page.getByRole('textbox', { name: 'Message' });
+const saved = (page: Page) => page.getByTestId('saved-html');
+const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+
+/** Replaces the content with typed text, caret at the end. */
+async function type(page: Page, content: string) {
+  await text(page).click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await page.keyboard.type(content);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/editor');
+  await expect(text(page)).toBeVisible();
+});
+
+test('no axe violations: page, open menu, open dialog', async ({ page }) => {
+  await axe(page);
+  await page.getByRole('button', { name: /^Text colour/ }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await axe(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Image' }).click();
+  await expect(page.getByRole('dialog', { name: 'Add image' })).toBeVisible();
+  await axe(page);
+});
+
+test('toolbar: one Tab stop, arrow keys, Home/End, then Tab into the text and Tab out of it', async ({ page }) => {
+  const buttons = toolbar(page).locator('[data-tb]');
+  await expect(toolbar(page).locator('[data-tb][tabindex="0"]')).toHaveCount(1);
+  await page.locator('h1').click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: /^Text style/ })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('button', { name: 'Italic' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(buttons.last()).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(buttons.first()).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(buttons.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
+  await expect(text(page)).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Italic' }), 'Shift+Tab returns to the last-used button').toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Next: Recipients' })).toBeFocused();
+});
+
+test('every toolbar button has a name; toggles have aria-pressed; unavailable ones say why', async ({ page }) => {
+  const names = await toolbar(page).locator('[data-tb]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+  expect(names).toEqual([
+    'Text style: Normal text', 'Bold', 'Italic', 'Underline', 'Text colour: Default',
+    'Align left', 'Align centre', 'Align right', 'Justify', 'Bulleted list', 'Numbered list',
+    'Increase indent', 'Decrease indent', 'Link', 'Image', 'Insert field',
+  ]);
+  await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Increase indent' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('button', { name: 'Increase indent' })).toHaveAccessibleDescription('Put the cursor in a list to indent it');
+});
+
+test('Tab and Shift+Tab leave the editor from a nested list item and change nothing', async ({ page }) => {
+  await type(page, 'one');
+  await page.getByRole('button', { name: 'Bulleted list' }).click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  await page.getByRole('button', { name: 'Increase indent' }).click();
+  await expect(saved(page)).toHaveText('<ul><li>one<ul><li>two</li></ul></li></ul>');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Next: Recipients' })).toBeFocused();
+  await text(page).getByText('two').click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(toolbar(page).locator('[data-tb][tabindex="0"]')).toBeFocused();
+  await expect(saved(page)).toHaveText('<ul><li>one<ul><li>two</li></ul></li></ul>');
+  await page.getByRole('button', { name: 'Decrease indent' }).click();
+  await expect(saved(page)).toHaveText('<ul><li>one</li><li>two</li></ul>');
+});
+
+test('fields read as "field: name", type in as tokens, and save as {{name}}', async ({ page }) => {
+  await expect(text(page).getByRole('paragraph').first()).toHaveText('Dear field: {{name}},');
+  console.log('Accessibility tree of the editor:\n' + (await text(page).ariaSnapshot()));
+  await type(page, 'Hi {{ clinic }} and ');
+  await expect(text(page).locator('[data-field="clinic"]')).toHaveAttribute('contenteditable', 'false');
+  await page.getByRole('button', { name: 'Insert field' }).click();
+  await page.getByRole('menuitem', { name: 'date' }).click();
+  await expect(saved(page)).toHaveText('<p>Hi {{ clinic }} and {{date}}</p>');
+  await expect(text(page)).toBeFocused();
+  await expect(page.getByRole('status')).toHaveText('Field date inserted.');
+  await expect(text(page).locator('[data-field="clinic"]')).toContainText('not in your recipients');
+  // Backspace removes a whole token, never half of it.
+  await page.keyboard.press('Backspace');
+  await expect(saved(page)).toHaveText('<p>Hi {{ clinic }} and </p>');
+});
+
+test('bold, italic, underline by button and shortcut', async ({ page }) => {
+  await type(page, 'word');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.getByRole('button', { name: 'Italic' }).click();
+  await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Italic' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ControlOrMeta+u');
+  await expect(saved(page)).toHaveText('<p><strong><em><u>word</u></em></strong></p>');
+});
+
+test('menus by keyboard: style and colour; Escape returns to the button', async ({ page }) => {
+  await type(page, 'Title');
+  const style = page.getByRole('button', { name: 'Text style: Normal text' });
+  await style.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitemradio', { name: 'Normal text' })).toBeFocused();
+  await expect(page.getByRole('menuitemradio', { name: 'Normal text' })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(style).toBeFocused();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(saved(page)).toHaveText('<h1>Title</h1>');
+  await expect(page.getByRole('button', { name: 'Text style: Large heading' }), 'focus stays on the button').toBeFocused();
+
+  await text(page).click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'Text colour: Default' }).click();
+  await page.getByRole('menuitemradio', { name: 'Dark red' }).click();
+  await expect(saved(page)).toHaveText('<h1><span style="color: rgb(175, 63, 74);">Title</span></h1>');
+  await expect(page.getByRole('button', { name: 'Text colour: Dark red' })).toBeVisible();
+});
+
+test('alignment and numbered lists', async ({ page }) => {
+  await type(page, 'Centred');
+  await page.getByRole('button', { name: 'Align centre' }).click();
+  await expect(page.getByRole('button', { name: 'Align centre' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Align left' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Numbered list' }).click();
+  await expect(saved(page)).toHaveText('<ol><li style="text-align: center;">Centred</li></ol>');
+});
+
+test('link dialog: Ctrl/Cmd+K, field-only URL kept, bare host gets https, Escape cancels', async ({ page }) => {
+  await type(page, 'Go ');
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Add link' });
+  await expect(dialog.getByRole('textbox', { name: 'Link text' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(text(page)).toBeFocused();
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Web address' })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Web address' })).toHaveAccessibleDescription(/Enter a web address/);
+  await dialog.getByRole('textbox', { name: 'Web address' }).fill('{{link}}');
+  await dialog.getByRole('textbox', { name: 'Link text' }).fill('here');
+  await page.keyboard.press('Enter');
+  await expect(saved(page)).toHaveText('<p>Go <a href="{{link}}">here</a></p>');
+
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.getByRole('button', { name: 'Link' }).click();
+  await page.getByRole('dialog', { name: 'Edit link' }).getByRole('textbox', { name: 'Web address' }).fill('www.gov.sg');
+  await page.keyboard.press('Enter');
+  await expect(saved(page)).toHaveText('<p><a href="https://www.gov.sg">Go here</a></p>');
+});
+
+test('image dialog: allowed hosts only, alt text or decorative', async ({ page }) => {
+  await type(page, 'Logo: ');
+  await page.getByRole('button', { name: 'Image' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add image' });
+  const src = dialog.getByRole('textbox', { name: 'Image address' });
+  await src.fill('https://example.com/a.png');
+  await dialog.getByRole('textbox', { name: 'Alt text' }).fill('Crest');
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(src).toBeFocused();
+  await expect(src).toHaveAttribute('aria-invalid', 'true');
+  await expect(src).toHaveAccessibleDescription(/Use an image from file\.go\.gov\.sg/);
+  await src.fill('https://file.go.gov.sg/crest.png');
+  await dialog.getByRole('textbox', { name: 'Alt text' }).fill('');
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Alt text' })).toBeFocused();
+  await dialog.getByRole('checkbox', { name: /decorative/ }).check();
+  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await expect(saved(page)).toHaveText('<p>Logo: <img src="https://file.go.gov.sg/crest.png" alt="" width="100%" height="auto"></p>');
+});
+
+// S-031s finding 6 / T8: what the editor route adds over the home page, measured in Chromium.
+// vite preview serves uncompressed, so gzip is computed here from the bytes the browser loaded.
+test('editor route bundle size', async ({ browser }) => {
+  const scripts = async (path: string) => {
+    const page = await browser.newPage();
+    const bodies = new Map<string, Buffer>();
+    page.on('response', async (r) => {
+      if (r.request().resourceType() === 'script') bodies.set(new URL(r.url()).pathname, await r.body());
+    });
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await page.close();
+    return bodies;
+  };
+  const home = await scripts('/');
+  const editor = await scripts('/editor');
+  const added = [...editor].filter(([name]) => !home.has(name));
+  const kb = (n: number) => `${(n / 1024).toFixed(1)} kB`;
+  const rows = added.map(([name, body]) => `${name}: ${kb(body.length)} raw, ${kb(gzipSync(body).length)} gzip`);
+  const gz = added.reduce((n, [, body]) => n + gzipSync(body).length, 0);
+  const homeGz = [...home.values()].reduce((n, body) => n + gzipSync(body).length, 0);
+  console.log(`Home page JS: ${kb(homeGz)} gzip\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
+  expect(added.length).toBeGreaterThan(0);
+});
