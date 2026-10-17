@@ -146,3 +146,8 @@
   padding: 8px 14px;
   font: inherit;
 }
+.field-token.unknown {
+  border-style: dashed;
+  border-color: #b00020;
+  background: #fde8ec;
+}

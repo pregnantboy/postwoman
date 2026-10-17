@@ -1,6 +1,7 @@
 import { Editor } from '@tiptap/core';
 import { useEffect, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
-import { legacyExtensions } from './extensions.js';
+import { flushSync } from 'react-dom';
+import { legacyExtensions, markUnknownFields } from './extensions.js';
 import { fromEditorHtml, toEditorHtml } from './legacy-html.js';
 import './editor.css';
 
@@ -10,14 +11,15 @@ import './editor.css';
 // Toggles keep focus on the button; menu choices and dialogs return focus to the text. Mouse
 // clicks never take focus from the text (mousedown is cancelled).
 
-/** Legacy text colours (legacy/frontend/src/components/common/rich-text-editor/RichTextEditor.tsx:72-85). */
+/**
+ * Legacy text colours (legacy/frontend/src/components/common/rich-text-editor/RichTextEditor.tsx:72-85)
+ * minus light grey and red, which fail 4.5:1 on white (ux/components.md). Loaded text keeps its colour.
+ */
 export const COLOURS = [
   { name: 'Black', value: 'rgb(0,0,0)' },
   { name: 'Grey', value: 'rgb(100,112,125)' },
-  { name: 'Light grey', value: 'rgb(193,199,205)' },
   { name: 'Blue', value: 'rgb(44,44,220)' },
   { name: 'Teal', value: 'rgb(0,124,143)' },
-  { name: 'Red', value: 'rgb(231,87,96)' },
   { name: 'Dark blue', value: 'rgb(33,33,165)' },
   { name: 'Dark teal', value: 'rgb(0,99,114)' },
   { name: 'Dark red', value: 'rgb(175,63,74)' },
@@ -28,12 +30,13 @@ export const COLOURS = [
 
 /** Normal, H1, H2, H4 as in legacy (RichTextEditor.tsx:67-70). */
 const STYLES = [
-  { name: 'Normal', level: 0 },
-  { name: 'Heading 1', level: 1 },
-  { name: 'Heading 2', level: 2 },
-  { name: 'Heading 4', level: 4 },
+  { name: 'Normal text', level: 0 },
+  { name: 'Large heading', level: 1 },
+  { name: 'Medium heading', level: 2 },
+  { name: 'Small heading', level: 4 },
 ] as const;
 
+const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform);
 const FIELD_ONLY = /^{{\s*\w+\s*}}$/;
 
 /** Field-only URLs stay as typed (legacy RichTextEditor.tsx:104-123); bare hosts get https://. */
@@ -73,6 +76,10 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [dialog, setDialog] = useState<'link' | 'image' | null>(null);
+  const [said, say] = useState('');
+  const opener = useRef<HTMLElement | null>(null);
+  // The browser can move the caret when focus comes back from a dialog, so the selection is kept.
+  const selection = useRef({ from: 0, to: 0 });
   const changed = useRef(onChange);
   changed.current = onChange;
 
@@ -89,9 +96,24 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
     return () => e.destroy();
   }, []); // value is the initial content only
 
+  useEffect(() => {
+    if (editor) markUnknownFields(editor, fields);
+  }, [editor, fields]);
+
   const open = (d: 'link' | 'image') => {
-    if (d === 'link') editor!.commands.extendMarkRange('link');
+    // Caret in a link: edit the whole link.
+    if (d === 'link' && editor!.state.selection.empty) editor!.commands.extendMarkRange('link');
+    opener.current = document.activeElement as HTMLElement;
+    selection.current = { from: editor!.state.selection.from, to: editor!.state.selection.to };
     setDialog(d);
+  };
+  /** After inserting, back to the text; after Cancel or Escape, back to what opened the dialog. */
+  const close = (inserted: boolean) => {
+    flushSync(() => setDialog(null)); // the open modal makes the text inert until it's gone
+    if (!inserted && opener.current && opener.current !== editor!.view.dom) return opener.current.focus();
+    const { from, to } = inserted ? editor!.state.selection : selection.current;
+    editor!.commands.setTextSelection({ from, to });
+    editor!.view.focus(); // now, not on the next frame like commands.focus()
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && editor?.isFocused) {
@@ -102,10 +124,13 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
 
   return (
     <div className="rte" onKeyDown={onKeyDown}>
-      {editor && <Toolbar editor={editor} fields={fields} openDialog={open} />}
+      {editor && <Toolbar editor={editor} fields={fields} openDialog={open} say={say} />}
       <div ref={mount} className="rte-body" />
-      {editor && dialog === 'link' && <LinkDialog editor={editor} close={() => setDialog(null)} />}
-      {editor && dialog === 'image' && <ImageDialog editor={editor} hosts={imageHosts} close={() => setDialog(null)} />}
+      <p className="sr-only" role="status">
+        {said}
+      </p>
+      {editor && dialog === 'link' && <LinkDialog editor={editor} at={selection.current} close={close} />}
+      {editor && dialog === 'image' && <ImageDialog editor={editor} at={selection.current} hosts={imageHosts} close={close} />}
     </div>
   );
 }
@@ -118,41 +143,42 @@ interface Item {
   unavailable?: string | false;
   shortcut?: string;
   run?: () => void;
-  menu?: { label: string; checked?: boolean; swatch?: string; run: () => void }[];
+  /** Menu options; `toText` choices return focus to the text, the rest to the menu button. */
+  menu?: { label: string; checked?: boolean; swatch?: string; toText?: boolean; run: () => void }[];
 }
 
-function Toolbar({ editor, fields, openDialog }: { editor: Editor; fields: string[]; openDialog: (d: 'link' | 'image') => void }) {
+function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: string[]; openDialog: (d: 'link' | 'image') => void; say: (s: string) => void }) {
   const [active, setActive] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
-  const chain = () => editor.chain().focus();
   const style = STYLES.find((s) => (s.level ? editor.isActive('heading', { level: s.level }) : editor.isActive('paragraph')));
   const colour = editor.getAttributes('textStyle').color as string | undefined;
   const aligned = (a: string) => editor.isActive({ textAlign: a }) || (a === 'left' && !['center', 'right', 'justify'].some((x) => editor.isActive({ textAlign: x })));
-  const notInList = 'Put the cursor in a list item to change its level';
+  const notInList = 'Put the cursor in a list to indent it';
+  const colourName = colour ? (COLOURS.find((c) => c.value === colour)?.name ?? 'Custom') : 'Default';
 
   const items: Item[] = [
-    { label: 'Bold', glyph: <b>B</b>, shortcut: 'Control+B', pressed: editor.isActive('bold'), run: () => editor.chain().toggleBold().run() },
-    { label: 'Italic', glyph: <i>I</i>, shortcut: 'Control+I', pressed: editor.isActive('italic'), run: () => editor.chain().toggleItalic().run() },
-    { label: 'Underline', glyph: <u>U</u>, shortcut: 'Control+U', pressed: editor.isActive('underline'), run: () => editor.chain().toggleUnderline().run() },
-    {
-      label: `Text colour: ${COLOURS.find((c) => c.value === colour)?.name ?? 'Default'}`,
-      glyph: <span className="rte-colour" style={{ borderColor: colour ?? 'currentColor' }}>A</span>,
-      menu: [
-        { label: 'Default', checked: !colour, run: () => chain().unsetColor().run() },
-        ...COLOURS.map((c) => ({ label: c.name, swatch: c.value, checked: c.value === colour, run: () => chain().setColor(c.value).run() })),
-      ],
-    },
     {
       label: `Text style: ${style?.name ?? 'Mixed'}`,
       glyph: style?.name ?? 'Mixed',
       menu: STYLES.map((s) => ({
         label: s.name,
         checked: s === style,
-        run: () => (s.level ? chain().setHeading({ level: s.level }).run() : chain().setParagraph().run()),
+        run: () => (s.level ? editor.chain().setHeading({ level: s.level }).run() : editor.chain().setParagraph().run()),
       })),
     },
+    { label: 'Bold', glyph: <b>B</b>, shortcut: 'Control+B', pressed: editor.isActive('bold'), run: () => editor.chain().toggleBold().run() },
+    { label: 'Italic', glyph: <i>I</i>, shortcut: 'Control+I', pressed: editor.isActive('italic'), run: () => editor.chain().toggleItalic().run() },
+    { label: 'Underline', glyph: <u>U</u>, shortcut: 'Control+U', pressed: editor.isActive('underline'), run: () => editor.chain().toggleUnderline().run() },
+    {
+      label: `Text colour: ${colourName}`,
+      glyph: <span className="rte-colour" style={{ borderColor: colour ?? 'currentColor' }}>A</span>,
+      menu: [
+        { label: 'Default', checked: !colour, run: () => editor.chain().unsetColor().run() },
+        ...COLOURS.map((c) => ({ label: c.name, swatch: c.value, checked: c.value === colour, run: () => editor.chain().setColor(c.value).run() })),
+      ],
+    },
     ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({
-      label: `Align ${a === 'center' ? 'centre' : a}`,
+      label: a === 'justify' ? 'Justify' : `Align ${a === 'center' ? 'centre' : a}`,
       glyph: { left: '⇤', center: '↔', right: '⇥', justify: '☰' }[a],
       pressed: aligned(a),
       run: () => editor.chain().setTextAlign(a).run(),
@@ -167,7 +193,14 @@ function Toolbar({ editor, fields, openDialog }: { editor: Editor; fields: strin
       label: 'Insert field',
       glyph: 'Insert field',
       unavailable: !fields.length && 'Choose recipients to see their fields, or type {{field}}',
-      menu: fields.map((name) => ({ label: name, run: () => chain().insertContent({ type: 'field', attrs: { name, raw: `{{${name}}}` } }).run() })),
+      menu: fields.map((name) => ({
+        label: name,
+        toText: true,
+        run: () => {
+          editor.chain().focus().insertContent({ type: 'field', attrs: { name, raw: `{{${name}}}` } }).run();
+          say(`Field ${name} inserted.`);
+        },
+      })),
     },
   ];
 
@@ -182,7 +215,7 @@ function Toolbar({ editor, fields, openDialog }: { editor: Editor; fields: strin
   };
 
   return (
-    <div className="rte-toolbar" role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKeyDown}>
+    <div className="rte-toolbar" role="toolbar" aria-label="Message formatting" ref={bar} onKeyDown={onKeyDown}>
       {items.map((item, i) => {
         const props = {
           'data-tb': '',
@@ -190,14 +223,14 @@ function Toolbar({ editor, fields, openDialog }: { editor: Editor; fields: strin
           onFocus: () => setActive(i),
           onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault(),
           'aria-label': item.label,
-          title: item.label,
+          title: item.shortcut ? `${item.label} (${item.shortcut.replace('Control', isMac ? 'Cmd' : 'Ctrl')})` : item.label,
           'aria-disabled': item.unavailable ? true : undefined,
           'aria-describedby': item.unavailable ? `rte-why-${i}` : undefined,
         };
         const why = item.unavailable && <span id={`rte-why-${i}`} hidden>{item.unavailable}</span>;
-        if (item.menu) return <MenuButton key={item.label} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} />;
+        if (item.menu) return <MenuButton key={i} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} />;
         return (
-          <span key={item.label} className="rte-item">
+          <span key={i} className="rte-item">
             <button type="button" {...props} aria-pressed={item.pressed} aria-keyshortcuts={item.shortcut} onClick={() => !item.unavailable && item.run!()}>
               <span aria-hidden="true">{item.glyph}</span>
             </button>
@@ -266,7 +299,7 @@ function MenuButton({ button, glyph, why, items, disabled }: { button: Record<st
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   it.run();
-                  close(false);
+                  close(!it.toText);
                 }}
               >
                 {it.swatch && <span className="rte-swatch" style={{ background: it.swatch }} aria-hidden="true" />}
@@ -280,7 +313,10 @@ function MenuButton({ button, glyph, why, items, disabled }: { button: Record<st
   );
 }
 
-/** Native modal dialog: focus moves in, Escape closes, the page behind is inert. */
+/**
+ * Native modal dialog: focus moves in, the page behind is inert. It is never close()d, only
+ * unmounted, because the browser's focus restore on close() puts the caret at the start of the text.
+ */
 function Dialog({ title, close, onSubmit, children }: { title: string; close: () => void; onSubmit: (form: FormData) => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -291,13 +327,21 @@ function Dialog({ title, close, onSubmit, children }: { title: string; close: ()
     onSubmit(new FormData(event.currentTarget));
   };
   return (
-    <dialog ref={ref} className="rte-dialog" aria-labelledby="rte-dialog-title" onClose={close}>
+    <dialog
+      ref={ref}
+      className="rte-dialog"
+      aria-labelledby="rte-dialog-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
       <form onSubmit={submit} noValidate>
         <h2 id="rte-dialog-title">{title}</h2>
         {children}
         <div className="rte-actions">
           <button type="submit">{title.startsWith('Edit') ? 'Save' : 'Insert'}</button>
-          <button type="button" onClick={() => ref.current!.close()}>
+          <button type="button" onClick={close}>
             Cancel
           </button>
         </div>
@@ -318,33 +362,34 @@ function FieldInput({ name, label, error, hint, ...rest }: { name: string; label
   );
 }
 
-function LinkDialog({ editor, close }: { editor: Editor; close: () => void }) {
+type At = { from: number; to: number };
+
+function LinkDialog({ editor, at, close }: { editor: Editor; at: At; close: (inserted: boolean) => void }) {
   const [error, setError] = useState<string | null>(null);
   const existing = editor.getAttributes('link').href as string | undefined;
-  const { from, to } = editor.state.selection;
-  const done = () => {
-    close();
-    editor.commands.focus();
-  };
+  const { from, to } = at;
   const onSubmit = (form: FormData) => {
     const url = String(form.get('url')).trim();
     const text = String(form.get('text') ?? '').trim();
-    if (!url) return setError('Enter a web address, email link or field');
+    if (!url) {
+      setError('Enter a web address or a field');
+      return document.getElementById('rte-url')?.focus();
+    }
     const href = linkHref(url);
-    if (from === to) editor.chain().insertContent({ type: 'text', text: text || url, marks: [{ type: 'link', attrs: { href } }] }).run();
-    else editor.chain().setLink({ href }).run();
-    done();
+    if (from === to) editor.chain().setTextSelection(at).insertContent({ type: 'text', text: text || url, marks: [{ type: 'link', attrs: { href } }] }).run();
+    else editor.chain().setTextSelection(at).setLink({ href }).run();
+    close(true);
   };
   return (
-    <Dialog title={existing ? 'Edit link' : 'Add link'} close={done} onSubmit={onSubmit}>
-      <FieldInput name="url" label="Link to" hint="A web address, or a field such as {{link}}" error={error} defaultValue={existing ?? ''} autoFocus />
-      {from === to && <FieldInput name="text" label="Text to show" hint="Leave blank to show the address" />}
+    <Dialog title={existing ? 'Edit link' : 'Add link'} close={() => close(false)} onSubmit={onSubmit}>
+      {from === to && <FieldInput name="text" label="Link text" hint="Leave blank to show the address" autoFocus />}
+      <FieldInput name="url" label="Web address" hint="Or a field, such as {{link}}" error={error} defaultValue={existing ?? ''} autoFocus={from !== to} />
       {existing && (
         <button
           type="button"
           onClick={() => {
-            editor.chain().unsetLink().run();
-            done();
+            editor.chain().setTextSelection(at).unsetLink().run();
+            close(true);
           }}
         >
           Remove link
@@ -354,13 +399,9 @@ function LinkDialog({ editor, close }: { editor: Editor; close: () => void }) {
   );
 }
 
-function ImageDialog({ editor, hosts, close }: { editor: Editor; hosts: string[]; close: () => void }) {
+function ImageDialog({ editor, at, hosts, close }: { editor: Editor; at: At; hosts: string[]; close: (inserted: boolean) => void }) {
   const [errors, setErrors] = useState<{ src?: string | null; alt?: string | null }>({});
   const [decorative, setDecorative] = useState(false);
-  const done = () => {
-    close();
-    editor.commands.focus();
-  };
   const onSubmit = (form: FormData) => {
     const src = String(form.get('src')).trim();
     const alt = decorative ? '' : String(form.get('alt')).trim();
@@ -374,11 +415,11 @@ function ImageDialog({ editor, hosts, close }: { editor: Editor; hosts: string[]
       return;
     }
     // Legacy inserted images at width 100%, height auto (controls/ImageControl.tsx:93).
-    editor.chain().setImage({ src, alt, width: '100%', height: 'auto' } as never).run();
-    done();
+    editor.chain().setTextSelection(at).setImage({ src, alt, width: '100%', height: 'auto' } as never).run();
+    close(true);
   };
   return (
-    <Dialog title="Add image" close={done} onSubmit={onSubmit}>
+    <Dialog title="Add image" close={() => close(false)} onSubmit={onSubmit}>
       <FieldInput name="src" label="Image address" hint={`Upload the image to ${hosts[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
       <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} disabled={decorative} />
       <div className="rte-check">

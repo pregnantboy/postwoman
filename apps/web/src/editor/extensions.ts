@@ -1,4 +1,4 @@
-import { Extension, mergeAttributes, Node, nodeInputRule, type Extensions } from '@tiptap/core';
+import { Extension, mergeAttributes, type Editor, Node, nodeInputRule, type Extensions } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Superscript from '@tiptap/extension-superscript';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -90,27 +90,47 @@ export const Field = Node.create({
   // Editor-only DOM (saved HTML still comes from renderHTML). Screen readers read "field: name":
   // hidden text, not aria-label (naming a generic span is prohibited and often ignored), and the
   // braces are hidden so punctuation settings don't change what is read.
+  addStorage() {
+    return { known: [] as string[] };
+  },
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, editor }) => {
       const dom = document.createElement('span');
       dom.className = 'field-token';
       dom.dataset.field = node.attrs.name;
       dom.setAttribute('contenteditable', 'false');
-      dom.innerHTML = '<span class="sr-only">field: </span><span aria-hidden="true">{{</span><span></span><span aria-hidden="true">}}</span>';
+      dom.innerHTML = '<span class="sr-only">field: </span><span aria-hidden="true">{{</span><span></span><span aria-hidden="true">}}</span><span class="sr-only"></span>';
       dom.children[2]!.textContent = node.attrs.name;
+      markUnknown(dom, fieldStorage(editor).known);
       return { dom };
     };
   },
   addInputRules() {
     return [
       nodeInputRule({
-        find: /\{\{\s*(\w+)\s*\}\}$/,
+        // No capture group: nodeInputRule treats group 1 as text to keep.
+        find: /\{\{\s*\w+\s*\}\}$/,
         type: this.type,
-        getAttributes: (match) => ({ name: match[1], raw: match[0] }),
+        getAttributes: (match) => ({ name: match[0].replace(/[{}\s]/g, ''), raw: match[0] }),
       }),
     ];
   },
 });
+
+const fieldStorage = (editor: Editor) => (editor.storage as unknown as { field: { known: string[] } }).field;
+
+/** No columns yet means nothing to check against (journeys.md J2). */
+function markUnknown(token: HTMLElement, known: string[]) {
+  const unknown = known.length > 0 && !known.includes(token.dataset.field!);
+  token.classList.toggle('unknown', unknown);
+  token.lastElementChild!.textContent = unknown ? ', not in your recipients' : '';
+}
+
+/** Flags field tokens whose name isn't a recipient column, now and for tokens added later. */
+export function markUnknownFields(editor: Editor, known: string[]) {
+  fieldStorage(editor).known = known;
+  editor.view.dom.querySelectorAll<HTMLElement>('.field-token').forEach((token) => markUnknown(token, known));
+}
 
 /**
  * Tab and Shift+Tab always leave the editor (accessibility.md 2.1.2): list items and tables bind

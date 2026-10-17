@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { legacyExtensions } from './extensions.js';
+import { legacyExtensions, markUnknownFields } from './extensions.js';
 import { fromEditorHtml, toEditorHtml } from './legacy-html.js';
 
 let editor: Editor;
@@ -67,5 +67,20 @@ describe('field token', () => {
     editor.commands.updateAttributes('field', { fallback: 'there' });
     expect(fromEditorHtml(editor.getHTML())).toBe('<p>{{name}}</p>');
   });
+  it('flags a field that is not a recipient column, only once columns are known', () => {
+    load('<p>{{name}} {{clinic}}</p>');
+    const read = () => [...editor.view.dom.querySelectorAll('[data-field]')].map((t) => {
+      const c = t.cloneNode(true) as Element;
+      c.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+      return c.textContent;
+    });
+    expect(read()).toEqual(['field: name', 'field: clinic']);
+    markUnknownFields(editor, ['name']);
+    expect(read()).toEqual(['field: name', 'field: clinic, not in your recipients']);
+    editor.commands.insertContent({ type: 'field', attrs: { name: 'date', raw: '{{date}}' } });
+    expect(read()).toContain('field: date, not in your recipients');
+    expect(fromEditorHtml(editor.getHTML())).not.toContain('recipients');
+  });
+
   // Typing {{name}} into a token is an input rule, tested by typing in a real browser (e2e/editor.spec.ts).
 });

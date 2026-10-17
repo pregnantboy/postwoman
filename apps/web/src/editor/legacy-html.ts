@@ -32,7 +32,9 @@ export function toEditorHtml(stored: string): string {
 /**
  * Back to stored shape: field tokens become `{{name}}` text, and the single `<p>` TipTap puts in
  * every list item and table cell is unwrapped, as legacy stored them (Converter.ts:475-476). In
- * email clients that `<p>` adds margins inside lists and cells.
+ * email clients that `<p>` adds margins inside lists and cells. Its alignment moves to the item.
+ * The empty paragraph TipTap keeps after a final list or table (so the caret can get below it) is
+ * dropped; loading adds it back, so re-saving is stable.
  */
 export function fromEditorHtml(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -41,7 +43,12 @@ export function fromEditorHtml(html: string): string {
   }
   for (const cell of doc.body.querySelectorAll('li, td, th')) {
     const ps = [...cell.children].filter((c) => c.tagName === 'P');
-    if (ps.length === 1 && !ps[0]!.attributes.length) ps[0]!.replaceWith(...ps[0]!.childNodes);
+    const p = ps.length === 1 ? (ps[0] as HTMLElement) : null;
+    if (!p || [...p.attributes].some((a) => a.name !== 'style')) continue;
+    if (p.style.cssText) (cell as HTMLElement).style.cssText += p.style.cssText;
+    p.replaceWith(...p.childNodes);
   }
+  const last = doc.body.lastElementChild;
+  if (last?.tagName === 'P' && !last.attributes.length && !last.childNodes.length && last.previousElementSibling) last.remove();
   return doc.body.innerHTML;
 }

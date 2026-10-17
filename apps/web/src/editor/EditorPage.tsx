@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Page } from '../routes.js';
 import { RichTextEditor } from './RichTextEditor.js';
 
 // Lazy route for the editor until the campaign Message step exists (S-031a). Hosts are legacy's
@@ -9,15 +10,14 @@ const SAMPLE = '<p>Dear {{name}},</p><p>Your flu vaccination is at {{clinic}} on
 export function Component() {
   const [html, setHtml] = useState(SAMPLE);
   return (
-    <>
-      <title>Editor · Postwoman</title>
-      <main id="main" tabIndex={-1}>
-        <h1>Editor</h1>
-        <p id="message-label">Message</p>
-        <RichTextEditor value={SAMPLE} onChange={setHtml} labelledBy="message-label" fields={['name', 'clinic', 'date', 'recipient']} imageHosts={IMAGE_HOSTS} />
-        <h2>Saved HTML</h2>
-        <pre data-testid="saved-html">{html}</pre>
-      </main>
-    </>
+    <Page title="Editor">
+      <p id="message-label">Message</p>
+      <RichTextEditor value={SAMPLE} onChange={setHtml} labelledBy="message-label" fields={['name', 'date', 'recipient']} imageHosts={IMAGE_HOSTS} />
+      <p>
+        <button type="button">Next: Recipients</button>
+      </p>
+      <h2>Saved HTML</h2>
+      <pre data-testid="saved-html">{html}</pre>
+    </Page>
   );
 }

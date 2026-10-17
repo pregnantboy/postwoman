@@ -21,3 +21,22 @@ describe('legacy HTML load and save', () => {
     expect(fromEditorHtml(load(stored).getHTML())).toBe(stored);
   });
 });
+
+describe('save shape', () => {
+  const resave = (stored: string) => fromEditorHtml(load(stored).getHTML());
+  it('moves a list item paragraph alignment onto the item, stably', () => {
+    const e = load('<ol><li>Centred</li></ol>');
+    e.commands.setTextSelection(3);
+    e.commands.setTextAlign('center');
+    const saved = fromEditorHtml(e.getHTML());
+    expect(saved).toBe('<ol><li style="text-align: center;">Centred</li></ol>');
+    expect(resave(saved)).toBe(saved);
+  });
+  it('drops the empty paragraph TipTap adds after a final list or table, stably', () => {
+    for (const stored of ['<ul><li>a</li></ul>', '<table><tbody><tr><td>c</td></tr></tbody></table>', '<p>a</p><p></p><p>b</p>']) {
+      const e = load(stored);
+      e.commands.setTextSelection(1); // a transaction makes TipTap add the trailing paragraph
+      expect(fromEditorHtml(e.getHTML())).toBe(stored);
+    }
+  });
+});
