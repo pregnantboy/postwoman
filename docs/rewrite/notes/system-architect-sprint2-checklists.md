@@ -279,3 +279,8 @@ Should-fix (not blocking):
 
 Accepted-risk note to PM (not a fail): any per-email limit lets someone who knows an officer's address block that officer's login for up to an hour (5 sends or 10 wrong codes). Legacy had no per-email limit, so it didn't have this. D-054 (2) accepted the limits; I'm making the side effect explicit.
 
+Follow-up (2026-10-17):
+- `f24e04f` reviewed: `otp_sent` / `rate_limited` log lines carry only the limiter name (`limits.ts` `limiterOf`, never IP or email hash) and `limiter` isn't sent to the client; public `GET /api/auth/config` returns only `SUPPORT_EMAIL` (required in production). No security finding. Naming note to PM: D-058 says `CONTACT_URL`, the code has `SUPPORT_EMAIL` (mailto, per team-lead ruling).
+- S2 closed as moot: the ALB is IPv4-only for MVP (infra `3373947`). S1 agreed by infra-expert-2 (their should-fix too). S3 stays should-fix, low (infra-expert-2: harmless with the UI countdown).
+- D-059 activity ping: server side already meets it. `POST /api/auth/session` goes through `route()`, so the CSRF header is required, and `sessions.ts:20-23` caps idle at `created + 12 h` (test "POST can't pass it"). The web ping (throttled `keydown`/`pointerdown`, once per 5 min) is not in any commit yet; I check it when it lands: throttle, CSRF header via `api()`, no ping after a 401, autosave/polling still `touch: false` or GET.
+
