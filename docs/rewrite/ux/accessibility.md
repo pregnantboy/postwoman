@@ -80,7 +80,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 3.2.1 / 3.2.2 On focus / on input | No surprise context changes | Choosing a list or toggling duplicates updates counts in place; it never navigates. Auto-save never moves focus. |
 | 3.2.3 Consistent navigation | Same order | Top nav identical on every signed-in page. |
 | 3.2.4 Consistent identification | Same names | "Will receive", "Send test", "Download delivery report" use the same words everywhere. |
-| **3.2.6 Consistent help** (new in 2.2) | Help in the same place | "Guide" and "Contact us" are always in the top nav, same order. The halted banner's "Get help" goes to the same contact route. |
+| **3.2.6 Consistent help** (new in 2.2) | Help in the same place | "Contact us" is in the footer of every page, in the same place, and goes to the one `CONTACT_URL` (D-058). Error messages that say "contact us" and the halted banner's "Get help" use the same URL. |
 | 3.3.1 Error identification | Described in text | P-2: text errors linked to the field; the page-level error summary on Review. |
 | 3.3.2 Labels or instructions | Clear labels | Visible labels; hints for format ("Up to 5 addresses, separated by commas"). The CSV requirements are stated before upload. |
 | 3.3.3 Error suggestion | Say how to fix | Every upload error states the fix (wireframe 02, frame 4). |
@@ -107,8 +107,8 @@ Citizens reach these from email clients on phones, often with large text setting
 - **Protected email:** labelled password field, Show password toggle,
   errors in text ("That password didn't work. You have 3 more tries before this message is
   locked for 15 minutes."). The lockout (5 tries, 15 minutes, D-023) is stated as a clock time
-  in SGT, not a countdown (2.2.1: the limit is a security requirement, so it is exempt from being
-  adjustable, but it must be stated plainly).
+  in SGT, not a countdown. A lockout isn't a limit on how long the citizen has to act, so 2.2.1
+  doesn't apply, but the time must still be stated plainly.
   Decrypted content is rendered with the editor's semantic HTML (headings, lists, tables with
   headers).
 - **Emails themselves** (F-24): the email theme uses real text (not images of text), `lang`,

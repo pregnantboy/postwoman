@@ -30,7 +30,7 @@ not carried over. Legacy components are listed so FE can see what each replaces.
 |---|---|---|---|---|
 | Masthead | `sgds-masthead` | every page | `components/landing/banner/Banner.tsx` | Required on gov.sg sites. |
 | Top navigation | `sgds-mainnav` (+ `-item`, `-dropdown`, `-profile`) | every signed-in page | `common/nav-bar/NavBar.tsx` | Items: Campaigns, Mailing lists, Settings, Guide, Contact us, account menu. "Create" moves to a button on Campaigns. |
-| Footer | `sgds-footer` | public pages | `landing/Landing.tsx` footer | |
+| Footer | `sgds-footer` | every page, with "Contact us" to `CONTACT_URL` in the same place (D-058, 3.2.6) | `landing/Landing.tsx` footer | |
 | Button | `sgds-button`, `sgds-icon-button` | everywhere | `common/primary-button`, `text-button`, `next-button`, `action-button` | Min target 44×44 px for primary actions, 24×24 px minimum anywhere (WCAG 2.5.8). Loading state: label changes ("Sending…") and `aria-disabled`. |
 | Text input, textarea | `sgds-input`, `sgds-textarea` | forms | `common/text-input`, `text-area` | Visible label above, hint below label, error text above the field, linked with `aria-describedby` (verify the hint + error wiring, FE-3). |
 | Select | `sgds-select`, `sgds-combo-box` | test-send recipient picker (from-address picker is post-MVP, D-052) | `common/dropdown/Dropdown.tsx` | Native `select` unless search is needed. |

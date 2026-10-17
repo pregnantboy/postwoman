@@ -482,8 +482,8 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postwoman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
 | 12-hour warning (2 min before) | Dialog title "You'll need to sign in again soon". Text "For your security, sessions last 12 hours. You'll be signed out at 6:15 pm. Your drafts are saved." Button "OK" |
 | Code already sent | Same address entered again while the resend wait runs: no new email is sent. Go to the code step and announce "We already sent a code to name@agency.gov.sg. Use that code, or ask for a new one when the wait ends." If the page no longer knows when that code expires (after a reload), the hint drops "It works until …" and doesn't show a made-up time |
-| Signed-in header | Buttons "Sign out" and "Sign out on all devices" |
-| After signing out | Notice above the form, focused like the others: "You've signed out." / "You've signed out on all devices." |
+| Signed-in header | Buttons "Sign out" and "Sign out everywhere" |
+| After signing out | Notice above the form, focused like the others: "You've signed out." / "You've signed out on all your devices." |
 | Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button |
 | Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
 
@@ -507,15 +507,16 @@ Behaviour:
   server's answer, not a fixed 30 s in the browser.
 - "Contact us" means one configured contact URL, used both in error messages and in a footer link
   on every page (3.2.6 consistent help). Legacy used `https://go.gov.sg/postman-contact-us`
-  (`legacy/frontend/src/locales/en/messages.po:191-192`). Until a Contact page exists, the
-  configured value can be a `mailto:` to the support address. There's no route at `/contact`.
+  (`legacy/frontend/src/locales/en/messages.po:191-192`). It is the `CONTACT_URL` config value
+  (D-058; Postwoman's URL waits on Q-029). No `mailto:` and no `/contact` route.
 - No disabled-account state: MVP has no admin to turn an account off (D-052).
 - Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
   it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
   it was. "Stay signed in" in one tab also clears the warning in other tabs. Only the officer's own
   actions and "Stay signed in" extend the idle session; auto-save and background polling (live
-  stats, P-4) don't (D-054).
+  stats, P-4) don't (D-054). Keystrokes and pointer presses anywhere count: the client sends
+  `POST /api/auth/session` on `keydown`/`pointerdown`, at most once every 5 minutes (D-059).
 - On sign-out the login page shows the notice with `tabindex="-1"` and focus on it, so it is read
   first.
 
