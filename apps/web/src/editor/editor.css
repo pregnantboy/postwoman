@@ -151,3 +151,45 @@
   border-color: #b00020;
   background: #fde8ec;
 }
+/* Tooltip (1.4.13): on hover and keyboard focus, hoverable, Escape hides it (rte-notips). */
+.rte-tip {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  left: 0;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #222;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rte-item:hover > .rte-tip,
+.rte-item:has(> button:focus-visible) > .rte-tip {
+  display: block;
+}
+.rte-notips .rte-tip,
+.rte-item:has(> [aria-expanded='true']) > .rte-tip {
+  display: none !important;
+}
+/* Windows contrast themes override colours and backgrounds, so state needs shape too. */
+@media (forced-colors: active) {
+  .rte-toolbar button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+    border: 3px solid ButtonText;
+  }
+  .rte-toolbar button[aria-disabled='true'] {
+    color: GrayText;
+  }
+  .field-token {
+    border: 1px solid CanvasText;
+  }
+  .field-token.unknown {
+    border: 2px dashed CanvasText;
+  }
+  .rte-tip {
+    border: 1px solid CanvasText;
+  }
+}

@@ -69,6 +69,11 @@ test('every toolbar button has a name; toggles have aria-pressed; unavailable on
     'Increase indent', 'Decrease indent', 'Link', 'Image', 'Insert field',
   ]);
   await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
+  for (const name of ['Link', 'Image']) {
+    await expect(page.getByRole('button', { name })).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(page.getByRole('button', { name })).not.toHaveAttribute('aria-pressed');
+  }
+  await expect(text(page)).toHaveAttribute('role', 'textbox');
   await expect(page.getByRole('button', { name: 'Increase indent' })).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByRole('button', { name: 'Increase indent' })).toHaveAccessibleDescription('Put the cursor in a list to indent it');
 });
@@ -100,10 +105,54 @@ test('fields read as "field: name", type in as tokens, and save as {{name}}', as
   await expect(saved(page)).toHaveText('<p>Hi {{ clinic }} and {{date}}</p>');
   await expect(text(page)).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('Field date inserted.');
+  // Same field again: the status text is cleared and set again, so it is announced again.
+  const changes = page.evaluate(() => new Promise<number>((done) => {
+    let n = 0;
+    new MutationObserver(() => n++).observe(document.querySelector('[role=status]')!, { childList: true, subtree: true, characterData: true });
+    setTimeout(() => done(n), 500);
+  }));
+  await page.getByRole('button', { name: 'Insert field' }).click();
+  await page.getByRole('menuitem', { name: 'date' }).click();
+  expect(await changes).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole('status')).toHaveText('Field date inserted.');
+  await page.keyboard.press('Backspace');
   await expect(text(page).locator('[data-field="clinic"]')).toContainText('not in your recipients');
   // Backspace removes a whole token, never half of it.
   await page.keyboard.press('Backspace');
   await expect(saved(page)).toHaveText('<p>Hi {{ clinic }} and </p>');
+});
+
+test('tooltips show on keyboard focus, Escape hides them; name is not read twice', async ({ page }) => {
+  await page.locator('h1').click();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  const tip = page.locator('.rte-item:has(> button[aria-label="Bold"]) .rte-tip');
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText(/^Bold \((Ctrl|Cmd)\+B\)$/);
+  await expect(page.getByRole('button', { name: 'Bold' })).not.toHaveAttribute('title');
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Bold' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.rte-item:has(> button[aria-label="Italic"]) .rte-tip')).toBeVisible();
+});
+
+test('forced colours: pressed buttons still look different', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await type(page, 'x');
+  const look = (name: string) => page.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).outlineStyle + getComputedStyle(el).borderTopWidth);
+  expect(await look('Align left')).not.toBe(await look('Align centre'));
+});
+
+test('Tab in an open menu closes it and moves to the text, changing nothing', async ({ page }) => {
+  const before = await saved(page).textContent();
+  await page.getByRole('button', { name: /^Text style/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(text(page)).toBeFocused();
+  await expect(saved(page)).toHaveText(before!);
 });
 
 test('bold, italic, underline by button and shortcut', async ({ page }) => {
@@ -160,7 +209,7 @@ test('link dialog: Ctrl/Cmd+K, field-only URL kept, bare host gets https, Escape
   await expect(text(page)).toBeFocused();
 
   await page.keyboard.press('ControlOrMeta+k');
-  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await dialog.getByRole('button', { name: 'Insert link' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Web address' })).toBeFocused();
   await expect(dialog.getByRole('textbox', { name: 'Web address' })).toHaveAccessibleDescription(/Enter a web address/);
   await dialog.getByRole('textbox', { name: 'Web address' }).fill('{{link}}');
@@ -182,16 +231,16 @@ test('image dialog: allowed hosts only, alt text or decorative', async ({ page }
   const src = dialog.getByRole('textbox', { name: 'Image address' });
   await src.fill('https://example.com/a.png');
   await dialog.getByRole('textbox', { name: 'Alt text' }).fill('Crest');
-  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(src).toBeFocused();
   await expect(src).toHaveAttribute('aria-invalid', 'true');
   await expect(src).toHaveAccessibleDescription(/Use an image from file\.go\.gov\.sg/);
   await src.fill('https://file.go.gov.sg/crest.png');
   await dialog.getByRole('textbox', { name: 'Alt text' }).fill('');
-  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Alt text' })).toBeFocused();
   await dialog.getByRole('checkbox', { name: /decorative/ }).check();
-  await dialog.getByRole('button', { name: 'Insert' }).click();
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(saved(page)).toHaveText('<p>Logo: <img src="https://file.go.gov.sg/crest.png" alt="" width="100%" height="auto"></p>');
 });
 
