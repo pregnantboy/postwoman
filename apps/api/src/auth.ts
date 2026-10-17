@@ -1,10 +1,10 @@
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
-import { AppError, admin, identity, withTx, type Config, type Db, type Mailer, type Redis } from '@postwoman/core';
+import { AppError, admin, identity, withTx, type Config, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
 import { type AccessPolicy, type Authenticate, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 export interface AuthDeps {
-  db: Db;
+  db: DbWriter;
   redis: Redis;
   mailer: Mailer;
   config: Config;

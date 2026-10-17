@@ -214,7 +214,13 @@ describe('partitioning (pg_partman v5)', () => {
     }
     const su2 = await pgc.client('server_user');
     try {
-      await su2.query(`SELECT count(*) FROM public.${added[0]!.relname}`);
+      const child = `public.${added[0]!.relname}`;
+      await su2.query(`SELECT count(*) FROM ${child}`);
+      // DML on the child itself, not only through the parent (rolled back).
+      await su2.query('BEGIN');
+      await su2.query(`DELETE FROM ${child}`);
+      await su2.query(`UPDATE ${child} SET attempt = attempt`);
+      await su2.query('ROLLBACK');
     } finally {
       await su2.end();
     }

@@ -66,5 +66,7 @@ describe('admin.audit (S-004)', () => {
   it('cannot be called outside a transaction', () => {
     // @ts-expect-error audit takes Tx, not Db
     void (() => audit(app.db, { action: 'auth.logout' }));
+    // @ts-expect-error writes need the writer; the reader handle is rejected (arch §5.4)
+    void (() => withTx(app.dbRead, async () => undefined));
   });
 });

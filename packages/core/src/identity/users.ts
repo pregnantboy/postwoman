@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as admin from '../admin/index.js';
-import { type Db, withTx } from '../db/index.js';
+import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
 import { users } from './schema.js';
 
@@ -13,7 +13,7 @@ export interface User {
  * After a correct code: creates the user on first login, in the same transaction as the
  * login audit row, on the writer (arch §5.1, §5.4, §8.3). A disabled user can't log in.
  */
-export function loginUser(db: Db, { email, ip }: { email: string; ip: string }): Promise<User> {
+export function loginUser(db: DbWriter, { email, ip }: { email: string; ip: string }): Promise<User> {
   return withTx(db, async (tx) => {
     await tx.execute(sql`INSERT INTO users (email) VALUES (${email}) ON CONFLICT (lower(email)) DO NOTHING`);
     const [user] = await tx

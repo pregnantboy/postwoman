@@ -29,12 +29,13 @@ describe('loadConfig', () => {
 
   it('production needs DB TLS, rediss:// and real sender/OTP key values', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL })).toThrow(
-      /^Invalid config: DB_SSL_ROOT_CERT, REDIS_URL, MAIL_FROM, OTP_HMAC_KEY$/,
+      /^Invalid config: DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, OTP_HMAC_KEY$/,
     );
     const prod = {
       NODE_ENV: 'production',
       DATABASE_URL,
       DB_SSL_ROOT_CERT: '/ca.pem',
+      DB_OPTIONS: '-c statement_timeout=30s',
       REDIS_URL: 'rediss://app:pw@r:6379',
       MAIL_FROM: 'Postwoman <donotreply@example.gov.sg>',
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',

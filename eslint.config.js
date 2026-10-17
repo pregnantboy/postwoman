@@ -23,6 +23,11 @@ export default defineConfig(
     rules: {
       'postwoman/module-boundaries': 'error',
       'no-restricted-imports': ['error', { patterns: [entryOnly] }],
+      // withTx retries a transaction that hit a stale writer after failover (arch §7.3).
+      'no-restricted-syntax': [
+        'error',
+        { selector: "CallExpression[callee.property.name='transaction']", message: 'Use withTx(db, fn) from core/db, which retries after a failover.' },
+      ],
     },
   },
   {

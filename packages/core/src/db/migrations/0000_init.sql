@@ -311,6 +311,9 @@ INSERT INTO "suppression_policy" ("campaign_target_type", "records_scope", "enfo
 
 -- A partitioned parent has no storage, so the deliveries storage params go on a template table that
 -- partman copies to each child. It must exist before create_parent makes the first children.
+-- drizzle's migrator also creates ops for its journal; don't rely on that here.
+CREATE SCHEMA IF NOT EXISTS ops;
+--> statement-breakpoint
 CREATE TABLE ops.deliveries_template (LIKE public.deliveries);
 --> statement-breakpoint
 ALTER TABLE ops.deliveries_template SET (

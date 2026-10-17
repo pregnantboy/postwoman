@@ -40,6 +40,7 @@ const schema = z.object({
   if (c.NODE_ENV !== 'production') return;
   const required = (key: keyof typeof c, ok: boolean) => ok || ctx.addIssue({ code: 'custom', path: [key], message: 'required' });
   required('DB_SSL_ROOT_CERT', !!c.DB_SSL_ROOT_CERT);
+  required('DB_OPTIONS', !!c.DB_OPTIONS); // else no statement or transaction timeout (infra §3)
   required('REDIS_URL', c.REDIS_URL.startsWith('rediss://'));
   required('MAIL_FROM', !c.MAIL_FROM.includes('.localhost>'));
   required('OTP_HMAC_KEY', c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key');
