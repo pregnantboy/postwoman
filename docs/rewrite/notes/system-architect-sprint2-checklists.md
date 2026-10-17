@@ -174,13 +174,14 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | Date | Range | Story | Result | Findings sent |
 |---|---|---|---|---|
 | 2026-10-17 | `1947258`, `0bbe68f` (interleaved SHAs) | S-008 | **No fails.** C1 pending (orphan 0001-0003 files), C22 n/a, 2 should-fix. At `0bbe68f` in a clean worktree: lint, typecheck, `db:check` clean; 56 unit, 17 `db` int tests green; my probe of the privilege matrix as `server_user` matched C13-C16 | fullstack-engineer-2 + team-lead, 2026-10-17 |
+| 2026-10-17 | `4c4461c` (orphan removal, by the human) | S-008 | **C1 pass; SA-12 closed.** `db:check` clean, 19 `migrate.int` tests green | team-lead, 2026-10-17 |
 | 2026-10-17 | `9867d60` (S-007), `b4a978e` (S-004) | S-007, S-004 | **No fails.** D6 SIGTERM part and E4-E7 n/a (wiring is S-010/S-011); 3 should-fix. At `b4a978e` in a clean worktree: lint, typecheck, `db:check` clean; 60 unit, 34 int tests green; CA bundle checked with openssl | fullstack-engineer-2 + team-lead, 2026-10-17 |
 
 ### SA-12: S-008 (`1947258`, `0bbe68f`)
 
 | ID | Verdict | Evidence |
 |---|---|---|
-| C1 | **pending** (not a fail) | `0000_init.sql` names only `migrator_user`/`server_user`; `meta/_journal.json` has one entry. Still on disk at `0bbe68f`: `0001_suppression_policy_seed.sql`, `0002_partitioning.sql`, `0003_d052_cleanup.sql` and `meta/0001..0003_snapshot.json` (not in the journal, so never run). Pass once they are deleted |
+| C1 | **pass** (re-checked at `4c4461c`) | Orphans removed by the human in `4c4461c`; the migrations folder holds only `0000_init.sql`, `meta/0000_snapshot.json`, `_journal.json`; no role but `migrator_user`/`server_user` named; `db:check` clean and 19 `migrate.int` tests green at `4c4461c`. Was pending at `0bbe68f`: `0000_init.sql` names only `migrator_user`/`server_user`; `meta/_journal.json` has one entry. Still on disk at `0bbe68f`: `0001_suppression_policy_seed.sql`, `0002_partitioning.sql`, `0003_d052_cleanup.sql` and `meta/0001..0003_snapshot.json` (not in the journal, so never run). Pass once they are deleted |
 | C2 | pass | `docker/postgres/local-users.sql:3-4`, `packages/core/src/db/pg-partman.sql`; `docker-compose.yml:44-45` (01, 02); `packages/testkit/src/postgres.ts:46-47` same two files, same order; `bootstrap.sql` deleted |
 | C3 | pass | `pg-partman.sql:5-21`: partman schema + extension, migrator_user partman grants, `CREATE, TEMPORARY` on the DB, `USAGE, CREATE` on `public`; no app-table grants. Verbatim match with infra §9 is IE-13's call |
 | C4 | pass | `README.md:86-94` (`docker compose down -v`) |
