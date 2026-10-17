@@ -452,7 +452,7 @@ visible countdown, and there's no way to change the email once the OTP is sent.
 
 **New:** same rules (F-01). Sessions end after 30 minutes idle, with a warning 2 minutes before
 ("You'll be signed out at 10:42 am. Stay signed in") and a 12-hour absolute limit (D-034). Drafts
-auto-save, so a timeout never loses work. "Resend code in 24 s" countdown (announced only when it ends).
+auto-save, so a timeout never loses work. "You can ask for a new code in 24 s" countdown (announced only when it ends).
 "Use a different email" link. The OTP field accepts paste and uses `autocomplete="one-time-code"`
 (WCAG 3.3.8). one.gov.sg button stays behind config (F-02).
 
@@ -466,6 +466,46 @@ placeholder, `login-input/LoginInput.tsx:183`). Errors are shown under the field
 
 The browser checks the format first, but the server is the gate: it applies the same `.gov.sg`
 rule before sending a code, and the page shows its message in the same place.
+
+Copy and behaviour for S-010/S-011 (UX-12 reviews against this). Legacy strings, replaced here
+because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.tsx:160-199`,
+`legacy/frontend/src/services/auth.service.ts:24-25`, `legacy/backend/src/core/services/auth.service.ts:87,138,209`.
+
+| Where | Copy |
+|---|---|
+| Email step | Title and `h1` "Sign in". Label "Email address", hint as above. Button "Get code", busy "Sending code…" |
+| Code step | Title and `h1` "Check your email". Label "Code". Hint "We sent an 8-character code to name@agency.gov.sg. It works until 10:52 am." Button "Sign in", busy "Signing in…". Button "Resend code" with "You can ask for a new code in 24 s" next to it. Button "Use a different email" |
+| Code errors | Empty: "Enter the code from your email." Wrong length: "The code has 8 letters and numbers. Check your email and try again." Wrong code: "That code didn't work. You have 3 more tries." (1: "1 more try") Expired or out of tries: "This code has expired or been tried too many times. Ask for a new code." |
+| Either step | Rate limited: "Too many tries. Try again after 10:47 am." Server failure: "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us." ("contact us" links to the Contact route, 3.2.6) |
+| Resend | When the wait ends, announced once: "You can now ask for a new code." After resending: "We sent a new code to name@agency.gov.sg. The earlier code no longer works." (legacy overwrites the old code, `legacy/backend/src/core/services/auth.service.ts:227`) |
+| Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postwoman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
+| 12-hour warning (2 min before) | Dialog title "You'll need to sign in again soon". Text "For your security, sessions last 12 hours. You'll be signed out at 6:15 pm. Your drafts are saved." Button "OK" |
+| Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
+
+Behaviour:
+- Each step is a `form` with `novalidate`, so Enter submits and our messages replace the browser's
+  bubbles (which disappear, against "errors stay until fixed"). Errors appear under the field with
+  `role="alert"` and are linked by `aria-describedby`. Focus stays in the field.
+- No autofocus on first load. After "Get code" succeeds, focus moves to the code field (its label
+  and hint say where the code went). "Use a different email" returns to the email step with the
+  address kept and focus in the field. After sign-in, the officer lands on the page they wanted
+  (or Campaigns) with focus on its `h1`.
+- Busy buttons use `aria-disabled="true"` and ignore clicks; `disabled` would drop focus to the
+  page.
+- Code field: `autocomplete="one-time-code"`, `autocapitalize="characters"`, `spellcheck="false"`,
+  no `maxlength` (a pasted code with spaces must not be cut). Spaces are removed and letters
+  uppercased before sending; the server does the same. Codes use A–Z without I and O, and 2–9
+  (`legacy/backend/src/core/services/auth.service.ts:33`). No auto-submit at 8 characters (3.2.2).
+- Resend: the button keeps the name "Resend code" and has `aria-disabled` during the wait; the
+  ticking text next to it is not a live region. The wait comes from the server's answer, not a
+  fixed 30 s in the browser.
+- Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
+  Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
+  it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
+  it was. "Stay signed in" in one tab also clears the warning in other tabs. Background polling
+  (live stats, P-4) is not activity; the officer's own actions, including auto-save, are.
+- On sign-out the login page shows the notice with `tabindex="-1"` and focus on it, so it is read
+  first.
 
 **Implements:** F-01, F-02, F-03.
 
