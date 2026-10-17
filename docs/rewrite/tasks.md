@@ -1,41 +1,72 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-16, Sprint 1)
+## Resume here (2026-10-17, Sprint 2 kickoff)
 
-- **State:** Build phase started (D-038 lifts D-001). Sprint 1 = **S-001, S-002, S-003, S-031s** on
-  branch `build/sprint-1`. Rewrite Plan v1 (below the Sprint 1 section) is done.
-- **Process:** only fullstack-engineer writes code. Commit -> engineer messages the reviewer with the
-  commit range -> reviewer reviews `git diff <range>` only -> findings to engineer + PM -> fix commit.
-  A story is done when its backlog AC pass with lint, typecheck and test output pasted to PM.
-- **No push, no PR** without the human. CI yaml is run locally with the same commands; GitHub
-  Actions run is unverified until the human pushes (needs `NPM_TASKFORCESH_TOKEN` repo secret).
-- **Sprint 1 result:** S-001, S-002, S-003, S-031s done (reviews passed; CI verified locally only).
-  Decisions this sprint: D-038 (build starts), D-039 (merged cells, human to confirm), D-040 (bootstrap
-  SQL per environment), D-041 (SeaweedFS), D-042 (TipTap accepted), D-043 (no legacy campaigns
-  migrated), D-044, then **D-045: brand-new app, empty database, no legacy data or links** (supersedes D-007, D-029, D-032, D-035, D-043, D-044, ADR-0004; transactional API keeps the legacy contract).
-- **Human actions:** push `build/sprint-1` (stacked on `docs/rewrite-plan-v1`) and add the
-  `NPM_TASKFORCESH_TOKEN` repo secret; Pulumi needs the infra.md items listed in its Sprint 1 review log (being revised for D-045); capture Google Docs and
-  Outlook paste samples for S-031b; answer Q-009 (Postwoman's own hostname).
-- **Next sprint candidates:** S-004 audit log (also narrows DB grants), S-010/S-011 login + sessions,
-  S-031a editor core, S-007 before any AWS deploy. MVP totals in backlog.md need re-totalling.
-- **Open for the human:** Q-009 and the other open questions in decisions.md.
+- **State:** Sprint 1 done (S-001, S-002, S-003, S-031s), reviewed, on branch `build/sprint-1`, not pushed.
+  Human approved starting **Sprint 2** in a fresh session. Code go-ahead stands (D-038).
+- **Read first, in order:** this section and the Sprint 2 tables below; `decisions.md` D-038..D-052 (scope
+  changed a lot: D-045 brand-new app, no legacy data/links; D-046/D-050/D-051 Aurora, two DB users,
+  writer + read URLs, passwords; D-047/D-048 table merge/split; D-049 protected kept forever; D-052 any
+  `.gov.sg` login, one sender, no admin in MVP); `backlog.md` rows S-008, S-007, S-004, S-010, S-011,
+  S-031a; `architecture.md` v4.3; `infra.md` v0.9; `ux/journeys.md` J13, `ux/components.md`.
+- **Branch:** create `build/sprint-2` off `build/sprint-1`. Small commits; no push/PR without the human.
+- **Team:** spawn system-architect, infra-expert, ux-designer, fullstack-engineer by those names and
+  agent types. Brief each from the docs (they see nothing else). Same review protocol as Sprint 1 (D-038):
+  only fullstack-engineer writes code; reviewers review commit ranges only; findings to engineer + PM.
+- **Team git rule:** commit with `git commit -m "..." -- <own paths>` (shared index); never `git add -A`;
+  untracked `.codex/` and `AGENTS.md` belong to the human. ux-designer has no shell: PM commits ux/ files.
+- **Local machine notes:** Postgres host port 5432 is taken (use `POSTGRES_HOST_PORT=5433`); another app
+  listens on `*:3000`, so curl `127.0.0.1:3000`; BullMQ Pro token goes in user-level npm config.
+- **Done means:** backlog AC pass, with lint, typecheck, unit and integration test output pasted.
+- **Open for the human:** Q-009 hostname, Q-027 sender address, Q-012 volumes/SES quota, Q-013 BullMQ Pro
+  licence, Q-018 SES tenants, Q-010, Q-015, Q-016, Q-017. Human to-dos: push + `NPM_TASKFORCESH_TOKEN`
+  secret; Pulumi per `infra.md`; run the pg_partman script (`infra.md` §9) per env; capture Google Docs
+  and Outlook paste samples (S-031b, not this sprint).
+- **Not possible for agents:** manual NVDA/VoiceOver checks (S-031a AC) need the human; agents do
+  Playwright + axe and keyboard tests and list what needs a human screen-reader pass.
 
-Owner: product-manager (lead). From phase 2, teammates report status **by message to the lead ("main")**
-and the lead updates this file, so five agents don't overwrite each other's edits (D-002).
+# Sprint 2 (build): data layer, audit, login, editor core
 
-Scope (2026-10-15): **email only via SES**, BullMQ Pro, pnpm, Pulumi by the human, docker-compose locally. See `decisions.md`.
+Order: S-008 first (everything else builds on the schema and DB client), then S-007 and S-004, then
+S-010 → S-011, with S-031a in parallel (no dependency on the others).
 
-Goal: Rewrite Plan v1. **No application code and no IaC code this session** (docs only).
-Hard rules: see `CLAUDE.md`. `legacy/` is read-only reference; never write to opengovsg/postmangovsg.
-Every doc must cite the `legacy/...` files it draws on.
+## fullstack-engineer (builds)
 
-Phases (in order):
-1. Legacy inventory (PM + system-architect)
-2. Architecture, infra and UX in parallel, with cross-reviews
-3. Backlog with engineer estimates
-4. Consistency pass, then summary to the human
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-13 | S-008 schema clean-up + two DB users + writer/read URLs | backlog S-008; arch §5, §5.2, §5.4, §8.2; D-046, D-050, D-051, D-052; SA proposals P1-P10 in `notes/system-architect-sprint1-checklists.md`; infra §3, §9, §12 | migration 0003, schema files, `core/config.ts`, `core/db/client.ts`, local init script, compose, testkit, int tests | AC pass; `drizzle-kit check` clean; int tests run migrations as `migrator_user`; config uses `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`; reviewed by SA-12 and IE-13 | todo |
+| FE-14 | S-007 AWS-ready DB/Redis clients | backlog S-007; arch §7.3, §8.2; infra §3, §5 | `core/db/client.ts`, Redis factory, tests | TLS verify-full with bundled CA, 25006 reconnect, Redis TLS + RBAC from URL, tested against TLS-enabled containers; tell infra-expert the final URL secret format | todo |
+| FE-15 | S-004 audit log | backlog S-004; arch §8.3 | `core/admin`, migration grants, tests | `admin.audit(tx, …)` in the caller's transaction; `server_user` INSERT/SELECT only on `audit_log`, SELECT only on `suppression_policy`, proven by int tests | todo |
+| FE-16 | S-010 email OTP login | backlog S-010; arch §4.2, §5.1, §8.1; D-052; `ux/journeys.md` J13 copy; legacy `legacy/backend/src/core/services/auth.service.ts`, `legacy/frontend/src/components/login/Login.tsx` | api routes, `core/identity`, web login pages, tests | 8-char OTP, 10 min, 4 tries, 30 s resend, per-IP and per-email limits in Redis; `.gov.sg` rule exact (`evilgov.sg` fails); OTP mail via fake SES visible in the sink; user row on first login; Playwright happy path | todo |
+| FE-17 | S-011 sessions and logout | backlog S-011; arch §4.2 (SameSite=Lax + CSRF header), §5.1 Redis keys; D-034 | session middleware, `route()` `session` auth, web idle warning, tests | cookie flags; 30 min idle with 2 min warning + "Stay signed in"; 12 h absolute; 401 → login keeping intended page; logout everywhere; FE-12's "clone to logged-in local stack" now met | todo |
+| FE-18 | S-031a editor core | backlog S-031a; D-042, D-047, D-048; `ux/components.md` RichTextEditor + TableToolbar, wireframe 01 f2/f8; `ux/accessibility.md`; spike code `apps/web/src/editor/` | editor component + toolbar under `apps/web`, tests | AC pass except the manual screen-reader pass, listed for the human; delete spike-only code per the engineer's own plan (keep word-paste, legacy-html, extensions, T3 property test) | todo |
 
-Notes files under `docs/rewrite/notes/` are owned by the teammate named in the file name.
+## system-architect (reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-12 | Checklist + review S-008 | arch v4.3, D-046..D-052 | `notes/system-architect-sprint2-checklists.md` + messages | Pass/fail with file:line; schema matches §5.1; reader routing per §5.4 | todo |
+| SA-13 | Review S-007 client | arch §7.3, §8.2 | same | 25006 handling, CA path, two pools verified | todo |
+| SA-14 | Review S-004 | arch §8.3 | same | tx-first audit, grants proven by tests | todo |
+| SA-15 | Review S-010/S-011 security | arch §4.2, §8.1; OWASP session basics | same | OTP brute-force limits, timing, cookie flags, CSRF, session fixation, logout-everywhere | todo |
+| SA-16 | Keep architecture.md in step | sprint code | `architecture.md` | Matches code at sprint end | todo |
+
+## infra-expert (reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-13 | Review S-008 compose/testkit/init script | infra §3, §9, §12 | checklist file + messages | Local users and pg_partman script mirror what the human runs; DB_OPTIONS per service | todo |
+| IE-14 | Review S-007 TLS setup | infra §3, §5 | same | URL secret format final; Redis TLS local test sound | todo |
+| IE-15 | Cross-review SA-15 findings for ops (rate-limit keys, Redis memory, WAF rules on OTP) | SA-15, infra §1 WAF | message | Agree/disagree per finding | todo |
+| IE-16 | Keep infra.md in step | sprint code | `infra.md` | Matches code and env names at sprint end | todo |
+
+## ux-designer (reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-12 | Review login + session-timeout UI (S-010/S-011) | J13, `accessibility.md`, engineer's web code | message + ux/ updates | Copy, errors, focus, timeout warning meet WCAG 2.2.1/2.2 AA | todo |
+| UX-13 | Review editor toolbar (S-031a) | `components.md`, wireframe 01 f2/f8 | same | Labels, aria-pressed, arrow keys, Tab-out; list for the human's screen-reader pass | todo |
+| UX-14 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
 
 # Sprint 1 (build): foundations
 
