@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.9, after D-052 (one Postwoman sender identity, no admin console).** Checked against:
+Owner: infra-expert. Status: **v0.10, Sprint 2: S-007/S-008 config and secret format as built (D-053, D-054, D-056).** Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -71,7 +71,7 @@ the static `web` SPA.
 | `api` (Express 5, D-037: officer routes, public API `/v1`, citizen routes; transactional email sent synchronously) | Elastic Beanstalk Docker + a second "callback" EB environment (`legacy/.github/workflows/deploy-eb.yml:71-216`) | ECS on Fargate, behind a public ALB with a regional AWS WAF | No public provider callbacks exist any more, so one service is enough |
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
-| PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Aurora PostgreSQL 17 (existing; D-050, D-051)**, engine **17.10 or later** (ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11), with the `pg_partman` extension installed by the human once per environment (§9). Prod: writer + 1 Aurora Replica in the other AZ, both `db.r7g.large`; the app uses the **cluster (writer) endpoint** and the **reader endpoint**. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Password auth** with the credentials in the DB URLs, held in Secrets Manager; **TLS required** (`rds.force_ssl = 1`, `sslmode=verify-full` with the RDS CA bundle). No IAM DB auth for now (D-051). **No RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora's shared storage gives readers sub-second lag and failover in under a minute |
+| PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Aurora PostgreSQL 17 (existing; D-050, D-051)**, engine **17.10 or later** (ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11), with the `pg_partman` extension installed by the human once per environment (§9). Prod: writer + 1 Aurora Replica in the other AZ, both `db.r7g.large`; the app uses the **cluster (writer) endpoint** and the **reader endpoint**. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Password auth** with the credentials in the DB URLs, held in Secrets Manager; **TLS required** (`rds.force_ssl = 1`; the app verifies the full chain and hostname with the bundled ap-southeast-1 RDS CA from `DB_SSL_ROOT_CERT`, D-053). No IAM DB auth for now (D-051). **No RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora's shared storage gives readers sub-second lag and failover in under a minute |
 | SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
 | S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; lifecycle delete after 30 days), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`), Block Public Access, versioning, TLS-only bucket policy. **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, expose `ETag` (browser multipart, S-044), max age 3000 s. App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
@@ -283,7 +283,10 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
    environments.
 3. Keeps non-secret config in SSM Parameter Store or plain environment variables.
 4. Keeps DB passwords only inside the DB URL secrets (D-051), injected by ECS; never in the image or
-   task definition. Rotation: update the secret, then redeploy the services that use it.
+   task definition. **DB TLS comes from plain config** (D-053): `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`,
+   the committed ap-southeast-1 bundle (the three G1 roots, sha256 `3c696020a3b7c6721085d182211c28024ab01873ade35dcc7eeebb89c20ee979`; the human checks it against
+   `truststore.pki.rds.amazonaws.com/ap-southeast-1/ap-southeast-1-bundle.pem`), giving verify-full on every pool. Production refuses to
+   start without it. Assumes the cluster uses an `rds-ca-*-g1` CA, default `rds-ca-rsa2048-g1` (Q-028). Rotation: update the secret, then redeploy the services that use it.
 5. Needs no SMTP credentials: SES API with the task role.
 
 | Secret | Used by | Notes |
@@ -291,9 +294,10 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 | Unsubscribe token key (AES-GCM, architecture §8) | api, worker-send | **Irreplaceable**: losing it breaks every unsubscribe link already sent from Postwoman. 30-day recovery window, deny-delete resource policy, offline escrow copy (OGP key custody). Versioned for rotation |
 | Session signing key | api | Rotatable; keep the previous key for verification for 24 h |
 | one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`) | api | |
-| ElastiCache RBAC password | api, worker-* | Rotate via an RBAC user swap |
-| `DATABASE_URL` (cluster endpoint) + `DATABASE_READ_URL` (reader endpoint) as `server_user` (D-050, D-051) | api, worker-* | Contain the password; injected as ECS `secrets`. Whether the URL carries `sslmode=verify-full&sslrootcert=…` or TLS comes from app config is settled in S-007; the secret format follows that |
-| `DATABASE_URL` as `migrator_user` | migrate | Same |
+| `REDIS_URL` | api, worker-* | Plain string `rediss://<rbac user>:<percent-encoded password>@<primary endpoint>:6379`; production refuses `redis://`. Node's trust store verifies the ElastiCache certificate (no CA setting). Rotate via an RBAC user swap. Disable the ElastiCache `default` user; the app user's access string is `on ~* &* +@all` (the same string as the local TLS test, `packages/testkit/src/redis.ts`) |
+| `DATABASE_URL` (cluster endpoint) + `DATABASE_READ_URL` (reader endpoint) as `server_user` (D-050, D-051, D-053) | api, worker-* | Plain strings (not JSON; ECS `valueFrom` is the bare secret ARN): `postgresql://server_user:<percent-encoded password>@<cluster or reader endpoint>:5432/postwoman`. **No query string**: the app refuses any `?` (D-053), because URL parameters would override the app's TLS and `DB_OPTIONS`. Percent-encode the password, or generate it without `@:/?#%&=` (Q-028). `DATABASE_READ_URL` is required by api and workers |
+| `DATABASE_URL` as `migrator_user` | migrate | Same format, cluster endpoint; no read URL |
+| `OTP HMAC key` (`postwoman/<env>/api/otp-hmac-key`) | api | Keys the stored OTP hash (S-010). Rotation only invalidates OTPs in flight (10 min) |
 
 **BullMQ Pro licence token (npm private registry).**
 - It is a **build-time secret only**, never in a task definition, image or runtime secret.
@@ -523,7 +527,8 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
     so `CREATE EXTENSION` needs `rds_superuser`. **The human runs this script once per environment**
     as the master user, connected to the app database, before the first `migrate` (D-051). It creates
     no roles and sets no role defaults, and it is idempotent, so re-running it is safe. The same file
-    runs locally from `/docker-entrypoint-initdb.d` and in the Testcontainers setup.
+    runs locally from `/docker-entrypoint-initdb.d` and in the Testcontainers setup: `packages/core/src/db/pg-partman.sql`
+    (statements identical to the block below, checked at IE-13).
 
     ```sql
     -- Postwoman pg_partman setup (infra.md §9, D-050/D-051). Run as the master user
@@ -727,8 +732,11 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 
 **Configuration.** One config schema in `packages/core`; compose uses only its names. AWS endpoint
 overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
-`AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL` and `DB_OPTIONS` (§3, §5); locally both
-URLs point at the one server. Local-only settings: S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
+`AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
+`DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5); locally both URLs point at the one server, with no TLS. Redis is
+`REDIS_URL`. The local users come from `docker/postgres/local-users.sql`, then `packages/core/src/db/pg-partman.sql`
+(the §9 script) runs; compose and the Testcontainers setup use both files. The TLS paths are tested only in int tests
+(TLS-only Postgres and Redis containers, `packages/testkit`), not in compose. Local-only settings: S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
 overrides (`POSTGRES_HOST_PORT`, `API_HOST_PORT`). Secrets are plain placeholder environment variables
 locally (no Secrets Manager stand-in), under the names the ECS task definitions inject in prod.
 
@@ -834,3 +842,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | infra-expert (D-052) | One Postwoman sender identity, no admin console | Agency custom From domains | Removed: runtime identity IAM on `api` (now explicitly denied), agency DKIM section, the "not in IaC" runtime identities note. SES `SendEmail` scoped to the single identity ARN; the identity and its DNS records are in IaC; Q-I12 rationale strengthened |
 | 2026-10-17 | system-architect → infra-expert | DB_OPTIONS precedence (SA Sprint 2 C20) | infra §3 claimed `DB_OPTIONS` overrides URL `options` | **Corrected:** the parsed URL wins over explicit pool fields in pg 8.23.1, so the URL secrets must carry no `options` (and, if TLS comes from app config, no `ssl*` parameters). Test required |
 | 2026-10-17 | infra-expert ↔ system-architect (IE-15) | OTP limits (D-054), global OTP ceiling (D-056) | Ops view of S-010/S-011: client IP via `trust proxy` hop count, per-IP/global checks before per-email keys, TTL with the increment, WAF outer cap, OTP alarms | **Agreed** (`notes/infra-expert-sprint2-checklist.md` §C R-1..R-8). Applied: OTP WAF rule (§1), Login (OTP) alarms (§7). Regional RDS CA bundle agreed |
+| 2026-10-17 | infra-expert (IE-13, IE-14) | S-008 (1947258, 0bbe68f), S-007 (9867d60) | Local users + pg_partman script parity, per-service `DB_OPTIONS`, TLS clients | Both pass (S-008 pending removal of the orphaned 0001-0003 migration files). §1, §5, §9, §12 now give the final secret format (plain URLs, no query string), `DB_SSL_ROOT_CERT` and the committed bundle's sha256, `REDIS_URL` as the secret, the OTP HMAC key, and the file paths |
