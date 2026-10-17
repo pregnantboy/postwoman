@@ -146,11 +146,13 @@ Security groups (only these flows):
   service, so `ALTER ROLE` can't differ by service). Config key **`DB_OPTIONS`** (plain, not secret,
   validated by the app config schema), set per service in each ECS task definition and compose
   service, is passed as `options` to both the writer and reader pools and sent as libpq startup
-  options. **The URL secrets must not contain `options=`**: node-postgres merges the parsed connection
+  options. **Required in production** (the app refuses to start without it). **The URL secrets carry no query
+  string at all**, and the app refuses any `?` (D-053): node-postgres merges the parsed connection
   string over explicit pool fields, so a URL `options` would silently replace `DB_OPTIONS`
   (`pg` 8.23.1 `lib/connection-parameters.js:57-60`; every query parameter is copied, `pg-connection-string`
   `index.js:40`). `DB_OPTIONS` does take precedence over `PGOPTIONS`. A test asserts the effective
-  settings on both pools (SA Sprint 2 checklist C20). Not in the URL: the `server_user`
+  settings on both pools (`packages/core/src/db/migrate.int.test.ts`). The reader pool also adds
+  `-c default_transaction_read_only=on`, so a write sent to it fails locally too. Not in the URL: the `server_user`
   URL secrets are shared by three services whose timeouts differ (agreed with fullstack-engineer).
   No RDS Proxy, so startup options don't pin anything.
 
@@ -248,8 +250,8 @@ Each ECS service has its own task role; the execution role is separate.
   VPC.
 
 **ElastiCache.**
-- RBAC user `app`, with its password in Secrets Manager. The default user is disabled.
-- The access string starts permissive (`on ~* +@all`). Tighten it only after staging confirms the
+- RBAC user `app`; its password lives only inside the `REDIS_URL` secret (§5). The default user is disabled.
+- The access string starts permissive (`on ~* &* +@all`, as in the local TLS test). Tighten it only after staging confirms the
   exact command set BullMQ Pro uses: it needs `EVAL`/`EVALSHA`, `INFO` and `CLIENT SETNAME`, which
   the `@dangerous` category partly covers.
 - Reachable only from the app security groups.
@@ -295,13 +297,15 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 
 | Secret | Used by | Notes |
 |---|---|---|
-| Unsubscribe token key (AES-GCM, architecture §8) | api, worker-send | **Irreplaceable**: losing it breaks every unsubscribe link already sent from Postwoman. 30-day recovery window, deny-delete resource policy, offline escrow copy (OGP key custody). Versioned for rotation |
-| Session signing key | api | Rotatable; keep the previous key for verification for 24 h |
-| one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`) | api | |
+| Unsubscribe token key (AES-GCM, architecture §8; not built yet) | api, worker-send | **Irreplaceable**: losing it breaks every unsubscribe link already sent from Postwoman. 30-day recovery window, deny-delete resource policy, offline escrow copy (OGP key custody). Versioned for rotation |
+| one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`; not built yet, F-02) | api | |
 | `REDIS_URL` | api, worker-* | Plain string `rediss://<rbac user>:<percent-encoded password>@<primary endpoint>:6379`; production refuses `redis://`. Node's trust store verifies the ElastiCache certificate (no CA setting). Rotate via an RBAC user swap. Disable the ElastiCache `default` user; the app user's access string is `on ~* &* +@all` (the same string as the local TLS test, `packages/testkit/src/redis.ts`) |
 | `DATABASE_URL` (cluster endpoint) + `DATABASE_READ_URL` (reader endpoint) as `server_user` (D-050, D-051, D-053) | api, worker-* | Plain strings (not JSON; ECS `valueFrom` is the bare secret ARN): `postgresql://server_user:<percent-encoded password>@<cluster or reader endpoint>:5432/postwoman`. **No query string**: the app refuses any `?` (D-053), because URL parameters would override the app's TLS and `DB_OPTIONS`. Percent-encode the password, or generate it without `@:/?#%&=` (Q-028). `DATABASE_READ_URL` is required by api and workers |
 | `DATABASE_URL` as `migrator_user` | migrate | Same format, cluster endpoint; no read URL |
-| `OTP_HMAC_KEY` (`postwoman/<env>/api/otp-hmac-key`) | api | Keys the stored OTP hash (S-010). Rotation only invalidates OTPs in flight (10 min) |
+| `OTP_HMAC_KEY` (`postwoman/<env>/api/otp-hmac-key`) | api | Keys the stored OTP hash (S-010), at least 16 characters (generate 32 random bytes, base64). Rotation only invalidates OTPs in flight (10 min) |
+
+There is **no session signing key**: the session cookie `__Host-pw_sess` is an opaque random id, stored in Redis as
+`sess:<sha256(id)>` (S-011), so there's nothing to sign or rotate.
 
 **BullMQ Pro licence token (npm private registry).**
 - It is a **build-time secret only**, never in a task definition, image or runtime secret.
@@ -712,17 +716,18 @@ Optional add-ons not included:
 
 The service list is owned by fullstack-engineer (D-026); the built `docker-compose.yml` is the
 source of truth. This section records what infra needs from it, as built and reviewed in Sprint 1
-(IE-8, `docs/rewrite/notes/infra-expert-sprint1-checklist.md`).
+(IE-8, `docs/rewrite/notes/infra-expert-sprint1-checklist.md`) and Sprint 2 (IE-13..IE-16, code at 3ebb365,
+`docs/rewrite/notes/infra-expert-sprint2-checklist.md`).
 
 | Service | Image | Prod counterpart and parity notes |
 |---|---|---|
-| `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally an init script creates `migrator_user` and `server_user` (they already exist in AWS, D-050) and runs the same pg_partman script the human runs in AWS (§9); passwords are local-only, and both DB URLs point at the one local server. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
-| `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally; TLS + RBAC come from config (S-007) |
+| `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally `docker/postgres/local-users.sql` creates `migrator_user` and `server_user` (they already exist in AWS, D-050), then `packages/core/src/db/pg-partman.sql`, the same script the human runs in AWS (§9), runs from `/docker-entrypoint-initdb.d`. Both only run on an empty volume: after the Sprint 2 migration squash, run `docker compose down -v` once; passwords are local-only, and both DB URLs point at the one local server. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
+| `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally. TLS + RBAC come from the `rediss://` URL (S-007); int tests run a TLS-only Redis with the `default` user off and the `app` ACL user (`packages/testkit/src/redis.ts`) |
 | `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1). Nothing writes to it until S-060 |
 | `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally, per bucket in prod (§1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
 | `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. Event emission (prod event set only, SNS raw format, no `Send`) and force-bounce hooks come with S-060 |
 | `migrate` | app image, as `migrator_user` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
-| `api` | app image, as `server_user` | ECS service `api` |
+| `api` | app image, as `server_user` | ECS service `api`. Locally it sends OTP mail to the fake SES (`AWS_ENDPOINT_URL_SESV2=http://ses:8005`, dummy credentials) |
 | `worker` | app image, `--role=all`, as `server_user` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split |
 | `web` | Dockerfile `build` stage, Vite dev server :5173 | In prod the SPA is served by `api` (D-027) |
 
@@ -794,6 +799,19 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **ECS task definitions:** set `linuxParameters.initProcessEnabled = true` (compose uses `init: true`), so
   SIGTERM reaches Node and BullMQ workers drain on scale-in and deploys. The image runs as `node`
   (uid 1000); `readonlyRootFilesystem` can be enabled once the app is confirmed not to write outside `/tmp`.
+- **ECS task environment** (names from `packages/core/src/config.ts` at 3ebb365; the image sets `NODE_ENV=production`):
+
+  | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
+  |---|---|---|
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM` (Q-027), `CONTACT_URL` (D-058, Q-029), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
+  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
+
+  **Open gap (IE-16, sent to PM):** at 3ebb365 the production checks in `config.ts` apply to every service, so
+  `worker-*` and `migrate` refuse to start without `OTP_HMAC_KEY`, `MAIL_FROM`, `CONTACT_URL`, `TRUST_PROXY_HOPS`
+  and a `rediss://` `REDIS_URL`. The table above is the intended least-privilege set; the code must scope those
+  checks per service before the first AWS deploy. Don't work around it by giving the OTP key to the workers.
 - **SES in IaC:** the one sender identity (Easy DKIM, MAIL FROM, and the DKIM/MX/SPF records in the
   Route 53 zone), both configuration sets and their event destinations. Nothing is created at runtime
   (D-052).
@@ -851,3 +869,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-17 | system-architect → infra-expert | DB_OPTIONS precedence (SA Sprint 2 C20) | infra §3 claimed `DB_OPTIONS` overrides URL `options` | **Corrected:** the parsed URL wins over explicit pool fields in pg 8.23.1, so the URL secrets must carry no `options` (and, if TLS comes from app config, no `ssl*` parameters). Test required |
 | 2026-10-17 | infra-expert ↔ system-architect (IE-15) | OTP limits (D-054), global OTP ceiling (D-056) | Ops view of S-010/S-011: client IP via `trust proxy` hop count, per-IP/global checks before per-email keys, TTL with the increment, WAF outer cap, OTP alarms | **Agreed** (`notes/infra-expert-sprint2-checklist.md` §C R-1..R-8). Applied: OTP WAF rule (§1), Login (OTP) alarms (§7). Regional RDS CA bundle agreed |
 | 2026-10-17 | infra-expert (IE-13, IE-14) | S-008 (1947258, 0bbe68f), S-007 (9867d60) | Local users + pg_partman script parity, per-service `DB_OPTIONS`, TLS clients | Both pass (S-008 orphaned 0001-0003 files removed in 4c4461c). §1, §5, §9, §12 now give the final secret format (plain URLs, no query string), `DB_SSL_ROOT_CERT` and the committed bundle's sha256, `REDIS_URL` as the secret, the OTP HMAC key, and the file paths |
+| 2026-10-17 | infra-expert (IE-16) | Sprint 2 code at 3ebb365 | infra.md against config, compose and secrets | Updated: §3 (`DB_OPTIONS` required, no query string, read-only reader), §4.3 (Redis access string, password only in `REDIS_URL`), §5 (removed the session signing key, which isn't used; marked unbuilt secrets; OTP key size), §12 (init files, Redis TLS test, fake SES for api), §13 (ECS task environment per service). **Open, sent to PM:** the production config checks apply to every service, so `worker-*` and `migrate` won't start in AWS without api-only settings |
