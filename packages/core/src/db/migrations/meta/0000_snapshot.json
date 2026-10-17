@@ -1,5 +1,5 @@
 {
-  "id": "1a657e68-c454-4461-b828-25186edbf736",
+  "id": "a8edfe1d-d036-4f55-bb89-02572fe7d90d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -83,140 +83,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.notice_dismissals": {
-      "name": "notice_dismissals",
-      "schema": "",
-      "columns": {
-        "notice_id": {
-          "name": "notice_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notice_dismissals_notice_id_notices_id_fk": {
-          "name": "notice_dismissals_notice_id_notices_id_fk",
-          "tableFrom": "notice_dismissals",
-          "tableTo": "notices",
-          "columnsFrom": [
-            "notice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notice_dismissals_user_id_users_id_fk": {
-          "name": "notice_dismissals_user_id_users_id_fk",
-          "tableFrom": "notice_dismissals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "notice_dismissals_notice_id_user_id_pk": {
-          "name": "notice_dismissals_notice_id_user_id_pk",
-          "columns": [
-            "notice_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.notices": {
-      "name": "notices",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "byDefault",
-            "name": "notices_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.campaigns": {
       "name": "campaigns",
       "schema": "",
@@ -231,7 +97,7 @@
             "name": "campaigns_id_seq",
             "schema": "public",
             "increment": "1",
-            "startWith": "10000000",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
             "cache": "1",
@@ -483,8 +349,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "from": {
-          "name": "from",
+        "from_name": {
+          "name": "from_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -494,13 +360,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "show_logo": {
-          "name": "show_logo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         },
         "params": {
           "name": "params",
@@ -567,17 +426,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "version": {
-          "name": "version",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
         "kdf_params": {
           "name": "kdf_params",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -606,12 +459,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "protected_messages_version_check": {
-          "name": "protected_messages_version_check",
-          "value": "\"protected_messages\".\"version\" IN (1, 2)"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.campaign_runs": {
@@ -1132,92 +980,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.agencies": {
-      "name": "agencies",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "byDefault",
-            "name": "agencies_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "logo_s3_key": {
-          "name": "logo_s3_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ses_tenant": {
-          "name": "ses_tenant",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.allowed_emails": {
-      "name": "allowed_emails",
-      "schema": "",
-      "columns": {
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "added_by": {
-          "name": "added_by",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.api_keys": {
       "name": "api_keys",
       "schema": "",
@@ -1251,17 +1013,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "scheme": {
-          "name": "scheme",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
         "client_id": {
           "name": "client_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "secret_hash": {
           "name": "secret_hash",
@@ -1320,7 +1076,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"api_keys\".\"scheme\" = 'v2'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1343,75 +1098,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "api_keys_scheme_check": {
-          "name": "api_keys_scheme_check",
-          "value": "\"api_keys\".\"scheme\" IN ('v1', 'v2')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.domains": {
-      "name": "domains",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "byDefault",
-            "name": "domains_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "pattern": {
-          "name": "pattern",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agency_id": {
-          "name": "agency_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "domains_agency_id_agencies_id_fk": {
-          "name": "domains_agency_id_agencies_id_fk",
-          "tableFrom": "domains",
-          "tableTo": "agencies",
-          "columnsFrom": [
-            "agency_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "domains_pattern_unique": {
-          "name": "domains_pattern_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "pattern"
-          ]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1463,7 +1149,7 @@
       "checkConstraints": {
         "feature_flags_scope_check": {
           "name": "feature_flags_scope_check",
-          "value": "\"feature_flags\".\"scope\" IN ('global', 'user', 'agency')"
+          "value": "\"feature_flags\".\"scope\" IN ('global', 'user')"
         }
       },
       "isRLSEnabled": false
@@ -1482,7 +1168,7 @@
             "name": "users_id_seq",
             "schema": "public",
             "increment": "1",
-            "startWith": "10000000",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
             "cache": "1",
@@ -1495,25 +1181,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "domain_id": {
-          "name": "domain_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "rate_limit_per_s": {
           "name": "rate_limit_per_s",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 10
-        },
-        "is_admin": {
-          "name": "is_admin",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -1546,57 +1219,6 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "users_domain_id_domains_id_fk": {
-          "name": "users_domain_id_domains_id_fk",
-          "tableFrom": "users",
-          "tableTo": "domains",
-          "columnsFrom": [
-            "domain_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.from_addresses": {
-      "name": "from_addresses",
-      "schema": "",
-      "columns": {
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verified_by": {
-          "name": "verified_by",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -2203,7 +1825,7 @@
         },
         "suppressions_via_check": {
           "name": "suppressions_via_check",
-          "value": "\"suppressions\".\"via\" IN ('link_v1', 'link_v2', 'one_click', 'migrated')"
+          "value": "\"suppressions\".\"via\" IN ('link', 'one_click')"
         }
       },
       "isRLSEnabled": false
@@ -2287,7 +1909,7 @@
             "name": "transactional_emails_id_seq",
             "schema": "public",
             "increment": "1",
-            "startWith": "10000000",
+            "startWith": "1",
             "minValue": "1",
             "maxValue": "9223372036854775807",
             "cache": "1",

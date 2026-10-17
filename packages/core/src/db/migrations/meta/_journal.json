@@ -5,29 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1792138447523,
-      "tag": "0000_tables",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1792138464183,
-      "tag": "0001_suppression_policy_seed",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1792138638576,
-      "tag": "0002_partitioning",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1792228947800,
-      "tag": "0003_d052_cleanup",
+      "when": 1792229244275,
+      "tag": "0000_init",
       "breakpoints": true
     }
   ]

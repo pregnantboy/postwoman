@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// No query string at all (D-053): node-postgres lets URL params override app config, so
+// `?sslmode=no-verify` would turn off certificate checks and `?options=` would beat DB_OPTIONS.
+const dbUrl = z.url({ protocol: /^postgres(ql)?$/ }).refine((u) => !u.includes('?'));
+
 // The one config schema for every app (FE-5 rule 4). Legacy had two diverging schemas:
 // legacy/backend/src/core/config.ts and legacy/worker/src/core/config.ts.
 const schema = z.object({
@@ -7,11 +11,10 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   // Aurora writer (cluster endpoint) and reader endpoint URLs, password included (D-046, D-051;
-  // infra.md §5). Locally both point at the one server; the read URL defaults to the writer.
-  DATABASE_URL: z.string().default('postgres://server_user:server_user@localhost:5432/postwoman'),
-  DATABASE_READ_URL: z.string().optional(),
-  // libpq startup options per service, e.g. `-c statement_timeout=30s` (infra.md §3). Beats any
-  // `options` in the URL, since one server_user URL is shared by services with different timeouts.
+  // infra.md §5). Locally both point at the one server. `migrate` needs only the writer.
+  DATABASE_URL: dbUrl,
+  DATABASE_READ_URL: dbUrl.optional(),
+  // libpq startup options per service, e.g. `-c statement_timeout=30s` (infra.md §3).
   DB_OPTIONS: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
   DB_READ_POOL_MAX: z.coerce.number().int().min(1).default(5),

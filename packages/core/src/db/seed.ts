@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { loadConfig } from '../config.js';
-import { createDb, type Db } from './client.js';
+import { createWriterDb, type Db } from './client.js';
 
 export const SEED_OFFICER_EMAIL = 'officer@open.gov.sg';
 
@@ -13,7 +13,7 @@ export async function seed(db: Db): Promise<void> {
 if (import.meta.main) {
   const config = loadConfig();
   if (config.NODE_ENV === 'production') throw new Error('Refusing to seed with NODE_ENV=production');
-  const { db, end } = createDb(config);
+  const { db, end } = createWriterDb(config);
   await seed(db);
   await end();
   console.log(`seeded; local officer: ${SEED_OFFICER_EMAIL}`);

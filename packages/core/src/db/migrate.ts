@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { loadConfig } from '../config.js';
-import { createDb, type Db } from './client.js';
+import { createWriterDb, type Db } from './client.js';
 
 // Resolves to src/db/migrations from both src/db and dist/db.
 const migrationsFolder = fileURLToPath(new URL('../../src/db/migrations', import.meta.url));
@@ -14,7 +14,7 @@ export async function runMigrations(db: Db): Promise<void> {
 }
 
 if (import.meta.main) {
-  const { db, end } = createDb(loadConfig());
+  const { db, end } = createWriterDb(loadConfig());
   await runMigrations(db);
   await end();
   console.log('migrations applied');

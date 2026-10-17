@@ -85,7 +85,8 @@ taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before `docke
 
 After pulling changes to `docker/postgres/local-users.sql` or `packages/core/src/db/pg-partman.sql`
 (the script the human runs in AWS), recreate the database with `docker compose down -v`: both only
-run on an empty volume. Sprint 2 (S-008) changed both, so an older volume needs this once.
+run on an empty volume. Sprint 2 (S-008) changed both and squashed the migrations into one `0000`,
+so a volume from before that needs this once.
 
 The worker runs both queues (`--role=all`). To run them as the two prod services instead:
 `docker compose --profile split-workers up -d --scale worker=0`.

@@ -2,7 +2,7 @@ import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb } from './client.js';
+import { createDb, createWriterDb } from './client.js';
 import { runMigrations } from './migrate.js';
 import { SEED_OFFICER_EMAIL, seed } from './seed.js';
 
@@ -13,7 +13,7 @@ let end: () => Promise<unknown>;
 beforeAll(async () => {
   pgc = await startPostgres();
   // Through the app's own client and DATABASE_URL, as the migrate task runs.
-  const m = createDb({ DATABASE_URL: pgc.url('migrator_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
+  const m = createWriterDb({ DATABASE_URL: pgc.url('migrator_user'), DB_POOL_MAX: 2 });
   ({ pool: migrator, end } = m);
   const db = m.db;
   await runMigrations(db);
@@ -53,6 +53,12 @@ describe('migrations from empty, as migrator_user (B46)', () => {
   it('starts every id sequence at 1 (no legacy offsets, D-045)', async () => {
     const rows = await q(`SELECT DISTINCT start_value FROM pg_sequences WHERE schemaname = 'public'`);
     expect(rows).toEqual([{ start_value: '1' }]);
+    const [{ id: campaignId }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES (1, 'first') RETURNING id`);
+    const [{ id: txId }] = await q(
+      `INSERT INTO transactional_emails (user_id, recipient, params, status) VALUES (1, 'a@b.sg', '{}', 'UNSENT') RETURNING id`,
+    );
+    expect([campaignId, txId]).toEqual(['1', '1']);
+    await q(`DELETE FROM transactional_emails; DELETE FROM campaigns`);
   });
 
   it('users.email is unique case-insensitively', async () => {
@@ -70,7 +76,11 @@ describe('migrations from empty, as migrator_user (B46)', () => {
       await su.query(`UPDATE mailing_lists SET name = 'l2'`);
       await su.query(`DELETE FROM mailing_lists`);
       await expect(su.query(`CREATE TABLE public.x (id int)`)).rejects.toThrow(/permission denied/);
+      await expect(su.query(`CREATE SCHEMA x`)).rejects.toThrow(/permission denied/);
       await expect(su.query(`TRUNCATE users`)).rejects.toThrow(/permission denied/);
+      await expect(su.query(`SELECT * FROM ops.__drizzle_migrations`)).rejects.toThrow(/permission denied/);
+      const owned = await su.query(`SELECT count(*)::int AS n FROM pg_class WHERE relowner = 'server_user'::regrole`);
+      expect(owned.rows[0].n).toBe(0);
     } finally {
       await su.end();
     }
@@ -92,24 +102,31 @@ describe('migrations from empty, as migrator_user (B46)', () => {
     }
   });
 
-  it('writer and reader pools take DATABASE_URL, DATABASE_READ_URL and DB_OPTIONS', async () => {
-    const url = `${pgc.url('server_user')}?options=${encodeURIComponent('-c statement_timeout=1s')}`;
+  it('both pools take DB_OPTIONS; the reader is read-only (arch §5.4)', async () => {
     const app = createDb({
-      DATABASE_URL: url,
-      DATABASE_READ_URL: url,
+      DATABASE_URL: pgc.url('server_user'),
+      DATABASE_READ_URL: pgc.url('server_user'),
       DB_OPTIONS: '-c statement_timeout=30s -c lock_timeout=10s',
       DB_POOL_MAX: 1,
       DB_READ_POOL_MAX: 1,
     });
+    const settings = sql`SELECT current_user AS u, current_setting('statement_timeout') AS st,
+      current_setting('lock_timeout') AS lt, current_setting('transaction_read_only') AS ro`;
     try {
-      for (const db of [app.db, app.dbRead]) {
-        const { rows } = await db.execute(sql`SELECT current_user AS u, current_setting('statement_timeout') AS st,
-          current_setting('lock_timeout') AS lt, (SELECT count(*)::int FROM users) AS n`);
-        expect(rows).toEqual([{ u: 'server_user', st: '30s', lt: '10s', n: 1 }]);
-      }
+      expect((await app.db.execute(settings)).rows).toEqual([{ u: 'server_user', st: '30s', lt: '10s', ro: 'off' }]);
+      expect((await app.dbRead.execute(settings)).rows).toEqual([{ u: 'server_user', st: '30s', lt: '10s', ro: 'on' }]);
+      await expect(app.dbRead.execute(sql`INSERT INTO audit_log (action) VALUES ('via reader')`)).rejects.toMatchObject({
+        cause: { code: '25006' },
+      });
     } finally {
       await app.end();
     }
+  });
+
+  it('createDb refuses to run without a read URL', () => {
+    expect(() => createDb({ DATABASE_URL: pgc.url('server_user'), DB_POOL_MAX: 1, DB_READ_POOL_MAX: 1 })).toThrow(
+      /^Invalid config: DATABASE_READ_URL$/,
+    );
   });
 });
 
