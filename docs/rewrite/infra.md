@@ -409,7 +409,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
 | Aurora | CPU > 70% (writer and reader); connections > 80%; oldest transaction > 10 min; **`AuroraReplicaLag` > 2 s for 5 min** (normally milliseconds); `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
 | ElastiCache | Memory > 60% (with `noeviction`, full means writes fail and sending stops); replication lag; failover event; CPU > 70% (Redis is single-threaded) |
-| Login (OTP) | From `api` log lines through CloudWatch Logs **metric filters** (no EMF): `{ $.event = "rate_limited" && $.limiter = "otp:send:global" }` → alarm when > 0 (the D-056 ceiling tripped); `{ $.event = "otp_sent" }` → `otp_sent` count, alarm when above its anomaly-detection band for 15 min; optionally `rate_limited` by `limiter` (`otp:send:ip`, `otp:send:email`, `otp:fail:email`, `otp:verify:ip`) for a dashboard. Bounces on OTP mail > 50 per hour once SES event ingest lands (S-060; OTP sends carry the SES tag `kind=otp`). Thresholds PROPOSED until Q-012. Under D-052 anyone can make Postwoman mail any `.gov.sg` address, and bounces count against the one shared sender |
+| Login (OTP) | App metrics via EMF from `api` log lines (namespace `Postwoman`; the awslogs driver needs no EMF header): `rate_limited` (dimensions `service=api`, `limiter` = `ip`, `email` or `global`) with `limiter=global` **> 0** → alarm (the D-056 ceiling tripped; treat missing data as not breaching); `otp_sent` (dimension `service=api`) above its anomaly-detection band for 15 min → alarm. Bounces on OTP mail > 50 per hour once SES event ingest lands (S-060; OTP sends carry the SES tag `kind=otp`). Thresholds PROPOSED until Q-012. Under D-052 anyone can make Postwoman mail any `.gov.sg` address, and bounces count against the one shared sender |
 | ECS | Task restarts > 3 per 10 min |
 | Synthetics | Failing 2 runs in a row |
 | Security | `BreakGlass` sign-in; GuardDuty high findings |
@@ -738,7 +738,7 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
 `AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
 `DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5), `MAIL_FROM`
-(plain, required in production; the address waits on Q-027), `SUPPORT_EMAIL` (plain, required in production), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally), and the
+(plain, required in production; the address waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
 `OTP_IP_VERIFIES_PER_15_MIN` (200), `OTP_GLOBAL_SENDS_PER_10_MIN` (3000) (D-054, D-056; PROPOSED until Q-012). SES uses the SDK's
 `AWS_REGION` and the task role. locally both URLs point at the one server, with no TLS. Redis is
