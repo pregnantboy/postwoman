@@ -299,3 +299,5 @@ Re-check on `39a4467` (2026-10-17):
 | Metrics | pass | EMF lines carry `service` and `limiter` (`ip`/`email`/`global`) only; no email, IP or hash |
 
 Ruling and `ff5e29e` (2026-10-17): team-lead accepted removing the server-side `disabled_at` checks (D-058 amended; returns with S-091), so **F10 (disabled part) and F19 are n/a for MVP**. My objection is on record: without it, the only way to lock out a compromised officer is ops deleting Redis `sess:*`/`user_sess:*` keys by hand, and the officer can log in again with a fresh OTP. `ff5e29e` is CSS only (`apps/web/src/styles.css`); **F20 still fails** and S3 is still open.
+
+Correction (2026-10-17): the n/a above is withdrawn. D-058 is final (`9939982`): the server-side `disabled_at` checks stay. **F10 (disabled part) and F19 are back in scope and fail at `39a4467`** until the checks and their two tests are restored. No S-111 gap note needed. Waiting on one commit with F20, S3 and the restored checks.
