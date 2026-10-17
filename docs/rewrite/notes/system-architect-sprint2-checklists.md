@@ -175,6 +175,7 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 |---|---|---|---|---|
 | 2026-10-17 | `1947258`, `0bbe68f` (interleaved SHAs) | S-008 | **No fails.** C1 pending (orphan 0001-0003 files), C22 n/a, 2 should-fix. At `0bbe68f` in a clean worktree: lint, typecheck, `db:check` clean; 56 unit, 17 `db` int tests green; my probe of the privilege matrix as `server_user` matched C13-C16 | fullstack-engineer-2 + team-lead, 2026-10-17 |
 | 2026-10-17 | `2301265` (S-010 + S-011), `31530e0` (should-fixes) | S-010, S-011 | **1 fail (F20 open redirect)**, 3 should-fix, 1 accepted-risk note to PM; carried items D6 SIGTERM, E4-E6, C18 now pass; all S-008/S-007 should-fixes closed. At `31530e0` in a clean worktree: lint, typecheck, `db:check` clean; 89 unit, 59 int tests green | fullstack-engineer-2 + team-lead + infra-expert-2 (IE-15), 2026-10-17 |
+| 2026-10-17 | `39a4467`, `ff5e29e`, `984e2aa`, `3ebb365` (fix commits) | S-010, S-011 | **All fails closed (F20, F10, F19); S1, S3 closed, S2 moot. SA-15 closed.** At `3ebb365` in a clean worktree: lint, typecheck, `db:check` clean; 97 unit, 62 int tests green | fullstack-engineer-2 + team-lead, 2026-10-17 |
 | 2026-10-17 | `4c4461c` (orphan removal, by the human) | S-008 | **C1 pass; SA-12 closed.** `db:check` clean, 19 `migrate.int` tests green | team-lead, 2026-10-17 |
 | 2026-10-17 | `9867d60` (S-007), `b4a978e` (S-004) | S-007, S-004 | **No fails.** D6 SIGTERM part and E4-E7 n/a (wiring is S-010/S-011); 3 should-fix. At `b4a978e` in a clean worktree: lint, typecheck, `db:check` clean; 60 unit, 34 int tests green; CA bundle checked with openssl | fullstack-engineer-2 + team-lead, 2026-10-17 |
 
@@ -301,3 +302,14 @@ Re-check on `39a4467` (2026-10-17):
 Ruling and `ff5e29e` (2026-10-17): team-lead accepted removing the server-side `disabled_at` checks (D-058 amended; returns with S-091), so **F10 (disabled part) and F19 are n/a for MVP**. My objection is on record: without it, the only way to lock out a compromised officer is ops deleting Redis `sess:*`/`user_sess:*` keys by hand, and the officer can log in again with a fresh OTP. `ff5e29e` is CSS only (`apps/web/src/styles.css`); **F20 still fails** and S3 is still open.
 
 Correction (2026-10-17): the n/a above is withdrawn. D-058 is final (`9939982`): the server-side `disabled_at` checks stay. **F10 (disabled part) and F19 are back in scope and fail at `39a4467`** until the checks and their two tests are restored. No S-111 gap note needed. Waiting on one commit with F20, S3 and the restored checks.
+
+Final re-check on `984e2aa` + `3ebb365` (2026-10-17): **SA-15 closed.**
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| F20 | pass | `apps/web/src/api.ts` `safeNext` parses `new URL(next, origin)` and keeps only same-origin `pathname + search + hash`; `api.test.ts` covers tab, LF, CRLF, leading space, `//`, `/\`, scheme, `javascript:`, and `next=/%09/…` through `URLSearchParams` |
+| F10, F19 | pass | `identity/users.ts` `loginUser` 403 on `disabled_at`, `activeUser` filters `disabled_at IS NULL` (session deleted, 401); both int tests back (`3ebb365`) |
+| S3 | pass | `otp.ts` checks `created` before the global and per-email counts; `PUT` still re-checks atomically; test: 6 clicks inside the wait, both counters stay 1 |
+| S1 | pass | (`39a4467`) |
+| S2 | moot | ALB IPv4-only (infra `3373947`) |
+
