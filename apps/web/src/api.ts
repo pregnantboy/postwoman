@@ -40,9 +40,14 @@ export type SignOutReason = 'idle' | 'absolute' | 'other';
 /** Why the login page is shown: a 401 (above) or the officer signing out (J13 notices). */
 export type LoginNotice = SignOutReason | 'signed_out' | 'signed_out_all';
 
-/** Only a same-origin path: one leading `/`, not `//` or `/\` (open redirect). */
-export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
+/**
+ * Only a same-origin path (open redirect, SA F20). Judged on the parsed URL, not the string: URL
+ * parsing drops tabs and newlines, so `/\t/evil.example` would otherwise pass a prefix check.
+ */
+export function safeNext(next: string | null | undefined, origin = location.origin): string {
+  if (!next || !next.startsWith('/')) return '/';
+  const url = new URL(next, origin);
+  return url.origin === origin ? url.pathname + url.search + url.hash : '/';
 }
 
 export function loginUrl(reason?: LoginNotice, next = location.pathname + location.search): string {

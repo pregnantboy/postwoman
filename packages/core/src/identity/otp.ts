@@ -79,19 +79,24 @@ export async function requestOtp(
 ): Promise<{ email: string; expiresAt: number; resendAfterSeconds: number }> {
   await hit(redis, `rl:otp:send:ip:${input.ip}`, config.OTP_IP_SENDS_PER_15_MIN, 15 * MIN);
   const email = loginEmail(input.email);
-  await hit(redis, 'rl:otp:send:global', config.OTP_GLOBAL_SENDS_PER_10_MIN, 10 * MIN);
   const k = keys(email);
+  // The earlier code still works; say until when, so the page doesn't guess (J13 "Code already sent").
+  const resendWait = (age: number, now: number) =>
+    new AppError(429, 'otp_resend_wait', 'Wait before asking for a new code', undefined, {
+      retryAfterSeconds: Math.ceil((RESEND_MS - age) / 1000),
+      expiresAt: now - age + TTL_MS,
+    });
+  // Checked before the global and per-email counts, so clicks inside the wait use no budget (SA S3).
+  // otp: exists only for an address that passed the checks above. PUT re-checks atomically.
+  const created = Number(await redis.hget(k.otp, 'created'));
+  if (created && Date.now() - created < RESEND_MS) throw resendWait(Date.now() - created, Date.now());
+  await hit(redis, 'rl:otp:send:global', config.OTP_GLOBAL_SENDS_PER_10_MIN, 10 * MIN);
   await hit(redis, k.sends, config.OTP_EMAIL_SENDS_PER_HOUR, 60 * MIN);
 
   const otp = Array.from({ length: OTP_LENGTH }, () => OTP_ALPHABET[randomInt(OTP_ALPHABET.length)]).join('');
   const now = Date.now();
   const age = (await redis.eval(PUT, 1, k.otp, mac(config.OTP_HMAC_KEY, email, otp).toString('base64'), TRIES, now, RESEND_MS, TTL_MS)) as number;
-  if (age >= 0) {
-    // The earlier code still works; say until when, so the page doesn't guess (J13 "Code already sent").
-    const retryAfterSeconds = Math.ceil((RESEND_MS - age) / 1000);
-    const expiresAt = now - age + TTL_MS;
-    throw new AppError(429, 'otp_resend_wait', 'Wait before asking for a new code', undefined, { retryAfterSeconds, expiresAt });
-  }
+  if (age >= 0) throw resendWait(age, now);
   try {
     // Legacy wording and the IP line (auth.service.ts:222-233). The code is never logged.
     await mailer.send({

@@ -13,7 +13,7 @@ const NOTICES: Record<LoginNotice, string> = {
   absolute: 'You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on.',
   other: 'You were signed out. Sign in to carry on.',
   signed_out: "You've signed out.",
-  signed_out_all: "You've signed out on all devices.",
+  signed_out_all: "You've signed out on all your devices.",
 };
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

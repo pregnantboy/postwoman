@@ -55,7 +55,7 @@ function Home() {
           Sign out
         </button>{' '}
         <button type="button" onClick={() => void signOut('/api/auth/logout-everywhere', 'signed_out_all')}>
-          Sign out on all devices
+          Sign out everywhere
         </button>
       </p>
       {error && <p role="alert">{error}</p>}

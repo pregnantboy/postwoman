@@ -222,6 +222,15 @@ describe('OTP login (S-010)', () => {
     expect(await (await call('GET', '/api/auth/config')).json()).toEqual({ contactUrl: 'https://go.gov.sg/postman-contact-us' });
   });
 
+  it('clicks inside the resend wait use none of the hourly or global budget (SA S3)', async () => {
+    const { call } = start();
+    await call('POST', '/api/auth/otp', { email: 'v@moh.gov.sg' });
+    for (let i = 0; i < 6; i++) expect((await call('POST', '/api/auth/otp', { email: 'v@moh.gov.sg' })).status).toBe(429);
+    const [sends] = await redis.keys('rl:otp:send:email:*');
+    expect(await redis.get(sends!)).toBe('1');
+    expect(await redis.get('rl:otp:send:global')).toBe('1');
+  });
+
   it('a resend-wait 429 is not counted as rate_limited', async () => {
     const { call } = start();
     await call('POST', '/api/auth/otp', { email: 'w@moh.gov.sg' });

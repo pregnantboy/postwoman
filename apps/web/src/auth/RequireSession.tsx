@@ -36,7 +36,7 @@ export function RequireSession() {
     return (
       <main id="main" tabIndex={-1}>
         <p role="alert">We couldn't load Postwoman. Check your connection and try again.</p>
-        <button type="button" onClick={() => setAttempt((a) => a + 1)}>
+        <button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
           Try again
         </button>
       </main>

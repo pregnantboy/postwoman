@@ -90,7 +90,7 @@ Sign in (S-010, S-011):
    creates the user.
 3. Open the mail sink, http://localhost:8005, and copy the 8-character code from the newest
    message ("One-Time Password (OTP) for Postwoman - …").
-4. Enter it and choose **Sign in**. **Sign out** and **Sign out on all devices** are on the home page.
+4. Enter it and choose **Sign in**. **Sign out** and **Sign out everywhere** are on the home page.
    Sessions end after 30 minutes without activity (warning 2 minutes before) or 12 hours.
 
 `pnpm --filter @postwoman/web e2e:stack` runs that flow in Chromium against the running stack. It is not in CI yet: CI
