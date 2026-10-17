@@ -502,8 +502,9 @@ Behaviour:
 - Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
   it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
-  it was. "Stay signed in" in one tab also clears the warning in other tabs. Background polling
-  (live stats, P-4) is not activity; the officer's own actions, including auto-save, are.
+  it was. "Stay signed in" in one tab also clears the warning in other tabs. Only the officer's own
+  actions and "Stay signed in" extend the idle session; auto-save and background polling (live
+  stats, P-4) don't (D-054).
 - On sign-out the login page shows the notice with `tabindex="-1"` and focus on it, so it is read
   first.
 
