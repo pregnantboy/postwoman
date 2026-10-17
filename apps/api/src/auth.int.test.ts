@@ -245,6 +245,17 @@ describe('OTP login (S-010)', () => {
     expect(mail).toHaveLength(0);
   });
 
+  it('a disabled user can not sign in (D-058: ops may set disabled_at by SQL)', async () => {
+    const { call } = start();
+    await q(`INSERT INTO users (email, disabled_at) VALUES ('gone@moh.gov.sg', now())`);
+    await call('POST', '/api/auth/otp', { email: 'gone@moh.gov.sg' });
+    const res = await call('POST', '/api/auth/login', { email: 'gone@moh.gov.sg', otp: lastCode() });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('set-cookie')).toBeNull();
+  });
+});
+
+describe('sessions and logout (S-011)', () => {
   it('login rotates the session id; the old one is dead (fixation, SA F13)', async () => {
     const { call } = start();
     const first = await signIn(call, 'h@moh.gov.sg');
@@ -320,6 +331,14 @@ describe('OTP login (S-010)', () => {
     for (const id of [a, b]) expect((await call('GET', '/api/auth/session', undefined, withCookie(id))).status).toBe(401);
     expect((await call('GET', '/api/auth/session', undefined, withCookie(other))).status).toBe(200);
     expect(await q(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'auth.logout_everywhere'`)).toEqual([{ n: 1 }]);
+  });
+
+  it('a user disabled by ops SQL loses access on the next request (SA F19)', async () => {
+    const { call } = start();
+    const id = await signIn(call, 'p@moh.gov.sg');
+    await q(`UPDATE users SET disabled_at = now() WHERE email = 'p@moh.gov.sg'`);
+    expect((await call('GET', '/api/auth/session', undefined, withCookie(id))).status).toBe(401);
+    expect(await redis.keys('sess:*')).toEqual([]);
   });
 
   it('user_sess drops ids whose session expired', async () => {

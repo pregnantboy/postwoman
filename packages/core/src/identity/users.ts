@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as admin from '../admin/index.js';
 import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
@@ -11,23 +11,24 @@ export interface User {
 
 /**
  * After a correct code: creates the user on first login, in the same transaction as the
- * login audit row, on the writer (arch §5.1, §5.4, §8.3). No disabled-account state in MVP (D-058).
+ * login audit row, on the writer (arch §5.1, §5.4, §8.3). An account ops disabled by SQL
+ * (users.disabled_at) can't log in (D-058 (2)); the page shows the server-failure copy.
  */
 export function loginUser(db: DbWriter, { email, ip }: { email: string; ip: string }): Promise<User> {
   return withTx(db, async (tx) => {
     await tx.execute(sql`INSERT INTO users (email) VALUES (${email}) ON CONFLICT (lower(email)) DO NOTHING`);
     const [user] = await tx
-      .select({ id: users.id, email: users.email })
+      .select({ id: users.id, email: users.email, disabledAt: users.disabledAt })
       .from(users)
       .where(sql`lower(${users.email}) = ${email}`);
-    if (!user) throw new AppError(500, 'internal_server', 'User row missing after insert');
+    if (!user || user.disabledAt) throw new AppError(403, 'account_disabled', 'This account is disabled');
     await admin.audit(tx, { action: 'auth.login', actorUserId: user.id, actorIp: ip, resourceType: 'user', resourceId: user.id });
     return { id: user.id, email: user.email };
   });
 }
 
-/** Per request, from the writer (arch §5.4); a deleted row ends the session. */
+/** Per request, from the writer, so ops SQL that disables a user takes effect at once (SA F19, D-058). */
 export async function activeUser(db: Db, id: number): Promise<User | null> {
-  const [user] = await db.select({ id: users.id, email: users.email }).from(users).where(eq(users.id, id));
+  const [user] = await db.select({ id: users.id, email: users.email }).from(users).where(and(eq(users.id, id), isNull(users.disabledAt)));
   return user ?? null;
 }

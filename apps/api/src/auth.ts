@@ -46,7 +46,7 @@ export function createAuthenticate({ db, redis }: AuthDeps): Authenticate {
     const session = id ? await identity.getSession(redis, id, { touch }) : null;
     const user = session && (await identity.activeUser(db, session.userId));
     if (!id || !session || !user) {
-      if (id && session) await identity.deleteSession(redis, id); // user row gone
+      if (id && session) await identity.deleteSession(redis, id); // disabled by ops (SA F19)
       throw new AppError(401, 'unauthenticated', 'Sign in to carry on');
     }
     sessionHeaders(res, session);
