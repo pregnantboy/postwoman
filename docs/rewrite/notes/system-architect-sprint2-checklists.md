@@ -285,3 +285,15 @@ Follow-up (2026-10-17):
 - D-059 activity ping: server side already meets it. `POST /api/auth/session` goes through `route()`, so the CSRF header is required, and `sessions.ts:20-23` caps idle at `created + 12 h` (test "POST can't pass it"). The web ping (throttled `keydown`/`pointerdown`, once per 5 min) is not in any commit yet; I check it when it lands: throttle, CSRF header via `api()`, no ping after a 401, autosave/polling still `touch: false` or GET.
 
 - IE-15 cross-review (infra-expert-2): agrees with every SA-15 finding; S1 wants `TRUST_PROXY_HOPS >= 1` required in production (infra §3, `3373947`); IE R-4 metrics done in `f24e04f` via CloudWatch metric filters. Nothing to settle.
+
+Re-check on `39a4467` (2026-10-17):
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| F20 | **still fail** | `apps/web/src/api.ts:44-46` `safeNext` unchanged; `/login?next=/%09/evil.example` still passes |
+| F10, F19 | **fail (regression)** | `identity/users.ts`: the `disabled_at` checks are removed from `loginUser` and `activeUser`, and so are their tests. D-058 (2), as amended in `913b73d` four minutes before this commit, says the server **still refuses login for a `users.disabled_at` row** so ops can block an account by hand. Without it, ops has no way to lock out a compromised officer (deleting the row is blocked by FKs). Restore both checks and the two tests; the J13 server-failure copy covers what the officer sees |
+| S1 | pass | `config.ts` production requires `TRUST_PROXY_HOPS >= 1`; `config.test.ts` |
+| S3 | open (should-fix) | `otp.ts` still counts global and per-email sends before `PUT` checks the resend wait. The new `expiresAt` in the 429 is a timestamp only (no secret) |
+| D-059 | pass | `RequireSession.tsx` document-level `keydown`/`pointerdown` (capture), at most one `POST /api/auth/session` per 5 min through `api()` (CSRF header, as for every non-GET); server unchanged, so the 12 h cap holds (`sessions.ts:20-23`); test in `RequireSession.test.tsx`. Polling stays `GET` with `touch: false` |
+| D-058 (1) | pass | `CONTACT_URL` (URL, required in production), served by `GET /api/auth/config`; `SUPPORT_EMAIL` gone |
+| Metrics | pass | EMF lines carry `service` and `limiter` (`ip`/`email`/`global`) only; no email, IP or hash |
