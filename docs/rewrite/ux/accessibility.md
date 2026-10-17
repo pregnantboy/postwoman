@@ -136,7 +136,7 @@ Citizens reach these from email clients on phones, often with large text setting
 | Design | This document; contrast checks on SGDS tokens; focus order annotated in wireframes | ux-designer |
 | Sprint 1 | axe + manual keyboard check of every SGDS v3 element we use (`@govtechsg/sgds-web-component` 3.30.0); FE-3 only confirmed they exist | fullstack-engineer + ux-designer |
 | Build (every PR) | Automated axe checks in component tests and end-to-end tests of the three top journeys; lint rule against click handlers on non-interactive elements | fullstack-engineer |
-| Before MVP release | Manual keyboard-only run of journeys 1 to 3; screen reader runs (NVDA + Firefox or Chrome on Windows, VoiceOver + Safari on macOS and iOS); 200% and 400% zoom; 320 px reflow; Windows high-contrast mode | ux-designer + fullstack-engineer |
+| Before MVP release | Manual keyboard-only run of journeys 1 to 3; screen reader runs (NVDA + Firefox or Chrome on Windows, VoiceOver + Safari on macOS and iOS), including the idle and 12-hour timeout dialogs (focus on the first button, title and text announced; jsdom can't check these); 200% and 400% zoom; 320 px reflow; Windows high-contrast mode | ux-designer + fullstack-engineer |
 | Before MVP release | Usability sessions with at least 2 officers who use assistive technology, if the agency network allows | ux-designer, product-manager |
 | Ongoing | Accessibility statement page and a route for reporting problems, linked from the footer | product-manager |
 

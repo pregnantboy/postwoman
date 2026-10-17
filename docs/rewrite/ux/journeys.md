@@ -452,7 +452,8 @@ visible countdown, and there's no way to change the email once the OTP is sent.
 
 **New:** same rules (F-01). Sessions end after 30 minutes idle, with a warning 2 minutes before
 ("You'll be signed out at 10:42 am. Stay signed in") and a 12-hour absolute limit (D-034). Drafts
-auto-save, so a timeout never loses work. "You can ask for a new code in 24 s" countdown (announced only when it ends).
+auto-save, so a timeout never loses work. Auto-save doesn't count as activity, so it doesn't keep
+the session alive (D-054 (3); see Behaviour below). "You can ask for a new code in 24 s" countdown (announced only when it ends).
 "Use a different email" link. The OTP field accepts paste and uses `autocomplete="one-time-code"`
 (WCAG 3.3.8). one.gov.sg button stays behind config (F-02).
 
@@ -476,10 +477,14 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Email step | Title and `h1` "Sign in". Label "Email address", hint as above. Button "Get code", busy "Sending code…" |
 | Code step | Title and `h1` "Check your email". Label "Code". Hint "We sent an 8-character code to name@agency.gov.sg. It works until 10:52 am." Button "Sign in", busy "Signing in…". Button "Resend code" with "You can ask for a new code in 24 s" next to it. Button "Use a different email" |
 | Code errors | Empty: "Enter the code from your email." Wrong length: "The code has 8 letters and numbers. Check your email and try again." Wrong code: "That code didn't work. You have 3 more tries." (1: "1 more try") Expired or out of tries: "This code has expired or been tried too many times. Ask for a new code." |
-| Either step | Rate limited: "Too many tries. Try again after 10:47 am." Server failure: "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us." ("contact us" links to the Contact route, 3.2.6) |
+| Either step | Rate limited: "Too many tries. Try again after 10:47 am." Server failure: "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us." ("contact us" links to the configured contact URL, 3.2.6; see Behaviour) |
 | Resend | When the wait ends, announced once: "You can now ask for a new code." After resending: "We sent a new code to name@agency.gov.sg. The earlier code no longer works." (legacy overwrites the old code, `legacy/backend/src/core/services/auth.service.ts:227`) |
 | Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postwoman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
 | 12-hour warning (2 min before) | Dialog title "You'll need to sign in again soon". Text "For your security, sessions last 12 hours. You'll be signed out at 6:15 pm. Your drafts are saved." Button "OK" |
+| Code already sent | Same address entered again while the resend wait runs: no new email is sent. Go to the code step and announce "We already sent a code to name@agency.gov.sg. Use that code, or ask for a new one when the wait ends." If the page no longer knows when that code expires (after a reload), the hint drops "It works until …" and doesn't show a made-up time |
+| Signed-in header | Buttons "Sign out" and "Sign out on all devices" |
+| After signing out | Notice above the form, focused like the others: "You've signed out." / "You've signed out on all devices." |
+| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button |
 | Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
 
 Behaviour:
@@ -497,8 +502,12 @@ Behaviour:
   uppercased before sending; the server does the same. Codes use A–Z without I and O, and 2–9
   (`legacy/backend/src/core/services/auth.service.ts:33`). No auto-submit at 8 characters (3.2.2).
 - Resend: the button keeps the name "Resend code" and has `aria-disabled` during the wait; the
-  ticking text next to it is not a live region. The wait comes from the server's answer, not a
-  fixed 30 s in the browser.
+  ticking text next to it is not a live region, but the button points to it with
+  `aria-describedby`, so a screen reader hears why the button is dimmed. The wait comes from the
+  server's answer, not a fixed 30 s in the browser.
+- "Contact us" means one configured contact URL, used both in error messages and in a footer link
+  on every page (3.2.6 consistent help). Legacy used `https://go.gov.sg/postman-contact-us`
+  (`legacy/frontend/src/locales/en/messages.po:191-192`).
 - Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
   it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
