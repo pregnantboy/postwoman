@@ -41,15 +41,15 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 | FE-15 | S-004 audit log | backlog S-004; arch §8.3 | `core/admin`, migration grants, tests | `admin.audit(tx, …)` in the caller's transaction; `server_user` INSERT/SELECT only on `audit_log`, SELECT only on `suppression_policy`, proven by int tests | done (b4a978e; SA-14 pass) |
 | FE-16 | S-010 email OTP login | backlog S-010; arch §4.2, §5.1, §8.1; D-052; `ux/journeys.md` J13 copy; legacy `legacy/backend/src/core/services/auth.service.ts`, `legacy/frontend/src/components/login/Login.tsx` | api routes, `core/identity`, web login pages, tests | 8-char OTP, 10 min, 4 tries, 30 s resend, per-IP and per-email limits in Redis; `.gov.sg` rule exact (`evilgov.sg` fails); OTP mail via fake SES visible in the sink; user row on first login; Playwright happy path | in progress |
 | FE-17 | S-011 sessions and logout | backlog S-011; arch §4.2 (SameSite=Lax + CSRF header), §5.1 Redis keys; D-034 | session middleware, `route()` `session` auth, web idle warning, tests | cookie flags; 30 min idle with 2 min warning + "Stay signed in"; 12 h absolute; 401 → login keeping intended page; logout everywhere; FE-12's "clone to logged-in local stack" now met | todo |
-| FE-18 | S-031a editor core | backlog S-031a; D-042, D-047, D-048; `ux/components.md` RichTextEditor + TableToolbar, wireframe 01 f2/f8; `ux/accessibility.md`; spike code `apps/web/src/editor/` | editor component + toolbar under `apps/web`, tests | AC pass except the manual screen-reader pass, listed for the human; delete spike-only code per the engineer's own plan (keep word-paste, legacy-html, extensions, T3 property test) | in review (3aab0d0..9f33869; UX-13) |
+| FE-18 | S-031a editor core | backlog S-031a; D-042, D-047, D-048; `ux/components.md` RichTextEditor + TableToolbar, wireframe 01 f2/f8; `ux/accessibility.md`; spike code `apps/web/src/editor/` | editor component + toolbar under `apps/web`, tests | AC pass except the manual screen-reader pass, listed for the human; delete spike-only code per the engineer's own plan (keep word-paste, legacy-html, extensions, T3 property test) | done except human NVDA/VoiceOver pass (3aab0d0..c71d9e1; UX-13 pass) |
 
 ## system-architect (reviews)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| SA-12 | Checklist + review S-008 | arch v4.3, D-046..D-052 | `notes/system-architect-sprint2-checklists.md` + messages | Pass/fail with file:line; schema matches §5.1; reader routing per §5.4 | todo |
-| SA-13 | Review S-007 client | arch §7.3, §8.2 | same | 25006 handling, CA path, two pools verified | todo |
-| SA-14 | Review S-004 | arch §8.3 | same | tx-first audit, grants proven by tests | todo |
+| SA-12 | Checklist + review S-008 | arch v4.3, D-046..D-052 | `notes/system-architect-sprint2-checklists.md` + messages | Pass/fail with file:line; schema matches §5.1; reader routing per §5.4 | done |
+| SA-13 | Review S-007 client | arch §7.3, §8.2 | same | 25006 handling, CA path, two pools verified | done |
+| SA-14 | Review S-004 | arch §8.3 | same | tx-first audit, grants proven by tests | done |
 | SA-15 | Review S-010/S-011 security | arch §4.2, §8.1; OWASP session basics | same | OTP brute-force limits, timing, cookie flags, CSRF, session fixation, logout-everywhere | todo |
 | SA-16 | Keep architecture.md in step | sprint code | `architecture.md` | Matches code at sprint end | todo |
 
@@ -57,9 +57,9 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| IE-13 | Review S-008 compose/testkit/init script | infra §3, §9, §12 | checklist file + messages | Local users and pg_partman script mirror what the human runs; DB_OPTIONS per service | todo |
-| IE-14 | Review S-007 TLS setup | infra §3, §5 | same | URL secret format final; Redis TLS local test sound | todo |
-| IE-15 | Cross-review SA-15 findings for ops (rate-limit keys, Redis memory, WAF rules on OTP) | SA-15, infra §1 WAF | message | Agree/disagree per finding | todo |
+| IE-13 | Review S-008 compose/testkit/init script | infra §3, §9, §12 | checklist file + messages | Local users and pg_partman script mirror what the human runs; DB_OPTIONS per service | done |
+| IE-14 | Review S-007 TLS setup | infra §3, §5 | same | URL secret format final; Redis TLS local test sound | done |
+| IE-15 | Cross-review SA-15 findings for ops (rate-limit keys, Redis memory, WAF rules on OTP) | SA-15, infra §1 WAF | message | Agree/disagree per finding | done |
 | IE-16 | Keep infra.md in step | sprint code | `infra.md` | Matches code and env names at sprint end | todo |
 
 ## ux-designer (reviews)
@@ -67,7 +67,7 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | UX-12 | Review login + session-timeout UI (S-010/S-011) | J13, `accessibility.md`, engineer's web code | message + ux/ updates | Copy, errors, focus, timeout warning meet WCAG 2.2.1/2.2 AA | todo |
-| UX-13 | Review editor toolbar (S-031a) | `components.md`, wireframe 01 f2/f8 | same | Labels, aria-pressed, arrow keys, Tab-out; list for the human's screen-reader pass | todo |
+| UX-13 | Review editor toolbar (S-031a) | `components.md`, wireframe 01 f2/f8 | same | Labels, aria-pressed, arrow keys, Tab-out; list for the human's screen-reader pass | done |
 | UX-14 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
 
 # Sprint 1 (build): foundations
