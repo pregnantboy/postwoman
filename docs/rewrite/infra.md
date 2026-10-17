@@ -146,7 +146,11 @@ Security groups (only these flows):
   service, so `ALTER ROLE` can't differ by service). Config key **`DB_OPTIONS`** (plain, not secret,
   validated by the app config schema), set per service in each ECS task definition and compose
   service, is passed as `options` to both the writer and reader pools and sent as libpq startup
-  options. It overrides any `options` in the URL or `PGOPTIONS`. Not in the URL: the `server_user`
+  options. **The URL secrets must not contain `options=`**: node-postgres merges the parsed connection
+  string over explicit pool fields, so a URL `options` would silently replace `DB_OPTIONS`
+  (`pg` 8.23.1 `lib/connection-parameters.js:57-60`; every query parameter is copied, `pg-connection-string`
+  `index.js:40`). `DB_OPTIONS` does take precedence over `PGOPTIONS`. A test asserts the effective
+  settings on both pools (SA Sprint 2 checklist C20). Not in the URL: the `server_user`
   URL secrets are shared by three services whose timeouts differ (agreed with fullstack-engineer).
   No RDS Proxy, so startup options don't pin anything.
 
@@ -827,3 +831,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-16 | system-architect → infra-expert | Aurora reader conflicts; pg_partman major | Confirm behaviour without RDS-only knob names | Confirmed from the Aurora PostgreSQL replication doc: reader queries can be cancelled on recovery conflicts and should be retried; no parameter named or tuned. pg_partman on Aurora PG 17.10/17.11 is 5.4.3 (major 5) |
 | 2026-10-16 | infra-expert ↔ fullstack-engineer | How timeouts reach node-postgres with URL config | `PGOPTIONS` env vs URL `options` vs a config key | Agreed: `DATABASE_URL`, `DATABASE_READ_URL` (secrets), `DB_OPTIONS` (plain, per service, includes idle-in-transaction). TLS source (URL `sslmode`/`sslrootcert` vs app `ssl.ca`) settled in S-007 |
 | 2026-10-16 | infra-expert (D-052) | One Postwoman sender identity, no admin console | Agency custom From domains | Removed: runtime identity IAM on `api` (now explicitly denied), agency DKIM section, the "not in IaC" runtime identities note. SES `SendEmail` scoped to the single identity ARN; the identity and its DNS records are in IaC; Q-I12 rationale strengthened |
+| 2026-10-17 | system-architect → infra-expert | DB_OPTIONS precedence (SA Sprint 2 C20) | infra §3 claimed `DB_OPTIONS` overrides URL `options` | **Corrected:** the parsed URL wins over explicit pool fields in pg 8.23.1, so the URL secrets must carry no `options` (and, if TLS comes from app config, no `ssl*` parameters). Test required |
