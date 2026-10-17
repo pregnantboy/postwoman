@@ -477,7 +477,7 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Email step | Title and `h1` "Sign in". Label "Email address", hint as above. Button "Get code", busy "Sending code…" |
 | Code step | Title and `h1` "Check your email". Label "Code". Hint "We sent an 8-character code to name@agency.gov.sg. It works until 10:52 am." Button "Sign in", busy "Signing in…". Button "Resend code" with "You can ask for a new code in 24 s" next to it. Button "Use a different email" |
 | Code errors | Empty: "Enter the code from your email." Wrong length: "The code has 8 letters and numbers. Check your email and try again." Wrong code: "That code didn't work. You have 3 more tries." (1: "1 more try") Expired or out of tries: "This code has expired or been tried too many times. Ask for a new code." |
-| Either step | Rate limited: "Too many tries. Try again after 10:47 am." Server failure: "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us." ("contact us" links to the configured contact URL, 3.2.6; see Behaviour) |
+| Either step | Rate limited: "Too many tries. Try again after 10:47 am." Server failure on the email step or resend: "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us." On "Sign in": "We couldn't sign you in. Try again in a few minutes. If it keeps happening, contact us." Any other error code gets the same copy ("contact us" links to the configured contact URL, 3.2.6; see Behaviour) |
 | Resend | When the wait ends, announced once: "You can now ask for a new code." After resending: "We sent a new code to name@agency.gov.sg. The earlier code no longer works." (legacy overwrites the old code, `legacy/backend/src/core/services/auth.service.ts:227`) |
 | Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postwoman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
 | 12-hour warning (2 min before) | Dialog title "You'll need to sign in again soon". Text "For your security, sessions last 12 hours. You'll be signed out at 6:15 pm. Your drafts are saved." Button "OK" |
@@ -507,7 +507,9 @@ Behaviour:
   server's answer, not a fixed 30 s in the browser.
 - "Contact us" means one configured contact URL, used both in error messages and in a footer link
   on every page (3.2.6 consistent help). Legacy used `https://go.gov.sg/postman-contact-us`
-  (`legacy/frontend/src/locales/en/messages.po:191-192`).
+  (`legacy/frontend/src/locales/en/messages.po:191-192`). Until a Contact page exists, the
+  configured value can be a `mailto:` to the support address. There's no route at `/contact`.
+- No disabled-account state: MVP has no admin to turn an account off (D-052).
 - Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
   it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
