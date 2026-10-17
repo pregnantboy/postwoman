@@ -26,4 +26,13 @@ describe('loadConfig', () => {
       );
     },
   );
+
+  it('production needs DB TLS and rediss://', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL })).toThrow(
+      /^Invalid config: DB_SSL_ROOT_CERT, REDIS_URL$/,
+    );
+    expect(
+      loadConfig({ NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', REDIS_URL: 'rediss://app:pw@r:6379' }),
+    ).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem' });
+  });
 });

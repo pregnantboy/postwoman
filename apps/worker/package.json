@@ -7,7 +7,9 @@
   "dependencies": {
     "@postwoman/core": "workspace:*",
     "@taskforcesh/bullmq-pro": "^7.49.0",
-    "ioredis": "5.11.1",
     "pino": "^10.4.0"
+  },
+  "devDependencies": {
+    "@postwoman/testkit": "workspace:*"
   }
 }

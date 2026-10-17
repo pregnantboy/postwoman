@@ -18,8 +18,16 @@ const schema = z.object({
   DB_OPTIONS: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).default(10),
   DB_READ_POOL_MAX: z.coerce.number().int().min(1).default(5),
+  // RDS CA bundle path; the image ships /app/packages/core/certs/rds-ap-southeast-1-bundle.pem
+  // (the ap-southeast-1 G1 roots). Set: TLS verify-full on every pool. Unset: plain TCP, local only (D-053).
+  DB_SSL_ROOT_CERT: z.string().optional(),
   // rediss://user:pass@host:6379 in AWS (TLS + RBAC user, infra.md §4.3).
-  REDIS_URL: z.string().default('redis://localhost:6379'),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
+}).superRefine((c, ctx) => {
+  // TLS can be off only outside AWS (S-007).
+  if (c.NODE_ENV !== 'production') return;
+  if (!c.DB_SSL_ROOT_CERT) ctx.addIssue({ code: 'custom', path: ['DB_SSL_ROOT_CERT'], message: 'required' });
+  if (!c.REDIS_URL.startsWith('rediss://')) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'rediss://' });
 });
 
 export type Config = z.infer<typeof schema>;

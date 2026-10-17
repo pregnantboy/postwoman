@@ -24,7 +24,8 @@ FROM build AS prod-deps
 # Fresh install: --prod over the full install would leave dev packages in node_modules/.pnpm.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules \
-    && pnpm install --prod --frozen-lockfile --offline
+    && pnpm install --prod --frozen-lockfile --offline \
+    && chmod -R a+rX packages/core/certs # RDS CA bundle (DB_SSL_ROOT_CERT), whatever the host umask was
 
 FROM node:24.22.0-trixie-slim
 ENV NODE_ENV=production
