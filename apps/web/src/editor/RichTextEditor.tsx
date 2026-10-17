@@ -231,7 +231,7 @@ function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: 
         if (item.menu) return <MenuButton key={i} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} />;
         return (
           <span key={i} className="rte-item">
-            <button type="button" {...props} aria-pressed={item.pressed} aria-keyshortcuts={item.shortcut} onClick={() => !item.unavailable && item.run!()}>
+            <button type="button" {...props} aria-pressed={item.pressed} aria-keyshortcuts={isMac ? item.shortcut?.replace('Control', 'Meta') : item.shortcut} onClick={() => !item.unavailable && item.run!()}>
               <span aria-hidden="true">{item.glyph}</span>
             </button>
             {why}
