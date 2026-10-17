@@ -284,3 +284,4 @@ Follow-up (2026-10-17):
 - S2 closed as moot: the ALB is IPv4-only for MVP (infra `3373947`). S1 agreed by infra-expert-2 (their should-fix too). S3 stays should-fix, low (infra-expert-2: harmless with the UI countdown).
 - D-059 activity ping: server side already meets it. `POST /api/auth/session` goes through `route()`, so the CSRF header is required, and `sessions.ts:20-23` caps idle at `created + 12 h` (test "POST can't pass it"). The web ping (throttled `keydown`/`pointerdown`, once per 5 min) is not in any commit yet; I check it when it lands: throttle, CSRF header via `api()`, no ping after a 401, autosave/polling still `touch: false` or GET.
 
+- IE-15 cross-review (infra-expert-2): agrees with every SA-15 finding; S1 wants `TRUST_PROXY_HOPS >= 1` required in production (infra §3, `3373947`); IE R-4 metrics done in `f24e04f` via CloudWatch metric filters. Nothing to settle.
