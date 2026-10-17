@@ -151,7 +151,7 @@
         <input id="f2s" value="Your flu jab at {{clinic}}">
         <label id="f2bl">Message</label>
         <div class="editor" aria-labelledby="f2bl">
-          <div class="toolbar">B · I · U · Colour · Heading · Align · List · Link · Image · Table · Attachment · <button style="min-height:32px;padding:2px 8px" aria-haspopup="listbox">Insert field ▾</button></div>
+          <div class="toolbar" role="toolbar" aria-label="Message formatting">Text style: Normal text ▾ · B · I · U · Text colour ▾ · Align left / centre / right / Justify · Bulleted list · Numbered list · Increase / Decrease indent · Link · Image · <button style="min-height:32px;padding:2px 8px" aria-haspopup="menu">Insert field ▾</button> <span class="hint">(Table group: S-031b; Attachment: S-036)</span></div>
           <div class="body">Dear <span class="token">{{name}}</span>,<br>Your flu vaccination is at <span class="token bad">{{clinic}}</span> on <span class="token">{{date}}</span>.<br><br>Ministry of Health</div>
         </div>
         <div class="alert warn" role="status"><strong>{{clinic}}</strong> isn't a column in 'Oct flu list'. Add the column to your list or remove the field. <a href="#">Go to Recipients</a></div>
@@ -332,7 +332,7 @@
 
     <h4>State 1: caret in a cell (default)</h4>
     <div class="editor">
-      <div class="toolbar">B · I · U · Colour · Heading · Align · List · Link · Image · Table · Attachment · Insert field ▾
+      <div class="toolbar" role="toolbar" aria-label="Message formatting">Text style ▾ · B · I · U · Text colour ▾ · Align · Lists · Indent · Link · Image · Insert field ▾
         <div class="tbar" role="group" aria-label="Table">
           <strong style="font-size:14px">Table:</strong>
           <button>Add row above</button><button>Add row below</button><button>Add column left</button><button>Add column right</button>

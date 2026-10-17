@@ -485,7 +485,7 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Signed-in header | Buttons "Sign out" and "Sign out everywhere" (S-011, logout on all devices). If it fails: "We couldn't sign you out. Try again." |
 | After signing out | Notice above the form, focused like the others: "You've signed out." / "You've signed out on all your devices." |
 | "Stay signed in" fails | The dialog stays open with "We couldn't keep you signed in. Try again." (`role="alert"`); it closes only once the server has extended the session |
-| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button |
+| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button, which gets focus. Deferred: this screen has no footer "Contact us" yet |
 | Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
 
 Behaviour:
@@ -495,7 +495,7 @@ Behaviour:
 - No autofocus on first load. After "Get code" succeeds, focus moves to the code field (its label
   and hint say where the code went). "Use a different email" returns to the email step with the
   address kept and focus in the field. After sign-in, the officer lands on the page they wanted
-  (or Campaigns) with focus on its `h1`.
+  (or Campaigns; `/` until the campaign list exists) with focus on its `h1`.
 - Busy buttons use `aria-disabled="true"` and ignore clicks; `disabled` would drop focus to the
   page.
 - Code field: `autocomplete="one-time-code"`, `autocapitalize="characters"`, `spellcheck="false"`,
@@ -511,7 +511,8 @@ Behaviour:
   (`legacy/frontend/src/locales/en/messages.po:191-192`). It is the `CONTACT_URL` config value
   (D-058; Postwoman's URL waits on Q-029, and until then it may hold a `mailto:`). No `/contact` route.
 - No disabled-account state: MVP has no admin to turn an account off (D-052).
-- Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
+- Timeout dialogs: a native `<dialog>` opened with `showModal()` until SGDS is in the app (as D-057
+  for the editor), focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
   it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
   it was. "Stay signed in" in one tab also clears the warning in other tabs. Only the officer's own

@@ -59,7 +59,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 |---|---|---|
 | 2.1.1 Keyboard | Everything by keyboard | P-10: only real controls. Editor toolbar reachable by Tab with arrow keys inside (roving tabindex). The FieldPicker opens with Enter or `{{`, arrow keys to choose. |
 | 2.1.2 No keyboard trap | Can leave | Dialog trap ends on close. The rich-text editor lets Tab leave (Tab is not captured for indentation; use the list buttons). Tables don't capture Tab either: arrow keys move between cells and Shift+Arrow selects cells for merging (TableToolbar, `components.md`). |
-| 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit (D-034), also warned 2 minutes before, because 2.2.1 has no security exception (copy in `journeys.md` J13). The warning is an `sgds-modal` dialog with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
+| 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit (D-034), also warned 2 minutes before, because 2.2.1 has no security exception (copy in `journeys.md` J13). The warning is a modal dialog (native `<dialog>` until SGDS lands, then `sgds-modal`) with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
 | 2.2.2 Pause, stop, hide | Moving or auto-updating content | Live stats update in place without motion. The "Updated" time shows the last refresh. Polling continues, but announcements are throttled (P-4). |
 | 2.4.1 Bypass blocks | Skip link | "Skip to main content" first in the tab order. |
 | 2.4.2 Page titled | Useful titles | "Review and send · Flu jab reminder · Postwoman". The title changes on step change. |
@@ -141,7 +141,9 @@ Citizens reach these from email clients on phones, often with large text setting
 | Ongoing | Accessibility statement page and a route for reporting problems, linked from the footer | product-manager |
 
 Known risks to watch:
-- **Rich-text editor:** editors are the hardest part to make accessible. The editor library choice
-  (F-21, FE-1 says draft-js must go) must be tested with screen readers before it is adopted.
+- **Rich-text editor:** editors are the hardest part to make accessible. TipTap (D-042) passes
+  keyboard, axe and Chromium accessibility-tree checks in S-031a. The NVDA and VoiceOver pass is
+  the human's (`docs/rewrite/notes/fullstack-engineer-editor-s031a-checklist.md`). If Tab-out or
+  "field: name" fails there, D-020 reopens.
 - **Live stats:** too many announcements during sending; keep the 30 s throttle (P-4).
 - **Large tables:** recipient previews and reports must paginate, not render thousands of rows.
