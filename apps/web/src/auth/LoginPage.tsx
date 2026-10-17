@@ -19,7 +19,7 @@ const isGovSg = (email: string) => {
   return domain === 'gov.sg' || domain.endsWith('.gov.sg');
 };
 
-function serverMessage(err: unknown): ReactNode {
+function serverMessage(err: unknown, supportEmail: string): ReactNode {
   if (err instanceof ApiError) {
     const { code, triesLeft, retryAfterSeconds } = err.body;
     if (code === 'invalid_email') return 'Enter an email address in the format name@agency.gov.sg.';
@@ -27,11 +27,10 @@ function serverMessage(err: unknown): ReactNode {
     if (code === 'otp_wrong') return `That code didn't work. You have ${triesLeft} more ${triesLeft === 1 ? 'try' : 'tries'}.`;
     if (code === 'otp_expired') return 'This code has expired or been tried too many times. Ask for a new code.';
     if (code === 'rate_limited') return `Too many tries. Try again after ${clock(Date.now() + (retryAfterSeconds ?? 60) * 1000)}.`;
-    if (code === 'account_disabled') return 'This account has been turned off. If you think this is a mistake, contact us.';
   }
   return (
     <>
-      We couldn't send the code. Try again in a few minutes. If it keeps happening, <a href="/contact">contact us</a>.
+      We couldn't send the code. Try again in a few minutes. If it keeps happening, <a href={`mailto:${supportEmail}`}>contact us</a>.
     </>
   );
 }
@@ -77,6 +76,11 @@ export function LoginPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
+  // "contact us" is a mailto until a Contact page exists (team-lead ruling); address from api config.
+  const [supportEmail, setSupportEmail] = useState('');
+  useEffect(() => {
+    void api<{ supportEmail: string }>('GET', '/api/auth/config', undefined, { on401: 'throw' }).then((c) => setSupportEmail(c.supportEmail), () => undefined);
+  }, []);
 
   // No autofocus on first load, except the sign-out notice, so it is read first (J13).
   const [focusField, setFocusField] = useState<'email' | 'code' | null>(null);
@@ -121,7 +125,7 @@ export function LoginPage() {
         setStep('code');
         setFocusField('code');
       } else {
-        setError(serverMessage(err));
+        setError(serverMessage(err, supportEmail));
         (step === 'code' ? codeRef : emailRef).current?.focus();
       }
     } finally {
@@ -162,7 +166,7 @@ export function LoginPage() {
       await api('POST', '/api/auth/login', { email, otp }, { on401: 'throw' });
       navigate(safeNext(params.get('next')), { replace: true, state: { focusH1: true } });
     } catch (err) {
-      setError(serverMessage(err));
+      setError(serverMessage(err, supportEmail));
       codeRef.current?.focus();
       setBusy(false);
     }

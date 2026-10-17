@@ -203,6 +203,16 @@ describe('OTP login (S-010)', () => {
     const statuses = [];
     for (const email of ['g1@moh.gov.sg', 'g2@moh.gov.sg', 'g3@moh.gov.sg']) statuses.push((await call('POST', '/api/auth/otp', { email })).status);
     expect(statuses).toEqual([200, 200, 429]);
+    // Structured lines for the infra §7 alarms: two sends, one ceiling hit; no address or IP in them.
+    const lines = logs.map((l) => JSON.parse(l) as { event?: string; limiter?: string });
+    expect(lines.filter((l) => l.event === 'otp_sent')).toHaveLength(2);
+    expect(lines.filter((l) => l.event === 'rate_limited').map((l) => l.limiter)).toEqual(['otp:send:global']);
+    expect(logs.join('')).not.toContain('g3@moh.gov.sg');
+  });
+
+  it('serves the support address the login page links to', async () => {
+    const { call } = start({ SUPPORT_EMAIL: 'help@example.gov.sg' });
+    expect(await (await call('GET', '/api/auth/config')).json()).toEqual({ supportEmail: 'help@example.gov.sg' });
   });
 
   it('checks the CSRF header on the pre-session routes too', async () => {

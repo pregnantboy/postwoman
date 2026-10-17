@@ -55,6 +55,12 @@ export function createAuthenticate({ db, redis }: AuthDeps): Authenticate {
   };
 }
 
+/** One structured line per 429, by limiter; `otp:send:global` is the D-056 ceiling alarm. */
+function logRateLimit(req: Request, err: unknown) {
+  const limiter = (err as { limiter?: unknown }).limiter;
+  if (typeof limiter === 'string') req.log.warn({ event: 'rate_limited', limiter }, 'rate limited');
+}
+
 // The resource is the caller's own session, which `auth: 'session'` already proved.
 const ownSession: AccessPolicy = () => true;
 
@@ -70,11 +76,22 @@ export function authRoutes(app: Express, deps: AuthDeps) {
   const { db, redis, config } = deps;
   const otpDeps = { redis, config, mailer: deps.mailer };
 
+  // What the login page needs before anyone is signed in.
+  route(app, {
+    method: 'get', path: '/api/auth/config', auth: 'public', access: publicAccess,
+    params: noParams, query: noQuery, body: noBody,
+    handler: (_i, _req, res) => res.json({ supportEmail: config.SUPPORT_EMAIL }),
+  });
+
   route(app, {
     method: 'post', path: '/api/auth/otp', auth: 'public', access: publicAccess,
     params: noParams, query: noQuery, body: z.strictObject({ email }),
     handler: async ({ body }, req, res) => {
-      const sent = await identity.requestOtp(otpDeps, { email: body.email, ip: req.ip ?? '' });
+      const sent = await identity.requestOtp(otpDeps, { email: body.email, ip: req.ip ?? '' }).catch((err: unknown) => {
+        logRateLimit(req, err);
+        throw err;
+      });
+      req.log.info({ event: 'otp_sent' }, 'otp sent'); // counted for the OTP volume alarm (infra §7)
       res.json(sent);
     },
   });
@@ -88,6 +105,7 @@ export function authRoutes(app: Express, deps: AuthDeps) {
       try {
         address = await identity.verifyOtp(otpDeps, { email: body.email, otp: body.otp, ip });
       } catch (err) {
+        logRateLimit(req, err);
         if (err instanceof AppError && (err.code === 'otp_wrong' || err.code === 'otp_expired')) {
           // Attempted address only; never the code (arch §8.3).
           await withTx(db, (tx) =>

@@ -27,6 +27,8 @@ const schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   // The one Postwoman sender (D-052). Q-027 is open, so production must set it; the default is local only.
   MAIL_FROM: z.string().default('Postwoman <donotreply@postwoman.localhost>'),
+  // Where "contact us" goes until a Contact page exists (J13). Production must set it.
+  SUPPORT_EMAIL: z.email().default('support@postwoman.localhost'),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
@@ -43,6 +45,7 @@ const schema = z.object({
   required('DB_OPTIONS', !!c.DB_OPTIONS); // else no statement or transaction timeout (infra §3)
   required('REDIS_URL', c.REDIS_URL.startsWith('rediss://'));
   required('MAIL_FROM', !c.MAIL_FROM.includes('.localhost>'));
+  required('SUPPORT_EMAIL', !c.SUPPORT_EMAIL.endsWith('.localhost'));
   required('OTP_HMAC_KEY', c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key');
 });
 
