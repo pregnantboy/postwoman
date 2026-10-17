@@ -1,4 +1,4 @@
-export { loadConfig, type Config } from './config.js';
+export { loadConfig, type Config, type Service } from './config.js';
 export { AppError } from './errors.js';
 export { createRedis } from './redis.js';
 export type { Redis } from 'ioredis';

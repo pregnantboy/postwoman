@@ -11,7 +11,7 @@ export async function seed(db: Db): Promise<void> {
 }
 
 if (import.meta.main) {
-  const config = loadConfig();
+  const config = loadConfig(process.env, 'migrate'); // local only; refused in production below
   if (config.NODE_ENV === 'production') throw new Error('Refusing to seed with NODE_ENV=production');
   const { db, end } = createWriterDb(config);
   await seed(db);

@@ -37,27 +37,33 @@ const schema = z.object({
   OTP_IP_SENDS_PER_15_MIN: z.coerce.number().int().min(1).default(100),
   OTP_IP_VERIFIES_PER_15_MIN: z.coerce.number().int().min(1).default(200),
   OTP_GLOBAL_SENDS_PER_10_MIN: z.coerce.number().int().min(1).default(3000),
-}).superRefine((c, ctx) => {
-  // TLS can be off only outside AWS (S-007); local-only defaults can't reach production.
-  if (c.NODE_ENV !== 'production') return;
-  const required = (key: keyof typeof c, ok: boolean) => ok || ctx.addIssue({ code: 'custom', path: [key], message: 'required' });
-  required('DB_SSL_ROOT_CERT', !!c.DB_SSL_ROOT_CERT);
-  required('DB_OPTIONS', !!c.DB_OPTIONS); // else no statement or transaction timeout (infra §3)
-  required('REDIS_URL', c.REDIS_URL.startsWith('rediss://'));
-  required('MAIL_FROM', !c.MAIL_FROM.includes('.localhost>'));
-  required('CONTACT_URL', !c.CONTACT_URL.includes('postwoman.localhost'));
-  required('TRUST_PROXY_HOPS', c.TRUST_PROXY_HOPS >= 1); // else every officer shares the ALB's IP bucket
-  required('OTP_HMAC_KEY', c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key');
 });
 
 export type Config = z.infer<typeof schema>;
+export type Service = 'api' | 'worker' | 'migrate';
+
+// TLS can be off only outside AWS (S-007); local-only defaults can't reach production. Each
+// service is checked only for what it uses, since one image runs all three (IE-16).
+const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config) => boolean }[] = [
+  { key: 'DB_SSL_ROOT_CERT', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
+  // else no statement or transaction timeout (infra §3)
+  { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_OPTIONS },
+  { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
+  { key: 'MAIL_FROM', services: ['api'], ok: (c) => !c.MAIL_FROM.includes('.localhost>') },
+  { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
+  // else every officer shares the ALB's IP bucket
+  { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
+  { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
+];
 
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, service: Service = 'api'): Config {
   const result = schema.safeParse(env);
-  if (!result.success) {
-    const keys = result.error.issues.map((i) => i.path.join('.')).join(', ');
-    throw new Error(`Invalid config: ${keys}`);
-  }
-  return result.data;
+  const bad = result.success
+    ? result.data.NODE_ENV === 'production'
+      ? PRODUCTION.filter((p) => p.services.includes(service) && !p.ok(result.data)).map((p) => p.key)
+      : []
+    : result.error.issues.map((i) => i.path.join('.'));
+  if (bad.length) throw new Error(`Invalid config: ${bad.join(', ')}`);
+  return result.data!;
 }

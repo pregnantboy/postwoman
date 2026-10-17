@@ -14,7 +14,7 @@ export async function runMigrations(db: Db): Promise<void> {
 }
 
 if (import.meta.main) {
-  const { db, end } = createWriterDb(loadConfig());
+  const { db, end } = createWriterDb(loadConfig(process.env, 'migrate'));
   await runMigrations(db);
   await end();
   console.log('migrations applied');

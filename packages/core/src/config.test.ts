@@ -27,10 +27,22 @@ describe('loadConfig', () => {
     },
   );
 
-  it('production needs DB TLS, rediss:// and real sender/OTP key values', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL })).toThrow(
-      /^Invalid config: DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, CONTACT_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY$/,
-    );
+  // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
+  it.each([
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, CONTACT_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
+    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL'],
+    ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
+  ] as const)('production %s needs only its own keys: %s', (service, keys) => {
+    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
+  });
+
+  it('production worker and migrate boot without the api-only keys', () => {
+    const db = { NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', DB_OPTIONS: '-c lock_timeout=10s' };
+    expect(loadConfig(db, 'migrate')).toMatchObject({ DB_OPTIONS: '-c lock_timeout=10s' });
+    expect(loadConfig({ ...db, REDIS_URL: 'rediss://app:pw@r:6379' }, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379' });
+  });
+
+  it('production api needs DB TLS, rediss:// and real sender/OTP key values', () => {
     const prod = {
       NODE_ENV: 'production',
       DATABASE_URL,

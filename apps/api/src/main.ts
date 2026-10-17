@@ -2,7 +2,7 @@ import { pino } from 'pino';
 import { createDb, createRedis, createSesMailer, loadConfig } from '@postwoman/core';
 import { createApp } from './app.js';
 
-const config = loadConfig();
+const config = loadConfig(process.env, 'api');
 const logger = pino({ level: config.LOG_LEVEL });
 const { db, end } = createDb(config, logger);
 const redis = createRedis(config.REDIS_URL);

@@ -10,7 +10,7 @@ const { values } = parseArgs({ options: { role: { type: 'string', default: 'all'
 const role = values.role as keyof typeof ROLES;
 if (!Object.hasOwn(ROLES, role)) throw new Error(`--role must be one of ${Object.keys(ROLES).join(', ')}`);
 
-const config = loadConfig();
+const config = loadConfig(process.env, 'worker');
 const logger = pino({ level: config.LOG_LEVEL });
 const connection = createRedis(config.REDIS_URL, { blocking: true });
 
