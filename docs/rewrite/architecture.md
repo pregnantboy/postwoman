@@ -603,8 +603,13 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 - Secrets: separate Secrets Manager entries (unsubscribe token key, OIDC key, session secret, and the DB URLs:
   writer and reader for `server_user`, writer for `migrator_user`, each with its password, D-051). No legacy
   secrets are carried over (D-045). SES via the task role. No baked `.env` (IE-1 hazard 1).
-- DB: password auth over TLS (D-051): the cluster forces SSL (`rds.force_ssl=1`) and the URLs use
-  `sslmode=verify-full` with the RDS CA bundle shipped in the image (`sslrootcert`; S-007). No `rds-db:connect` anywhere.
+- DB: password auth over TLS (D-051): the cluster forces SSL (`rds.force_ssl=1`), and the client
+  verifies the server certificate from one config key, `DB_SSL_ROOT_CERT` (path to the ap-southeast-1 RDS CA
+  bundle shipped in the image; required in production), giving `ssl: { ca, rejectUnauthorized: true }`. The
+  DB URL secrets carry **no query parameters**, and config rejects any: node-postgres lets URL params
+  override explicit config (`pg/lib/connection-parameters.js:60`), so a hand-edited `sslmode=no-verify` or
+  `options=` would silently turn off verification or the per-service timeouts, which `rds.force_ssl` can't
+  catch (infra-expert, S-007). No `rds-db:connect` anywhere.
   Two users with the same names in every environment (D-046, D-050): `migrator_user` (schema owner) and `server_user`
   (api and all workers; DML on app tables, `EXECUTE` on the partition-maintenance wrapper, no DDL).
   Module ownership is enforced in code (boundary lint, ADR 0002), not by DB roles; IAM still differs per
@@ -747,6 +752,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | human (D-049, D-051) | Aurora PostgreSQL ≥ 17.10; human installs pg_partman; password URLs; same user names; protected messages kept forever | Applied (v4.2): §3 row, diagram, 5.2 extension step and protected retention, 5.4 checked for Aurora's reader endpoint (still holds: default writer, reader only for lag-tolerant reads; locally both URLs one DB), 7.3 failover, 8.2 secrets and DB auth, §11 closed |
 | 2026-10-16 | infra-expert (D-051 Aurora details) | pg_partman 5.4.3 + `ALTER EXTENSION` after upgrades; failover `25006` on stale writer connections; lag alarm; `verify-full` TLS with CA bundle in the image | Agreed and applied (5.2, 5.4, 7.3, 8.2) |
 | 2026-10-16 | human (D-052) | Any `.gov.sg` login; one sender; no admin, agencies, whitelist, custom From, banner or logos in MVP | Applied (v4.3): §1, 4.1 modules, logo route removed (4.2), 5.1 tables (`users` without `domain_id`/`is_admin`; no `domains`/`agencies`/`allowed_emails`/`from_addresses`/`notices`; `email_templates.from_name`), 5.4, 8.1, 8.3, §9, §11, §13. Schema drops added to S-008 proposals |
+| 2026-10-17 | infra-expert (S-007) | URL `ssl*`/`options` params override explicit pg config | Agreed: TLS from `DB_SSL_ROOT_CERT`, URLs with no query params, config rejects them (8.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
