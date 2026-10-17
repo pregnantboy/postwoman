@@ -28,21 +28,29 @@ clean-up step built in this spike.
 
 ## How to reproduce
 
+The spike harness (`corpus.ts`, `compare.ts`, `s031s.spike.test.ts`) was deleted in S-031a
+(3aab0d0). To re-run it, check out the spike commit 7de69c5 in a separate worktree:
+
 ```sh
-pnpm test                                           # spike runs as part of the unit tests
+git worktree add /tmp/s031s 7de69c5 && cd /tmp/s031s && pnpm install
 WRITE_SPIKE_REPORT=1 SPIKE_SUMMARY=/tmp/s031s.json \
   pnpm vitest run --project unit apps/web/src/editor/spike/s031s.spike.test.ts
 ```
+
+Kept after S-031a: `extensions.ts`, `legacy-html.ts`, `word-paste.ts`, the Word fixtures (now in
+`apps/web/src/editor/fixtures/word/`), the sanitiser copy (now `apps/web/src/editor/sanitise.ts`)
+and the T3 property test (now `apps/web/src/editor/sanitise.test.ts`). Paths marked "(7de69c5)"
+below exist only in that commit.
 
 | File | What |
 |---|---|
 | `apps/web/src/editor/extensions.ts` | TipTap 3 schema for legacy HTML: headings 1-6, `span[style]` colour and background, `text-align`, `sup`, inline image with `data-link`, tables keeping inline styles and no colgroup, links without added `rel`/`target`, `Field` token node |
 | `apps/web/src/editor/legacy-html.ts` | Load: `{{field}}` text becomes a field token. Save: tokens go back to text, and the single `<p>` TipTap puts in each `<li>`/`<td>` is unwrapped (legacy shape, `Converter.ts:475-476`) |
 | `apps/web/src/editor/word-paste.ts` | Word clean-up for `transformPastedHTML`. It ports `RichTextPasting.ts` rules: mso-list paragraphs become nested lists, nested tables are unwrapped, styles, classes and colours are dropped, and the legacy table look is applied. Unlike legacy, merged cells are kept |
-| `apps/web/src/editor/spike/corpus.ts` | Both corpora. Word fixtures copied unchanged into `spike/fixtures/word/` (legacy is MIT) |
-| `apps/web/src/editor/spike/xss.ts` | Spike copy of legacy `XSS_EMAIL_OPTION` on pinned `xss@1.0.13` |
-| `apps/web/src/editor/spike/compare.ts` | A4 normaliser and B/C classifier (the C4 detector prototype); its own tests are in `compare.test.ts` |
-| `apps/web/src/editor/spike/s031s.spike.test.ts` | Harness: A3 pipeline, A7 second round trip, T3 property test, side-by-side output |
+| `apps/web/src/editor/spike/corpus.ts` (7de69c5) | Both corpora. Word fixtures copied unchanged into `apps/web/src/editor/fixtures/word/` (legacy is MIT) |
+| `apps/web/src/editor/sanitise.ts` (was `spike/xss.ts`) | Test-only copy of legacy `XSS_EMAIL_OPTION` on pinned `xss@1.0.13` |
+| `apps/web/src/editor/spike/compare.ts` (7de69c5) | A4 normaliser and B/C classifier (the C4 detector prototype); its own tests are in `compare.test.ts` |
+| `apps/web/src/editor/spike/s031s.spike.test.ts` (7de69c5) | Harness: A3 pipeline, A7 second round trip, T3 property test (now `sanitise.test.ts`), side-by-side output |
 | `docs/rewrite/notes/fullstack-engineer-s031s-side-by-side.html` | A6: every non-identical body, rendered legacy vs TipTap, with HTML. Static, no build step |
 
 Short source names below (`Converter.ts`, `RichTextPasting.ts`, `ImageControl.tsx`, ...) are in
@@ -72,7 +80,7 @@ ProseMirror `view.pasteHTML` with the clean-up step as `transformPastedHTML`. `f
 legacy `XSS_EMAIL_OPTION`.
 
 **A4. Normalisation: the complete list.** Nothing else is hidden. Source:
-`spike/compare.ts` `NORMALISATION_RULES`.
+`spike/compare.ts` `NORMALISATION_RULES` (7de69c5).
 1. Whitespace runs (space, tab, newline) in text collapse to one space. `&nbsp;` is kept.
 2. Attribute order is ignored.
 3. `style` declarations are re-serialised by the DOM: sorted, one spacing style, so
