@@ -53,14 +53,14 @@ Where an item says "test", I want a test in the range that would fail if the beh
 
 | ID | Expected | Source | Verdict | file:line |
 |---|---|---|---|---|
-| C17 | Config has `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS` (and pool sizes, writer about 10, reader about 5); `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` are gone. `DATABASE_READ_URL` is required for api and worker (no silent fallback to the writer); `migrate` needs only `DATABASE_URL`. Config errors name keys only, never values (URLs carry passwords, D-051) | infra §3, §5; D-046; D-051 (3) | | |
+| C17 | Config has `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS` (and pool sizes, writer about 10, reader about 5); `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` are gone. `DATABASE_READ_URL` is required for api and worker (no silent fallback to the writer); `migrate` needs only `DATABASE_URL`. Config errors name keys only, never values (URLs carry passwords, D-051). Every DB URL is rejected if it contains `?` (D-053) | infra §3, §5; D-046; D-051 (3); D-053 | | |
 | C18 | `core/src/db` exports `db` (writer) and `dbRead` (reader) from two `pg.Pool`s; module read methods that may use the reader take the handle as a parameter, so the choice is visible at the call site. A distinct type for the reader handle that writer-only functions reject is welcome, not required | arch §5.4 | | |
 | C19 | The reader pool connects with `default_transaction_read_only=on` added to its options. Locally and in tests both URLs hit one Postgres, so without this a write through `dbRead` passes every test and fails only in prod. Test: an INSERT via `dbRead` fails with SQLSTATE 25006 | arch §5.4 | | |
-| C20 | `DB_OPTIONS` reaches **both** pools and wins over any `options=` in the URL. Test: `SHOW statement_timeout` (and `lock_timeout`) on each pool equals the `DB_OPTIONS` value, with a URL that also carries `options=`. Don't rely on node-postgres precedence between `connectionString` and explicit fields without that test | infra §3 | | |
+| C20 | `DB_OPTIONS` reaches **both** pools. Test: `SHOW statement_timeout` (and `lock_timeout`) on each pool equals the `DB_OPTIONS` value. A URL `options=` can't override it because config rejects any `?` (C17; node-postgres merges URL params over explicit fields, `pg/lib/connection-parameters.js:57-60`). Unit test: a URL with `?options=-c%20statement_timeout%3D0` is rejected | infra §3; D-053 | | |
 | C21 | No `SET statement_timeout`/`SET lock_timeout` in app code; `SET LOCAL` inside one transaction is allowed for a named long step | arch §5.2; A28 | | |
 | C22 | Code in this range follows §5.4: login, `users`, `canAccess`, API-key lookups and anything after a write use `db`. Nothing in S-008 needs `dbRead` yet; I check later ranges against the §5.4 table | arch §5.4 | | |
 
-**Note to PM (sent with this file):** C1 means S-008 can't be "one new migration 0003" as the backlog
+**Ruled (D-054 (1)): squash into one fresh `0000`.** Original note: C1 means S-008 can't be "one new migration 0003" as the backlog
 AC says, because 0002 names the role `jobs`. Proposal: squash 0000-0003 into one fresh `0000` (local
 volumes must be reset anyway for the user change, C4; nothing is deployed). Editing 0002 in place and
 adding 0003 is the alternative. Either passes C1.
@@ -73,11 +73,11 @@ adding 0003 is the alternative. Either passes C1.
 
 | ID | Expected | Source | Verdict | file:line |
 |---|---|---|---|---|
-| D1 | One mechanism for TLS settings, used by writer, reader and migrate: either URL params (`sslmode=verify-full&sslrootcert=<path>`) or config keys, not both. You tell infra-expert the final secret format (infra §5 table waits on it) | infra §5; FE-14 DoD | | |
-| D2 | The RDS CA bundle (`global-bundle.pem`) is shipped in the image at a fixed path, from a pinned source (committed file or download with checksum); `sslrootcert`/config points there | arch §8.2; backlog S-007 | | |
+| D1 | TLS comes only from `DB_SSL_ROOT_CERT` (path), giving `ssl: { ca, rejectUnauthorized: true }` on writer, reader and migrate. DB URLs carry no query parameters and config rejects any `?`. **Unit test: `?sslmode=no-verify` is rejected** (also `?sslmode=disable`, `?sslrootcert=`). Confirm the final secret format to infra-expert-2 | arch §8.2 (b44b150); D-053; infra §5 | | |
+| D2 | The ap-southeast-1 RDS CA bundle is shipped in the image at a fixed path, from a pinned source (committed file or download with checksum); `DB_SSL_ROOT_CERT` points there | arch §8.2; backlog S-007 | | |
 | D3 | verify-full in effect: the CA **and** the hostname are checked. `rejectUnauthorized: false` appears nowhere in the repo | arch §8.2 | | |
 | D4 | Test against a TLS-enabled Postgres container with a test CA: right CA connects; wrong CA fails; a hostname not in the cert fails | backlog S-007 AC | | |
-| D5 | `NODE_ENV=production` with TLS off (or not verify-full) refuses to boot, naming the key. TLS off is possible only locally | backlog S-007 ("off locally, on in AWS") | | |
+| D5 | `NODE_ENV=production` without `DB_SSL_ROOT_CERT` (or with an unreadable file) refuses to boot, naming the key. TLS off is possible only locally | backlog S-007 ("off locally, on in AWS") | | |
 
 ### D.2 Two pools and failover (25006)
 
@@ -93,7 +93,7 @@ adding 0003 is the alternative. Either passes C1.
 
 | ID | Expected | Source | Verdict | file:line |
 |---|---|---|---|---|
-| D11 | One Redis factory reads `REDIS_URL`; `rediss://<user>:<pass>@host:6379` gives TLS plus the RBAC user (`app`); the password is never logged. ElastiCache uses public-CA certs, so no custom CA in prod; an optional CA path exists for the local TLS test only | infra §4.3; backlog S-007 | | |
+| D11 | One Redis factory reads `REDIS_URL` (production requires `rediss://`); `rediss://<user>:<pass>@host:6379` gives TLS plus the RBAC user (`app`); the password is never logged. ElastiCache uses public-CA certs, so no custom CA in prod; an optional CA path exists for the local TLS test only | infra §4.3; backlog S-007 | | |
 | D12 | `reconnectOnError` reconnects on `READONLY` (ElastiCache failover leaves clients on the old primary, the Redis analogue of 25006) | arch §7.3 | | |
 | D13 | BullMQ connections use `maxRetriesPerRequest: null`; connections for request-path commands (sessions, OTP, rate limits) have a bounded retry/timeout so a request fails fast instead of hanging | arch §7.3 | | |
 | D14 | Test against a TLS Redis container with an ACL user and the default user disabled: the factory connects with the URL; a wrong password fails | FE-14 DoD | | |
@@ -132,9 +132,9 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | F2 | Stored as a **keyed** hash (HMAC-SHA256 with a server secret) or bcrypt as legacy (`auth.service.ts:25`), never plain or unkeyed SHA-256: 32^8 is about 40 bits, so an unkeyed hash from a leaked Redis is cracked offline. Compare with `crypto.timingSafeEqual` on equal-length buffers (or `bcrypt.compare`). HMAC preferred: bcrypt per attempt costs threadpool time an attacker can spend | arch §8.1 | | |
 | F3 | Tries decrement and success-consume are **atomic** (Lua script, or `GETDEL`/`WATCH`). Tests: 20 parallel wrong guesses → at most 4 evaluated, then the OTP is gone; 2 parallel correct submits → exactly one session | `auth.service.ts:249-262` | | |
 | F4 | One normalised email (trim, lowercase, exactly one `@`, ASCII-only domain, no trailing dot) is the key for `otp:`, every rate-limit key and `users.email`, so `A@x.gov.sg` and `a@x.gov.sg` share limits. Domain rule: exactly `gov.sg` or ends in `.gov.sg`. Tests: `evilgov.sg`, `gov.sg.example.com`, `x@gov.sg.`, `a@b@x.gov.sg`, an IDN look-alike all fail; `X@MOH.GOV.SG` passes | D-052; arch §5.1 | | |
-| F5 | Rate limits in Redis, each key with a TTL (Redis is `noeviction`): per email, OTP sends per window and **failed verifies per window across OTPs** (so resends don't reset the guessing budget); per IP, sends and verifies. Exceeding returns 429 with a `Retry-After`; numbers in config, marked PROPOSED (sent to PM and infra-expert, IE-15) | backlog S-010; arch §8.1 | | |
+| F5 | Rate limits in Redis, each key with a TTL (Redis is `noeviction`): per email, OTP sends per window and **failed verifies per window across OTPs** (so resends don't reset the guessing budget); per IP, sends and verifies. Values per D-054 (2), in config. Increment and TTL set atomically (Lua/MULTI, or a library that does it); a per-email key is created only **after** the `.gov.sg` check passes, so random addresses only count against the per-IP key. Exceeding returns 429 with a `Retry-After` | backlog S-010; arch §8.1; D-054 (2); infra-expert IE-15 input | | |
 | F6 | Per-IP uses `req.ip` with `trust proxy` set to the ALB hop count (E4); a client-sent `X-Forwarded-For` can't move the bucket. Test with a forged header | `legacy/backend/src/core/loaders/session.loader.ts:26` | | |
-| F7 | No enumeration: after the domain check, send-OTP answers the same (status, body, no early return) for a known and an unknown user. The domain-rule rejection may say why (the rule is public). Wrong vs expired/locked copy per J13 (see PM note) | D-052; `ux/journeys.md` J13 | | |
+| F7 | No enumeration: after the domain check, send-OTP answers the same (status, body, no early return) for a known and an unknown user. The domain-rule rejection may say why (the rule is public). Verify errors: wrong code (with tries left) vs expired/out of tries, per J13 (D-054 (4)) | D-052; `ux/journeys.md` J13 | | |
 | F8 | The OTP value appears in no log line (request body redaction from S-001 holds, providers/SES logging doesn't log message content), no audit row, no error message | arch §4.2, §8.3 | | |
 | F9 | Body schemas strict: email max 254 chars; OTP exactly 8 chars from the alphabet (lowercase input upper-cased before compare) | arch §4.2 | | |
 | F10 | First successful login creates the user in the same transaction as the login-success audit row, on the writer; a disabled user (`disabled_at` set) can't log in | arch §5.1, §5.4, §8.3 | | |
@@ -147,15 +147,15 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | F12 | Cookie: `__Host-` name prefix, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, **no `Domain`** (legacy shared it across all of `.postman.gov.sg`, `config.ts:861`), no `Max-Age` beyond the 12 h limit. Same attributes in every environment: browsers reject a `__Host-` cookie without `Secure`, and Chromium and Firefox accept `Secure` cookies on `http://localhost`, so there is no local switch | arch §4.2, §8.1; `legacy/backend/src/core/config.ts:856-862` | | |
 | F13 | **Fixation:** login always issues a new session id; any session id the browser sent before login is dead afterwards. Test: send a cookie, log in, the new cookie differs and the old id gets 401 | `legacy/backend/src/core/middlewares/auth.middleware.ts:92` vs `:309` | | |
 | F14 | **CSRF:** a custom header is required on every state-changing request (`POST/PUT/PATCH/DELETE`) to `/api`, enforced centrally (in `route()` or one middleware the route test checks), not per handler, and also on the pre-session send-OTP and verify routes. No CORS on `/api` (no `Access-Control-Allow-Origin` with credentials). GET never changes state. Test: POST without the header → 403. Checking `Origin` too is welcome | arch §4.2, §8.1 | | |
-| F15 | **Idle 30 min:** the server TTL slides on user requests. The endpoint the warning UI polls for remaining time does **not** refresh it; only "Stay signed in" (a POST) and user-initiated requests do. Background polls: see PM note | D-034; arch §5.1 | | |
-| F16 | **Absolute 12 h:** `created_at` stored in the session and checked on every request; "Stay signed in" can't pass it; Redis TTL is `min(idle, time left)` | D-034; arch §5.1 | | |
+| F15 | **Idle 30 min:** the server TTL slides on user requests. The endpoint the warning UI polls for remaining time does **not** refresh it; only "Stay signed in" (a POST) and user-initiated requests do. Autosave and progress polling don't (D-054 (3)): they are marked so the session middleware skips the refresh. Test: a polled request doesn't extend the TTL | D-034; arch §5.1; D-054 (3) | | |
+| F16 | **Absolute 12 h:** `created_at` stored in the session and checked on every request; "Stay signed in" can't pass it; Redis TTL is `min(idle, time left)`. The 2-min warning before the absolute limit has no extend button (D-054 (6)) | D-034; arch §5.1; D-054 (6) | | |
 | F17 | **Logout:** POST with the CSRF header (not GET as legacy, `auth.routes.ts:140`); deletes the server session, removes it from `user_sess:<userId>`, clears the cookie with the same attributes | arch §5.1 | | |
 | F18 | **Logout everywhere:** deletes every session in `user_sess:<userId>`; the set has a TTL refreshed on add and drops dead ids, so it doesn't grow without bound. Test: two sessions, logout everywhere from one, both get 401 | arch §5.1 | | |
 | F19 | A user disabled by ops SQL (`users.disabled_at`; no admin in MVP, D-052) loses access on the next request, or within a stated bound if the user row is cached. SQL can't reach Redis, so this has to be checked per request | arch §8.1; D-052 | | |
 | F20 | 401 → login keeps the intended page, and `next` accepts only a same-origin relative path: starts with one `/`, not `//`, not `/\`, no scheme. Test the three bad forms | backlog S-011; OWASP open redirect | | |
 | F21 | The session holds only the user id, `created_at`, last-seen; the user is loaded from the writer per request (§5.4). Authenticated API responses send `Cache-Control: no-store` | arch §5.4 | | |
 
-**Notes to PM (product trade-offs, not decided here; infra-expert copied for IE-15):**
+**Ruled in D-054 (2)-(4): numbers accepted, background traffic doesn't count, errors distinct.** Original notes to PM:
 1. Rate-limit numbers. Whole agencies sit behind one NAT egress IP, so per-email is the real control and
    per-IP has to be generous. Proposed starting values: per email 5 OTP sends and 10 failed verifies per
    hour; per IP 100 sends and 200 verifies per 15 minutes. With 40-bit OTPs, 10 failed guesses per hour is
