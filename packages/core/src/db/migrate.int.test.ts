@@ -231,3 +231,36 @@ describe('partitioning (pg_partman v5)', () => {
     }
   });
 });
+
+describe('server_user privilege matrix on the final schema (S-004, D-050 (3))', () => {
+  it('has exactly DML on every public table, INSERT/SELECT on audit_log, SELECT on suppression_policy', async () => {
+    // Every table, including deliveries children made by maintenance in the test above.
+    const rows = await q(`SELECT c.relname AS t, string_agg(g.privilege_type, ',' ORDER BY g.privilege_type) AS privs
+      FROM pg_class c LEFT JOIN information_schema.role_table_grants g
+        ON g.table_schema = 'public' AND g.table_name = c.relname AND g.grantee = 'server_user'
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') GROUP BY 1`);
+    expect(rows.length).toBeGreaterThan(25);
+    const want = (t: string) =>
+      t === 'audit_log' ? 'INSERT,SELECT' : t === 'suppression_policy' ? 'SELECT' : 'DELETE,INSERT,SELECT,UPDATE';
+    expect(rows.filter((r) => r.privs !== want(r.t))).toEqual([]);
+  });
+
+  it('UPDATE, DELETE, TRUNCATE on audit_log and any write on suppression_policy fail with 42501', async () => {
+    const su = await pgc.client('server_user');
+    try {
+      for (const stmt of [
+        `UPDATE audit_log SET action = 'x'`,
+        `DELETE FROM audit_log`,
+        `TRUNCATE audit_log`,
+        `INSERT INTO suppression_policy VALUES ('x', 'list', true)`,
+        `UPDATE suppression_policy SET enforced = false`,
+        `DELETE FROM suppression_policy`,
+        `TRUNCATE suppression_policy`,
+      ]) {
+        await expect(su.query(stmt), stmt).rejects.toMatchObject({ code: '42501' });
+      }
+    } finally {
+      await su.end();
+    }
+  });
+});
