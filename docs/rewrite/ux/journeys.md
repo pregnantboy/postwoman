@@ -508,7 +508,7 @@ Behaviour:
 - "Contact us" means one configured contact URL, used both in error messages and in a footer link
   on every page (3.2.6 consistent help). Legacy used `https://go.gov.sg/postman-contact-us`
   (`legacy/frontend/src/locales/en/messages.po:191-192`). It is the `CONTACT_URL` config value
-  (D-058; Postwoman's URL waits on Q-029). No `mailto:` and no `/contact` route.
+  (D-058; Postwoman's URL waits on Q-029, and until then it may hold a `mailto:`). No `/contact` route.
 - No disabled-account state: MVP has no admin to turn an account off (D-052).
 - Timeout dialogs: `sgds-modal`, focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
