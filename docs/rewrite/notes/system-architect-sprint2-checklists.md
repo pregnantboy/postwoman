@@ -122,7 +122,7 @@ one.gov.sg path does regenerate at `:309`); OTP tries are read, compared and wri
 (`legacy/backend/src/core/services/auth.service.ts:249-262`), so parallel guesses each get a try; `/otp`
 and `/login` have no rate limit (only `/one-gov-sg/login` does, `legacy/backend/src/core/routes/auth.routes.ts:155-163`)
 and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman.gov.sg`
-(`legacy/backend/src/core/config.ts:861`); logout is a GET (`auth.routes.ts:140`).
+(`legacy/backend/src/core/config.ts:861`); logout is a GET (`auth.routes.ts:149`).
 
 ### F.1 OTP (S-010)
 
@@ -149,7 +149,7 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | F14 | **CSRF:** a custom header is required on every state-changing request (`POST/PUT/PATCH/DELETE`) to `/api`, enforced centrally (in `route()` or one middleware the route test checks), not per handler, and also on the pre-session send-OTP and verify routes. No CORS on `/api` (no `Access-Control-Allow-Origin` with credentials). GET never changes state. Test: POST without the header → 403. Checking `Origin` too is welcome | arch §4.2, §8.1 | | |
 | F15 | **Idle 30 min:** the server TTL slides on user requests. The endpoint the warning UI polls for remaining time does **not** refresh it; only "Stay signed in" (a POST) and user-initiated requests do. Autosave and progress polling don't (D-054 (3)): they are marked so the session middleware skips the refresh. Test: a polled request doesn't extend the TTL | D-034; arch §5.1; D-054 (3) | | |
 | F16 | **Absolute 12 h:** `created_at` stored in the session and checked on every request; "Stay signed in" can't pass it; Redis TTL is `min(idle, time left)`. The 2-min warning before the absolute limit has no extend button (D-054 (6)) | D-034; arch §5.1; D-054 (6) | | |
-| F17 | **Logout:** POST with the CSRF header (not GET as legacy, `auth.routes.ts:140`); deletes the server session, removes it from `user_sess:<userId>`, clears the cookie with the same attributes | arch §5.1 | | |
+| F17 | **Logout:** POST with the CSRF header (not GET as legacy, `auth.routes.ts:149`); deletes the server session, removes it from `user_sess:<userId>`, clears the cookie with the same attributes | arch §5.1 | | |
 | F18 | **Logout everywhere:** deletes every session in `user_sess:<userId>`; the set has a TTL refreshed on add and drops dead ids, so it doesn't grow without bound. Test: two sessions, logout everywhere from one, both get 401 | arch §5.1 | | |
 | F19 | A user disabled by ops SQL (`users.disabled_at`; no admin in MVP, D-052) loses access on the next request, or within a stated bound if the user row is cached. SQL can't reach Redis, so this has to be checked per request | arch §8.1; D-052 | | |
 | F20 | 401 → login keeps the intended page, and `next` accepts only a same-origin relative path: starts with one `/`, not `//`, not `/\`, no scheme. Test the three bad forms | backlog S-011; OWASP open redirect | | |

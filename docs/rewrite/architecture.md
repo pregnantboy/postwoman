@@ -2,7 +2,7 @@
 
 Owner: system-architect. Status: **draft v4.4 (2026-10-17, SA-16: matches Sprint 2 code at `3ebb365`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
-and infra-expert's IE-4 review. Awaiting fullstack-engineer FE-2. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
+and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
 Inputs: `docs/rewrite/legacy-inventory.md` (F-NN, M-01, G-NN), `docs/rewrite/decisions.md`
 (D-001..D-022, Q-009..Q-013), `docs/rewrite/notes/system-architect-legacy-survey.md` (SA-1),
@@ -187,7 +187,7 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
     poll, `touch: false`), `POST /api/auth/session` ("Stay signed in", and the D-059 activity ping),
     `POST /api/auth/logout`, `POST /api/auth/logout-everywhere`, `GET /api/auth/config` (public;
     `CONTACT_URL` for the login page, D-058). Logout is POST only (legacy used GET,
-    `legacy/backend/src/core/routes/auth.routes.ts:140`).
+    `legacy/backend/src/core/routes/auth.routes.ts:149`).
   - Activity (D-054 (3), D-059): the SPA sends `POST /api/auth/session` on `keydown`/`pointerdown`, at most
     once every 5 minutes. Autosave and polling don't count. Session responses carry
     `X-Session-Idle-Expires-At`/`X-Session-Absolute-Expires-At` (the page corrects for clock skew from
@@ -279,7 +279,7 @@ Identity
   - Rate limits (D-054 (2), D-056), fixed windows, `INCR` and TTL in one script: per IP 100 sends and 200
     verifies per 15 min; global 3,000 sends per 10 min; per email 5 sends and 10 failed verifies per hour
     (across codes). Order: per-IP, domain rule, resend wait, global, per-email, so made-up addresses create no
-    per-email keys. Keys `rl:otp:{send,verify,fail}:{ip,email}:…`, `rl:otp:send:global`. Every 429 logs an
+    per-email keys. Keys: `rl:otp:send:ip:<ip>`, `rl:otp:verify:ip:<ip>`, `rl:otp:send:email:<hash>`, `rl:otp:fail:email:<hash>`, `rl:otp:send:global`. Every limiter 429 (not the resend-wait 429) logs an
     EMF `rate_limited` metric by limiter (`ip`/`email`/`global`); each send logs `otp_sent` (infra §7).
   - Normalised email (trim, lower-case, one `@`, ASCII) is the key for all of the above and `users.email`.
   - Known: anyone who knows an officer's address can block their sign-in for up to an hour with the per-email
@@ -490,7 +490,9 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
 - **SES account rate (D-028).** `usable = 0.9 × account quota`. The `send` queue's global limiter is
   `0.8 × usable / C` jobs per second: at a 500/s quota, 360/s, which is 7 jobs/s of 50. Every other
   SES call (transactional, test sends, OTP, digests, completion emails) shares the Redis bucket
-  `rl:ses:other` at the remaining 90/s. The split is static because BullMQ's limiter can't borrow
+  `rl:ses:other` at the remaining 90/s. **Not built yet:** S-010's OTP mail is not behind `rl:ses:other`
+  (`packages/core/src/providers/index.ts`); the D-056 global ceiling caps OTP volume until the bucket lands
+  with S-082. The split is static because BullMQ's limiter can't borrow
   idle headroom. That's accepted (under-send, `legacy/docs/sending.md`). The spike must confirm that
   the queue-level limiter also counts grouped jobs (FE-2 A6).
 - **SES client: `maxAttempts: 1`** (FE-2 A4). AWS SDK v3 retries by default up to 3 attempts and
@@ -803,7 +805,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | infra-expert (D-051 Aurora details) | pg_partman 5.4.3 + `ALTER EXTENSION` after upgrades; failover `25006` on stale writer connections; lag alarm; `verify-full` TLS with CA bundle in the image | Agreed and applied (5.2, 5.4, 7.3, 8.2) |
 | 2026-10-16 | human (D-052) | Any `.gov.sg` login; one sender; no admin, agencies, whitelist, custom From, banner or logos in MVP | Applied (v4.3): §1, 4.1 modules, logo route removed (4.2), 5.1 tables (`users` without `domain_id`/`is_admin`; no `domains`/`agencies`/`allowed_emails`/`from_addresses`/`notices`; `email_templates.from_name`), 5.4, 8.1, 8.3, §9, §11, §13. Schema drops added to S-008 proposals |
 | 2026-10-17 | infra-expert (S-007) | URL `ssl*`/`options` params override explicit pg config | Agreed: TLS from `DB_SSL_ROOT_CERT`, URLs with no query params, config rejects them (8.2) |
-| 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `3ebb365` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block (8.1, 8.2). No deviation from the design left open |
+| 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `3ebb365` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block (8.1, 8.2). One deviation recorded: OTP mail is outside `rl:ses:other` until S-082 (6.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
