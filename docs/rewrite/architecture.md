@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.3 (2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.4 (2026-10-17, SA-16: matches Sprint 2 code at `3ebb365`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. Awaiting fullstack-engineer FE-2. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -87,7 +87,7 @@ flowchart LR
 | Criterion | Drizzle | Prisma |
 |---|---|---|
 | Raw SQL the pipeline needs (claim `UPDATE ... WHERE status='queued' RETURNING`, batched `UPDATE ... FROM unnest(...)`, `INSERT ... SELECT` anti-joins, `COPY`) | `sql` template tag in the same typed query builder; results typed by hand | `$queryRaw`/`$executeRaw` work but are untyped; batched updates usually end up raw anyway |
-| Migrations | Generated **SQL files** we edit freely: monthly partitions with pg_partman, partial indexes, `ALTER ROLE` settings, `autovacuum` per table | Prisma schema can't express table partitioning or pg_partman. Those need hand-edited SQL migrations next to a schema that doesn't know about them, so drift checks fight us |
+| Migrations | Generated **SQL files** we edit freely: monthly partitions with pg_partman, partial indexes, grants and default privileges, `autovacuum` per table | Prisma schema can't express table partitioning or pg_partman. Those need hand-edited SQL migrations next to a schema that doesn't know about them, so drift checks fight us |
 | Runtime in BullMQ workers | Thin layer on node-postgres. We size the pool exactly (infra-expert: about 10 per task, no Proxy) | Own connection management and query engine. Pool sizing is per client instance; long-lived workers are fine but there is more to tune |
 | Transactions | Plain interactive transactions on the pg client; advisory xact locks inline | Interactive transactions have default timeouts; fine but needs care for 1M-row imports in chunks |
 | Testcontainers | Run SQL migrations programmatically against the container | `prisma migrate deploy` against the container; also fine |
@@ -176,7 +176,26 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
 
 - Officer routes `/api/...`: cookie session, **SameSite=Lax** + custom-header CSRF check on every
   state-changing request. Strict would drop the cookie on the one.gov.sg callback, which is a
-  top-level cross-site navigation (FE-2 D1).
+  top-level cross-site navigation (FE-2 D1). As built (S-010/S-011, `apps/api/src/route.ts`, `auth.ts`):
+  - `route()` rejects any non-GET `/api/` request without `x-postwoman-csrf: 1` (403 `csrf`), before
+    auth, so the pre-session OTP routes are covered too. `/api` answers no CORS preflight, so another
+    site can't send the header. The SPA's one fetch helper (`apps/web/src/api.ts`) always adds it.
+  - `auth: 'session'` routes resolve the session and load the user from the writer on every request; a
+    missing or `disabled_at` user ends the session (401; D-058). `touch` (default true) slides the idle
+    timeout; `touch: false` for requests that aren't officer activity.
+  - Auth routes: `POST /api/auth/otp`, `POST /api/auth/login`, `GET /api/auth/session` (the timeout
+    poll, `touch: false`), `POST /api/auth/session` ("Stay signed in", and the D-059 activity ping),
+    `POST /api/auth/logout`, `POST /api/auth/logout-everywhere`, `GET /api/auth/config` (public;
+    `CONTACT_URL` for the login page, D-058). Logout is POST only (legacy used GET,
+    `legacy/backend/src/core/routes/auth.routes.ts:140`).
+  - Activity (D-054 (3), D-059): the SPA sends `POST /api/auth/session` on `keydown`/`pointerdown`, at most
+    once every 5 minutes. Autosave and polling don't count. Session responses carry
+    `X-Session-Idle-Expires-At`/`X-Session-Absolute-Expires-At` (the page corrects for clock skew from
+    `Date`) and `Cache-Control: no-store`.
+  - After a 401 the SPA goes to `/login?next=`; `next` is kept only if `new URL(next, origin)` has the
+    same origin (a prefix check is bypassed by `/%09/evil`, SA-15 F20).
+  - `trust proxy` = `TRUST_PROXY_HOPS` (1 in AWS, required in production), so `req.ip` is the client
+    for per-IP limits and audit rows.
 - Public API `/v1/...` (`Authorization: Bearer`): legacy paths and JSON shapes for `/v1/transactional/email`
   and the email campaign routes are kept (F-72, F-75; FE-1 10), **including the legacy validation error
   body shape** (celebrate/Joi errors, `legacy/backend/src/core/loaders/express.loader.ts`; FE-2 D3).
@@ -214,8 +233,8 @@ infra.md §12 matches this list.
 ## 5. Data model
 
 Postgres 17. `snake_case`, `bigint` identity ids starting at 1, UUIDs for protected messages and
-attachments, `timestamptz`. The database starts empty: no legacy ids, offsets or mapping tables (D-045;
-the S-003 offsets are proposed for removal next sprint). Owner-scoped tables carry `owner_user_id`
+attachments, `timestamptz`. The database starts empty: no legacy ids, offsets or mapping tables (D-045).
+Since S-008 the schema is one squashed migration, `packages/core/src/db/migrations/0000_init.sql` (D-054 (1)). Owner-scoped tables carry `owner_user_id`
 plus a nullable `team_id` reserved for G-01 (D-014). All access checks go through `canAccess(user, resource)`.
 
 ```mermaid
@@ -244,11 +263,27 @@ Identity
   successful OTP. Login accepts an address only if its domain is exactly `gov.sg` or ends in `.gov.sg`,
   checked on the normalised domain part (so `evilgov.sg` and `gov.sg.example.com` fail) (D-052; legacy
   matched a `domains` whitelist, `legacy/backend/src/core/models/user/user.ts`).
-- Redis: `sess:<id>` (**30-minute idle timeout** refreshed on activity, with a 2-minute client warning and
-  "Stay signed in"; **12-hour absolute limit**; D-034), `user_sess:<userId>` set
-  for "log out everywhere"; `otp:<email>` (legacy rules: 8 chars, 4 tries, 10 min, 30 s resend;
-  `legacy/backend/src/core/services/auth.service.ts`). A Redis failover may drop sessions and OTPs.
-  Officers just log in again.
+- Redis (S-010/S-011, `packages/core/src/identity/`): no key holds a raw session id or email.
+  - `sess:<sha256(id)>` hash `{u, c, s}` (user, created, last seen). The id is 256 random bits in the
+    host-only cookie `__Host-pw_sess` (`HttpOnly; Secure; SameSite=Lax; Path=/`, no `Domain`, no `Max-Age`;
+    legacy shared `.postman.gov.sg`, `legacy/backend/src/core/config.ts:861`). **30-minute idle**, capped at
+    **12 hours from login** (D-034); the warning before the 12-hour limit has no extend button (D-054 (6)).
+    Login always issues a new id and deletes the one the browser sent (legacy didn't rotate on OTP login,
+    `legacy/backend/src/core/middlewares/auth.middleware.ts:92`).
+  - `user_sess:<userId>` set of session hashes for "log out everywhere", TTL 12 h, dead ids pruned at login.
+  - `otp:<sha256(email)>` hash `{mac, tries, created}`: HMAC-SHA256 with `OTP_HMAC_KEY` (its own secret, api
+    only) over email and code, compared with `timingSafeEqual`. Legacy rules: 8 chars from a 32-char
+    alphabet, 4 tries, 10 min, 30 s resend (`legacy/backend/src/core/services/auth.service.ts:25-37`). Lua
+    scripts spend a try before the compare and consume only the compared code, so parallel guesses can't
+    share a try (legacy read, compared and wrote back, `auth.service.ts:249-262`).
+  - Rate limits (D-054 (2), D-056), fixed windows, `INCR` and TTL in one script: per IP 100 sends and 200
+    verifies per 15 min; global 3,000 sends per 10 min; per email 5 sends and 10 failed verifies per hour
+    (across codes). Order: per-IP, domain rule, resend wait, global, per-email, so made-up addresses create no
+    per-email keys. Keys `rl:otp:{send,verify,fail}:{ip,email}:…`, `rl:otp:send:global`. Every 429 logs an
+    EMF `rate_limited` metric by limiter (`ip`/`email`/`global`); each send logs `otp_sent` (infra §7).
+  - Normalised email (trim, lower-case, one `@`, ASCII) is the key for all of the above and `users.email`.
+  - Known: anyone who knows an officer's address can block their sign-in for up to an hour with the per-email
+    limits (flagged to the PM at SA-15; a side effect of D-054 (2)). A Redis failover may drop sessions and OTPs; officers log in again.
 - `api_keys(id, user_id, label, client_id unique, secret_hash, last_five, valid_until, notification_contacts[], last_used_at, deleted_at)`.
   Keys are `pw_<clientId>_<secret>`, looked up by `client_id` and verified against `secret_hash` (SHA-256 of a 256-bit secret).
 - `feature_flags(key, scope 'global'|'user', scope_id, value jsonb)` replaces `user_experimental` (F-04).
@@ -357,9 +392,11 @@ Admin
 - Vacuum: per-table `autovacuum_vacuum_scale_factor=0.01` on `deliveries`, a parameter group per
   infra.md, `REINDEX CONCURRENTLY` only when the bloat alarm fires (not scheduled). **No long transactions**: imports
   commit in chunks, and exports use keyset pagination in short transactions, never a long cursor (IE-4 #6).
-- DB connections: no RDS Proxy. Two pools per task (writer about 10, reader about 5). Only
-  `pg_advisory_xact_lock` is used (IE-4 #1). **Timeouts per service, via the `PGOPTIONS` env var**
-  (read by node-postgres at connect), not `ALTER ROLE`, since one user serves every service: `api` and
+- DB connections: no RDS Proxy. Two pools per task (`DB_POOL_MAX` 10, `DB_READ_POOL_MAX` 5), 10 s
+  connect timeout, TCP keepalive, idle-client errors logged at warn without the URL. Only
+  `pg_advisory_xact_lock` is used (IE-4 #1). **Timeouts per service, via the `DB_OPTIONS` config key**
+  (passed as `options` to both pools; required in production; the URLs can't carry `options`, D-053),
+  not `ALTER ROLE`, since one user serves every service: `api` and
   `worker-send` statement 30 s, lock 10 s, idle-in-transaction 60 s, transaction 60 s; `worker-jobs`
   5 min / 10 s / 60 s / 10 min; `migrate` lock 10 s, idle-in-transaction 60 s. The parameter group also
   sets `idle_in_transaction_session_timeout = 60s` as a safety net (infra.md §3, §9).
@@ -404,8 +441,12 @@ related parameters stay at their defaults (infra.md §9). Where there is no repl
 reader endpoint connects to the writer, so there is no fallback code. After a
 failover the reader endpoint can briefly point at a different instance; the pools reconnect.
 
-In code, `core/src/db` exports `db` (writer) and `dbRead` (reader). Module read methods that may use the
-reader take the handle as a parameter, so the choice is visible at the call site (S-008).
+In code (`packages/core/src/db/client.ts`), `createDb(config)` returns `db` (writer, typed `DbWriter`) and
+`dbRead` (reader, plain `Db`); it refuses to start without `DATABASE_READ_URL`. `migrate` and the seed use
+`createWriterDb`. Writes and `withTx` take `DbWriter`, so passing the reader is a type error. Module read
+methods that may use the reader take the handle as a parameter, so the choice is visible at the call site.
+The reader pool adds `-c default_transaction_read_only=on`, so a write sent to it fails with 25006 locally
+too, where both URLs reach the same server.
 
 ## 6. Sending at scale
 
@@ -562,7 +603,8 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 |---|---|
 | Worker task killed | BullMQ redelivers the stalled job, which skips claimed rows; those become `unconfirmed` after the lease. No dead-worker table or ECS `ListTasks` (`legacy/worker/src/core/loaders/message-worker/util/assignment.ts`). |
 | Redis failover | Sending pauses briefly; the reconciler rebuilds jobs; sessions lost. |
-| DB failover (Aurora: under 60 s, often under 30 s; budget 120 s) | Jobs fail and retry with backoff; the 180 s lease covers it. A pooled connection that lands on the old writer, now a reader, gets SQLSTATE `25006` (read-only transaction): treat it like a connection error, discard that client and retry, so pools heal onto the new writer. |
+| DB failover (Aurora: under 60 s, often under 30 s; budget 120 s) | Jobs fail and retry with backoff; the 180 s lease covers it. A pooled connection that lands on the old writer, now a reader, gets SQLSTATE `25006` (read-only transaction): treat it like a connection error, discard that client and retry, so pools heal onto the new writer. As built (S-007): the writer pool evicts a client that returned 25006, `pool.query` retries up to the pool size (every idle client may be stale), and `withTx` retries the whole transaction the same way. **`withTx(db, fn)` is the only way to start a transaction**: a lint rule (`no-restricted-syntax` on `.transaction(`) bans direct calls, which would evict but not retry and show officers 500s for the failover window. `fn` must keep non-database side effects outside, because it can run more than once. |
+| Redis failover (ElastiCache) | Clients on the old primary get `READONLY`; `reconnectOnError` reconnects and resends (`packages/core/src/redis.ts`). BullMQ connections use `maxRetriesPerRequest: null`; request-path connections 1 retry, 5 s connect, 2 s command timeout, so a request fails fast. |
 | SES throttling / daily quota | Limiter below quota; manual backoff on throttle; on daily quota exhaustion, pause the `send` queue and alarm. |
 | Event backlog | SQS absorbs it; stats lag; alarm on queue age. |
 | Malware found | GuardDuty tag + event set the attachment to `infected`; the link returns 410; the officer is notified. |
@@ -571,8 +613,9 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 ### 8.1 Authentication and authorisation
 
-- OTP and one.gov.sg as legacy (F-01, F-02). OTP send rate-limited per email and IP. Sessions in Redis,
-  cookie `httpOnly; Secure; SameSite=Lax` plus the CSRF header check (FE-2 D1). 30-minute idle timeout
+- OTP (S-010) and one.gov.sg (later story) as legacy (F-01, F-02); OTP limits, storage and session details in
+  §5.1 and §4.2. Sessions in Redis, cookie `__Host-pw_sess; HttpOnly; Secure; SameSite=Lax` plus the CSRF
+  header check (FE-2 D1). 30-minute idle timeout
   with a 2-minute warning, 12-hour absolute limit (D-034, to confirm against IM8), revocable.
 - API keys (F-70, F-71): issued as `pw_<clientId>_<secret>`, looked up by `client_id` and verified
   against `secret_hash`. Legacy keys are not accepted (D-045). Optional scopes
@@ -581,6 +624,8 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   the legacy missing cancel check, SA-1 section 6).
 - Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
   rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.
+  Ops can block an account by setting `users.disabled_at`: login answers 403 and any live session ends on
+  its next request (D-058).
 
 ### 8.2 Input, content, infra security (D-006)
 
@@ -617,12 +662,17 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   things that protect records rather than modules: `UPDATE, DELETE` on `audit_log` (insert-only, 8.3) and
   `INSERT, UPDATE, DELETE` on `suppression_policy` (changes only by migration, D-033) (S-004). The reader
   uses the same `server_user`.
-  Redis: TLS + AUTH, private subnets.
+  `NODE_ENV=production` refuses to start without `DB_SSL_ROOT_CERT`, `DB_OPTIONS`, `TRUST_PROXY_HOPS ≥ 1`,
+  a `rediss://` `REDIS_URL`, a real `MAIL_FROM`, `CONTACT_URL` and `OTP_HMAC_KEY` (`packages/core/src/config.ts`);
+  config errors name keys, never values. The bundle is `packages/core/certs/rds-ap-southeast-1-bundle.pem`
+  (the three ap-southeast-1 G1 roots, checked by the human against the RDS trust store).
+  Redis: TLS + RBAC user from `rediss://<user>:<pass>@…` (Node's trust store; ElastiCache certs chain to public
+  roots), private subnets.
 - Protected email: PBKDF2-SHA256 600k in the browser (D-023). Unlock rate-limited: 5 failed tries per message, then 15 minutes, plus per-IP limits.
 
 ### 8.3 Audit logging
 
-Written in the same transaction as the action. A nightly `jobs:audit-export` writes NDJSON to an S3
+Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout`, `auth.logout_everywhere`. A nightly `jobs:audit-export` writes NDJSON to an S3
 bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retention is a placeholder of
 2 years, pending IM8 (infra.md).
 
@@ -753,6 +803,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | infra-expert (D-051 Aurora details) | pg_partman 5.4.3 + `ALTER EXTENSION` after upgrades; failover `25006` on stale writer connections; lag alarm; `verify-full` TLS with CA bundle in the image | Agreed and applied (5.2, 5.4, 7.3, 8.2) |
 | 2026-10-16 | human (D-052) | Any `.gov.sg` login; one sender; no admin, agencies, whitelist, custom From, banner or logos in MVP | Applied (v4.3): §1, 4.1 modules, logo route removed (4.2), 5.1 tables (`users` without `domain_id`/`is_admin`; no `domains`/`agencies`/`allowed_emails`/`from_addresses`/`notices`; `email_templates.from_name`), 5.4, 8.1, 8.3, §9, §11, §13. Schema drops added to S-008 proposals |
 | 2026-10-17 | infra-expert (S-007) | URL `ssl*`/`options` params override explicit pg config | Agreed: TLS from `DB_SSL_ROOT_CERT`, URLs with no query params, config rejects them (8.2) |
+| 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `3ebb365` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block (8.1, 8.2). No deviation from the design left open |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
