@@ -61,7 +61,12 @@ input[aria-invalid='true'] {
   border-left: 4px solid #1a56db;
   background: #eff6ff;
 }
+/* Busy labels ("Signing in…") stay full contrast; only the border shows the state. */
 button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: not-allowed;
+  border-style: dashed;
+  cursor: progress;
+}
+footer {
+  padding: 1rem;
+  border-top: 1px solid #d1d5db;
 }
