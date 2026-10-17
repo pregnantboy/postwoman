@@ -80,7 +80,7 @@ the static `web` SPA.
 | Secrets | One shared Secrets Manager JSON dumped to `.env` (`legacy/backend/docker-entrypoint.sh:4`) | Secrets Manager, one secret per purpose, injected by ECS (§5) | |
 | Scheduled jobs | SST Lambdas + Cronitor (`legacy/sst/stacks/MyStack.ts`) | BullMQ job schedulers in the `jobs` queue (architecture §4.1). Each job emits a success metric; the alarm treats missing data as breaching | No extra runtime. Jobs no longer call the public API with an API key (`legacy/sst/packages/core/src/util/email.ts:18-20`) |
 | Images | One ECR repo shared by all environments (`legacy/.github/workflows/deploy-worker.yml:137`) | ECR per environment account, immutable tags, scan on push | |
-| DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP, unsubscribe and protected-email unlock. OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` on the OTP send and verify paths, action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. A looser site-wide per-IP rule backs it up. Both run in Count mode in staging before Block. Shield Standard | §11 item 9 covers the legacy hostnames |
+| DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP, unsubscribe and protected-email unlock. OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` with path prefix `/api/auth/` (OTP send `/api/auth/otp`, verify `/api/auth/login`; logout shares the prefix at low volume), action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. A looser site-wide per-IP rule backs it up. Both run in Count mode in staging before Block. Shield Standard | §11 item 9 covers the legacy hostnames |
 | Uptime | Pingdom | CloudWatch Synthetics | §7 |
 
 ## 2. Accounts and environments
@@ -297,7 +297,7 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 | `REDIS_URL` | api, worker-* | Plain string `rediss://<rbac user>:<percent-encoded password>@<primary endpoint>:6379`; production refuses `redis://`. Node's trust store verifies the ElastiCache certificate (no CA setting). Rotate via an RBAC user swap. Disable the ElastiCache `default` user; the app user's access string is `on ~* &* +@all` (the same string as the local TLS test, `packages/testkit/src/redis.ts`) |
 | `DATABASE_URL` (cluster endpoint) + `DATABASE_READ_URL` (reader endpoint) as `server_user` (D-050, D-051, D-053) | api, worker-* | Plain strings (not JSON; ECS `valueFrom` is the bare secret ARN): `postgresql://server_user:<percent-encoded password>@<cluster or reader endpoint>:5432/postwoman`. **No query string**: the app refuses any `?` (D-053), because URL parameters would override the app's TLS and `DB_OPTIONS`. Percent-encode the password, or generate it without `@:/?#%&=` (Q-028). `DATABASE_READ_URL` is required by api and workers |
 | `DATABASE_URL` as `migrator_user` | migrate | Same format, cluster endpoint; no read URL |
-| `OTP HMAC key` (`postwoman/<env>/api/otp-hmac-key`) | api | Keys the stored OTP hash (S-010). Rotation only invalidates OTPs in flight (10 min) |
+| `OTP_HMAC_KEY` (`postwoman/<env>/api/otp-hmac-key`) | api | Keys the stored OTP hash (S-010). Rotation only invalidates OTPs in flight (10 min) |
 
 **BullMQ Pro licence token (npm private registry).**
 - It is a **build-time secret only**, never in a task definition, image or runtime secret.
@@ -733,7 +733,11 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 **Configuration.** One config schema in `packages/core`; compose uses only its names. AWS endpoint
 overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
 `AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
-`DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5); locally both URLs point at the one server, with no TLS. Redis is
+`DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5), `MAIL_FROM`
+(plain, required in production; the address waits on Q-027), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally), and the
+OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
+`OTP_IP_VERIFIES_PER_15_MIN` (200), `OTP_GLOBAL_SENDS_PER_10_MIN` (3000) (D-054, D-056; PROPOSED until Q-012). SES uses the SDK's
+`AWS_REGION` and the task role. locally both URLs point at the one server, with no TLS. Redis is
 `REDIS_URL`. The local users come from `docker/postgres/local-users.sql`, then `packages/core/src/db/pg-partman.sql`
 (the §9 script) runs; compose and the Testcontainers setup use both files. The TLS paths are tested only in int tests
 (TLS-only Postgres and Redis containers, `packages/testkit`), not in compose. Local-only settings: S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
