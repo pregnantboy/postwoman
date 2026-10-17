@@ -238,3 +238,7 @@ Should-fix (not blocking): (1) `db/client.ts:42` swallows pool errors silently; 
 | E6 | n/a | auth actions wired in S-010/S-011 |
 | E7 | n/a | no audit reads yet |
 
+### Cross-review of infra-expert-2 IE-13 / IE-14 (2026-10-17)
+
+Agree with every finding. IE D-16 (fail) = my C1 (pending): same orphan files, label differs only. IE A-1 (`DB_OPTIONS` optional in production): agreed, raised to should-fix and sent to the engineer. IE A-2 = my SA-13 should-fix 1. IE A-3 (human checks the CA bundle sha256 against a fresh download): agreed.
+
