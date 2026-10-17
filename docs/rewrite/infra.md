@@ -180,6 +180,10 @@ Security groups (only these flows):
 
 **Ingress.** ALB with TLS 1.2+ (`ELBSecurityPolicy-TLS13-1-2-2021-06`) and the default 60 s idle
 timeout.
+- **IPv4 only** (`ipAddressType: ipv4`) for MVP; the VPCs have no IPv6 CIDR. If the ALB ever goes dual-stack, the
+  app's per-IP limits must key IPv6 clients by /64 first (one client can rotate through a /64).
+- The api sets `TRUST_PROXY_HOPS=1` in every AWS environment (the ALB is the only proxy; WAF adds no hop),
+  so `req.ip` is the client. Production refuses to start without it.
 - Uploads go straight to S3, so neither the legacy 51 MB body limit nor the 100 s timeout is needed
   (`legacy/backend/.platform/nginx/conf.d/client_max_body_size.conf`,
   `legacy/backend/.ebextensions/00-elb-timeout.config`).
