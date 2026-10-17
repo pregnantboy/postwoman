@@ -313,3 +313,5 @@ Final re-check on `984e2aa` + `3ebb365` (2026-10-17): **SA-15 closed.**
 | S1 | pass | (`39a4467`) |
 | S2 | moot | ALB IPv4-only (infra `3373947`) |
 
+
+`647967f` (IE-16 per-service config, 2026-10-17): pass. `loadConfig(env, service)`: DB TLS and `DB_OPTIONS` for all three services, `rediss://` for api and worker, `MAIL_FROM`/`CONTACT_URL`/`OTP_HMAC_KEY`/`TRUST_PROXY_HOPS ≥ 1` for api only; default `api` (strictest); each entry point passes its service; one test per service. Note for later: `MAIL_FROM` must extend to `worker` when workers send mail.

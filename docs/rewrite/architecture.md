@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.4 (2026-10-17, SA-16: matches Sprint 2 code at `3ebb365`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.4 (2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -664,9 +664,12 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   things that protect records rather than modules: `UPDATE, DELETE` on `audit_log` (insert-only, 8.3) and
   `INSERT, UPDATE, DELETE` on `suppression_policy` (changes only by migration, D-033) (S-004). The reader
   uses the same `server_user`.
-  `NODE_ENV=production` refuses to start without `DB_SSL_ROOT_CERT`, `DB_OPTIONS`, `TRUST_PROXY_HOPS ≥ 1`,
-  a `rediss://` `REDIS_URL`, a real `MAIL_FROM`, `CONTACT_URL` and `OTP_HMAC_KEY` (`packages/core/src/config.ts`);
-  config errors name keys, never values. The bundle is `packages/core/certs/rds-ap-southeast-1-bundle.pem`
+  With `NODE_ENV=production`, `loadConfig(env, service)` refuses to start unless each service has what it
+  uses (one image runs all three; IE-16): `api`, `worker` and `migrate` need `DB_SSL_ROOT_CERT` and
+  `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL`; `api` alone needs a real `MAIL_FROM`,
+  `CONTACT_URL`, `OTP_HMAC_KEY` and `TRUST_PROXY_HOPS ≥ 1` (`packages/core/src/config.ts`). The default service
+  is `api`, the strictest. When the workers start sending mail (S-05x digests, campaign sends), `MAIL_FROM`
+  must extend to `worker`. Config errors name keys, never values. The bundle is `packages/core/certs/rds-ap-southeast-1-bundle.pem`
   (the three ap-southeast-1 G1 roots, checked by the human against the RDS trust store).
   Redis: TLS + RBAC user from `rediss://<user>:<pass>@…` (Node's trust store; ElastiCache certs chain to public
   roots), private subnets.
@@ -805,7 +808,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | infra-expert (D-051 Aurora details) | pg_partman 5.4.3 + `ALTER EXTENSION` after upgrades; failover `25006` on stale writer connections; lag alarm; `verify-full` TLS with CA bundle in the image | Agreed and applied (5.2, 5.4, 7.3, 8.2) |
 | 2026-10-16 | human (D-052) | Any `.gov.sg` login; one sender; no admin, agencies, whitelist, custom From, banner or logos in MVP | Applied (v4.3): §1, 4.1 modules, logo route removed (4.2), 5.1 tables (`users` without `domain_id`/`is_admin`; no `domains`/`agencies`/`allowed_emails`/`from_addresses`/`notices`; `email_templates.from_name`), 5.4, 8.1, 8.3, §9, §11, §13. Schema drops added to S-008 proposals |
 | 2026-10-17 | infra-expert (S-007) | URL `ssl*`/`options` params override explicit pg config | Agreed: TLS from `DB_SSL_ROOT_CERT`, URLs with no query params, config rejects them (8.2) |
-| 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `3ebb365` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block (8.1, 8.2). One deviation recorded: OTP mail is outside `rl:ses:other` until S-082 (6.2) |
+| 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `647967f` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block, per-service production checks (8.1, 8.2). One deviation recorded: OTP mail is outside `rl:ses:other` until S-082 (6.2) |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
