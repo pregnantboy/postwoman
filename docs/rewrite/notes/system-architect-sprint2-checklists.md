@@ -174,6 +174,7 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | Date | Range | Story | Result | Findings sent |
 |---|---|---|---|---|
 | 2026-10-17 | `1947258`, `0bbe68f` (interleaved SHAs) | S-008 | **No fails.** C1 pending (orphan 0001-0003 files), C22 n/a, 2 should-fix. At `0bbe68f` in a clean worktree: lint, typecheck, `db:check` clean; 56 unit, 17 `db` int tests green; my probe of the privilege matrix as `server_user` matched C13-C16 | fullstack-engineer-2 + team-lead, 2026-10-17 |
+| 2026-10-17 | `2301265` (S-010 + S-011), `31530e0` (should-fixes) | S-010, S-011 | **1 fail (F20 open redirect)**, 3 should-fix, 1 accepted-risk note to PM; carried items D6 SIGTERM, E4-E6, C18 now pass; all S-008/S-007 should-fixes closed. At `31530e0` in a clean worktree: lint, typecheck, `db:check` clean; 89 unit, 59 int tests green | fullstack-engineer-2 + team-lead + infra-expert-2 (IE-15), 2026-10-17 |
 | 2026-10-17 | `4c4461c` (orphan removal, by the human) | S-008 | **C1 pass; SA-12 closed.** `db:check` clean, 19 `migrate.int` tests green | team-lead, 2026-10-17 |
 | 2026-10-17 | `9867d60` (S-007), `b4a978e` (S-004) | S-007, S-004 | **No fails.** D6 SIGTERM part and E4-E7 n/a (wiring is S-010/S-011); 3 should-fix. At `b4a978e` in a clean worktree: lint, typecheck, `db:check` clean; 60 unit, 34 int tests green; CA bundle checked with openssl | fullstack-engineer-2 + team-lead, 2026-10-17 |
 
@@ -242,4 +243,39 @@ Should-fix (not blocking): (1) `db/client.ts:42` swallows pool errors silently; 
 ### Cross-review of infra-expert-2 IE-13 / IE-14 (2026-10-17)
 
 Agree with every finding. IE D-16 (fail) = my C1 (pending): same orphan files, label differs only. IE A-1 (`DB_OPTIONS` optional in production): agreed, raised to should-fix and sent to the engineer. IE A-2 = my SA-13 should-fix 1. IE A-3 (human checks the CA bundle sha256 against a fresh download): agreed.
+
+### SA-15: S-010 + S-011 security (`2301265`, `31530e0`)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| F1 | pass | `identity/otp.ts:11-16,86` `randomInt` over the legacy alphabet; 10 min, 4 tries, 30 s; `PUT` script `:43-49` replaces the old code |
+| F2 | pass | `otp.ts:40` HMAC-SHA256(`OTP_HMAC_KEY`, email + code), `:126` `timingSafeEqual` on 32-byte buffers; `config.ts` own key, production rejects the local default |
+| F3 | pass | `otp.ts:52-61` `TAKE` spends a try before the compare, `CONSUME` deletes only the compared code; 4 guesses per code exactly (lefts 3, 2, 1, 0). Tests `auth.int.test.ts:139-158` |
+| F4 | pass | `identity/email.ts:2-18`; `email.test.ts` (evilgov.sg, gov.sg.example.com, trailing dot, two `@`, Cyrillic, upper case) |
+| F5 | pass | `otp.ts:76-84,115-130`; `identity/limits.ts:6-21` INCR + PEXPIRE in one script; order per-IP → domain → global → per-email; fails per email across codes; keys hashed; tests `:175-207`. See should-fix S3 |
+| F6 | pass | `app.ts` `trust proxy` = `TRUST_PROXY_HOPS`; forged `X-Forwarded-For` test `:190-200`. See should-fix S1, S2 |
+| F7 | pass | no user lookup at send; domain errors explicit; `otp_wrong` with tries left vs `otp_expired` (D-054 (4)) |
+| F8 | pass | `otp.ts:93-103` code only in the mail; F8 test asserts it is in no log line or audit row |
+| F9 | pass | `apps/api/src/auth.ts:61-67` strict bodies, email ≤ 254, code regex after strip/upper |
+| F10 | pass | `identity/users.ts:16-27` insert-if-absent + `auth.login` audit in one `withTx` on `DbWriter`; disabled → 403; test `:215-225` |
+| F11 | pass | `identity/sessions.ts:26-38` 256-bit id, Redis key `sess:<sha256(id)>` |
+| F12 | pass | `auth.ts:25-26` `__Host-pw_sess`, HttpOnly, Secure, SameSite=Lax, Path=/, no Domain or Max-Age; asserted in the happy-path test |
+| F13 | pass | `auth.ts:100-103`; test `:226-236` |
+| F14 | pass | `route.ts` CSRF check for every non-GET `/api/` route, before auth, incl. OTP and login; `apps/web/src/api.ts:57` sends it; test `:208-214`; no CORS |
+| F15 | pass | `route.ts` `touch` (default true); GET `/api/auth/session` `touch: false`; POST is "Stay signed in"; test `:237-253` |
+| F16 | pass | `sessions.ts:20-23` idle capped at `created + 12 h`, checked every read; tests `:254-278` |
+| F17 | pass | `auth.ts:123-137` POST only, CSRF, `clearCookie` with the same attributes; test `:279-290` |
+| F18 | pass | `sessions.ts:31-37,66-69`; tests `:291-302`, `:311` |
+| F19 | pass | `auth.ts:43-56` user from the writer per request, disabled → session deleted + 401; test `:303-310` |
+| F20 | **fail** | `apps/web/src/api.ts:37-39` `safeNext` checks the raw string, but URL parsing strips tab and newline: `/login?next=/%09/evil.example` gives `"/\t/evil.example"`, which passes, and `new URL()` resolves it to `https://evil.example/`. `LoginPage.tsx:163` hands it to `navigate()`; react-router 8 catches the cross-origin `pushState` SecurityError and falls back to `window.location.assign(url)` (`react-router/dist/production/lib/router/history.js:303-307`), so after a real login the officer lands on the attacker's page. Fix: `const u = new URL(next, location.origin); return u.origin === location.origin ? u.pathname + u.search + u.hash : '/'`; add `/%09/x`, `/%0A/x`, `/\\x` (and a leading space) to `api.test.ts` |
+| F21 | pass | session hash holds `u`, `c`, `s` only; `Cache-Control: no-store` via `sessionHeaders` on every session response |
+
+Carried items now closed: D6 SIGTERM (`apps/api/src/main.ts` closes server, Redis, pools); E4 (`req.ip` with trust proxy), E5 (no code or session id in `details`; failed-login rows bounded by the limits), E6 (`auth.login`, `auth.login_failed`, `auth.logout`, `auth.logout_everywhere`); C18 (`DbWriter` brand, `withTx(dbRead)` is a type error). Should-fixes from SA-12/SA-13 and IE A-1, A-2 all closed in `31530e0` (`CREATE SCHEMA IF NOT EXISTS ops`, child DML test, pool errors at warn without URL, lint bans `.transaction(` outside `withTx`, `DB_OPTIONS` required in production).
+
+Should-fix (not blocking):
+- **S1** `TRUST_PROXY_HOPS` defaults to 0 and isn't required in production. A task definition that forgets it makes `req.ip` the ALB for everyone, so the per-IP limit becomes one shared bucket: 100 OTP sends per 15 minutes for all officers, which anyone can use up. Require it to be set explicitly in production (like `DB_OPTIONS`).
+- **S2** Per-IP keys use the full address. If the ALB is dual-stack, one IPv6 client holds a /64 and can rotate addresses past the per-IP limits; key IPv6 by its /64 prefix. (infra-expert-2 to say whether the ALB is dual-stack.)
+- **S3** `otp.ts:82-84` counts the global and per-email sends before `PUT` checks the 30 s resend wait, so five fast clicks inside 30 s use up the officer's hourly budget of 5. Check the wait first, or count only when a code is actually sent.
+
+Accepted-risk note to PM (not a fail): any per-email limit lets someone who knows an officer's address block that officer's login for up to an hour (5 sends or 10 wrong codes). Legacy had no per-email limit, so it didn't have this. D-054 (2) accepted the limits; I'm making the side effect explicit.
 
