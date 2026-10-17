@@ -41,10 +41,18 @@ Record pass/fail and what was actually said, word for word where it differs.
 | 10 | Arrow to "Increase indent" while not in a list | "Increase indent, button, unavailable/dimmed", then the reason: "Put the cursor in a list to indent it" (NVDA reads the description after a pause; VO after its hint delay, or VO+Shift+H). | | |
 | 11 | In a bulleted list's second item, press Increase indent | Item nests; reading it says "list, 1 item, level 2" or similar. Decrease indent brings it back. | | |
 | 12 | In the text (no selection) press Ctrl+K (Cmd+K on Mac) | "Add link, dialog", focus in "Link text, edit, Leave blank to show the address". Then "Web address, Or a field, such as {{link}}". Escape closes it; focus returns to the text where the caret was. | | |
-| 13 | In the link dialog press Enter with an empty "Web address" | Focus moves to "Web address", reader says the error "Enter a web address or a field". | | |
-| 14 | Image button, type `https://example.com/a.png`, alt "x", Insert | Focus goes to "Image address", error read: "Use an image from file.go.gov.sg, …". Then a `file.go.gov.sg` address with no alt: focus to "Alt text" with its error. Tick "The image is decorative" and Insert: image added. | | |
+| 13 | In the link dialog press Enter with an empty "Web address" | Focus moves to "Web address", reader says the error "Enter a web address or a field." | | |
+| 14 | Image button, type `https://example.com/a.png`, alt "x", Insert image | Focus goes to "Image address", error read: "Use an image from file.go.gov.sg, …". Then a `file.go.gov.sg` address with no alt: focus to "Alt text" with its error. Tick "The image is decorative" and Insert image: image added. | | |
 | 15 | Insert field button, Enter | "Insert field, menu", items name, date, recipient. Enter on "date" inserts it, focus returns to the text, and the reader says "Field date inserted." (polite). Reading the token says "field: date". | | |
 | 16 | Zoom the page to 200% and 400% | Toolbar wraps; nothing is cut off; menus open below their button (1.4.10 Reflow). | | |
+| 17 | NVDA only: press NVDA+Space to switch to browse mode, then arrow over the text | Line 1 reads "Dear field: name,"; line 2 reads "field: clinic, not in your recipients". | | |
+| 18 | Arrow to Link, then Image | "Link, button, has pop-up dialog" (VO: "Link, pop-up button"), not "toggle button". Same for Image. | | |
+| 19 | Hover a toolbar button with the mouse, then arrow to another one with the keyboard; press Escape | Each time a tooltip shows the name (plus the shortcut, e.g. "Bold (Ctrl+B)"). Escape hides it and focus stays put. The reader says the name once, not twice. | | |
+| 20 | Select a half-bold word; then select a heading and a paragraph together | Bold reads "not pressed". Text style reads "Text style: Mixed". | | |
+| 21 | Insert the same field (e.g. date) twice in a row from Insert field | "Field date inserted." is heard both times. | | |
+| 22 | Open the Text style menu and press Tab | The menu closes, focus goes to the text, and nothing changes. | | |
+| 23 | VO + Safari: Tab into the text | It's announced with the name "Message" (e.g. "Message, edit text"). | | |
+| 24 | Windows: Settings > Accessibility > Contrast themes > "Night sky"; open the page in Chrome | Pressed buttons (e.g. Align left) look different from unpressed ones (thicker border, inner outline); the focus ring shows; field tokens have a solid border and the unknown one (`clinic`) a dashed border. | | |
 
 ## If check 4 fails
 
