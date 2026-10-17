@@ -284,8 +284,8 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 3. Keeps non-secret config in SSM Parameter Store or plain environment variables.
 4. Keeps DB passwords only inside the DB URL secrets (D-051), injected by ECS; never in the image or
    task definition. **DB TLS comes from plain config** (D-053): `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`,
-   the committed ap-southeast-1 bundle (the three G1 roots, sha256 `3c696020a3b7c6721085d182211c28024ab01873ade35dcc7eeebb89c20ee979`; the human checks it against
-   `truststore.pki.rds.amazonaws.com/ap-southeast-1/ap-southeast-1-bundle.pem`), giving verify-full on every pool. Production refuses to
+   the committed ap-southeast-1 bundle (the three G1 roots, sha256 `3c696020a3b7c6721085d182211c28024ab01873ade35dcc7eeebb89c20ee979`; downloaded by the human from
+   `truststore.pki.rds.amazonaws.com/ap-southeast-1/ap-southeast-1-bundle.pem`, Q-028), giving verify-full on every pool. Production refuses to
    start without it. Assumes the cluster uses an `rds-ca-*-g1` CA, default `rds-ca-rsa2048-g1` (Q-028). Rotation: update the secret, then redeploy the services that use it.
 5. Needs no SMTP credentials: SES API with the task role.
 
