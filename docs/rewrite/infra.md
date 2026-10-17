@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.11, Sprint 2 as built (code at 3ebb365): S-007/S-008/S-010/S-011 config, secrets and compose (D-053, D-054, D-056, D-058).** Checked against:
+Owner: infra-expert. Status: **v0.11, Sprint 2 as built (code at 647967f): S-007/S-008/S-010/S-011 config, secrets and compose (D-053, D-054, D-056, D-058).** Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -799,7 +799,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **ECS task definitions:** set `linuxParameters.initProcessEnabled = true` (compose uses `init: true`), so
   SIGTERM reaches Node and BullMQ workers drain on scale-in and deploys. The image runs as `node`
   (uid 1000); `readonlyRootFilesystem` can be enabled once the app is confirmed not to write outside `/tmp`.
-- **ECS task environment** (names from `packages/core/src/config.ts` at 3ebb365; the image sets `NODE_ENV=production`):
+- **ECS task environment** (names from `packages/core/src/config.ts` at 647967f; the image sets `NODE_ENV=production`):
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
@@ -808,10 +808,9 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
-  **Open gap (IE-16, sent to PM):** at 3ebb365 the production checks in `config.ts` apply to every service, so
-  `worker-*` and `migrate` refuse to start without `OTP_HMAC_KEY`, `MAIL_FROM`, `CONTACT_URL`, `TRUST_PROXY_HOPS`
-  and a `rediss://` `REDIS_URL`. The table above is the intended least-privilege set; the code must scope those
-  checks per service before the first AWS deploy. Don't work around it by giving the OTP key to the workers.
+  Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 647967f): all three
+  need `DB_SSL_ROOT_CERT` and `DB_OPTIONS`; `api` and `worker-*` need a `rediss://` `REDIS_URL`; only `api` needs
+  `OTP_HMAC_KEY`, `MAIL_FROM`, `CONTACT_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
 - **SES in IaC:** the one sender identity (Easy DKIM, MAIL FROM, and the DKIM/MX/SPF records in the
   Route 53 zone), both configuration sets and their event destinations. Nothing is created at runtime
   (D-052).
@@ -869,4 +868,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-17 | system-architect → infra-expert | DB_OPTIONS precedence (SA Sprint 2 C20) | infra §3 claimed `DB_OPTIONS` overrides URL `options` | **Corrected:** the parsed URL wins over explicit pool fields in pg 8.23.1, so the URL secrets must carry no `options` (and, if TLS comes from app config, no `ssl*` parameters). Test required |
 | 2026-10-17 | infra-expert ↔ system-architect (IE-15) | OTP limits (D-054), global OTP ceiling (D-056) | Ops view of S-010/S-011: client IP via `trust proxy` hop count, per-IP/global checks before per-email keys, TTL with the increment, WAF outer cap, OTP alarms | **Agreed** (`notes/infra-expert-sprint2-checklist.md` §C R-1..R-8). Applied: OTP WAF rule (§1), Login (OTP) alarms (§7). Regional RDS CA bundle agreed |
 | 2026-10-17 | infra-expert (IE-13, IE-14) | S-008 (1947258, 0bbe68f), S-007 (9867d60) | Local users + pg_partman script parity, per-service `DB_OPTIONS`, TLS clients | Both pass (S-008 orphaned 0001-0003 files removed in 4c4461c). §1, §5, §9, §12 now give the final secret format (plain URLs, no query string), `DB_SSL_ROOT_CERT` and the committed bundle's sha256, `REDIS_URL` as the secret, the OTP HMAC key, and the file paths |
-| 2026-10-17 | infra-expert (IE-16) | Sprint 2 code at 3ebb365 | infra.md against config, compose and secrets | Updated: §3 (`DB_OPTIONS` required, no query string, read-only reader), §4.3 (Redis access string, password only in `REDIS_URL`), §5 (removed the session signing key, which isn't used; marked unbuilt secrets; OTP key size), §12 (init files, Redis TLS test, fake SES for api), §13 (ECS task environment per service). **Open, sent to PM:** the production config checks apply to every service, so `worker-*` and `migrate` won't start in AWS without api-only settings |
+| 2026-10-17 | infra-expert (IE-16) | Sprint 2 code at 3ebb365 | infra.md against config, compose and secrets | Updated: §3 (`DB_OPTIONS` required, no query string, read-only reader), §4.3 (Redis access string, password only in `REDIS_URL`), §5 (removed the session signing key, which isn't used; marked unbuilt secrets; OTP key size), §12 (init files, Redis TLS test, fake SES for api), §13 (ECS task environment per service). The per-service config-check gap was found here and fixed in 647967f; §13 matches it |
