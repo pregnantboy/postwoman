@@ -163,7 +163,13 @@ paste, S-038 fallbacks):
 5. Tables: insert, add/remove row and column, header row, **merge and split cells** (D-047), up to
    20×20 (S-031b); Word tables paste as tables, merged cells included. Controls, disabled states and
    keyboard/screen-reader behaviour: TableToolbar in `components.md`.
-6. Paste from Word/Outlook passes the legacy fixtures as regression tests.
+6. Paste from Word/Outlook passes the legacy fixtures as regression tests. They are copied from
+   `test-utils/htmlFromWord/` to `apps/web/src/editor/fixtures/word/`, and the spike code under
+   `apps/web/src/editor/spike/` is gone (S-031a).
+
+S-031a deviations accepted in D-057: bare link hosts get `https://` (legacy added `http://`); the
+trailing empty `<p>` is dropped and alignment is stored on `li`/`td`; Tab is never captured,
+including in tables; a native `<dialog>` stands in for the SGDS modal until the package lands.
 7. Preview renders through the same server renderer used for sending (U8).
 8. Reopening or duplicating a saved message and saving without edits produces identical output (U9).
 
