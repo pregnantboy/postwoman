@@ -1,0 +1,148 @@
+/* RichTextEditor (S-031a). SGDS-like until the SGDS package lands: 44px primary targets are for
+   page actions; toolbar buttons are 32px, above the 24px minimum (WCAG 2.5.8). */
+.rte {
+  max-width: 720px;
+  border: 1px solid #6b7280;
+  border-radius: 4px;
+}
+.rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid #6b7280;
+  background: #f3f4f6;
+}
+.rte-item {
+  position: relative;
+}
+.rte-toolbar button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.rte-toolbar button:hover {
+  border-color: #6b7280;
+}
+.rte-toolbar button[aria-pressed='true'] {
+  border-color: #1a56db;
+  background: #dbe5fb;
+}
+.rte-toolbar button[aria-disabled='true'] {
+  color: #6b7280;
+  cursor: not-allowed;
+}
+.rte-colour {
+  border-bottom: 3px solid;
+}
+.rte-menu {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 0;
+  min-width: 10rem;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid #6b7280;
+  background: #fff;
+}
+.rte-menu button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.rte-menu [aria-checked='true'] {
+  font-weight: bold;
+}
+.rte-menu [aria-checked='true']::after {
+  content: '✓';
+  margin-left: auto;
+}
+.rte-swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #222;
+}
+.rte-body .tiptap {
+  min-height: 160px;
+  padding: 8px 12px;
+}
+.rte-body table td,
+.rte-body table th {
+  border: 1px solid #b5c4ff;
+  padding: 4px 8px;
+}
+.rte-body img {
+  max-width: 100%;
+}
+/* FieldToken (components.md): highlighted, and not by colour alone (outline). */
+.field-token {
+  padding: 0 2px;
+  border: 1px solid #1a56db;
+  border-radius: 3px;
+  background: #e8effc;
+}
+.ProseMirror-selectednode.field-token {
+  outline: 2px solid #1a56db;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rte-dialog {
+  max-width: 32rem;
+  padding: 1rem 1.5rem;
+}
+.rte-dialog h2 {
+  margin-top: 0;
+}
+.rte-field {
+  margin-bottom: 1rem;
+}
+.rte-field label {
+  display: block;
+  font-weight: bold;
+}
+.rte-field input {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  box-sizing: border-box;
+}
+.rte-hint {
+  margin: 2px 0 4px;
+  color: #4b5563;
+  font-size: 14px;
+}
+.rte-error {
+  margin: 2px 0 4px;
+  color: #b00020;
+  font-size: 14px;
+}
+.rte-check {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+.rte-actions {
+  display: flex;
+  gap: 8px;
+}
+.rte-dialog button {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+}

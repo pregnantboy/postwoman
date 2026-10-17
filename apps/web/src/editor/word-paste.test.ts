@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cleanWordHtml } from './word-paste.js';
 
-const fixture = (name: string) => readFileSync(resolve('apps/web/src/editor/spike/fixtures/word', `${name}.txt`), 'utf8');
+const fixture = (name: string) => readFileSync(resolve('apps/web/src/editor/fixtures/word', `${name}.txt`), 'utf8');
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 describe('cleanWordHtml', () => {

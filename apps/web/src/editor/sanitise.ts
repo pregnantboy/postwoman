@@ -1,6 +1,6 @@
 import { filterXSS, getDefaultCSSWhiteList, safeAttrValue, type ICSSFilter } from 'xss';
 
-// Spike-local copy of legacy XSS_EMAIL_OPTION (legacy/shared/src/templating/xss-options.ts:14,
+// Test-only copy of legacy XSS_EMAIL_OPTION (legacy/shared/src/templating/xss-options.ts:14,
 // 29-31, 33-108) with the same pinned xss@1.0.13. The real port belongs to packages/templating.
 const KEYWORD_REGEX = /^{{\s*?\w+\s*?}}$/;
 const ATTRS = ['style'];

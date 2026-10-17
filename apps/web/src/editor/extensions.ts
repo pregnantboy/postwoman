@@ -1,10 +1,11 @@
-import { mergeAttributes, Node, type Extensions } from '@tiptap/core';
+import { Extension, mergeAttributes, Node, nodeInputRule, type Extensions } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Superscript from '@tiptap/extension-superscript';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import StarterKit from '@tiptap/starter-kit';
+import { Plugin } from '@tiptap/pm/state';
 
 // Editor schema for legacy-compatible HTML (D-020, S-031s). It keeps what legacy's draft-js
 // converter stores (legacy/frontend/src/components/common/rich-text-editor/utils/Converter.ts) and
@@ -62,7 +63,8 @@ const LegacyImage = Image.extend({
 
 /**
  * `{{name}}` field token (T4): an inline atom so it can't be half-deleted or split. `raw` keeps the
- * stored spelling (`{{ name }}` stays as is). See legacy-html.ts for load and save.
+ * stored spelling (`{{ name }}` stays as is). See legacy-html.ts for load and save. `fallback` is
+ * carried but not stored or shown until S-038 (D-025).
  */
 export const Field = Node.create({
   name: 'field',
@@ -73,6 +75,7 @@ export const Field = Node.create({
     return {
       name: { default: '', parseHTML: (el) => el.getAttribute('data-field') },
       raw: { default: '', parseHTML: (el) => el.textContent },
+      fallback: { default: null, rendered: false },
     };
   },
   parseHTML() {
@@ -83,6 +86,41 @@ export const Field = Node.create({
   },
   renderText({ node }) {
     return node.attrs.raw;
+  },
+  // Editor-only DOM (saved HTML still comes from renderHTML). Screen readers read "field: name":
+  // hidden text, not aria-label (naming a generic span is prohibited and often ignored), and the
+  // braces are hidden so punctuation settings don't change what is read.
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('span');
+      dom.className = 'field-token';
+      dom.dataset.field = node.attrs.name;
+      dom.setAttribute('contenteditable', 'false');
+      dom.innerHTML = '<span class="sr-only">field: </span><span aria-hidden="true">{{</span><span></span><span aria-hidden="true">}}</span>';
+      dom.children[2]!.textContent = node.attrs.name;
+      return { dom };
+    };
+  },
+  addInputRules() {
+    return [
+      nodeInputRule({
+        find: /\{\{\s*(\w+)\s*\}\}$/,
+        type: this.type,
+        getAttributes: (match) => ({ name: match[1], raw: match[0] }),
+      }),
+    ];
+  },
+});
+
+/**
+ * Tab and Shift+Tab always leave the editor (accessibility.md 2.1.2): list items and tables bind
+ * them by default. Returning true from a DOM handler skips every keymap without preventDefault, so
+ * the browser moves focus. Lists nest with the toolbar's indent buttons instead.
+ */
+const TabLeaves = Extension.create({
+  name: 'tabLeaves',
+  addProseMirrorPlugins() {
+    return [new Plugin({ props: { handleDOMEvents: { keydown: (_view, event) => event.key === 'Tab' } } })];
   },
 });
 
@@ -109,4 +147,5 @@ export const legacyExtensions: Extensions = [
   LegacyTableCell,
   LegacyTableHeader,
   Field,
+  TabLeaves,
 ];
