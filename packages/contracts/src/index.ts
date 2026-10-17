@@ -7,4 +7,5 @@ export interface ApiErrorBody {
   /** Officer `/api` only (login, J13). */
   triesLeft?: number;
   retryAfterSeconds?: number;
+  expiresAt?: number;
 }

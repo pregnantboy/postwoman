@@ -50,8 +50,32 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
   await axe(page);
 
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', /^mailto:|^https:/);
+
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByText("You've signed out.")).toBeFocused();
   await page.goto('/');
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
+});
+
+test('same address again during the resend wait: no new mail, the earlier code still works', async ({ page }) => {
+  const email = `e2e-wait-${Date.now()}@open.gov.sg`;
+  await page.goto('/login');
+  await page.getByRole('textbox', { name: 'Email address' }).fill(email);
+  await page.getByRole('button', { name: 'Get code' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  const otp = await codeFor(email);
+
+  await page.reload(); // the page forgets the code's expiry
+  await page.getByRole('textbox', { name: 'Email address' }).fill(email);
+  await page.getByRole('button', { name: 'Get code' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'We already sent a code' })).toHaveText(
+    `We already sent a code to ${email}. Use that code, or ask for a new one when the wait ends.`,
+  );
+  await expect(page.getByRole('textbox', { name: 'Code' })).toBeFocused();
+  await expect(page.getByText(/It works until \d{1,2}:\d{2} [ap]m\./)).toBeVisible(); // from the server, not guessed
+  expect(await codeFor(email)).toBe(otp);
+  await page.getByRole('textbox', { name: 'Code' }).fill(otp);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
 });

@@ -29,7 +29,7 @@ describe('loadConfig', () => {
 
   it('production needs DB TLS, rediss:// and real sender/OTP key values', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL })).toThrow(
-      /^Invalid config: DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, SUPPORT_EMAIL, OTP_HMAC_KEY$/,
+      /^Invalid config: DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, CONTACT_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY$/,
     );
     const prod = {
       NODE_ENV: 'production',
@@ -38,7 +38,8 @@ describe('loadConfig', () => {
       DB_OPTIONS: '-c statement_timeout=30s',
       REDIS_URL: 'rediss://app:pw@r:6379',
       MAIL_FROM: 'Postwoman <donotreply@example.gov.sg>',
-      SUPPORT_EMAIL: 'support@example.gov.sg',
+      CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
+      TRUST_PROXY_HOPS: '1',
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',
     };
     expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem' });

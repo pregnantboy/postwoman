@@ -83,3 +83,28 @@ it('no warning while more than 2 minutes are left; polling is a GET', async () =
   expect(calls.filter((c) => c.startsWith('POST'))).toEqual([]);
   act(() => root.unmount());
 });
+
+it('a failed session check (not a 401) offers "Try again"', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal('fetch', async () => new Response('{}', { status: 503 }));
+  const root = await mount();
+  expect(document.body.textContent).toContain("We couldn't load Postwoman. Check your connection and try again.");
+  serve(10 * 60_000, 12 * 60 * 60_000);
+  await act(async () => document.querySelector<HTMLButtonElement>('main button')!.click());
+  expect(document.body.textContent).toContain('Page button');
+  act(() => root.unmount());
+});
+
+it('keystrokes and clicks extend the session at most once per 5 minutes (D-059)', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serve(25 * 60_000, 12 * 60 * 60_000);
+  const root = await mount();
+  const posts = () => calls.filter((c) => c === 'POST /api/auth/session').length;
+  await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' })));
+  expect(posts()).toBe(0); // within 5 min of loading
+  await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
+  await act(async () => document.dispatchEvent(new PointerEvent('pointerdown')));
+  await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' })));
+  expect(posts()).toBe(1);
+  act(() => root.unmount());
+});

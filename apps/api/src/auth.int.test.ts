@@ -162,7 +162,10 @@ describe('OTP login (S-010)', () => {
     const first = lastCode();
     const again = await call('POST', '/api/auth/otp', { email: 'd@moh.gov.sg' });
     expect(again.status).toBe(429);
-    expect(await again.json()).toMatchObject({ code: 'otp_resend_wait', retryAfterSeconds: 30 });
+    expect(mail).toHaveLength(1); // no new mail for the early resend
+    const body = (await again.json()) as { code: string; retryAfterSeconds: number; expiresAt: number };
+    expect(body).toMatchObject({ code: 'otp_resend_wait', retryAfterSeconds: 30 });
+    expect(body.expiresAt - Date.now()).toBeGreaterThan(9 * 60_000); // the earlier code's expiry (J13)
     expect(Number(again.headers.get('retry-after'))).toBe(30);
     // Age the code past the wait, then resend.
     const [key] = await redis.keys('otp:*');
@@ -204,15 +207,26 @@ describe('OTP login (S-010)', () => {
     for (const email of ['g1@moh.gov.sg', 'g2@moh.gov.sg', 'g3@moh.gov.sg']) statuses.push((await call('POST', '/api/auth/otp', { email })).status);
     expect(statuses).toEqual([200, 200, 429]);
     // Structured lines for the infra §7 alarms: two sends, one ceiling hit; no address or IP in them.
-    const lines = logs.map((l) => JSON.parse(l) as { event?: string; limiter?: string });
+    type Line = { event?: string; limiter?: string; service?: string; _aws?: { CloudWatchMetrics: { Namespace: string; Dimensions: string[][]; Metrics: { Name: string }[] }[] } };
+    const lines = logs.map((l) => JSON.parse(l) as Line);
     expect(lines.filter((l) => l.event === 'otp_sent')).toHaveLength(2);
-    expect(lines.filter((l) => l.event === 'rate_limited').map((l) => l.limiter)).toEqual(['otp:send:global']);
+    const limited = lines.filter((l) => l.event === 'rate_limited');
+    expect(limited).toMatchObject([
+      { service: 'api', limiter: 'global', rate_limited: 1, _aws: { CloudWatchMetrics: [{ Namespace: 'Postwoman', Dimensions: [['service', 'limiter']], Metrics: [{ Name: 'rate_limited', Unit: 'Count' }] }] } },
+    ]);
     expect(logs.join('')).not.toContain('g3@moh.gov.sg');
   });
 
-  it('serves the support address the login page links to', async () => {
-    const { call } = start({ SUPPORT_EMAIL: 'help@example.gov.sg' });
-    expect(await (await call('GET', '/api/auth/config')).json()).toEqual({ supportEmail: 'help@example.gov.sg' });
+  it('serves the contact URL the pages link to (D-058)', async () => {
+    const { call } = start({ CONTACT_URL: 'https://go.gov.sg/postman-contact-us' });
+    expect(await (await call('GET', '/api/auth/config')).json()).toEqual({ contactUrl: 'https://go.gov.sg/postman-contact-us' });
+  });
+
+  it('a resend-wait 429 is not counted as rate_limited', async () => {
+    const { call } = start();
+    await call('POST', '/api/auth/otp', { email: 'w@moh.gov.sg' });
+    expect((await call('POST', '/api/auth/otp', { email: 'w@moh.gov.sg' })).status).toBe(429);
+    expect(logs.filter((l) => l.includes('"event":"rate_limited"'))).toEqual([]);
   });
 
   it('checks the CSRF header on the pre-session routes too', async () => {
@@ -222,17 +236,6 @@ describe('OTP login (S-010)', () => {
     expect(mail).toHaveLength(0);
   });
 
-  it('a disabled user can not sign in', async () => {
-    const { call } = start();
-    await q(`INSERT INTO users (email, disabled_at) VALUES ('gone@moh.gov.sg', now())`);
-    await call('POST', '/api/auth/otp', { email: 'gone@moh.gov.sg' });
-    const res = await call('POST', '/api/auth/login', { email: 'gone@moh.gov.sg', otp: lastCode() });
-    expect(res.status).toBe(403);
-    expect(res.headers.get('set-cookie')).toBeNull();
-  });
-});
-
-describe('sessions and logout (S-011)', () => {
   it('login rotates the session id; the old one is dead (fixation, SA F13)', async () => {
     const { call } = start();
     const first = await signIn(call, 'h@moh.gov.sg');
@@ -308,14 +311,6 @@ describe('sessions and logout (S-011)', () => {
     for (const id of [a, b]) expect((await call('GET', '/api/auth/session', undefined, withCookie(id))).status).toBe(401);
     expect((await call('GET', '/api/auth/session', undefined, withCookie(other))).status).toBe(200);
     expect(await q(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'auth.logout_everywhere'`)).toEqual([{ n: 1 }]);
-  });
-
-  it('a user disabled by ops SQL loses access on the next request (SA F19)', async () => {
-    const { call } = start();
-    const id = await signIn(call, 'p@moh.gov.sg');
-    await q(`UPDATE users SET disabled_at = now() WHERE email = 'p@moh.gov.sg'`);
-    expect((await call('GET', '/api/auth/session', undefined, withCookie(id))).status).toBe(401);
-    expect(await redis.keys('sess:*')).toEqual([]);
   });
 
   it('user_sess drops ids whose session expired', async () => {

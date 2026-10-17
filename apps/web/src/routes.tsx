@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isRouteErrorResponse, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
-import { api } from './api.js';
+import { api, type LoginNotice } from './api.js';
+import { useContactUrl } from './contact.js';
 import { LoginPage } from './auth/LoginPage.js';
 import { RequireSession, useSignedIn } from './auth/RequireSession.js';
 
@@ -10,6 +11,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   // After sign-in the officer lands with focus on the page's h1 (J13).
   const h1 = useRef<HTMLHeadingElement>(null);
   const { state } = useLocation() as { state: { focusH1?: boolean } | null };
+  const contactUrl = useContactUrl();
   useEffect(() => {
     if (state?.focusH1) h1.current?.focus();
   }, [state]);
@@ -28,27 +30,35 @@ export function Page({ title, children }: { title: string; children: ReactNode }
         </h1>
         {children}
       </main>
+      {/* Same place on every page (WCAG 3.2.6, D-058); left out until the address is known. */}
+      <footer>{contactUrl && <a href={contactUrl}>Contact us</a>}</footer>
     </>
   );
 }
 
 function Home() {
   const { user } = useSignedIn();
-  const signOut = async (path: string) => {
-    await api('POST', path);
-    location.assign('/login');
+  const [error, setError] = useState('');
+  const signOut = async (path: string, notice: LoginNotice) => {
+    try {
+      await api('POST', path);
+      location.assign(`/login?reason=${notice}`);
+    } catch {
+      setError("We couldn't sign you out. Try again.");
+    }
   };
   return (
     <Page title="Home">
       <p>Signed in as {user.email}. Postwoman is being built.</p>
       <p>
-        <button type="button" onClick={() => void signOut('/api/auth/logout')}>
+        <button type="button" onClick={() => void signOut('/api/auth/logout', 'signed_out')}>
           Sign out
         </button>{' '}
-        <button type="button" onClick={() => void signOut('/api/auth/logout-everywhere')}>
-          Sign out everywhere
+        <button type="button" onClick={() => void signOut('/api/auth/logout-everywhere', 'signed_out_all')}>
+          Sign out on all devices
         </button>
       </p>
+      {error && <p role="alert">{error}</p>}
     </Page>
   );
 }

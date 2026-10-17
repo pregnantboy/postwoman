@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useOutletContext } from 'react-router';
-import { api, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
+import { api, ApiError, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
 
 export interface SignedIn {
   user: { id: number; email: string };
@@ -10,6 +10,7 @@ export const useSignedIn = () => useOutletContext<SignedIn>();
 
 const WARN_MS = 2 * 60_000;
 const POLL_MS = 30_000;
+const ACTIVITY_MS = 5 * 60_000; // D-059: keystrokes and clicks extend the session, at most once per 5 min
 
 /**
  * Layout for pages that need a session. A 401 anywhere goes to /login keeping the page (api.ts).
@@ -18,10 +19,30 @@ const POLL_MS = 30_000;
  */
 export function RequireSession() {
   const [signedIn, setSignedIn] = useState<SignedIn | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    void api<SignedIn>('GET', '/api/auth/session').then(setSignedIn);
-  }, []);
-  if (!signedIn) return <p className="visually-hidden" role="status">Loading…</p>;
+    setFailed(false);
+    setSlow(false);
+    // Nothing visible for the first second, then "Loading…" (J13).
+    const t = setTimeout(() => setSlow(true), 1000);
+    api<SignedIn>('GET', '/api/auth/session').then(setSignedIn, (err: unknown) => {
+      if (!(err instanceof ApiError && err.status === 401)) setFailed(true); // a 401 is already on its way to /login
+    }).finally(() => clearTimeout(t));
+    return () => clearTimeout(t);
+  }, [attempt]);
+  if (failed) {
+    return (
+      <main id="main" tabIndex={-1}>
+        <p role="alert">We couldn't load Postwoman. Check your connection and try again.</p>
+        <button type="button" onClick={() => setAttempt((a) => a + 1)}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (!signedIn) return <p role="status">{slow ? 'Loading…' : ''}</p>;
   return (
     <>
       <Outlet context={signedIn} />
@@ -36,7 +57,23 @@ function SessionTimeout() {
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<Element | null>(null);
 
+  const [error, setError] = useState('');
   useEffect(() => onSessionTimes(setTimes), []);
+  // The officer's own keystrokes and clicks count as activity (D-059); polling and autosave don't.
+  useEffect(() => {
+    let last = Date.now();
+    const active = () => {
+      if (Date.now() - last < ACTIVITY_MS) return;
+      last = Date.now();
+      void api('POST', '/api/auth/session').catch(() => undefined);
+    };
+    document.addEventListener('keydown', active, true);
+    document.addEventListener('pointerdown', active, true);
+    return () => {
+      document.removeEventListener('keydown', active, true);
+      document.removeEventListener('pointerdown', active, true);
+    };
+  }, []);
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now()), 5_000);
     const poll = setInterval(() => void api('GET', '/api/auth/session'), POLL_MS);
@@ -61,21 +98,27 @@ function SessionTimeout() {
       returnFocus.current = document.activeElement;
       d.showModal(); // focus goes to the first button
     } else if (!kind && d.open) {
-      d.close();
+      close(); // another tab kept the session alive
     }
   }, [kind]);
 
-  const close = () => {
+  function close() {
+    setError('');
     dialog.current?.close();
     (returnFocus.current as HTMLElement | null)?.focus?.();
-  };
+  }
+  // Closed only once the server has extended the session, so the officer is never told wrongly.
   const stay = async () => {
-    close();
-    await api('POST', '/api/auth/session');
+    try {
+      await api('POST', '/api/auth/session');
+      close();
+    } catch {
+      setError("We couldn't keep you signed in. Try again.");
+    }
   };
   const signOut = async () => {
     await api('POST', '/api/auth/logout').catch(() => undefined);
-    location.assign('/login');
+    location.assign('/login?reason=signed_out');
   };
 
   const at = times ? clock(kind === 'absolute' ? times.absoluteExpiresAt : times.idleExpiresAt) : '';
@@ -105,6 +148,7 @@ function SessionTimeout() {
           <p id="timeout-text">
             For your security, you'll be signed out at {at} because you haven't used Postwoman for a while. Your drafts are saved.
           </p>
+          {error && <p role="alert">{error}</p>}
           <button type="button" onClick={() => void stay()}>
             Stay signed in
           </button>{' '}

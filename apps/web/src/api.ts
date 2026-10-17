@@ -6,6 +6,7 @@ export interface ApiErrorBody {
   message: string;
   triesLeft?: number;
   retryAfterSeconds?: number;
+  expiresAt?: number;
 }
 
 export class ApiError extends Error {
@@ -23,6 +24,10 @@ export interface SessionTimes {
 }
 
 let times: SessionTimes | null = null;
+// Server clock minus this PC's clock, from the Date header, so a PC a few minutes off isn't warned
+// or signed out early (UX-12). Server times are turned into local ones before anything compares them.
+let skew = 0;
+export const toLocal = (serverMs: number) => serverMs - skew;
 const listeners = new Set<(t: SessionTimes) => void>();
 
 export const sessionTimes = () => times;
@@ -32,13 +37,15 @@ export function onSessionTimes(fn: (t: SessionTimes) => void): () => void {
 }
 
 export type SignOutReason = 'idle' | 'absolute' | 'other';
+/** Why the login page is shown: a 401 (above) or the officer signing out (J13 notices). */
+export type LoginNotice = SignOutReason | 'signed_out' | 'signed_out_all';
 
 /** Only a same-origin path: one leading `/`, not `//` or `/\` (open redirect). */
 export function safeNext(next: string | null | undefined): string {
   return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
 }
 
-export function loginUrl(reason?: SignOutReason, next = location.pathname + location.search): string {
+export function loginUrl(reason?: LoginNotice, next = location.pathname + location.search): string {
   const params = new URLSearchParams({ next: safeNext(next) });
   if (reason) params.set('reason', reason);
   return `/login?${params}`;
@@ -57,10 +64,12 @@ export async function api<T = unknown>(method: 'GET' | 'POST', path: string, bod
   if (method !== 'GET') headers['x-postwoman-csrf'] = '1';
   if (body !== undefined) headers['content-type'] = 'application/json';
   const res = await fetch(path, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) });
+  const serverNow = Date.parse(res.headers.get('date') ?? '');
+  if (serverNow) skew = serverNow - Date.now();
   const idle = Number(res.headers.get('x-session-idle-expires-at'));
   const absolute = Number(res.headers.get('x-session-absolute-expires-at'));
   if (idle && absolute) {
-    times = { idleExpiresAt: idle, absoluteExpiresAt: absolute };
+    times = { idleExpiresAt: toLocal(idle), absoluteExpiresAt: toLocal(absolute) };
     listeners.forEach((fn) => fn(times!));
   }
   if (res.status === 401 && on401 === 'login') {

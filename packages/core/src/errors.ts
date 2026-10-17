@@ -8,7 +8,7 @@ export class AppError extends Error {
     /** Per-field details for officer forms. Never sent on /v1 (legacy shape has two keys). */
     readonly fields?: { path: string; message: string }[],
     /** Officer /api only: what the page needs to word the error (J13). `retryAfterSeconds` also sets Retry-After. */
-    readonly extra?: { triesLeft?: number; retryAfterSeconds?: number },
+    readonly extra?: { triesLeft?: number; retryAfterSeconds?: number; expiresAt?: number },
   ) {
     super(message);
   }

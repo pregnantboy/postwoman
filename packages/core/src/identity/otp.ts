@@ -87,8 +87,10 @@ export async function requestOtp(
   const now = Date.now();
   const age = (await redis.eval(PUT, 1, k.otp, mac(config.OTP_HMAC_KEY, email, otp).toString('base64'), TRIES, now, RESEND_MS, TTL_MS)) as number;
   if (age >= 0) {
+    // The earlier code still works; say until when, so the page doesn't guess (J13 "Code already sent").
     const retryAfterSeconds = Math.ceil((RESEND_MS - age) / 1000);
-    throw new AppError(429, 'otp_resend_wait', 'Wait before asking for a new code', undefined, { retryAfterSeconds });
+    const expiresAt = now - age + TTL_MS;
+    throw new AppError(429, 'otp_resend_wait', 'Wait before asking for a new code', undefined, { retryAfterSeconds, expiresAt });
   }
   try {
     // Legacy wording and the IP line (auth.service.ts:222-233). The code is never logged.

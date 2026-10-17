@@ -46,7 +46,7 @@ export function createAuthenticate({ db, redis }: AuthDeps): Authenticate {
     const session = id ? await identity.getSession(redis, id, { touch }) : null;
     const user = session && (await identity.activeUser(db, session.userId));
     if (!id || !session || !user) {
-      if (id && session) await identity.deleteSession(redis, id); // disabled by ops (SA F19)
+      if (id && session) await identity.deleteSession(redis, id); // user row gone
       throw new AppError(401, 'unauthenticated', 'Sign in to carry on');
     }
     sessionHeaders(res, session);
@@ -55,10 +55,28 @@ export function createAuthenticate({ db, redis }: AuthDeps): Authenticate {
   };
 }
 
-/** One structured line per 429, by limiter; `otp:send:global` is the D-056 ceiling alarm. */
+/**
+ * One CloudWatch EMF log line per count (infra §7 alarms), through pino; no metrics library.
+ * Namespace Postwoman, dimension service=api (+ limiter). Never an email or IP.
+ */
+function metric(req: Request, name: 'otp_sent' | 'rate_limited', dims: { limiter?: string } = {}) {
+  const dimensions = ['service', ...Object.keys(dims)];
+  req.log.info(
+    {
+      _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: 'Postwoman', Dimensions: [dimensions], Metrics: [{ Name: name, Unit: 'Count' }] }] },
+      service: 'api',
+      ...dims,
+      [name]: 1,
+      event: name,
+    },
+    name,
+  );
+}
+
+/** One rate_limited count per 429 from a limiter (ip | email | global; global is the D-056 ceiling). The resend wait isn't one. */
 function logRateLimit(req: Request, err: unknown) {
   const limiter = (err as { limiter?: unknown }).limiter;
-  if (typeof limiter === 'string') req.log.warn({ event: 'rate_limited', limiter }, 'rate limited');
+  if (typeof limiter === 'string') metric(req, 'rate_limited', { limiter });
 }
 
 // The resource is the caller's own session, which `auth: 'session'` already proved.
@@ -80,7 +98,7 @@ export function authRoutes(app: Express, deps: AuthDeps) {
   route(app, {
     method: 'get', path: '/api/auth/config', auth: 'public', access: publicAccess,
     params: noParams, query: noQuery, body: noBody,
-    handler: (_i, _req, res) => res.json({ supportEmail: config.SUPPORT_EMAIL }),
+    handler: (_i, _req, res) => res.json({ contactUrl: config.CONTACT_URL }),
   });
 
   route(app, {
@@ -91,7 +109,7 @@ export function authRoutes(app: Express, deps: AuthDeps) {
         logRateLimit(req, err);
         throw err;
       });
-      req.log.info({ event: 'otp_sent' }, 'otp sent'); // counted for the OTP volume alarm (infra §7)
+      metric(req, 'otp_sent'); // OTP volume alarm (infra §7)
       res.json(sent);
     },
   });
