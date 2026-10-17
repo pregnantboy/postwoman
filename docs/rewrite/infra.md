@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.10, Sprint 2: S-007/S-008 config and secret format as built (D-053, D-054, D-056).** Checked against:
+Owner: infra-expert. Status: **v0.11, Sprint 2 as built (code at 3ebb365): S-007/S-008/S-010/S-011 config, secrets and compose (D-053, D-054, D-056, D-058).** Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
