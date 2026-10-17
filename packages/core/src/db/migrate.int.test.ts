@@ -1,18 +1,21 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { LEGACY_ID_START } from './columns.js';
+import { createDb } from './client.js';
 import { runMigrations } from './migrate.js';
 import { SEED_OFFICER_EMAIL, seed } from './seed.js';
 
 let pgc: TestPostgres;
 let migrator: pg.Pool;
+let end: () => Promise<unknown>;
 
 beforeAll(async () => {
   pgc = await startPostgres();
-  migrator = new pg.Pool({ host: pgc.host, port: pgc.port, database: pgc.database, user: 'migrator', password: 'migrator' });
-  const db = drizzle({ client: migrator, casing: 'snake_case' });
+  // Through the app's own client and DATABASE_URL, as the migrate task runs.
+  const m = createDb({ DATABASE_URL: pgc.url('migrator_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
+  ({ pool: migrator, end } = m);
+  const db = m.db;
   await runMigrations(db);
   await runMigrations(db); // second run is a no-op
   await seed(db);
@@ -20,24 +23,22 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await migrator?.end();
+  await end?.();
   await pgc?.container.stop();
 });
 
 const q = async (sql: string, params: unknown[] = []) => (await migrator.query(sql, params)).rows;
 
-describe('migrations from empty, as migrator (B46)', () => {
+describe('migrations from empty, as migrator_user (B46)', () => {
   it('creates every architecture §5.1 table', async () => {
     const rows = await q(`SELECT relname AS tablename FROM pg_class
       WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND NOT relispartition ORDER BY 1`);
     expect(rows.map((r) => r.tablename)).toEqual(
       [
-        'agencies', 'allowed_emails', 'api_keys', 'audit_log', 'campaign_runs', 'campaign_stats_shards',
-        'campaigns', 'common_attachments', 'deliveries', 'delivery_events', 'domains', 'email_blacklist',
-        'email_templates', 'feature_flags', 'from_addresses', 'import_rows', 'imports',
-        'mailing_list_members', 'mailing_lists', 'notice_dismissals', 'notices', 'protected_messages',
-        'suppression_policy', 'suppressions', 'transactional_email_recipients', 'transactional_emails',
-        'users',
+        'api_keys', 'audit_log', 'campaign_runs', 'campaign_stats_shards', 'campaigns', 'common_attachments',
+        'deliveries', 'delivery_events', 'email_blacklist', 'email_templates', 'feature_flags', 'import_rows',
+        'imports', 'mailing_list_members', 'mailing_lists', 'protected_messages', 'suppression_policy',
+        'suppressions', 'transactional_email_recipients', 'transactional_emails', 'users',
       ].sort(),
     );
   });
@@ -49,42 +50,65 @@ describe('migrations from empty, as migrator (B46)', () => {
     ]);
   });
 
-  it('starts legacy-id sequences at the placeholder, others at 1', async () => {
-    const rows = await q(`SELECT sequencename, start_value FROM pg_sequences WHERE sequencename IN
-      ('users_id_seq', 'campaigns_id_seq', 'transactional_emails_id_seq', 'mailing_lists_id_seq') ORDER BY 1`);
-    expect(rows).toEqual([
-      { sequencename: 'campaigns_id_seq', start_value: String(LEGACY_ID_START) },
-      { sequencename: 'mailing_lists_id_seq', start_value: '1' },
-      { sequencename: 'transactional_emails_id_seq', start_value: String(LEGACY_ID_START) },
-      { sequencename: 'users_id_seq', start_value: String(LEGACY_ID_START) },
-    ]);
-  });
-
-  it('accepts explicit legacy ids (BY DEFAULT, not ALWAYS)', async () => {
-    await q(`INSERT INTO users (id, email) VALUES (42, 'legacy@agency.gov.sg')`);
-    expect(await q(`SELECT id FROM users WHERE email = 'legacy@agency.gov.sg'`)).toEqual([{ id: '42' }]);
+  it('starts every id sequence at 1 (no legacy offsets, D-045)', async () => {
+    const rows = await q(`SELECT DISTINCT start_value FROM pg_sequences WHERE schemaname = 'public'`);
+    expect(rows).toEqual([{ start_value: '1' }]);
   });
 
   it('users.email is unique case-insensitively', async () => {
     await expect(q(`INSERT INTO users (email) VALUES ('OFFICER@open.gov.sg')`)).rejects.toThrow(/users_email_lower_key/);
   });
 
-  it('seed creates a whitelisted officer', async () => {
-    const rows = await q(
-      `SELECT u.id, d.pattern FROM users u JOIN domains d ON d.id = u.domain_id
-       JOIN allowed_emails a ON a.email = u.email WHERE u.email = $1`,
-      [SEED_OFFICER_EMAIL],
-    );
-    expect(rows).toEqual([{ id: String(LEGACY_ID_START), pattern: '@open.gov.sg' }]);
+  it('seed creates only the dev officer, with the first id', async () => {
+    expect(await q(`SELECT id, email FROM users`)).toEqual([{ id: '1', email: SEED_OFFICER_EMAIL }]);
   });
 
-  it('app roles can read and write tables', async () => {
-    const api = await pgc.client('api');
+  it('server_user has DML on app tables, no DDL', async () => {
+    const su = await pgc.client('server_user');
     try {
-      await api.query(`INSERT INTO agencies (name) VALUES ('Test Agency')`);
-      expect((await api.query(`SELECT count(*)::int AS n FROM agencies`)).rows[0].n).toBe(2);
+      await su.query(`INSERT INTO mailing_lists (owner_user_id, name) VALUES (1, 'l')`);
+      await su.query(`UPDATE mailing_lists SET name = 'l2'`);
+      await su.query(`DELETE FROM mailing_lists`);
+      await expect(su.query(`CREATE TABLE public.x (id int)`)).rejects.toThrow(/permission denied/);
+      await expect(su.query(`TRUNCATE users`)).rejects.toThrow(/permission denied/);
     } finally {
-      await api.end();
+      await su.end();
+    }
+  });
+
+  it('server_user may only INSERT and SELECT audit_log, only SELECT suppression_policy (S-004)', async () => {
+    const su = await pgc.client('server_user');
+    try {
+      await su.query(`INSERT INTO audit_log (action) VALUES ('test')`);
+      expect((await su.query(`SELECT count(*)::int AS n FROM audit_log`)).rows[0].n).toBe(1);
+      await expect(su.query(`UPDATE audit_log SET action = 'x'`)).rejects.toThrow(/permission denied/);
+      await expect(su.query(`DELETE FROM audit_log`)).rejects.toThrow(/permission denied/);
+      expect((await su.query(`SELECT count(*)::int AS n FROM suppression_policy`)).rows[0].n).toBe(2);
+      await expect(su.query(`INSERT INTO suppression_policy VALUES ('x', 'list', true)`)).rejects.toThrow(/permission denied/);
+      await expect(su.query(`UPDATE suppression_policy SET enforced = false`)).rejects.toThrow(/permission denied/);
+      await expect(su.query(`DELETE FROM suppression_policy`)).rejects.toThrow(/permission denied/);
+    } finally {
+      await su.end();
+    }
+  });
+
+  it('writer and reader pools take DATABASE_URL, DATABASE_READ_URL and DB_OPTIONS', async () => {
+    const url = `${pgc.url('server_user')}?options=${encodeURIComponent('-c statement_timeout=1s')}`;
+    const app = createDb({
+      DATABASE_URL: url,
+      DATABASE_READ_URL: url,
+      DB_OPTIONS: '-c statement_timeout=30s -c lock_timeout=10s',
+      DB_POOL_MAX: 1,
+      DB_READ_POOL_MAX: 1,
+    });
+    try {
+      for (const db of [app.db, app.dbRead]) {
+        const { rows } = await db.execute(sql`SELECT current_user AS u, current_setting('statement_timeout') AS st,
+          current_setting('lock_timeout') AS lt, (SELECT count(*)::int FROM users) AS n`);
+        expect(rows).toEqual([{ u: 'server_user', st: '30s', lt: '10s', n: 1 }]);
+      }
+    } finally {
+      await app.end();
     }
   });
 });
@@ -140,7 +164,7 @@ describe('partitioning (pg_partman v5)', () => {
   });
 
   it('routes a delivery into the current month partition', async () => {
-    await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'c') `, [LEGACY_ID_START]);
+    await q(`INSERT INTO campaigns (owner_user_id, name) VALUES (1, 'c')`);
     const [{ id: campaignId }] = await q(`SELECT id FROM campaigns WHERE name = 'c'`);
     const [{ id: runId }] = await q(`INSERT INTO campaign_runs (campaign_id, kind) VALUES ($1, 'initial') RETURNING id`, [campaignId]);
     await q(
@@ -158,11 +182,11 @@ describe('partitioning (pg_partman v5)', () => {
                 WHERE i.inhparent = 'public.deliveries'::regclass`)) as { relname: string; reloptions: string[] }[];
     const before = new Set((await children()).map((c) => c.relname));
     await q(`UPDATE partman.part_config SET premake = 6 WHERE parent_table = 'public.deliveries'`);
-    const jobs = await pgc.client('jobs');
+    const su = await pgc.client('server_user');
     try {
-      await jobs.query(`SELECT ops.run_partition_maintenance()`);
+      await su.query(`SELECT ops.run_partition_maintenance()`);
     } finally {
-      await jobs.end();
+      await su.end();
     }
     const added = (await children()).filter((c) => !before.has(c.relname));
     expect(added.length).toBeGreaterThanOrEqual(3);
@@ -171,29 +195,22 @@ describe('partitioning (pg_partman v5)', () => {
         expect.arrayContaining(['fillfactor=85', 'autovacuum_vacuum_scale_factor=0.01', 'autovacuum_vacuum_cost_limit=2000']),
       );
     }
-    const api = await pgc.client('api');
+    const su2 = await pgc.client('server_user');
     try {
-      await api.query(`SELECT count(*) FROM public.${added[0]!.relname}`);
+      await su2.query(`SELECT count(*) FROM public.${added[0]!.relname}`);
     } finally {
-      await api.end();
+      await su2.end();
     }
     await q(`UPDATE partman.part_config SET premake = 3 WHERE parent_table = 'public.deliveries'`);
   });
 
-  it('jobs can run maintenance through the wrapper but has no DDL of its own', async () => {
-    const jobs = await pgc.client('jobs');
+  it('server_user can run maintenance through the wrapper but not partman directly', async () => {
+    const su = await pgc.client('server_user');
     try {
-      await jobs.query(`SELECT ops.run_partition_maintenance()`);
-      await expect(jobs.query(`CREATE TABLE public.x (id int)`)).rejects.toThrow(/permission denied/);
-      await expect(jobs.query(`SELECT partman.run_maintenance()`)).rejects.toThrow(/permission denied/);
+      await su.query(`SELECT ops.run_partition_maintenance()`);
+      await expect(su.query(`SELECT partman.run_maintenance()`)).rejects.toThrow(/permission denied/);
     } finally {
-      await jobs.end();
-    }
-    const api = await pgc.client('api');
-    try {
-      await expect(api.query(`SELECT ops.run_partition_maintenance()`)).rejects.toThrow(/permission denied/);
-    } finally {
-      await api.end();
+      await su.end();
     }
   });
 });

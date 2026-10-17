@@ -1,41 +1,20 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, integer, jsonb, pgTable, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
-import { createdAt, id, isIn, legacyId, ref, tstz } from '../db/index.js';
+import { check, integer, jsonb, pgTable, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 
-// architecture.md §5.1 Identity; legacy/backend/src/core/models/user/user.ts.
-export const agencies = pgTable('agencies', {
-  id: id(),
-  name: text().notNull(),
-  logoS3Key: text('logo_s3_key'), // explicit: snake_case casing would give logo_s_3_key
-  sesTenant: text(), // Q-018: SES tenants per agency, later, without a schema change
-});
-
-export const domains = pgTable('domains', {
-  id: id(),
-  pattern: text().notNull().unique(),
-  agencyId: ref().references(() => agencies.id),
-});
-
+// architecture.md §5.1 Identity; legacy/backend/src/core/models/user/user.ts. No agencies, domain
+// whitelist or admin flag: any .gov.sg address may log in (D-052).
 export const users = pgTable(
   'users',
   {
-    id: legacyId(),
+    id: id(),
     email: text().notNull(),
-    domainId: ref().references(() => domains.id),
     rateLimitPerS: integer().notNull().default(10),
-    isAdmin: boolean().notNull().default(false),
     createdAt: createdAt(),
     disabledAt: tstz(),
   },
   (t) => [uniqueIndex('users_email_lower_key').on(sql`lower(${t.email})`)],
 );
-
-export const allowedEmails = pgTable('allowed_emails', {
-  email: text().primaryKey(),
-  addedBy: ref(),
-  reason: text(),
-  createdAt: createdAt(),
-});
 
 export const apiKeys = pgTable(
   'api_keys',
@@ -43,8 +22,7 @@ export const apiKeys = pgTable(
     id: id(),
     userId: ref().notNull().references(() => users.id),
     label: text().notNull(),
-    scheme: text().notNull(),
-    clientId: text(),
+    clientId: text().notNull(),
     secretHash: text().notNull(),
     lastFive: text().notNull(),
     validUntil: tstz(),
@@ -53,11 +31,8 @@ export const apiKeys = pgTable(
     createdAt: createdAt(),
     deletedAt: tstz(),
   },
-  (t) => [
-    check('api_keys_scheme_check', isIn(t.scheme, ['v1', 'v2'])),
-    // ADR 0004: v2 keys are looked up by client_id.
-    uniqueIndex('api_keys_client_id_key').on(t.clientId).where(sql`${t.scheme} = 'v2'`),
-  ],
+  // Keys are pw_<clientId>_<secret>, looked up by client_id (architecture.md §5.1).
+  (t) => [uniqueIndex('api_keys_client_id_key').on(t.clientId)],
 );
 
 export const featureFlags = pgTable(
@@ -69,7 +44,7 @@ export const featureFlags = pgTable(
     value: jsonb().notNull(),
   },
   (t) => [
-    check('feature_flags_scope_check', isIn(t.scope, ['global', 'user', 'agency'])),
+    check('feature_flags_scope_check', isIn(t.scope, ['global', 'user'])),
     unique('feature_flags_key_scope_key').on(t.key, t.scope, t.scopeId).nullsNotDistinct(),
   ],
 );

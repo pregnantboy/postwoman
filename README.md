@@ -76,15 +76,16 @@ pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 st
 | Mail sink (fake SES) | http://localhost:8005 (JSON at `/messages`) |
 | S3 (SeaweedFS) | http://localhost:8333, path-style, key `local` / secret `localsecret`; buckets `uploads`, `attachments`, `exports`, `audit` |
 | ElasticMQ (SQS) | http://localhost:9324, UI http://localhost:9325 |
-| Postgres | `localhost:5432`, db `postwoman`; roles use password = role name (`migrator`, `api`, ...) |
+| Postgres | `localhost:5432`, db `postwoman`; users `migrator_user` and `server_user`, password = user name |
 | Redis | `localhost:6379` |
 
-`migrate` applies the migrations and seeds a whitelisted officer, `officer@open.gov.sg`. Login
+`migrate` applies the migrations as `migrator_user` and seeds one officer, `officer@open.gov.sg`. Login
 itself (email OTP) arrives with S-010; until then the web app is a shell page. If 5432 or 3000 is
 taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before `docker compose up`.
 
-After pulling changes to `packages/core/src/db/bootstrap.sql`, recreate the database with
-`docker compose down -v`: the bootstrap only runs on an empty volume.
+After pulling changes to `docker/postgres/local-users.sql` or `packages/core/src/db/pg-partman.sql`
+(the script the human runs in AWS), recreate the database with `docker compose down -v`: both only
+run on an empty volume. Sprint 2 (S-008) changed both, so an older volume needs this once.
 
 The worker runs both queues (`--role=all`). To run them as the two prod services instead:
 `docker compose --profile split-workers up -d --scale worker=0`.

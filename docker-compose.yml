@@ -13,14 +13,19 @@ x-app: &app
   environment: &app-env
     NODE_ENV: development
     LOG_LEVEL: info
-    PGHOST: postgres
-    PGDATABASE: postwoman
     REDIS_URL: redis://redis:6379
 
-x-worker-env: &worker-env
+# Every app service connects as server_user (D-046); both URLs hit the one local server. DB_OPTIONS
+# per service as in infra.md §3.
+x-server-env: &server-env
   <<: *app-env
-  PGUSER: worker
-  PGPASSWORD: worker
+  DATABASE_URL: postgres://server_user:server_user@postgres:5432/postwoman
+  DATABASE_READ_URL: postgres://server_user:server_user@postgres:5432/postwoman
+  DB_OPTIONS: -c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s
+
+x-jobs-env: &jobs-env
+  <<: *server-env
+  DB_OPTIONS: -c statement_timeout=5min -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=10min
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
@@ -35,9 +40,9 @@ services:
       POSTGRES_DB: postwoman
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # D-040: the same bootstrap the master user runs in AWS, then local-only passwords.
-      - ./packages/core/src/db/bootstrap.sql:/docker-entrypoint-initdb.d/01-bootstrap.sql:ro
-      - ./docker/postgres/local-passwords.sql:/docker-entrypoint-initdb.d/02-local-passwords.sql:ro
+      # Local-only users (they exist already in AWS), then the pg_partman script the human runs (D-050).
+      - ./docker/postgres/local-users.sql:/docker-entrypoint-initdb.d/01-local-users.sql:ro
+      - ./packages/core/src/db/pg-partman.sql:/docker-entrypoint-initdb.d/02-pg-partman.sql:ro
     ports: ['127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'] # override if 5432 is taken
     healthcheck:
       # TCP, not the socket: the init server answers on the socket while initdb.d is still running.
@@ -109,18 +114,15 @@ services:
     command: ['sh', '-c', 'node packages/core/dist/db/migrate.js && node packages/core/dist/db/seed.js']
     environment:
       <<: *app-env
-      PGUSER: migrator
-      PGPASSWORD: migrator
+      DATABASE_URL: postgres://migrator_user:migrator_user@postgres:5432/postwoman
+      DB_OPTIONS: -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s
     depends_on:
       postgres: { condition: service_healthy }
 
   api:
     <<: *app
     command: ['node', 'apps/api/dist/main.js']
-    environment:
-      <<: *app-env
-      PGUSER: api
-      PGPASSWORD: api
+    environment: *server-env
     ports: ['127.0.0.1:${API_HOST_PORT:-3000}:3000']
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -132,24 +134,21 @@ services:
   worker:
     <<: *app
     command: ['node', 'apps/worker/dist/main.js', '--role=all']
-    environment: *worker-env
+    environment: *jobs-env # role=all runs jobs, so the worker-jobs timeouts (infra.md §3)
     depends_on: *worker-depends
 
   worker-send:
     <<: *app
     profiles: [split-workers]
     command: ['node', 'apps/worker/dist/main.js', '--role=send']
-    environment: *worker-env
+    environment: *server-env
     depends_on: *worker-depends
 
   worker-jobs:
     <<: *app
     profiles: [split-workers]
     command: ['node', 'apps/worker/dist/main.js', '--role=jobs']
-    environment:
-      <<: *app-env
-      PGUSER: jobs
-      PGPASSWORD: jobs
+    environment: *jobs-env
     depends_on: *worker-depends
 
   web:

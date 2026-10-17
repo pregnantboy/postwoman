@@ -12,13 +12,15 @@ export interface TestPostgres {
   host: string;
   port: number;
   database: string;
-  /** Connect as a bootstrap role (password = role name) or the superuser. */
-  client(user: 'postgres' | 'migrator' | 'api' | 'worker' | 'jobs' | 'readonly'): Promise<pg.Client>;
+  /** Connect as one of the two app users (password = user name) or the superuser. */
+  client(user: 'postgres' | 'migrator_user' | 'server_user'): Promise<pg.Client>;
+  /** postgres:// URL for an app user, as the DATABASE_URL secrets look (D-051). */
+  url(user: 'migrator_user' | 'server_user'): string;
 }
 
 /**
- * Postgres 17 + pg_partman from docker/postgres (the compose image), bootstrapped exactly as
- * compose does it: bootstrap.sql then local-passwords.sql, as the superuser (D-040).
+ * Postgres 17 + pg_partman from docker/postgres (the compose image), set up exactly as compose
+ * does it, as the superuser: local-users.sql, then the pg-partman.sql the human runs in AWS (D-050).
  */
 export async function startPostgres(): Promise<TestPostgres> {
   await GenericContainer.fromDockerfile(repo('docker/postgres')).build(IMAGE, { deleteOnExit: false });
@@ -37,11 +39,12 @@ export async function startPostgres(): Promise<TestPostgres> {
       await c.connect();
       return c;
     },
+    url: (user: string) => `postgres://${user}:${user}@${db.host}:${db.port}/${db.database}`,
   };
   const su = await db.client('postgres');
   try {
-    await su.query(readFileSync(repo('packages/core/src/db/bootstrap.sql'), 'utf8'));
-    await su.query(readFileSync(repo('docker/postgres/local-passwords.sql'), 'utf8'));
+    await su.query(readFileSync(repo('docker/postgres/local-users.sql'), 'utf8'));
+    await su.query(readFileSync(repo('packages/core/src/db/pg-partman.sql'), 'utf8'));
   } finally {
     await su.end();
   }

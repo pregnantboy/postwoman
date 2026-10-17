@@ -22,6 +22,13 @@
       "when": 1792138638576,
       "tag": "0002_partitioning",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792228947800,
+      "tag": "0003_d052_cleanup",
+      "breakpoints": true
     }
   ]
 }

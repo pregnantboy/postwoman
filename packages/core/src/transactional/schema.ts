@@ -1,5 +1,5 @@
 import { check, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
-import { createdAt, isIn, legacyId, ref, tstz } from '../db/index.js';
+import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { users } from '../identity/schema.js';
 
 // Same fields as legacy/backend/src/email/models/email-message-transactional.ts, values kept
@@ -7,7 +7,7 @@ import { users } from '../identity/schema.js';
 export const transactionalEmails = pgTable(
   'transactional_emails',
   {
-    id: legacyId(),
+    id: id(),
     userId: ref().notNull().references(() => users.id),
     from: text(),
     recipient: text().notNull(),

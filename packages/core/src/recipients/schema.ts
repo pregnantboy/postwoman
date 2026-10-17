@@ -86,7 +86,7 @@ export const suppressions = pgTable(
   },
   (t) => [
     check('suppressions_scope_type_check', isIn(t.scopeType, ['list', 'officer'])),
-    check('suppressions_via_check', isIn(t.via, ['link_v1', 'link_v2', 'one_click', 'migrated'])),
+    check('suppressions_via_check', isIn(t.via, ['link', 'one_click'])),
     // One active suppression per scope and address.
     uniqueIndex('suppressions_active_key')
       .on(t.scopeType, t.scopeId, t.recipientNormalised)

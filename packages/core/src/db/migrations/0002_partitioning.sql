@@ -1,6 +1,6 @@
 -- pg_partman v5 partitioning for deliveries (monthly by queued_at) and delivery_events (weekly by
 -- occurred_at); 0000 declares both PARTITION BY RANGE. architecture.md §5.2, D-040, infra.md §9.
--- Runs as migrator: the extension and partman grants come from bootstrap.sql.
+-- Runs as migrator_user: the extension and partman grants come from pg-partman.sql.
 
 -- A partitioned parent has no storage, so the deliveries storage params go on a template table that
 -- partman copies to each child. It must exist before create_parent makes the first children.
@@ -38,8 +38,8 @@ WHERE parent_table IN ('public.deliveries', 'public.delivery_events');
 UPDATE partman.part_config SET retention = '30 days', retention_keep_table = false
 WHERE parent_table = 'public.delivery_events';
 --> statement-breakpoint
--- Called hourly by the worker-jobs scheduler as `jobs`, which has no other DDL path. Owned by
--- migrator so new children are migrator-owned and retention drops work. The function form of
+-- Called hourly by the worker-jobs scheduler as `server_user`, which has no other DDL path. Owned by
+-- migrator_user so new children are migrator_user-owned and retention drops work. The function form of
 -- run_maintenance, because a SECURITY DEFINER routine can't run transaction control. lock_timeout
 -- stops partition DDL queuing behind a long transaction and stalling inserts; it retries next hour.
 CREATE FUNCTION ops.run_partition_maintenance() RETURNS void
@@ -54,4 +54,4 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION ops.run_partition_maintenance() FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION ops.run_partition_maintenance() TO jobs;
+GRANT EXECUTE ON FUNCTION ops.run_partition_maintenance() TO server_user;
