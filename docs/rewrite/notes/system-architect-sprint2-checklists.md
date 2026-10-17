@@ -174,6 +174,7 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | Date | Range | Story | Result | Findings sent |
 |---|---|---|---|---|
 | 2026-10-17 | `1947258`, `0bbe68f` (interleaved SHAs) | S-008 | **No fails.** C1 pending (orphan 0001-0003 files), C22 n/a, 2 should-fix. At `0bbe68f` in a clean worktree: lint, typecheck, `db:check` clean; 56 unit, 17 `db` int tests green; my probe of the privilege matrix as `server_user` matched C13-C16 | fullstack-engineer-2 + team-lead, 2026-10-17 |
+| 2026-10-17 | `9867d60` (S-007), `b4a978e` (S-004) | S-007, S-004 | **No fails.** D6 SIGTERM part and E4-E7 n/a (wiring is S-010/S-011); 3 should-fix. At `b4a978e` in a clean worktree: lint, typecheck, `db:check` clean; 60 unit, 34 int tests green; CA bundle checked with openssl | fullstack-engineer-2 + team-lead, 2026-10-17 |
 
 ### SA-12: S-008 (`1947258`, `0bbe68f`)
 
@@ -203,4 +204,37 @@ and a resend every 30 s resets the tries; the cookie is set for `Domain=.postman
 | C22 | n/a | nothing uses `dbRead` yet |
 
 Should-fix (not blocking): (1) `0000_init.sql` creates `ops.deliveries_template` relying on drizzle's migrator having created `ops` for its journal (`migrate.ts:11-13`); add `CREATE SCHEMA IF NOT EXISTS ops;` before it so the migration doesn't depend on `migrationsSchema`. (2) `migrate.int.test.ts:215-220` only SELECTs from a maintenance-made child; an INSERT there would prove the "app grants" in the test name (my probe shows the grant is right).
+
+### SA-13: S-007 (`9867d60`)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| D1 | pass | `config.ts:21-23` `DB_SSL_ROOT_CERT`; `db/client.ts:19-29` `{ ca, rejectUnauthorized: true }` on writer, reader and migrate (`:85`, `:107`); `?` rejected (S-008), tests in `config.test.ts`. Secret format: plain URL, no params (D-053) |
+| D2 | pass | `packages/core/certs/rds-ap-southeast-1-bundle.pem`, sha256 `3c696020…e979`; openssl: the three `Amazon RDS ap-southeast-1 Root CA` G1 roots (RSA2048, RSA4096, ECC384); `Dockerfile` `chmod -R a+rX packages/core/certs` |
+| D3 | pass | no `rejectUnauthorized: false` in the repo; hostname check proven by D4 |
+| D4 | pass | `db/client.int.test.ts:38-60`: TLS-only server; right CA (`pg_stat_ssl.ssl` true on both pools), other CA, IP not in cert, no TLS, unreadable CA file |
+| D5 | pass | `config.ts:26-31`; `config.test.ts` "production needs DB TLS and rediss://"; unreadable file → `Invalid config: DB_SSL_ROOT_CERT` at `createDb` |
+| D6 | pass; SIGTERM n/a | `db/client.ts:32-44` (`connectionTimeoutMillis` 10 s, `keepAlive`, `'error'` listener). Pools ended on SIGTERM carried to S-010 (first app to hold pools) |
+| D7 | pass | `db/client.ts:52-82`: on 25006 the checkout's `release` is swapped to pass the error, so pg-pool removes the client; `pool.query` and `withTx` retry up to pool size |
+| D8 | pass | no code needed: pg-pool removes a client released with an error or no longer queryable (`pg-pool/index.js` `_release`); `pool.query` releases with the error |
+| D9 | pass | `db/client.int.test.ts:62-109`: 3 idle stale clients, single INSERT and a 2-statement `withTx` both succeed, no read-only client left; `:111-118` 42P01 not retried |
+| D10 | pass | drizzle transactions take `pool.connect()` and `release()`; the per-client wrapper covers them (`:53-67`), test `:97-109` |
+| D11 | pass | `packages/core/src/redis.ts:10-16`; production requires `rediss://` (`config.ts:30`) |
+| D12 | pass | `redis.ts:14` `READONLY` → 2 |
+| D13 | pass | `redis.ts:15` (`blocking`: `maxRetriesPerRequest: null`; request path: 1 retry, connect 5 s, command 2 s) |
+| D14 | pass | `apps/worker/src/redis.int.test.ts`: TLS-only Redis, ACL user, default user off; wrong password and default user rejected; BullMQ Pro job processed |
+
+Should-fix (not blocking): (1) `db/client.ts:42` swallows pool errors silently; log a warning (error code and message, never the URL) so a failover shows in the logs. (2) `withTx` is the only transaction path that retries 25006; a direct `db.transaction()` evicts but doesn't retry. Make `withTx` the rule (lint `no-restricted-syntax` on `.transaction(` outside `db/`, or at least a doc comment on `Db`); I'll state it in arch §7.3 at SA-16. (3) `withTx(dbRead, …)` would retry a reader 25006 up to pool size; the distinct reader type (C18) with S-010 closes it.
+
+### SA-14: S-004 (`b4a978e`)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| E1 | pass | `admin/index.ts:6-62`: `audit(tx: Tx, entry)`, `AuditAction` closed union of every §8.3 action; `audit.int.test.ts:66-69` `@ts-expect-error` with a `Db` |
+| E2 | pass | `audit.int.test.ts:35-64` as `server_user`: commit together; throw after `audit()` → no rows; audit NOT NULL failure → action rolled back |
+| E3 | pass | `migrate.int.test.ts` "server_user privilege matrix": every public relation incl. maintenance-made children equals DML, except `audit_log` INSERT,SELECT and `suppression_policy` SELECT (all privilege types aggregated, so TRUNCATE/REFERENCES/TRIGGER would show); 42501 on UPDATE/DELETE/TRUNCATE `audit_log` and every write on `suppression_policy` |
+| E4 | n/a | `req.ip` / `TRUST_PROXY_HOPS` lands with S-010 |
+| E5 | n/a; comment pass | `admin/index.ts:44` rule stated; checked on the S-010/S-011 call sites |
+| E6 | n/a | auth actions wired in S-010/S-011 |
+| E7 | n/a | no audit reads yet |
 
