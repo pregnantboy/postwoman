@@ -1,29 +1,23 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-17, Sprint 2 kickoff)
+## Resume here (2026-10-17, Sprint 2 done, awaiting human review)
 
-- **State:** Sprint 1 done (S-001, S-002, S-003, S-031s), reviewed, on branch `build/sprint-1`, not pushed.
-  Human approved starting **Sprint 2** in a fresh session. Code go-ahead stands (D-038).
-- **Read first, in order:** this section and the Sprint 2 tables below; `decisions.md` D-038..D-052 (scope
-  changed a lot: D-045 brand-new app, no legacy data/links; D-046/D-050/D-051 Aurora, two DB users,
-  writer + read URLs, passwords; D-047/D-048 table merge/split; D-049 protected kept forever; D-052 any
-  `.gov.sg` login, one sender, no admin in MVP); `backlog.md` rows S-008, S-007, S-004, S-010, S-011,
-  S-031a; `architecture.md` v4.3; `infra.md` v0.9; `ux/journeys.md` J13, `ux/components.md`.
-- **Branch:** create `build/sprint-2` off `build/sprint-1`. Small commits; no push/PR without the human.
-- **Team:** spawn system-architect, infra-expert, ux-designer, fullstack-engineer by those names and
-  agent types. Brief each from the docs (they see nothing else). Same review protocol as Sprint 1 (D-038):
-  only fullstack-engineer writes code; reviewers review commit ranges only; findings to engineer + PM.
-- **Team git rule:** commit with `git commit -m "..." -- <own paths>` (shared index); never `git add -A`;
-  untracked `.codex/` and `AGENTS.md` belong to the human. ux-designer has no shell: PM commits ux/ files.
-- **Local machine notes:** Postgres host port 5432 is taken (use `POSTGRES_HOST_PORT=5433`); another app
-  listens on `*:3000`, so curl `127.0.0.1:3000`; BullMQ Pro token goes in user-level npm config.
-- **Done means:** backlog AC pass, with lint, typecheck, unit and integration test output pasted.
-- **Open for the human:** Q-009 hostname, Q-027 sender address, Q-012 volumes/SES quota, Q-013 BullMQ Pro
-  licence, Q-018 SES tenants, Q-010, Q-015, Q-016, Q-017. Human to-dos: push + `NPM_TASKFORCESH_TOKEN`
-  secret; Pulumi per `infra.md`; run the pg_partman script (`infra.md` §9) per env; capture Google Docs
-  and Outlook paste samples (S-031b, not this sprint).
-- **Not possible for agents:** manual NVDA/VoiceOver checks (S-031a AC) need the human; agents do
-  Playwright + axe and keyboard tests and list what needs a human screen-reader pass.
+- **State:** Sprint 2 built and reviewed on `build/sprint-2` (off `build/sprint-1`), not pushed. Code final at
+  `647967f`. Stories: S-008, S-007, S-004, S-010, S-011 done; S-031a done except the human NVDA/VoiceOver pass.
+  Decisions this sprint: D-053..D-060 in `decisions.md`.
+- **Docs in step:** `architecture.md` v4.4 (8a5fca3), `infra.md` v0.11 (4328e50), `ux/` (89e8260).
+- **Human to-dos:** (1) screen-reader pass, 24 checks in `notes/fullstack-engineer-editor-s031a-checklist.md`, plus
+  focus on the first button of the timeout dialogs (checks 3 and 4 reopen D-020 if they fail); (2) answer Q-027
+  sender address, Q-029 contact URL (production refuses the local defaults), and Q-009, Q-012, Q-013, Q-010,
+  Q-015..Q-018, Q-028; (3) Pulumi/secrets per `infra.md` §5, §13 (new: `OTP_HMAC_KEY`, `REDIS_URL` as `rediss://`,
+  URL secrets with no `?`, `TRUST_PROXY_HOPS=1`, `DB_SSL_ROOT_CERT`, WAF OTP rule, OTP alarms); (4) confirm or
+  overrule D-055 (palette) and D-060 (accepted lockout risk); (5) push + `NPM_TASKFORCESH_TOKEN` secret.
+- **Carried forward:** S-031b gets the D-057 deferrals; S-010 footer link on the session-check failure screen;
+  `e2e:stack` not in CI; OTP mail not yet behind `rl:ses:other` (S-082); `MAIL_FROM` required for `worker` once
+  workers send mail; `/editor` is a public stand-in page and must sit behind login before any real deploy.
+- **Team notes for next sprint:** Sprint 2 agents ran as `*-2` names plus `fullstack-engineer-editor`; plain
+  names are stale Sprint 1 agents and wake up if messaged. Same git rule (commit own paths only), same review
+  protocol (D-038). Local: `POSTGRES_HOST_PORT=5433`, use `localhost:5173` (Secure cookie), mail sink `:8005`.
 
 # Sprint 2 (build): data layer, audit, login, editor core
 
@@ -39,8 +33,8 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 | FE-13 | S-008 schema clean-up + two DB users + writer/read URLs | backlog S-008; arch §5, §5.2, §5.4, §8.2; D-046, D-050, D-051, D-052; SA proposals P1-P10 in `notes/system-architect-sprint1-checklists.md`; infra §3, §9, §12 | migration 0003, schema files, `core/config.ts`, `core/db/client.ts`, local init script, compose, testkit, int tests | AC pass; `drizzle-kit check` clean; int tests run migrations as `migrator_user`; config uses `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`; reviewed by SA-12 and IE-13 | done (1947258, 0bbe68f, 4c4461c; SA-12, IE-13 pass) |
 | FE-14 | S-007 AWS-ready DB/Redis clients | backlog S-007; arch §7.3, §8.2; infra §3, §5 | `core/db/client.ts`, Redis factory, tests | TLS verify-full with bundled CA, 25006 reconnect, Redis TLS + RBAC from URL, tested against TLS-enabled containers; tell infra-expert the final URL secret format | done (9867d60; SA-13, IE-14 pass) |
 | FE-15 | S-004 audit log | backlog S-004; arch §8.3 | `core/admin`, migration grants, tests | `admin.audit(tx, …)` in the caller's transaction; `server_user` INSERT/SELECT only on `audit_log`, SELECT only on `suppression_policy`, proven by int tests | done (b4a978e; SA-14 pass) |
-| FE-16 | S-010 email OTP login | backlog S-010; arch §4.2, §5.1, §8.1; D-052; `ux/journeys.md` J13 copy; legacy `legacy/backend/src/core/services/auth.service.ts`, `legacy/frontend/src/components/login/Login.tsx` | api routes, `core/identity`, web login pages, tests | 8-char OTP, 10 min, 4 tries, 30 s resend, per-IP and per-email limits in Redis; `.gov.sg` rule exact (`evilgov.sg` fails); OTP mail via fake SES visible in the sink; user row on first login; Playwright happy path | done (2301265..3ebb365; SA-15, UX-12, IE-15 pass) |
-| FE-17 | S-011 sessions and logout | backlog S-011; arch §4.2 (SameSite=Lax + CSRF header), §5.1 Redis keys; D-034 | session middleware, `route()` `session` auth, web idle warning, tests | cookie flags; 30 min idle with 2 min warning + "Stay signed in"; 12 h absolute; 401 → login keeping intended page; logout everywhere; FE-12's "clone to logged-in local stack" now met | done (2301265..3ebb365; SA-15, UX-12, IE-15 pass) |
+| FE-16 | S-010 email OTP login | backlog S-010; arch §4.2, §5.1, §8.1; D-052; `ux/journeys.md` J13 copy; legacy `legacy/backend/src/core/services/auth.service.ts`, `legacy/frontend/src/components/login/Login.tsx` | api routes, `core/identity`, web login pages, tests | 8-char OTP, 10 min, 4 tries, 30 s resend, per-IP and per-email limits in Redis; `.gov.sg` rule exact (`evilgov.sg` fails); OTP mail via fake SES visible in the sink; user row on first login; Playwright happy path | done (2301265..647967f; SA-15, UX-12, IE-15 pass) |
+| FE-17 | S-011 sessions and logout | backlog S-011; arch §4.2 (SameSite=Lax + CSRF header), §5.1 Redis keys; D-034 | session middleware, `route()` `session` auth, web idle warning, tests | cookie flags; 30 min idle with 2 min warning + "Stay signed in"; 12 h absolute; 401 → login keeping intended page; logout everywhere; FE-12's "clone to logged-in local stack" now met | done (2301265..647967f; SA-15, UX-12, IE-15 pass) |
 | FE-18 | S-031a editor core | backlog S-031a; D-042, D-047, D-048; `ux/components.md` RichTextEditor + TableToolbar, wireframe 01 f2/f8; `ux/accessibility.md`; spike code `apps/web/src/editor/` | editor component + toolbar under `apps/web`, tests | AC pass except the manual screen-reader pass, listed for the human; delete spike-only code per the engineer's own plan (keep word-paste, legacy-html, extensions, T3 property test) | done except human NVDA/VoiceOver pass (3aab0d0..c71d9e1; UX-13 pass) |
 
 ## system-architect (reviews)
@@ -51,7 +45,7 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 | SA-13 | Review S-007 client | arch §7.3, §8.2 | same | 25006 handling, CA path, two pools verified | done |
 | SA-14 | Review S-004 | arch §8.3 | same | tx-first audit, grants proven by tests | done |
 | SA-15 | Review S-010/S-011 security | arch §4.2, §8.1; OWASP session basics | same | OTP brute-force limits, timing, cookie flags, CSRF, session fixation, logout-everywhere | done |
-| SA-16 | Keep architecture.md in step | sprint code | `architecture.md` | Matches code at sprint end | todo |
+| SA-16 | Keep architecture.md in step | sprint code | `architecture.md` | Matches code at sprint end | done (8a5fca3) |
 
 ## infra-expert (reviews)
 
@@ -60,7 +54,7 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 | IE-13 | Review S-008 compose/testkit/init script | infra §3, §9, §12 | checklist file + messages | Local users and pg_partman script mirror what the human runs; DB_OPTIONS per service | done |
 | IE-14 | Review S-007 TLS setup | infra §3, §5 | same | URL secret format final; Redis TLS local test sound | done |
 | IE-15 | Cross-review SA-15 findings for ops (rate-limit keys, Redis memory, WAF rules on OTP) | SA-15, infra §1 WAF | message | Agree/disagree per finding | done |
-| IE-16 | Keep infra.md in step | sprint code | `infra.md` | Matches code and env names at sprint end | todo |
+| IE-16 | Keep infra.md in step | sprint code | `infra.md` | Matches code and env names at sprint end | done (4328e50) |
 
 ## ux-designer (reviews)
 
