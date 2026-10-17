@@ -68,7 +68,7 @@ S-010 → S-011, with S-031a in parallel (no dependency on the others).
 |---|---|---|---|---|---|
 | UX-12 | Review login + session-timeout UI (S-010/S-011) | J13, `accessibility.md`, engineer's web code | message + ux/ updates | Copy, errors, focus, timeout warning meet WCAG 2.2.1/2.2 AA | done |
 | UX-13 | Review editor toolbar (S-031a) | `components.md`, wireframe 01 f2/f8 | same | Labels, aria-pressed, arrow keys, Tab-out; list for the human's screen-reader pass | done |
-| UX-14 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
+| UX-14 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | done |
 
 # Sprint 1 (build): foundations
 
