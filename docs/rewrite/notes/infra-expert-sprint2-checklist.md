@@ -43,9 +43,10 @@ and `rds.force_ssl = 1` would not notice (it only requires TLS, not verification
 | D-10 | **`DB_OPTIONS` really wins.** It is passed as `options` to both pools and overrides any `options` in either URL (see §0). Test: `DATABASE_URL=…?options=-c%20statement_timeout%3D1s` plus `DB_OPTIONS=-c statement_timeout=30s` gives `SHOW statement_timeout` = `30s` on the writer **and** reader pool | infra §3, §0 | yes | int test, or pasted `SHOW` output |
 | D-11 | Compose sets `DB_OPTIONS` per service to the `infra.md` §3 values exactly: `api` and `worker-send` the api value; `worker` (`--role=all`) and `worker-jobs` the jobs value; `migrate` the migrate value. `migrate` uses the `migrator_user` URL; every other app service uses `server_user` URLs | infra §3, §12 | yes | `docker compose config` and `docker compose --profile split-workers config` (self) |
 | D-12 | Locally `DATABASE_READ_URL` points at the same server as `DATABASE_URL`, and the reader pool **exists** (arch §5.4: same code path everywhere; no "if no read URL use writer" branch that hides a missing reader in AWS) | arch §5.4 | yes | read `core/db/client.ts`, compose |
-| D-13 | Both pools use `DB_POOL_MAX` (10 per task, infra §3 sizing assumes 10 writer per task; the reader pool adds up to 10 more on the reader, which is fine against ~1,700 `max_connections`) | infra §3, §9 | advisory | read client |
+| D-13 | Pool sizes from config: writer about 10, reader about 5 per task (SA C17). Totals stay inside infra §3 sizing (about 160 writer connections at max scale against about 1,700 `max_connections`) | infra §3, §9 | advisory | read client |
 | D-14 | Compose still: one image, postgres healthcheck on TCP, ports on `127.0.0.1`, `POSTGRES_HOST_PORT` override, placeholder secrets only | infra §12, Sprint 1 C-9/C-16/C-17 | yes | `docker compose config` (self) |
 | D-15 | Seed creates no agency, domain or whitelist rows (D-052) and still refuses to run in production | D-052, infra §12 | yes | read `seed.ts` |
+| D-16 | **Squash (D-054(1)):** migrations 0000-0003 are one fresh `0000` naming only `migrator_user`/`server_user`; the old files and their journal entries are gone (drizzle `meta/_journal.json` has one entry); `drizzle-kit check` clean. README and the PR message tell developers to run `docker compose down -v` once (initdb.d only runs on an empty volume; old volumes hold the `migrator`-owned tables). From an empty volume, `docker compose up` succeeds **twice in a row** (second run: `migrate` is a no-op) | D-054(1), SA C1, C4 | yes | read `migrations/`, journal, README; pasted `up` output from `down -v` |
 
 ## B. S-007 TLS clients and the URL secret format (IE-14)
 
@@ -86,11 +87,21 @@ Notes for the human (go into `infra.md` §5 at IE-16):
 | E-9 | Errors and logs never print URLs or passwords (config errors name keys only, as today) | infra §5 | yes | read config, logger redaction |
 | E-10 | Compose stays plain TCP by default (TLS is config-driven, off locally); the TLS containers exist only in tests or an opt-in profile | S-007 AC, infra §12 | yes | `docker compose config` (self) |
 
-## C. IE-15 placeholder
+## C. IE-15: ops view of S-010/S-011 (SA checklist F, D-054(2))
 
-Filled in after SA-15 lands in `notes/system-architect-sprint2-checklists.md`: rate-limit key design
-and TTLs, Redis memory under `noeviction` (every OTP/rate-limit/session key must carry a TTL), WAF
-rate-based rules on the OTP endpoints (infra §1).
+D-054(2) limits: per email 5 sends and 10 failed verifies per hour; per IP 100 sends and 200 verifies
+per 15 min. I agree with the numbers. These are ops additions; they are checked in FE-16/FE-17 ranges.
+
+| ID | Check | Source | Blocking | How to verify |
+|---|---|---|---|---|
+| R-1 | **Client IP.** `trust proxy` comes from config as a hop count (proposed key `TRUST_PROXY_HOPS`: `1` in AWS for the ALB, `0` locally). The WAF adds no hop. Without it every request has the ALB's IP, so the per-IP limit becomes one global bucket, and `express-session` won't set a `Secure` cookie because `req.secure` is false behind the TLS-terminating ALB (SA F6, F12) | infra §1, §3 | yes | config schema; test with a forged `X-Forwarded-For` |
+| R-2 | **Check order.** Per-IP and global counters are checked **before** any per-email key or `otp:` key is written, so a flood over many random addresses creates no per-email keys. Every key is set with its TTL in the same atomic step (`SET … EX NX` + `INCR`, or Lua); a key without a TTL never leaves Redis under `noeviction` | infra §1 (`noeviction`), §7 memory alarm | yes | read limiter; test that a 429 at the IP limit leaves no `otp:`/per-email key |
+| R-3 | **Global OTP ceiling** (PROPOSED, config, e.g. 3,000 sends per 10 min). OTP mail shares `rl:ses:other` (90/s) with the transactional API, test sends and digests (infra §9). With D-052 anyone can mail an OTP to any `.gov.sg` address, and a botnet spread over many IPs gets past the per-IP limit. Then OTP floods starve transactional integrators, and hard bounces from made-up `.gov.sg` addresses build up on the **one shared sender**. An SES bounce-rate review or pause stops every campaign. At the ceiling, send-OTP returns 429 with the normal copy; existing sessions are unaffected. Decision for PM | infra §6, §9; D-052 | yes once PM rules | config; unit test |
+| R-4 | **Metrics.** The app emits an `otp_sent` count and a `rate_limited` count by limiter (ip, email, global). Alarms (infra §7, IE-16): `otp_sent` over 5× its 7-day same-hour baseline; the global ceiling hit; SES bounces on OTP mail (OTP sends carry SES message tag `kind=otp`, so ingest can count them) | infra §7 | advisory (alarms are the human's Pulumi) | read emitter |
+| R-5 | **Keys hold no raw emails.** Per-email keys and `otp:` use `sha256(normalised email)` (SA F4 normalisation first), so `MONITOR`, slowlog and RDB snapshots carry no addresses. Same idea as SA F11 for session ids | infra §11 (personal data) | advisory | read key builders |
+| R-6 | **OTP HMAC key** (SA F2) is its own Secrets Manager secret `postwoman/<env>/api/otp-hmac-key`, injected into `api` only; not the session signing key. Rotation drops OTPs in flight (10 min), which is acceptable | infra §5 | yes | config schema names it |
+| R-7 | **Memory bound.** Each OTP key and limiter key is about 100-200 B. At the WAF cap (R-8) and the global ceiling, the OTP state stays in the low MB. Sessions are about 1 KB each, with TTL ≤ 12 h and `user_sess:*` bounded (SA F18). No resize needed; the existing ElastiCache memory alarm (> 60%) covers it | infra §1, §7, §9 | no | estimate |
+| R-8 | **WAF** (infra §1, the human's Pulumi): one rate-based rule on the OTP routes. Aggregate by IP, evaluation window 300 s (WAF allows 60/120/300/600 s and a limit ≥ 10, `docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-high-level-settings.html`), limit **300**, scope-down `POST` and path prefix `/api/auth/` (exact path from FE-16), action Block with a custom 429. The app allows at most 100 + 200 = 300 OTP requests per IP per 15 min, so WAF never blocks an IP the app would still serve, and the user sees the app's friendly 429 first. WAF can't do 15-minute windows or per-email keys, so it is only an outer flood cap | infra §1 | no (Pulumi) | — |
 
 ## Review log
 
