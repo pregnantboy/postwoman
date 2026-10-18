@@ -1,23 +1,21 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-17, Sprint 2 done, awaiting human review)
+## Resume here (2026-10-18, Sprint 3 done, awaiting human review)
 
-- **State:** Sprint 2 built and reviewed on `build/sprint-2` (off `build/sprint-1`), not pushed. Code final at
-  `647967f`. Stories: S-008, S-007, S-004, S-010, S-011 done; S-031a done except the human NVDA/VoiceOver pass.
-  Decisions this sprint: D-053..D-060 in `decisions.md`.
-- **Docs in step:** `architecture.md` v4.4 (8a5fca3), `infra.md` v0.11 (4328e50), `ux/` (89e8260).
-- **Human to-dos:** (1) screen-reader pass, 24 checks in `notes/fullstack-engineer-editor-s031a-checklist.md`, plus
-  focus on the first button of the timeout dialogs (checks 3 and 4 reopen D-020 if they fail); (2) answer Q-027
-  sender address (production refuses the local default), and Q-009, Q-012, Q-013, Q-010,
-  Q-015..Q-018, Q-028; (3) Pulumi/secrets per `infra.md` §5, §13 (new: `OTP_HMAC_KEY`, `REDIS_URL` as `rediss://`,
-  URL secrets with no `?`, `TRUST_PROXY_HOPS=1`, `DB_SSL_ROOT_CERT`, WAF OTP rule, OTP alarms); (4) D-055 and D-060 confirmed;
-  Q-029 answered (D-061); Q-027 deferred by the human; (5) push + `NPM_TASKFORCESH_TOKEN` secret.
-- **Carried forward:** S-031b gets the D-057 deferrals; S-010 footer link on the session-check failure screen;
-  `e2e:stack` not in CI; OTP mail not yet behind `rl:ses:other` (S-082); `MAIL_FROM` required for `worker` once
-  workers send mail; `/editor` is a public stand-in page and must sit behind login before any real deploy.
-- **Team notes for next sprint:** Sprint 2 agents ran as `*-2` names plus `fullstack-engineer-editor`; plain
-  names are stale Sprint 1 agents and wake up if messaged. Same git rule (commit own paths only), same review
-  protocol (D-038). Local: `POSTGRES_HOST_PORT=5433`, use `localhost:5173` (Secure cookie), mail sink `:8005`.
+- **State:** Sprint 3 (campaign shell) built and reviewed on `build/sprint-3` (off `build/sprint-2`), not pushed.
+  Code final at `712d689`. Stories done: S-013, S-020, S-021, S-023, S-030, S-031b (except the human SR pass),
+  plus the S-010 footer carry-over. Decisions this sprint: D-061..D-069. Sprint 2 notes below still apply.
+- **Docs in step:** `architecture.md` v4.6 (e287d1f), `infra.md` (dbe3f3b), `ux/` (UX-20 commit).
+- **Human to-dos:** (1) editor screen-reader pass, 43 checks in `notes/fullstack-engineer-editor-s031a-checklist.md`,
+  plus timeout-dialog focus (checks 3 and 4 reopen D-020 if they fail); (2) Q-027 sender address (production
+  refuses the local default); Q-009 subdomain label; Q-012 volumes; infra questions parked (Q-016..Q-018);
+  (3) Google Docs/Outlook paste samples when convenient (D-063); (4) push + `NPM_TASKFORCESH_TOKEN` secret.
+- **Carried forward:** send blocked by design until S-040 (recipients) and S-050 (test send); image hosts
+  hard-coded until S-033; From display-name encoding in S-052a; campaign list row actions (S-022); BCC me (S-035);
+  insert-field button in the subject; `e2e:stack` not in CI.
+- **Team:** Sprint 2/3 agents are `fullstack-engineer-2`, `fullstack-engineer-editor`, `system-architect-2`,
+  `infra-expert-2`, `ux-designer-2`; Sprint 1 agents were stopped. Same git rule and review protocol (D-038).
+  Local: `POSTGRES_HOST_PORT=5433`, `localhost:5173`, mail sink `:8005`.
 
 # Sprint 3 (build): campaign shell
 
@@ -69,7 +67,7 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 | UX-17 | Review S-020/S-021 UI | FE-20 range | messages + ux/ updates | Copy, states and focus per UX-15; WCAG 2.2 AA | done |
 | UX-18 | Review S-023/S-030 UI | FE-21, FE-22 ranges | same | Save failures (and the first save after one) announced, routine saves visible only (D-067); blocker links move focus; field errors per accessibility.md | done |
 | UX-19 | Review S-031b table toolbar + paste | FE-24 range | same + SR checklist additions | Merge/split keyboard and announcements per TableToolbar spec | done |
-| UX-20 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
+| UX-20 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | done |
 
 # Sprint 2 (build): data layer, audit, login, editor core
 
