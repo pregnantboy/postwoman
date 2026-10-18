@@ -68,7 +68,7 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 | UX-16 | Buildability notes for create, message and autosave | J1, J2, J5, wireframe 01 | messages to both engineers | Exact copy for save states and the blocker list; focus after create; how errors on each field appear | done |
 | UX-17 | Review S-020/S-021 UI | FE-20 range | messages + ux/ updates | Copy, states and focus per UX-15; WCAG 2.2 AA | done |
 | UX-18 | Review S-023/S-030 UI | FE-21, FE-22 ranges | same | Save failures (and the first save after one) announced, routine saves visible only (D-067); blocker links move focus; field errors per accessibility.md | todo |
-| UX-19 | Review S-031b table toolbar + paste | FE-24 range | same + SR checklist additions | Merge/split keyboard and announcements per TableToolbar spec | todo |
+| UX-19 | Review S-031b table toolbar + paste | FE-24 range | same + SR checklist additions | Merge/split keyboard and announcements per TableToolbar spec | done |
 | UX-20 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
 
 # Sprint 2 (build): data layer, audit, login, editor core
