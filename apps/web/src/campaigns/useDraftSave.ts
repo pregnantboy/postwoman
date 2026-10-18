@@ -17,11 +17,20 @@ export const draftKey = (userId: number, campaignId: number) => `${PREFIX}${user
 export function clearStoredDrafts() {
   for (const key of Object.keys(sessionStorage)) if (key.startsWith(PREFIX)) sessionStorage.removeItem(key);
 }
-export function storedEdits(key: string): Partial<CampaignMessage> {
+/**
+ * Unsaved edits with the version they were based on, so a restored save still gets the version
+ * check: if another tab saved meanwhile, it gets a 409 and the conflict panel (D-064, SA I7).
+ */
+export interface StoredEdits {
+  version: number;
+  edits: Partial<CampaignMessage>;
+}
+export function storedEdits(key: string): StoredEdits | null {
   try {
-    return JSON.parse(sessionStorage.getItem(key) ?? '{}') as Partial<CampaignMessage>;
+    const v = JSON.parse(sessionStorage.getItem(key) ?? 'null') as StoredEdits | null;
+    return v && typeof v.version === 'number' && v.edits ? v : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
@@ -50,7 +59,8 @@ export type SaveState =
 export function useDraftSave(opts: { campaignId: number; version: number; storageKey: string; onSaved?: (saved: SavedMessage) => void }) {
   const { campaignId, storageKey } = opts;
   const [state, setState] = useState<SaveState>({ kind: 'idle' });
-  const version = useRef(opts.version);
+  const restored = storedEdits(storageKey);
+  const version = useRef(restored?.version ?? opts.version);
   const pending = useRef<Partial<CampaignMessage>>({});
   const inFlight = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -60,10 +70,11 @@ export function useDraftSave(opts: { campaignId: number; version: number; storag
   savedCb.current = opts.onSaved;
 
   // Edits not on the server yet: queued, in flight, or failed.
-  const unsaved = useRef<Partial<CampaignMessage>>(storedEdits(storageKey));
+  const unsaved = useRef<Partial<CampaignMessage>>(restored?.edits ?? {});
   const keep = () => {
-    if (Object.keys(unsaved.current).length) sessionStorage.setItem(storageKey, JSON.stringify(unsaved.current));
-    else sessionStorage.removeItem(storageKey);
+    if (Object.keys(unsaved.current).length) {
+      sessionStorage.setItem(storageKey, JSON.stringify({ version: version.current, edits: unsaved.current } satisfies StoredEdits));
+    } else sessionStorage.removeItem(storageKey);
   };
 
   const flush = useCallback(async (): Promise<void> => {
@@ -107,11 +118,13 @@ export function useDraftSave(opts: { campaignId: number; version: number; storag
           setState({ kind: 'conflict', updatedAt: (err.body as { updatedAt?: string }).updatedAt ?? '' });
           return;
         }
-        // A 401 is already on its way to sign-in; the edits are in sessionStorage. Otherwise retry.
+        // A 401 is already on its way to sign-in; the edits are in sessionStorage. Network errors,
+        // 5xx and 429 retry by themselves; any other 4xx won't get better, so it waits for "Try again".
         pending.current = { ...changes, ...pending.current };
         failed.current = true;
         setState({ kind: 'failed' });
-        timer.current = setTimeout(() => void flush(), RETRY_MS);
+        const retryable = !(err instanceof ApiError) || err.status >= 500 || err.status === 429;
+        if (retryable) timer.current = setTimeout(() => void flush(), RETRY_MS);
       } finally {
         inFlight.current = null;
       }

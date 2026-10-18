@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useBlocker, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import type { CampaignDraft, CampaignMessage } from '@postwoman/contracts';
-import { api, clock } from '../api.js';
+import { api, ApiError, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../routes.js';
 import { blockersFor, textOf, type Blocker } from './blockers.js';
@@ -34,12 +34,29 @@ export const useDraft = () => useOutletContext<DraftContext>();
 export function CampaignLayout() {
   const id = Number(useParams().campaignId);
   const [draft, setDraft] = useState<CampaignDraft | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'missing' | 'error' | null>(null);
+  const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    setFailed(false);
-    api<CampaignDraft>('GET', `/api/campaigns/${id}`).then(setDraft, () => setFailed(true));
+    setFailed(null);
+    setSlow(false);
+    // "Loading campaign…" only after a second, as the list (wireframe 04).
+    const t = setTimeout(() => setSlow(true), 1000);
+    api<CampaignDraft>('GET', `/api/campaigns/${id}`)
+      .then(setDraft, (err: unknown) => setFailed(err instanceof ApiError && err.status === 404 ? 'missing' : 'error'))
+      .finally(() => clearTimeout(t));
+    return () => clearTimeout(t);
   }, [id, attempt]);
+  if (failed === 'missing') {
+    // Same words for another officer's, a deleted or a wrong id (S-013): nothing hints it exists.
+    return (
+      <Page title="Campaign not found">
+        <p>
+          We can't find this campaign. Check the link, or go to your campaigns. <Link to="/campaigns">Go to campaigns</Link>
+        </p>
+      </Page>
+    );
+  }
   if (failed) {
     return (
       <Page title="Campaign">
@@ -52,7 +69,7 @@ export function CampaignLayout() {
       </Page>
     );
   }
-  if (!draft) return <p role="status" />;
+  if (!draft) return <p role="status">{slow ? 'Loading campaign…' : ''}</p>;
   return <Draft key={draft.id} initial={draft} />;
 }
 
@@ -63,7 +80,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const [draft, setDraft] = useState(initial);
   const key = draftKey(user.id, draft.id);
   // Edits made before a reload or a sign-in come back on top of the server's draft (SA I7).
-  const [message, setMessage] = useState<CampaignMessage>(() => ({ ...initial.message, ...storedEdits(key) }));
+  const [message, setMessage] = useState<CampaignMessage>(() => ({ ...initial.message, ...storedEdits(key)?.edits }));
   const [stored, setStored] = useState(initial.message);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [editorKey, setEditorKey] = useState(0);
@@ -112,7 +129,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
             <ol className="steps">
               {STEPS.map((s) => (
                 <li key={s.path}>
-                  <Link to={s.path} aria-current={s === step ? 'step' : undefined}>
+                  <Link to={s.path} state={{ focusH1: true }} aria-current={s === step ? 'step' : undefined}>
                     {s.label}
                   </Link>
                 </li>
@@ -159,15 +176,16 @@ function diff(unsaved: Partial<CampaignMessage>, stored: CampaignMessage) {
 }
 
 function SaveIndicator({ state, retry }: { state: SaveState; retry: () => void }) {
-  // Routine saves aren't announced (D-067); a failure is an alert, and the first save after it is polite.
-  if (state.kind === 'saving') return <p className="save-state">Saving…</p>;
-  if (state.kind === 'saved') {
-    return (
-      <p className="save-state" role={state.afterFailure ? 'status' : undefined}>
-        Saved at {clock(new Date(state.at).getTime())}
-      </p>
-    );
-  }
+  // Routine saves aren't announced (D-067); a failure is an alert, and the first save after it
+  // is polite, through a status element that stays mounted so its new text is heard (UX-18).
+  const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())}` : '';
+  const live = (
+    <p className="visually-hidden" role="status">
+      {state.kind === 'saved' && state.afterFailure ? saved : ''}
+    </p>
+  );
+  if (state.kind === 'saving') return <>{live}<p className="save-state">Saving…</p></>;
+  if (state.kind === 'saved') return <>{live}<p className="save-state">{saved}</p></>;
   if (state.kind === 'failed') {
     return (
       <div className="save-state" role="alert">
@@ -178,7 +196,7 @@ function SaveIndicator({ state, retry }: { state: SaveState; retry: () => void }
       </div>
     );
   }
-  return null;
+  return live;
 }
 
 /** Version conflict (D-064, J2): nothing is overwritten; the officer copies what they need, then loads the latest. */
@@ -245,7 +263,7 @@ function Conflict({
           {unsaved.map(([field, value]) => (
             <div key={field}>
               <h3>{FIELD_LABEL[field]}</h3>
-              {field === 'bodyHtml' ? <div className="readonly-body" dangerouslySetInnerHTML={{ __html: value ?? '' }} /> : <p>{value}</p>}
+              {field === 'bodyHtml' ? <SafeHtml html={value ?? ''} /> : <p>{value}</p>}
               <button type="button" onClick={() => void copy(field, value ?? '')}>
                 Copy {FIELD_LABEL[field] === 'Replies go to' ? 'reply-to address' : FIELD_LABEL[field].toLowerCase()}
               </button>
@@ -260,6 +278,15 @@ function Conflict({
       )}
     </>
   );
+}
+
+/** The officer's unsaved body, through the same sanitiser as the save path; loaded only on a conflict, to keep it out of the main bundle. */
+function SafeHtml({ html }: { html: string }) {
+  const [clean, setClean] = useState<string | null>(null);
+  useEffect(() => {
+    void import('@postwoman/templating').then(({ emailTemplateClient }) => setClean(emailTemplateClient.filterXSS(html)));
+  }, [html]);
+  return clean === null ? null : <div className="readonly-body" dangerouslySetInnerHTML={{ __html: clean }} />;
 }
 
 function LeaveDialog({ stay, leave }: { stay: () => void; leave: () => void }) {
@@ -323,7 +350,9 @@ export function ReviewStep() {
           <dt>Subject</dt>
           <dd>{message.subject?.trim() || 'Not set'}</dd>
         </dl>
-        <Link to="../message">Edit message</Link>
+        <Link to="../message" state={{ focusH1: true }}>
+          Edit message
+        </Link>
       </section>
       <p>
         <button type="button" aria-disabled="true" aria-describedby="send-blocked">

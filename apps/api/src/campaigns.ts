@@ -68,9 +68,10 @@ export function campaignRoutes(app: Express, { db, dbRead, config }: { db: DbWri
     },
   });
 
-  // The editor load, on the writer, so a just-created or just-saved draft is always there (arch §5.4).
+  // The editor load, on the writer, so a just-created or just-saved draft is always there (arch
+  // §5.4). Not activity: autosave re-reads it after a 409 (D-059); clicks and keys ping instead.
   route(app, {
-    method: 'get', path: '/api/campaigns/:campaignId', auth: 'session', access: ownCampaign,
+    method: 'get', path: '/api/campaigns/:campaignId', auth: 'session', access: ownCampaign, touch: false,
     params: idParam('campaignId'), query: noQuery, body: noBody,
     handler: async ({ params }, req, res) => {
       const draft = await campaigns.getDraft(db, params.campaignId, req.user!.id);

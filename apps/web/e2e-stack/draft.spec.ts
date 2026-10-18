@@ -20,6 +20,7 @@ test('any step opens; Review lists every blocker and each link focuses its field
   await newDraft(page, 'Steps');
   await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
   await expect(page).toHaveTitle('Review and send · Steps · Postwoman');
+  // Focus goes to the blocker summary (it opens with blockers); without them it would be the h1.
   const summary = page.getByRole('heading', { level: 2, name: '5 things to fix before you can send' });
   await expect(summary).toBeVisible();
   await expect(page.locator('.error-summary')).toBeFocused();
@@ -33,11 +34,13 @@ test('any step opens; Review lists every blocker and each link focuses its field
   await page.getByRole('link', { name: 'Add a subject' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Subject' })).toBeFocused();
+  await expect(page.getByText('Add a subject.', { exact: true })).toBeVisible(); // the field's own error, same words
+  await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveAttribute('aria-invalid', 'true');
   await page.keyboard.type('Hello');
   await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
   await expect(page.getByRole('heading', { level: 2, name: '4 things to fix before you can send' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Recipients' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Recipients' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Recipients' })).toBeFocused(); // step change moves focus (2.4.3)
 });
 
 test('an edit made just before a reload is not lost', async ({ page }) => {
@@ -81,4 +84,26 @@ test('another tab saved first: nothing is overwritten, the officer copies and lo
 
   await page.getByRole('textbox', { name: 'Subject' }).fill('Merged by hand');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
+});
+
+test('edits restored after a reload keep their base version, so a newer save elsewhere is not overwritten (SA I7)', async ({ page, context }) => {
+  await signIn(page);
+  const url = await newDraft(page, 'Restore vs other tab');
+  // Tab A's saves fail, so its edit stays unsaved (in sessionStorage, based on version 1).
+  await page.route('**/api/campaigns/*/message', (r) => r.abort());
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Typed in A');
+  await expect(page.getByText("We couldn't save your changes. Check your connection.")).toBeVisible();
+
+  const b = await context.newPage();
+  await b.goto(url);
+  await b.getByRole('textbox', { name: 'Subject' }).fill('Saved in B');
+  await expect(b.getByText(/^Saved at /)).toBeVisible();
+
+  await page.unroute('**/api/campaigns/*/message');
+  page.on('dialog', (d) => void d.accept());
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Your unsaved changes' })).toContainText('Typed in A');
+  await page.getByRole('button', { name: 'Load the latest version' }).click();
+  await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('Saved in B');
 });

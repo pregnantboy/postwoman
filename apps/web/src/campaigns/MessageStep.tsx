@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router';
 import { SENDER_NAME_PATTERN } from '@postwoman/contracts';
 import { RichTextEditor } from '../editor/RichTextEditor.js';
-import { EMAIL } from './blockers.js';
+import { EMAIL, textOf } from './blockers.js';
 import { type Field, useDraft } from './CampaignLayout.js';
 
 // The Message step (S-030, J2, wireframe 01 frame 2), a lazy route so the editor (TipTap) only
@@ -30,12 +30,19 @@ export function Component() {
   const shown = (f: Field) => touched[f] || focus === f;
   const fromName = message.fromName ?? '';
   const replyTo = message.replyTo ?? '';
+  // Arriving from a Review blocker on an empty field shows that blocker's words (J5, UX-18).
+  const isEmpty = (f: Field) => !(f === 'bodyHtml' ? textOf(message.bodyHtml ?? '') : (message[f] ?? '').trim());
+  const empty = (f: Field, text: string) => (focus === f && isEmpty(f) ? text : '');
   const errors: Record<Field, string> = {
-    fromName: shown('fromName') && fromName && !SENDER_NAME_PATTERN.test(fromName) ? 'Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_).' : '',
-    subject: '',
+    fromName:
+      empty('fromName', 'Add a sender name.') ||
+      (shown('fromName') && fromName && !SENDER_NAME_PATTERN.test(fromName) ? 'Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_).' : ''),
+    subject: empty('subject', 'Add a subject.'),
     replyTo: shown('replyTo') && replyTo.trim() && !EMAIL.test(replyTo.trim()) ? 'Enter an email address in the format name@example.com.' : '',
     // From what the server stored after cleaning (legacy email-template.service.ts:178-184).
-    bodyHtml: message.bodyHtml && blockers.some((b) => b.field === 'bodyHtml') ? 'Your message has no text we can send. Add some text.' : '',
+    bodyHtml:
+      empty('bodyHtml', 'Write your message.') ||
+      (message.bodyHtml && blockers.some((b) => b.field === 'bodyHtml') ? 'Your message has no text we can send. Add some text.' : ''),
   };
   const describedBy = (f: Field) => `${f}-hint${errors[f] ? ` ${f}-error` : ''}`;
   const error = (f: Field): ReactNode =>
@@ -69,7 +76,16 @@ export function Component() {
         <p id="subject-hint" className="hint">
           Keep it short. Type {'{{field}}'} to personalise.
         </p>
-        <input id="subject" value={message.subject ?? ''} readOnly={readOnly} onChange={(e) => edit({ subject: e.target.value })} onBlur={() => leave('subject')} aria-describedby="subject-hint" />
+        <input
+          id="subject"
+          value={message.subject ?? ''}
+          readOnly={readOnly}
+          onChange={(e) => edit({ subject: e.target.value })}
+          onBlur={() => leave('subject')}
+          aria-invalid={errors.subject ? true : undefined}
+          aria-describedby={describedBy('subject')}
+        />
+        {error('subject')}
       </div>
       <div className="field">
         <p id="bodyHtml-label" className="label">
@@ -107,7 +123,9 @@ export function Component() {
         {error('replyTo')}
       </div>
       <p>
-        <Link to="../recipients">Next: Recipients</Link>
+        <Link to="../recipients" state={{ focusH1: true }}>
+          Next: Recipients
+        </Link>
       </p>
     </form>
   );

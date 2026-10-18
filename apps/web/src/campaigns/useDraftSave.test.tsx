@@ -40,7 +40,7 @@ it('serialises saves and chains versions; storage is cleared once saved', async 
 
   await act(async () => {
     hook.change({ subject: 'a' });
-    expect(JSON.parse(sessionStorage.getItem(draftKey(1, 7))!)).toEqual({ subject: 'a' });
+    expect(JSON.parse(sessionStorage.getItem(draftKey(1, 7))!)).toEqual({ version: 1, edits: { subject: 'a' } });
     const first = hook.flush();
     hook.change({ subject: 'ab' });
     const second = hook.flush();
@@ -50,5 +50,25 @@ it('serialises saves and chains versions; storage is cleared once saved', async 
   expect(maxInFlight).toBe(1);
   expect(sent.map((s) => s.version)).toEqual([1, 2]);
   expect(sessionStorage.getItem(draftKey(1, 7))).toBeNull();
+  act(() => root.unmount());
+});
+
+it('a 4xx other than 409/429 waits for "Try again" instead of retrying', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let calls = 0;
+  vi.stubGlobal('fetch', async () => {
+    calls++;
+    return Response.json({ code: 'api_validation', message: 'too long' }, { status: 400 });
+  });
+  document.body.innerHTML = '<div id="root"></div>';
+  const root = createRoot(document.getElementById('root')!);
+  await act(async () => root.render(<Harness />));
+  await act(async () => {
+    hook.change({ bodyHtml: 'x' });
+    await hook.flush();
+    await vi.advanceTimersByTimeAsync(30_000);
+  });
+  expect(calls).toBe(1);
+  expect(hook.state.kind).toBe('failed');
   act(() => root.unmount());
 });
