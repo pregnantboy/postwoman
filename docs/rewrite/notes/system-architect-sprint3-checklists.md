@@ -124,3 +124,27 @@ At `c60965f` in a clean worktree: lint, typecheck, `db:check` clean; 167 unit, 7
 
 Notes (not blocking): `ownsCampaign(db: Db, …)` accepts the reader type; taking `DbWriter` would make "owner checks on the writer" a type rule like `withTx`. A page past the end returns no rows and `total: 0` (ponytail comment); fine for MVP.
 
+### SA-20 part 1: S-030 (`c496074`, `c56dd8a`), with the I and G items they carry
+
+At `c56dd8a` in a clean worktree: lint, typecheck, `db:check` clean; 182 unit, 84 int tests green. **No checklist fails; 1 should-fix (NUL), J9 open, 1 deviation for PM.**
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| J1 | pass (server); editor switch open | `packages/templating/src/xss-options.ts` matches `legacy/shared/src/templating/xss-options.ts:33-108` line for line, plus D-048 `th` spans and one deviation: a style declaration containing `url(` is dropped (`css.onAttr`). I agree with it (legacy kept `background:url(…)`, which loads remote content when the mail opens); it changes the legacy sanitiser like D-048, so it needs a D-entry. `xss@1.0.13` and `mustache@4.2.0` pinned as legacy (`legacy/shared/package.json`). `apps/web/src/editor/sanitise.ts` still its own copy until fullstack-engineer-editor switches (checked in SA-20 part 2) |
+| J2 | pass | `campaigns/index.ts` `saveMessage`: `filterXSS` on the body, `replaceNewLinesAndSanitize` on the subject (port of `legacy/shared/src/templating/template-client.ts:54-56`); sanitised value stored and returned |
+| J3 | pass | int test (onclick, script, iframe, `javascript:` href, `background:url`, `th colspan`) + unit tests (`expression(`, editor-shaped HTML unchanged). Script text surviving as inert text is legacy `stripIgnoreTag` behaviour |
+| J4 | pass (per D-067) | empty sanitised result is stored; the page shows the J2 error; Review blocker in FE-22 |
+| J5 | pass (per D-067) | trimmed, lower-cased, blank → null (= officer); invalid kept, blocker later |
+| J6 | pass for drafts; carried | CR/LF replaced, 200 cap. `<`, `>`, `"` are allowed in drafts (D-067); **carried to the send story**: the From display name is encoded (RFC 2047) or rejected at send, never pasted raw into the header |
+| J7 | pass | `params` from `parseTemplate` on the stored (sanitised) subject + body; unparseable → `[]` |
+| J8 | pass | 1,000,000-character cap with the message; express JSON limit above it; my probe: a 900k body saves |
+| J9 | **open** | `apps/web/src/routes.tsx:111-112` `/editor` still public, pending the editor engineer |
+| J10 | pass | `GET /api/campaigns/:id` sender from `MAIL_FROM` |
+| I1, I2 | pass | one conditional `UPDATE … WHERE id, owner, deleted_at IS NULL, status = 'draft', version = $v RETURNING`, then the template update, in `withTx`; 404 / 409 `not_editable` / 409 `version_conflict` with `currentVersion`, `updatedAt` |
+| I3 | pass (server) | int test: two writers same version → one 200, one 409; landed retry → 409; client half in FE-22 |
+| I4 | pass | `touch: false`; test that the idle expiry is unchanged |
+| I9 | pass | 409 `not_editable` on non-drafts; test |
+| G4, G5 | pass | version `UPDATE` carries owner + `deleted_at IS NULL`; the template is written only after that row is locked in the same transaction; `getDraft` joins through the owned campaign |
+
+Should-fix (fix now, small): **NUL characters give a 500.** My probe: `PUT …/message` with `bodyHtml` or `subject` containing `\u0000`, and `POST /api/campaigns` with such a `name`, all answer 500 (Postgres `text` can't hold NUL). Drafts take anything (D-067), so strip `\u0000` from subject, body and from name in `saveMessage`; reject it in the name schema (400). A test for each.
+
