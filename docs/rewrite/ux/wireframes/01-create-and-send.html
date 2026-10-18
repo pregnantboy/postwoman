@@ -185,7 +185,10 @@
           <li><span class="save spin">Saving…</span> (not announced)</li>
           <li><span class="save">Saved at 10:42 am</span> (not announced, except the first save after a failure)</li>
           <li><span class="err-text">We couldn't save your changes. Check your connection.</span> <button style="min-height:32px">Try again</button> (announced once with <code>role="alert"</code>; retries by itself; leaving asks "Leave without saving?")</li>
-          <li><span class="err-text">This draft was changed in another tab or window at 10:45 am.</span> <button style="min-height:32px">Load the latest version</button> (FE-3: the server rejects a stale save with 409. Your unsaved text is shown below the banner so it can be copied, not lost.)</li>
+          <li>Version conflict (D-064), shown at the top of the step content, focus moved to it, fields read-only:
+            <div class="alert warn" tabindex="-1" aria-labelledby="f2c"><strong id="f2c">This draft was changed somewhere else</strong><br>A newer version was saved at 10:45 am, in another tab, window or device. Your latest changes weren't saved, so nothing was overwritten. Copy anything you want to keep, then load the latest version.<div class="row" style="margin-top:8px"><button class="primary">Load the latest version</button></div></div>
+            <div class="card"><h4>Your unsaved changes</h4>Subject: Your flu jab at {{clinic}} is confirmed <button style="min-height:32px">Copy subject</button><br>Message: [read-only render of their body] <button style="min-height:32px">Copy message</button></div>
+            After loading: "Loaded the version saved at 10:45 am." (polite), focus on the step heading; the panel stays as "Your earlier changes (not saved)" with Close.</li>
         </ul>
         <p class="hint">Saving a draft never removes uploaded recipients (legacy did when fields changed, FE-3; legacy/backend/src/email/services/email-template.service.ts:96-163).</p>
       </div>

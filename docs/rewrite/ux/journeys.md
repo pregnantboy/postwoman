@@ -151,7 +151,7 @@ Copy and behaviour for S-030/S-023 (UX-18 reviews against this):
 | Subject | Label "Subject". Hint "Keep it short. Type {{field}} to personalise." |
 | Message | Label "Message" (the editor). Empty after cleaning: "Your message has no text we can send. Add some text." (legacy rejects it, `legacy/backend/src/email/services/email-template.service.ts:178-184`) |
 | Replies go to | Label "Replies go to". Hint "Leave blank to get replies at you@agency.gov.sg." Error: "Enter an email address in the format name@example.com." |
-| Save indicator, next to the campaign name | "Saving…" / "Saved at 10:42 am" / "We couldn't save your changes. Check your connection." with "Try again" / "This draft was changed in another tab or window at 10:45 am." with "Load the latest version" |
+| Save indicator, next to the campaign name | "Saving…" / "Saved at 10:42 am" / "We couldn't save your changes. Check your connection." with "Try again" / on a version conflict, the banner in Behaviour below |
 | Leaving with unsaved changes | Dialog "Leave without saving?" "Your latest changes haven't been saved." Buttons "Stay on this page" (focused) and "Leave anyway" |
 
 Behaviour:
@@ -165,8 +165,28 @@ Behaviour:
   announced once (`role="alert"`), and so is the first "Saved at …" after a failure (polite). A
   failed save retries by itself and keeps showing "Try again". Auto-save never extends the session
   (D-059).
-- Conflict (409): the newer version isn't loaded over the officer's text. The banner explains, and
-  the officer's unsaved text is shown below it so it can be copied (wireframe 01 frame 2).
+- **Version conflict (409, D-064).** Someone saved the draft first, in another tab, window or
+  device. Nothing is overwritten in either direction:
+  - Auto-save stops. Every field on the step becomes read-only (`readonly`; the editor is set not
+    editable), so no more edits pile up unsaved.
+  - A banner at the top of the step content, below the title bar, replaces the save indicator's
+    text. Heading "This draft was changed somewhere else". Text: "A newer version was saved at
+    10:45 am, in another tab, window or device. Your latest changes weren't saved, so nothing was
+    overwritten. Copy anything you want to keep, then load the latest version." Primary button
+    "Load the latest version".
+  - Focus moves to the banner (`tabindex="-1"`, labelled by its heading), so it is read at once.
+    Typing can't continue anyway, so the move doesn't cost the officer anything.
+  - Under the banner, a "Your unsaved changes" panel lists only the fields that differ from the
+    last successful save. Each one shows the officer's text (the body rendered read-only, as in
+    the editor) with a button "Copy subject" / "Copy message" / … Copy puts rich text and plain
+    text on the clipboard, and a polite status says "Copied."
+  - "Load the latest version" fetches the server's draft, makes the fields editable again and
+    restarts auto-save. Focus goes to the step heading, and a polite status says "Loaded the
+    version saved at 10:45 am." The panel stays, titled "Your earlier changes (not saved)", with
+    a "Close" button, so the officer can paste text back in. Pasting it back is a normal edit and
+    saves as usual.
+  - If loading fails, the banner stays with "We couldn't load the latest version. Check your
+    connection and try again." (`role="alert"`) and the button stays.
 - Changing step waits for a save in progress. If saving has failed, the "Leave without saving?"
   dialog appears. Closing the tab with unsaved changes uses the browser's own warning.
 
