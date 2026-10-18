@@ -803,7 +803,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM` (Q-027), `CONTACT_URL` (D-058, Q-029), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM` (Q-027), `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
