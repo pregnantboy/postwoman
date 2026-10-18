@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// T3 (S-031s E1): whatever the editor can make, it saves inside the legacy XSS allowlist, so
-// filterXSS changes nothing. Random documents over every node and mark the schema has.
+// T3 (S-031s E1): whatever the editor can make, it saves inside the email allowlist the api uses
+// on save (sanitise.ts, from @postwoman/templating), so filterXSS changes nothing.
+// Random documents over every node and mark the schema has.
 import { Editor, type JSONContent } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { legacyExtensions } from './extensions.js';
