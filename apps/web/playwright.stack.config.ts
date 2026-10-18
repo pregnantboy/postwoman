@@ -4,6 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 // first. The web dev server proxies /api to the api; the mail sink is the fake SES.
 export default defineConfig({
   testDir: 'e2e-stack',
+  outputDir: 'test-results-stack', // not the editor suite's test-results, so parallel runs don't clash
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
   // localhost, not 127.0.0.1: the session cookie is Secure, which browsers allow on http://localhost.

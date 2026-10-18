@@ -132,3 +132,19 @@ caption {
   padding: 2.5rem 1rem;
   border: 1px dashed #9ca3af;
 }
+
+/* Message step (J2). */
+.label {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+.campaign-name {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.save-state {
+  margin: 0;
+  color: #4b5563;
+}

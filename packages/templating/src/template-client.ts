@@ -1,5 +1,6 @@
 import mustache from 'mustache';
-import { filterXSS, type IFilterXSSOptions } from 'xss';
+import type { IFilterXSSOptions } from 'xss';
+import { xss } from './xss-options.js';
 
 // Port of legacy/shared/src/templating/template-client.ts and errors.ts: the parts the save path
 // needs (sanitise, parse fields). ponytail: template(), pre/postProcessTemplate and the image-host
@@ -14,7 +15,7 @@ export class TemplateClient {
   ) {}
 
   filterXSS(value: string): string {
-    return filterXSS(value, this.xssOptions);
+    return xss.filterXSS(value, this.xssOptions);
   }
 
   /** New lines become line breaks, then non-allowlisted HTML is removed (legacy :54-56). */

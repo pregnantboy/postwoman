@@ -64,7 +64,7 @@ export function signOutReason(now = Date.now()): SignOutReason | undefined {
   return 'other';
 }
 
-export async function api<T = unknown>(method: 'GET' | 'POST', path: string, body?: unknown, { on401 = 'login' } = {}): Promise<T> {
+export async function api<T = unknown>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, { on401 = 'login' } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== 'GET') headers['x-postwoman-csrf'] = '1';
   if (body !== undefined) headers['content-type'] = 'application/json';

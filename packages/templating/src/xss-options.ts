@@ -1,4 +1,8 @@
-import { getDefaultCSSWhiteList, safeAttrValue, type ICSSFilter, type IFilterXSSOptions } from 'xss';
+import xssDefault, { type ICSSFilter, type IFilterXSSOptions } from 'xss';
+
+// xss is CommonJS: Node's ESM loader only sees module.exports, as the default export.
+export const xss = xssDefault as unknown as typeof import('xss');
+const { getDefaultCSSWhiteList, safeAttrValue } = xss;
 
 // Port of legacy/shared/src/templating/xss-options.ts (XSS_EMAIL_OPTION), pinned to xss@1.0.13
 // as legacy. Two changes: D-048 allows colspan/rowspan on th as well as td, so merged header cells

@@ -9,7 +9,10 @@
     "composite": false,
     "declaration": false,
     "noEmit": true,
-    "paths": { "@postwoman/contracts": ["../../packages/contracts/src/index.ts"] }
+    "paths": {
+      "@postwoman/contracts": ["../../packages/contracts/src/index.ts"],
+      "@postwoman/templating": ["../../packages/templating/src/index.ts"]
+    }
   },
   "include": ["src", "e2e", "e2e-stack", "vite.config.ts", "playwright.config.ts", "playwright.stack.config.ts"]
 }

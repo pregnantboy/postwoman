@@ -79,3 +79,5 @@ export type DraftConflict =
   | { code: 'version_conflict'; message: string; currentVersion: number; updatedAt: string }
   | { code: 'not_editable'; message: string };
 export const MESSAGE_BODY_MAX = 1_000_000; // characters; legacy capped transactional bodies at 1 MiB (config.ts:511-517)
+/** Legacy display-name rule (legacy/frontend/src/components/dashboard/settings/update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:77). */
+export const SENDER_NAME_PATTERN = /^[\w\d\s-_]*$/;
