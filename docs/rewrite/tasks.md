@@ -19,11 +19,11 @@
   names are stale Sprint 1 agents and wake up if messaged. Same git rule (commit own paths only), same review
   protocol (D-038). Local: `POSTGRES_HOST_PORT=5433`, use `localhost:5173` (Secure cookie), mail sink `:8005`.
 
-# Sprint 3 (build, PLANNED, waiting for the human's go-ahead): campaign shell
+# Sprint 3 (build): campaign shell
 
 Human chose the campaign shell (2026-10-18): officers can sign in, create an email campaign, write the message
 in the editor (with tables and Word paste) and come back to a saved draft. Infra is parked (human: focus on code),
-so infra-expert only reviews compose/CI changes. Branch `build/sprint-3` off `build/sprint-2` once approved.
+so infra-expert only reviews compose/CI changes. Branch `build/sprint-3` off `build/sprint-2`; human go-ahead 2026-10-18 (D-063).
 Order: FE-19 (S-013) first, because every campaign route depends on ownership checks; then FE-20, FE-21, FE-22;
 FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-038) and git rule.
 
@@ -31,7 +31,7 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-19 | S-013 owner-only access | backlog S-013; arch §4.2 `route()` access policies, §5.1 campaigns/lists/api_keys (`team_id` reserved, D-014); legacy `legacy/backend/src/core/middlewares/campaign.middleware.ts` | `access` policy helpers in `apps/api`, tests | Every campaign/list/key route declares an owner policy; another officer gets 404 (not 403); the route-enforcement test fails if a route lacks one; int tests as `server_user` | todo |
+| FE-19 | S-013 owner-only access | backlog S-013; arch §4.2 `route()` access policies, §5.1 campaigns/lists/api_keys (`team_id` reserved, D-014); legacy `legacy/backend/src/core/middlewares/campaign.middleware.ts` | `access` policy helpers in `apps/api`, tests | Every campaign/list/key route declares an owner policy; another officer gets 404 (not 403); the route-enforcement test fails if a route lacks one; int tests as `server_user` | in progress |
 | FE-20 | S-021 create campaign + S-020 campaign list | backlog S-020, S-021; `ux/journeys.md` J1, J8 and the UX-15 wireframe; arch §5.1 campaigns | api routes + contracts, web list and create pages, tests | Create: name required, type email or password-protected email, lands on Message step, audit row (S-004). List: paged, search by name, status filter, sort by created/sent; empty/loading/error states per UX-15; Playwright happy path on the compose stack | todo |
 | FE-21 | S-030 message fields + editor wired in | backlog S-030; D-052, D-057; J2; `ux/components.md`; legacy `legacy/backend/src/email/services/email-template.service.ts` | Message step page, api save route, tests | From name, fixed sender shown from `MAIL_FROM` (Q-027 open), subject, body (RichTextEditor), reply-to defaulting to the officer; validation matches legacy and is cited; body sanitised server-side with the same allowlist; `/editor` stand-in page removed or put behind login | todo |
 | FE-22 | S-023 auto-save + free step navigation | backlog S-023; J1, J2, J5; D-059 (autosave is not activity) | autosave hook, step nav, "Review and send" blocker list, tests | Saves without a modal (debounced, shows "Saved"/"Couldn't save" with retry); any step openable; Review lists every blocker with a link; autosave never extends the session; no lost edits on reload (test) | todo |
@@ -41,13 +41,13 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-24 | S-031b tables, Word paste + S-031a deferrals | backlog S-031b; D-039, D-047, D-048, D-057; `ux/components.md` TableToolbar, wireframe 01 f8; `apps/web/src/editor/word-paste.ts`, fixtures | editor tables + paste under `apps/web/src/editor/`, tests | Backlog AC pass, including merge/split with keyboard and screen-reader support; sanitiser `th` span property test; Word fixtures pass; Google Docs/Outlook fixtures deferred (human, 2026-10-18: build without them; follow-up once samples are captured); the 24-check human SR checklist extended for tables | todo |
+| FE-24 | S-031b tables, Word paste + S-031a deferrals | backlog S-031b; D-039, D-047, D-048, D-057; `ux/components.md` TableToolbar, wireframe 01 f8; `apps/web/src/editor/word-paste.ts`, fixtures | editor tables + paste under `apps/web/src/editor/`, tests | Backlog AC pass, including merge/split with keyboard and screen-reader support; sanitiser `th` span property test; Word fixtures pass; Google Docs/Outlook fixtures deferred (human, 2026-10-18: build without them; follow-up once samples are captured); the 24-check human SR checklist extended for tables | in progress |
 
 ## system-architect-2 (reviews)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| SA-17 | Sprint 3 checklists before code lands | arch §4.2, §5.1, §8.3; backlog S-013, S-020, S-021, S-023, S-030 | `notes/system-architect-sprint3-checklists.md` | Testable items: owner policy on every route, 404 for others, list query plan uses an index, autosave write path (idempotent, last-write-wins or version check stated), server-side sanitising | todo |
+| SA-17 | Sprint 3 checklists before code lands | arch §4.2, §5.1, §8.3; backlog S-013, S-020, S-021, S-023, S-030 | `notes/system-architect-sprint3-checklists.md` | Testable items: owner policy on every route, 404 for others, list query plan uses an index, autosave write path (idempotent, last-write-wins or version check stated), server-side sanitising | in progress |
 | SA-18 | Review S-013 | FE-19 range | checklist log + messages | Pass/fail with file:line; no route without a policy | todo |
 | SA-19 | Review S-020/S-021/S-023 | FE-20, FE-22 ranges | same | Contracts match arch; audit on create; autosave concurrency handled | todo |
 | SA-20 | Review S-030 + S-031b save path | FE-21, FE-24 ranges | same | Validation cited to legacy; sanitiser on save matches the client allowlist | todo |
@@ -64,8 +64,8 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| UX-15 | Campaign list wireframe (J8 has none) | J8, `ux/components.md`, legacy `legacy/frontend/src/components/dashboard/campaigns/` | `ux/wireframes/04-campaign-list.html` + J8 copy | Empty, loading, error, results, no-results states; columns, filters, sort, paging; copy final; sent to engineer before FE-20 starts | todo |
-| UX-16 | Buildability notes for create, message and autosave | J1, J2, J5, wireframe 01 | messages to both engineers | Exact copy for save states and the blocker list; focus after create; how errors on each field appear | todo |
+| UX-15 | Campaign list wireframe (J8 has none) | J8, `ux/components.md`, legacy `legacy/frontend/src/components/dashboard/campaigns/` | `ux/wireframes/04-campaign-list.html` + J8 copy | Empty, loading, error, results, no-results states; columns, filters, sort, paging; copy final; sent to engineer before FE-20 starts | in progress |
+| UX-16 | Buildability notes for create, message and autosave | J1, J2, J5, wireframe 01 | messages to both engineers | Exact copy for save states and the blocker list; focus after create; how errors on each field appear | in progress |
 | UX-17 | Review S-020/S-021 UI | FE-20 range | messages + ux/ updates | Copy, states and focus per UX-15; WCAG 2.2 AA | todo |
 | UX-18 | Review S-023/S-030 UI | FE-21, FE-22 ranges | same | Save status announced politely; blocker links move focus; field errors per accessibility.md | todo |
 | UX-19 | Review S-031b table toolbar + paste | FE-24 range | same + SR checklist additions | Merge/split keyboard and announcements per TableToolbar spec | todo |
