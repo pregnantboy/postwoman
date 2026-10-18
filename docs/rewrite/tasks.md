@@ -57,8 +57,8 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| IE-17 | Review any compose, Dockerfile or CI change | engineer ranges | checklist log + messages | Pass/fail with file:line; `docker compose config` parses | todo |
-| IE-18 | Keep infra.md in step | sprint code | `infra.md` | New env keys and services listed; no AWS design work this sprint | todo |
+| IE-17 | Review any compose, Dockerfile or CI change | engineer ranges | checklist log + messages | Pass/fail with file:line; `docker compose config` parses | done (dbe3f3b) |
+| IE-18 | Keep infra.md in step | sprint code | `infra.md` | New env keys and services listed; no AWS design work this sprint | done (dbe3f3b) |
 
 ## ux-designer-2 (designs and reviews)
 
