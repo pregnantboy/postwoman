@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 // S-031a in a real browser: keyboard, accessible names and axe. The screen-reader pass is manual
@@ -186,7 +190,7 @@ test('menus by keyboard: style and colour; Escape returns to the button', async 
   await page.keyboard.press('ControlOrMeta+a');
   await page.getByRole('button', { name: 'Text colour: Default' }).click();
   await page.getByRole('menuitemradio', { name: 'Dark red' }).click();
-  await expect(saved(page)).toHaveText('<h1><span style="color: rgb(175, 63, 74);">Title</span></h1>');
+  await expect(saved(page)).toHaveText('<h1><span style="color:rgb(175, 63, 74);">Title</span></h1>');
   await expect(page.getByRole('button', { name: 'Text colour: Dark red' })).toBeVisible();
 });
 
@@ -196,7 +200,7 @@ test('alignment and numbered lists', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Align centre' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Align left' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Numbered list' }).click();
-  await expect(saved(page)).toHaveText('<ol><li style="text-align: center;">Centred</li></ol>');
+  await expect(saved(page)).toHaveText('<ol><li style="text-align:center;">Centred</li></ol>');
 });
 
 test('link dialog: Ctrl/Cmd+K, field-only URL kept, bare host gets https, Escape cancels', async ({ page }) => {
@@ -241,7 +245,7 @@ test('image dialog: allowed hosts only, alt text or decorative', async ({ page }
   await expect(dialog.getByRole('textbox', { name: 'Alt text' })).toBeFocused();
   await dialog.getByRole('checkbox', { name: /decorative/ }).check();
   await dialog.getByRole('button', { name: 'Insert image' }).click();
-  await expect(saved(page)).toHaveText('<p>Logo: <img src="https://file.go.gov.sg/crest.png" alt="" width="100%" height="auto"></p>');
+  await expect(saved(page)).toHaveText('<p>Logo: <img src="https://file.go.gov.sg/crest.png" alt width="100%" height="auto"></p>');
 });
 
 // S-031s finding 6 / T8: what the editor route adds over the home page, measured in Chromium.
@@ -266,4 +270,21 @@ test('editor route bundle size', async ({ browser }) => {
   const homeGz = [...home.values()].reduce((n, body) => n + gzipSync(body).length, 0);
   console.log(`Home page JS: ${kb(homeGz)} gzip\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
   expect(added.length).toBeGreaterThan(0);
+  // D-069 (4): the editor stays out of the home page; it loads with the editor route.
+  expect(homeGz, 'home page JS, gzip').toBeLessThan(120 * 1024);
+  expect(gz, 'editor route JS, gzip').toBeGreaterThan(100 * 1024);
+});
+
+// SA J9: the /editor harness exists only in this test build, never in the default (production) one.
+test('the default build has no /editor harness', async () => {
+  const out = mkdtempSync(join(tmpdir(), 'pw-build-'));
+  const env = { ...process.env };
+  delete env.VITE_EDITOR_HARNESS;
+  execFileSync('pnpm', ['exec', 'vite', 'build', '--outDir', out, '--logLevel', 'error'], { cwd: resolve(import.meta.dirname, '..'), env });
+  const files = readdirSync(join(out, 'assets'));
+  expect(files.some((f) => f.startsWith('EditorPage'))).toBe(false);
+  const js = files.filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(out, 'assets', f), 'utf8')).join('');
+  expect(js).not.toContain('EditorPage');
+  expect(js).not.toContain('saved-html');
+  rmSync(out, { recursive: true });
 });

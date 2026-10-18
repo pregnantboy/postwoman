@@ -14,5 +14,7 @@ export default defineConfig({
     command: `vite build && vite preview --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
+    // Compiles in the /editor test harness (routes.tsx); the default build has none.
+    env: { VITE_EDITOR_HARNESS: '1' },
   },
 });
