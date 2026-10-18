@@ -6,3 +6,5 @@ export * as admin from './admin/index.js';
 export * as identity from './identity/index.js';
 export { createSesMailer, type Mailer } from './providers/index.js';
 export { createDb, createWriterDb, runMigrations, withTx, type Db, type DbWriter } from './db/index.js';
+export * as campaigns from './campaigns/index.js';
+export * as recipients from './recipients/index.js';

@@ -19,6 +19,15 @@ export type AccessPolicy<P = unknown, Q = unknown, B = unknown> = (
 /** Named allow-all policy for public routes, so "no policy" is never the default. */
 export const publicAccess: AccessPolicy = () => true;
 
+// Owner policies (S-013, access.ts). A route with one of these params must use one, so a new
+// campaign, list or key route can't forget the check (legacy's /campaigns/:id/cancel did, SA-1 §6).
+const ownerPolicies = new WeakSet<object>();
+export const OWNED_PARAM = /:(campaignId|listId|keyId)\b/;
+export function ownerPolicy<P extends AccessPolicy>(policy: P): P {
+  ownerPolicies.add(policy);
+  return policy;
+}
+
 /** Schemas for routes with no input. Express 5 leaves `req.body` undefined when no parser ran. */
 export const noParams = z.strictObject({});
 export const noQuery = z.strictObject({});
@@ -78,6 +87,9 @@ export function route<P extends z.ZodType, Q extends z.ZodType, B extends z.ZodT
   // Types alone don't stop JS callers or `as any`.
   if (!AUTHS.includes(def.auth)) throw new Error(`${def.path}: auth is required`);
   if (typeof def.access !== 'function') throw new Error(`${def.path}: access is required`);
+  if (OWNED_PARAM.test(def.path) && (def.auth !== 'session' || !ownerPolicies.has(def.access))) {
+    throw new Error(`${def.path}: needs a session and an owner policy (access.ts)`);
+  }
   for (const key of ['params', 'query', 'body'] as const) {
     if (!(def[key] instanceof z.ZodType)) throw new Error(`${def.path}: ${key} schema is required`);
   }

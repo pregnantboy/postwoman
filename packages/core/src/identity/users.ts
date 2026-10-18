@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as admin from '../admin/index.js';
 import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
-import { users } from './schema.js';
+import { apiKeys, users } from './schema.js';
 
 export interface User {
   id: number;
@@ -31,4 +31,10 @@ export function loginUser(db: DbWriter, { email, ip }: { email: string; ip: stri
 export async function activeUser(db: Db, id: number): Promise<User | null> {
   const [user] = await db.select({ id: users.id, email: users.email }).from(users).where(and(eq(users.id, id), isNull(users.disabledAt)));
   return user ?? null;
+}
+
+/** Owner of an API key, or null if there is none (deleted counts as none). On the writer (arch §5.4). */
+export async function apiKeyOwner(db: Db, id: number): Promise<number | null> {
+  const [row] = await db.select({ owner: apiKeys.userId, deletedAt: apiKeys.deletedAt }).from(apiKeys).where(eq(apiKeys.id, id));
+  return row && !row.deletedAt ? row.owner : null;
 }

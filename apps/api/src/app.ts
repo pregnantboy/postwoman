@@ -58,6 +58,7 @@ export function createApp({ logger, auth, routes }: { logger: Logger; auth?: Aut
 
   if (auth) {
     app.set('authenticate', createAuthenticate(auth));
+    app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
   }
   routes?.(app);

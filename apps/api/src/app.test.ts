@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { ApiErrorBody } from '@postwoman/contracts';
 import { createApp } from './app.js';
+import { idParam, ownCampaign } from './access.js';
 import { findUnguardedRoutes, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 let server: Server | undefined;
@@ -72,6 +73,16 @@ describe('route enforcement', () => {
     });
     app.all('/every', (_req, res) => res.send('x'));
     expect(findUnguardedRoutes(app)).toEqual(['get /raw', 'post /nested-raw', 'use sneaky', 'all /every']);
+  });
+
+  it('refuses an owned route without a session and an owner policy (S-013)', () => {
+    const app = express();
+    const def = { method: 'get', path: '/api/campaigns/:campaignId', params: idParam('campaignId'), query: noQuery, body: noBody, handler: () => undefined } as const;
+    for (const path of ['/api/campaigns/:campaignId', '/api/campaigns/:campaignId/cancel', '/api/lists/:listId', '/api/keys/:keyId']) {
+      expect(() => route(app, { ...def, path, auth: 'session', access: publicAccess }), path).toThrow(/owner policy/);
+    }
+    expect(() => route(app, { ...def, auth: 'public', access: ownCampaign })).toThrow(/owner policy/);
+    expect(() => route(app, { ...def, auth: 'session', access: ownCampaign })).not.toThrow();
   });
 
   it('refuses a route without access policy or schemas', () => {
