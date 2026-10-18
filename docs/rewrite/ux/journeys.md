@@ -91,14 +91,14 @@ and decisions it implements.
 state; it opens from the nav bar even mid-draft (#25).
 
 **New:**
-- Dialog: Campaign name (required, up to 255 characters after trimming spaces, as legacy
-  `legacy/backend/src/core/routes/campaign.routes.ts:31`; inline error) and Type radio cards:
+- Dialog: Campaign name (required, 1 to 100 characters after trimming spaces, D-065; legacy
+  allowed 255, `legacy/backend/src/core/routes/campaign.routes.ts:31`; inline error) and Type radio cards:
   Email, Password-protected email. The note "You can't change this later" stays for the type.
 - While creating, the button reads "Creating…" and is `aria-disabled` (not `disabled`, which
   drops focus; same rule as J13). Server errors show inside the dialog and keep what was typed.
 - Copy: dialog title "Create a campaign". Name hint "Only you see this. For example "Flu jab
   reminder, Oct 2026"." Errors under the field (`aria-invalid`, `aria-describedby`, focus to the
-  field): "Enter a campaign name." / "Campaign names can be up to 255 characters." Server failure
+  field): "Enter a campaign name." / "Campaign names can be up to 100 characters." Server failure
   (`role="alert"`): "We couldn't create the campaign. Try again in a few minutes. If it keeps
   happening, contact us."
 - After creating, the dialog closes and the officer lands on the Message step: title "Message ·
@@ -147,7 +147,7 @@ Copy and behaviour for S-030/S-023 (UX-18 reviews against this):
 
 | Where | Copy |
 |---|---|
-| Sender name | Label "Sender name". Hint "Emails are sent from <sender address>. Replies go to the reply-to address below." Error: "Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_)." |
+| Sender name | Label "Sender name". Hint, updating as the officer types: "Recipients see: Ministry of Health via Postman. Emails are sent from <sender address>. Replies go to the reply-to address below." (" via Postman" is added to every sender name, D-066, as legacy `legacy/backend/src/email/services/email-template.service.ts:186-207`) Error: "Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_)." |
 | Subject | Label "Subject". Hint "Keep it short. Type {{field}} to personalise." |
 | Message | Label "Message" (the editor). Empty after cleaning: "Your message has no text we can send. Add some text." (legacy rejects it, `legacy/backend/src/email/services/email-template.service.ts:178-184`) |
 | Replies go to | Label "Replies go to". Hint "Leave blank to get replies at you@agency.gov.sg." Error: "Enter an email address in the format name@example.com." |

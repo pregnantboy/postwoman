@@ -117,7 +117,7 @@
       <input id="f1n2" aria-invalid="true" aria-describedby="f1e" style="border-color:var(--err)">
       <div class="alert err" role="alert">We couldn't create the campaign. Try again in a few minutes. If it keeps happening, <a href="#">contact us</a>.</div>
       <div class="row"><button class="primary">Create campaign</button><button>Cancel</button></div>
-      <p class="hint">Loading: button reads "Creating…" and is <code>aria-disabled</code> (clicks ignored) until the response arrives. Name over 255 characters (legacy limit, campaign.routes.ts:31): "Campaign names can be up to 255 characters."</p>
+      <p class="hint">Loading: button reads "Creating…" and is <code>aria-disabled</code> (clicks ignored) until the response arrives. Name over 100 characters (D-065): "Campaign names can be up to 100 characters."</p>
     </div>
   </div>
 </section>
@@ -144,7 +144,7 @@
         <h3>Message</h3>
         <label for="f2fn">Sender name</label>
         <input id="f2fn" value="Ministry of Health" aria-describedby="f2fnh">
-        <p class="hint" id="f2fnh">Emails are sent from [sender address]. Replies go to the reply-to address below.</p>
+        <p class="hint" id="f2fnh">Recipients see: Ministry of Health via Postman. Emails are sent from [sender address]. Replies go to the reply-to address below.</p>
         <p class="hint">Sender name only (D-052): one Postwoman sender address for every campaign. The from-address dropdown is <strong>post-MVP</strong>.</p>
         <label for="f2s">Subject</label>
         <p class="hint">Keep it short. Type {{ or use Insert field to personalise.</p>
