@@ -301,7 +301,13 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
   - "Add a subject"
   - "Write your message"
   - "Fix the reply-to address: it isn't a valid email address"
-  - Later stories add: "Choose recipients", "Send a test email", "You changed the message after
+  - Arriving from a blocker on an empty field, the field's error is "Add a sender name." / "Add a
+    subject." / "Write your message."
+  - Until S-040 and S-050 land, the Recipients and Test steps say "Choosing recipients arrives in
+    a later release." / "Test sending arrives in a later release.", and Review always lists
+    "Choose recipients" and "Send a test email". Review's Message card shows "Not set" for an
+    empty sender name or subject.
+  - Later stories add: "You changed the message after
     your last test: send another test", "Message uses {{clinic}}, which isn't in your recipients".
 - "Send now" and "Schedule" stay focusable with `aria-disabled="true"` and
   `aria-describedby` "Fix the 3 items above first."
@@ -413,7 +419,10 @@ cancel.
 **New:** same table (F-10) with a Status filter for every state, a "Needs attention" chip for
 Halted and Stopped campaigns, a delete confirm that names the campaign and is not offered for
 Scheduled or Sending campaigns (cancel or stop first), and rename with Save and Cancel (Escape).
-Load errors show "Couldn't load this campaign. Retry" instead of "Page not found" (#24).
+Load errors show "We couldn't load this campaign. Check your connection and try again." with
+"Try again" instead of "Page not found" (#24). A real 404 (deleted, or not the officer's; S-013)
+shows "We can't find this campaign. Check the link, or go to your campaigns." with "Go to
+campaigns", and no retry.
 Duplicate (F-13) says what is copied: "Copies the message and settings. Recipients and test sends
 are not copied." This matches legacy's template-only duplicate (F-13).
 
