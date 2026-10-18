@@ -51,7 +51,7 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 | SA-18 | Review S-013 | FE-19 range | checklist log + messages | Pass/fail with file:line; no route without a policy | done |
 | SA-19 | Review S-020/S-021/S-023 | FE-20, FE-22 ranges | same | Contracts match arch; audit on create; autosave concurrency handled | done (af1f9a2) |
 | SA-20 | Review S-030 + S-031b save path | FE-21, FE-24 ranges | same | Validation cited to legacy; sanitiser on save matches the client allowlist | done (b0542df) |
-| SA-21 | Keep architecture.md in step | sprint code | `architecture.md` | Matches code at sprint end | todo |
+| SA-21 | Keep architecture.md in step | sprint code | `architecture.md` | Matches code at sprint end | done (e287d1f) |
 
 ## infra-expert-2 (reviews, light: infra parked)
 
