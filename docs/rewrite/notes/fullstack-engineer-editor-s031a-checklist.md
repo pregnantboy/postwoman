@@ -1,7 +1,8 @@
-# S-031a editor: manual screen-reader checklist (for the human)
+# S-031a/S-031b editor: manual screen-reader checklist (for the human)
 
 Owner: fullstack-engineer-editor. Agents can't run NVDA or VoiceOver; Playwright, axe and keyboard
-tests cover the rest (`apps/web/e2e/editor.spec.ts`). This pass is part of S-031a's AC
+tests cover the rest (`apps/web/e2e/editor.spec.ts`, `apps/web/e2e/tables.spec.ts`). This pass is part of S-031a's AC
+and, for checks 25-40, S-031b's (tables D-047, paste, `{{` picker, list depth, image link)
 (`backlog.md` S-031a, `ux/editor-survey.md` §5 criterion U7). **If check 3 (Tab leaves) or check 4
 (field read as "field: name") fails, tell product-manager: D-020 reopens.**
 
@@ -53,6 +54,30 @@ Record pass/fail and what was actually said, word for word where it differs.
 | 22 | Open the Text style menu and press Tab | The menu closes, focus goes to the text, and nothing changes. | | |
 | 23 | VO + Safari: Tab into the text | It's announced with the name "Message" (e.g. "Message, edit text"). | | |
 | 24 | Windows: Settings > Accessibility > Contrast themes > "Night sky"; open the page in Chrome | Pressed buttons (e.g. Align left) look different from unpressed ones (thicker border, inner outline); the focus ring shows; field tokens have a solid border and the unknown one (`clinic`) a dashed border. | | |
+
+### S-031b: tables, paste and the rest
+
+For checks 25-36, start from an empty message: select all in the text and delete, then use the
+Table button (or Tab to the toolbar, arrow to "Table", Enter).
+
+| # | Do | Expect to hear (roughly; wording varies by reader) | NVDA | VO |
+|---|---|---|---|---|
+| 25 | Arrow to "Table" in the toolbar and press Enter | "Table, button, has pop-up dialog", then "Add table, dialog", focus in "Rows, spin button, 3, 1 to 20". Columns is next; "First row is a header row" checkbox; "Insert table". | | |
+| 26 | Type 21 in Rows, press Insert table | Focus goes back to "Rows"; the error "Enter a number from 1 to 20." is read. Fix it to 2, Columns 3, Insert table. | | |
+| 27 | After inserting | Focus is in the first cell of the table: NVDA "table with 2 rows and 3 columns, row 1 column 1"; VO "table 2 rows 3 columns", similar. | | |
+| 28 | Shift+Tab to the toolbar and press End, then Left arrow through the new buttons | A "Table, grouping" (VO: "Table, group") is entered after Insert field. Buttons: Add row above, Add row below, Add column left, Add column right, Delete row, Delete column, "Header row, toggle button, not pressed", Merge cells, Split cell, Delete table. | | |
+| 29 | On "Merge cells" and "Split cell" with only the caret in a cell | Each is "unavailable/dimmed", followed by its reason: "Select 2 or more cells next to each other to merge" / "Put the cursor in a merged cell to split it". | | |
+| 30 | Type in three cells of row 1 ("one", "two", "three"; arrow keys move between cells). Go to the end of "one", press Shift+Right twice | After each press, a polite announcement: "2 cells selected, row 1, columns 1 to 2." then "3 cells selected, row 1, columns 1 to 3." The selected cells show a fill and an outline. | | |
+| 31 | Shift+Tab to the toolbar, arrow to Merge cells (now available), press Enter | "Cells merged. Their text is now in one cell." Reading the cell gives "one", "two", "three" on separate lines; nothing is lost. | | |
+| 32 | Arrow to Split cell, press Enter | "Cell split into 3." The text stays in the first cell, and the other two are empty. | | |
+| 33 | Header row, Enter | "Header row, toggle button, pressed". Reading the table, row 1 is read as column headers. | | |
+| 34 | Insert a 20 × 20 table; arrow to "Add row below" | "Add row below, unavailable", reason "Tables can have up to 20 rows and 20 columns". Same for the other three Add buttons. | | |
+| 35 | In a table cell press Tab | Focus leaves the editor ("Next: Recipients, button"). It never moves to the next cell or adds a row. | | |
+| 36 | Delete table, then Ctrl+Z (Cmd+Z) | "Table deleted. Press Ctrl+Z to undo." (Cmd on Mac); focus is back in the text. Undo brings back the table with its text. | | |
+| 37 | In the text type `{{` | The "Insert field, menu" opens with focus on the first field ("name, menu item"). Enter inserts it: "Field name inserted.", and reading the line gives "field: name" with no braces left over. Type `{{` again and press Escape: focus is back in the text, after the two braces. Typing `{{date}}` without pausing still turns into "field: date". | | |
+| 38 | In a bulleted list press Increase indent until it stops | 5 levels deep (NVDA "list nesting level 5"). The button then reads "unavailable", reason "Lists can have up to 5 levels". | | |
+| 39 | Image button: an allowed address, alt text "Crest", "Link to (optional)" www.gov.sg, Insert image | Reading the image says "link, graphic, Crest" (VO: "link, Crest, image"). | | |
+| 40 | Copy from Word: a right-aligned paragraph, a bulleted list, and a table with merged cells. Paste each into the text | Alignment stays right; the list is a list (not "•" text); the table stays a table, merged cells are kept, and every cell's text is there. Text containing `{{name}}` pastes as "field: name". | | |
 
 ## If check 4 fails
 
