@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Outlet, useOutletContext } from 'react-router';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Outlet } from 'react-router';
+import { Footer } from '../Footer.js';
 import { api, ApiError, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
 
 export interface SignedIn {
   user: { id: number; email: string };
 }
 
-export const useSignedIn = () => useOutletContext<SignedIn>();
+/** The signed-in officer, for pages and the header; null outside RequireSession (login, errors). */
+export const SignedInContext = createContext<SignedIn | null>(null);
+export const useSignedIn = () => useContext(SignedInContext)!;
 
 const WARN_MS = 2 * 60_000;
 const POLL_MS = 30_000;
@@ -34,20 +37,23 @@ export function RequireSession() {
   }, [attempt]);
   if (failed) {
     return (
-      <main id="main" tabIndex={-1}>
-        <p role="alert">We couldn't load Postwoman. Check your connection and try again.</p>
-        <button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
-          Try again
-        </button>
-      </main>
+      <>
+        <main id="main" tabIndex={-1}>
+          <p role="alert">We couldn't load Postwoman. Check your connection and try again.</p>
+          <button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </button>
+        </main>
+        <Footer />
+      </>
     );
   }
   if (!signedIn) return <p role="status">{slow ? 'Loading…' : ''}</p>;
   return (
-    <>
-      <Outlet context={signedIn} />
+    <SignedInContext value={signedIn}>
+      <Outlet />
       <SessionTimeout />
-    </>
+    </SignedInContext>
   );
 }
 

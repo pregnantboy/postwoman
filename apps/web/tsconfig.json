@@ -8,7 +8,8 @@
     "types": ["vite/client", "node"],
     "composite": false,
     "declaration": false,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "@postwoman/contracts": ["../../packages/contracts/src/index.ts"] }
   },
   "include": ["src", "e2e", "e2e-stack", "vite.config.ts", "playwright.config.ts", "playwright.stack.config.ts"]
 }

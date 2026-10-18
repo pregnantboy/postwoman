@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { isRouteErrorResponse, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isRouteErrorResponse, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { api, type LoginNotice } from './api.js';
-import { useContactUrl } from './contact.js';
 import { LoginPage } from './auth/LoginPage.js';
-import { RequireSession, useSignedIn } from './auth/RequireSession.js';
+import { RequireSession, SignedInContext } from './auth/RequireSession.js';
+import { CampaignsPage } from './campaigns/CampaignsPage.js';
+import { MessagePage } from './campaigns/MessagePage.js';
+import { Footer } from './Footer.js';
 
 // Accessibility baseline (docs/rewrite/ux/accessibility.md): lang="en" in index.html, a page
 // title per page, "Skip to main content" first in tab order (2.4.1), visible focus (styles.css).
-export function Page({ title, children }: { title: string; children: ReactNode }) {
-  // After sign-in the officer lands with focus on the page's h1 (J13).
+/** `title` goes in the browser tab ("<title> · Postwoman"); `heading` is the h1 if it differs. */
+export function Page({ title, heading = title, children }: { title: string; heading?: string; children: ReactNode }) {
+  // After sign-in or create the officer lands with focus on the page's h1 (J13, J1).
   const h1 = useRef<HTMLHeadingElement>(null);
   const { state } = useLocation() as { state: { focusH1?: boolean } | null };
-  const contactUrl = useContactUrl();
   useEffect(() => {
     if (state?.focusH1) h1.current?.focus();
   }, [state]);
@@ -23,21 +25,22 @@ export function Page({ title, children }: { title: string; children: ReactNode }
       </a>
       <header>
         <p className="brand">Postwoman</p>
+        <SignedInNav />
       </header>
       <main id="main" tabIndex={-1}>
         <h1 ref={h1} tabIndex={-1}>
-          {title}
+          {heading}
         </h1>
         {children}
       </main>
-      {/* Same place on every page (WCAG 3.2.6, D-058); left out until the address is known. */}
-      <footer>{contactUrl && <a href={contactUrl}>Contact us</a>}</footer>
+      <Footer />
     </>
   );
 }
 
-function Home() {
-  const { user } = useSignedIn();
+/** Header for signed-in pages (wireframe 04): Campaigns, the officer's address, sign-out buttons (J13). */
+function SignedInNav() {
+  const signedIn = useContext(SignedInContext);
   const [error, setError] = useState('');
   const signOut = async (path: string, notice: LoginNotice) => {
     try {
@@ -47,20 +50,25 @@ function Home() {
       setError("We couldn't sign you out. Try again.");
     }
   };
+  if (!signedIn) return null;
   return (
-    <Page title="Home">
-      <p>Signed in as {user.email}. Postwoman is being built.</p>
-      <p>
-        <button type="button" onClick={() => void signOut('/api/auth/logout', 'signed_out')}>
-          Sign out
-        </button>{' '}
-        <button type="button" onClick={() => void signOut('/api/auth/logout-everywhere', 'signed_out_all')}>
-          Sign out everywhere
-        </button>
-      </p>
+    <nav aria-label="Main">
+      <Link to="/campaigns">Campaigns</Link> <span>{signedIn.user.email}</span>{' '}
+      <button type="button" onClick={() => void signOut('/api/auth/logout', 'signed_out')}>
+        Sign out
+      </button>{' '}
+      <button type="button" onClick={() => void signOut('/api/auth/logout-everywhere', 'signed_out_all')}>
+        Sign out everywhere
+      </button>
       {error && <p role="alert">{error}</p>}
-    </Page>
+    </nav>
   );
+}
+
+/** "/" is the campaign list; keeps the after-sign-in focus request (J13). */
+function Home() {
+  const { state } = useLocation();
+  return <Navigate to="/campaigns" replace state={state} />;
 }
 
 function NotFound() {
@@ -92,7 +100,14 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { path: 'login', element: <LoginPage /> },
-      { element: <RequireSession />, children: [{ index: true, element: <Home /> }] },
+      {
+        element: <RequireSession />,
+        children: [
+          { index: true, element: <Home /> },
+          { path: 'campaigns', element: <CampaignsPage /> },
+          { path: 'campaigns/:campaignId/message', element: <MessagePage /> },
+        ],
+      },
       // Own chunk, so officers who never open the editor don't download it (S-031s T8).
       { path: 'editor', lazy: () => import('./editor/EditorPage.js') },
       { path: '*', element: <NotFound /> },

@@ -1,17 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { codeFor } from './signin.js';
 
-// S-010 happy path through the real stack: the code arrives in the fake SES sink (J13 copy).
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
 const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 
-async function codeFor(email: string): Promise<string> {
-  const messages = (await (await fetch(`${SINK}/messages`)).json()) as { to: string[]; html: string; receivedAt: string }[];
-  const mine = messages.filter((m) => m.to.includes(email)).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
-  return /<b>([A-Z2-9]{8})<\/b>/.exec(mine.at(-1)?.html ?? '')?.[1] ?? '';
-}
-
+// S-010 happy path through the real stack: the code arrives in the fake SES sink (J13 copy).
 test('sign in with an emailed code, land on the page asked for, sign out', async ({ page }) => {
   const email = `e2e-${Date.now()}@open.gov.sg`; // a fresh address, so per-email limits never bite
 
@@ -43,9 +37,9 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   const otp = await codeFor(email);
   await code.fill(`${otp.slice(0, 4).toLowerCase()} ${otp.slice(4)}`); // pasted with a space
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
-  await expect(page.getByText(`Signed in as ${email}.`)).toBeVisible();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByText(email)).toBeVisible();
   const cookie = (await page.context().cookies()).find((c) => c.name === '__Host-pw_sess');
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
   await axe(page);
@@ -77,5 +71,5 @@ test('same address again during the resend wait: no new mail, the earlier code s
   expect(await codeFor(email)).toBe(otp);
   await page.getByRole('textbox', { name: 'Code' }).fill(otp);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeFocused();
 });

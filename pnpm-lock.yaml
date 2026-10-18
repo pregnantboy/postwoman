@@ -69,6 +69,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@postwoman/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@tiptap/core':
         specifier: ^3.32.0
         version: 3.32.0(@tiptap/pm@3.32.0)
