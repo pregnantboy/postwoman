@@ -150,3 +150,18 @@ Should-fix (fix now, small): **NUL characters give a 500.** My probe: `PUT …/m
 
 J3 ruling (2026-10-18): option (a) from the editor engineer. Byte identity can't hold with the browser serialiser alone (cssfilter rewrites `text-align: right;` as `text-align:right;`, xss writes empty attributes bare), and a byte difference between what the editor holds and what the server stores would make the autosave "already landed?" compare (I3) and every draft open see a change that isn't there. Sanitising in the editor makes them equal by construction; xss in the lazy editor chunk is an accepted cost. D-069 (2) already rules the multi-paragraph cell → `<br>` save shape.
 
+### SA-19 part 2: S-023 client (`07aa090`)
+
+At `07aa090` in a clean worktree: lint, typecheck clean; 183 unit, 84 int tests green (e2e:stack not re-run by me). **1 fail (I7 restore bypasses the version check), 2 should-fix.**
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| I3 (client) | pass | `useDraftSave.ts` on 409 `version_conflict` GETs the draft and compares through the same `@postwoman/templating` sanitiser and normaliser; equal → adopt version silently, else conflict state |
+| I5 | pass | one pending change, 1 s debounce or blur, one save in flight, next sends the returned version; `useDraftSave.test.tsx` (maxInFlight 1, versions [1, 2]) |
+| I6 | pass | `campaigns/blockers.ts`, shown on Review only (D-067) |
+| I7 | **fail** | Storage is right (`sessionStorage`, `pw:draft:<userId>:<campaignId>`, cleared once saved and on sign-out). But restored edits are sent with the **freshly loaded** version: `CampaignLayout.tsx:71,75` merges `storedEdits(key)` over the server draft and `useDraftSave` flushes them with `draft.version`. If another tab or device saved between the edit and the reload (or the sign-in after a 401, I8), the restored fields overwrite that newer save silently, which is the last-write-wins D-064 rules out. Fix: store the base version with the edits (`{ version, edits }`), send restored edits with that version, so a newer save gives 409 and the D-064 conflict panel (with Copy) appears; test: tab B saves after tab A's edit, A reloads → conflict, B's text kept |
+| I8 | pass, same fix applies | 401 → `/login?next=<step>`; edits kept in `sessionStorage` and saved after sign-in (inherits the I7 fix) |
+| D-064 UI | pass | read-only fields, editor `inert`, banner focused, differing-fields panel with Copy, "Load the latest version" restarts from the server version; two-tab e2e |
+
+Should-fix: (1) any error other than `version_conflict` retries every 5 s forever, including 404, 409 `not_editable` and 400 (e.g. the body cap); retry only network errors and 5xx, and show the failed state without retrying for 4xx. (2) The GET after a 409 uses `touch` (default true), so an autosave conflict check counts as officer activity; small, but it breaks D-059's rule; pass a `touch: false` read or a dedicated query flag. Note: when the server starts stripping NUL (SA-20 should-fix), `asStored` must strip it too, or a landed retry with NUL looks like a conflict.
+
