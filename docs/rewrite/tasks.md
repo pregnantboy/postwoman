@@ -67,7 +67,7 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 | UX-15 | Campaign list wireframe (J8 has none) | J8, `ux/components.md`, legacy `legacy/frontend/src/components/dashboard/campaigns/` | `ux/wireframes/04-campaign-list.html` + J8 copy | Empty, loading, error, results, no-results states; columns, filters, sort, paging; copy final; sent to engineer before FE-20 starts | in progress |
 | UX-16 | Buildability notes for create, message and autosave | J1, J2, J5, wireframe 01 | messages to both engineers | Exact copy for save states and the blocker list; focus after create; how errors on each field appear | in progress |
 | UX-17 | Review S-020/S-021 UI | FE-20 range | messages + ux/ updates | Copy, states and focus per UX-15; WCAG 2.2 AA | todo |
-| UX-18 | Review S-023/S-030 UI | FE-21, FE-22 ranges | same | Save status announced politely; blocker links move focus; field errors per accessibility.md | todo |
+| UX-18 | Review S-023/S-030 UI | FE-21, FE-22 ranges | same | Save failures (and the first save after one) announced, routine saves visible only (D-067); blocker links move focus; field errors per accessibility.md | todo |
 | UX-19 | Review S-031b table toolbar + paste | FE-24 range | same + SR checklist additions | Merge/split keyboard and announcements per TableToolbar spec | todo |
 | UX-20 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
 
