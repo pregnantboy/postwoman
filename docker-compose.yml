@@ -134,6 +134,7 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       ses: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully } # one-shots need a dependent, or `up --wait` fails
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 2s
