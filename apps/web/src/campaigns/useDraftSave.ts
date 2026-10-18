@@ -1,12 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CampaignMessage, SavedMessage } from '@postwoman/contracts';
+import type { CampaignDraft, CampaignMessage, SavedMessage } from '@postwoman/contracts';
+import { emailTemplateClient } from '@postwoman/templating';
 import { api, ApiError } from '../api.js';
 
 // Draft autosave (S-023, J2, D-064, D-067). Edits are merged into one pending change and sent
 // 1 s after typing stops or when a field loses focus. One save is in flight at a time and the
 // next one sends the version the last one returned (SA I5). A failed save retries by itself.
+// Unsaved edits also sit in sessionStorage (never localStorage: bodies may be sensitive on a
+// shared PC), keyed by officer and campaign, so a reload or a sign-in after a 401 keeps them
+// (SA I7, I8); they are cleared once saved and on sign-out.
 const DEBOUNCE_MS = 1000;
 const RETRY_MS = 5000;
+const PREFIX = 'pw:draft:';
+
+export const draftKey = (userId: number, campaignId: number) => `${PREFIX}${userId}:${campaignId}`;
+/** On sign-out: no draft text stays behind in this tab. */
+export function clearStoredDrafts() {
+  for (const key of Object.keys(sessionStorage)) if (key.startsWith(PREFIX)) sessionStorage.removeItem(key);
+}
+export function storedEdits(key: string): Partial<CampaignMessage> {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? '{}') as Partial<CampaignMessage>;
+  } catch {
+    return {};
+  }
+}
+
+// What the server would store for a sent value: the same sanitiser (packages/templating) and
+// normalising as saveMessage, so a landed save is recognised exactly.
+function asStored(field: keyof CampaignMessage, v: string | null): string | null {
+  if (v === null) return null;
+  if (field === 'bodyHtml') return emailTemplateClient.filterXSS(v);
+  if (field === 'subject') return emailTemplateClient.replaceNewLinesAndSanitize(v);
+  if (field === 'replyTo') return v.trim().toLowerCase() || null;
+  return v.replace(/[\r\n]/g, ' ');
+}
+const sameAsStored = (field: keyof CampaignMessage, sent: unknown, stored: CampaignMessage) =>
+  asStored(field, (sent as string | null) ?? null) === stored[field];
 
 export type SaveState =
   | { kind: 'idle' }
@@ -15,16 +45,24 @@ export type SaveState =
   | { kind: 'failed' }
   | { kind: 'conflict'; updatedAt: string };
 
-export function useDraftSave(campaignId: number, initialVersion: number, onSaved?: (saved: SavedMessage) => void) {
+export function useDraftSave(opts: { campaignId: number; version: number; storageKey: string; onSaved?: (saved: SavedMessage) => void }) {
+  const { campaignId, storageKey } = opts;
   const [state, setState] = useState<SaveState>({ kind: 'idle' });
-  const version = useRef(initialVersion);
+  const version = useRef(opts.version);
   const pending = useRef<Partial<CampaignMessage>>({});
   const inFlight = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const failed = useRef(false);
   const stopped = useRef(false);
-  const savedCb = useRef(onSaved);
-  savedCb.current = onSaved;
+  const savedCb = useRef(opts.onSaved);
+  savedCb.current = opts.onSaved;
+
+  // Edits not on the server yet: queued, in flight, or failed.
+  const unsaved = useRef<Partial<CampaignMessage>>(storedEdits(storageKey));
+  const keep = () => {
+    if (Object.keys(unsaved.current).length) sessionStorage.setItem(storageKey, JSON.stringify(unsaved.current));
+    else sessionStorage.removeItem(storageKey);
+  };
 
   const flush = useCallback(async (): Promise<void> => {
     clearTimeout(timer.current);
@@ -41,17 +79,33 @@ export function useDraftSave(campaignId: number, initialVersion: number, onSaved
       try {
         const saved = await api<SavedMessage>('PUT', `/api/campaigns/${campaignId}/message`, { version: version.current, ...changes });
         version.current = saved.version;
+        // Forget what this save covered, unless it was edited again meanwhile.
+        for (const [k, v] of Object.entries(changes)) {
+          if (unsaved.current[k as keyof CampaignMessage] === v) delete unsaved.current[k as keyof CampaignMessage];
+        }
+        keep();
         setState({ kind: 'saved', at: saved.updatedAt, afterFailure: failed.current });
         failed.current = false;
         savedCb.current?.(saved);
       } catch (err) {
         if (err instanceof ApiError && err.body.code === 'version_conflict') {
+          // A retry of a save that already landed (or restored edits already saved): if the
+          // server's draft already holds these changes, carry on quietly (SA I3).
+          const latest = await api<CampaignDraft>('GET', `/api/campaigns/${campaignId}`).catch(() => null);
+          if (latest && Object.entries(changes).every(([k, v]) => sameAsStored(k as keyof CampaignMessage, v, latest.message))) {
+            version.current = latest.version;
+            for (const k of Object.keys(changes)) delete unsaved.current[k as keyof CampaignMessage];
+            keep();
+            setState({ kind: 'saved', at: latest.updatedAt, afterFailure: failed.current });
+            failed.current = false;
+            return;
+          }
           // Nothing is overwritten; the page stops editing and offers the latest version (D-064).
           stopped.current = true;
           setState({ kind: 'conflict', updatedAt: (err.body as { updatedAt?: string }).updatedAt ?? '' });
           return;
         }
-        // Keep the edits (newer ones win) and try again.
+        // A 401 is already on its way to sign-in; the edits are in sessionStorage. Otherwise retry.
         pending.current = { ...changes, ...pending.current };
         failed.current = true;
         setState({ kind: 'failed' });
@@ -67,17 +121,39 @@ export function useDraftSave(campaignId: number, initialVersion: number, onSaved
   /** Record an edit; it saves after a pause in typing. */
   const change = useCallback(
     (fields: Partial<CampaignMessage>) => {
+      if (stopped.current) return;
       pending.current = { ...pending.current, ...fields };
+      unsaved.current = { ...unsaved.current, ...fields };
+      keep();
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), DEBOUNCE_MS);
     },
     [flush],
   );
 
+  /** After loading the server's latest version (conflict resolved): start again from it. */
+  const restart = useCallback((newVersion: number) => {
+    version.current = newVersion;
+    pending.current = {};
+    unsaved.current = {};
+    keep();
+    stopped.current = false;
+    failed.current = false;
+    setState({ kind: 'idle' });
+  }, []);
+
+  // Edits restored from sessionStorage go to the server straight away.
+  useEffect(() => {
+    if (Object.keys(unsaved.current).length) {
+      pending.current = { ...unsaved.current };
+      void flush();
+    }
+  }, [flush]);
+
   // The browser's own warning if the tab closes with unsaved changes (J2).
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (Object.keys(pending.current).length || inFlight.current) e.preventDefault();
+      if (Object.keys(unsaved.current).length) e.preventDefault();
     };
     addEventListener('beforeunload', warn);
     return () => {
@@ -86,5 +162,12 @@ export function useDraftSave(campaignId: number, initialVersion: number, onSaved
     };
   }, []);
 
-  return { state, change, flush, hasPending: () => Object.keys(pending.current).length > 0 || !!inFlight.current };
+  return {
+    state,
+    change,
+    flush,
+    restart,
+    /** What hasn't reached the server, for the conflict panel and the leave check. */
+    unsaved: () => ({ ...unsaved.current }),
+  };
 }

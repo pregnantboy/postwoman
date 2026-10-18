@@ -4,13 +4,17 @@ import { api, type LoginNotice } from './api.js';
 import { LoginPage } from './auth/LoginPage.js';
 import { RequireSession, SignedInContext } from './auth/RequireSession.js';
 import { CampaignsPage } from './campaigns/CampaignsPage.js';
-import { MessagePage } from './campaigns/MessagePage.js';
+import { CampaignLayout, MessageStep, PlaceholderStep, ReviewStep } from './campaigns/CampaignLayout.js';
 import { Footer } from './Footer.js';
+import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 
 // Accessibility baseline (docs/rewrite/ux/accessibility.md): lang="en" in index.html, a page
 // title per page, "Skip to main content" first in tab order (2.4.1), visible focus (styles.css).
-/** `title` goes in the browser tab ("<title> · Postwoman"); `heading` is the h1 if it differs. */
-export function Page({ title, heading = title, children }: { title: string; heading?: string; children: ReactNode }) {
+/**
+ * `title` goes in the browser tab ("<title> · Postwoman"); `heading` is the h1 if it differs;
+ * `before` sits above the h1 inside main (e.g. a campaign's name and steps).
+ */
+export function Page({ title, heading = title, before, children }: { title: string; heading?: string; before?: ReactNode; children: ReactNode }) {
   // After sign-in or create the officer lands with focus on the page's h1 (J13, J1).
   const h1 = useRef<HTMLHeadingElement>(null);
   const { state } = useLocation() as { state: { focusH1?: boolean } | null };
@@ -28,6 +32,7 @@ export function Page({ title, heading = title, children }: { title: string; head
         <SignedInNav />
       </header>
       <main id="main" tabIndex={-1}>
+        {before}
         <h1 ref={h1} tabIndex={-1}>
           {heading}
         </h1>
@@ -45,6 +50,7 @@ function SignedInNav() {
   const signOut = async (path: string, notice: LoginNotice) => {
     try {
       await api('POST', path);
+      clearStoredDrafts(); // no draft text stays in this tab after sign-out (SA I7)
       location.assign(`/login?reason=${notice}`);
     } catch {
       setError("We couldn't sign you out. Try again.");
@@ -105,7 +111,17 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Home /> },
           { path: 'campaigns', element: <CampaignsPage /> },
-          { path: 'campaigns/:campaignId/message', element: <MessagePage /> },
+          {
+            path: 'campaigns/:campaignId',
+            element: <CampaignLayout />,
+            children: [
+              { index: true, element: <Navigate to="message" replace /> },
+              { path: 'message', element: <MessageStep /> },
+              { path: 'recipients', element: <PlaceholderStep step="recipients" /> },
+              { path: 'test', element: <PlaceholderStep step="test" /> },
+              { path: 'review', element: <ReviewStep /> },
+            ],
+          },
         ],
       },
       // Own chunk, so officers who never open the editor don't download it (S-031s T8).

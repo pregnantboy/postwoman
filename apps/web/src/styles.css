@@ -148,3 +148,28 @@ caption {
   margin: 0;
   color: #4b5563;
 }
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps a[aria-current='step'] {
+  font-weight: 700;
+}
+.error-summary {
+  border: 3px solid #b91c1c;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+.unsaved {
+  border: 1px solid #9ca3af;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+.readonly-body {
+  border: 1px dashed #9ca3af;
+  padding: 0.5rem;
+}

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router';
 import { Footer } from '../Footer.js';
+import { clearStoredDrafts } from '../campaigns/useDraftSave.js';
 import { api, ApiError, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
 
 export interface SignedIn {
@@ -124,6 +125,7 @@ function SessionTimeout() {
   };
   const signOut = async () => {
     await api('POST', '/api/auth/logout').catch(() => undefined);
+    clearStoredDrafts();
     location.assign('/login?reason=signed_out');
   };
 
