@@ -1,7 +1,7 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb, createWriterDb, runMigrations, withTx } from '../db/index.js';
+import { createDb, createWriterDb, runMigrations, withTx } from '../index.js';
 import { audit } from './index.js';
 
 // S-004: the audit row is written in the caller's transaction, as server_user (arch §8.3).

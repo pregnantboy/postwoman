@@ -4,9 +4,9 @@ import { createApp } from './app.js';
 
 const config = loadConfig(process.env, 'api');
 const logger = pino({ level: config.LOG_LEVEL });
-const { db, end } = createDb(config, logger);
+const { db, dbRead, end } = createDb(config, logger);
 const redis = createRedis(config.REDIS_URL);
-const app = createApp({ logger, auth: { db, redis, mailer: createSesMailer(config), config } });
+const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config), config } });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });

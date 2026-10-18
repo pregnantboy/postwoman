@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { users } from '../identity/schema.js';
 import { mailingLists } from '../recipients/schema.js';
@@ -19,6 +19,10 @@ export const campaigns = pgTable(
     bccMe: boolean().notNull().default(false),
     scheduledAt: tstz(),
     lastTestSentHash: text(),
+    // Optimistic concurrency for autosave: a draft write must carry the version it read (arch §5.1).
+    version: integer().notNull().default(1),
+    updatedAt: createdAt(),
+    sentAt: tstz(), // set when sending starts; the list sorts by it (S-020)
     deletedAt: tstz(),
     createdAt: createdAt(),
   },
@@ -29,6 +33,8 @@ export const campaigns = pgTable(
     check('campaigns_target_list_check', sql`(${t.targetType} = 'list') = (${t.mailingListId} IS NOT NULL)`),
     // D-024: protected campaigns take recipients from a one-off CSV only.
     check('campaigns_protected_import_check', sql`${t.kind} <> 'protected' OR ${t.targetType} = 'import'`),
+    // The campaign list: one officer's rows, newest first (S-020). Filters and the sent sort run over those.
+    index('campaigns_owner_created_idx').on(t.ownerUserId, t.createdAt.desc()).where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 

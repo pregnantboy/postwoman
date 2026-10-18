@@ -157,6 +157,9 @@ importers:
       '@aws-sdk/client-sesv2':
         specifier: ^3.1152.0
         version: 3.1152.0
+      '@postwoman/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)

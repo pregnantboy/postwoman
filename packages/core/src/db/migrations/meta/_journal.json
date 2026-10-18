@@ -8,6 +8,13 @@
       "when": 1792229244275,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792310368358,
+      "tag": "0001_campaign_version",
+      "breakpoints": true
     }
   ]
 }

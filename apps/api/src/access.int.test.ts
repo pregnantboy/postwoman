@@ -39,7 +39,7 @@ beforeAll(async () => {
   const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
   const app = createApp({
     logger: pino({ level: 'silent' }),
-    auth: { db: db.db, redis, config, mailer: { send: async () => undefined } },
+    auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => undefined } },
     routes: (app) => {
       const ok = { query: noQuery, body: noBody, handler: (_i: unknown, _r: unknown, res: { json: (b: unknown) => void }) => res.json({ ok: true }) };
       route(app, { method: 'get', path: '/api/campaigns/:campaignId', auth: 'session', access: ownCampaign, params: idParam('campaignId'), ...ok });

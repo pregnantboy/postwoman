@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import type { ApiErrorBody } from '@postwoman/contracts';
 import { AppError } from '@postwoman/core';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
+import { campaignRoutes } from './campaigns.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
@@ -60,6 +61,7 @@ export function createApp({ logger, auth, routes }: { logger: Logger; auth?: Aut
     app.set('authenticate', createAuthenticate(auth));
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
+    campaignRoutes(app, auth);
   }
   routes?.(app);
 

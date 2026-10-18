@@ -1,10 +1,12 @@
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
-import { AppError, admin, identity, withTx, type Config, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
+import { AppError, admin, identity, withTx, type Config, type Db, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
 import { type AccessPolicy, type Authenticate, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 export interface AuthDeps {
   db: DbWriter;
+  /** The reader, for lag-tolerant reads (arch §5.4). */
+  dbRead: Db;
   redis: Redis;
   mailer: Mailer;
   config: Config;

@@ -5,6 +5,8 @@ export type { Redis } from 'ioredis';
 export * as admin from './admin/index.js';
 export * as identity from './identity/index.js';
 export { createSesMailer, type Mailer } from './providers/index.js';
-export { createDb, createWriterDb, runMigrations, withTx, type Db, type DbWriter } from './db/index.js';
+export { createDb, createWriterDb, withTx, type Db, type DbWriter } from './db/index.js';
+// Not in db/index.ts: schema files import that, and drizzle-kit can't load migrate.ts's top-level await.
+export { runMigrations } from './db/migrate.js';
 export * as campaigns from './campaigns/index.js';
 export * as recipients from './recipients/index.js';

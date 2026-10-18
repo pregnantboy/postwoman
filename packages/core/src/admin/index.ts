@@ -15,7 +15,7 @@ export const AUDIT_ACTIONS = [
   'api_key.deleted',
   'api_key.first_use_new_ip',
   'campaign.created',
-  'campaign.template_saved',
+  'campaign.renamed', // autosave writes no audit row (arch §8.3)
   'campaign.recipients_imported',
   'campaign.test_sent',
   'campaign.sent',

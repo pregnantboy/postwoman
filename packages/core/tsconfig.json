@@ -10,6 +10,9 @@
   "references": [
     {
       "path": "../testkit"
+    },
+    {
+      "path": "../contracts"
     }
   ]
 }

@@ -47,7 +47,7 @@ function start(env: Record<string, string> = {}) {
   const config: Config = loadConfig({ DATABASE_URL: pgc.url('server_user'), ...env });
   const mailer: Mailer = { send: async (m) => void mail.push(m) };
   const logger = pino({ level: 'info' }, { write: (s: string) => logs.push(s) });
-  server = createApp({ logger, auth: { db: db.db, redis, mailer, config } }).listen(0);
+  server = createApp({ logger, auth: { db: db.db, dbRead: db.dbRead, redis, mailer, config } }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
     fetch(`${base}${path}`, {
