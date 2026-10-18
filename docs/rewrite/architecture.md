@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.5 (2026-10-18, SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.6 (2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -147,7 +147,7 @@ flowchart TB
 | `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `idem:*`, `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
 | `providers` | SES client; SES limiter for non-campaign mail; the one sender address (config) | Sending from one Postwoman address with the officer's display name and reply-to (D-052); custom From (F-80) is post-MVP | `legacy/backend/src/email/services/email-template.service.ts` |
 | `admin` | `audit_log` | Audit (8.3). Admin console, banners and announcements (G-02, F-91, F-92) are post-MVP (D-052) | `legacy/backend/src/core/services/` |
-| `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2) | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
+| `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2). **Built so far (S-030):** `packages/templating` has `XSS_EMAIL_OPTION` (legacy + D-048 `th` spans + D-068 no `url(` in styles), `filterXSS`, `replaceNewLinesAndSanitize` and `parseTemplate` (variables only) on `xss@1.0.13` and `mustache@4.2.0` as legacy; the api and the web editor import the same client. `template()`, the image-host filter and cheerio come with sending | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
 
 Conventions: every module write method takes a transaction handle (`tx`), so callers compose
 multi-module writes (e.g. audit + action) in one transaction (FE-2 C7). Each module declares its tables
@@ -301,12 +301,30 @@ Campaigns
   page says the draft changed in another tab and offers to reload. No row otherwise: 404. A retry whose
   first attempt did land gets a 409; the client then reads the draft and, if it already equals what it
   sent, takes the new version silently. Last-write-wins is rejected: two tabs would silently drop edits.
+  As built (S-021/S-023/S-030, `packages/core/src/campaigns/index.ts`, D-064, D-067):
+  - Create: name trimmed, 1-100 characters (D-065; legacy allowed 255), `kind`, status `draft`, `target_type`
+    `import`; the campaign, an empty `email_templates` row with `reply_to` = the officer, and `campaign.created`
+    in one `withTx`.
+  - The message save (`PUT /api/campaigns/:id/message`, partial fields) runs the conditional `UPDATE` on
+    `campaigns` (also `status = 'draft'`; a non-draft is 409 `not_editable`), then the template update, in
+    one transaction. Drafts take any value (D-067): NUL is stripped (Postgres `text` can't hold it), the
+    body is sanitised with the shared allowlist, the subject with `replaceNewLinesAndSanitize`, CR/LF in
+    `from_name` become spaces, `reply_to` is trimmed and lower-cased with blank meaning the officer. Problems
+    (empty after sanitising, invalid reply-to, sender-name characters, template syntax) are blockers on
+    Review, never save errors. Caps: body 1,000,000 characters, subject 1,000, from name 200.
+  - The client keeps unsaved edits in `sessionStorage` as `{ version, edits }` under
+    `pw:draft:<userId>:<campaignId>` (never `localStorage`), cleared once saved and on sign-out; restored
+    edits are sent with their stored base version, so a newer save elsewhere gives the conflict panel.
+    One save in flight; auto-retry only for network errors, 5xx and 429.
   There is no `cancelled` status: cancelling a schedule returns the campaign to `draft` (S-054; UX has
   no cancelled state). `last_test_sent_hash` is a hash over **subject, from, reply-to, body and the
   attachment set** at the last test send. Send is blocked until a re-test if any of them changed
   (D-022, D-034).
 - `email_templates(campaign_id, subject, body_html, from_name, reply_to, params[])`. Mail goes from the one
-  Postwoman sender address with `from_name` as the display name and `reply_to` defaulting to the officer (D-052).
+  Postwoman sender address with `from_name` as the display name and `reply_to` defaulting to the officer (D-052);
+  recipients see "<from_name> via Postman" (D-066, as legacy `legacy/backend/src/email/services/email-template.service.ts:186-207`).
+  `params` is derived on the server from the stored (sanitised) subject and body, never taken from the client;
+  unparseable templates give `[]`. The From display name is encoded or rejected when the mail is built (send story).
   No agency logo in MVP (the logo part of S-034 is below the cut line).
 - `imports(id, campaign_id | mailing_list_id, s3_key, etag, filename, status 'processing'|'ready'|'failed'|'superseded', counts..., error, created_at)`.
 - `import_rows(import_id, row_no, recipient_normalised, params jsonb, problem null|'invalid'|'duplicate'|'blacklisted'|'unsubscribed')`.
@@ -633,7 +651,14 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   against `secret_hash`. Legacy keys are not accepted (D-045). Optional scopes
   (`transactional:email`, `campaigns`), defaulting to all.
 - `canAccess` on every resource route; a test asserts that every route registers a policy (prevents
-  the legacy missing cancel check, SA-1 section 6).
+  the legacy missing cancel check, SA-1 section 6). As built (S-013, `apps/api/src/access.ts`): owner
+  policies `ownCampaign`, `ownList`, `ownApiKey` check `id AND owner_user_id AND deleted_at IS NULL` on the
+  writer (`DbWriter`); another officer's, a deleted and a missing resource get the **same 404** (legacy
+  answered 403, `legacy/backend/src/core/middlewares/campaign.middleware.ts:230-246`). `route()` refuses at
+  boot any path with `:campaignId`, `:listId` or `:keyId` unless `auth: 'session'` and a tagged owner
+  policy; path ids are positive safe integers (else 400). Writes repeat the owner condition in their own
+  `WHERE`. Collection routes (`POST`/`GET /api/campaigns`) filter by the session user. `team_id` joins the
+  check with teams (D-014).
 - Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
   rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.
   Ops can block an account by setting `users.disabled_at`: login answers 403 and any live session ends on
@@ -647,7 +672,10 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   the shared logger drops query strings and the Referer header anyway (infra.md §7, §11 item 2).
 - Non-prod SES: staging has SES production access for load tests, so `api` and `worker-*` enforce a
   config `recipient_allowlist` (OGP test domains, `*@simulator.amazonses.com`) in dev and staging (infra.md §2).
-- Templates: legacy XSS allowlist ported byte-for-byte (F-23); **server-side allowed-image-host check**
+- Templates: legacy XSS allowlist ported byte-for-byte (F-23), with two deliberate changes (D-048 `th` spans,
+  D-068 no `url(` in styles), applied by the api on every save. The editor emits HTML already run through the
+  same `filterXSS` (SA-20 J3), so the server's pass is a byte-for-byte no-op and opening a draft never looks
+  like an edit; property and corpus tests prove it. **Server-side allowed-image-host check**
   (FE-1 1.7); hosts in typed config (F-99).
 - Attachments (F-22, F-58): magic-byte type check against the legacy allowlist
   (`legacy/backend/src/core/services/file-extensions.service.ts`), size caps, **GuardDuty Malware
@@ -820,6 +848,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-17 | infra-expert (S-007) | URL `ssl*`/`options` params override explicit pg config | Agreed: TLS from `DB_SSL_ROOT_CERT`, URLs with no query params, config rejects them (8.2) |
 | 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `647967f` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block, per-service production checks (8.1, 8.2). One deviation recorded: OTP mail is outside `rl:ses:other` until S-082 (6.2) |
 | 2026-10-18 | system-architect SA-17 (Sprint 3 start) | Campaign shell needs a list index, a sent sort and an autosave concurrency rule | Decided (5.1): `campaigns.version`, `updated_at`, `sent_at`; index `(owner_user_id, created_at DESC) WHERE deleted_at IS NULL`; draft writes are version-checked (409 `version_conflict`), not last-write-wins. 8.3: autosave writes no audit row; `template saved` replaced by `renamed` |
+| 2026-10-18 | system-architect SA-21 (sprint end) | Docs vs code at `712d689` (S-013, S-020, S-021, S-023, S-030, S-031b; reviews SA-18..SA-20 in `notes/system-architect-sprint3-checklists.md`) | Applied (v4.6): owner policies, 404, boot-time check (8.1); create, message save, drafts take anything, caps, NUL, client `{ version, edits }` storage and retry policy (5.1); `params` server-side, "via Postman" (5.1); shared sanitiser built, D-068, editor emits sanitised HTML (4.1, 8.2). Routes as built: `POST`/`GET /api/campaigns`, `GET /api/campaigns/:id` (writer, `touch: false`), `PUT /api/campaigns/:id/message` (`touch: false`). No deviation left open; carried to the send story: From display-name encoding |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
