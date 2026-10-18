@@ -58,7 +58,7 @@ const LegacyTable = Table.extend({
   addProseMirrorPlugins() {
     return [...(this.parent?.() ?? []), legacyTableLook];
   },
-}).configure({ resizable: false });
+}).configure({ resizable: false, View: null }); // no TableView: it sets a min-width that squashes the cells
 
 const LegacyTableRow = TableRow.extend({
   addAttributes() {

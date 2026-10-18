@@ -66,7 +66,7 @@ test('every toolbar button has a name; toggles have aria-pressed; unavailable on
   expect(names).toEqual([
     'Text style: Normal text', 'Bold', 'Italic', 'Underline', 'Text colour: Default',
     'Align left', 'Align centre', 'Align right', 'Justify', 'Bulleted list', 'Numbered list',
-    'Increase indent', 'Decrease indent', 'Link', 'Image', 'Insert field',
+    'Increase indent', 'Decrease indent', 'Link', 'Image', 'Table', 'Insert field',
   ]);
   await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
   for (const name of ['Link', 'Image']) {
@@ -251,7 +251,7 @@ test('editor route bundle size', async ({ browser }) => {
     const page = await browser.newPage();
     const bodies = new Map<string, Buffer>();
     page.on('response', async (r) => {
-      if (r.request().resourceType() === 'script') bodies.set(new URL(r.url()).pathname, await r.body());
+      if (r.request().resourceType() === 'script' && r.status() === 200) bodies.set(new URL(r.url()).pathname, await r.body());
     });
     await page.goto(path, { waitUntil: 'networkidle' });
     await page.close();

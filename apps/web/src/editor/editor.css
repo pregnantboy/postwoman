@@ -193,3 +193,28 @@
     border: 1px solid CanvasText;
   }
 }
+/* Table group (S-031b): on its own line inside the one toolbar. */
+.rte-group {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding-top: 4px;
+  border-top: 1px dashed #6b7280;
+}
+.rte-group-label {
+  font-size: 14px;
+  font-weight: bold;
+}
+/* Selected cells: fill and outline, not colour alone (1.4.1, 1.4.11). */
+.rte-body .selectedCell {
+  background: #dbe5fb;
+  outline: 2px solid #1a56db;
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .rte-body .selectedCell {
+    outline: 2px solid Highlight;
+  }
+}

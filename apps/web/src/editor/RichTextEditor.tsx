@@ -1,8 +1,10 @@
 import { Editor } from '@tiptap/core';
 import { useEffect, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { legacyExtensions, markUnknownFields } from './extensions.js';
+import { legacyExtensions, listLevel, markUnknownFields, MAX_LIST_LEVELS } from './extensions.js';
 import { fromEditorHtml, toEditorHtml } from './legacy-html.js';
+import { announce, describeCellSelection, MAX_TABLE, newTable, tableItems } from './table.js';
+import { pasteProps } from './word-paste.js';
 import './editor.css';
 
 // Email body editor (S-031a, ux/components.md RichTextEditor, wireframe 01 f2). Toolbar per the
@@ -69,14 +71,21 @@ interface Props {
   fields: string[];
   /** Allowed image hosts (`URL.host`, so with port), from server config. */
   imageHosts: string[];
+  /** id of error text for the message, if any; also sets aria-invalid. */
+  describedBy?: string;
 }
 
-export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts }: Props) {
+
+export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const [dialog, setDialog] = useState<'link' | 'image' | null>(null);
+  const [dialog, setDialog] = useState<Dialogs | null>(null);
   const [said, say] = useState('');
+  // Where a typed `{{` starts, while the field picker it opened is up (D-057).
+  const [picker, setPicker] = useState<number | null>(null);
+  const known = useRef(fields);
+  known.current = fields;
   const opener = useRef<HTMLElement | null>(null);
   // The browser can move the caret when focus comes back from a dialog, so the selection is kept.
   const selection = useRef({ from: 0, to: 0 });
@@ -88,8 +97,25 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
       element: mount.current!,
       extensions: legacyExtensions,
       content: toEditorHtml(value),
-      editorProps: { attributes: { role: 'textbox', 'aria-labelledby': labelledBy, 'aria-multiline': 'true' } },
+      editorProps: {
+        attributes: { role: 'textbox', 'aria-labelledby': labelledBy, 'aria-multiline': 'true' },
+        ...pasteProps,
+        handleTextInput: (view, from, _to, text) => {
+          if (text === '{' && known.current.length && view.state.doc.textBetween(Math.max(0, from - 1), from) === '{') {
+            // After the second brace is in, and only if the caret is still right after it.
+            setTimeout(() => {
+              const { state } = view;
+              if (state.selection.empty && state.selection.from === from + 1 && state.doc.textBetween(from - 1, from + 1) === '{{') setPicker(from - 1);
+            });
+          }
+          return false;
+        },
+      },
       onTransaction: rerender,
+      onSelectionUpdate: ({ editor }) => {
+        const cells = describeCellSelection(editor);
+        if (cells) say(cells);
+      },
       onUpdate: ({ editor }) => changed.current(fromEditorHtml(editor.getHTML())),
     });
     setEditor(e);
@@ -100,7 +126,20 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
     if (editor) markUnknownFields(editor, fields);
   }, [editor, fields]);
 
-  const open = (d: 'link' | 'image') => {
+  useEffect(() => {
+    const dom = editor?.view.dom;
+    if (!dom) return;
+    // Not editorProps.attributes: those are fixed when the editor is made.
+    if (describedBy) {
+      dom.setAttribute('aria-describedby', describedBy);
+      dom.setAttribute('aria-invalid', 'true');
+    } else {
+      dom.removeAttribute('aria-describedby');
+      dom.removeAttribute('aria-invalid');
+    }
+  }, [editor, describedBy]);
+
+  const open = (d: Dialogs) => {
     // Caret in a link: edit the whole link.
     if (d === 'link' && editor!.state.selection.empty) editor!.commands.extendMarkRange('link');
     opener.current = document.activeElement as HTMLElement;
@@ -124,18 +163,39 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
 
   return (
     <div className="rte" onKeyDown={onKeyDown}>
-      {editor && <Toolbar editor={editor} fields={fields} openDialog={open} say={say} />}
+      {editor && (
+        <Toolbar
+          editor={editor}
+          fields={fields}
+          openDialog={open}
+          say={say}
+          picker={picker}
+          closePicker={(refocus, typed) => {
+            const at = picker;
+            setPicker(null);
+            if (refocus && at !== null) {
+              editor.commands.setTextSelection(at + 2);
+              editor.view.focus();
+              // Typing on after `{{`: the key goes into the text, so `{{name}}` can still be typed.
+              if (typed) editor.commands.insertContent(typed, { applyInputRules: true });
+            }
+          }}
+        />
+      )}
       <div ref={mount} className="rte-body" />
       <p className="sr-only" role="status">
         {said}
       </p>
       {editor && dialog === 'link' && <LinkDialog editor={editor} at={selection.current} close={close} />}
       {editor && dialog === 'image' && <ImageDialog editor={editor} at={selection.current} hosts={imageHosts} close={close} />}
+      {editor && dialog === 'table' && <TableDialog editor={editor} at={selection.current} close={close} />}
     </div>
   );
 }
 
-interface Item {
+type Dialogs = 'link' | 'image' | 'table';
+
+export interface Item {
   label: string;
   glyph: ReactNode;
   pressed?: boolean;
@@ -149,7 +209,17 @@ interface Item {
   menu?: { label: string; checked?: boolean; swatch?: string; toText?: boolean; run: () => void }[];
 }
 
-function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: string[]; openDialog: (d: 'link' | 'image') => void; say: (s: string) => void }) {
+interface ToolbarProps {
+  editor: Editor;
+  fields: string[];
+  openDialog: (d: Dialogs) => void;
+  say: (s: string) => void;
+  /** Start of a typed `{{` while it has the field picker open. */
+  picker: number | null;
+  closePicker: (refocus: boolean, typed?: string) => void;
+}
+
+function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: ToolbarProps) {
   const [active, setActive] = useState(0);
   const [tips, setTips] = useState(true);
   const bar = useRef<HTMLDivElement>(null);
@@ -159,6 +229,7 @@ function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: 
   const notInList = 'Put the cursor in a list to indent it';
   const colourName = colour ? (COLOURS.find((c) => c.value === colour)?.name ?? 'Custom') : 'Default';
 
+  const table = tableItems(editor, say);
   const items: Item[] = [
     {
       label: `Text style: ${style?.name ?? 'Mixed'}`,
@@ -188,10 +259,16 @@ function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: 
     })),
     { label: 'Bulleted list', glyph: '•', pressed: editor.isActive('bulletList'), run: () => editor.chain().toggleBulletList().run() },
     { label: 'Numbered list', glyph: '1.', pressed: editor.isActive('orderedList'), run: () => editor.chain().toggleOrderedList().run() },
-    { label: 'Increase indent', glyph: '→', unavailable: !editor.can().sinkListItem('listItem') && notInList, run: () => editor.chain().sinkListItem('listItem').run() },
+    {
+      label: 'Increase indent',
+      glyph: '→',
+      unavailable: listLevel(editor.state) >= MAX_LIST_LEVELS ? `Lists can have up to ${MAX_LIST_LEVELS} levels` : !editor.can().sinkListItem('listItem') && notInList,
+      run: () => editor.chain().sinkListItem('listItem').run(),
+    },
     { label: 'Decrease indent', glyph: '←', unavailable: !editor.can().liftListItem('listItem') && notInList, run: () => editor.chain().liftListItem('listItem').run() },
     { label: 'Link', glyph: '🔗︎', shortcut: 'Control+K', dialog: true, run: () => openDialog('link') },
     { label: 'Image', glyph: '▣', dialog: true, run: () => openDialog('image') },
+    { label: 'Table', glyph: '▦', dialog: true, unavailable: !!table && 'Tables can’t go inside tables', run: () => openDialog('table') },
     {
       label: 'Insert field',
       glyph: 'Insert field',
@@ -200,14 +277,19 @@ function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: 
         label: name,
         toText: true,
         run: () => {
-          editor.chain().focus().insertContent({ type: 'field', attrs: { name, raw: `{{${name}}}` } }).run();
-          // Cleared first, so inserting the same field twice is announced twice.
-          say('');
-          setTimeout(() => say(`Field ${name} inserted.`), 50);
+          const chain = editor.chain().focus();
+          // From a typed `{{`: the braces become the field.
+          if (picker !== null && editor.state.doc.textBetween(picker, picker + 2) === '{{') chain.deleteRange({ from: picker, to: picker + 2 });
+          chain.insertContent({ type: 'field', attrs: { name, raw: `{{${name}}}` } }).run();
+          announce(say, `Field ${name} inserted.`);
         },
       })),
     },
   ];
+
+  const all = [...items, ...(table ?? [])];
+  const first = items.length;
+  const current = Math.min(active, all.length - 1); // the table group can disappear under it
 
   const onKeyDown = (event: KeyboardEvent) => {
     const buttons = [...bar.current!.querySelectorAll<HTMLElement>('[data-tb]')];
@@ -220,53 +302,81 @@ function Toolbar({ editor, fields, openDialog, say }: { editor: Editor; fields: 
     buttons[(next + buttons.length) % buttons.length]!.focus();
   };
 
+  const render = (item: Item, i: number) => {
+      const props = {
+        'data-tb': '',
+        tabIndex: i === current ? 0 : -1,
+        onFocus: () => {
+          setActive(i);
+          setTips(true);
+        },
+        onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault(),
+        'aria-label': item.label,
+        'aria-disabled': item.unavailable ? true : undefined,
+        'aria-describedby': item.unavailable ? `rte-why-${i}` : undefined,
+      };
+      // Visible tooltip on hover and keyboard focus (title only shows on hover). aria-hidden: the
+      // name is already aria-label and the shortcut aria-keyshortcuts.
+      const tip = item.shortcut ? `${item.label} (${item.shortcut.replace('Control', isMac ? 'Cmd' : 'Ctrl')})` : item.label;
+      const why = (
+        <>
+          <span className="rte-tip" aria-hidden="true">
+            {tip}
+          </span>
+          {item.unavailable && (
+            <span id={`rte-why-${i}`} hidden>
+              {item.unavailable}
+            </span>
+          )}
+        </>
+      );
+      if (item.menu) {
+        const fromBraces = item.label === 'Insert field' && picker !== null;
+        return <MenuButton key={i} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} autoOpen={fromBraces} onDismiss={fromBraces ? closePicker : undefined} />;
+      }
+      return (
+        <span key={i} className="rte-item">
+          <button type="button" {...props} aria-pressed={item.dialog ? undefined : item.pressed} aria-haspopup={item.dialog ? 'dialog' : undefined} aria-keyshortcuts={isMac ? item.shortcut?.replace('Control', 'Meta') : item.shortcut} onClick={() => !item.unavailable && item.run!()}>
+            <span aria-hidden="true">{item.glyph}</span>
+          </button>
+          {why}
+        </span>
+      );
+
+  };
+
   return (
     <div className={tips ? 'rte-toolbar' : 'rte-toolbar rte-notips'} role="toolbar" aria-label="Message formatting" ref={bar} onKeyDown={onKeyDown} onPointerEnter={() => setTips(true)}>
-      {items.map((item, i) => {
-        const props = {
-          'data-tb': '',
-          tabIndex: i === active ? 0 : -1,
-          onFocus: () => {
-            setActive(i);
-            setTips(true);
-          },
-          onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault(),
-          'aria-label': item.label,
-          'aria-disabled': item.unavailable ? true : undefined,
-          'aria-describedby': item.unavailable ? `rte-why-${i}` : undefined,
-        };
-        // Visible tooltip on hover and keyboard focus (title only shows on hover). aria-hidden: the
-        // name is already aria-label and the shortcut aria-keyshortcuts.
-        const tip = item.shortcut ? `${item.label} (${item.shortcut.replace('Control', isMac ? 'Cmd' : 'Ctrl')})` : item.label;
-        const why = (
-          <>
-            <span className="rte-tip" aria-hidden="true">
-              {tip}
-            </span>
-            {item.unavailable && (
-              <span id={`rte-why-${i}`} hidden>
-                {item.unavailable}
-              </span>
-            )}
-          </>
-        );
-        if (item.menu) return <MenuButton key={i} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} />;
-        return (
-          <span key={i} className="rte-item">
-            <button type="button" {...props} aria-pressed={item.dialog ? undefined : item.pressed} aria-haspopup={item.dialog ? 'dialog' : undefined} aria-keyshortcuts={isMac ? item.shortcut?.replace('Control', 'Meta') : item.shortcut} onClick={() => !item.unavailable && item.run!()}>
-              <span aria-hidden="true">{item.glyph}</span>
-            </button>
-            {why}
+      {items.map((item, i) => render(item, i))}
+      {table && (
+        <span role="group" aria-label="Table" className="rte-group">
+          <span className="rte-group-label" aria-hidden="true">
+            Table:
           </span>
-        );
-      })}
+          {table.map((item, j) => render(item, first + j))}
+        </span>
+      )}
     </div>
   );
 }
 
 /** ARIA menu button: Enter, Space or Down opens; Up/Down move; Escape or Tab closes. */
-function MenuButton({ button, glyph, why, items, disabled }: { button: Record<string, unknown>; glyph: ReactNode; why: ReactNode; items: NonNullable<Item['menu']>; disabled: boolean }) {
+interface MenuProps {
+  button: Record<string, unknown>;
+  glyph: ReactNode;
+  why: ReactNode;
+  items: NonNullable<Item['menu']>;
+  disabled: boolean;
+  /** Opened from outside (typed `{{`): then closing goes through onDismiss, not back to the button. */
+  autoOpen?: boolean;
+  onDismiss?: (refocus: boolean, typed?: string) => void;
+}
+
+function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss }: MenuProps) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (autoOpen) setOpen(true);
+  }, [autoOpen]);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const radio = items.some((it) => it.checked !== undefined);
@@ -279,7 +389,8 @@ function MenuButton({ button, glyph, why, items, disabled }: { button: Record<st
 
   const close = (refocus: boolean) => {
     setOpen(false);
-    if (refocus) trigger.current?.focus();
+    if (onDismiss) onDismiss(refocus);
+    else if (refocus) trigger.current?.focus();
   };
   const onMenuKey = (event: KeyboardEvent) => {
     const options = [...list.current!.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
@@ -289,6 +400,11 @@ function MenuButton({ button, glyph, why, items, disabled }: { button: Record<st
       event.preventDefault();
       event.stopPropagation();
       close(true);
+    } else if (onDismiss && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // Opened by typing `{{`: typing on (Space included) closes it and goes into the text.
+      event.preventDefault();
+      setOpen(false);
+      onDismiss(true, event.key);
     } else if (next !== undefined) {
       event.preventDefault();
       options[(next + options.length) % options.length]!.focus();
@@ -296,7 +412,7 @@ function MenuButton({ button, glyph, why, items, disabled }: { button: Record<st
   };
 
   return (
-    <span className="rte-item" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <span className="rte-item" onBlur={(e) => open && !e.currentTarget.contains(e.relatedTarget) && close(false)}>
       <button
         type="button"
         {...button}
@@ -436,8 +552,19 @@ function ImageDialog({ editor, at, hosts, close }: { editor: Editor; at: At; hos
       document.getElementById(next.src ? 'rte-src' : 'rte-alt')?.focus();
       return;
     }
-    // Legacy inserted images at width 100%, height auto (controls/ImageControl.tsx:93).
-    editor.chain().setTextSelection(at).setImage({ src, alt, width: '100%', height: 'auto' } as never).run();
+    // Legacy inserted images at width 100%, height auto, and stored a click-through link as an <a>
+    // round the image plus data-link (controls/ImageControl.tsx:93, 150; utils/Converter.ts:242-244).
+    const link = String(form.get('link')).trim();
+    const href = link && linkHref(link);
+    editor
+      .chain()
+      .setTextSelection(at)
+      .insertContent({
+        type: 'image',
+        attrs: { src, alt, width: '100%', height: 'auto', 'data-link': href || null },
+        marks: href ? [{ type: 'link', attrs: { href } }] : [],
+      })
+      .run();
     close(true);
   };
   return (
@@ -447,6 +574,41 @@ function ImageDialog({ editor, at, hosts, close }: { editor: Editor; at: At; hos
       <div className="rte-check">
         <input id="rte-decorative" type="checkbox" checked={decorative} onChange={(e) => setDecorative(e.target.checked)} />
         <label htmlFor="rte-decorative">The image is decorative (no alt text)</label>
+      </div>
+      <FieldInput name="link" label="Link to (optional)" hint="Where the image goes when clicked: a web address or a field" />
+    </Dialog>
+  );
+}
+
+/** Insert table (legacy controls/TableControl.tsx picked a grid size; here, two numbers). */
+function TableDialog({ editor, at, close }: { editor: Editor; at: At; close: (inserted: boolean) => void }) {
+  const [errors, setErrors] = useState<{ rows?: string | null; cols?: string | null }>({});
+  const onSubmit = (form: FormData) => {
+    const size = (name: string) => {
+      const n = Number(form.get(name));
+      return Number.isInteger(n) && n >= 1 && n <= MAX_TABLE ? n : null;
+    };
+    const [rows, cols] = [size('rows'), size('cols')];
+    const bad = `Enter a number from 1 to ${MAX_TABLE}.`;
+    setErrors({ rows: rows ? null : bad, cols: cols ? null : bad });
+    if (!rows || !cols) return document.getElementById(rows ? 'rte-cols' : 'rte-rows')?.focus();
+    editor.chain().setTextSelection(at).insertContent(newTable(rows, cols, form.get('header') === 'on')).run();
+    // Caret into the first cell of the new table.
+    let cell = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (cell < 0 && node.type.name === 'table' && pos >= at.from - 2) cell = pos + 4;
+      return cell < 0;
+    });
+    if (cell > 0) editor.commands.setTextSelection(cell);
+    close(true);
+  };
+  return (
+    <Dialog title="Add table" submit="Insert table" close={() => close(false)} onSubmit={onSubmit}>
+      <FieldInput name="rows" label="Rows" hint={`1 to ${MAX_TABLE}`} error={errors.rows} type="number" min={1} max={MAX_TABLE} defaultValue={3} autoFocus />
+      <FieldInput name="cols" label="Columns" hint={`1 to ${MAX_TABLE}`} error={errors.cols} type="number" min={1} max={MAX_TABLE} defaultValue={3} />
+      <div className="rte-check">
+        <input id="rte-header" name="header" type="checkbox" />
+        <label htmlFor="rte-header">First row is a header row</label>
       </div>
     </Dialog>
   );
