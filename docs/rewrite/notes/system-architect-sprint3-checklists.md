@@ -167,3 +167,16 @@ Should-fix: (1) any error other than `version_conflict` retries every 5 s foreve
 
 
 Fix round `80f47f6` (2026-10-18): NUL stripped from every draft field in `saveMessage`, 400 in the name and search schemas, int tests (pass). J9 pass: `/editor` only with `VITE_EDITOR_HARNESS=1`, no route or chunk in production builds. Owner checks take `DbWriter` (pass). SA-18 note 1 deferred to the second owned route type (accepted: today it fails closed). I3 client compare now skips the sanitiser: body compared as is, which is right **only once the editor emits sanitised HTML** (J3 switch, pending from the editor engineer); subject with typed HTML may show a false conflict after a landed retry (ponytail, accepted). **I7 still fails** (not in this commit), and both SA-19 part 2 should-fixes are still open.
+
+### SA-20 part 2: S-031b save path (`a8ab8f1`, `1fe8fa2`, `579cc66`, `552acec`, `1b051cb`, `bfa37eb`): **SA-20 closed**
+
+At `bfa37eb` in a clean worktree: lint, typecheck clean; 186 unit tests green, including the 6 editor files (91 tests) run through the root `unit` project.
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| J1 | pass | `apps/web/src/editor/sanitise.ts` is now `emailTemplateClient.filterXSS` from `@postwoman/templating` (the api's own); no copy left |
+| J3 | pass (option a) | `legacy-html.ts:82` `toStored = sanitise(fromEditorHtml(html))`, emitted by `RichTextEditor` `onUpdate`. `sanitise.test.ts` T3: 500 random documents, `sanitise(out) === out` bytes, > 10 with a spanned `th`; `resave.test.ts:52-75`: 43 corpus bodies `resave(once) === once` (no phantom autosave on open), `sanitise(once) === once`, canonical equal, no words lost; 19 Word fixtures same words, links, alignment, structure (except `tableMerged`, D-039), `resave` and `sanitise` byte-stable. Attack strings are server tests (SA-20 part 1) |
+| J9 | pass | `/editor` only with `VITE_EDITOR_HARNESS=1` (`80f47f6`); `e2e/editor.spec.ts` builds the default bundle and asserts no `EditorPage` chunk |
+| Save shapes | pass | image-only `<div>`, `<br>` cells (D-069 (2)), legacy table style on new rows/cells and re-spread widths (rewrites only `width:` inside the existing style), Word clean-up, image "Link to" as `<a><img data-link></a>`: all inside the allowlist, proven by T3 and the corpus running through the shared sanitiser |
+
+This also discharges the FE-22 dependency noted at `80f47f6`: the editor emits sanitised HTML, so the client's direct body compare (I3) is exact.
