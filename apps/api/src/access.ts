@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { z } from 'zod';
-import { AppError, campaigns, identity, recipients, type Db } from '@postwoman/core';
+import { AppError, campaigns, identity, recipients, type DbWriter } from '@postwoman/core';
 import { type AccessPolicy, ownerPolicy } from './route.js';
 
 // S-013, owner-only access (F-06). Legacy checked campaigns in
@@ -10,12 +10,12 @@ import { type AccessPolicy, ownerPolicy } from './route.js';
 // a 404, the same as a missing one, so ids can't be probed. ponytail: owner only; team_id
 // (D-014) joins the check when teams land.
 
-type Owns = (db: Db, id: number, userId: number) => Promise<boolean>;
+type Owns = (db: DbWriter, id: number, userId: number) => Promise<boolean>;
 
 function ownedBy(param: string, owns: Owns): AccessPolicy {
   return ownerPolicy(async ({ params }, req: Request) => {
     const id = (params as Record<string, number>)[param]!;
-    if (!req.user || !(await owns(req.app.get('db') as Db, id, req.user.id))) throw new AppError(404, 'not_found', 'Not found');
+    if (!req.user || !(await owns(req.app.get('db') as DbWriter, id, req.user.id))) throw new AppError(404, 'not_found', 'Not found');
     return true;
   });
 }

@@ -84,6 +84,7 @@ describe('create campaign (S-021)', () => {
     [{ name: 'x'.repeat(101), kind: 'standard' }, '101 characters'],
     [{ name: 'ok', kind: 'sms' }, 'unknown kind'],
     [{ name: 'ok', kind: 'standard', status: 'sent' }, 'extra key'],
+    [{ name: 'a\u0000b', kind: 'standard' }, 'a NUL character'],
   ])('refuses %j (%s)', async (body) => {
     const call = await as(a);
     expect((await call('POST', '/api/campaigns', body)).status).toBe(400);
@@ -300,5 +301,13 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     expect(((await big.json()) as { message: string }).message).toMatch(/up to 1,000,000 characters/);
     expect((await call('PUT', `/api/campaigns/${id}/message`, { subject: 'x' })).status).toBe(400);
     expect((await call('PUT', `/api/campaigns/${id}/message`, { version: 1 })).status).toBe(400);
+  });
+
+  it('drops NUL from draft fields instead of failing (Postgres text cannot hold it)', async () => {
+    const { call, id } = await draft();
+    const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'a\u0000b', bodyHtml: '<p>c\u0000d</p>', fromName: 'e\u0000f', replyTo: 'g\u0000@x.gov.sg' });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: 'ab', bodyHtml: '<p>cd</p>', fromName: 'ef', replyTo: 'g@x.gov.sg' });
+    expect((await call('GET', `/api/campaigns?q=${encodeURIComponent('a\u0000')}`)).status).toBe(400);
   });
 });

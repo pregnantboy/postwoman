@@ -34,7 +34,7 @@ export async function activeUser(db: Db, id: number): Promise<User | null> {
 }
 
 /** True if the officer owns this API key and it isn't deleted. Pass the writer (arch §5.4). */
-export async function ownsApiKey(db: Db, id: number, userId: number): Promise<boolean> {
+export async function ownsApiKey(db: DbWriter, id: number, userId: number): Promise<boolean> {
   const rows = await db
     .select({ id: apiKeys.id })
     .from(apiKeys)

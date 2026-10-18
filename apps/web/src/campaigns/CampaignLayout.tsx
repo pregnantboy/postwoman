@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useBlocker, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
-import { SENDER_NAME_PATTERN, type CampaignDraft, type CampaignMessage } from '@postwoman/contracts';
+import type { CampaignDraft, CampaignMessage } from '@postwoman/contracts';
 import { api, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
-import { RichTextEditor } from '../editor/RichTextEditor.js';
 import { Page } from '../routes.js';
-import { blockersFor, EMAIL, textOf, type Blocker } from './blockers.js';
+import { blockersFor, textOf, type Blocker } from './blockers.js';
 import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftSave.js';
 
 // A campaign draft and its steps (S-023, S-030; J1, J2, J5, wireframe 01). Every step can be
@@ -17,14 +16,10 @@ const STEPS = [
   { path: 'test', label: 'Test' },
   { path: 'review', label: 'Review and send' },
 ] as const;
-type Field = keyof CampaignMessage;
 const FIELD_LABEL: Record<Field, string> = { fromName: 'Sender name', subject: 'Subject', bodyHtml: 'Message', replyTo: 'Replies go to' };
-// Legacy allowedImageSources (legacy/frontend/src/locales/en/messages.po:90); S-033 moves them to config.
-const IMAGE_HOSTS = ['file.go.gov.sg', 'file.for.sg', 'file.for.edu.sg', 'postman.gov.sg', 'api.postman.gov.sg'];
-/** No recipients chosen yet, so only `recipient` is known (J2). */
-const FIELDS = ['recipient'];
 
-interface DraftContext {
+export type Field = keyof CampaignMessage;
+export interface DraftContext {
   draft: CampaignDraft;
   message: CampaignMessage;
   edit: (fields: Partial<CampaignMessage>) => void;
@@ -34,7 +29,7 @@ interface DraftContext {
   touched: Partial<Record<Field, boolean>>;
   editorKey: number;
 }
-const useDraft = () => useOutletContext<DraftContext>();
+export const useDraft = () => useOutletContext<DraftContext>();
 
 export function CampaignLayout() {
   const id = Number(useParams().campaignId);
@@ -285,106 +280,6 @@ function LeaveDialog({ stay, leave }: { stay: () => void; leave: () => void }) {
 }
 
 // --- Steps ---------------------------------------------------------------------------------
-
-/** Focus a field when a Review blocker link brings the officer here (J5). */
-function useFocusRequest(): Field | undefined {
-  const { state } = useLocation() as { state: { focus?: Field } | null };
-  useEffect(() => {
-    if (!state?.focus) return;
-    const el = document.getElementById(state.focus) ?? document.querySelector<HTMLElement>(`[aria-labelledby="${state.focus}-label"]`);
-    el?.focus();
-  }, [state]);
-  return state?.focus;
-}
-
-export function MessageStep() {
-  const { draft, message, edit, leave, readOnly, touched, editorKey, blockers } = useDraft();
-  const focus = useFocusRequest();
-  const shown = (f: Field) => touched[f] || focus === f;
-  const fromName = message.fromName ?? '';
-  const replyTo = message.replyTo ?? '';
-  const errors: Record<Field, string> = {
-    fromName: shown('fromName') && fromName && !SENDER_NAME_PATTERN.test(fromName) ? 'Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_).' : '',
-    subject: '',
-    replyTo: shown('replyTo') && replyTo.trim() && !EMAIL.test(replyTo.trim()) ? 'Enter an email address in the format name@example.com.' : '',
-    // From what the server stored after cleaning (legacy email-template.service.ts:178-184).
-    bodyHtml: message.bodyHtml && blockers.some((b) => b.field === 'bodyHtml') ? 'Your message has no text we can send. Add some text.' : '',
-  };
-  const describedBy = (f: Field) => `${f}-hint${errors[f] ? ` ${f}-error` : ''}`;
-  const error = (f: Field): ReactNode =>
-    errors[f] && (
-      <p id={`${f}-error`} className="error">
-        {errors[f]}
-      </p>
-    );
-
-  return (
-    <form noValidate onSubmit={(e) => e.preventDefault()}>
-      <div className="field">
-        <label htmlFor="fromName">Sender name</label>
-        <p id="fromName-hint" className="hint">
-          Recipients see: {fromName.trim() || 'your sender name'} {draft.sender.via}. Emails are sent from {draft.sender.address}. Replies go to the
-          reply-to address below.
-        </p>
-        <input
-          id="fromName"
-          value={fromName}
-          readOnly={readOnly}
-          onChange={(e) => edit({ fromName: e.target.value })}
-          onBlur={() => leave('fromName')}
-          aria-invalid={errors.fromName ? true : undefined}
-          aria-describedby={describedBy('fromName')}
-        />
-        {error('fromName')}
-      </div>
-      <div className="field">
-        <label htmlFor="subject">Subject</label>
-        <p id="subject-hint" className="hint">
-          Keep it short. Type {'{{field}}'} to personalise.
-        </p>
-        <input id="subject" value={message.subject ?? ''} readOnly={readOnly} onChange={(e) => edit({ subject: e.target.value })} onBlur={() => leave('subject')} aria-describedby="subject-hint" />
-      </div>
-      <div className="field" onBlur={() => leave('bodyHtml')}>
-        <p id="bodyHtml-label" className="label">
-          Message
-        </p>
-        {/* ponytail: `inert` stands in for the editor's own read-only mode until it has one (D-064). */}
-        <div inert={readOnly || undefined}>
-          <RichTextEditor
-            key={editorKey}
-            value={message.bodyHtml ?? ''}
-            onChange={(html) => edit({ bodyHtml: html })}
-            labelledBy="bodyHtml-label"
-            describedBy={errors.bodyHtml ? 'bodyHtml-error' : undefined}
-            fields={FIELDS}
-            imageHosts={IMAGE_HOSTS}
-          />
-        </div>
-        {error('bodyHtml')}
-      </div>
-      <div className="field">
-        <label htmlFor="replyTo">Replies go to</label>
-        <p id="replyTo-hint" className="hint">
-          Leave blank to get replies at {draft.officerEmail}.
-        </p>
-        <input
-          id="replyTo"
-          type="email"
-          value={replyTo === draft.officerEmail ? '' : replyTo}
-          readOnly={readOnly}
-          onChange={(e) => edit({ replyTo: e.target.value })}
-          onBlur={() => leave('replyTo')}
-          aria-invalid={errors.replyTo ? true : undefined}
-          aria-describedby={describedBy('replyTo')}
-        />
-        {error('replyTo')}
-      </div>
-      <p>
-        <Link to="../recipients">Next: Recipients</Link>
-      </p>
-    </form>
-  );
-}
 
 export function PlaceholderStep({ step }: { step: 'recipients' | 'test' }) {
   return <p>{step === 'recipients' ? 'Choosing recipients arrives in a later release.' : 'Test sending arrives in a later release.'}</p>;

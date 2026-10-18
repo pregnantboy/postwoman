@@ -1,10 +1,10 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { isRouteErrorResponse, Link, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
+import { isRouteErrorResponse, Navigate, NavLink, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { api, type LoginNotice } from './api.js';
 import { LoginPage } from './auth/LoginPage.js';
 import { RequireSession, SignedInContext } from './auth/RequireSession.js';
 import { CampaignsPage } from './campaigns/CampaignsPage.js';
-import { CampaignLayout, MessageStep, PlaceholderStep, ReviewStep } from './campaigns/CampaignLayout.js';
+import { CampaignLayout, PlaceholderStep, ReviewStep } from './campaigns/CampaignLayout.js';
 import { Footer } from './Footer.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 
@@ -59,7 +59,7 @@ function SignedInNav() {
   if (!signedIn) return null;
   return (
     <nav aria-label="Main">
-      <Link to="/campaigns">Campaigns</Link> <span>{signedIn.user.email}</span>{' '}
+      <NavLink to="/campaigns">Campaigns</NavLink> <span>{signedIn.user.email}</span>{' '}
       <button type="button" onClick={() => void signOut('/api/auth/logout', 'signed_out')}>
         Sign out
       </button>{' '}
@@ -116,7 +116,8 @@ export const routes: RouteObject[] = [
             element: <CampaignLayout />,
             children: [
               { index: true, element: <Navigate to="message" replace /> },
-              { path: 'message', element: <MessageStep /> },
+              // Own chunk: only this step needs the editor (D-069 (4), S-031s T8).
+              { path: 'message', lazy: () => import('./campaigns/MessageStep.js') },
               { path: 'recipients', element: <PlaceholderStep step="recipients" /> },
               { path: 'test', element: <PlaceholderStep step="test" /> },
               { path: 'review', element: <ReviewStep /> },
@@ -124,8 +125,9 @@ export const routes: RouteObject[] = [
           },
         ],
       },
-      // Own chunk, so officers who never open the editor don't download it (S-031s T8).
-      { path: 'editor', lazy: () => import('./editor/EditorPage.js') },
+      // Test harness for the editor's own e2e only: compiled in when VITE_EDITOR_HARNESS=1, so
+      // production builds have no /editor route and no harness chunk (SA J9).
+      ...(import.meta.env.VITE_EDITOR_HARNESS === '1' ? [{ path: 'editor', lazy: () => import('./editor/EditorPage.js') }] : []),
       { path: '*', element: <NotFound /> },
     ],
   },

@@ -20,12 +20,14 @@ import { type AccessPolicy, noBody, noParams, noQuery, route } from './route.js'
 const signedIn: AccessPolicy = (_i, req) => !!req.user;
 
 // D-065: name 1 to 100 characters after trimming (legacy allowed 255, campaign.routes.ts:31).
+// Postgres text can't hold NUL, so it's a 400 rather than a 500 (SA-20).
+const noNul = (s: string) => !s.includes('\u0000');
 const createBody = z.strictObject({
-  name: z.string().trim().min(1).max(CAMPAIGN_NAME_MAX),
+  name: z.string().trim().min(1).max(CAMPAIGN_NAME_MAX).refine(noNul, 'Campaign names cannot contain NUL characters'),
   kind: z.enum(['standard', 'protected']),
 });
 const listQuery = z.strictObject({
-  q: z.string().max(200).optional(),
+  q: z.string().max(200).refine(noNul).optional(),
   status: z.enum([...CAMPAIGN_STATUSES, 'attention']).optional(),
   sort: z.enum(CAMPAIGN_SORTS).default('created_desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),

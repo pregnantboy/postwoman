@@ -141,10 +141,12 @@ export function CampaignsPage() {
   const firstUse = data && data.total === 0 && !filtered;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const describe = `${q.trim() ? ` matching "${q.trim()}"` : ''}${status ? ` with status ${FILTERS.find((f) => f.value === status)!.label}` : ''}`;
-  const summary =
-    data && data.items.length
+  // One polite status for the count and for "no results", so both are heard (wireframe 04 frame 5).
+  const summary = !data || firstUse
+    ? ''
+    : data.items.length
       ? `Showing ${(page - 1) * data.pageSize + 1} to ${(page - 1) * data.pageSize + data.items.length} of ${data.total} ${data.total === 1 ? 'campaign' : 'campaigns'}${describe}`
-      : '';
+      : `No campaigns match${q.trim() ? ` "${q.trim()}"` : ''}${status ? ` with status ${FILTERS.find((f) => f.value === status)!.label}` : ''}.`;
 
   let results;
   if (failed) {
@@ -179,10 +181,6 @@ export function CampaignsPage() {
   } else if (!data.items.length) {
     results = (
       <div>
-        <p>
-          No campaigns match{q.trim() ? ` "${q.trim()}"` : ''}
-          {status ? ` with status ${FILTERS.find((f) => f.value === status)!.label}` : ''}.
-        </p>
         <button
           type="button"
           onClick={() => {
@@ -198,7 +196,13 @@ export function CampaignsPage() {
   } else {
     results = (
       <>
-        <div role="region" aria-labelledby="campaigns-caption" tabIndex={0} className={`table-region${loading ? ' dimmed' : ''}`}>
+        <div
+          role="region"
+          aria-labelledby="campaigns-caption"
+          aria-busy={loading || undefined}
+          tabIndex={0}
+          className={`table-region${loading ? ' dimmed' : ''}`}
+        >
           <table>
             <caption id="campaigns-caption">Your campaigns, {SORT_LABEL[sort].toLowerCase()}</caption>
             <thead>
@@ -231,7 +235,7 @@ export function CampaignsPage() {
           </table>
         </div>
         {pages > 1 && (
-          <nav aria-label="Pages" className="pager">
+          <nav aria-label="Pages of campaigns" className="pager">
             <button
               type="button"
               aria-disabled={page <= 1 || undefined}

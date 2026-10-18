@@ -17,7 +17,7 @@ import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { campaigns, emailTemplates } from './schema.js';
 
 /** True if the officer owns this campaign and it isn't deleted. Pass the writer (arch §5.4). */
-export async function ownsCampaign(db: Db, id: number, userId: number): Promise<boolean> {
+export async function ownsCampaign(db: DbWriter, id: number, userId: number): Promise<boolean> {
   const rows = await db
     .select({ id: campaigns.id })
     .from(campaigns)
@@ -164,7 +164,8 @@ export function saveMessage(
   db: DbWriter,
   input: { id: number; ownerId: number; version: number; message: Partial<CampaignMessage> },
 ): Promise<SavedMessage> {
-  const m = input.message;
+  // Postgres text can't hold NUL; drafts take anything else (D-067, SA-20).
+  const m = Object.fromEntries(Object.entries(input.message).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll('\u0000', '') : v])) as Partial<CampaignMessage>;
   const clean: Partial<CampaignMessage> = {
     ...(m.subject !== undefined && { subject: m.subject === null ? null : emailTemplateClient.replaceNewLinesAndSanitize(m.subject) }),
     ...(m.bodyHtml !== undefined && { bodyHtml: m.bodyHtml === null ? null : emailTemplateClient.filterXSS(m.bodyHtml) }),

@@ -7,7 +7,7 @@ const { getDefaultCSSWhiteList, safeAttrValue } = xss;
 // Port of legacy/shared/src/templating/xss-options.ts (XSS_EMAIL_OPTION), pinned to xss@1.0.13
 // as legacy. Two changes: D-048 allows colspan/rowspan on th as well as td, so merged header cells
 // survive save (legacy :68-69 had none on th); and a style declaration with url( is dropped
-// (legacy kept e.g. background:url(...), which loads remote content; SA-20 J3). The api applies
+// (D-068; legacy kept e.g. background:url(...), which loads remote content). The api applies
 // this on save and the editor's property test runs against it, so there is one allowlist.
 const KEYWORD_REGEX = /^{{\s*?\w+\s*?}}$/;
 const isCid = (url: string) => url.startsWith('cid:');

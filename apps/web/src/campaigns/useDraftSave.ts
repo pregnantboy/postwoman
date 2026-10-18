@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CampaignDraft, CampaignMessage, SavedMessage } from '@postwoman/contracts';
-import { emailTemplateClient } from '@postwoman/templating';
 import { api, ApiError } from '../api.js';
 
 // Draft autosave (S-023, J2, D-064, D-067). Edits are merged into one pending change and sent
@@ -26,14 +25,17 @@ export function storedEdits(key: string): Partial<CampaignMessage> {
   }
 }
 
-// What the server would store for a sent value: the same sanitiser (packages/templating) and
-// normalising as saveMessage, so a landed save is recognised exactly.
+// What the server would store for a sent value. The editor already emits sanitised HTML (SA J3
+// ruling), so the body compares as is; reply-to and sender name get the server's normalising.
+// ponytail: a subject typed with HTML tags would differ after sanitising and show a conflict;
+// the sanitiser isn't loaded here to keep it out of the main bundle (D-069 (4)).
 function asStored(field: keyof CampaignMessage, v: string | null): string | null {
   if (v === null) return null;
-  if (field === 'bodyHtml') return emailTemplateClient.filterXSS(v);
-  if (field === 'subject') return emailTemplateClient.replaceNewLinesAndSanitize(v);
-  if (field === 'replyTo') return v.trim().toLowerCase() || null;
-  return v.replace(/[\r\n]/g, ' ');
+  const s = v.replaceAll('\u0000', '');
+  if (field === 'subject') return s.replace(/(\n|\r\n)/g, '<br />');
+  if (field === 'replyTo') return s.trim().toLowerCase() || null;
+  if (field === 'fromName') return s.replace(/[\r\n]/g, ' ');
+  return s;
 }
 const sameAsStored = (field: keyof CampaignMessage, sent: unknown, stored: CampaignMessage) =>
   asStored(field, (sent as string | null) ?? null) === stored[field];

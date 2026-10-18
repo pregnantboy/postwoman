@@ -21,6 +21,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
   const [nameError, setNameError] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0); // remounts the error, so a repeated one is heard again
 
   useEffect(() => {
     const d = dialog.current;
@@ -34,6 +35,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
     const value = name.trim();
     const problem = !value ? 'Enter a campaign name.' : value.length > CAMPAIGN_NAME_MAX ? `Campaign names can be up to ${CAMPAIGN_NAME_MAX} characters.` : '';
     setNameError(problem);
+    setAttempt((a) => a + 1);
     setFailed(false);
     if (problem) return nameRef.current?.focus();
     setBusy(true);
@@ -49,7 +51,19 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
   };
 
   return (
-    <dialog ref={dialog} aria-labelledby="create-title" onClose={onClose}>
+    <dialog
+      ref={dialog}
+      aria-labelledby="create-title"
+      onClose={() => {
+        // Cancel or Escape starts the next opening fresh (a server error keeps the dialog open, so it keeps the typing).
+        setName('');
+        setKind('standard');
+        setNameError('');
+        setFailed(false);
+        setBusy(false);
+        onClose();
+      }}
+    >
       <form noValidate onSubmit={submit}>
         <h2 id="create-title">Create a campaign</h2>
         <div className="field">
@@ -66,7 +80,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
             aria-describedby={`campaign-name-hint${nameError ? ' campaign-name-error' : ''}`}
           />
           {nameError && (
-            <p id="campaign-name-error" className="error" role="alert">
+            <p key={attempt} id="campaign-name-error" className="error" role="alert">
               {nameError}
             </p>
           )}
