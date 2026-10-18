@@ -8,10 +8,10 @@
 - **Docs in step:** `architecture.md` v4.4 (8a5fca3), `infra.md` v0.11 (4328e50), `ux/` (89e8260).
 - **Human to-dos:** (1) screen-reader pass, 24 checks in `notes/fullstack-engineer-editor-s031a-checklist.md`, plus
   focus on the first button of the timeout dialogs (checks 3 and 4 reopen D-020 if they fail); (2) answer Q-027
-  sender address, Q-029 contact URL (production refuses the local defaults), and Q-009, Q-012, Q-013, Q-010,
+  sender address (production refuses the local default), and Q-009, Q-012, Q-013, Q-010,
   Q-015..Q-018, Q-028; (3) Pulumi/secrets per `infra.md` §5, §13 (new: `OTP_HMAC_KEY`, `REDIS_URL` as `rediss://`,
-  URL secrets with no `?`, `TRUST_PROXY_HOPS=1`, `DB_SSL_ROOT_CERT`, WAF OTP rule, OTP alarms); (4) confirm or
-  overrule D-055 (palette) and D-060 (accepted lockout risk); (5) push + `NPM_TASKFORCESH_TOKEN` secret.
+  URL secrets with no `?`, `TRUST_PROXY_HOPS=1`, `DB_SSL_ROOT_CERT`, WAF OTP rule, OTP alarms); (4) D-055 and D-060 confirmed;
+  Q-029 answered (D-061); Q-027 deferred by the human; (5) push + `NPM_TASKFORCESH_TOKEN` secret.
 - **Carried forward:** S-031b gets the D-057 deferrals; S-010 footer link on the session-check failure screen;
   `e2e:stack` not in CI; OTP mail not yet behind `rl:ses:other` (S-082); `MAIL_FROM` required for `worker` once
   workers send mail; `/editor` is a public stand-in page and must sit behind login before any real deploy.
