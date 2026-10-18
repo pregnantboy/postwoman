@@ -59,7 +59,7 @@ function SignedInNav() {
   if (!signedIn) return null;
   return (
     <nav aria-label="Main">
-      <NavLink to="/campaigns">Campaigns</NavLink> <span>{signedIn.user.email}</span>{' '}
+      <NavLink to="/campaigns" end>Campaigns</NavLink> <span>{signedIn.user.email}</span>{' '}
       <button type="button" onClick={() => void signOut('/api/auth/logout', 'signed_out')}>
         Sign out
       </button>{' '}
