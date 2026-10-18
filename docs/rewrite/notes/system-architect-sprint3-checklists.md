@@ -180,3 +180,12 @@ At `bfa37eb` in a clean worktree: lint, typecheck clean; 186 unit tests green, i
 | Save shapes | pass | image-only `<div>`, `<br>` cells (D-069 (2)), legacy table style on new rows/cells and re-spread widths (rewrites only `width:` inside the existing style), Word clean-up, image "Link to" as `<a><img data-link></a>`: all inside the allowlist, proven by T3 and the corpus running through the shared sanitiser |
 
 This also discharges the FE-22 dependency noted at `80f47f6`: the editor emits sanitised HTML, so the client's direct body compare (I3) is exact.
+
+Re-check `f367502` (2026-10-18): **SA-19 closed.** At `f367502` in a clean worktree: lint, typecheck, `db:check` clean; 187 unit, 86 int tests green.
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| I7, I8 | pass | `useDraftSave.ts` `StoredEdits { version, edits }`; restored edits start from the stored base version, so a newer save elsewhere gives 409 → landed check → D-064 panel; e2e "edits restored after a reload keep their base version" (A's PUTs aborted, B saves, A reloads, banner + A's text in the panel, "Load the latest" shows B's) |
+| Should-fix 1 | pass | auto-retry only for network errors, 5xx, 429; other 4xx wait for "Try again"; unit test (400 tried once, nothing in 30 s) |
+| Should-fix 2 | pass | `GET /api/campaigns/:campaignId` `touch: false`; page loads and the 409 re-read aren't activity, D-059 pings still are |
+| Conflict panel | pass | the unsaved body is rendered with `dangerouslySetInnerHTML` only after the shared `filterXSS` (`CampaignLayout.tsx:286-289`), lazily imported |
