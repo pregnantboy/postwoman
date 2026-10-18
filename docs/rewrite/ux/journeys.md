@@ -189,6 +189,14 @@ Behaviour:
     connection and try again." (`role="alert"`) and the button stays.
 - Changing step waits for a save in progress. If saving has failed, the "Leave without saving?"
   dialog appears. Closing the tab with unsaved changes uses the browser's own warning.
+- Step changes (step links, "Next: Recipients", "Edit message") move focus to the step `h1`.
+  Review's blocker links put focus in the field instead.
+- A version conflict sets the editor's own read-only mode (toolbar hidden, `aria-readonly`). The
+  "Your unsaved changes" panel shows the body after the same sanitiser as saving.
+
+**As of Sprint 3 (712d689), not built yet:** Insert field in the subject (typing `{{name}}` works),
+BCC me (S-035), the unknown-field warning under the editor (needs recipient columns: S-040, S-032;
+only `recipient` is known now), and the fallback popover (S-038).
 
 **Fixes:** #11, #12. **Implements:** F-20, F-21, F-23, F-24, F-25, F-14.
 
@@ -445,7 +453,9 @@ Wireframe 04 (`wireframes/04-campaign-list.html`) has every state and the rules.
 | No results | 'No campaigns match "dengue" with status Sent.' Button "Clear search and filters" (keeps sort, focus to the search field). Replaces legacy "Sorry, no matches found" (`Campaigns.tsx:587-610`) |
 
 Rename, delete and duplicate (S-022, P1) come later, as a per-row "Actions for <name>" menu
-button.
+button. As of Sprint 3, every campaign name links to its Message step; sent and scheduled
+campaigns will link to their report or schedule page once those exist (J5, J7). The list was
+built as above (712d689).
 
 **Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
 
