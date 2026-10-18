@@ -10,20 +10,20 @@ import { type AccessPolicy, ownerPolicy } from './route.js';
 // a 404, the same as a missing one, so ids can't be probed. ponytail: owner only; team_id
 // (D-014) joins the check when teams land.
 
-type Lookup = (db: Db, id: number) => Promise<number | null>;
+type Owns = (db: Db, id: number, userId: number) => Promise<boolean>;
 
-function ownedBy(param: string, lookup: Lookup): AccessPolicy {
+function ownedBy(param: string, owns: Owns): AccessPolicy {
   return ownerPolicy(async ({ params }, req: Request) => {
     const id = (params as Record<string, number>)[param]!;
-    const owner = await lookup(req.app.get('db') as Db, id);
-    if (owner === null || owner !== req.user?.id) throw new AppError(404, 'not_found', 'Not found');
+    if (!req.user || !(await owns(req.app.get('db') as Db, id, req.user.id))) throw new AppError(404, 'not_found', 'Not found');
     return true;
   });
 }
 
-export const ownCampaign = ownedBy('campaignId', campaigns.campaignOwner);
-export const ownList = ownedBy('listId', recipients.listOwner);
-export const ownApiKey = ownedBy('keyId', identity.apiKeyOwner);
+export const ownCampaign = ownedBy('campaignId', campaigns.ownsCampaign);
+export const ownList = ownedBy('listId', recipients.ownsList);
+export const ownApiKey = ownedBy('keyId', identity.ownsApiKey);
 
-/** `{ [name]: positive integer }` from the path, for owned routes. */
-export const idParam = <N extends string>(name: N) => z.strictObject({ [name]: z.coerce.number().int().positive() } as Record<N, z.ZodCoercedNumber>);
+/** `{ [name]: positive integer }` from the path, for owned routes; a huge id is a 400, not a 500 (SA G6). */
+export const idParam = <N extends string>(name: N) =>
+  z.strictObject({ [name]: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) } as Record<N, z.ZodCoercedNumber>);

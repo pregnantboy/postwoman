@@ -96,7 +96,9 @@ describe('owner-only access (S-013)', () => {
   it('a deleted campaign is a 404 for its owner too; a bad id is a 400; no session is a 401', async () => {
     const a = await as(ids.a);
     expect((await a('GET', `/api/campaigns/${ids.deleted}`)).status).toBe(404);
-    expect((await a('GET', '/api/campaigns/abc')).status).toBe(400);
+    for (const bad of ['abc', '0', '-1', '1.5', '99999999999999999999']) {
+      expect((await a('GET', `/api/campaigns/${bad}`)).status, bad).toBe(400);
+    }
     expect((await fetch(`${base}/api/campaigns/${ids.campaign}`)).status).toBe(401);
   });
 });

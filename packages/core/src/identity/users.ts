@@ -33,8 +33,11 @@ export async function activeUser(db: Db, id: number): Promise<User | null> {
   return user ?? null;
 }
 
-/** Owner of an API key, or null if there is none (deleted counts as none). On the writer (arch §5.4). */
-export async function apiKeyOwner(db: Db, id: number): Promise<number | null> {
-  const [row] = await db.select({ owner: apiKeys.userId, deletedAt: apiKeys.deletedAt }).from(apiKeys).where(eq(apiKeys.id, id));
-  return row && !row.deletedAt ? row.owner : null;
+/** True if the officer owns this API key and it isn't deleted. Pass the writer (arch §5.4). */
+export async function ownsApiKey(db: Db, id: number, userId: number): Promise<boolean> {
+  const rows = await db
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, id), eq(apiKeys.userId, userId), isNull(apiKeys.deletedAt)));
+  return rows.length === 1;
 }
