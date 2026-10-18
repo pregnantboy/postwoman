@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe 04: Campaign list | Postwoman</title>
+<!--
+  Low-fidelity wireframe. Self-contained: no external CSS, fonts or scripts.
+  Journey: J8 in docs/rewrite/ux/journeys.md. Stories: S-020 (list), S-021 (create entry point).
+  Replaces legacy legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx and
+  dropdown-filter/DropdownFilter.tsx. Rename, delete and duplicate (S-022, P1) are not in this
+  wireframe's build scope; frame 4 shows where they will go.
+  Grey boxes = layout only. Real visual language comes from SGDS (see components.md).
+-->
+<style>
+  :root { --ink:#222; --muted:#666; --line:#999; --soft:#eee; --bg:#fff; --err:#b00020; --warn:#7a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); background:#f6f6f6; }
+  header.doc, nav.jump { background:#fff; border-bottom:1px solid var(--line); padding:12px 24px; }
+  nav.jump a { margin-right:12px; }
+  main { padding:24px; max-width:1100px; margin:auto; }
+  .frame { background:var(--bg); border:2px solid var(--ink); margin:0 0 40px; }
+  .frame > h2 { margin:0; padding:8px 16px; background:var(--ink); color:#fff; font-size:15px; }
+  .frame > .note { padding:8px 16px; background:#fffbe6; border-bottom:1px solid var(--line); font-size:14px; }
+  .screen { padding:16px; }
+  .masthead { font-size:12px; background:var(--soft); padding:4px 8px; }
+  .topnav { display:flex; gap:16px; border-bottom:1px solid var(--line); padding:8px; flex-wrap:wrap; }
+  .titlebar { display:flex; justify-content:space-between; align-items:center; padding:12px 0; gap:12px; flex-wrap:wrap; }
+  .titlebar h1 { margin:0; font-size:24px; }
+  .controls { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:8px 0 12px; }
+  .controls > div { display:flex; flex-direction:column; }
+  label { font-weight:600; font-size:14px; }
+  .hint { color:var(--muted); font-size:14px; margin:2px 0 4px; }
+  input, select { font:inherit; padding:8px; border:1px solid var(--line); background:#fff; min-height:44px; }
+  input[type=search] { width:280px; max-width:100%; }
+  button { font:inherit; padding:8px 14px; border:2px solid var(--ink); background:#fff; min-height:44px; cursor:pointer; }
+  button.primary { background:var(--ink); color:#fff; }
+  button[aria-disabled="true"] { border-style:dashed; color:var(--muted); cursor:not-allowed; }
+  .region { overflow-x:auto; border:1px solid var(--line); }
+  table { border-collapse:collapse; width:100%; min-width:640px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--soft); vertical-align:top; }
+  th { background:var(--soft); font-size:14px; }
+  .badge { display:inline-block; border:1px solid var(--line); padding:0 6px; font-size:13px; border-radius:8px; }
+  .badge.att { border-color:var(--warn); color:var(--warn); font-weight:600; }
+  .skel { display:inline-block; height:12px; background:var(--soft); width:70%; }
+  .summary { font-size:14px; color:var(--muted); margin:8px 0; }
+  .alert { border:2px solid var(--line); padding:8px 12px; margin:12px 0; }
+  .alert.err { border-color:var(--err); color:var(--err); }
+  .empty { text-align:center; padding:40px 16px; border:1px dashed var(--line); }
+  .pager { display:flex; gap:12px; align-items:center; margin-top:12px; }
+  .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .live { font-size:13px; color:var(--muted); border:1px dotted var(--line); padding:2px 6px; display:inline-block; }
+  footer.app { border-top:1px solid var(--line); margin-top:16px; padding:8px 0; font-size:14px; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <strong>Wireframe 04: Campaign list</strong> (journey J8; S-020, S-021). Low fidelity. Example data is fictional.
+</header>
+<nav class="jump" aria-label="Frames in this wireframe">
+  <a href="#f1">1 First use (empty)</a>
+  <a href="#f2">2 Loading</a>
+  <a href="#f3">3 Error</a>
+  <a href="#f4">4 Results</a>
+  <a href="#f5">5 No results</a>
+  <a href="#f6">6 Rules</a>
+</nav>
+<main>
+
+<!-- Frame 1. Replaces legacy Campaigns.tsx renderEmptyDashboard (lines 555-570: "We are excited to have you here!", SMS/Telegram copy). Implements F-96, D-045 (every officer starts empty). -->
+<section class="frame" id="f1" aria-labelledby="f1h">
+  <h2 id="f1h">1. First use: no campaigns yet</h2>
+  <p class="note">Shown only when the officer has no campaigns at all (not when a search or filter finds nothing; that is frame 5). No search, filter, sort or table. The illustration, if any, is decorative (<code>alt=""</code>). Focus is not moved on load.</p>
+  <div class="screen">
+    <div class="masthead">A Singapore Government Agency Website</div>
+    <div class="topnav"><strong>Postwoman</strong><span>Campaigns</span><span style="margin-left:auto">you@agency.gov.sg · Sign out · Sign out everywhere</span></div>
+    <div class="titlebar"><h1>Campaigns</h1></div>
+    <div class="empty">
+      <h2 style="margin-top:0">Your campaigns will appear here</h2>
+      <p>Create your first campaign to send an email to a list or a file of recipients.</p>
+      <button class="primary">Create campaign</button>
+    </div>
+    <footer class="app"><a href="#">Contact us</a></footer>
+  </div>
+</section>
+
+<!-- Frame 2. Replaces legacy Campaigns.tsx:687-688 (bare spinner icon, no text). -->
+<section class="frame" id="f2" aria-labelledby="f2h">
+  <h2 id="f2h">2. Loading</h2>
+  <p class="note">First load: the title bar and "Create campaign" show at once; the results area shows 5 skeleton rows (<code>aria-hidden="true"</code>). A polite status reads "Loading campaigns…" only if loading takes over 1 second (same rule as J13's session check). Later loads (search, filter, sort, page) keep the current rows visible, dimmed, with the same status text; controls stay usable.</p>
+  <div class="screen">
+    <div class="titlebar"><h1>Campaigns</h1><button class="primary">Create campaign</button></div>
+    <p class="live" role="status">Loading campaigns…</p>
+    <div class="region" aria-hidden="true">
+      <table>
+        <thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Created</th><th>Sent</th></tr></thead>
+        <tbody>
+          <tr><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td></tr>
+          <tr><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td></tr>
+          <tr><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td><td><span class="skel"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Frame 3. New: legacy has no load error state (getCampaigns failure leaves the spinner, Campaigns.tsx:126-156). -->
+<section class="frame" id="f3" aria-labelledby="f3h">
+  <h2 id="f3h">3. Error: the list couldn't load</h2>
+  <p class="note">Replaces the results area only; title bar, "Create campaign" and (after a first success) the controls stay. Message is <code>role="alert"</code>. Focus is not moved; "Try again" reloads with the same search, filter, sort and page. A 401 goes to sign-in as everywhere (S-011), never to this state.</p>
+  <div class="screen">
+    <div class="titlebar"><h1>Campaigns</h1><button class="primary">Create campaign</button></div>
+    <div class="alert err" role="alert">We couldn't load your campaigns. Check your connection and try again. <button>Try again</button></div>
+    <p class="hint">If it keeps happening: "contact us" is the footer link (CONTACT_URL, D-058).</p>
+  </div>
+</section>
+
+<!-- Frame 4. Replaces legacy Campaigns.tsx renderCampaign (625-663) and columns (329-531). Fixes #17 (missing statuses). Mode column dropped: email only (D-015). -->
+<section class="frame" id="f4" aria-labelledby="f4h">
+  <h2 id="f4h">4. Results: search, status filter, sort, paging</h2>
+  <p class="note">Controls are real form controls, not header dropdowns (legacy DropdownFilter.tsx:84-107 is a keyboard-inaccessible div listbox). Changing any control reloads from page 1 and updates the polite summary. Search runs 300 ms after typing stops (legacy Campaigns.tsx:307-311) and on Enter. Search, status, sort and page live in the URL, so Back and reload keep them.</p>
+  <div class="screen">
+    <div class="titlebar"><h1>Campaigns</h1><button class="primary">Create campaign</button></div>
+    <form class="controls" role="search" aria-label="Find campaigns" onsubmit="return false">
+      <div><label for="q">Search by campaign name</label><input id="q" type="search" value="flu"></div>
+      <div><label for="st">Status</label>
+        <select id="st">
+          <option>All statuses</option>
+          <option>Needs attention</option>
+          <option>Draft</option>
+          <option>Scheduled</option>
+          <option>Sending</option>
+          <option>Sent</option>
+          <option>Stopped</option>
+          <option>Halted</option>
+        </select>
+      </div>
+      <div><label for="so">Sort by</label>
+        <select id="so">
+          <option>Newest created first</option>
+          <option>Oldest created first</option>
+          <option>Most recently sent first</option>
+          <option>Least recently sent first</option>
+        </select>
+      </div>
+    </form>
+    <p class="summary" role="status" id="sum">Showing 1 to 10 of 23 campaigns matching "flu"</p>
+    <div class="region" role="region" aria-labelledby="cap" tabindex="0">
+      <table>
+        <caption id="cap" class="vh">Your campaigns, newest created first</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Sent</th></tr></thead>
+        <tbody>
+          <tr><td><a href="#">Flu jab reminder, Oct 2026</a></td><td>Email</td><td><span class="badge">Draft</span></td><td>Sun 18 Oct 2026, 10:42 am</td><td><span aria-hidden="true">–</span><span class="vh">Not sent</span></td></tr>
+          <tr><td><a href="#">Flu jab results (protected)</a></td><td>Password-protected email</td><td><span class="badge">Scheduled</span></td><td>Fri 16 Oct 2026, 3:05 pm</td><td>Scheduled for Mon 19 Oct, 9:00 am</td></tr>
+          <tr><td><a href="#">Flu clinic change, Sep</a></td><td>Email</td><td><span class="badge">Halted</span> <span class="badge att">Needs attention</span></td><td>Tue 15 Sep 2026, 9:12 am</td><td>Tue 15 Sep 2026, 9:30 am</td></tr>
+          <tr><td><a href="#">Flu jab reminder, Sep 2026</a></td><td>Email</td><td><span class="badge">Sent</span></td><td>Mon 14 Sep 2026, 4:40 pm</td><td>Tue 15 Sep 2026, 8:00 am</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <nav class="pager" aria-label="Pages of campaigns">
+      <button aria-disabled="true">Previous page</button>
+      <span>Page 1 of 3</span>
+      <button>Next page</button>
+    </nav>
+    <p class="hint">After Previous or Next, focus moves to the summary line ("Showing 11 to 20 of 23…", <code>tabindex="-1"</code>) so the officer starts at the top of the new page. Paging hides when everything fits on one page.</p>
+    <p class="hint">Later (S-022, P1): an "Actions for Flu jab reminder, Oct 2026" menu button at the end of each row with Rename, Duplicate, Delete (J8 rules). Not built with S-020.</p>
+    <footer class="app"><a href="#">Contact us</a></footer>
+  </div>
+</section>
+
+<!-- Frame 5. Replaces legacy Campaigns.tsx renderNoMatch (587-610: "Sorry, no matches found"). -->
+<section class="frame" id="f5" aria-labelledby="f5h">
+  <h2 id="f5h">5. No results for a search or filter</h2>
+  <p class="note">Controls stay as they are, so the officer can see and change what they asked for. The summary says what was searched. "Clear search and filters" resets search, status and page (sort is kept) and moves focus to the search field.</p>
+  <div class="screen">
+    <div class="titlebar"><h1>Campaigns</h1><button class="primary">Create campaign</button></div>
+    <div class="controls">
+      <div><label for="q5">Search by campaign name</label><input id="q5" type="search" value="dengue"></div>
+      <div><label for="st5">Status</label><select id="st5"><option>Sent</option></select></div>
+    </div>
+    <p class="summary" role="status">No campaigns match "dengue" with status Sent.</p>
+    <p><button>Clear search and filters</button></p>
+  </div>
+</section>
+
+<section class="frame" id="f6" aria-labelledby="f6h">
+  <h2 id="f6h">6. Rules for the engineer</h2>
+  <div class="screen">
+    <ul>
+      <li><strong>Page title:</strong> "Campaigns · Postwoman". One <code>h1</code> "Campaigns".</li>
+      <li><strong>Page size:</strong> 10, as legacy (<code>ITEMS_PER_PAGE</code>, Campaigns.tsx:65).</li>
+      <li><strong>Columns:</strong> Name (link to the campaign: Message step for drafts), Type, Status, Created, Sent. Times in SGT, "Sun 18 Oct 2026, 10:42 am". Sent for a scheduled campaign: "Scheduled for …"; never sent: a dash with hidden text "Not sent". No icon-only cells (legacy Mode icon and lock, Campaigns.tsx:330-346).</li>
+      <li><strong>Status words:</strong> one per campaign status in <code>architecture.md</code> §5.1: Draft, Scheduled, Sending, Stopped, Halted, Sent. Halted and Stopped also get the "Needs attention" badge, and the "Needs attention" filter is Halted plus Stopped.</li>
+      <li><strong>Sort:</strong> by sent puts never-sent campaigns last in both directions. Default: newest created first (legacy default, Campaigns.tsx:96-97).</li>
+      <li><strong>Search:</strong> case-insensitive, matches anywhere in the name. Leading and trailing spaces ignored.</li>
+      <li><strong>Summary line</strong> (polite <code>role="status"</code>, also the visible count): "Showing 1 to 10 of 23 campaigns", with ' matching "flu"' and/or " with status Sent" when used; "1 campaign" singular.</li>
+      <li><strong>Empty vs no results:</strong> frame 1 only when the officer has zero campaigns with no search or filter; otherwise frame 5.</li>
+      <li><strong>Narrow screens (320 px, 400% zoom):</strong> controls stack; the table scrolls inside its own labelled region (focusable so keyboard users can scroll), allowed for data tables (1.4.10).</li>
+      <li><strong>Create campaign</strong> opens the create dialog (wireframe 01 frame 1). After creating, the officer lands on the Message step (J1).</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+</body>
+</html>

@@ -115,9 +115,9 @@
       <label for="f1n2">Campaign name</label>
       <p class="err-text" id="f1e">Enter a campaign name.</p>
       <input id="f1n2" aria-invalid="true" aria-describedby="f1e" style="border-color:var(--err)">
-      <div class="alert err" role="alert">We couldn't create the campaign: the service is busy. Your details are kept. Try again.</div>
+      <div class="alert err" role="alert">We couldn't create the campaign. Try again in a few minutes. If it keeps happening, <a href="#">contact us</a>.</div>
       <div class="row"><button class="primary">Create campaign</button><button>Cancel</button></div>
-      <p class="hint">Loading: button reads "Creating…" and is disabled until the response arrives.</p>
+      <p class="hint">Loading: button reads "Creating…" and is <code>aria-disabled</code> (clicks ignored) until the response arrives. Name over 255 characters (legacy limit, campaign.routes.ts:31): "Campaign names can be up to 255 characters."</p>
     </div>
   </div>
 </section>
@@ -125,7 +125,7 @@
 <!-- Frame 2. Replaces legacy create/email/EmailTemplate.tsx and save-draft-modal/SaveDraftModal.tsx. Implements F-14, F-20, F-21, F-23, F-24, F-25. Fixes #11, #12. -->
 <section class="frame" id="f2" aria-labelledby="f2h">
   <h2 id="f2h">2. Message step: auto-save states, field picker, field check, fallback</h2>
-  <p class="note">All steps open at any time (free navigation). Auto-save after 1 s idle and on blur. The save indicator is a polite live region. "Insert field" lists the chosen recipients' columns. Editor: TipTap 3 with our own toolbar (D-020, editor-survey.md).</p>
+  <p class="note">All steps open at any time (free navigation). Auto-save after 1 s idle and on blur. The save indicator announces only failures and the recovery after one (J2), not every save. "Insert field" lists the chosen recipients' columns. Editor: TipTap 3 with our own toolbar (D-020, editor-survey.md).</p>
   <div class="screen">
     <div class="masthead">A Singapore Government Agency Website</div>
     <div class="topnav"><strong>Postwoman</strong><span>Campaigns</span><span>Mailing lists</span><span>Settings</span><span>Guide</span><span>Contact us</span><span style="margin-left:auto">you@agency.gov.sg · Sign out</span></div>
@@ -182,10 +182,10 @@
 
         <h4>Save indicator states (top right)</h4>
         <ul>
-          <li><span class="save spin">Saving</span></li>
-          <li><span class="save">Saved 10:42</span></li>
-          <li><span class="err-text">Couldn't save. Check your connection.</span> <button style="min-height:32px">Retry</button> (stays until saved; leaving the page asks for confirmation)</li>
-          <li><span class="err-text">This draft was changed in another tab or window at 10:45.</span> <button style="min-height:32px">Reload the latest version</button> (FE-3: the server rejects a stale save with 409. Your unsaved text is shown below the banner so it can be copied, not lost.)</li>
+          <li><span class="save spin">Saving…</span> (not announced)</li>
+          <li><span class="save">Saved at 10:42 am</span> (not announced, except the first save after a failure)</li>
+          <li><span class="err-text">We couldn't save your changes. Check your connection.</span> <button style="min-height:32px">Try again</button> (announced once with <code>role="alert"</code>; retries by itself; leaving asks "Leave without saving?")</li>
+          <li><span class="err-text">This draft was changed in another tab or window at 10:45 am.</span> <button style="min-height:32px">Load the latest version</button> (FE-3: the server rejects a stale save with 409. Your unsaved text is shown below the banner so it can be copied, not lost.)</li>
         </ul>
         <p class="hint">Saving a draft never removes uploaded recipients (legacy did when fields changed, FE-3; legacy/backend/src/email/services/email-template.service.ts:96-163).</p>
       </div>
@@ -222,15 +222,16 @@
   <h2 id="f4h">4. Review and send: blockers</h2>
   <p class="note">The error summary at the top receives focus when the page opens with blockers. Each item links to the field that fixes it. Send and Schedule are disabled with the reason stated in text, not only by greying.</p>
   <div class="screen">
-    <div class="alert err" role="alert" tabindex="-1">
-      <strong>3 things to fix before you can send</strong>
+    <div class="alert err" tabindex="-1" aria-labelledby="f4s">
+      <strong id="f4s">3 things to fix before you can send</strong>
       <ul>
+        <li><a href="#">Add a subject</a></li>
         <li><a href="#">Message uses {{clinic}}, which isn't in your recipients</a></li>
-        <li><a href="#">312 invalid rows: continue without them or upload a fixed file</a></li>
         <li><a href="#">You changed the message after your last test: send another test</a></li>
       </ul>
     </div>
-    <div class="row"><button class="primary" disabled aria-describedby="f4why">Send now</button><button disabled aria-describedby="f4why">Schedule</button><span id="f4why" class="hint">Fix the 3 items above first.</span></div>
+    <div class="row"><button class="primary" aria-disabled="true" aria-describedby="f4why">Send now</button><button aria-disabled="true" aria-describedby="f4why">Schedule</button><span id="f4why" class="hint">Fix the 3 items above first.</span></div>
+    <p class="hint">Focus goes to the summary when the step opens (no <code>role="alert"</code> needed). Each link opens the step and focuses the field. Copy for every blocker: journeys.md J5 "Blocker list".</p>
   </div>
 </section>
 

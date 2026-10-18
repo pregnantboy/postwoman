@@ -91,10 +91,19 @@ and decisions it implements.
 state; it opens from the nav bar even mid-draft (#25).
 
 **New:**
-- Dialog: Campaign name (required, 1 to 100 characters, inline error) and Type radio cards:
+- Dialog: Campaign name (required, up to 255 characters after trimming spaces, as legacy
+  `legacy/backend/src/core/routes/campaign.routes.ts:31`; inline error) and Type radio cards:
   Email, Password-protected email. The note "You can't change this later" stays for the type.
-- The Create button shows a spinner and stays disabled while creating. Server errors show inside
-  the dialog with the reason.
+- While creating, the button reads "Creating…" and is `aria-disabled` (not `disabled`, which
+  drops focus; same rule as J13). Server errors show inside the dialog and keep what was typed.
+- Copy: dialog title "Create a campaign". Name hint "Only you see this. For example "Flu jab
+  reminder, Oct 2026"." Errors under the field (`aria-invalid`, `aria-describedby`, focus to the
+  field): "Enter a campaign name." / "Campaign names can be up to 255 characters." Server failure
+  (`role="alert"`): "We couldn't create the campaign. Try again in a few minutes. If it keeps
+  happening, contact us."
+- After creating, the dialog closes and the officer lands on the Message step: title "Message ·
+  <campaign name> · Postwoman", focus on the step heading "Message" (`accessibility.md` 2.4.3).
+  Cancel or Escape closes the dialog and returns focus to the "Create campaign" button.
 - If the officer opens Create from the nav while on a draft, nothing is lost (auto-save), so no
   warning is needed.
 
@@ -133,6 +142,33 @@ Next (#11).
   no recipients have been chosen yet, the hint is neutral: "We'll check these fields when you add
   recipients."
 - One save model: everything auto-saves, including BCC me.
+
+Copy and behaviour for S-030/S-023 (UX-18 reviews against this):
+
+| Where | Copy |
+|---|---|
+| Sender name | Label "Sender name". Hint "Emails are sent from <sender address>. Replies go to the reply-to address below." Error: "Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_)." |
+| Subject | Label "Subject". Hint "Keep it short. Type {{field}} to personalise." |
+| Message | Label "Message" (the editor). Empty after cleaning: "Your message has no text we can send. Add some text." (legacy rejects it, `legacy/backend/src/email/services/email-template.service.ts:178-184`) |
+| Replies go to | Label "Replies go to". Hint "Leave blank to get replies at you@agency.gov.sg." Error: "Enter an email address in the format name@example.com." |
+| Save indicator, next to the campaign name | "Saving…" / "Saved at 10:42 am" / "We couldn't save your changes. Check your connection." with "Try again" / "This draft was changed in another tab or window at 10:45 am." with "Load the latest version" |
+| Leaving with unsaved changes | Dialog "Leave without saving?" "Your latest changes haven't been saved." Buttons "Stay on this page" (focused) and "Leave anyway" |
+
+Behaviour:
+- Drafts save what the officer typed, even if a field is empty or has a format problem, so nothing
+  is lost. Problems block sending, not saving. The server still sanitises the body on save.
+- Format errors show when the officer leaves a field: under it, with `aria-invalid` and
+  `aria-describedby`. They aren't announced on blur. The Review step's error summary is the
+  announced gate (J5).
+- Auto-save runs 1 s after typing stops and when a field loses focus. Routine "Saving…" and
+  "Saved" aren't announced, because they would interrupt typing every second. A failure is
+  announced once (`role="alert"`), and so is the first "Saved at …" after a failure (polite). A
+  failed save retries by itself and keeps showing "Try again". Auto-save never extends the session
+  (D-059).
+- Conflict (409): the newer version isn't loaded over the officer's text. The banner explains, and
+  the officer's unsaved text is shown below it so it can be copied (wireframe 01 frame 2).
+- Changing step waits for a save in progress. If saving has failed, the "Leave without saving?"
+  dialog appears. Closing the tab with unsaved changes uses the browser's own warning.
 
 **Fixes:** #11, #12. **Implements:** F-20, F-21, F-23, F-24, F-25, F-14.
 
@@ -234,6 +270,23 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
 - **Scheduled campaign:** shows the time in SGT, "Reschedule" and "Cancel schedule (goes back to
   draft)". Cancel uses a confirm that names the campaign and the time.
 
+**Blocker list** (error summary, S-023; wireframe 01 frame 4):
+- Heading "3 things to fix before you can send" (singular: "1 thing to fix before you can send").
+  When the Review step opens with blockers, focus goes to the summary (`tabindex="-1"`, labelled
+  by its heading), so it is read first. No `role="alert"` is needed, because focus moves.
+- One link per blocker, worded as the fix. Following a link opens the right step and puts focus
+  in the field. The field shows its own error with the same words.
+  - "Add a sender name" / "Fix the sender name: use only letters, numbers, spaces, dashes and
+    underscores"
+  - "Add a subject"
+  - "Write your message"
+  - "Fix the reply-to address: it isn't a valid email address"
+  - Later stories add: "Choose recipients", "Send a test email", "You changed the message after
+    your last test: send another test", "Message uses {{clinic}}, which isn't in your recipients".
+- "Send now" and "Schedule" stay focusable with `aria-disabled="true"` and
+  `aria-describedby` "Fix the 3 items above first."
+- With no blockers there's no summary, and the checklist cards show (frame 5).
+
 Not borrowed from useSend: its send-now confirm is "Are you sure you want to send this campaign
 now? Yes / Cancel" (`schedule-campaign.tsx:261-282`), the generic pattern D-009 rules out.
 
@@ -331,7 +384,7 @@ is in a tooltip only (#20).
 **Fixes:** #13, #16, #17, #18 (status from the backend), #20.
 **Implements:** F-48, F-49, F-50, F-51, F-52, G-03, D-022.
 
-### J8. Find and manage campaigns (no wireframe)
+### J8. Find and manage campaigns (wireframed in 04)
 
 **Legacy:** `components/dashboard/campaigns/Campaigns.tsx`. The status filter lacks Sending and
 Halted (#17). Delete is available in any status and doesn't name the campaign (#23). Rename has no
@@ -347,6 +400,23 @@ are not copied." This matches legacy's template-only duplicate (F-13).
 Postwoman starts with an empty database (D-045), so every officer's first visit shows the
 first-use state (P-9): "Your campaigns will appear here. Create your first campaign to send an
 email to a list or a file of recipients." Primary action: "Create campaign".
+
+Wireframe 04 (`wireframes/04-campaign-list.html`) has every state and the rules. Final copy:
+
+| Where | Copy |
+|---|---|
+| Page | Title "Campaigns · Postwoman", `h1` "Campaigns", primary button "Create campaign" |
+| First use (no campaigns, no search or filter) | `h2` "Your campaigns will appear here". "Create your first campaign to send an email to a list or a file of recipients." Button "Create campaign". Replaces legacy "We are excited to have you here!" (`legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx:555-570`) |
+| Loading (over 1 s) | Polite status "Loading campaigns…", with skeleton rows hidden from screen readers |
+| Error | "We couldn't load your campaigns. Check your connection and try again." Button "Try again" (`role="alert"`, focus not moved) |
+| Controls | "Search by campaign name" (search field, runs 300 ms after typing stops, as legacy `Campaigns.tsx:307-311`). "Status": All statuses, Needs attention, Draft, Scheduled, Sending, Sent, Stopped, Halted. "Sort by": Newest created first (default), Oldest created first, Most recently sent first, Least recently sent first |
+| Summary (polite status) | "Showing 1 to 10 of 23 campaigns", plus ' matching "flu"' and " with status Sent" when used. Singular "1 campaign" |
+| Columns | Name (link), Type ("Email" / "Password-protected email"), Status (word badge; Halted and Stopped add "Needs attention"), Created, Sent ("Scheduled for Mon 19 Oct, 9:00 am", or a dash read as "Not sent"). Times in SGT, "Sun 18 Oct 2026, 10:42 am" |
+| Paging | 10 per page (legacy `Campaigns.tsx:65`). "Previous page", "Page 1 of 3", "Next page". After paging, focus goes to the summary line |
+| No results | 'No campaigns match "dengue" with status Sent.' Button "Clear search and filters" (keeps sort, focus to the search field). Replaces legacy "Sorry, no matches found" (`Campaigns.tsx:587-610`) |
+
+Rename, delete and duplicate (S-022, P1) come later, as a per-row "Actions for <name>" menu
+button.
 
 **Fixes:** #17, #23, #24. **Implements:** F-10, F-12, F-13, F-96.
 

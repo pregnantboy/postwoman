@@ -93,7 +93,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | SC | Requirement | How |
 |---|---|---|
 | 4.1.2 Name, role, value | Correct semantics | Confirmations use `sgds-modal` with `role="dialog"`, `aria-modal`, a title and `aria-describedby` on the summary (SGDS has no `alertdialog`, FE-3). Native controls first. Custom widgets (stepper, field picker, editor toolbar, tabs) follow the ARIA Authoring Practices patterns. Toggle buttons use `aria-pressed`, disclosures `aria-expanded`. |
-| 4.1.3 Status messages | Announced without focus | Polite live regions: save indicator, CSV checking progress, count changes, test send result, campaign status summary (throttled). Errors after an action use `role="alert"`. |
+| 4.1.3 Status messages | Announced without focus | Polite live regions: save indicator (only failures and the recovery after one, so typing isn't interrupted), CSV checking progress, count changes, test send result, campaign status summary (throttled). Errors after an action use `role="alert"`. |
 
 ---
 
