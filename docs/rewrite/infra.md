@@ -746,7 +746,9 @@ overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` an
 (plain, required in production; the address waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
 `OTP_IP_VERIFIES_PER_15_MIN` (200), `OTP_GLOBAL_SENDS_PER_10_MIN` (3000) (D-054, D-056; PROPOSED until Q-012). SES uses the SDK's
-`AWS_REGION` and the task role. locally both URLs point at the one server, with no TLS. Redis is
+`AWS_REGION` and the task role. Build-time, test only: `VITE_EDITOR_HARNESS=1` compiles the `/editor` test harness into the SPA. Only
+`apps/web/playwright.config.ts` sets it. The image build must never set it: `.dockerignore` excludes `.env*`, and an e2e test
+proves the default build has no harness. locally both URLs point at the one server, with no TLS. Redis is
 `REDIS_URL`. The local users come from `docker/postgres/local-users.sql`, then `packages/core/src/db/pg-partman.sql`
 (the §9 script) runs; compose and the Testcontainers setup use both files. The TLS paths are tested only in int tests
 (TLS-only Postgres and Redis containers, `packages/testkit`), not in compose. Local-only settings: S3 path-style, dummy AWS credentials, the endpoint overrides, and compose's host-port
