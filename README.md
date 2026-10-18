@@ -61,10 +61,12 @@ pnpm secrets:scan      # gitleaks over the git history
 ```
 
 Run the whole stack. The first build takes a few minutes; the token reaches the image build as a
-BuildKit secret and is not stored in any layer.
+BuildKit secret and is not stored in any layer. If port 5432 or 3000 is taken on your machine, first
+put the override in a `.env` file at the repo root (compose reads it; it's gitignored), e.g.
+`POSTGRES_HOST_PORT=5433` or `API_HOST_PORT=3001`.
 
 ```sh
-docker compose up -d --build
+pnpm run setup         # docker compose up -d --build --wait (not `pnpm setup`, a built-in pnpm command)
 pnpm smoke:email       # sends a test email through the fake SES and checks it arrived
 pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 stand-in
 ```
@@ -80,8 +82,7 @@ pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 st
 | Redis | `localhost:6379` |
 
 `migrate` applies the migrations as `migrator_user` and seeds one officer, `officer@open.gov.sg`.
-If 5432 or 3000 is taken on your machine, set `POSTGRES_HOST_PORT` or `API_HOST_PORT` before
-`docker compose up`.
+Postgres is on `POSTGRES_HOST_PORT` from `.env` if you set one.
 
 Sign in (S-010, S-011):
 1. Open http://localhost:5173 (use `localhost`, not `127.0.0.1`: the session cookie is `Secure`,
