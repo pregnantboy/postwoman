@@ -4,12 +4,15 @@
 // tables), drop Word styles, classes and colours. Unlike legacy, merged-cell tables are kept
 // (TipTap supports colspan/rowspan), so no cell text is lost (D-039).
 
+import { Slice } from '@tiptap/pm/model';
+import { toEditorHtml } from './legacy-html.js';
+
 const KEEP: Record<string, string[]> = { A: ['href', 'title', 'target'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'] };
 const ALIGNABLE = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI']);
 // Legacy table look (Converter.ts:71-84, 440-448).
-const TABLE = 'border: solid 1px #b5c4ff; border-collapse: collapse; min-width: 50%;';
-const ROW = 'border: solid 1px #b5c4ff;';
-const cellStyle = (cols: number) => `border: solid 1px #b5c4ff; padding: 0.5rem; width: ${(100 / cols).toFixed(3)}%;`;
+export const TABLE_STYLE = 'border: solid 1px #b5c4ff; border-collapse: collapse; min-width: 50%;';
+export const ROW_STYLE = 'border: solid 1px #b5c4ff;';
+export const cellStyle = (cols: number) => `border: solid 1px #b5c4ff; padding: 0.5rem; width: ${(100 / cols).toFixed(3)}%;`;
 
 const msoLevel = (el: Element) => /mso-list:[^;]*level(\d+)/.exec(el.getAttribute('style') ?? '')?.[1];
 
@@ -64,12 +67,29 @@ export function cleanWordHtml(html: string): string {
     if (el.tagName === 'SPAN' || el.tagName === 'FONT' || el.tagName.includes(':')) el.replaceWith(...el.childNodes);
   }
   for (const table of body.querySelectorAll('table')) {
-    table.setAttribute('style', TABLE);
+    table.setAttribute('style', TABLE_STYLE);
     for (const tr of table.querySelectorAll('tr')) {
-      tr.setAttribute('style', ROW);
+      tr.setAttribute('style', ROW_STYLE);
       const cells = tr.querySelectorAll('td, th');
       for (const cell of cells) cell.setAttribute('style', cellStyle(cells.length));
     }
   }
   return body.innerHTML.replace(/<!--[\s\S]*?-->/g, '');
 }
+
+/** Word and Outlook put Office namespaces or mso- styles in their clipboard HTML. */
+const fromWord = (html: string) => /urn:schemas-microsoft-com:office|mso-/.test(html);
+
+/**
+ * Editor paste hooks: Word clean-up; `{{name}}` in pasted HTML becomes a token keeping its bold or
+ * link (plain text goes through the Field paste rule); a single pasted paragraph keeps its alignment.
+ */
+export const pasteProps = {
+  transformPastedHTML: (html: string) => toEditorHtml(fromWord(html) ? cleanWordHtml(html) : html),
+  // A one-paragraph slice would merge into the current paragraph and lose its alignment
+  // (S-031s finding 2), so it goes in as its own paragraph.
+  transformPasted: (slice: Slice) => {
+    const only = slice.content.childCount === 1 ? slice.content.firstChild : null;
+    return only?.isTextblock && only.attrs.textAlign && slice.openStart > 0 ? new Slice(slice.content, 0, 0) : slice;
+  },
+};

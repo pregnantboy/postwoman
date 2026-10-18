@@ -82,5 +82,12 @@ describe('field token', () => {
     expect(fromEditorHtml(editor.getHTML())).not.toContain('recipients');
   });
 
+  it('{{name}} in pasted plain text becomes a token (D-057)', () => {
+    load('<p></p>');
+    editor.view.pasteText('Dear {{name}} and {{ clinic }}', new Event('paste') as ClipboardEvent);
+    expect(editor.view.dom.querySelectorAll('[data-field]').length).toBe(2);
+    expect(fromEditorHtml(editor.getHTML())).toBe('<p>Dear {{name}} and {{ clinic }}</p>');
+  });
+
   // Typing {{name}} into a token is an input rule, tested by typing in a real browser (e2e/editor.spec.ts).
 });

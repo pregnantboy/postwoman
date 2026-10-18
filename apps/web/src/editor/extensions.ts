@@ -1,11 +1,12 @@
-import { Extension, mergeAttributes, type Editor, Node, nodeInputRule, type Extensions } from '@tiptap/core';
+import { Extension, mergeAttributes, type Editor, Node, nodeInputRule, nodePasteRule, type Extensions } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Superscript from '@tiptap/extension-superscript';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import StarterKit from '@tiptap/starter-kit';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, type EditorState } from '@tiptap/pm/state';
+import { cellStyle, ROW_STYLE } from './word-paste.js';
 
 // Editor schema for legacy-compatible HTML (D-020, S-031s). It keeps what legacy's draft-js
 // converter stores (legacy/frontend/src/components/common/rich-text-editor/utils/Converter.ts) and
@@ -22,6 +23,30 @@ const rawStyle = {
 
 const noAlign = { align: { default: null, parseHTML: () => null, renderHTML: () => ({}) } };
 
+/**
+ * Rows and cells that table commands create (add row/column, split) have no style, so in an email
+ * they'd have no border. In a table with the legacy look they get it. Widths aren't recomputed.
+ */
+const legacyTableLook = new Plugin({
+  appendTransaction(trs, _old, state) {
+    if (!trs.some((tr) => tr.docChanged)) return null;
+    // ponytail: walks the whole doc on each edit; fine for email-sized bodies.
+    const tr = state.tr;
+    state.doc.descendants((node, pos) => {
+      if (node.type.name !== 'table') return node.isBlock;
+      if (!node.attrs.style) return false;
+      const cols = node.firstChild?.childCount ?? 1;
+      node.descendants((child, at) => {
+        if (child.attrs.style !== null || !['tableRow', 'tableCell', 'tableHeader'].includes(child.type.name)) return child.type.name === 'tableRow';
+        tr.setNodeAttribute(pos + 1 + at, 'style', child.type.name === 'tableRow' ? ROW_STYLE : cellStyle(cols));
+        return child.type.name === 'tableRow';
+      });
+      return false;
+    });
+    return tr.docChanged ? tr : null;
+  },
+});
+
 /** Legacy table: inline styles kept, no TipTap colgroup or min-width (neither is in the allowlist). */
 const LegacyTable = Table.extend({
   addAttributes() {
@@ -29,6 +54,9 @@ const LegacyTable = Table.extend({
   },
   renderHTML({ HTMLAttributes }) {
     return ['table', mergeAttributes(HTMLAttributes), ['tbody', 0]];
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), legacyTableLook];
   },
 }).configure({ resizable: false });
 
@@ -105,6 +133,10 @@ export const Field = Node.create({
       return { dom };
     };
   },
+  // `{{name}}` in pasted text or HTML becomes a token too (D-057).
+  addPasteRules() {
+    return [nodePasteRule({ find: /\{\{\s*\w+\s*\}\}/g, type: this.type, getAttributes: (match) => ({ name: match[0].replace(/[{}\s]/g, ''), raw: match[0] }) })];
+  },
   addInputRules() {
     return [
       nodeInputRule({
@@ -131,6 +163,16 @@ export function markUnknownFields(editor: Editor, known: string[]) {
   fieldStorage(editor).known = known;
   editor.view.dom.querySelectorAll<HTMLElement>('.field-token').forEach((token) => markUnknown(token, known));
 }
+
+/** Legacy lists go 5 levels deep: draft-js depth 0 to MAX_LIST_DEPTH 4 (legacy RichTextEditor.tsx:47, 213-221). */
+export const MAX_LIST_LEVELS = 5;
+
+/** How many lists the caret is inside. */
+export const listLevel = (state: EditorState) => {
+  let n = 0;
+  for (let d = state.selection.$from.depth; d > 0; d--) if (state.selection.$from.node(d).type.name === 'listItem') n++;
+  return n;
+};
 
 /**
  * Tab and Shift+Tab always leave the editor (accessibility.md 2.1.2): list items and tables bind

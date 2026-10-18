@@ -40,3 +40,27 @@ describe('save shape', () => {
     }
   });
 });
+
+describe('S-031b save shape', () => {
+  const resave = (stored: string) => fromEditorHtml(load(stored).getHTML());
+  it('stores an image-only paragraph as <div>, an aligned one as <p>, and re-saves stably', () => {
+    for (const [stored, saved] of [
+      ['<p><img src="https://file.go.gov.sg/a.png" alt="A"></p>', '<div><img src="https://file.go.gov.sg/a.png" alt="A"></div>'],
+      ['<p><a href="https://www.gov.sg"><img src="{{img}}" alt="" data-link="https://www.gov.sg"></a></p>', '<div><a href="https://www.gov.sg"><img src="{{img}}" alt="" data-link="https://www.gov.sg"></a></div>'],
+      ['<p style="text-align: center;"><img src="https://file.go.gov.sg/a.png" alt="A"></p>', '<p style="text-align: center;"><img src="https://file.go.gov.sg/a.png" alt="A"></p>'],
+      ['<p>Logo <img src="https://file.go.gov.sg/a.png" alt="A"></p>', '<p>Logo <img src="https://file.go.gov.sg/a.png" alt="A"></p>'],
+    ]) {
+      expect(resave(stored!)).toBe(saved);
+      expect(resave(saved!)).toBe(saved);
+    }
+  });
+
+  it('stores a merged cell’s paragraphs as lines, stably', () => {
+    const e = load('<table><tbody><tr><td>a</td><td>b</td><td></td></tr></tbody></table>');
+    e.commands.setCellSelection({ anchorCell: 2, headCell: 12 });
+    expect(e.commands.mergeCells()).toBe(true);
+    const saved = fromEditorHtml(e.getHTML());
+    expect(saved).toBe('<table><tbody><tr><td colspan="3">a<br>b</td></tr></tbody></table>');
+    expect(resave(saved)).toBe(saved);
+  });
+});

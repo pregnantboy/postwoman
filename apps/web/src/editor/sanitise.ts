@@ -12,7 +12,9 @@ const XSS_EMAIL_OPTION = {
     h1: ATTRS, h2: ATTRS, h3: ATTRS, h4: ATTRS, h5: ATTRS, h6: ATTRS,
     a: ['href', 'title', 'target', ...ATTRS],
     img: ['src', 'alt', 'title', 'width', 'height', 'data-link', ...ATTRS],
-    div: [], tbody: [], table: ATTRS, tr: ATTRS, td: ['colspan', 'rowspan', ...ATTRS], th: ATTRS,
+    div: [], tbody: [], table: ATTRS, tr: ATTRS, td: ['colspan', 'rowspan', ...ATTRS],
+    // D-048: spans on th too, so merged header cells survive save (legacy xss-options.ts:68-69 had none).
+    th: ['colspan', 'rowspan', ...ATTRS],
     sup: ATTRS, caption: ATTRS, mark: [],
   },
   safeAttrValue: (tag: string, name: string, value: string, cssFilter: ICSSFilter): string => {
