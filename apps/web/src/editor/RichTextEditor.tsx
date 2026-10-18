@@ -114,7 +114,8 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
       onTransaction: rerender,
       onSelectionUpdate: ({ editor }) => {
         const cells = describeCellSelection(editor);
-        if (cells) say(cells);
+        // Cleared when the cell selection ends, so a stale count isn't left in the region.
+        say((was) => cells ?? (/ selected, /.test(was) ? '' : was));
       },
       onUpdate: ({ editor }) => changed.current(fromEditorHtml(editor.getHTML())),
     });

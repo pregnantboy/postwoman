@@ -233,3 +233,18 @@ test('paste: Word clean-up, a merged Word table stays a table, plain {{fields}} 
   await expect(text(page).locator('[data-field="name"]')).toHaveCount(1);
   await expect(saved(page)).toHaveText('<p>Dear {{name}},</p>');
 });
+
+test('copy and paste inside the editor keeps fields as single tokens', async ({ page }) => {
+  await text(page).click();
+  await page.keyboard.press('ControlOrMeta+a');
+  const before = await saved(page).textContent();
+  const html = await text(page).evaluate((el) => {
+    const data = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent('copy', { clipboardData: data, bubbles: true, cancelable: true }));
+    return data.getData('text/html');
+  });
+  expect(html).not.toContain('field: ');
+  await paste(page, html);
+  await expect(text(page).locator('[data-field]')).toHaveCount(3);
+  await expect(saved(page)).toHaveText(before!);
+});
