@@ -5,11 +5,15 @@ import {
   CAMPAIGN_PAGE_SIZE,
   CAMPAIGN_SORTS,
   CAMPAIGN_STATUSES,
+  MESSAGE_BODY_MAX,
+  type CampaignDraft,
   type CampaignListPage,
   type CreatedCampaign,
+  type SavedMessage,
 } from '@postwoman/contracts';
-import { campaigns, type Db, type DbWriter } from '@postwoman/core';
-import { type AccessPolicy, noParams, noQuery, route } from './route.js';
+import { AppError, campaigns, type Config, type Db, type DbWriter } from '@postwoman/core';
+import { idParam, ownCampaign } from './access.js';
+import { type AccessPolicy, noBody, noParams, noQuery, route } from './route.js';
 
 // S-021 create, S-020 list. Both act only on the signed-in officer's own campaigns, so their
 // policy is the session itself; routes with a :campaignId use the owner policies (access.ts).
@@ -27,7 +31,22 @@ const listQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 
-export function campaignRoutes(app: Express, { db, dbRead }: { db: DbWriter; dbRead: Db }) {
+// Drafts take anything typed (D-067); only sizes are capped, and the body cap says so (SA J8).
+const saveBody = z
+  .strictObject({
+    version: z.number().int().positive(),
+    fromName: z.string().max(200).nullable().optional(),
+    subject: z.string().max(1000).nullable().optional(),
+    bodyHtml: z.string().max(MESSAGE_BODY_MAX, `Messages can be up to ${MESSAGE_BODY_MAX.toLocaleString('en')} characters`).nullable().optional(),
+    replyTo: z.string().max(254).nullable().optional(),
+  })
+  .refine((b) => Object.keys(b).length > 1, 'Send at least one field');
+
+/** "Postwoman <donotreply@…>" → the address, shown fixed on the Message step (D-052; Q-027 open). */
+const senderAddress = (mailFrom: string) => /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom;
+const VIA = 'via Postman'; // D-066, as legacy mailVia (email-template.service.ts:186-207)
+
+export function campaignRoutes(app: Express, { db, dbRead, config }: { db: DbWriter; dbRead: Db; config: Config }) {
   route(app, {
     method: 'post', path: '/api/campaigns', auth: 'session', access: signedIn,
     params: noParams, query: noQuery, body: createBody,
@@ -44,6 +63,33 @@ export function campaignRoutes(app: Express, { db, dbRead }: { db: DbWriter; dbR
     handler: async ({ query }, req, res) => {
       const page: CampaignListPage = await campaigns.listCampaigns(dbRead, req.user!.id, { ...query, pageSize: CAMPAIGN_PAGE_SIZE });
       res.json(page);
+    },
+  });
+
+  // The editor load, on the writer, so a just-created or just-saved draft is always there (arch §5.4).
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: noBody,
+    handler: async ({ params }, req, res) => {
+      const draft = await campaigns.getDraft(db, params.campaignId, req.user!.id);
+      if (!draft) throw new AppError(404, 'not_found', 'Not found');
+      const body: CampaignDraft = {
+        ...draft,
+        updatedAt: draft.updatedAt.toISOString(),
+        sender: { address: senderAddress(config.MAIL_FROM), via: VIA },
+        officerEmail: req.user!.email,
+      };
+      res.json(body);
+    },
+  });
+
+  // Autosave: not activity, so it never extends the session (D-054 (3), D-059).
+  route(app, {
+    method: 'put', path: '/api/campaigns/:campaignId/message', auth: 'session', access: ownCampaign, touch: false,
+    params: idParam('campaignId'), query: noQuery, body: saveBody,
+    handler: async ({ params, body: { version, ...message } }, req, res) => {
+      const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, version, message });
+      res.json(saved);
     },
   });
 }

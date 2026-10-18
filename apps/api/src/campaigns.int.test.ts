@@ -201,3 +201,104 @@ describe('campaign list (S-020)', () => {
     }
   });
 });
+
+describe('draft load and message save (S-030, S-023 server side)', () => {
+  async function draft(owner = a) {
+    const call = await as(owner);
+    const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft', kind: 'standard' })).json()) as { id: number };
+    return { call, id };
+  }
+
+  it('loads the draft from the writer with the fixed sender and the officer address', async () => {
+    const { call, id } = await draft();
+    const res = await call('GET', `/api/campaigns/${id}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      id, name: 'Draft', kind: 'standard', status: 'draft', version: 1, updatedAt: expect.any(String),
+      message: { fromName: null, subject: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
+      sender: { address: 'donotreply@postwoman.localhost', via: 'via Postman' },
+      officerEmail: 'a@moh.gov.sg',
+    });
+    const other = await as(b);
+    expect((await other('GET', `/api/campaigns/${id}`)).status).toBe(404);
+    expect((await other('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'x' })).status).toBe(404);
+  });
+
+  it('sanitises body and subject on the server, stores what it sanitised, derives fields', async () => {
+    const { call, id } = await draft();
+    const res = await call('PUT', `/api/campaigns/${id}/message`, {
+      version: 1,
+      subject: 'Hi {{Name}}\n<b>now</b><script>x</script>',
+      bodyHtml:
+        '<p onclick="steal()">Dear {{name}}</p><script>alert(1)</script><iframe src="https://evil"></iframe>' +
+        '<a href="javascript:alert(1)">x</a><p style="background:url(https://evil)">at {{clinic}}</p>' +
+        '<table><tbody><tr><th colspan="2">H</th></tr></tbody></table>',
+      fromName: 'Ministry\r\nof Health',
+      replyTo: '  Help@MOH.gov.sg ',
+    });
+    expect(res.status).toBe(200);
+    const saved = await res.json();
+    expect(saved).toEqual({
+      version: 2,
+      updatedAt: expect.any(String),
+      message: {
+        subject: 'Hi {{Name}}<br /><b>now</b>x',
+        bodyHtml: '<p>Dear {{name}}</p>alert(1)<a href>x</a><p style>at {{clinic}}</p><table><tbody><tr><th colspan="2">H</th></tr></tbody></table>',
+        fromName: 'Ministry  of Health',
+        replyTo: 'help@moh.gov.sg',
+      },
+    });
+    expect(await q(`SELECT params FROM email_templates WHERE campaign_id = $1`, [id])).toEqual([{ params: ['name', 'clinic'] }]);
+    expect(await q(`SELECT count(*)::int AS n FROM audit_log WHERE resource_id = $1 AND action <> 'campaign.created'`, [String(id)])).toEqual([{ n: 0 }]);
+  });
+
+  it('keeps incomplete drafts: empty fields, broken template syntax, blank reply-to (D-067)', async () => {
+    const { call, id } = await draft();
+    const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: '', bodyHtml: '<p>{{ unclosed</p>', replyTo: '  ', fromName: 'MOH!' });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: '', bodyHtml: '<p>{{ unclosed</p>', replyTo: null, fromName: 'MOH!' });
+    expect(await q(`SELECT params FROM email_templates WHERE campaign_id = $1`, [id])).toEqual([{ params: [] }]);
+  });
+
+  it('version check: same version twice, exactly one wins; a retry of a landed save gets 409', async () => {
+    const { call, id } = await draft();
+    const results = await Promise.all([1, 2].map((n) => call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: `writer ${n}` })));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const conflict = await results.find((r) => r.status === 409)!.json();
+    expect(conflict).toEqual({ code: 'version_conflict', message: expect.any(String), currentVersion: 2, updatedAt: expect.any(String) });
+    expect((await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'retry' })).status).toBe(409);
+    expect((await call('PUT', `/api/campaigns/${id}/message`, { version: 2, subject: 'next' })).status).toBe(200);
+  });
+
+  it('only drafts are editable (409 not_editable)', async () => {
+    const { call, id } = await draft();
+    await q(`UPDATE campaigns SET status = 'scheduled' WHERE id = $1`, [id]);
+    const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'x' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: 'not_editable', message: 'Only drafts can be edited' });
+  });
+
+  it('autosave does not extend the session (D-059)', async () => {
+    const { id } = await draft();
+    const { id: sessionId } = await identity.createSession(redis, a);
+    // Last activity 10 minutes ago, on every session, including this one.
+    const before = Date.now() - 10 * 60_000;
+    for (const k of await redis.keys('sess:*')) await redis.hset(k, 's', before);
+    const res = await fetch(`${base}/api/campaigns/${id}/message`, {
+      method: 'PUT',
+      headers: { cookie: `${SESSION_COOKIE}=${sessionId}`, 'x-postwoman-csrf': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ version: 1, subject: 'x' }),
+    });
+    expect(res.status).toBe(200);
+    expect(Number(res.headers.get('x-session-idle-expires-at'))).toBe(before + 30 * 60_000);
+  });
+
+  it('caps the body and says so; needs a version and a field', async () => {
+    const { call, id } = await draft();
+    const big = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, bodyHtml: 'x'.repeat(1_000_001) });
+    expect(big.status).toBe(400);
+    expect(((await big.json()) as { message: string }).message).toMatch(/up to 1,000,000 characters/);
+    expect((await call('PUT', `/api/campaigns/${id}/message`, { subject: 'x' })).status).toBe(400);
+    expect((await call('PUT', `/api/campaigns/${id}/message`, { version: 1 })).status).toBe(400);
+  });
+});

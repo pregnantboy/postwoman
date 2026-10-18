@@ -46,3 +46,36 @@ export interface CampaignListPage {
   page: number;
   pageSize: number;
 }
+
+// Message step (S-030) and draft saving (S-023, D-064, D-067).
+export interface CampaignMessage {
+  fromName: string | null;
+  subject: string | null;
+  bodyHtml: string | null;
+  replyTo: string | null;
+}
+export interface CampaignDraft {
+  id: number;
+  name: string;
+  kind: CampaignKind;
+  status: CampaignStatus;
+  version: number;
+  updatedAt: string;
+  message: CampaignMessage;
+  /** The one sender address (MAIL_FROM, D-052; Q-027 open) and the suffix added to every sender name (D-066). */
+  sender: { address: string; via: string };
+  officerEmail: string;
+}
+/** Any subset of the message, with the version it was based on. */
+export type SaveMessageBody = Partial<CampaignMessage> & { version: number };
+export interface SavedMessage {
+  version: number;
+  updatedAt: string;
+  /** What the server stored, after sanitising (may differ from what was sent). */
+  message: CampaignMessage;
+}
+/** 409 bodies on a draft write. */
+export type DraftConflict =
+  | { code: 'version_conflict'; message: string; currentVersion: number; updatedAt: string }
+  | { code: 'not_editable'; message: string };
+export const MESSAGE_BODY_MAX = 1_000_000; // characters; legacy capped transactional bodies at 1 MiB (config.ts:511-517)

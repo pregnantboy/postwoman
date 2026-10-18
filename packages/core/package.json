@@ -16,6 +16,7 @@
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1152.0",
     "@postwoman/contracts": "workspace:*",
+    "@postwoman/templating": "workspace:*",
     "drizzle-orm": "0.45.4",
     "ioredis": "5.11.1",
     "pg": "^8.23.1",

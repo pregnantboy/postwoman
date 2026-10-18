@@ -1,7 +1,18 @@
 // Public interface of the campaigns module. Other modules import only this file (lint rule postwoman/module-boundaries).
 import { and, asc, desc, eq, ilike, inArray, isNull, sql, type SQL } from 'drizzle-orm';
-import type { CampaignKind, CampaignListPage, CampaignSort, CampaignStatusFilter, CreatedCampaign } from '@postwoman/contracts';
+import type {
+  CampaignKind,
+  CampaignListPage,
+  CampaignMessage,
+  CampaignSort,
+  CampaignStatus,
+  CampaignStatusFilter,
+  CreatedCampaign,
+  SavedMessage,
+} from '@postwoman/contracts';
+import { emailTemplateClient, TemplateError } from '@postwoman/templating';
 import * as admin from '../admin/index.js';
+import { AppError } from '../errors.js';
 import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { campaigns, emailTemplates } from './schema.js';
 
@@ -97,4 +108,94 @@ export async function listCampaigns(
     page: opts.page,
     pageSize: opts.pageSize,
   };
+}
+
+export interface Draft {
+  id: number;
+  name: string;
+  kind: CampaignKind;
+  status: CampaignStatus;
+  version: number;
+  updatedAt: Date;
+  message: CampaignMessage;
+}
+
+/** The draft for the editor, on the writer (arch §5.4: editor load and version check). */
+export async function getDraft(db: DbWriter, id: number, ownerId: number): Promise<Draft | null> {
+  const [row] = await db
+    .select({
+      id: campaigns.id,
+      name: campaigns.name,
+      kind: campaigns.kind,
+      status: campaigns.status,
+      version: campaigns.version,
+      updatedAt: campaigns.updatedAt,
+      fromName: emailTemplates.fromName,
+      subject: emailTemplates.subject,
+      bodyHtml: emailTemplates.bodyHtml,
+      replyTo: emailTemplates.replyTo,
+    })
+    .from(campaigns)
+    .leftJoin(emailTemplates, eq(emailTemplates.campaignId, campaigns.id))
+    .where(and(eq(campaigns.id, id), eq(campaigns.ownerUserId, ownerId), isNull(campaigns.deletedAt)));
+  if (!row) return null;
+  const { fromName, subject, bodyHtml, replyTo, ...c } = row;
+  return { ...(c as Omit<Draft, 'message'>), message: { fromName, subject, bodyHtml, replyTo } };
+}
+
+/** Fields the subject and body use, from the sanitised text; a template that doesn't parse yet has none (a blocker, not a save error). */
+function fieldsOf(subject: string | null, body: string | null): string[] {
+  try {
+    return emailTemplateClient.parseTemplate(`${subject ?? ''} ${body ?? ''}`).variables;
+  } catch (err) {
+    if (err instanceof TemplateError) return [];
+    throw err;
+  }
+}
+
+/**
+ * Saves any subset of the message (S-030, S-023). Drafts keep whatever was typed, even empty or
+ * invalid (D-067); problems become Review blockers. Body and subject are sanitised here with the
+ * legacy allowlist (legacy/backend/src/email/services/email-template.service.ts:178-179), and the
+ * stored value is the sanitised one. Optimistic concurrency (D-064): one conditional UPDATE on
+ * the version; the template write and the bump share a transaction. No audit row (arch §8.3).
+ */
+export function saveMessage(
+  db: DbWriter,
+  input: { id: number; ownerId: number; version: number; message: Partial<CampaignMessage> },
+): Promise<SavedMessage> {
+  const m = input.message;
+  const clean: Partial<CampaignMessage> = {
+    ...(m.subject !== undefined && { subject: m.subject === null ? null : emailTemplateClient.replaceNewLinesAndSanitize(m.subject) }),
+    ...(m.bodyHtml !== undefined && { bodyHtml: m.bodyHtml === null ? null : emailTemplateClient.filterXSS(m.bodyHtml) }),
+    // Display name only (D-052): line breaks can't reach a header; the From line is built at send.
+    ...(m.fromName !== undefined && { fromName: m.fromName === null ? null : m.fromName.replace(/[\r\n]/g, ' ') }),
+    // Legacy trims and lower-cases (email-campaign.routes.ts:27-33); blank means the officer's own address.
+    ...(m.replyTo !== undefined && { replyTo: m.replyTo?.trim().toLowerCase() || null }),
+  };
+  return withTx(db, async (tx) => {
+    const owned = and(eq(campaigns.id, input.id), eq(campaigns.ownerUserId, input.ownerId), isNull(campaigns.deletedAt));
+    const [bumped] = await tx
+      .update(campaigns)
+      .set({ version: sql`${campaigns.version} + 1`, updatedAt: sql`now()` })
+      .where(and(owned, eq(campaigns.status, 'draft'), eq(campaigns.version, input.version)))
+      .returning({ version: campaigns.version, updatedAt: campaigns.updatedAt });
+    if (!bumped) {
+      const [current] = await tx.select({ status: campaigns.status, version: campaigns.version, updatedAt: campaigns.updatedAt }).from(campaigns).where(owned);
+      if (!current) throw new AppError(404, 'not_found', 'Not found');
+      // Only drafts are editable (legacy canEditCampaign, campaign.middleware.ts:28-44).
+      if (current.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+      throw new AppError(409, 'version_conflict', 'The draft was saved somewhere else', undefined, {
+        currentVersion: current.version,
+        updatedAt: current.updatedAt.toISOString(),
+      });
+    }
+    const [stored] = await tx
+      .update(emailTemplates)
+      .set(clean)
+      .where(eq(emailTemplates.campaignId, input.id))
+      .returning({ fromName: emailTemplates.fromName, subject: emailTemplates.subject, bodyHtml: emailTemplates.bodyHtml, replyTo: emailTemplates.replyTo });
+    await tx.update(emailTemplates).set({ params: fieldsOf(stored!.subject, stored!.bodyHtml) }).where(eq(emailTemplates.campaignId, input.id));
+    return { version: bumped.version, updatedAt: bumped.updatedAt.toISOString(), message: stored! };
+  });
 }
