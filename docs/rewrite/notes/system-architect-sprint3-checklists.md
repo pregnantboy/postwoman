@@ -1,0 +1,88 @@
+# Sprint 3 review checklists (SA-17..SA-20)
+
+Owner: system-architect-2. Date: 2026-10-18. Used for SA-18 (S-013), SA-19 (S-020, S-021, S-023),
+SA-20 (S-030, S-031b save path).
+Sources: `architecture.md` v4.4+ §4.2, §5.1 (campaigns changed at SA-17, see G0), §5.4, §8.2, §8.3;
+backlog S-013, S-020, S-021, S-023, S-030, S-031b; D-022, D-024, D-048, D-052, D-057, D-059.
+
+Same protocol as Sprint 2 (D-038): I review only the commits you send me; **pass**, **fail** (file:line
+and the fix) or **n/a this range**. "Test" means a test in the range that fails if the behaviour breaks.
+Int tests connect as `server_user`, as in Sprint 2.
+
+---
+
+## G0. Schema change decided at SA-17 (arch §5.1, before FE-20)
+
+One new migration `0001` (0000 is applied in local volumes; don't edit it):
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| G0.1 | `campaigns` gains `version integer NOT NULL DEFAULT 1`, `updated_at timestamptz NOT NULL DEFAULT now()`, `sent_at timestamptz NULL` | arch §5.1 (SA-17) | | |
+| G0.2 | Index `campaigns_owner_created_idx ON campaigns (owner_user_id, created_at DESC) WHERE deleted_at IS NULL`. No other new campaign index (filters and the sent sort run over one officer's rows) | arch §5.1 | | |
+| G0.3 | `drizzle-kit check` clean; `server_user` grants unchanged (the matrix test still passes) | Sprint 2 E3 | | |
+| G0.4 | `AUDIT_ACTIONS`: `campaign.template_saved` replaced by `campaign.renamed` (autosave writes no audit row, arch §8.3) | arch §8.3 (SA-17) | | |
+
+## Checklist G: S-013 owner-only access (FE-19)
+
+Legacy checks ownership only on PUT and DELETE (`legacy/backend/src/core/routes/campaign.routes.ts:69-80`),
+answers **403** to another officer (`legacy/backend/src/core/middlewares/campaign.middleware.ts:230-246`,
+which also tells them the campaign exists), and `POST /:campaignId/cancel` has no owner check at all (`:83`).
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| G1 | One owner-policy helper per resource type (campaign, mailing list, API key) in `apps/api`; it loads the row with `id = $id AND owner_user_id = $user AND deleted_at IS NULL` on the **writer** (arch §5.4: `canAccess` checks are writer reads) | arch §4.2, §5.4; backlog S-013 | | |
+| G2 | Another officer's campaign, a deleted campaign and a non-existent id all get the **same 404** (same body, no "exists" hint). Test with two officers, for every campaign route in the range | backlog S-013; FE-19 DoD | | |
+| G3 | The route-enforcement test fails if a route whose path has `:campaignId` (later `:listId`, `:keyId`) declares any policy other than the matching owner policy (`publicAccess` or `ownSession` included). Evidence: a test case registering such a route and asserting the check fails | arch §4.2, §8.1 | | |
+| G4 | No check-then-act gap: a write to an owned row also carries `owner_user_id = $user` (and `deleted_at IS NULL`) in its own `WHERE`, so a row can't change owner or be deleted between the policy check and the write | arch §4.1 tx-first | | |
+| G5 | Nested resources go through the parent: `email_templates` reads and writes are reachable only via an owned campaign; no route takes a template or child id that skips the campaign check | backlog S-013 | | |
+| G6 | `:campaignId` is validated as a positive integer within `bigint` range; `abc`, `0`, `-1`, `1.5` and `99999999999999999999` give 400 or 404, never 500 | arch §4.2 | | |
+| G7 | `team_id` is ignored by every policy this sprint (no team access, D-014) | D-014 | | |
+
+## Checklist H: S-020 campaign list, S-021 create (FE-20)
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| H1 | Create: `name` trimmed, 1-255 chars (legacy `Joi.string().max(255).trim().required()`, `legacy/backend/src/core/routes/campaign.routes.ts:31`); `kind` `standard` or `protected`; status `draft`, `target_type` `import`; strict body | legacy; arch §5.1 | | |
+| H2 | Create writes the `campaigns` row, an empty `email_templates` row (if the design makes one) and `campaign.created` (actor, ip, resource id; no message content) in **one `withTx`**. Test: a failure after the insert leaves no campaign and no audit row | arch §8.3; S-004 | | |
+| H3 | Create answers 201 with the id and `version`; contracts in `packages/contracts` are the one shape used by api and web | arch §4.2 | | |
+| H4 | List: `owner_user_id = $user AND deleted_at IS NULL` always; optional name search (`ILIKE` with `%`, `_` and `\` in the input escaped, so they match literally), status filter from the closed status set, sort `created` or `sent` (asc/desc; `sent` with NULLS LAST), page size capped (≤ 50) with a total | backlog S-020; legacy `legacy/backend/src/core/services/campaign.service.ts:200-260` (offset/limit 10, `iLike %name%`) | | |
+| H5 | **Index used.** Test: with `SET LOCAL enable_seqscan = off`, `EXPLAIN` of the list query (default sort, and with a name search) shows `campaigns_owner_created_idx`. (Tiny test tables make the planner prefer a seq scan otherwise) | SA-17 DoD | | |
+| H6 | List reads use `dbRead` (arch §5.4 reader table); create and the redirect to the Message step use the writer, so the new draft always loads | arch §5.4 | | |
+| H7 | Sort and filter values come from a closed Zod enum, never interpolated into SQL; search goes through a bound parameter | arch §4.2 | | |
+| H8 | Another officer's campaigns never appear in the list (test with two officers) | backlog S-013 | | |
+
+## Checklist I: S-023 autosave and step navigation (FE-22)
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| I1 | Draft writes use the **version check** in arch §5.1: the request carries `version`; one conditional `UPDATE … WHERE … AND version = $version RETURNING version`; 409 `version_conflict` with the current version when the owner's row exists but moved on; 404 otherwise | arch §5.1 (SA-17) | | |
+| I2 | Template save and the version bump are one transaction (`withTx`): `email_templates` update + `campaigns.version`/`updated_at` | arch §4.1 | | |
+| I3 | Tests: two writers with the same version, exactly one wins and the other gets 409; a retry of a save that already landed gets 409, and the client then reads the draft, sees it matches, and carries on without telling the officer | arch §5.1 | | |
+| I4 | Autosave requests don't extend the session: the save route is `touch: false` (D-059); test that a save leaves the idle expiry unchanged | D-054 (3), D-059 | | |
+| I5 | Saves are debounced and serialised: at most one save in flight per campaign, the next one sends the version the previous returned | backlog S-023 | | |
+| I6 | Drafts may be incomplete: autosave accepts an empty subject, body or from name and template syntax that doesn't parse yet; those become **blockers** on "Review and send", not save errors | backlog S-023 (J5) | | |
+| I7 | No lost edits on reload: unsaved edits survive a reload. If they are kept in browser storage: `sessionStorage` (not `localStorage`), keyed by user and campaign, cleared on logout and after a successful save, because message bodies may be sensitive on a shared PC | FE-22 DoD; arch §8.2 | | |
+| I8 | A 401 during autosave keeps the edits (I7) and sends the officer to login with `next` back to the step | arch §4.2 | | |
+| I9 | Saves on a non-draft campaign (scheduled, sending, sent…) are refused (409 `not_editable`); only drafts are editable this sprint (legacy `canEditCampaign`, `legacy/backend/src/core/middlewares/campaign.middleware.ts:28-44`) | legacy | | |
+
+## Checklist J: S-030 message fields and the S-031b save path (FE-21, FE-24)
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| J1 | **One allowlist.** The legacy `XSS_EMAIL_OPTION` (with D-048's `th` `colspan`/`rowspan`) and `xss@1.0.13` are ported into `packages/templating` and used by the api on save. `apps/web/src/editor/sanitise.ts` (today a test-only copy) is deleted or re-exports it, so the editor property test (T3) runs against the same allowlist the server applies | `legacy/shared/src/templating/xss-options.ts`; D-048; `apps/web/src/editor/sanitise.ts:3-4` | | |
+| J2 | Server sanitises on every save: body via `filterXSS` with that option, subject via `replaceNewLinesAndSanitize` (legacy `legacy/backend/src/email/services/email-template.service.ts:178-179`); the stored value is the sanitised one | legacy; arch §8.2 | | |
+| J3 | Tests: `<script>`, `onerror=`, `javascript:` hrefs, `style` with `expression(`/`url(` and an `<iframe>` are removed server-side even when the client is bypassed; editor output (including merged `th`/`td` tables and Word-paste fixtures) saves byte-identical | D-048; S-031b AC | | |
+| J4 | When sanitising leaves the subject or body empty, Review shows legacy's error: "Message template is invalid as it only contains invalid HTML tags!" (`email-template.service.ts:180-183`) | legacy | | |
+| J5 | `reply_to`: trimmed, lower-cased, a valid email or null, defaulting to the officer's email (legacy `legacy/backend/src/email/routes/email-campaign.routes.ts:27-33`) | legacy; D-052 | | |
+| J6 | `from_name`: display name only (D-052); no CR, LF, `<`, `>` or `"`, length-capped, so it can't inject or spoof a header; the From line is built by the providers module from `MAIL_FROM` and an encoded display name | D-052; arch §8.2 | | |
+| J7 | `params[]` is derived on the server from the sanitised subject and body with the templating parser, never taken from the client | legacy `email-template.service.ts:177`; arch §5.1 | | |
+| J8 | Body size has a stated cap enforced by the api (JSON limit or schema max), and the error says so | arch §4.2 | | |
+| J9 | The `/editor` stand-in page is gone or needs a session | FE-21 DoD | | |
+| J10 | The fixed sender shown on the page comes from the api (from `MAIL_FROM`), not a client constant (Q-027 open) | D-052 | | |
+
+---
+
+## Review log
+
+| Date | Range | Story | Result | Findings sent |
+|---|---|---|---|---|

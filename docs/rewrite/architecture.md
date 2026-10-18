@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.4 (2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.5 (2026-10-18, SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -290,7 +290,17 @@ Identity
 
 Campaigns
 - `campaigns(id, owner_user_id, team_id, name, kind 'standard'|'protected', status 'draft'|'scheduled'|'sending'|'stopped'|'halted'|'sent',
-  target_type 'list'|'import', mailing_list_id null, bcc_me bool, scheduled_at, last_test_sent_hash, deleted_at, created_at)`.
+  target_type 'list'|'import', mailing_list_id null, bcc_me bool, scheduled_at, last_test_sent_hash, **version int default 1**,
+  **updated_at**, **sent_at null**, deleted_at, created_at)`. Index `(owner_user_id, created_at DESC) WHERE deleted_at IS NULL`
+  serves the list (S-020); filters and the sent sort run over one officer's rows, which stay small.
+  `sent_at` is set when the first run starts (S-05x), so the list can sort by sent without joining runs.
+  **Draft writes use a version check (S-023, decided at SA-17):** every draft write (rename, message
+  autosave) sends the `version` it last read; `UPDATE … SET …, version = version + 1, updated_at = now()
+  WHERE id = $id AND owner_user_id = $user AND deleted_at IS NULL AND version = $version RETURNING version`.
+  No row and the campaign exists for that owner: 409 `version_conflict` with the current version, and the
+  page says the draft changed in another tab and offers to reload. No row otherwise: 404. A retry whose
+  first attempt did land gets a 409; the client then reads the draft and, if it already equals what it
+  sent, takes the new version silently. Last-write-wins is rejected: two tabs would silently drop edits.
   There is no `cancelled` status: cancelling a schedule returns the campaign to `draft` (S-054; UX has
   no cancelled state). `last_test_sent_hash` is a hash over **subject, from, reply-to, body and the
   attachment set** at the last test send. Send is blocked until a re-test if any of them changed
@@ -677,7 +687,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 ### 8.3 Audit logging
 
-Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout`, `auth.logout_everywhere`. A nightly `jobs:audit-export` writes NDJSON to an S3
+Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout`, `auth.logout_everywhere`. A nightly `jobs:audit-export` writes NDJSON to an S3
 bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retention is a placeholder of
 2 years, pending IM8 (infra.md).
 
@@ -685,7 +695,7 @@ bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retenti
 |---|---|
 | Auth | login success/failure (no OTP values), logout, session revoked, one.gov.sg login |
 | API keys | created, contacts changed, deleted, first use from a new IP per day |
-| Campaigns | created, template saved, recipients imported, test sent, sent, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
+| Campaigns | created, renamed, recipients imported, test sent, sent, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
 | Lists | created, members imported, member removed, list deleted |
 | Citizen | unsubscribe / resubscribe (scope recorded), one-click |
 | Ops | user disabled, feature flag or `suppression_policy` changed (by audited migration or SQL) |
@@ -809,6 +819,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-16 | human (D-052) | Any `.gov.sg` login; one sender; no admin, agencies, whitelist, custom From, banner or logos in MVP | Applied (v4.3): §1, 4.1 modules, logo route removed (4.2), 5.1 tables (`users` without `domain_id`/`is_admin`; no `domains`/`agencies`/`allowed_emails`/`from_addresses`/`notices`; `email_templates.from_name`), 5.4, 8.1, 8.3, §9, §11, §13. Schema drops added to S-008 proposals |
 | 2026-10-17 | infra-expert (S-007) | URL `ssl*`/`options` params override explicit pg config | Agreed: TLS from `DB_SSL_ROOT_CERT`, URLs with no query params, config rejects them (8.2) |
 | 2026-10-17 | system-architect SA-16 (sprint end) | Docs vs code at `647967f` (S-008, S-007, S-004, S-010, S-011; reviews SA-12..SA-15 in `notes/system-architect-sprint2-checklists.md`) | Applied (v4.4): squashed `0000_init` (5); `DB_OPTIONS` replaces `PGOPTIONS`, pool settings (5.2); `DbWriter`/`dbRead`, read-only reader pool (5.4); 25006 eviction + retry, `withTx`-only lint rule, Redis `READONLY` row (7.3); Redis keys, cookie, OTP HMAC + Lua, limits and order, metrics (5.1); CSRF in `route()`, auth routes, `touch`, D-059 activity ping, `next` origin check, `TRUST_PROXY_HOPS` (4.2); production-required config, CA bundle, Redis RBAC, `disabled_at` block, per-service production checks (8.1, 8.2). One deviation recorded: OTP mail is outside `rl:ses:other` until S-082 (6.2) |
+| 2026-10-18 | system-architect SA-17 (Sprint 3 start) | Campaign shell needs a list index, a sent sort and an autosave concurrency rule | Decided (5.1): `campaigns.version`, `updated_at`, `sent_at`; index `(owner_user_id, created_at DESC) WHERE deleted_at IS NULL`; draft writes are version-checked (409 `version_conflict`), not last-write-wins. 8.3: autosave writes no audit row; `template saved` replaced by `renamed` |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
