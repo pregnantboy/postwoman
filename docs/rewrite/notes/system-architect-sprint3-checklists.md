@@ -86,3 +86,19 @@ which also tells them the campaign exists), and `POST /:campaignId/cancel` has n
 
 | Date | Range | Story | Result | Findings sent |
 |---|---|---|---|---|
+| 2026-10-18 | `974368c` | S-013 | **No fails.** G4, G5, G0 n/a this range; 2 notes. At `974368c` in a clean worktree: lint, typecheck clean; 102 unit, 65 int tests green; my probe of bad ids all 400 | fullstack-engineer-2 + team-lead, 2026-10-18 |
+
+### SA-18: S-013 (`974368c`)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| G1 | pass | `apps/api/src/access.ts` `ownedBy` → `campaigns.campaignOwner`, `recipients.listOwner`, `identity.apiKeyOwner` (`packages/core/src/*/index.ts`), on `app.get('db')` = the writer (`apps/api/src/app.ts`); deleted counts as missing |
+| G2 | pass | one `AppError(404, 'not_found', 'Not found')` for missing, other officer's and deleted; same single query in each case; `access.int.test.ts` (two officers; campaign, cancel POST, list, key; deleted) as `server_user` |
+| G3 | pass | `apps/api/src/route.ts` throws at registration for a `:campaignId|:listId|:keyId` path unless `auth: 'session'` and the policy is in the `ownerPolicies` WeakSet (a hand-written `() => true` is refused); `app.test.ts` refusal cases. Note 1 |
+| G4 | n/a | no writes to owned rows yet (FE-20/FE-22) |
+| G5 | n/a | no template routes yet (FE-21) |
+| G6 | pass | `idParam` `z.coerce.number().int().positive()`; my probe: `0`, `-1`, `1.5`, `99999999999999999999`, `9223372036854775808`, `1e30` all 400 (Zod 4 `int()` rejects unsafe integers) |
+| G7 | pass | `access.ts` ponytail comment: `team_id` joins with teams (D-014) |
+
+Notes (not blocking): (1) the WeakSet accepts any owner policy, so `ownCampaign` on a `:listId` route would register; it fails closed (no `campaignId` param, so 404), but a check that the policy's param is in the path would catch the mistake at boot. (2) A path with two owned params (e.g. `/campaigns/:campaignId/lists/:listId`) is checked by one policy only; none exists yet, so decide when the first one appears (a policy that checks every owned param in the path).
+
