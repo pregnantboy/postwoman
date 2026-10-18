@@ -41,7 +41,7 @@ FE-24 (S-031b) runs in parallel on the editor engineer. Same review protocol (D-
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-24 | S-031b tables, Word paste + S-031a deferrals | backlog S-031b; D-039, D-047, D-048, D-057; `ux/components.md` TableToolbar, wireframe 01 f8; `apps/web/src/editor/word-paste.ts`, fixtures | editor tables + paste under `apps/web/src/editor/`, tests | Backlog AC pass, including merge/split with keyboard and screen-reader support; sanitiser `th` span property test; Word fixtures pass; Google Docs/Outlook fixtures if the human supplies samples; the 24-check human SR checklist extended for tables | todo |
+| FE-24 | S-031b tables, Word paste + S-031a deferrals | backlog S-031b; D-039, D-047, D-048, D-057; `ux/components.md` TableToolbar, wireframe 01 f8; `apps/web/src/editor/word-paste.ts`, fixtures | editor tables + paste under `apps/web/src/editor/`, tests | Backlog AC pass, including merge/split with keyboard and screen-reader support; sanitiser `th` span property test; Word fixtures pass; Google Docs/Outlook fixtures deferred (human, 2026-10-18: build without them; follow-up once samples are captured); the 24-check human SR checklist extended for tables | todo |
 
 ## system-architect-2 (reviews)
 
