@@ -102,3 +102,25 @@ which also tells them the campaign exists), and `POST /:campaignId/cancel` has n
 
 Notes (not blocking): (1) the WeakSet accepts any owner policy, so `ownCampaign` on a `:listId` route would register; it fails closed (no `campaignId` param, so 404), but a check that the policy's param is in the path would catch the mistake at boot. (2) A path with two owned params (e.g. `/campaigns/:campaignId/lists/:listId`) is checked by one policy only; none exists yet, so decide when the first one appears (a policy that checks every owned param in the path).
 
+S-013 follow-up `88f7509`: G1 now `WHERE id AND owner_user_id AND deleted_at IS NULL` (`ownsCampaign`/`ownsList`/`ownsApiKey`), G6 capped at `MAX_SAFE_INTEGER` with a test. Pass.
+
+### SA-19 part 1: S-020/S-021 (`8ff5075`, `22e9bd5`, `c60965f`, `b2b3e02`)
+
+At `c60965f` in a clean worktree: lint, typecheck, `db:check` clean; 167 unit, 77 int tests green. **No fails.**
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| G0.1, G0.2 | pass | `0001_campaign_version.sql`: `version int DEFAULT 1 NOT NULL`, `updated_at`, `sent_at`, `campaigns_owner_created_idx (owner_user_id, created_at DESC NULLS LAST) WHERE deleted_at IS NULL`; no other index |
+| G0.3 | pass | `db:check` clean; privilege matrix test unchanged and green |
+| G0.4 | pass | `admin/index.ts` `campaign.renamed` replaces `campaign.template_saved` |
+| H1 | pass | `apps/api/src/campaigns.ts` strict body, name trimmed 1-100 (D-065, deliberate change from legacy 255, `legacy/backend/src/core/routes/campaign.routes.ts:31`), kind `standard`/`protected`; draft + `import` |
+| H2 | pass | `campaigns/index.ts` `createCampaign`: campaign, `email_templates` (reply-to = officer) and `campaign.created` (details: kind only) in one `withTx`; rollback test revokes INSERT on `audit_log` and finds no campaign or template |
+| H3 | pass | 201 `{id, name, kind, version}`; shapes in `packages/contracts`, imported by web |
+| H4 | pass | owner + `deleted_at IS NULL` always; `ILIKE` with `\`, `%`, `_` escaped (Postgres' default LIKE escape is `\`); closed enums; page size fixed at 10 (legacy), `count(*) OVER ()` total; sent sorts NULLS LAST both ways; tests `campaigns.int.test.ts:127-170` |
+| H5 | pass | `campaigns.int.test.ts:171-203` captures the SQL the reader runs and EXPLAINs it with `enable_seqscan = off`: both plans use the index |
+| H6 | pass | list on `dbRead`; create on the writer; the Message step loads from the writer (FE-21) |
+| H7 | pass | sort/status via `ORDER` map and Zod enums; search is a bound parameter |
+| H8 | pass | two-officer test |
+
+Notes (not blocking): `ownsCampaign(db: Db, …)` accepts the reader type; taking `DbWriter` would make "owner checks on the writer" a type rule like `withTx`. A page past the end returns no rows and `total: 0` (ponytail comment); fine for MVP.
+
