@@ -7,7 +7,9 @@ import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { storedBodies, wordFixtureNames } from './corpus.js';
 import { legacyExtensions } from './extensions.js';
-import { fromEditorHtml, toEditorHtml } from './legacy-html.js';
+import { fromEditorHtml, toEditorHtml, toStored } from './legacy-html.js';
+import { canonical } from './canonical.js';
+import { sanitise } from './sanitise.js';
 import { pasteProps } from './word-paste.js';
 
 const FIXTURES = resolve('apps/web/src/editor/fixtures/word');
@@ -15,6 +17,14 @@ const FIXTURES = resolve('apps/web/src/editor/fixtures/word');
 function resave(stored: string): string {
   const e = new Editor({ extensions: legacyExtensions, content: toEditorHtml(stored) });
   e.commands.setTextSelection(1); // a transaction, as when an officer clicks in
+  const out = toStored(e.getHTML());
+  e.destroy();
+  return out;
+}
+
+function unsanitised(stored: string): string {
+  const e = new Editor({ extensions: legacyExtensions, content: toEditorHtml(stored) });
+  e.commands.setTextSelection(1);
   const out = fromEditorHtml(e.getHTML());
   e.destroy();
   return out;
@@ -24,7 +34,7 @@ function paste(html: string): string {
   const e = new Editor({ extensions: legacyExtensions, editorProps: pasteProps });
   // jsdom has no ClipboardEvent; ProseMirror only needs an event object here.
   e.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
-  const out = fromEditorHtml(e.getHTML());
+  const out = toStored(e.getHTML());
   e.destroy();
   return out;
 }
@@ -41,7 +51,12 @@ describe('re-save is stable (A7)', () => {
   for (const { id, html } of storedBodies) {
     it(id, () => {
       const once = resave(html);
+      // Loading what was stored and emitting it gives the same bytes: no phantom autosave (SA J3).
       expect(resave(once)).toBe(once);
+      // The api's sanitiser changes nothing, byte for byte (SA J3).
+      expect(sanitise(once)).toBe(once);
+      // ...and took out nothing that matters (same elements, attributes, text and styles).
+      expect(canonical(once)).toBe(canonical(unsanitised(html)));
       expect(words(once)).toBe(words(html));
     });
   }
@@ -57,6 +72,7 @@ describe('Word paste fixtures (legacy RichTextPasting.test.ts)', () => {
       // Merged-cell tables stay tables here; legacy flattened them (D-039), so only text counts.
       if (name !== 'tableMerged') expect(tags(pasted)).toEqual(tags(expected));
       expect(resave(pasted)).toBe(pasted);
+      expect(sanitise(pasted)).toBe(pasted);
     });
   }
 });

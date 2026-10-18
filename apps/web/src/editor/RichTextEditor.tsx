@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core';
 import { useEffect, useImperativeHandle, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { legacyExtensions, listLevel, markUnknownFields, MAX_LIST_LEVELS } from './extensions.js';
-import { fromEditorHtml, toEditorHtml } from './legacy-html.js';
+import { toEditorHtml, toStored } from './legacy-html.js';
 import { announce, describeCellSelection, MAX_TABLE, newTable, tableItems } from './table.js';
 import { pasteProps } from './word-paste.js';
 import './editor.css';
@@ -125,7 +125,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
         // Cleared when the cell selection ends, so a stale count isn't left in the region.
         say((was) => cells ?? (/ selected, /.test(was) ? '' : was));
       },
-      onUpdate: ({ editor }) => changed.current(fromEditorHtml(editor.getHTML())),
+      onUpdate: ({ editor }) => changed.current(toStored(editor.getHTML())),
     });
     setEditor(e);
     return () => e.destroy();
@@ -185,8 +185,10 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
             if (refocus && at !== null) {
               editor.commands.setTextSelection(at + 2);
               editor.view.focus();
-              // Typing on after `{{`: the key goes into the text, so `{{name}}` can still be typed.
-              if (typed) editor.commands.insertContent(typed, { applyInputRules: true });
+              // Typing on after `{{`: the key goes into the text, so `{{name}}` can still be typed;
+              // Backspace takes back the second brace, as if the menu had never opened.
+              if (typed === 'Backspace') editor.commands.deleteRange({ from: at + 1, to: at + 2 });
+              else if (typed) editor.commands.insertContent(typed, { applyInputRules: true });
             }
           }}
         />
@@ -277,7 +279,7 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
     { label: 'Decrease indent', glyph: '←', unavailable: !editor.can().liftListItem('listItem') && notInList, run: () => editor.chain().liftListItem('listItem').run() },
     { label: 'Link', glyph: '🔗︎', shortcut: 'Control+K', dialog: true, run: () => openDialog('link') },
     { label: 'Image', glyph: '▣', dialog: true, run: () => openDialog('image') },
-    { label: 'Table', glyph: '▦', dialog: true, unavailable: !!table && 'Tables can’t go inside tables', run: () => openDialog('table') },
+    { label: 'Table', glyph: '▦', dialog: true, unavailable: !!table && "Tables can't go inside tables", run: () => openDialog('table') },
     {
       label: 'Insert field',
       glyph: 'Insert field',
@@ -409,8 +411,8 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss }
       event.preventDefault();
       event.stopPropagation();
       close(true);
-    } else if (onDismiss && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      // Opened by typing `{{`: typing on (Space included) closes it and goes into the text.
+    } else if (onDismiss && (event.key.length === 1 || event.key === 'Backspace') && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // Opened by typing `{{`: typing on (Space included) or Backspace closes it and goes to the text.
       event.preventDefault();
       setOpen(false);
       onDismiss(true, event.key);

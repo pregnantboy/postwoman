@@ -7,21 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { legacyExtensions } from './extensions.js';
 import { fromEditorHtml } from './legacy-html.js';
 import { COLOURS } from './RichTextEditor.js';
+import { canonical } from './canonical.js';
 import { sanitise } from './sanitise.js';
-
-/** DOM-canonical HTML: attributes sorted, `style` re-serialised, so only real changes count. */
-function canonical(html: string): string {
-  const walk = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return (node as Text).data;
-    const el = node as HTMLElement;
-    const inner = [...el.childNodes].map(walk).join('');
-    if (node.nodeType !== Node.ELEMENT_NODE) return inner;
-    if (el.hasAttribute('style')) el.setAttribute('style', el.style.cssText);
-    const attrs = [...el.attributes].map((a) => ` ${a.name}="${a.value}"`).sort().join('');
-    return `<${el.localName}${attrs}>${inner}</${el.localName}>`;
-  };
-  return walk(new DOMParser().parseFromString(html, 'text/html').body);
-}
 
 describe('T3: editor output passes filterXSS unchanged', () => {
   const RUNS = 500;
@@ -96,13 +83,16 @@ describe('T3: editor output passes filterXSS unchanged', () => {
     for (let i = 0; i < RUNS; i++) {
       const e = new Editor({ extensions: legacyExtensions });
       e.commands.setContent({ type: 'doc', content: Array.from({ length: 1 + rand(4) }, () => block()) });
-      const html = fromEditorHtml(e.getHTML());
+      const shaped = fromEditorHtml(e.getHTML());
+      const html = sanitise(shaped); // = toStored(e.getHTML())
       e.destroy();
-      if (canonical(sanitise(html)) !== canonical(html)) failures.push(html);
+      // The sanitiser takes out nothing that matters, and what the editor emits is its fixed point
+      // byte for byte, so the api's filterXSS on save changes nothing (SA J3).
+      if (canonical(sanitise(shaped)) !== canonical(shaped) || sanitise(html) !== html) failures.push(shaped);
       if (/<th[^>]*span/.test(html)) thSpans++;
     }
     if (failures.length) console.log('T3 failures (first 3):', failures.slice(0, 3));
     expect(failures).toEqual([]);
     expect(thSpans, 'documents with a spanned th').toBeGreaterThan(10);
-  });
+  }, 20_000);
 });

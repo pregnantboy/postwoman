@@ -6,6 +6,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import StarterKit from '@tiptap/starter-kit';
 import { Plugin, type EditorState } from '@tiptap/pm/state';
+import { TableMap } from '@tiptap/pm/tables';
 import { cellStyle, ROW_STYLE } from './word-paste.js';
 
 // Editor schema for legacy-compatible HTML (D-020, S-031s). It keeps what legacy's draft-js
@@ -23,24 +24,43 @@ const rawStyle = {
 
 const noAlign = { align: { default: null, parseHTML: () => null, renderHTML: () => ({}) } };
 
+const WIDTH = /width:\s*([\d.]+)%;?/;
+
 /**
- * Rows and cells that table commands create (add row/column, split) have no style, so in an email
- * they'd have no border. In a table with the legacy look they get it. Widths aren't recomputed.
+ * Keeps tables with the legacy look (a table `style`) looking right in email after table commands:
+ * new rows and cells (add row/column, split) get the border style, and while the cell widths are
+ * still the default equal ones they are spread again so they add up to 100% (a width an officer
+ * set by hand, or any uneven set, is left alone).
  */
 const legacyTableLook = new Plugin({
   appendTransaction(trs, _old, state) {
     if (!trs.some((tr) => tr.docChanged)) return null;
     // ponytail: walks the whole doc on each edit; fine for email-sized bodies.
     const tr = state.tr;
-    state.doc.descendants((node, pos) => {
-      if (node.type.name !== 'table') return node.isBlock;
-      if (!node.attrs.style) return false;
-      const cols = node.firstChild?.childCount ?? 1;
-      node.descendants((child, at) => {
-        if (child.attrs.style !== null || !['tableRow', 'tableCell', 'tableHeader'].includes(child.type.name)) return child.type.name === 'tableRow';
-        tr.setNodeAttribute(pos + 1 + at, 'style', child.type.name === 'tableRow' ? ROW_STYLE : cellStyle(cols));
-        return child.type.name === 'tableRow';
+    state.doc.descendants((table, pos) => {
+      if (table.type.name !== 'table') return table.isBlock;
+      if (!table.attrs.style) return false;
+      const cols = TableMap.get(table).width;
+      const cells: { at: number; style: string | null; span: number; row: boolean }[] = [];
+      table.descendants((child, at) => {
+        const row = child.type.name === 'tableRow';
+        if (row || child.type.name === 'tableCell' || child.type.name === 'tableHeader') cells.push({ at: pos + 1 + at, style: child.attrs.style, span: child.attrs.colspan ?? 1, row });
+        return row;
       });
+      // Default widths: every styled cell has 100/n %, either per cell (as created, or just merged)
+      // or per column it spans (as spread before). Anything else was set by hand.
+      const styled = cells.filter((c) => !c.row && c.style);
+      const width = (c: (typeof cells)[number]) => Number(WIDTH.exec(c.style!)?.[1]);
+      const even = (xs: number[]) => xs.length > 0 && xs.every((x) => Math.abs(x - xs[0]!) < 0.01) && Math.abs(xs[0]! * Math.round(100 / xs[0]!) - 100) < 0.05;
+      const share = (c: (typeof cells)[number]) => (100 * c.span) / cols;
+      const spread = (even(styled.map(width)) || even(styled.map((c) => width(c) / c.span))) && styled.some((c) => Math.abs(width(c) - share(c)) >= 0.01);
+      for (const c of cells) {
+        const fixed = `width: ${share(c).toFixed(3)}%;`;
+        if (c.row) {
+          if (!c.style) tr.setNodeAttribute(c.at, 'style', ROW_STYLE);
+        } else if (!c.style) tr.setNodeAttribute(c.at, 'style', cellStyle(cols).replace(WIDTH, fixed));
+        else if (spread) tr.setNodeAttribute(c.at, 'style', c.style.replace(WIDTH, fixed));
+      }
       return false;
     });
     return tr.docChanged ? tr : null;

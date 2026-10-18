@@ -1,3 +1,5 @@
+import { sanitise } from './sanitise.js';
+
 // Load and save stored HTML around the editor. Fields are plain `{{name}}` text in stored HTML
 // (legacy/shared/src/templating), and field tokens in the editor.
 
@@ -71,3 +73,10 @@ export function fromEditorHtml(html: string): string {
 
 /** `<img>`, or a link round only an image (legacy click-through image). */
 const isImage = (el: Element) => el.tagName === 'IMG' || (el.tagName === 'A' && el.children.length === 1 && el.firstElementChild!.tagName === 'IMG' && !el.textContent!.trim());
+
+/**
+ * What the editor emits and the api stores: the save shape above, run through the api's own
+ * sanitiser, so the server's filterXSS on save is a byte-for-byte no-op and opening a draft never
+ * looks like an edit (SA J3 option (a)).
+ */
+export const toStored = (html: string): string => sanitise(fromEditorHtml(html));

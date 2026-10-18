@@ -55,7 +55,7 @@ test('insert a table: caret in the first cell, Table group appears, no axe viola
   await insertTable(page, 2, 3);
   await expect(text(page)).toBeFocused();
   await page.keyboard.type('a1');
-  await expect(saved(page)).toContainText(/<td style="[^"]*padding: 0\.5rem; width: 33\.333%;">a1<\/td>/);
+  await expect(saved(page)).toContainText(/<td style="[^"]*padding:0\.5rem; width:33\.333%;">a1<\/td>/);
   await expect(text(page).locator('tr')).toHaveCount(2);
   const names = await group(page).locator('[data-tb]').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
   expect(names).toEqual(['Add row above', 'Add row below', 'Add column left', 'Add column right', 'Delete row', 'Delete column', 'Header row', 'Merge cells', 'Split cell', 'Delete table']);
@@ -63,7 +63,7 @@ test('insert a table: caret in the first cell, Table group appears, no axe viola
   await expect(page.getByRole('button', { name: 'Merge cells' })).toHaveAccessibleDescription('Select 2 or more cells next to each other to merge');
   await expect(page.getByRole('button', { name: 'Split cell' })).toHaveAccessibleDescription('Put the cursor in a merged cell to split it');
   await expect(page.getByRole('button', { name: 'Header row' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('button', { name: 'Table', exact: true })).toHaveAccessibleDescription('Tables can’t go inside tables');
+  await expect(page.getByRole('button', { name: 'Table', exact: true })).toHaveAccessibleDescription("Tables can't go inside tables");
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 });
 
@@ -164,6 +164,17 @@ test('typing on after {{ goes into the text, so {{name}} can still be typed', as
   await expect(text(page).locator('[data-field="clinic"]')).toHaveCount(1);
 });
 
+test('Backspace after {{ closes the picker and takes back one brace', async ({ page }) => {
+  await type(page, 'Hi {{');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(text(page)).toBeFocused();
+  await expect(saved(page)).toHaveText('<p>Hi {</p>');
+  await page.keyboard.type('x');
+  await expect(saved(page)).toHaveText('<p>Hi {x</p>');
+});
+
 test('typing {{ opens the field picker; Enter inserts, Escape leaves the braces', async ({ page }) => {
   await type(page, 'Hi {{');
   await expect(page.getByRole('menu', { name: 'Insert field' })).toBeVisible();
@@ -223,7 +234,7 @@ test('paste: Word clean-up, a merged Word table stays a table, plain {{fields}} 
   const word = (name: string) => readFileSync(resolve(import.meta.dirname, '../src/editor/fixtures/word', `${name}.txt`), 'utf8');
   await type(page, 'Start');
   await paste(page, word('alignRight'));
-  await expect(saved(page)).toContainText('<p style="text-align: right;">test</p>');
+  await expect(saved(page)).toContainText('<p style="text-align:right;">test</p>');
   await expect(saved(page)).not.toContainText('mso');
   await paste(page, word('tableMerged'));
   await expect(saved(page)).toContainText('rowspan="2"');

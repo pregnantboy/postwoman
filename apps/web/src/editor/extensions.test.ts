@@ -91,3 +91,36 @@ describe('field token', () => {
 
   // Typing {{name}} into a token is an input rule, tested by typing in a real browser (e2e/editor.spec.ts).
 });
+
+describe('legacy table look', () => {
+  const widths = () => [...editor.view.dom.querySelectorAll<HTMLElement>('td')].map((td) => td.style.width);
+  const table = (w: string[]) =>
+    `<table style="border: solid 1px #b5c4ff;"><tbody><tr>${w.map((x, i) => `<td style="border: solid 1px #b5c4ff; width: ${x};">c${i}</td>`).join('')}</tr></tbody></table>`;
+
+  it('spreads default equal widths again after adding or deleting a column', () => {
+    load(table(['33.333%', '33.333%', '33.333%']));
+    caret('c0');
+    editor.commands.addColumnAfter();
+    expect(widths()).toEqual(['25%', '25%', '25%', '25%']);
+    editor.commands.deleteColumn();
+    expect(widths()).toEqual(['33.333%', '33.333%', '33.333%']);
+    expect(editor.view.dom.querySelector('td')!.style.border).toBe('1px solid rgb(181, 196, 255)');
+  });
+
+  it('leaves widths an officer set alone; the new cell gets the border', () => {
+    load(table(['50%', '30%', '20%']));
+    caret('c0');
+    editor.commands.addColumnAfter();
+    expect(widths()).toEqual(['50%', '25%', '30%', '20%']);
+  });
+
+  it('a merged cell keeps its share', () => {
+    load(table(['33.333%', '33.333%', '33.333%']));
+    editor.commands.setCellSelection({ anchorCell: 2, headCell: 8 });
+    editor.commands.mergeCells();
+    expect(widths()).toEqual(['66.667%', '33.333%']);
+    caret('c2');
+    editor.commands.addColumnAfter();
+    expect(widths()).toEqual(['50%', '25%', '25%']);
+  });
+});

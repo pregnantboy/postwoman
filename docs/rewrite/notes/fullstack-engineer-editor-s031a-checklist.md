@@ -2,7 +2,7 @@
 
 Owner: fullstack-engineer-editor. Agents can't run NVDA or VoiceOver; Playwright, axe and keyboard
 tests cover the rest (`apps/web/e2e/editor.spec.ts`, `apps/web/e2e/tables.spec.ts`). This pass is part of S-031a's AC
-and, for checks 25-40, S-031b's (tables D-047, paste, `{{` picker, list depth, image link)
+and, for checks 25-43, S-031b's (tables D-047, paste, `{{` picker, list depth, image link)
 (`backlog.md` S-031a, `ux/editor-survey.md` §5 criterion U7). **If check 3 (Tab leaves) or check 4
 (field read as "field: name") fails, tell product-manager: D-020 reopens.**
 
@@ -78,6 +78,9 @@ Table button (or Tab to the toolbar, arrow to "Table", Enter).
 | 38 | In a bulleted list press Increase indent until it stops | 5 levels deep (NVDA "list nesting level 5"). The button then reads "unavailable", reason "Lists can have up to 5 levels". | | |
 | 39 | Image button: an allowed address, alt text "Crest", "Link to (optional)" www.gov.sg, Insert image | Reading the image says "link, graphic, Crest" (VO: "link, Crest, image"). | | |
 | 40 | Copy from Word: a right-aligned paragraph, a bulleted list, and a table with merged cells. Paste each into the text | Alignment stays right; the list is a list (not "•" text); the table stays a table, merged cells are kept, and every cell's text is there. Text containing `{{name}}` pastes as "field: name". | | |
+| 41 | Type `{{`, then press Backspace | The menu closes, one brace is left in the text, and focus is in the text right after it. | | |
+| 42 | Windows contrast theme ("Night sky"): select cells with Shift+Arrow; turn Header row on | Selected cells have a visible outline (Highlight colour). The pressed "Header row" looks different from the other Table buttons (thicker border, inner outline). | | |
+| 43 | VoiceOver: with the VO cursor in a table cell, press Shift+Right | The cell selection still extends and "2 cells selected, …" is announced. If VO swallows the keys, note whether Quick Nav or the VO cursor was tracking focus, and retry with VO+Shift+F3 (cursor tracking off). | | |
 
 ## If check 4 fails
 
