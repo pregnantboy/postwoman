@@ -1,5 +1,5 @@
 import { Editor } from '@tiptap/core';
-import { useEffect, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { legacyExtensions, listLevel, markUnknownFields, MAX_LIST_LEVELS } from './extensions.js';
 import { fromEditorHtml, toEditorHtml } from './legacy-html.js';
@@ -71,12 +71,20 @@ interface Props {
   fields: string[];
   /** Allowed image hosts (`URL.host`, so with port), from server config. */
   imageHosts: string[];
-  /** id of error text for the message, if any; also sets aria-invalid. */
+  /** id of error text for the message, if any. */
   describedBy?: string;
+  /** Sets aria-invalid; defaults to whether describedBy is set. */
+  invalid?: boolean;
+  /** No editing and no toolbar (e.g. the draft changed elsewhere). */
+  readOnly?: boolean;
+  /** Focus left the whole editor: text, toolbar, menus and dialogs count as inside (autosave on blur). */
+  onBlur?: () => void;
+  /** `focus()` puts the caret back in the text, e.g. from a Review blocker link. */
+  ref?: Ref<{ focus: () => void }>;
 }
 
 
-export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy }: Props) {
+export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -131,14 +139,14 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
     const dom = editor?.view.dom;
     if (!dom) return;
     // Not editorProps.attributes: those are fixed when the editor is made.
-    if (describedBy) {
-      dom.setAttribute('aria-describedby', describedBy);
-      dom.setAttribute('aria-invalid', 'true');
-    } else {
-      dom.removeAttribute('aria-describedby');
-      dom.removeAttribute('aria-invalid');
-    }
-  }, [editor, describedBy]);
+    const set = (name: string, value: string | false) => (value ? dom.setAttribute(name, value) : dom.removeAttribute(name));
+    set('aria-describedby', describedBy ?? false);
+    set('aria-invalid', invalid && 'true');
+    set('aria-readonly', readOnly && 'true');
+    if (editor!.isEditable === readOnly) editor!.setEditable(!readOnly, false); // no update event, so no autosave
+  }, [editor, describedBy, invalid, readOnly]);
+
+  useImperativeHandle(ref, () => ({ focus: () => editor?.view.focus() }), [editor]);
 
   const open = (d: Dialogs) => {
     // Caret in a link: edit the whole link.
@@ -163,8 +171,8 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
   };
 
   return (
-    <div className="rte" onKeyDown={onKeyDown}>
-      {editor && (
+    <div className="rte" onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
+      {editor && !readOnly && (
         <Toolbar
           editor={editor}
           fields={fields}

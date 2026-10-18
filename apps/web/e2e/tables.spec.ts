@@ -248,3 +248,26 @@ test('copy and paste inside the editor keeps fields as single tokens', async ({ 
   await expect(text(page).locator('[data-field]')).toHaveCount(3);
   await expect(saved(page)).toHaveText(before!);
 });
+
+test('Message-step props: onBlur only when focus leaves the whole editor; focus(); readOnly; describedBy', async ({ page }) => {
+  const blurs = page.getByTestId('blurs');
+  await text(page).click();
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.getByRole('button', { name: /^Text colour/ }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Image' }).click();
+  await page.keyboard.press('Escape');
+  await expect(blurs).toHaveText('0');
+  await text(page).click();
+  await page.keyboard.press('Tab');
+  await expect(blurs).toHaveText('1');
+  await page.getByRole('button', { name: 'Write your message' }).click();
+  await expect(text(page)).toBeFocused();
+
+  await page.goto('/editor?readonly=1&error=1');
+  await expect(page.getByRole('toolbar')).toHaveCount(0);
+  await expect(text(page)).toHaveAttribute('aria-readonly', 'true');
+  await expect(text(page)).toHaveAttribute('contenteditable', 'false');
+  await expect(text(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(text(page)).toHaveAccessibleDescription('Your message has no text we can send. Add some text.');
+});
