@@ -81,7 +81,7 @@ describe('create campaign (S-021)', () => {
 
   it.each<[Record<string, string>, string]>([
     [{ name: '   ', kind: 'standard' }, 'empty name'],
-    [{ name: 'x'.repeat(256), kind: 'standard' }, '256 characters'],
+    [{ name: 'x'.repeat(101), kind: 'standard' }, '101 characters'],
     [{ name: 'ok', kind: 'sms' }, 'unknown kind'],
     [{ name: 'ok', kind: 'standard', status: 'sent' }, 'extra key'],
   ])('refuses %j (%s)', async (body) => {

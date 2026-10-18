@@ -14,7 +14,7 @@ export interface ApiErrorBody {
 export const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sending', 'stopped', 'halted', 'sent'] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 export type CampaignKind = 'standard' | 'protected';
-export const CAMPAIGN_NAME_MAX = 255; // J1, as legacy campaign.routes.ts:31
+export const CAMPAIGN_NAME_MAX = 100; // D-065 (legacy allowed 255, campaign.routes.ts:31)
 export const CAMPAIGN_PAGE_SIZE = 10; // legacy ITEMS_PER_PAGE, Campaigns.tsx:65
 export const CAMPAIGN_SORTS = ['created_desc', 'created_asc', 'sent_desc', 'sent_asc'] as const;
 export type CampaignSort = (typeof CAMPAIGN_SORTS)[number];

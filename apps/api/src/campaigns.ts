@@ -15,7 +15,7 @@ import { type AccessPolicy, noParams, noQuery, route } from './route.js';
 // policy is the session itself; routes with a :campaignId use the owner policies (access.ts).
 const signedIn: AccessPolicy = (_i, req) => !!req.user;
 
-// J1: name 1 to 255 characters after trimming, as legacy (campaign.routes.ts:31).
+// D-065: name 1 to 100 characters after trimming (legacy allowed 255, campaign.routes.ts:31).
 const createBody = z.strictObject({
   name: z.string().trim().min(1).max(CAMPAIGN_NAME_MAX),
   kind: z.enum(['standard', 'protected']),
