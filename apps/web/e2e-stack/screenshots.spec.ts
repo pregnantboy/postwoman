@@ -35,6 +35,7 @@ const focusShot = async (page: Page, control: Locator, name: string) => {
   expect(await control.evaluate((el) => el.matches(':focus-visible')), name).toBe(true);
   // The ring is navy at full strength, not mid-transition (UX-22: primary buttons showed none).
   expect(await control.evaluate((el) => getComputedStyle(el).outlineColor), name).toBe('rgb(31, 47, 92)');
+  expect(await control.evaluate((el) => getComputedStyle(el).opacity), `${name} ring not faded`).toBe('1');
   await page.screenshot({ path: `${dir}/focus-${name}.png` });
 };
 
@@ -90,6 +91,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('heading', { level: 2, name: /things? to fix/ }).waitFor();
   await capture(page, '07-review-blockers');
   await focusShot(page, page.getByRole('button', { name: 'Send now' }), 'unavailable-button');
+  await focusShot(page, page.getByRole('button', { name: 'Schedule' }), 'unavailable-outline-button');
 
   for (let i = 2; i <= 12; i++) {
     await page.goto('/campaigns');
