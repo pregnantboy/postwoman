@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { api, type LoginNotice } from './api.js';
+import { api } from './api.js';
 import { SignedInContext } from './auth/RequireSession.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { Footer } from './Footer.js';
@@ -75,11 +75,12 @@ function Masthead() {
 /** App bar for signed-in pages (§6, V-7): not sticky (2.4.11). */
 function AppBar({ email }: { email: string }) {
   const [error, setError] = useState('');
-  const signOut = async (path: string, notice: LoginNotice) => {
+  // Ends this session only (D-076).
+  const signOut = async () => {
     try {
-      await api('POST', path);
+      await api('POST', '/api/auth/logout');
       clearStoredDrafts(); // no draft text stays in this tab after sign-out (SA I7)
-      location.assign(`/login?reason=${notice}`);
+      location.assign('/login?reason=signed_out');
     } catch {
       setError("We couldn't sign you out. Try again.");
     }
@@ -100,11 +101,8 @@ function AppBar({ email }: { email: string }) {
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-1 text-sm">
           <span className="mr-2 text-muted-foreground">{email}</span>
-          <Button variant="ghost" size="sm" type="button" onClick={() => void signOut('/api/auth/logout', 'signed_out')}>
+          <Button variant="ghost" size="sm" type="button" onClick={() => void signOut()}>
             Sign out
-          </Button>
-          <Button variant="ghost" size="sm" type="button" onClick={() => void signOut('/api/auth/logout-everywhere', 'signed_out_all')}>
-            Sign out everywhere
           </Button>
         </div>
       </div>

@@ -158,19 +158,14 @@ export function authRoutes(app: Express, deps: AuthDeps) {
     handler: (_i, req, res) => res.json({ user: req.user }),
   });
 
-  for (const [path, everywhere] of [['/api/auth/logout', false], ['/api/auth/logout-everywhere', true]] as const) {
-    route(app, {
-      method: 'post', path, auth: 'session', access: ownSession, touch: false,
-      params: noParams, query: noQuery, body: noBody,
-      handler: async (_i, req, res) => {
-        const user = req.user!;
-        if (everywhere) await identity.deleteAllSessions(redis, user.id);
-        else await identity.deleteSession(redis, req.sessionId!);
-        await withTx(db, (tx) =>
-          admin.audit(tx, { action: everywhere ? 'auth.logout_everywhere' : 'auth.logout', actorUserId: user.id, actorIp: req.ip ?? null }),
-        );
-        res.clearCookie(SESSION_COOKIE, COOKIE).status(204).end();
-      },
-    });
-  }
+  // Ends this session only; there is no "sign out everywhere" (D-076).
+  route(app, {
+    method: 'post', path: '/api/auth/logout', auth: 'session', access: ownSession, touch: false,
+    params: noParams, query: noQuery, body: noBody,
+    handler: async (_i, req, res) => {
+      await identity.deleteSession(redis, req.sessionId!);
+      await withTx(db, (tx) => admin.audit(tx, { action: 'auth.logout', actorUserId: req.user!.id, actorIp: req.ip ?? null }));
+      res.clearCookie(SESSION_COOKIE, COOKIE).status(204).end();
+    },
+  });
 }

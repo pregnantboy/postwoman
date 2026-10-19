@@ -321,16 +321,14 @@ describe('sessions and logout (S-011)', () => {
     expect(await redis.keys('sess:*')).toEqual([]);
   });
 
-  it('logout everywhere ends every session of that officer only', async () => {
+  it('logout ends this session only; there is no logout-everywhere (D-076)', async () => {
     const { call } = start();
     const a = await signIn(call, 'n@moh.gov.sg');
     const b = await signIn(call, 'n@moh.gov.sg'); // a second device
-
-    const other = await signIn(call, 'o@moh.gov.sg');
-    expect((await call('POST', '/api/auth/logout-everywhere', undefined, withCookie(a))).status).toBe(204);
-    for (const id of [a, b]) expect((await call('GET', '/api/auth/session', undefined, withCookie(id))).status).toBe(401);
-    expect((await call('GET', '/api/auth/session', undefined, withCookie(other))).status).toBe(200);
-    expect(await q(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'auth.logout_everywhere'`)).toEqual([{ n: 1 }]);
+    expect((await call('POST', '/api/auth/logout-everywhere', undefined, withCookie(a))).status).toBe(404);
+    expect((await call('POST', '/api/auth/logout', undefined, withCookie(a))).status).toBe(204);
+    expect((await call('GET', '/api/auth/session', undefined, withCookie(a))).status).toBe(401);
+    expect((await call('GET', '/api/auth/session', undefined, withCookie(b))).status).toBe(200);
   });
 
   it('a user disabled by ops SQL loses access on the next request (SA F19)', async () => {
@@ -339,15 +337,5 @@ describe('sessions and logout (S-011)', () => {
     await q(`UPDATE users SET disabled_at = now() WHERE email = 'p@moh.gov.sg'`);
     expect((await call('GET', '/api/auth/session', undefined, withCookie(id))).status).toBe(401);
     expect(await redis.keys('sess:*')).toEqual([]);
-  });
-
-  it('user_sess drops ids whose session expired', async () => {
-    const { call } = start();
-    await signIn(call, 'q@moh.gov.sg');
-    await redis.del(...(await redis.keys('sess:*')));
-    await signIn(call, 'q@moh.gov.sg');
-    const [set] = await redis.keys('user_sess:*');
-    expect(await redis.scard(set!)).toBe(1);
-    expect(await redis.pttl(set!)).toBeGreaterThan(11 * 60 * 60_000);
   });
 });

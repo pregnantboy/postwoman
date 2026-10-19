@@ -38,7 +38,7 @@ export function onSessionTimes(fn: (t: SessionTimes) => void): () => void {
 
 export type SignOutReason = 'idle' | 'absolute' | 'other';
 /** Why the login page is shown: a 401 (above) or the officer signing out (J13 notices). */
-export type LoginNotice = SignOutReason | 'signed_out' | 'signed_out_all';
+export type LoginNotice = SignOutReason | 'signed_out';
 
 /**
  * Only a same-origin path (open redirect, SA F20). Judged on the parsed URL, not the string: URL
