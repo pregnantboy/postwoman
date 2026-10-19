@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 // Tests import workspace packages from source, so they run without a build.
 const alias = [
   { find: /^@postwoman\/(.*)$/, replacement: fileURLToPath(new URL('./packages/$1/src/index.ts', import.meta.url)) },
+  // apps/web's own `@/…` imports (shadcn's alias, apps/web/components.json).
+  { find: /^@\/(.*)$/, replacement: fileURLToPath(new URL('./apps/web/src/$1', import.meta.url)) },
 ];
 
 export default defineConfig({

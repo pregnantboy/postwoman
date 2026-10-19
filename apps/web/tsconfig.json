@@ -10,6 +10,7 @@
     "declaration": false,
     "noEmit": true,
     "paths": {
+      "@/*": ["./src/*"],
       "@postwoman/contracts": ["../../packages/contracts/src/index.ts"],
       "@postwoman/templating": ["../../packages/templating/src/index.ts"]
     }
