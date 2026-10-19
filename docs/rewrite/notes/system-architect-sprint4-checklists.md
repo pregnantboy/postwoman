@@ -36,3 +36,4 @@ At sprint end (SA-22 second half): one line in `architecture.md` §4.1 on the we
 | K6 | pass | no change under `apps/api` or `packages/` in `712d689..4a435a3` |
 
 Fix round (2026-10-19): `74f26ce` K2 pass (`shadcn` CLI and `tw-animate-css` dropped, nothing used from their CSS; lockfile -1,660 lines; components via `pnpm dlx shadcn add`). `d382173` K4 pass with one nit: CSS (< 15 kB gzip) and fonts (raw woff2 bytes, > 0 and < 150 kB) budgeted in the same test, but the JS assertion says `140 * 1024` (`apps/web/e2e/editor.spec.ts:282`) while D-075 as amended (`605706a`) is 150 kB; set it to 150 so code and decision agree. `e711fbf` (server change, outside K6, reviewed anyway): helmet CSP `font-src 'self'` with a test; `style-src` keeps helmet's default for the editor's inline styles; OFL licence files ship beside the fonts. Pass.
+- `b35c0f9`: JS guard now `150 * 1024` (D-075), CSS and font assertions cite D-075. Nit closed.
