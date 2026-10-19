@@ -1,4 +1,8 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
+import { ArrowRightIcon } from 'lucide-react';
+import { Field as FormField } from '@/components/field';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Link, useLocation } from 'react-router';
 import { SENDER_NAME_PATTERN } from '@postwoman/contracts';
 import { RichTextEditor } from '../editor/RichTextEditor.js';
@@ -24,7 +28,7 @@ function useFocusRequest(editor: RefObject<{ focus(): void } | null>): Field | u
 }
 
 export function Component() {
-  const { draft, message, edit, leave, readOnly, touched, editorKey, blockers } = useDraft();
+  const { draft, message, edit, leave, readOnly, touched, editorKey } = useDraft();
   const editorRef = useRef<{ focus(): void }>(null);
   const focus = useFocusRequest(editorRef);
   const shown = (f: Field) => touched[f] || focus === f;
@@ -42,55 +46,32 @@ export function Component() {
     // From what the server stored after cleaning (legacy email-template.service.ts:178-184).
     bodyHtml:
       empty('bodyHtml', 'Write your message.') ||
-      (message.bodyHtml && blockers.some((b) => b.field === 'bodyHtml') ? 'Your message has no text we can send. Add some text.' : ''),
+      (message.bodyHtml && !textOf(message.bodyHtml) ? 'Your message has no text we can send. Add some text.' : ''),
   };
   const describedBy = (f: Field) => `${f}-hint${errors[f] ? ` ${f}-error` : ''}`;
-  const error = (f: Field): ReactNode =>
-    errors[f] && (
-      <p id={`${f}-error`} className="error">
-        {errors[f]}
-      </p>
-    );
+  const aria = (f: Field) => ({ 'aria-invalid': errors[f] ? true : undefined, 'aria-describedby': describedBy(f) });
 
   return (
-    <form noValidate onSubmit={(e) => e.preventDefault()}>
-      <div className="field">
-        <label htmlFor="fromName">Sender name</label>
-        <p id="fromName-hint" className="hint">
-          Recipients see: {fromName.trim() || 'your sender name'} {draft.sender.via}. Emails are sent from {draft.sender.address}. Replies go to the
-          reply-to address below.
-        </p>
-        <input
-          id="fromName"
-          value={fromName}
-          readOnly={readOnly}
-          onChange={(e) => edit({ fromName: e.target.value })}
-          onBlur={() => leave('fromName')}
-          aria-invalid={errors.fromName ? true : undefined}
-          aria-describedby={describedBy('fromName')}
-        />
-        {error('fromName')}
-      </div>
-      <div className="field">
-        <label htmlFor="subject">Subject</label>
-        <p id="subject-hint" className="hint">
-          Keep it short. Type {'{{field}}'} to personalise.
-        </p>
-        <input
+    <form noValidate onSubmit={(e) => e.preventDefault()} className="space-y-7">
+      <FormField
+        id="fromName"
+        label="Sender name"
+        hint={`Recipients see: ${fromName.trim() || 'your sender name'} ${draft.sender.via}. Emails are sent from ${draft.sender.address}. Replies go to the reply-to address below.`}
+        error={errors.fromName}
+      >
+        <Input id="fromName" value={fromName} readOnly={readOnly} onChange={(e) => edit({ fromName: e.target.value })} onBlur={() => leave('fromName')} {...aria('fromName')} />
+      </FormField>
+      <FormField id="subject" label="Subject" hint="Keep it short. Type {{field}} to personalise." error={errors.subject}>
+        <Input
           id="subject"
           value={message.subject ?? ''}
           readOnly={readOnly}
           onChange={(e) => edit({ subject: e.target.value })}
           onBlur={() => leave('subject')}
-          aria-invalid={errors.subject ? true : undefined}
-          aria-describedby={describedBy('subject')}
+          {...aria('subject')}
         />
-        {error('subject')}
-      </div>
-      <div className="field">
-        <p id="bodyHtml-label" className="label">
-          Message
-        </p>
+      </FormField>
+      <FormField id="bodyHtml" label="Message" labelId="bodyHtml-label" error={errors.bodyHtml}>
         <RichTextEditor
           key={editorKey}
           ref={editorRef}
@@ -103,31 +84,27 @@ export function Component() {
           fields={FIELDS}
           imageHosts={IMAGE_HOSTS}
         />
-        {error('bodyHtml')}
-      </div>
-      <div className="field">
-        <label htmlFor="replyTo">Replies go to</label>
-        <p id="replyTo-hint" className="hint">
-          Leave blank to get replies at {draft.officerEmail}.
-        </p>
-        <input
+      </FormField>
+      <FormField id="replyTo" label="Replies go to" hint={`Leave blank to get replies at ${draft.officerEmail}.`} error={errors.replyTo}>
+        <Input
           id="replyTo"
           type="email"
+          className="max-w-md"
           value={replyTo === draft.officerEmail ? '' : replyTo}
           readOnly={readOnly}
           onChange={(e) => edit({ replyTo: e.target.value })}
           onBlur={() => leave('replyTo')}
-          aria-invalid={errors.replyTo ? true : undefined}
-          aria-describedby={describedBy('replyTo')}
+          {...aria('replyTo')}
         />
-        {error('replyTo')}
+      </FormField>
+      <div className="border-t border-border pt-6">
+        <Button asChild size="lg">
+          <Link to="../recipients" state={{ focusH1: true }}>
+            Next: Recipients
+            <ArrowRightIcon aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
-      <p>
-        <Link to="../recipients" state={{ focusH1: true }}>
-          Next: Recipients
-        </Link>
-      </p>
     </form>
   );
 }
-

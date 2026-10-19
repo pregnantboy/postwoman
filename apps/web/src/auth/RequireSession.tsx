@@ -1,4 +1,15 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { CircleAlertIcon } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import { Outlet } from 'react-router';
 import { Footer } from '../Footer.js';
 import { clearStoredDrafts } from '../campaigns/useDraftSave.js';
@@ -40,16 +51,21 @@ export function RequireSession() {
     return (
       <>
         <main id="main" tabIndex={-1}>
-          <p role="alert">We couldn't load Postwoman. Check your connection and try again.</p>
-          <button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
-            Try again
-          </button>
+          <div className="mx-auto max-w-[72rem] px-6 pt-8 pb-16">
+            <Alert variant="danger" className="mb-4">
+              <CircleAlertIcon aria-hidden="true" />
+              <AlertDescription role="alert">We couldn't load Postwoman. Check your connection and try again.</AlertDescription>
+            </Alert>
+            <Button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
+              Try again
+            </Button>
+          </div>
         </main>
         <Footer />
       </>
     );
   }
-  if (!signedIn) return <p role="status">{slow ? 'Loading…' : ''}</p>;
+  if (!signedIn) return <p role="status" className="px-6 py-8 text-muted-foreground">{slow ? 'Loading…' : ''}</p>;
   return (
     <SignedInContext value={signedIn}>
       <Outlet />
@@ -61,8 +77,9 @@ export function RequireSession() {
 function SessionTimeout() {
   const [times, setTimes] = useState<SessionTimes | null>(sessionTimes());
   const [now, setNow] = useState(Date.now());
-  const dialog = useRef<HTMLDialogElement>(null);
-  const returnFocus = useRef<Element | null>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  // The warning kind the officer closed with OK; it stays closed until the kind changes.
+  const [dismissed, setDismissed] = useState<string | null>(null);
 
   const [error, setError] = useState('');
   useEffect(() => onSessionTimes(setTimes), []);
@@ -99,21 +116,15 @@ function SessionTimeout() {
   }, [times, now]);
 
   useEffect(() => {
-    const d = dialog.current;
-    if (!d) return;
-    if (kind && !d.open) {
-      returnFocus.current = document.activeElement;
-      d.showModal(); // focus goes to the first button
-    } else if (!kind && d.open) {
-      close(); // another tab kept the session alive
-    }
+    if (!kind) setDismissed(null);
   }, [kind]);
+  const open = !!kind && dismissed !== kind;
 
-  function close() {
+  // Radix returns focus to where it was when the dialog closes (J13).
+  const close = () => {
     setError('');
-    dialog.current?.close();
-    (returnFocus.current as HTMLElement | null)?.focus?.();
-  }
+    setDismissed(kind);
+  };
   // Closed only once the server has extended the session, so the officer is never told wrongly.
   const stay = async () => {
     try {
@@ -131,40 +142,56 @@ function SessionTimeout() {
 
   const at = times ? clock(kind === 'absolute' ? times.absoluteExpiresAt : times.idleExpiresAt) : '';
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="timeout-title"
-      aria-describedby="timeout-text"
-      // Escape counts as "Stay signed in" (J13); the 12-hour warning has nothing to extend.
-      onCancel={(e) => {
-        e.preventDefault();
-        if (kind === 'idle') void stay();
-        else close();
-      }}
-    >
-      {kind === 'absolute' ? (
-        <>
-          <h2 id="timeout-title">You'll need to sign in again soon</h2>
-          <p id="timeout-text">For your security, sessions last 12 hours. You'll be signed out at {at}. Your drafts are saved.</p>
-          <button type="button" onClick={close}>
-            OK
-          </button>
-        </>
-      ) : (
-        <>
-          <h2 id="timeout-title">You'll be signed out soon</h2>
-          <p id="timeout-text">
-            For your security, you'll be signed out at {at} because you haven't used Postwoman for a while. Your drafts are saved.
-          </p>
-          {error && <p role="alert">{error}</p>}
-          <button type="button" onClick={() => void stay()}>
-            Stay signed in
-          </button>{' '}
-          <button type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </>
-      )}
-    </dialog>
+    <AlertDialog open={open}>
+      <AlertDialogContent
+        // Focus starts on the first button (J13); Escape counts as "Stay signed in", and the
+        // 12-hour warning has nothing to extend, so there Escape is OK.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          first.current?.focus();
+        }}
+        onEscapeKeyDown={(e) => {
+          e.preventDefault();
+          if (kind === 'idle') void stay();
+          else close();
+        }}
+      >
+        {kind === 'absolute' ? (
+          <>
+            <AlertDialogHeader>
+              <AlertDialogTitle>You'll need to sign in again soon</AlertDialogTitle>
+              <AlertDialogDescription>For your security, sessions last 12 hours. You'll be signed out at {at}. Your drafts are saved.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <Button ref={first} type="button" size="lg" onClick={close}>
+                OK
+              </Button>
+            </AlertDialogFooter>
+          </>
+        ) : (
+          <>
+            <AlertDialogHeader>
+              <AlertDialogTitle>You'll be signed out soon</AlertDialogTitle>
+              <AlertDialogDescription>
+                For your security, you'll be signed out at {at} because you haven't used Postwoman for a while. Your drafts are saved.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {error && (
+              <p role="alert" className="text-sm font-semibold text-danger">
+                {error}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <Button ref={first} type="button" size="lg" onClick={() => void stay()}>
+                Stay signed in
+              </Button>
+              <Button type="button" variant="outline" size="lg" onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            </AlertDialogFooter>
+          </>
+        )}
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

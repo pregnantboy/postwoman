@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { CircleAlertIcon } from 'lucide-react';
 import { CAMPAIGN_NAME_MAX, type CampaignKind, type CreatedCampaign } from '@postwoman/contracts';
+import { Field } from '@/components/field';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { api } from '../api.js';
 import { useContactUrl } from '../contact.js';
 
@@ -10,9 +17,8 @@ const KINDS: { value: CampaignKind; label: string; hint: string }[] = [
   { value: 'protected', label: 'Password-protected email', hint: 'Sensitive content, unlocked with a password per recipient' },
 ];
 
-/** Opens when `open` turns true; `onClose` hands focus back to whatever opened it. */
+/** A shadcn dialog (a form, so not alert-dialog; visual-design §7). `onClose` hands focus back to whatever opened it. */
 export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const contactUrl = useContactUrl();
@@ -22,12 +28,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0); // remounts the error, so a repeated one is heard again
-
-  useEffect(() => {
-    const d = dialog.current;
-    if (open && d && !d.open) d.showModal();
-    if (!open && d?.open) d.close();
-  }, [open]);
+  const created = useRef(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -40,87 +41,108 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
     if (problem) return nameRef.current?.focus();
     setBusy(true);
     try {
-      const created = await api<CreatedCampaign>('POST', '/api/campaigns', { name: value, kind });
-      dialog.current?.close();
+      const made = await api<CreatedCampaign>('POST', '/api/campaigns', { name: value, kind });
+      created.current = true;
       // The draft loads from the writer on the next page (arch §5.4); focus goes to its heading.
-      navigate(`/campaigns/${created.id}/message`, { state: { focusH1: true, name: created.name } });
+      navigate(`/campaigns/${made.id}/message`, { state: { focusH1: true, name: made.name } });
     } catch {
       setFailed(true); // what was typed stays (J1)
       setBusy(false);
     }
   };
 
+  // Cancel or Escape starts the next opening fresh (a server error keeps the dialog open, so it keeps the typing).
+  const close = () => {
+    setName('');
+    setKind('standard');
+    setNameError('');
+    setFailed(false);
+    setBusy(false);
+    onClose();
+  };
+
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="create-title"
-      onClose={() => {
-        // Cancel or Escape starts the next opening fresh (a server error keeps the dialog open, so it keeps the typing).
-        setName('');
-        setKind('standard');
-        setNameError('');
-        setFailed(false);
-        setBusy(false);
-        onClose();
-      }}
-    >
-      <form noValidate onSubmit={submit}>
-        <h2 id="create-title">Create a campaign</h2>
-        <div className="field">
-          <label htmlFor="campaign-name">Campaign name</label>
-          <p id="campaign-name-hint" className="hint">
-            Only you see this. For example "Flu jab reminder, Oct 2026".
-          </p>
-          <input
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+      <DialogContent
+        aria-describedby={undefined}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          nameRef.current?.focus();
+        }}
+        // Focus goes back to "Create campaign" (J1), not to wherever Radix last saw it.
+        onCloseAutoFocus={(e) => created.current && e.preventDefault()}
+      >
+        <form noValidate onSubmit={submit} className="space-y-6">
+          <DialogHeader>
+            <DialogTitle>Create a campaign</DialogTitle>
+          </DialogHeader>
+          <Field
             id="campaign-name"
-            ref={nameRef}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={`campaign-name-hint${nameError ? ' campaign-name-error' : ''}`}
-          />
-          {nameError && (
-            <p key={attempt} id="campaign-name-error" className="error" role="alert">
-              {nameError}
+            label="Campaign name"
+            hint={'Only you see this. For example "Flu jab reminder, Oct 2026".'}
+            error={nameError}
+            errorKey={attempt}
+            alert
+          >
+            <Input
+              id="campaign-name"
+              ref={nameRef}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={`campaign-name-hint${nameError ? ' campaign-name-error' : ''}`}
+            />
+          </Field>
+          <fieldset aria-describedby="campaign-kind-hint">
+            <legend className="text-base font-semibold">Type</legend>
+            <p id="campaign-kind-hint" className="mt-1 mb-3 text-sm text-muted-foreground">
+              You can't change this later.
             </p>
-          )}
-        </div>
-        <fieldset aria-describedby="campaign-kind-hint">
-          <legend>Type</legend>
-          <p id="campaign-kind-hint" className="hint">
-            You can't change this later.
-          </p>
-          {KINDS.map((k) => (
-            <div key={k.value}>
-              <input
-                type="radio"
-                id={`kind-${k.value}`}
-                name="kind"
-                value={k.value}
-                checked={kind === k.value}
-                onChange={() => setKind(k.value)}
-                aria-describedby={`kind-${k.value}-hint`}
-              />
-              <label htmlFor={`kind-${k.value}`}>{k.label}</label>
-              <p id={`kind-${k.value}-hint`} className="hint">
-                {k.hint}
-              </p>
+            <div className="grid gap-3">
+              {KINDS.map((k) => (
+                <div key={k.value} className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 has-[:checked]:border-primary">
+                  <input
+                    type="radio"
+                    id={`kind-${k.value}`}
+                    name="kind"
+                    value={k.value}
+                    checked={kind === k.value}
+                    onChange={() => setKind(k.value)}
+                    aria-describedby={`kind-${k.value}-hint`}
+                    className="mt-1 size-[18px] accent-primary"
+                  />
+                  <div>
+                    <label htmlFor={`kind-${k.value}`} className="font-semibold">
+                      {k.label}
+                    </label>
+                    <p id={`kind-${k.value}-hint`} className="text-sm text-muted-foreground">
+                      {k.hint}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </fieldset>
-        {failed && (
-          <p role="alert" className="error">
-            We couldn't create the campaign. Try again in a few minutes. If it keeps happening,{' '}
-            {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
-          </p>
-        )}
-        <button type="submit" aria-disabled={busy || undefined}>
-          {busy ? 'Creating…' : 'Create campaign'}
-        </button>{' '}
-        <button type="button" onClick={() => dialog.current?.close()}>
-          Cancel
-        </button>
-      </form>
-    </dialog>
+          </fieldset>
+          {failed && (
+            <Alert variant="danger">
+              <CircleAlertIcon aria-hidden="true" />
+              <AlertDescription role="alert">
+                We couldn't create the campaign. Try again in a few minutes. If it keeps happening,{' '}
+                {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
+              </AlertDescription>
+            </Alert>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" size="lg" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="submit" size="lg" aria-disabled={busy || undefined}>
+              {busy && <Spinner />}
+              {busy ? 'Creating…' : 'Create campaign'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

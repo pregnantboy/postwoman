@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { InfoIcon } from 'lucide-react';
+import { Field } from '@/components/field';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, clock, safeNext, toLocal, type LoginNotice } from '../api.js';
 import { useContactUrl } from '../contact.js';
-import { Page } from '../routes.js';
+import { Page, PageHeading } from '../shell.js';
 
 // Copy and behaviour: docs/rewrite/ux/journeys.md J13 (D-054 (4)-(5), D-058). Error cases follow
 // legacy legacy/frontend/src/components/login/login-input/LoginInput.tsx and
@@ -40,42 +47,29 @@ function serverMessage(err: unknown, action: 'send' | 'signIn', contactUrl: stri
   );
 }
 
-interface FieldProps {
-  id: string;
-  label: string;
-  hint: ReactNode;
-  error: ReactNode;
-  /** Changes on every failed submit, so the same message is announced again. */
-  errorKey: number;
-  input: InputHTMLAttributes<HTMLInputElement>;
-  inputRef: Ref<HTMLInputElement>;
-}
-
-function Field({ id, label, hint, error, errorKey, input, inputRef }: FieldProps) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <p id={`${id}-hint`} className="hint">
-        {hint}
-      </p>
-      <input id={id} ref={inputRef} aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`} {...input} />
-      {error && (
-        <p key={errorKey} id={`${id}-error`} className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Busy buttons stay focusable: aria-disabled, and clicks are ignored (J13). */
+/** Busy buttons stay focusable: aria-disabled, and clicks are ignored (J13); the label and a spinner say why. */
 function Submit({ busy, label, busyLabel }: { busy: boolean; label: string; busyLabel: string }) {
   return (
-    <button type="submit" aria-disabled={busy || undefined}>
+    <Button type="submit" size="lg" className="w-full" aria-disabled={busy || undefined}>
+      {busy && <Spinner />}
       {busy ? busyLabel : label}
-    </button>
+    </Button>
   );
 }
+
+/** The sign-in card: an envelope with a kraft flap across the top (visual-design.md §1, §6). */
+function Envelope({ children, onSubmit }: { children: ReactNode; onSubmit: (e: FormEvent) => void }) {
+  return (
+    <Card className="relative overflow-hidden shadow-md">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[4.5rem] bg-brand-kraft [clip-path:polygon(0_0,100%_0,50%_100%)]" aria-hidden="true" />
+      <form noValidate onSubmit={onSubmit} className="relative px-8 pt-24 pb-10 sm:px-10">
+        {children}
+      </form>
+    </Card>
+  );
+}
+
+const TAGLINE = 'Email citizens, safely and at scale. For Singapore public officers.'; // V-8
 
 export function LoginPage() {
   const [params] = useSearchParams();
@@ -95,7 +89,7 @@ export function LoginPage() {
   const [status, setStatus] = useState('');
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   // No autofocus on first load, except a sign-out notice, so it is read first (J13). `focus` is a
   // counter, so asking for the same field twice (after a resend) still moves focus there.
@@ -191,40 +185,52 @@ export function LoginPage() {
 
   const noticeText = notice && NOTICES[notice];
   const live = (
-    <p className="visually-hidden" role="status">
+    <p className="sr-only" role="status">
       {status}
     </p>
   );
 
+  const fieldAria = (id: string) => ({ 'aria-invalid': error ? true : undefined, 'aria-describedby': `${id}-hint${error ? ` ${id}-error` : ''}` });
+
   if (step === 'email') {
     return (
-      <Page title="Sign in">
+      <Page title="Sign in" heading={null}>
         {noticeText && (
-          <p className="notice" tabIndex={-1} ref={noticeRef}>
-            {noticeText}
-          </p>
+          <Alert className="mb-4">
+            <InfoIcon aria-hidden="true" />
+            {/* Focused on arrival so it is read first (J13). */}
+            <AlertDescription tabIndex={-1} ref={noticeRef}>
+              {noticeText}
+            </AlertDescription>
+          </Alert>
         )}
         {live}
-        <form noValidate onSubmit={submitEmail}>
-          <Field
-            id="email"
-            label="Email address"
-            hint="Your .gov.sg email, for example name@agency.gov.sg"
-            error={error}
-            errorKey={errorKey}
-            inputRef={emailRef}
-            input={{ type: 'email', autoComplete: 'email', value: email, onChange: (e) => setEmail(e.target.value) }}
-          />
+        <Envelope onSubmit={submitEmail}>
+          <PageHeading className="mb-6">Sign in</PageHeading>
+          <Field id="email" label="Email address" hint="Your .gov.sg email, for example name@agency.gov.sg" error={error} errorKey={errorKey} alert>
+            <Input
+              id="email"
+              ref={emailRef}
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mb-6"
+              {...fieldAria('email')}
+            />
+          </Field>
           <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
-        </form>
+        </Envelope>
+        <p className="mt-6 text-center text-sm text-muted-foreground">{TAGLINE}</p>
       </Page>
     );
   }
   const resendBlocked = wait > 0 || sending;
   return (
-    <Page title="Check your email">
+    <Page title="Check your email" heading={null}>
       {live}
-      <form noValidate onSubmit={submitCode}>
+      <Envelope onSubmit={submitCode}>
+        <PageHeading className="mb-6">Check your email</PageHeading>
         <Field
           id="code"
           label="Code"
@@ -232,25 +238,45 @@ export function LoginPage() {
           hint={`We sent an 8-character code to ${email}.${expiresAt ? ` It works until ${clock(expiresAt)}.` : ''}`}
           error={error}
           errorKey={errorKey}
-          inputRef={codeRef}
-          input={{ type: 'text', autoComplete: 'one-time-code', autoCapitalize: 'characters', spellCheck: false, value: code, onChange: (e) => setCode(e.target.value) }}
-        />
-        <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
-      </form>
-      <p>
-        <button
-          type="button"
-          aria-disabled={resendBlocked || undefined}
-          aria-describedby={wait > 0 ? 'resend-wait' : undefined}
-          onClick={() => !resendBlocked && void sendCode(email, true)}
+          alert
         >
-          Resend code
-        </button>{' '}
-        {wait > 0 && <span id="resend-wait">You can ask for a new code in {wait} s</span>}
-      </p>
-      <p>
-        <button
+          <Input
+            id="code"
+            ref={codeRef}
+            type="text"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="mb-6 font-semibold tracking-[0.3em] uppercase"
+            {...fieldAria('code')}
+          />
+        </Field>
+        <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            unavailable={resendBlocked}
+            aria-disabled={resendBlocked || undefined}
+            aria-describedby={wait > 0 ? 'resend-wait' : undefined}
+            onClick={() => !resendBlocked && void sendCode(email, true)}
+          >
+            Resend code
+          </Button>
+          {wait > 0 && (
+            <span id="resend-wait" className="text-sm text-muted-foreground">
+              You can ask for a new code in {wait} s
+            </span>
+          )}
+        </div>
+        <Button
           type="button"
+          variant="link"
+          size="sm"
+          className="mt-3 px-0"
           onClick={() => {
             setError(null);
             setStatus('');
@@ -259,8 +285,9 @@ export function LoginPage() {
           }}
         >
           Use a different email
-        </button>
-      </p>
+        </Button>
+      </Envelope>
+      <p className="mt-6 text-center text-sm text-muted-foreground">{TAGLINE}</p>
     </Page>
   );
 }

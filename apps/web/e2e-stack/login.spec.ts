@@ -39,7 +39,7 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/campaigns$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeFocused();
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByText(email)).toBeVisible();
+  await expect(page.getByRole('banner').getByText(email)).toBeVisible();
   const cookie = (await page.context().cookies()).find((c) => c.name === '__Host-pw_sess');
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
   await axe(page);

@@ -8,8 +8,34 @@ import {
   type CampaignStatus,
   type CampaignStatusFilter,
 } from '@postwoman/contracts';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CirclePauseIcon,
+  ClockIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  SendIcon,
+  SquareIcon,
+  TriangleAlertIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import { api } from '../api.js';
-import { Page } from '../routes.js';
+import { Page } from '../shell.js';
 import { CreateCampaignDialog } from './CreateCampaignDialog.js';
 
 // J8 and wireframe 04 (S-020). Legacy: legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx.
@@ -34,6 +60,46 @@ const SORT_LABEL: Record<CampaignSort, string> = {
   sent_asc: 'Least recently sent first',
 };
 const TYPE_LABEL = { standard: 'Email', protected: 'Password-protected email' } as const;
+// Badges are icon + word (visual-design §2, 1.4.1).
+const STATUS_LOOK: Record<CampaignStatus, { variant: 'neutral' | 'scheduled' | 'progress' | 'success' | 'danger'; icon: LucideIcon }> = {
+  draft: { variant: 'neutral', icon: PencilIcon },
+  stopped: { variant: 'neutral', icon: SquareIcon },
+  scheduled: { variant: 'scheduled', icon: ClockIcon },
+  sending: { variant: 'progress', icon: SendIcon },
+  sent: { variant: 'success', icon: CircleCheckIcon },
+  halted: { variant: 'danger', icon: CirclePauseIcon },
+};
+
+function StatusBadges({ status }: { status: CampaignStatus }) {
+  const { variant, icon: Icon } = STATUS_LOOK[status];
+  return (
+    <span className="inline-flex flex-wrap gap-1.5">
+      <Badge variant={variant}>
+        <Icon aria-hidden="true" />
+        {STATUS_LABEL[status]}
+      </Badge>
+      {(status === 'halted' || status === 'stopped') && (
+        <Badge variant="warning">
+          <TriangleAlertIcon aria-hidden="true" />
+          Needs attention
+        </Badge>
+      )}
+    </span>
+  );
+}
+
+/** The flat envelope for empty states (§1 Imagery): decorative. */
+function Envelope() {
+  return (
+    <svg width="120" height="84" viewBox="0 0 120 84" aria-hidden="true" focusable="false" className="mb-6">
+      <rect x="4" y="10" width="112" height="70" rx="6" fill="#ead9bc" />
+      <path d="M4 16 60 50l56-34" fill="none" stroke="#d6c19c" strokeWidth="3" strokeLinejoin="round" />
+      <rect x="84" y="18" width="22" height="26" rx="1" fill="#c8402a" />
+      <rect x="84" y="18" width="22" height="26" rx="1" fill="none" stroke="#ead9bc" strokeWidth="3" strokeDasharray="0 4.1" strokeLinecap="round" />
+      <circle cx="80" cy="28" r="12" fill="none" stroke="#1f2f5c" strokeWidth="2.5" />
+    </svg>
+  );
+}
 const SEARCH_DELAY_MS = 300; // legacy Campaigns.tsx:307-311
 
 const sgt = (iso: string, withYear = true) =>
@@ -55,8 +121,8 @@ function SentCell({ c }: { c: CampaignListItem }) {
   if (c.sentAt) return <>{sgt(c.sentAt)}</>;
   return (
     <>
-      <span aria-hidden="true">–</span>
-      <span className="visually-hidden">Not sent</span>
+      <span aria-hidden="true" className="text-muted-foreground">–</span>
+      <span className="sr-only">Not sent</span>
     </>
   );
 }
@@ -132,9 +198,10 @@ export function CampaignsPage() {
     setCreating(true);
   };
   const createAction = (
-    <button type="button" className="primary" onClick={(e) => openCreate(e.currentTarget)}>
+    <Button type="button" onClick={(e) => openCreate(e.currentTarget)}>
+      <PlusIcon aria-hidden="true" />
       Create campaign
-    </button>
+    </Button>
   );
 
   const filtered = !!q.trim() || !!status;
@@ -151,38 +218,39 @@ export function CampaignsPage() {
   let results;
   if (failed) {
     results = (
-      <div role="alert">
-        <p>We couldn't load your campaigns. Check your connection and try again.</p>
-        <button type="button" onClick={() => setAttempt((a) => a + 1)}>
-          Try again
-        </button>
-      </div>
+      <Alert variant="danger" role="alert">
+        <CircleAlertIcon aria-hidden="true" />
+        <AlertDescription>
+          <p>We couldn't load your campaigns. Check your connection and try again.</p>
+          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </Button>
+        </AlertDescription>
+      </Alert>
     );
   } else if (!data) {
     results = (
-      <table aria-hidden="true" className="skeleton">
-        <tbody>
-          {Array.from({ length: 5 }, (_, i) => (
-            <tr key={i}>
-              <td colSpan={5}>&nbsp;</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Card aria-hidden="true" className="space-y-3 p-4">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-8" />
+        ))}
+      </Card>
     );
   } else if (firstUse) {
     results = (
-      <div className="empty">
-        <h2>Your campaigns will appear here</h2>
-        <p>Create your first campaign to send an email to a list or a file of recipients.</p>
+      <Card className="flex flex-col items-center px-6 py-16 text-center">
+        <Envelope />
+        <h2 className="text-[1.75rem] leading-9">Your campaigns will appear here</h2>
+        <p className="mt-2 mb-6 max-w-md text-muted-foreground">Create your first campaign to send an email to a list or a file of recipients.</p>
         {createAction}
-      </div>
+      </Card>
     );
   } else if (!data.items.length) {
     results = (
       <div>
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={() => {
             setSearch('');
             update({ q: '', status: '' });
@@ -190,69 +258,90 @@ export function CampaignsPage() {
           }}
         >
           Clear search and filters
-        </button>
+        </Button>
       </div>
     );
   } else {
     results = (
       <>
-        <div
+        {/* Scrolls sideways inside its card on narrow screens (1.4.10); focusable so keyboards can scroll. */}
+        <Card
           role="region"
           aria-labelledby="campaigns-caption"
           aria-busy={loading || undefined}
           tabIndex={0}
-          className={`table-region${loading ? ' dimmed' : ''}`}
+          className={cn('overflow-x-auto', loading && 'opacity-60')}
         >
-          <table>
-            <caption id="campaigns-caption">Your campaigns, {SORT_LABEL[sort].toLowerCase()}</caption>
-            <thead>
+          <Table className="min-w-[48rem]">
+            <TableCaption id="campaigns-caption" className="sr-only">
+              Your campaigns, {SORT_LABEL[sort].toLowerCase()}
+            </TableCaption>
+            <TableHeader>
               <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Type</th>
-                <th scope="col">Status</th>
-                <th scope="col">Created</th>
-                <th scope="col">Sent</th>
+                <TableHead scope="col">Name</TableHead>
+                <TableHead scope="col">Type</TableHead>
+                <TableHead scope="col">Status</TableHead>
+                <TableHead scope="col">Created</TableHead>
+                <TableHead scope="col">Sent</TableHead>
               </tr>
-            </thead>
-            <tbody>
+            </TableHeader>
+            <TableBody>
               {data.items.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <Link to={`/campaigns/${c.id}/message`}>{c.name}</Link>
-                  </td>
-                  <td>{TYPE_LABEL[c.kind]}</td>
-                  <td>
-                    {STATUS_LABEL[c.status]}
-                    {(c.status === 'halted' || c.status === 'stopped') && <span className="badge"> Needs attention</span>}
-                  </td>
-                  <td>{sgt(c.createdAt)}</td>
-                  <td>
+                <TableRow key={c.id}>
+                  <TableCell className="min-w-56">
+                    <Link to={`/campaigns/${c.id}/message`} className="font-semibold text-primary underline underline-offset-3">
+                      {c.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {c.kind === 'protected' ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <LockIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                        {TYPE_LABEL.protected}
+                      </span>
+                    ) : (
+                      TYPE_LABEL.standard
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadges status={c.status} />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">{sgt(c.createdAt)}</TableCell>
+                  <TableCell className="tabular-nums">
                     <SentCell c={c} />
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </Card>
         {pages > 1 && (
-          <nav aria-label="Pages of campaigns" className="pager">
-            <button
+          <nav aria-label="Pages of campaigns" className="mt-4 flex items-center gap-3">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
+              unavailable={page <= 1}
               aria-disabled={page <= 1 || undefined}
               onClick={() => page > 1 && (update({ page: String(page - 1) }, true), setFocusSummary(true))}
             >
+              <ChevronLeftIcon aria-hidden="true" />
               Previous page
-            </button>
-            <span>
+            </Button>
+            <span className="text-sm tabular-nums">
               Page {page} of {pages}
             </span>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
+              unavailable={page >= pages}
               aria-disabled={page >= pages || undefined}
               onClick={() => page < pages && (update({ page: String(page + 1) }, true), setFocusSummary(true))}
             >
               Next page
-            </button>
+              <ChevronRightIcon aria-hidden="true" />
+            </Button>
           </nav>
         )}
       </>
@@ -260,37 +349,45 @@ export function CampaignsPage() {
   }
 
   return (
-    <Page title="Campaigns">
-      <p>{!firstUse && createAction}</p>
+    <Page title="Campaigns" action={!firstUse && createAction}>
       {data && !firstUse && (
-        <form role="search" className="controls" onSubmit={(e) => (e.preventDefault(), update({ q: search }))}>
-          <div>
-            <label htmlFor="campaign-search">Search by campaign name</label>
-            <input id="campaign-search" type="search" ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <form role="search" className="mb-4 flex flex-wrap items-end gap-4" onSubmit={(e) => (e.preventDefault(), update({ q: search }))}>
+          <div className="min-w-64 flex-1">
+            <Label htmlFor="campaign-search" className="mb-1">
+              Search by campaign name
+            </Label>
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input id="campaign-search" type="search" ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+            </div>
           </div>
-          <div>
-            <label htmlFor="campaign-status">Status</label>
-            <select id="campaign-status" value={status} onChange={(e) => update({ status: e.target.value })}>
+          <div className="w-52">
+            <Label htmlFor="campaign-status" className="mb-1">
+              Status
+            </Label>
+            <NativeSelect id="campaign-status" value={status} onChange={(e) => update({ status: e.target.value })}>
               {FILTERS.map((f) => (
                 <option key={f.value} value={f.value}>
                   {f.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
-          <div>
-            <label htmlFor="campaign-sort">Sort by</label>
-            <select id="campaign-sort" value={sort} onChange={(e) => update({ sort: e.target.value })}>
+          <div className="w-64">
+            <Label htmlFor="campaign-sort" className="mb-1">
+              Sort by
+            </Label>
+            <NativeSelect id="campaign-sort" value={sort} onChange={(e) => update({ sort: e.target.value })}>
               {CAMPAIGN_SORTS.map((s) => (
                 <option key={s} value={s}>
                   {SORT_LABEL[s]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </form>
       )}
-      <p className="summary" role="status" tabIndex={-1} ref={summaryRef}>
+      <p className="mb-3 text-sm text-muted-foreground" role="status" tabIndex={-1} ref={summaryRef}>
         {loading && slow ? 'Loading campaigns…' : summary}
       </p>
       {results}

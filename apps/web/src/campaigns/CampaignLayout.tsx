@@ -1,9 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useBlocker, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import type { CampaignDraft, CampaignMessage } from '@postwoman/contracts';
+import {
+  ArrowLeftIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  ClockIcon,
+  CopyIcon,
+  PencilIcon,
+  SendIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { api, ApiError, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
-import { Page } from '../routes.js';
+import { Page } from '../shell.js';
 import { blockersFor, textOf, type Blocker } from './blockers.js';
 import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftSave.js';
 
@@ -116,44 +140,62 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     <Page
       title={`${step.label} · ${draft.name}`}
       heading={step.label}
+      aside={
+        // CampaignStepper (visual-design §7): numbered circles; the current step is filled navy.
+        <nav aria-label="Campaign steps">
+          <ol className="grid gap-1">
+            {STEPS.map((s, i) => (
+              <li key={s.path}>
+                <Link
+                  to={s.path}
+                  state={{ focusH1: true }}
+                  aria-current={s === step ? 'step' : undefined}
+                  className="group grid grid-cols-[1.75rem_1fr] items-center gap-3 rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted aria-[current=step]:bg-card aria-[current=step]:font-semibold aria-[current=step]:shadow-[inset_0_0_0_1px_var(--border)]"
+                >
+                  <span className="grid size-7 place-items-center rounded-full border-[1.5px] border-input bg-card text-[0.8125rem] font-semibold text-muted-foreground group-aria-[current=step]:border-primary group-aria-[current=step]:bg-primary group-aria-[current=step]:text-primary-foreground">
+                    {i + 1}
+                  </span>
+                  <span>{s.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      }
       before={
         <>
-          <div className="campaign-name">
-            <p>
-              <strong>{draft.name}</strong> <span className="badge">Draft</span>
-            </p>
-            <SaveIndicator state={save.state} retry={() => void save.flush()} />
-            <Link to="/campaigns">Back to campaigns</Link>
+          <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
+            <ArrowLeftIcon className="size-4" aria-hidden="true" />
+            Back to campaigns
+          </Link>
+          <div className="mt-3 mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="font-display text-[1.875rem] leading-tight font-semibold sm:text-[2.25rem]">{draft.name}</p>
+            <Badge variant="neutral">
+              <PencilIcon aria-hidden="true" />
+              Draft
+            </Badge>
+            <div className="ml-auto">
+              <SaveIndicator state={save.state} retry={() => void save.flush()} />
+            </div>
           </div>
-          <nav aria-label="Campaign steps">
-            <ol className="steps">
-              {STEPS.map((s) => (
-                <li key={s.path}>
-                  <Link to={s.path} state={{ focusH1: true }} aria-current={s === step ? 'step' : undefined}>
-                    {s.label}
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          {conflict && (
-            <Conflict
-              updatedAt={conflict.updatedAt}
-              unsaved={conflict.unsaved}
-              onClose={() => setConflict(null)}
-              onLoaded={(latest) => {
-                setDraft(latest);
-                setMessage(latest.message);
-                setStored(latest.message);
-                save.restart(latest.version);
-                setEditorKey((k) => k + 1);
-              }}
-            />
-          )}
         </>
       }
     >
-      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor(message, stored), touched, editorKey } satisfies DraftContext} />
+      {conflict && (
+        <Conflict
+          updatedAt={conflict.updatedAt}
+          unsaved={conflict.unsaved}
+          onClose={() => setConflict(null)}
+          onLoaded={(latest) => {
+            setDraft(latest);
+            setMessage(latest.message);
+            setStored(latest.message);
+            save.restart(latest.version);
+            setEditorKey((k) => k + 1);
+          }}
+        />
+      )}
+      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor(message), touched, editorKey } satisfies DraftContext} />
       {asking && (
         <LeaveDialog
           stay={() => {
@@ -180,20 +222,36 @@ function SaveIndicator({ state, retry }: { state: SaveState; retry: () => void }
   // is polite, through a status element that stays mounted so its new text is heard (UX-18).
   const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())}` : '';
   const live = (
-    <p className="visually-hidden" role="status">
+    <p className="sr-only" role="status">
       {state.kind === 'saved' && state.afterFailure ? saved : ''}
     </p>
   );
-  if (state.kind === 'saving') return <>{live}<p className="save-state">Saving…</p></>;
-  if (state.kind === 'saved') return <>{live}<p className="save-state">{saved}</p></>;
+  if (state.kind === 'saving') return <>{live}<p className="text-sm text-muted-foreground">Saving…</p></>;
+  if (state.kind === 'saved') {
+    return (
+      <>
+        {live}
+        <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CircleCheckIcon className="size-4 text-success" aria-hidden="true" />
+          {saved}
+        </p>
+      </>
+    );
+  }
   if (state.kind === 'failed') {
     return (
-      <div className="save-state" role="alert">
-        We couldn't save your changes. Check your connection.{' '}
-        <button type="button" onClick={retry}>
-          Try again
-        </button>
-      </div>
+      <>
+        {live}
+        <Alert variant="danger" role="alert" className="py-2">
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            We couldn't save your changes. Check your connection.
+            <Button type="button" variant="outline" size="sm" onClick={retry}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </>
     );
   }
   return live;
@@ -241,40 +299,53 @@ function Conflict({
 
   return (
     <>
-      <p className="visually-hidden" role="status">
+      <p className="sr-only" role="status">
         {status}
       </p>
       {!loaded && (
-        <div className="notice" ref={banner} tabIndex={-1} aria-labelledby="conflict-title">
-          <h2 id="conflict-title">This draft was changed somewhere else</h2>
-          <p>
-            A newer version was saved at {clock(new Date(updatedAt).getTime())}, in another tab, window or device. Your latest changes weren't saved, so
-            nothing was overwritten. Copy anything you want to keep, then load the latest version.
-          </p>
-          {loadFailed && <p role="alert">We couldn't load the latest version. Check your connection and try again.</p>}
-          <button type="button" className="primary" onClick={() => void load()}>
-            Load the latest version
-          </button>
-        </div>
+        // `notice` marks the banner for the e2e; the look is the warning alert (§7).
+        <Alert variant="warning" className="notice mb-6" ref={banner} tabIndex={-1} aria-labelledby="conflict-title">
+          <TriangleAlertIcon aria-hidden="true" />
+          <AlertDescription className="space-y-3">
+            <h2 id="conflict-title" className="font-sans text-xl leading-7">
+              This draft was changed somewhere else
+            </h2>
+            <p>
+              A newer version was saved at {clock(new Date(updatedAt).getTime())}, in another tab, window or device. Your latest changes weren't saved, so
+              nothing was overwritten. Copy anything you want to keep, then load the latest version.
+            </p>
+            {loadFailed && (
+              <p role="alert" className="font-semibold text-danger">
+                We couldn't load the latest version. Check your connection and try again.
+              </p>
+            )}
+            <Button type="button" onClick={() => void load()}>
+              Load the latest version
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
       {unsaved.length > 0 && (
-        <section aria-labelledby="unsaved-title" className="unsaved">
-          <h2 id="unsaved-title">{loaded ? 'Your earlier changes (not saved)' : 'Your unsaved changes'}</h2>
+        <Card role="region" aria-labelledby="unsaved-title" className="mb-6 space-y-4 p-6">
+          <h2 id="unsaved-title" className="font-sans text-xl leading-7">
+            {loaded ? 'Your earlier changes (not saved)' : 'Your unsaved changes'}
+          </h2>
           {unsaved.map(([field, value]) => (
-            <div key={field}>
-              <h3>{FIELD_LABEL[field]}</h3>
-              {field === 'bodyHtml' ? <SafeHtml html={value ?? ''} /> : <p>{value}</p>}
-              <button type="button" onClick={() => void copy(field, value ?? '')}>
+            <div key={field} className="space-y-2">
+              <h3 className="font-semibold">{FIELD_LABEL[field]}</h3>
+              {field === 'bodyHtml' ? <SafeHtml html={value ?? ''} /> : <p className="rounded-lg bg-muted px-3 py-2">{value}</p>}
+              <Button type="button" variant="outline" size="sm" onClick={() => void copy(field, value ?? '')}>
+                <CopyIcon aria-hidden="true" />
                 Copy {FIELD_LABEL[field] === 'Replies go to' ? 'reply-to address' : FIELD_LABEL[field].toLowerCase()}
-              </button>
+              </Button>
             </div>
           ))}
           {loaded && (
-            <button type="button" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               Close
-            </button>
+            </Button>
           )}
-        </section>
+        </Card>
       )}
     </>
   );
@@ -286,30 +357,39 @@ function SafeHtml({ html }: { html: string }) {
   useEffect(() => {
     void import('@postwoman/templating').then(({ emailTemplateClient }) => setClean(emailTemplateClient.filterXSS(html)));
   }, [html]);
-  return clean === null ? null : <div className="readonly-body" dangerouslySetInnerHTML={{ __html: clean }} />;
+  return clean === null ? null : <div className="rounded-lg border border-dashed border-input bg-card p-3" dangerouslySetInnerHTML={{ __html: clean }} />;
 }
 
+/** A confirmation, so alert-dialog (§7, P-5): the safe "Stay on this page" first, focused; Escape stays. */
 function LeaveDialog({ stay, leave }: { stay: () => void; leave: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
   return (
-    <dialog ref={dialog} aria-labelledby="leave-title" aria-describedby="leave-text" onCancel={(e) => (e.preventDefault(), stay())}>
-      <h2 id="leave-title">Leave without saving?</h2>
-      <p id="leave-text">Your latest changes haven't been saved.</p>
-      <button type="button" onClick={stay}>
-        Stay on this page
-      </button>{' '}
-      <button type="button" onClick={leave}>
-        Leave anyway
-      </button>
-    </dialog>
+    <AlertDialog open onOpenChange={(o) => !o && stay()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+          <AlertDialogDescription>Your latest changes haven't been saved.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel size="lg" onClick={stay}>
+            Stay on this page
+          </AlertDialogCancel>
+          <AlertDialogAction size="lg" onClick={leave}>
+            Leave anyway
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
 // --- Steps ---------------------------------------------------------------------------------
 
 export function PlaceholderStep({ step }: { step: 'recipients' | 'test' }) {
-  return <p>{step === 'recipients' ? 'Choosing recipients arrives in a later release.' : 'Test sending arrives in a later release.'}</p>;
+  return (
+    <Card className="p-6 text-muted-foreground">
+      {step === 'recipients' ? 'Choosing recipients arrives in a later release.' : 'Test sending arrives in a later release.'}
+    </Card>
+  );
 }
 
 export function ReviewStep() {
@@ -321,48 +401,59 @@ export function ReviewStep() {
   return (
     <>
       {n > 0 && (
-        <div className="error-summary" ref={summary} tabIndex={-1} aria-labelledby="blockers-title">
-          <h2 id="blockers-title">
-            {n} {n === 1 ? 'thing' : 'things'} to fix before you can send
-          </h2>
-          <ul>
-            {blockers.map((b) => (
-              <li key={b.text}>
-                <a
-                  href={b.step}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate(`../${b.step}`, { state: { focus: b.field } });
-                  }}
-                >
-                  {b.text}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        // Error summary: the danger alert look; `error-summary` marks it for the e2e.
+        <Alert variant="danger" className="error-summary mb-8" ref={summary} tabIndex={-1} aria-labelledby="blockers-title">
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription>
+            <h2 id="blockers-title" className="mb-2 font-sans text-xl leading-7">
+              {n} {n === 1 ? 'thing' : 'things'} to fix before you can send
+            </h2>
+            <ul className="list-disc space-y-1 pl-5">
+              {blockers.map((b) => (
+                <li key={b.text}>
+                  <a
+                    href={b.step}
+                    className="font-semibold text-danger underline underline-offset-3"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(`../${b.step}`, { state: { focus: b.field } });
+                    }}
+                  >
+                    {b.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
       )}
-      <section aria-labelledby="review-message">
-        <h2 id="review-message">Message</h2>
-        <dl>
-          <dt>Sender name</dt>
+      <Card role="region" aria-labelledby="review-message" className="mb-8 p-6">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h2 id="review-message" className="font-sans text-xl leading-7">
+            Message
+          </h2>
+          <Link to="../message" state={{ focusH1: true }} className="text-sm font-semibold text-primary underline underline-offset-3">
+            Edit message
+          </Link>
+        </div>
+        <dl className="grid gap-x-6 gap-y-2 rounded-lg bg-muted p-4 sm:grid-cols-[10rem_1fr]">
+          <dt className="font-semibold">Sender name</dt>
           <dd>{message.fromName?.trim() ? `${message.fromName.trim()} ${draft.sender.via}` : 'Not set'}</dd>
-          <dt>Subject</dt>
+          <dt className="font-semibold">Subject</dt>
           <dd>{message.subject?.trim() || 'Not set'}</dd>
         </dl>
-        <Link to="../message" state={{ focusH1: true }}>
-          Edit message
-        </Link>
-      </section>
-      <p>
-        <button type="button" aria-disabled="true" aria-describedby="send-blocked">
+      </Card>
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" size="lg" unavailable aria-disabled="true" aria-describedby="send-blocked">
+          <SendIcon aria-hidden="true" />
           Send now
-        </button>{' '}
-        <button type="button" aria-disabled="true" aria-describedby="send-blocked">
+        </Button>
+        <Button type="button" variant="outline" size="lg" unavailable aria-disabled="true" aria-describedby="send-blocked">
+          <ClockIcon aria-hidden="true" />
           Schedule
-        </button>
-      </p>
-      <p id="send-blocked">
+        </Button>
+      </div>
+      <p id="send-blocked" className="mt-2 text-sm text-muted-foreground">
         Fix the {n} {n === 1 ? 'item' : 'items'} above first.
       </p>
     </>

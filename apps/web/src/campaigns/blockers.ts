@@ -11,8 +11,12 @@ export interface Blocker {
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const textOf = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
 
-/** `stored` is what the server kept after sanitising, so "Write your message" also covers a body that was only invalid HTML (legacy email-template.service.ts:178-184). */
-export function blockersFor(message: CampaignMessage, stored: CampaignMessage): Blocker[] {
+/**
+ * The editor emits HTML already through the server's sanitiser (SA J3), so the client's body is
+ * what the server stores: "Write your message" also covers a body that was only invalid HTML
+ * (legacy email-template.service.ts:178-184), without waiting for a save.
+ */
+export function blockersFor(message: CampaignMessage): Blocker[] {
   const out: Blocker[] = [];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ text: 'Add a sender name', step: 'message', field: 'fromName' });
@@ -20,7 +24,7 @@ export function blockersFor(message: CampaignMessage, stored: CampaignMessage): 
     out.push({ text: 'Fix the sender name: use only letters, numbers, spaces, dashes and underscores', step: 'message', field: 'fromName' });
   }
   if (!message.subject?.trim()) out.push({ text: 'Add a subject', step: 'message', field: 'subject' });
-  if (!textOf(stored.bodyHtml ?? '') || !textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', step: 'message', field: 'bodyHtml' });
+  if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', step: 'message', field: 'bodyHtml' });
   const replyTo = message.replyTo?.trim() ?? '';
   if (replyTo && !EMAIL.test(replyTo)) out.push({ text: "Fix the reply-to address: it isn't a valid email address", step: 'message', field: 'replyTo' });
   // Recipients and test sending arrive with later stories; until then they always block (J5).
