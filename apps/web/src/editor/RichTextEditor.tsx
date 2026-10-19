@@ -1,6 +1,30 @@
 import { Editor } from '@tiptap/core';
 import { useEffect, useImperativeHandle, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
+import {
+  AlignCenterIcon,
+  AlignJustifyIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  BaselineIcon,
+  BoldIcon,
+  BracesIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ImageIcon,
+  IndentDecreaseIcon,
+  IndentIncreaseIcon,
+  ItalicIcon,
+  LinkIcon,
+  ListIcon,
+  ListOrderedIcon,
+  TableIcon,
+  UnderlineIcon,
+} from 'lucide-react';
+import { Field } from '@/components/field';
+import { buttonVariants } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import { legacyExtensions, listLevel, markUnknownFields, MAX_LIST_LEVELS } from './extensions.js';
 import { toEditorHtml, toStored } from './legacy-html.js';
 import { announce, describeCellSelection, MAX_TABLE, newTable, tableItems } from './table.js';
@@ -39,6 +63,10 @@ const STYLES = [
 ] as const;
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform);
+
+/** Toolbar button (visual-design.md §7): 32 px, 6 px radius; pressed blue wash + navy; unavailable muted. */
+const TB =
+  'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-md border border-transparent text-sm font-medium text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent [&_svg]:size-[18px] [&_svg]:shrink-0';
 const FIELD_ONLY = /^{{\s*\w+\s*}}$/;
 
 /** Field-only URLs stay as typed (legacy RichTextEditor.tsx:104-123); bare hosts get https://. */
@@ -171,7 +199,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
   };
 
   return (
-    <div className="rte" onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
+    <div className="rte max-w-3xl rounded-xl border border-input bg-card" onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
       {editor && !readOnly && (
         <Toolbar
           editor={editor}
@@ -193,7 +221,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
           }}
         />
       )}
-      <div ref={mount} className="rte-body" />
+      <div ref={mount} className="rte-body rounded-b-xl" />
       <p className="sr-only" role="status">
         {said}
       </p>
@@ -215,6 +243,12 @@ export interface Item {
   shortcut?: string;
   /** Opens a dialog (aria-haspopup), so it isn't a toggle. */
   dialog?: boolean;
+  /** A rule before it: starts a group (visual-design.md §7). */
+  sep?: boolean;
+  /** Text label button ("Normal text", Table group) rather than a 32 px icon. */
+  wide?: boolean;
+  /** Outline `sm` button at the end ("Insert field"). */
+  outline?: boolean;
   run?: () => void;
   /** Menu options; `toText` choices return focus to the text, the rest to the menu button. */
   menu?: { label: string; checked?: boolean; swatch?: string; toText?: boolean; run: () => void }[];
@@ -245,18 +279,21 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
     {
       label: `Text style: ${style?.name ?? 'Mixed'}`,
       glyph: style?.name ?? 'Mixed',
+      wide: true,
       menu: STYLES.map((s) => ({
         label: s.name,
         checked: s === style,
         run: () => (s.level ? editor.chain().setHeading({ level: s.level }).run() : editor.chain().setParagraph().run()),
       })),
     },
-    { label: 'Bold', glyph: <b>B</b>, shortcut: 'Control+B', pressed: editor.isActive('bold'), run: () => editor.chain().toggleBold().run() },
-    { label: 'Italic', glyph: <i>I</i>, shortcut: 'Control+I', pressed: editor.isActive('italic'), run: () => editor.chain().toggleItalic().run() },
-    { label: 'Underline', glyph: <u>U</u>, shortcut: 'Control+U', pressed: editor.isActive('underline'), run: () => editor.chain().toggleUnderline().run() },
+    { label: 'Bold', glyph: <BoldIcon />, sep: true, shortcut: 'Control+B', pressed: editor.isActive('bold'), run: () => editor.chain().toggleBold().run() },
+    { label: 'Italic', glyph: <ItalicIcon />, shortcut: 'Control+I', pressed: editor.isActive('italic'), run: () => editor.chain().toggleItalic().run() },
+    { label: 'Underline', glyph: <UnderlineIcon />, shortcut: 'Control+U', pressed: editor.isActive('underline'), run: () => editor.chain().toggleUnderline().run() },
     {
       label: `Text colour: ${colourName}`,
-      glyph: <span className="rte-colour" style={{ borderColor: colour ?? 'currentColor' }}>A</span>,
+      // The icon takes the current colour; every palette colour passes 4.5:1 on the toolbar.
+      glyph: <BaselineIcon style={colour ? { color: colour } : undefined} />,
+      wide: true,
       menu: [
         { label: 'Default', checked: !colour, run: () => editor.chain().unsetColor().run() },
         ...COLOURS.map((c) => ({ label: c.name, swatch: c.value, checked: c.value === colour, run: () => editor.chain().setColor(c.value).run() })),
@@ -264,25 +301,32 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
     },
     ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({
       label: a === 'justify' ? 'Justify' : `Align ${a === 'center' ? 'centre' : a}`,
-      glyph: { left: '⇤', center: '↔', right: '⇥', justify: '☰' }[a],
+      glyph: { left: <AlignLeftIcon />, center: <AlignCenterIcon />, right: <AlignRightIcon />, justify: <AlignJustifyIcon /> }[a],
+      sep: a === 'left',
       pressed: aligned(a),
       run: () => editor.chain().setTextAlign(a).run(),
     })),
-    { label: 'Bulleted list', glyph: '•', pressed: editor.isActive('bulletList'), run: () => editor.chain().toggleBulletList().run() },
-    { label: 'Numbered list', glyph: '1.', pressed: editor.isActive('orderedList'), run: () => editor.chain().toggleOrderedList().run() },
+    { label: 'Bulleted list', glyph: <ListIcon />, sep: true, pressed: editor.isActive('bulletList'), run: () => editor.chain().toggleBulletList().run() },
+    { label: 'Numbered list', glyph: <ListOrderedIcon />, pressed: editor.isActive('orderedList'), run: () => editor.chain().toggleOrderedList().run() },
     {
       label: 'Increase indent',
-      glyph: '→',
+      glyph: <IndentIncreaseIcon />,
       unavailable: listLevel(editor.state) >= MAX_LIST_LEVELS ? `Lists can have up to ${MAX_LIST_LEVELS} levels` : !editor.can().sinkListItem('listItem') && notInList,
       run: () => editor.chain().sinkListItem('listItem').run(),
     },
-    { label: 'Decrease indent', glyph: '←', unavailable: !editor.can().liftListItem('listItem') && notInList, run: () => editor.chain().liftListItem('listItem').run() },
-    { label: 'Link', glyph: '🔗︎', shortcut: 'Control+K', dialog: true, run: () => openDialog('link') },
-    { label: 'Image', glyph: '▣', dialog: true, run: () => openDialog('image') },
-    { label: 'Table', glyph: '▦', dialog: true, unavailable: !!table && "Tables can't go inside tables", run: () => openDialog('table') },
+    { label: 'Decrease indent', glyph: <IndentDecreaseIcon />, unavailable: !editor.can().liftListItem('listItem') && notInList, run: () => editor.chain().liftListItem('listItem').run() },
+    { label: 'Link', glyph: <LinkIcon />, sep: true, shortcut: 'Control+K', dialog: true, run: () => openDialog('link') },
+    { label: 'Image', glyph: <ImageIcon />, dialog: true, run: () => openDialog('image') },
+    { label: 'Table', glyph: <TableIcon />, dialog: true, unavailable: !!table && "Tables can't go inside tables", run: () => openDialog('table') },
     {
       label: 'Insert field',
-      glyph: 'Insert field',
+      glyph: (
+        <>
+          <BracesIcon />
+          Insert field
+        </>
+      ),
+      outline: true,
       unavailable: !fields.length && 'Choose recipients to see their fields, or type {{field}}',
       menu: fields.map((name) => ({
         label: name,
@@ -316,6 +360,7 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
   const render = (item: Item, i: number) => {
       const props = {
         'data-tb': '',
+        className: item.outline ? cn(buttonVariants({ variant: 'outline', size: 'sm', unavailable: !!item.unavailable })) : cn(TB, (item.wide || i >= first) && 'px-2'),
         tabIndex: i === current ? 0 : -1,
         onFocus: () => {
           setActive(i);
@@ -341,27 +386,41 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
           )}
         </>
       );
+      const sep = item.sep && <span key={`sep${i}`} className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />;
       if (item.menu) {
         const fromBraces = item.label === 'Insert field' && picker !== null;
-        return <MenuButton key={i} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} autoOpen={fromBraces} onDismiss={fromBraces ? closePicker : undefined} />;
+        return [
+          sep,
+          <MenuButton key={i} button={props} glyph={item.glyph} why={why} items={item.menu} disabled={!!item.unavailable} autoOpen={fromBraces} onDismiss={fromBraces ? closePicker : undefined} hint={item.outline ? 'Arrow keys to choose, Enter to insert, Escape to close.' : undefined} end={item.outline} />,
+        ];
       }
-      return (
+      return [
+        sep,
         <span key={i} className="rte-item">
           <button type="button" {...props} aria-pressed={item.dialog ? undefined : item.pressed} aria-haspopup={item.dialog ? 'dialog' : undefined} aria-keyshortcuts={isMac ? item.shortcut?.replace('Control', 'Meta') : item.shortcut} onClick={() => !item.unavailable && item.run!()}>
-            <span aria-hidden="true">{item.glyph}</span>
+            <span aria-hidden="true" className="contents">
+              {item.glyph}
+            </span>
           </button>
           {why}
-        </span>
-      );
+        </span>,
+      ];
 
   };
 
   return (
-    <div className={tips ? 'rte-toolbar' : 'rte-toolbar rte-notips'} role="toolbar" aria-label="Message formatting" ref={bar} onKeyDown={onKeyDown} onPointerEnter={() => setTips(true)}>
+    <div
+      className={cn('rte-toolbar flex flex-wrap items-center gap-0.5 rounded-t-xl border-b border-border bg-background p-1.5', !tips && 'rte-notips')}
+      role="toolbar"
+      aria-label="Message formatting"
+      ref={bar}
+      onKeyDown={onKeyDown}
+      onPointerEnter={() => setTips(true)}
+    >
       {items.map((item, i) => render(item, i))}
       {table && (
-        <span role="group" aria-label="Table" className="rte-group">
-          <span className="rte-group-label" aria-hidden="true">
+        <span role="group" aria-label="Table" className="mt-1 flex basis-full flex-wrap items-center gap-0.5 border-t border-border pt-1.5">
+          <span className="mr-1 text-sm font-semibold text-muted-foreground" aria-hidden="true">
             Table:
           </span>
           {table.map((item, j) => render(item, first + j))}
@@ -381,9 +440,13 @@ interface MenuProps {
   /** Opened from outside (typed `{{`): then closing goes through onDismiss, not back to the button. */
   autoOpen?: boolean;
   onDismiss?: (refocus: boolean, typed?: string) => void;
+  /** Hint line at the bottom of the menu (FieldPicker). */
+  hint?: string;
+  /** Pushed to the end of the toolbar, menu opening to the left. */
+  end?: boolean;
 }
 
-function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss }: MenuProps) {
+function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss, hint, end }: MenuProps) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (autoOpen) setOpen(true);
@@ -423,7 +486,7 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss }
   };
 
   return (
-    <span className="rte-item" onBlur={(e) => open && !e.currentTarget.contains(e.relatedTarget) && close(false)}>
+    <span className={cn('rte-item', end && 'ml-auto')} onBlur={(e) => open && !e.currentTarget.contains(e.relatedTarget) && close(false)}>
       <button
         type="button"
         {...button}
@@ -433,11 +496,20 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss }
         onClick={() => !disabled && setOpen(!open)}
         onKeyDown={(e) => e.key === 'ArrowDown' && !disabled && (e.preventDefault(), setOpen(true))}
       >
-        <span aria-hidden="true">{glyph} ▾</span>
+        <span aria-hidden="true" className="contents">
+          {glyph}
+          <ChevronDownIcon className="size-4" />
+        </span>
       </button>
       {why}
       {open && (
-        <ul role="menu" aria-label={String(button['aria-label']).split(':')[0]} className="rte-menu" ref={list} onKeyDown={onMenuKey}>
+        <ul
+          role="menu"
+          aria-label={String(button['aria-label']).split(':')[0]}
+          className={cn('absolute top-full z-20 mt-1 min-w-48 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg', end ? 'right-0' : 'left-0')}
+          ref={list}
+          onKeyDown={onMenuKey}
+        >
           {items.map((it) => (
             <li role="none" key={it.label}>
               <button
@@ -445,17 +517,24 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss }
                 role={radio ? 'menuitemradio' : 'menuitem'}
                 aria-checked={radio ? !!it.checked : undefined}
                 tabIndex={-1}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:font-semibold focus-visible:text-primary aria-checked:font-semibold aria-checked:text-primary"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   it.run();
                   close(!it.toText);
                 }}
               >
-                {it.swatch && <span className="rte-swatch" style={{ background: it.swatch }} aria-hidden="true" />}
+                {it.swatch && <span className="size-4 shrink-0 rounded-sm border border-foreground/40" style={{ background: it.swatch }} aria-hidden="true" />}
                 {it.label}
+                {it.checked && <CheckIcon className="ml-auto size-4" aria-hidden="true" />}
               </button>
             </li>
           ))}
+          {hint && (
+            <li role="none" aria-hidden="true" className="mt-1 border-t border-border px-2.5 pt-1.5 text-xs text-muted-foreground">
+              {hint}
+            </li>
+          )}
         </ul>
       )}
     </span>
@@ -478,20 +557,25 @@ function Dialog({ title, submit, close, onSubmit, children }: { title: string; s
   return (
     <dialog
       ref={ref}
-      className="rte-dialog"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-border bg-popover p-6 text-popover-foreground shadow-lg backdrop:bg-foreground/45"
       aria-labelledby="rte-dialog-title"
       onCancel={(e) => {
         e.preventDefault();
         close();
       }}
     >
-      <form onSubmit={send} noValidate>
-        <h2 id="rte-dialog-title">{title}</h2>
+      <form onSubmit={send} noValidate className="grid gap-4">
+        <h2 id="rte-dialog-title" className="text-xl">
+          {title}
+        </h2>
         {children}
-        <div className="rte-actions">
-          <button type="submit">{submit}</button>
-          <button type="button" onClick={close}>
+        {/* Safe button first, then the action (visual-design.md §7 Dialog). Enter still submits. */}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={close}>
             Cancel
+          </button>
+          <button type="submit" className={buttonVariants()}>
+            {submit}
           </button>
         </div>
       </form>
@@ -500,13 +584,21 @@ function Dialog({ title, submit, close, onSubmit, children }: { title: string; s
 }
 
 function FieldInput({ name, label, error, hint, ...rest }: { name: string; label: string; error?: string | null; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
-  const described = [hint && `rte-${name}-hint`, error && `rte-${name}-error`].filter(Boolean).join(' ') || undefined;
+  const id = `rte-${name}`;
+  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
-    <div className="rte-field">
-      <label htmlFor={`rte-${name}`}>{label}</label>
-      {hint && <p className="rte-hint" id={`rte-${name}-hint`}>{hint}</p>}
-      {error && <p className="rte-error" id={`rte-${name}-error`}>{error}</p>}
-      <input id={`rte-${name}`} name={name} aria-invalid={error ? true : undefined} aria-describedby={described} {...rest} />
+    <Field id={id} label={label} hint={hint} error={error}>
+      <Input id={id} name={name} aria-invalid={error ? true : undefined} aria-describedby={described} {...rest} />
+    </Field>
+  );
+}
+
+/** Native checkbox, navy, 18 px, label to the right (visual-design.md §7). */
+function Check({ id, label, ...rest }: { id: string; label: string } & InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="flex items-center gap-2">
+      <input id={id} type="checkbox" className="size-[18px] accent-primary" {...rest} />
+      <label htmlFor={id}>{label}</label>
     </div>
   );
 }
@@ -536,6 +628,7 @@ function LinkDialog({ editor, at, close }: { editor: Editor; at: At; close: (ins
       {existing && (
         <button
           type="button"
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-self-start')}
           onClick={() => {
             editor.chain().setTextSelection(at).unsetLink().run();
             close(true);
@@ -582,10 +675,7 @@ function ImageDialog({ editor, at, hosts, close }: { editor: Editor; at: At; hos
     <Dialog title="Add image" submit="Insert image" close={() => close(false)} onSubmit={onSubmit}>
       <FieldInput name="src" label="Image address" hint={`Upload the image to ${hosts[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
       <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} disabled={decorative} />
-      <div className="rte-check">
-        <input id="rte-decorative" type="checkbox" checked={decorative} onChange={(e) => setDecorative(e.target.checked)} />
-        <label htmlFor="rte-decorative">The image is decorative (no alt text)</label>
-      </div>
+      <Check id="rte-decorative" label="The image is decorative (no alt text)" checked={decorative} onChange={(e) => setDecorative(e.target.checked)} />
       <FieldInput name="link" label="Link to (optional)" hint="Where the image goes when clicked: a web address or a field" />
     </Dialog>
   );
@@ -617,10 +707,7 @@ function TableDialog({ editor, at, close }: { editor: Editor; at: At; close: (in
     <Dialog title="Add table" submit="Insert table" close={() => close(false)} onSubmit={onSubmit}>
       <FieldInput name="rows" label="Rows" hint={`1 to ${MAX_TABLE}`} error={errors.rows} type="number" min={1} max={MAX_TABLE} defaultValue={3} autoFocus />
       <FieldInput name="cols" label="Columns" hint={`1 to ${MAX_TABLE}`} error={errors.cols} type="number" min={1} max={MAX_TABLE} defaultValue={3} />
-      <div className="rte-check">
-        <input id="rte-header" name="header" type="checkbox" />
-        <label htmlFor="rte-header">First row is a header row</label>
-      </div>
+      <Check id="rte-header" name="header" label="First row is a header row" />
     </Dialog>
   );
 }

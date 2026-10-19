@@ -95,6 +95,10 @@ test('Tab and Shift+Tab leave the editor from a nested list item and change noth
   await page.keyboard.press('Shift+Tab');
   await expect(toolbar(page).locator('[data-tb][tabindex="0"]')).toBeFocused();
   await expect(saved(page)).toHaveText('<ul><li>one<ul><li>two</li></ul></li></ul>');
+  // The focused button's tooltip may cover others; a real pointer entering the toolbar hides it
+  // (editor.css), but Playwright hit-tests before it moves the mouse, so move it first.
+  const bar = (await toolbar(page).boundingBox())!;
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + 3);
   await page.getByRole('button', { name: 'Decrease indent' }).click();
   await expect(saved(page)).toHaveText('<ul><li>one</li><li>two</li></ul>');
 });
@@ -271,7 +275,7 @@ test('editor route bundle size', async ({ browser }) => {
   console.log(`Home page JS: ${kb(homeGz)} gzip\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
   expect(added.length).toBeGreaterThan(0);
   // D-069 (4): the editor stays out of the home page; it loads with the editor route.
-  expect(homeGz, 'home page JS, gzip').toBeLessThan(120 * 1024);
+  expect(homeGz, 'home page JS, gzip (D-075)').toBeLessThan(140 * 1024);
   expect(gz, 'editor route JS, gzip').toBeGreaterThan(100 * 1024);
 });
 
