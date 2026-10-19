@@ -35,7 +35,7 @@ FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-27 | Restyle the editor toolbar, Table group, field picker, field tokens, link/image/table dialogs | `ux/visual-design.md` §7 (RichTextEditor, TableToolbar rows), mockups message-step, FE-25 components | `apps/web/src/editor/**` styling | Uses FE-25's tokens and components; roving focus, aria-pressed, tooltips, forced-colours styles unchanged; editor e2e (30) and axe green; screenshots in the review message | in progress |
+| FE-27 | Restyle the editor toolbar, Table group, field picker, field tokens, link/image/table dialogs | `ux/visual-design.md` §7 (RichTextEditor, TableToolbar rows), mockups message-step, FE-25 components | `apps/web/src/editor/**` styling | Uses FE-25's tokens and components; roving focus, aria-pressed, tooltips, forced-colours styles unchanged; editor e2e (30) and axe green; screenshots in the review message | in review (fef7c08; UX-22) |
 
 ## ux-designer-2 (reviews)
 
