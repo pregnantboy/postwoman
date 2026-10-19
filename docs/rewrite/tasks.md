@@ -17,6 +17,40 @@
   `infra-expert-2`, `ux-designer-2`; Sprint 1 agents were stopped. Same git rule and review protocol (D-038).
   Local: `POSTGRES_HOST_PORT=5433`, `localhost:5173`, mail sink `:8005`.
 
+# Sprint 4 (build): Postmark restyle (S-009)
+
+Human go-ahead 2026-10-19 (D-073): restyle only, no new features. Branch `build/sprint-4` off `build/sprint-3`.
+Source of truth for the look: `ux/visual-design.md` (D-071) and `ux/mockups/`. Behaviour, copy and a11y stay
+as built; every existing unit, Playwright and axe test must still pass. Order: FE-25 first (setup + shell);
+FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
+
+## fullstack-engineer-2 (builds)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-25 | Tailwind v4 + shadcn setup, tokens, fonts, app shell | backlog S-009; `ux/visual-design.md` §3-§6; D-070, D-071 | `apps/web` config, `globals.css`, `components/ui/*`, header/footer/masthead | Tokens exactly as §3; Inter and Fraunces self-hosted; masthead on signed-out pages only (V-6); top nav per V-7; plain CSS removed or reduced to what Tailwind can't do; bundle guard still passes or is raised with a reason; tell fullstack-engineer-editor the component paths | todo |
+| FE-26 | Restyle sign-in, timeout dialogs, campaign list, create dialog, message step, Review, conflict banner | `ux/mockups/*.html`, §7 mapping | restyled pages | Match the mockups; shadcn components per §7 (alert-dialog for confirmations); all copy, focus and live-region behaviour unchanged; e2e:stack + axe green; screenshots of each page attached to the review message | todo |
+
+## fullstack-engineer-editor (builds)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-27 | Restyle the editor toolbar, Table group, field picker, field tokens, link/image/table dialogs | `ux/visual-design.md` §7 (RichTextEditor, TableToolbar rows), mockups message-step, FE-25 components | `apps/web/src/editor/**` styling | Uses FE-25's tokens and components; roving focus, aria-pressed, tooltips, forced-colours styles unchanged; editor e2e (30) and axe green; screenshots in the review message | todo |
+
+## ux-designer-2 (reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-21 | ux/ follow-ups from visual-design.md | visual-design.md "Follow-ups" | `ux/components.md`, `ux/accessibility.md`, J13, wireframes | SGDS references replaced by the shadcn mapping; masthead scope V-6; alert-dialog; V-8 tagline | in progress |
+| UX-22 | Visual + a11y review of FE-25/26/27 | ranges + screenshots, mockups | messages | Matches mockups and tokens; focus visible on every component; contrast per §4; no behaviour regressions | todo |
+
+## system-architect-2 and infra-expert-2 (light reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-22 | Review FE-25 structure | FE-25 range | message | shadcn components live in one place; no new runtime deps beyond Tailwind/shadcn/Radix; bundle guard sane | todo |
+| IE-19 | Review build changes | FE-25 range | message | Fonts self-hosted (no external font CDN, CSP-friendly); Docker build still works | todo |
+
 # Sprint 3 (build): campaign shell
 
 Human chose the campaign shell (2026-10-18): officers can sign in, create an email campaign, write the message
