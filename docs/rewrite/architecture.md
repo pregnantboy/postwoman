@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.7 (2026-10-19, SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.8 (2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -194,7 +194,7 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
     timeout; `touch: false` for requests that aren't officer activity.
   - Auth routes: `POST /api/auth/otp`, `POST /api/auth/login`, `GET /api/auth/session` (the timeout
     poll, `touch: false`), `POST /api/auth/session` ("Stay signed in", and the D-059 activity ping),
-    `POST /api/auth/logout`, `POST /api/auth/logout-everywhere`, `GET /api/auth/config` (public;
+    `POST /api/auth/logout` (this session only; no "sign out everywhere", D-076), `GET /api/auth/config` (public;
     `CONTACT_URL` for the login page, D-058). Logout is POST only (legacy used GET,
     `legacy/backend/src/core/routes/auth.routes.ts:149`).
   - Activity (D-054 (3), D-059): the SPA sends `POST /api/auth/session` on `keydown`/`pointerdown`, at most
@@ -279,7 +279,8 @@ Identity
     **12 hours from login** (D-034); the warning before the 12-hour limit has no extend button (D-054 (6)).
     Login always issues a new id and deletes the one the browser sent (legacy didn't rotate on OTP login,
     `legacy/backend/src/core/middlewares/auth.middleware.ts:92`).
-  - `user_sess:<userId>` set of session hashes for "log out everywhere", TTL 12 h, dead ids pruned at login.
+  - No per-user session index (D-076 removed "sign out everywhere"). A session ends by logout, idle or the
+    12-hour limit; to cut off an officer, ops sets `users.disabled_at`, which every request checks (D-058).
   - `otp:<sha256(email)>` hash `{mac, tries, created}`: HMAC-SHA256 with `OTP_HMAC_KEY` (its own secret, api
     only) over email and code, compared with `timingSafeEqual`. Legacy rules: 8 chars from a 32-char
     alphabet, 4 tries, 10 min, 30 s resend (`legacy/backend/src/core/services/auth.service.ts:25-37`). Lua
@@ -655,7 +656,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 - OTP (S-010) and one.gov.sg (later story) as legacy (F-01, F-02); OTP limits, storage and session details in
   §5.1 and §4.2. Sessions in Redis, cookie `__Host-pw_sess; HttpOnly; Secure; SameSite=Lax` plus the CSRF
   header check (FE-2 D1). 30-minute idle timeout
-  with a 2-minute warning, 12-hour absolute limit (D-034, to confirm against IM8), revocable.
+  with a 2-minute warning, 12-hour absolute limit (D-034, to confirm against IM8); ops revokes an officer by `users.disabled_at` (D-058).
 - API keys (F-70, F-71): issued as `pw_<clientId>_<secret>`, looked up by `client_id` and verified
   against `secret_hash`. Legacy keys are not accepted (D-045). Optional scopes
   (`transactional:email`, `campaigns`), defaulting to all.
@@ -724,13 +725,13 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 ### 8.3 Audit logging
 
-Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout`, `auth.logout_everywhere`. A nightly `jobs:audit-export` writes NDJSON to an S3
+Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). A nightly `jobs:audit-export` writes NDJSON to an S3
 bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retention is a placeholder of
 2 years, pending IM8 (infra.md).
 
 | Area | Actions |
 |---|---|
-| Auth | login success/failure (no OTP values), logout, session revoked, one.gov.sg login |
+| Auth | login success/failure (no OTP values), logout, one.gov.sg login |
 | API keys | created, contacts changed, deleted, first use from a new IP per day |
 | Campaigns | created, renamed, recipients imported, test sent, sent, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
 | Lists | created, members imported, member removed, list deleted |
@@ -859,6 +860,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-18 | system-architect SA-17 (Sprint 3 start) | Campaign shell needs a list index, a sent sort and an autosave concurrency rule | Decided (5.1): `campaigns.version`, `updated_at`, `sent_at`; index `(owner_user_id, created_at DESC) WHERE deleted_at IS NULL`; draft writes are version-checked (409 `version_conflict`), not last-write-wins. 8.3: autosave writes no audit row; `template saved` replaced by `renamed` |
 | 2026-10-18 | system-architect SA-21 (sprint end) | Docs vs code at `712d689` (S-013, S-020, S-021, S-023, S-030, S-031b; reviews SA-18..SA-20 in `notes/system-architect-sprint3-checklists.md`) | Applied (v4.6): owner policies, 404, boot-time check (8.1); create, message save, drafts take anything, caps, NUL, client `{ version, edits }` storage and retry policy (5.1); `params` server-side, "via Postman" (5.1); shared sanitiser built, D-068, editor emits sanitised HTML (4.1, 8.2). Routes as built: `POST`/`GET /api/campaigns`, `GET /api/campaigns/:id` (writer, `touch: false`), `PUT /api/campaigns/:id/message` (`touch: false`). No deviation left open; carried to the send story: From display-name encoding |
 | 2026-10-19 | system-architect SA-22 (Sprint 4 end) | Postmark restyle at `3e3c9fe` (FE-25..FE-27; review in `notes/system-architect-sprint4-checklists.md`) | Applied (v4.7): web UI stack paragraph in 4.1 (shadcn/ui + Tailwind v4, tokens file, self-hosted fonts and CSP, D-074 editor controls, D-075 budgets, SPA served by the api with S-014). No server or schema change in the sprint apart from CSP `font-src 'self'` |
+| 2026-10-19 | human (D-076), code `d52aa3d` | Remove "sign out everywhere" | Applied (v4.8): route list (4.2), no `user_sess:*` set (5.1), audit action (8.3). Revoking an officer's sessions is `users.disabled_at` (D-058), checked on every request |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
