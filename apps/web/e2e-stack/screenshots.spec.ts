@@ -40,6 +40,8 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   mkdirSync(dir, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/login?reason=idle');
+  await expect(page.locator('[data-slot="alert"]')).toBeFocused();
+  await page.screenshot({ path: `${dir}/focus-notice.png` });
   await capture(page, '01-sign-in-after-idle');
   await page.goto('/login');
   await focusShot(page, page.getByRole('textbox', { name: 'Email address' }), 'input');
@@ -110,6 +112,8 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await expect(other.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('textbox', { name: 'Subject' }).fill('From this tab');
   await page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' }).waitFor();
+  await expect(page.locator('.notice')).toBeFocused();
+  await page.screenshot({ path: `${dir}/focus-conflict-banner.png` });
   await capture(page, '09-conflict');
   await focusShot(page, page.getByRole('button', { name: 'Load the latest version' }), 'banner-button');
 

@@ -47,7 +47,7 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', /^mailto:|^https:/);
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByText("You've signed out.")).toBeFocused();
+  await expect(page.locator('[data-slot="alert"]', { hasText: "You've signed out." })).toBeFocused();
   await page.goto('/');
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
 });

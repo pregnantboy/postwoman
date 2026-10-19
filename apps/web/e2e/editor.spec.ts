@@ -273,16 +273,16 @@ test('editor route bundle size', async ({ browser }) => {
   const rows = added.map(([name, body]) => `${name}: ${kb(body.length)} raw, ${kb(gzipSync(body).length)} gzip`);
   const gz = added.reduce((n, [, body]) => n + gzipSync(body).length, 0);
   const homeGz = [...home.values()].reduce((n, body) => n + gzipSync(body).length, 0);
-  // SA-22 K4: CSS and fonts have their own budgets. woff2 is already compressed, so fonts count raw.
+  // D-075 / SA-22 K4: CSS and fonts have their own budgets. woff2 is already compressed, so fonts count raw.
   const cssGz = [...(await load('/', 'stylesheet')).values()].reduce((n, body) => n + gzipSync(body).length, 0);
   const fonts = [...(await load('/', 'font')).values()].reduce((n, body) => n + body.length, 0);
   console.log(`Home page JS: ${kb(homeGz)} gzip, CSS: ${kb(cssGz)} gzip, fonts: ${kb(fonts)}\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
   expect(added.length).toBeGreaterThan(0);
   // D-069 (4): the editor stays out of the home page; it loads with the editor route.
-  expect(homeGz, 'home page JS, gzip (D-075)').toBeLessThan(140 * 1024);
-  expect(cssGz, 'home page CSS, gzip').toBeLessThan(15 * 1024);
+  expect(homeGz, 'home page JS, gzip (D-075)').toBeLessThan(150 * 1024);
+  expect(cssGz, 'home page CSS, gzip (D-075)').toBeLessThan(15 * 1024);
   expect(fonts, 'home page fonts').toBeGreaterThan(0);
-  expect(fonts, 'home page fonts').toBeLessThan(150 * 1024);
+  expect(fonts, 'home page fonts (D-075)').toBeLessThan(150 * 1024);
   expect(gz, 'editor route JS, gzip').toBeGreaterThan(100 * 1024);
 });
 

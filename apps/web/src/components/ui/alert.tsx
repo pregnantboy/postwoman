@@ -3,8 +3,9 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 // Inline alert (§7): 8 px radius, 4 px left bar in the strong colour, tinted fill, 20 px icon. Never auto-hides.
+// Focus is only ever moved here by script (tabIndex -1), which may not match :focus-visible, so `focus:` (2.4.7).
 const alertVariants = cva(
-  "grid grid-cols-[20px_1fr] items-start gap-3 rounded-lg border border-l-4 px-4 py-3.5 text-base text-foreground [&>svg]:mt-0.5 [&>svg]:size-5",
+  "grid grid-cols-[20px_1fr] items-start gap-3 rounded-lg border border-l-4 px-4 py-3.5 text-base text-foreground [&>svg]:mt-0.5 [&>svg]:size-5 focus:outline-2 focus:outline-offset-2 focus:outline-ring",
   {
     variants: {
       variant: {
