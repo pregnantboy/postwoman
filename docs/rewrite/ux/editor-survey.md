@@ -169,7 +169,7 @@ paste, S-038 fallbacks):
 
 S-031a deviations accepted in D-057: bare link hosts get `https://` (legacy added `http://`); the
 trailing empty `<p>` is dropped and alignment is stored on `li`/`td`; Tab is never captured,
-including in tables; a native `<dialog>` stands in for the SGDS modal until the package lands.
+including in tables; a native `<dialog>` is used until the shadcn restyle (D-070; SGDS was dropped).
 7. Preview renders through the same server renderer used for sending (U8).
 8. Reopening or duplicating a saved message and saving without edits produces identical output (U9).
 

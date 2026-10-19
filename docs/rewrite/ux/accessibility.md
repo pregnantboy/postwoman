@@ -18,7 +18,7 @@ perceive the recipient count, they can't catch a wrong send.
 
 | Legacy issue (file) | WCAG | Fix in Postwoman |
 |---|---|---|
-| Filter dropdowns are clickable `div role=listbox` with no keyboard (`legacy/frontend/src/components/dashboard/campaigns/dropdown-filter/DropdownFilter.tsx:84-107`) | 2.1.1, 4.1.2 | Native `select` or SGDS select (components.md §1) |
+| Filter dropdowns are clickable `div role=listbox` with no keyboard (`legacy/frontend/src/components/dashboard/campaigns/dropdown-filter/DropdownFilter.tsx:84-107`) | 2.1.1, 4.1.2 | Native `select` (components.md §1) |
 | Steps are `div role=menuitem` with `onClick`, not focusable (`legacy/frontend/src/components/common/progress-pane/ProgressPane.tsx:19-27`) | 2.1.1, 4.1.2 | CampaignStepper: `nav` > `ol` of links, `aria-current="step"` |
 | Verify/delete/edit are `<i onClick>` icons with no name (`legacy/frontend/src/components/dashboard/settings/credentials/Credentials.tsx:78-95`, `legacy/frontend/src/components/dashboard/settings/custom-from-address/CustomFromAddress.tsx:72-94`) | 2.1.1, 4.1.2, 2.5.8 | Labelled buttons ("Send test from flu@moh.gov.sg"), at least 24×24 px |
 | Send rate toggle is `div role=button` without key handling (`legacy/frontend/src/components/common/send-rate/SendRate.tsx:71-75`) | 2.1.1 | `details`/`summary` or a real button with `aria-expanded` |
@@ -46,7 +46,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 1.3.2 Meaningful sequence | Reading order | DOM order matches the visual order; the stepper comes before the step content. |
 | 1.3.5 Identify input purpose | `autocomplete` | `email` on sign-in and test send, `one-time-code` on OTP. |
 | 1.4.1 Use of colour | Not colour alone | Status badges carry words. Errors have text and an icon. Unknown field tokens have a text warning. |
-| 1.4.3 Contrast (minimum) | 4.5:1 text, 3:1 large | SGDS tokens; check hint text grey and badge text. |
+| 1.4.3 Contrast (minimum) | 4.5:1 text, 3:1 large | Postmark tokens, measured in `visual-design.md` §4 (text and non-text pairs). Re-check the editor's text colours against the card fill. |
 | 1.4.4 Resize text | 200% | Rem-based type; no fixed-height containers for text. |
 | 1.4.10 Reflow | 320 px wide | Single column under 640 px. The stepper collapses to "Step 2 of 4: Recipients" with a menu. Data tables scroll horizontally inside their own region (allowed for tables). |
 | 1.4.11 Non-text contrast | 3:1 for controls, focus | Input borders, focus ring, toggle states, progress bar fill. |
@@ -59,7 +59,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 |---|---|---|
 | 2.1.1 Keyboard | Everything by keyboard | P-10: only real controls. Editor toolbar reachable by Tab with arrow keys inside (roving tabindex). The FieldPicker opens with Enter or `{{`, arrow keys to choose. |
 | 2.1.2 No keyboard trap | Can leave | Dialog trap ends on close. The rich-text editor lets Tab leave (Tab is not captured for indentation; use the list buttons). Tables don't capture Tab either: arrow keys move between cells and Shift+Arrow selects cells for merging (TableToolbar, `components.md`). |
-| 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit (D-034), also warned 2 minutes before, because 2.2.1 has no security exception (copy in `journeys.md` J13). The warning is a modal dialog (native `<dialog>` until SGDS lands, then `sgds-modal`) with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
+| 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit (D-034), also warned 2 minutes before, because 2.2.1 has no security exception (copy in `journeys.md` J13). The warning is a modal confirmation (native `<dialog>` now, shadcn `alert-dialog` in the restyle, D-070) with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
 | 2.2.2 Pause, stop, hide | Moving or auto-updating content | Live stats update in place without motion. The "Updated" time shows the last refresh. Polling continues, but announcements are throttled (P-4). |
 | 2.4.1 Bypass blocks | Skip link | "Skip to main content" first in the tab order. |
 | 2.4.2 Page titled | Useful titles | "Review and send · Flu jab reminder · Postwoman". The title changes on step change. |
@@ -67,7 +67,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 2.4.4 Link purpose | In context | "Edit" links have visually hidden context ("Edit recipients"). |
 | 2.4.6 Headings and labels | Descriptive | Step headings name the step; buttons name the action and object ("Retry 12 failed messages"). |
 | 2.4.7 Focus visible | Always | 2 px+ focus ring, 3:1 against adjacent colours. |
-| **2.4.11 Focus not obscured (minimum)** (new in 2.2) | Focused item not hidden by sticky content | Masthead and nav are not sticky. If FE makes the top nav sticky, add `scroll-padding-top` equal to its height. Dialogs never sit over the focused element behind them, because focus is inside the dialog. |
+| **2.4.11 Focus not obscured (minimum)** (new in 2.2) | Focused item not hidden by sticky content | The masthead (signed-out pages only, V-6) and the nav are not sticky. If FE makes the top nav sticky, add `scroll-padding-top` equal to its height. Dialogs never sit over the focused element behind them, because focus is inside the dialog. |
 | 2.5.3 Label in name | Visible label matches accessible name | Button accessible names start with the visible text. |
 | **2.5.7 Dragging movements** (new in 2.2) | A non-drag alternative | File upload always has a "Choose file" button. No drag-to-reorder anywhere. |
 | **2.5.8 Target size (minimum)** (new in 2.2) | 24×24 CSS px | All controls at least 24×24 px; primary actions 44 px high. Table row actions are text buttons, not 16 px icons (`legacy/frontend/src/components/dashboard/settings/credentials/Credentials.tsx`). |
@@ -92,7 +92,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 
 | SC | Requirement | How |
 |---|---|---|
-| 4.1.2 Name, role, value | Correct semantics | Confirmations use `sgds-modal` with `role="dialog"`, `aria-modal`, a title and `aria-describedby` on the summary (SGDS has no `alertdialog`, FE-3). Native controls first. Custom widgets (stepper, field picker, editor toolbar, tabs) follow the ARIA Authoring Practices patterns. Toggle buttons use `aria-pressed`, disclosures `aria-expanded`. |
+| 4.1.2 Name, role, value | Correct semantics | Confirmations use shadcn `alert-dialog` (`role="alertdialog"`, `aria-modal`, a title and `aria-describedby` on the summary, backdrop clicks ignored). Form dialogs use shadcn `dialog` (`role="dialog"`). Until the restyle, the built dialogs are native `<dialog>` (D-057). Native controls first. Custom widgets (stepper, field picker, editor toolbar, tabs) follow the ARIA Authoring Practices patterns. Toggle buttons use `aria-pressed`, disclosures `aria-expanded`. |
 | 4.1.3 Status messages | Announced without focus | Polite live regions: save indicator (only failures and the recovery after one, so typing isn't interrupted), CSV checking progress, count changes, test send result, campaign status summary (throttled). Errors after an action use `role="alert"`. |
 
 ---
@@ -133,8 +133,8 @@ Citizens reach these from email clients on phones, often with large text setting
 
 | When | Check | Who |
 |---|---|---|
-| Design | This document; contrast checks on SGDS tokens; focus order annotated in wireframes | ux-designer |
-| Sprint 1 | axe + manual keyboard check of every SGDS v3 element we use (`@govtechsg/sgds-web-component` 3.30.0); FE-3 only confirmed they exist | fullstack-engineer + ux-designer |
+| Design | This document; contrast checks on the Postmark tokens (`visual-design.md` §4); focus order annotated in wireframes | ux-designer, ui-designer |
+| Restyle story (D-070) | axe + manual keyboard check of every shadcn component copied into `apps/web`, including forced colours for badges and pressed toolbar buttons (`visual-design.md` §8) | fullstack-engineer + ux-designer |
 | Build (every PR) | Automated axe checks in component tests and end-to-end tests of the three top journeys; lint rule against click handlers on non-interactive elements | fullstack-engineer |
 | Before MVP release | Manual keyboard-only run of journeys 1 to 3; screen reader runs (NVDA + Firefox or Chrome on Windows, VoiceOver + Safari on macOS and iOS), including the idle and 12-hour timeout dialogs (focus on the first button, title and text announced; jsdom can't check these); 200% and 400% zoom; 320 px reflow; Windows high-contrast mode | ux-designer + fullstack-engineer |
 | Before MVP release | Usability sessions with at least 2 officers who use assistive technology, if the agency network allows | ux-designer, product-manager |

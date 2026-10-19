@@ -583,6 +583,7 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 
 | Where | Copy |
 |---|---|
+| Sign-in page (both steps) | Under the sign-in card: "Email citizens, safely and at scale. For Singapore public officers." (V-8, D-071). The gov.sg masthead shows here, as on every signed-out page (V-6) |
 | Email step | Title and `h1` "Sign in". Label "Email address", hint as above. Button "Get code", busy "Sending code…" |
 | Code step | Title and `h1` "Check your email". Label "Code". Hint "We sent an 8-character code to name@agency.gov.sg. It works until 10:52 am." Button "Sign in", busy "Signing in…". Button "Resend code" with "You can ask for a new code in 24 s" next to it. Button "Use a different email" |
 | Code errors | Empty: "Enter the code from your email." Wrong length: "The code has 8 letters and numbers. Check your email and try again." Wrong code: "That code didn't work. You have 3 more tries." (1: "1 more try") Expired or out of tries: "This code has expired or been tried too many times. Ask for a new code." |
@@ -620,8 +621,8 @@ Behaviour:
   (`legacy/frontend/src/locales/en/messages.po:191-192`). It is the `CONTACT_URL` config value
   (D-058; Postwoman's URL waits on Q-029, and until then it may hold a `mailto:`). No `/contact` route.
 - No disabled-account state: MVP has no admin to turn an account off (D-052).
-- Timeout dialogs: a native `<dialog>` opened with `showModal()` until SGDS is in the app (as D-057
-  for the editor), focus on the first button, Escape counts as "Stay signed in".
+- Timeout dialogs: a native `<dialog>` opened with `showModal()` for now (D-057), shadcn
+  `alert-dialog` in the restyle (D-070), focus on the first button, Escape counts as "Stay signed in".
   Times are clock times in SGT, no ticking countdown. The 12-hour warning has no extend button;
   it gives notice because 2.2.1 has no security exception. Closing a dialog returns focus to where
   it was. "Stay signed in" in one tab also clears the warning in other tabs. Only the officer's own

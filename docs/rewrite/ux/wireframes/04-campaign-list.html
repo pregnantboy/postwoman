@@ -10,7 +10,7 @@
   Replaces legacy legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx and
   dropdown-filter/DropdownFilter.tsx. Rename, delete and duplicate (S-022, P1) are not in this
   wireframe's build scope; frame 4 shows where they will go.
-  Grey boxes = layout only. Real visual language comes from SGDS (see components.md).
+  Grey boxes = layout only. Real visual language: "Postmark" (visual-design.md, mockups/). No masthead on signed-in pages (V-6).
 -->
 <style>
   :root { --ink:#222; --muted:#666; --line:#999; --soft:#eee; --bg:#fff; --err:#b00020; --warn:#7a5a00; }
@@ -72,7 +72,6 @@
   <h2 id="f1h">1. First use: no campaigns yet</h2>
   <p class="note">Shown only when the officer has no campaigns at all (not when a search or filter finds nothing; that is frame 5). No search, filter, sort or table. The illustration, if any, is decorative (<code>alt=""</code>). Focus is not moved on load.</p>
   <div class="screen">
-    <div class="masthead">A Singapore Government Agency Website</div>
     <div class="topnav"><strong>Postwoman</strong><span>Campaigns</span><span style="margin-left:auto">you@agency.gov.sg · Sign out · Sign out everywhere</span></div>
     <div class="titlebar"><h1>Campaigns</h1></div>
     <div class="empty">

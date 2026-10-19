@@ -82,7 +82,7 @@
     <div class="banner"><h3>Scheduled for Tue 20 Oct 2026, 9:00 am SGT</h3>
       <p>4,812 recipients from mailing list 'Oct flu list'. We'll email you when it finishes.</p>
       <div class="row"><button>Reschedule</button><button class="danger">Cancel schedule</button></div></div>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f1c">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="f1c">
       <h3 id="f1c">Cancel the schedule for 'Flu jab reminder, Oct 2026'?</h3>
       <p>It won't send on Tue 20 Oct, 9:00 am SGT. The campaign goes back to draft and you can schedule it again.</p>
       <div class="row"><button class="danger">Cancel schedule</button><button>Keep schedule</button></div>
@@ -137,7 +137,7 @@
 <section class="frame" id="f5" aria-labelledby="f5h">
   <h2 id="f5h">5. Stop sending: confirm, stopping, stopped, resume</h2>
   <div class="screen">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f5c">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="f5c">
       <h3 id="f5c">Stop 'Flu jab reminder, Oct 2026'?</h3>
       <p>2,140 messages have already been sent and can't be recalled. The other 2,672 won't be sent unless you resume.</p>
       <div class="row"><button class="danger">Stop sending</button><button>Keep sending</button></div>
@@ -166,7 +166,7 @@
     <div class="banner warn"><h3>Sent to 4,750 of 4,812</h3>
       <p>12 failed for a temporary reason and can be retried. 50 can't be delivered (invalid or bounced).</p>
       <div class="row"><button class="primary">Retry 12 failed messages</button><button>Download delivery report (CSV)</button></div></div>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f7c"><h3 id="f7c">Retry 12 failed messages?</h3><p>Only these 12 are sent again. Nobody who already received it gets a second copy.</p><p>5 more were handed to SES but we never got a result. They may have arrived, so they're not retried unless you choose to.</p><label><input type="checkbox"> Also retry the 5 unconfirmed (some people may get it twice)</label><p class="hint">Unticked by default (D-022, S-056). When ticked, the button reads "Retry 17".</p><div class="row"><button class="primary">Retry 12</button><button>Go back</button></div></div>
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="f7c"><h3 id="f7c">Retry 12 failed messages?</h3><p>Only these 12 are sent again. Nobody who already received it gets a second copy.</p><p>5 more were handed to SES but we never got a result. They may have arrived, so they're not retried unless you choose to.</p><label><input type="checkbox"> Also retry the 5 unconfirmed (some people may get it twice)</label><p class="hint">Unticked by default (D-022, S-056). When ticked, the button reads "Retry 17".</p><div class="row"><button class="primary">Retry 12</button><button>Go back</button></div></div>
     <p class="hint">During retry the banner returns to "Sending" (frame 4) with the count of 12.</p>
   </div>
 </section>

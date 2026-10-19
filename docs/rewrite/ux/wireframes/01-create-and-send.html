@@ -10,7 +10,7 @@
   Legacy paths in frame comments are shortened: common/... and custom-hooks/... are relative to
   legacy/frontend/src/components/; create/... and settings/... to legacy/frontend/src/components/dashboard/;
   services/... to legacy/frontend/src/. Paths starting legacy/ are full.
-  Grey boxes = layout only. Real visual language comes from SGDS (see components.md).
+  Grey boxes = layout only. Real visual language: "Postmark" (visual-design.md, mockups/). No masthead on signed-in pages (V-6).
 -->
 <style>
   :root { --ink:#222; --muted:#666; --line:#999; --soft:#eee; --bg:#fff; --err:#b00020; --ok:#1b6e3a; --warn:#7a5a00; }
@@ -127,7 +127,6 @@
   <h2 id="f2h">2. Message step: auto-save states, field picker, field check, fallback</h2>
   <p class="note">All steps open at any time (free navigation). Auto-save after 1 s idle and on blur. The save indicator announces only failures and the recovery after one (J2), not every save. "Insert field" lists the chosen recipients' columns. Editor: TipTap 3 with our own toolbar (D-020, editor-survey.md).</p>
   <div class="screen">
-    <div class="masthead">A Singapore Government Agency Website</div>
     <div class="topnav"><strong>Postwoman</strong><span>Campaigns</span><span>Mailing lists</span><span>Settings</span><span>Guide</span><span>Contact us</span><span style="margin-left:auto">you@agency.gov.sg · Sign out</span></div>
     <div class="titlebar">
       <div><strong>Flu jab reminder, Oct 2026</strong> <span class="badge">Draft</span></div>
@@ -263,9 +262,9 @@
 <!-- Frame 6. Replaces legacy common/confirm-modal/ConfirmModal.tsx + feedback-modal/FeedbackModal.tsx on send. Implements D-009, F-44, F-93. Fixes #1, #14, #15. -->
 <section class="frame" id="f6" aria-labelledby="f6h">
   <h2 id="f6h">6. Confirm send: default, starting, error</h2>
-  <p class="note">Built on sgds-modal (role="dialog" with aria-describedby on the summary; SGDS has no alertdialog, FE-3). Backdrop click does nothing; Escape is blocked while starting (preventDefault on sgds-close). Initial focus on "Go back" (safe default). Escape = Go back, except while starting. The primary label repeats the action and size. No feedback form here; a small feedback link appears on the campaign page after sending completes.</p>
+  <p class="note">Built on shadcn alert-dialog (role="alertdialog", aria-describedby on the summary; D-070). Backdrop click does nothing; Escape is blocked while starting. Initial focus on "Go back" (safe default). Escape = Go back, except while starting. The primary label repeats the action and size. No feedback form here; a small feedback link appears on the campaign page after sending completes.</p>
   <div class="screen">
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="f6t" aria-describedby="f6d">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="f6t" aria-describedby="f6d">
       <h3 id="f6t">Send this campaign now?</h3>
       <dl class="summary" id="f6d">
         <dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
@@ -295,7 +294,7 @@
 <!-- Frame 7. Replaces legacy create/scheduling-modal/SchedulingModal.tsx. Implements F-46. Fixes #19. -->
 <section class="frame" id="f7" aria-labelledby="f7h">
   <h2 id="f7h">7. Schedule: pick time (SGT), past-time error, confirm</h2>
-  <p class="note">Date: sgds-datepicker. Time: native time input with SGDS styling (sgds-datepicker is date-only, FE-3). Stored in UTC, shown in SGT.</p>
+  <p class="note">Date and time: native date and time inputs styled as inputs, no calendar popover (visual-design.md §7). Stored in UTC, shown in SGT.</p>
   <div class="screen">
     <div class="dialog" role="dialog" aria-labelledby="f7t">
       <h3 id="f7t">Schedule 'Flu jab reminder, Oct 2026'</h3>
