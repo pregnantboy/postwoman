@@ -41,7 +41,9 @@ export function createApp({ logger, auth, routes }: { logger: Logger; auth?: Aut
     redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers.referer'],
   });
 
-  app.use(middleware(helmet()));
+  // Fonts are self-hosted (FE-25), so no `https:` / `data:` fonts. style-src stays helmet's default:
+  // the editor stores inline style attributes (infra.md §1).
+  app.use(middleware(helmet({ contentSecurityPolicy: { directives: { fontSrc: ["'self'"] } } })));
   app.use(middleware(logging));
   app.use(middleware(express.json({ limit: BODY_LIMIT })));
   app.use(middleware(express.urlencoded({ extended: false, limit: BODY_LIMIT })));

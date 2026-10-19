@@ -102,6 +102,13 @@ describe('responses', () => {
     expect(await res.json()).toEqual({ status: 'ok' });
   });
 
+  it('CSP allows only self-hosted fonts and keeps the inline-style default', async () => {
+    const { base } = start();
+    const csp = (await fetch(`${base}/health`)).headers.get('content-security-policy') ?? '';
+    expect(csp.split(';')).toContain("font-src 'self'");
+    expect(csp).toContain("style-src 'self' https: 'unsafe-inline'");
+  });
+
   it('/v1 validation error has exactly the legacy celebrate shape', async () => {
     const { base } = start(testRoutes);
     const res = await post(`${base}/v1/send`, JSON.stringify({ recipient: 'nope' }));
