@@ -567,16 +567,17 @@ function Dialog({ title, submit, close, onSubmit, children }: { title: string; s
       }}
     >
       <form onSubmit={send} noValidate className="grid gap-4">
-        <h2 id="rte-dialog-title" className="text-xl">
+        {/* Same as the app's DialogTitle (components/ui/dialog.tsx). */}
+        <h2 id="rte-dialog-title" className="font-display text-[1.75rem] leading-9 font-semibold">
           {title}
         </h2>
         {children}
         {/* Safe button first, then the action (visual-design.md §7 Dialog). Enter still submits. */}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={close}>
+          <button type="button" className={cn(buttonVariants({ variant: 'outline' }))} onClick={close}>
             Cancel
           </button>
-          <button type="submit" className={buttonVariants()}>
+          <button type="submit" className={cn(buttonVariants())}>
             {submit}
           </button>
         </div>
