@@ -2,8 +2,6 @@
    block below is the guide's, unchanged; app-specific rules follow it. Fonts are self-hosted
    from npm, no font CDN (§5). */
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 /* The optical-size cut, which also covers weight, so large headings get Fraunces's display design (§5). */
 @import "@fontsource-variable/fraunces/opsz.css";
