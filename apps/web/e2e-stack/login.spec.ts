@@ -14,6 +14,17 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await axe(page);
 
+  // Masthead (D-077): only "How to identify" is the control; it shows the panel below the bar.
+  const identify = page.getByRole('button', { name: 'How to identify' });
+  await expect(identify).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('Secure websites use HTTPS')).toBeHidden();
+  await identify.click();
+  await expect(identify).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('Secure websites use HTTPS')).toBeVisible();
+  await axe(page);
+  await identify.click();
+  await expect(page.getByText('Secure websites use HTTPS')).toBeHidden();
+
   const field = page.getByRole('textbox', { name: 'Email address' });
   await field.fill('someone@evilgov.sg');
   await page.getByRole('button', { name: 'Get code' }).click();
@@ -44,7 +55,14 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
   await axe(page);
 
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', /^mailto:|^https:/);
+  // Footer (D-077): these links, in this order, then "Built by" the OGP logo.
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.getByRole('navigation', { name: 'Footer' }).getByRole('link')).toHaveText(['Contact us', 'Terms of Use', 'Privacy Policy', 'Report Vulnerability']);
+  await expect(footer.getByRole('link', { name: 'Contact us' })).toHaveAttribute('href', /^mailto:|^https:/);
+  await expect(footer.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', 'https://go.gov.sg/postman-legal-tnc');
+  await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', 'https://go.gov.sg/postman-privacy');
+  await expect(footer.getByRole('link', { name: 'Report Vulnerability' })).toHaveAttribute('href', 'https://www.tech.gov.sg/report-vulnerability/');
+  await expect(footer.getByRole('link', { name: 'Built by Open Government Products' })).toHaveAttribute('href', 'https://open.gov.sg');
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.locator('[data-slot="alert"]', { hasText: "You've signed out." })).toBeFocused();

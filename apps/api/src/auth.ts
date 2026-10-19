@@ -100,7 +100,7 @@ export function authRoutes(app: Express, deps: AuthDeps) {
   route(app, {
     method: 'get', path: '/api/auth/config', auth: 'public', access: publicAccess,
     params: noParams, query: noQuery, body: noBody,
-    handler: (_i, _req, res) => res.json({ contactUrl: config.CONTACT_URL }),
+    handler: (_i, _req, res) => res.json({ contactUrl: config.CONTACT_URL, termsUrl: config.TERMS_URL, privacyUrl: config.PRIVACY_URL }),
   });
 
   route(app, {

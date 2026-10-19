@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { SignedInContext } from './auth/RequireSession.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { Footer } from './Footer.js';
+import { BuildingIcon, ChevronDownIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -41,10 +42,11 @@ function Wordmark({ to, height, className }: { to: string; height: number; class
   );
 }
 
-/** The Singapore crest, from legacy/frontend/src/assets/img/sg-crest.svg. Decorative: the masthead text says it. */
+/** The Singapore crest: paths from legacy/frontend/src/assets/img/sg-crest.svg, in the gov.sg masthead
+ *  red that one.gov.sg uses (D-077). Decorative: the masthead text says it. */
 function Crest() {
   return (
-    <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="#040651">
+    <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="#db0000">
       <path d="M5.896 11.185c0 0-0.949 1.341 0.294 3.075 0 0 0.196-0.883 2.159-0.883h2.356c2.225 0 3.893-2.126 2.846-4.319 0 0 1.57 0.164 2.095-0.818 0.523-0.981-0.033-1.374-0.818-1.374h-3.959c0 0.704-1.341 0.802-1.341 0h-2.225c0 0-1.669 0-1.701 1.407 0 0 0.377-0.229 0.752-0.261v0.375c0 0-0.458 0.082-0.671 0.197-0.212 0.114-0.523 0.425-0.228 1.227 0.294 0.801 0.409 1.079 0.409 1.079s0.475-0.41 1.244-0.41h0.9c1.602 0 1.308 1.554-0.295 1.554s-1.815-0.85-1.815-0.85z" />
       <path d="M14.255 9.566c0 0 0.54 0.033 0.932-0.31 0 0 3.55 2.765-1.717 8.326-5.268 5.562-1.195 9.162-1.195 9.162s-0.948 0.915-0.409 2.699c0 0-2.191-1.237-3.867-3.338-2.422-3.036-3.902-7.681 2.749-11.386 0 0 4.389-2.208 3.506-5.153z" />
       <path d="M8.829 6.343c0 0 0.709-1.265 2.355-1.265 1.298 0 1.594-0.666 1.594-0.666s0.566-1.079 3.424-1.079c2.619 0 4.384 0.873 5.812 2.039 0 0-3.85-2.388-7.645 0.971h-5.54z" />
@@ -55,19 +57,52 @@ function Crest() {
   );
 }
 
-/** gov.sg masthead (§7): signed-out pages only (V-6). */
+/** gov.sg masthead as on one.gov.sg (§7, D-077): signed-out pages only (V-6). Only "How to identify"
+ *  is the control; the panel opens below the bar. Copy from legacy/frontend/src/components/landing/banner/Banner.tsx. */
 function Masthead() {
+  const [open, setOpen] = useState(false);
   return (
-    <header className="bg-[#f0f0f0] px-4 py-1 text-[0.8125rem] text-[#333]">
-      <details>
-        <summary className="flex cursor-pointer list-none items-center gap-2">
-          <Crest />A Singapore Government Agency Website{' '}
-          <span className="underline underline-offset-3">How to identify</span>
-        </summary>
-        <p className="mt-1 mb-1 max-w-prose">
-          Official website links end with .gov.sg. Government agencies communicate via .gov.sg websites (e.g. go.gov.sg/open).
-        </p>
-      </details>
+    <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">
+      <div className="flex flex-wrap items-center gap-x-2 px-6 py-1 max-sm:px-4">
+        <span className="inline-flex items-center gap-2">
+          <Crest />
+          A Singapore Government Agency Website
+        </span>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="masthead-panel"
+          onClick={() => setOpen(!open)}
+          className="inline-flex min-h-6 cursor-pointer items-center gap-0.5 text-primary underline underline-offset-3"
+        >
+          How to identify
+          <ChevronDownIcon aria-hidden="true" className={cn('size-3.5', open && 'rotate-180')} />
+        </button>
+      </div>
+      <div id="masthead-panel" hidden={!open} className="grid gap-4 px-6 pt-2 pb-4 sm:grid-cols-2 sm:gap-8">
+        <div className="flex gap-2">
+          <BuildingIcon aria-hidden="true" className="size-5 shrink-0 text-[#555]" />
+          <div>
+            <p className="font-semibold">Official website links end with .gov.sg</p>
+            <p className="mt-1 text-sm text-[#555]">
+              Government agencies communicate via <strong>.gov.sg</strong> websites (e.g. go.gov.sg/open).{' '}
+              <a href="https://www.gov.sg/trusted-sites#govsites" className="inline-flex items-center gap-1 text-primary underline underline-offset-3">
+                Trusted websites
+                <SquareArrowOutUpRightIcon aria-hidden="true" className="size-3.5" />
+              </a>
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <LockIcon aria-hidden="true" className="size-5 shrink-0 text-[#555]" />
+          <div>
+            <p className="font-semibold">Secure websites use HTTPS</p>
+            <p className="mt-1 text-sm text-[#555]">
+              Look for a lock or <strong>https://</strong> as an added precaution. Share sensitive information only on official, secure websites.
+            </p>
+          </div>
+        </div>
+      </div>
     </header>
   );
 }

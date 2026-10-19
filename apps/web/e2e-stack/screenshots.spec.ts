@@ -28,6 +28,19 @@ const capture = async (page: Page, name: string) => {
   axeSummary[name] = violations.map((v) => v.id);
 };
 
+// The footer alone, 1280 and 320 px, plain and forced colours (D-077 review).
+const footerShots = async (page: Page, name: string) => {
+  const footer = page.getByRole('contentinfo');
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await footer.screenshot({ path: `${dir}/footer-${name}-${width}.png` });
+    await page.emulateMedia({ forcedColors: 'active' });
+    await footer.screenshot({ path: `${dir}/footer-${name}-${width}-forced-colors.png` });
+    await page.emulateMedia({ forcedColors: 'none' });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+};
+
 // A keypress after focusing gives keyboard modality, so the control shows its :focus-visible ring.
 const focusShot = async (page: Page, control: Locator, name: string) => {
   await control.focus();
@@ -50,8 +63,13 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.goto('/login');
   await focusShot(page, page.getByRole('textbox', { name: 'Email address' }), 'input');
   await focusShot(page, page.getByRole('button', { name: 'Get code' }), 'button');
-  await focusShot(page, page.locator('summary'), 'masthead-disclosure');
+  await focusShot(page, page.getByRole('button', { name: 'How to identify' }), 'masthead-toggle');
   await focusShot(page, page.getByRole('link', { name: 'Contact us' }), 'link');
+  await focusShot(page, page.getByRole('link', { name: 'Built by Open Government Products' }), 'footer-logo-link');
+  await footerShots(page, 'signed-out');
+  await page.getByRole('button', { name: 'How to identify' }).click();
+  await capture(page, '00-masthead-open');
+  await page.getByRole('button', { name: 'How to identify' }).click();
   const email = `shots-${Date.now()}@open.gov.sg`;
   await page.goto('/login');
   await page.getByRole('textbox', { name: 'Email address' }).fill('someone@evilgov.sg');
@@ -66,6 +84,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' }).waitFor();
   await capture(page, '04-campaigns-first-use');
+  await footerShots(page, 'signed-in');
   await focusShot(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }), 'top-nav-link');
   await focusShot(page, page.getByRole('button', { name: 'Sign out', exact: true }), 'ghost-button');
 

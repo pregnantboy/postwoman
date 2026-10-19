@@ -29,6 +29,9 @@ const schema = z.object({
   MAIL_FROM: z.string().default('Postwoman <donotreply@postwoman.localhost>'),
   // The one "Contact us" target: error copy and the footer on every page (D-058; Q-029 open).
   CONTACT_URL: z.url().default('mailto:support@postwoman.localhost'),
+  // Footer legal pages (D-077): legacy's until Postwoman has its own (legacy/frontend/src/locales/en/messages.po:259-268).
+  TERMS_URL: z.url().default('https://go.gov.sg/postman-legal-tnc'),
+  PRIVACY_URL: z.url().default('https://go.gov.sg/postman-privacy'),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).

@@ -217,9 +217,13 @@ describe('OTP login (S-010)', () => {
     expect(logs.join('')).not.toContain('g3@moh.gov.sg');
   });
 
-  it('serves the contact URL the pages link to (D-058)', async () => {
+  it('serves the contact and legal URLs the pages link to (D-058, D-077)', async () => {
     const { call } = start({ CONTACT_URL: 'https://go.gov.sg/postman-contact-us' });
-    expect(await (await call('GET', '/api/auth/config')).json()).toEqual({ contactUrl: 'https://go.gov.sg/postman-contact-us' });
+    expect(await (await call('GET', '/api/auth/config')).json()).toEqual({
+      contactUrl: 'https://go.gov.sg/postman-contact-us',
+      termsUrl: 'https://go.gov.sg/postman-legal-tnc',
+      privacyUrl: 'https://go.gov.sg/postman-privacy',
+    });
   });
 
   it('clicks inside the resend wait use none of the hourly or global budget (SA S3)', async () => {
