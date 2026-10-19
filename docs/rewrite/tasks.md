@@ -28,14 +28,14 @@ FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-25 | Tailwind v4 + shadcn setup, tokens, fonts, app shell | backlog S-009; `ux/visual-design.md` §3-§6; D-070, D-071 | `apps/web` config, `globals.css`, `components/ui/*`, header/footer/masthead | Tokens exactly as §3; Inter and Fraunces self-hosted; masthead on signed-out pages only (V-6); top nav per V-7; plain CSS removed or reduced to what Tailwind can't do; bundle guard still passes or is raised with a reason; tell fullstack-engineer-editor the component paths | todo |
-| FE-26 | Restyle sign-in, timeout dialogs, campaign list, create dialog, message step, Review, conflict banner | `ux/mockups/*.html`, §7 mapping | restyled pages | Match the mockups; shadcn components per §7 (alert-dialog for confirmations); all copy, focus and live-region behaviour unchanged; e2e:stack + axe green; screenshots of each page attached to the review message | todo |
+| FE-25 | Tailwind v4 + shadcn setup, tokens, fonts, app shell | backlog S-009; `ux/visual-design.md` §3-§6; D-070, D-071 | `apps/web` config, `globals.css`, `components/ui/*`, header/footer/masthead | Tokens exactly as §3; Inter and Fraunces self-hosted; masthead on signed-out pages only (V-6); top nav per V-7; plain CSS removed or reduced to what Tailwind can't do; bundle guard still passes or is raised with a reason; tell fullstack-engineer-editor the component paths | in review (1bb3198; SA-22, IE-19, UX-22) |
+| FE-26 | Restyle sign-in, timeout dialogs, campaign list, create dialog, message step, Review, conflict banner | `ux/mockups/*.html`, §7 mapping | restyled pages | Match the mockups; shadcn components per §7 (alert-dialog for confirmations); all copy, focus and live-region behaviour unchanged; e2e:stack + axe green; screenshots of each page attached to the review message | in review (4a435a3; UX-22) |
 
 ## fullstack-engineer-editor (builds)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-27 | Restyle the editor toolbar, Table group, field picker, field tokens, link/image/table dialogs | `ux/visual-design.md` §7 (RichTextEditor, TableToolbar rows), mockups message-step, FE-25 components | `apps/web/src/editor/**` styling | Uses FE-25's tokens and components; roving focus, aria-pressed, tooltips, forced-colours styles unchanged; editor e2e (30) and axe green; screenshots in the review message | todo |
+| FE-27 | Restyle the editor toolbar, Table group, field picker, field tokens, link/image/table dialogs | `ux/visual-design.md` §7 (RichTextEditor, TableToolbar rows), mockups message-step, FE-25 components | `apps/web/src/editor/**` styling | Uses FE-25's tokens and components; roving focus, aria-pressed, tooltips, forced-colours styles unchanged; editor e2e (30) and axe green; screenshots in the review message | in progress |
 
 ## ux-designer-2 (reviews)
 
