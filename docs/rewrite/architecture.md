@@ -715,7 +715,8 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   With `NODE_ENV=production`, `loadConfig(env, service)` refuses to start unless each service has what it
   uses (one image runs all three; IE-16): `api`, `worker` and `migrate` need `DB_SSL_ROOT_CERT` and
   `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL`; `api` alone needs a real `MAIL_FROM`,
-  `CONTACT_URL`, `OTP_HMAC_KEY` and `TRUST_PROXY_HOPS ≥ 1` (`packages/core/src/config.ts`). The default service
+  `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, and explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links, D-077; served by
+  `GET /api/auth/config` with `CONTACT_URL`) (`packages/core/src/config.ts`). The default service
   is `api`, the strictest. When the workers start sending mail (S-05x digests, campaign sends), `MAIL_FROM`
   must extend to `worker`. Config errors name keys, never values. The bundle is `packages/core/certs/rds-ap-southeast-1-bundle.pem`
   (the three ap-southeast-1 G1 roots, checked by the human against the RDS trust store).
