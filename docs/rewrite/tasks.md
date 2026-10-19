@@ -3,7 +3,7 @@
 ## Resume here (2026-10-19, Sprint 4 done, awaiting human review)
 
 - **State:** Sprint 4 (Postmark restyle, S-009) built and reviewed on `build/sprint-4` (off `build/sprint-3`),
-  not pushed. Code final at `3e3c9fe`. Decisions this sprint: D-070..D-075. Sprint 2/3 notes still apply.
+  not pushed. Code final at `6c6350e` (incl. human follow-ups D-076 single Sign out, D-077 one.gov.sg masthead/footer). Decisions this sprint: D-070..D-077. Sprint 2/3 notes still apply.
 - **What changed:** SGDS dropped (D-070); shadcn/ui + Tailwind v4; Postmark look from `ux/visual-design.md`
   (D-071); editor keeps its own controls (D-074); home bundle budget 150 kB JS / 15 kB CSS / 150 kB fonts (D-075);
   CSP `font-src 'self'`; review screenshots in gitignored `apps/web/ux-review/`.
@@ -12,9 +12,11 @@
   Q-027 sender address; Q-009 subdomain label; Google Docs/Outlook paste samples; push branches.
 - **Must land before the first AWS deploy:** S-014 (api serves the SPA behind helmet), S-006 Pulumi (human).
 - **Next sprint candidates:** recipients (S-040..S-043), test send (S-050), send pipeline (S-052a), S-014.
-- **Team:** `fullstack-engineer-2`, `fullstack-engineer-editor`, `system-architect-2`, `infra-expert-2`,
-  `ux-designer-2`; the ui-designer session (`postwoman-52`) is done. Local: `.env` with
-  `POSTGRES_HOST_PORT=5433`, `pnpm run setup`, `localhost:5173`, mail at `:8005`.
+- **Team:** all Sprint 1-4 agents were stopped on 2026-10-19; the next session spawns a fresh team and briefs it
+  from these docs. Lesson: only the PM gives layout rulings to engineers (crossed review messages caused D-077 churn).
+  Uncommitted WIP left in the tree at stop: `apps/web/src/Footer.tsx`, deleted `OgpLogo.tsx`, new `apps/web/src/assets/ogp-logo.svg`
+  (an unrequested CSS-mask logo attempt after the freeze); discard with `git restore apps/web/src && rm -r apps/web/src/assets`.
+  Local: `.env` with `POSTGRES_HOST_PORT=5433`, `pnpm run setup`, `localhost:5173`, mail at `:8005`.
 
 # Sprint 4 (build): Postmark restyle (S-009)
 
