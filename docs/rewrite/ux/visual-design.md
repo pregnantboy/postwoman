@@ -342,14 +342,13 @@ are in rem, so 200% zoom works (1.4.4).
   stepper sits above the form; under 640 px it collapses to "Step 2 of 4: Recipients" with a menu
   (`accessibility.md` 1.4.10).
 - **Footer** (every page, signed in or out; follows one.gov.sg, D-077): paper, top rule, content
-  max width 72 rem, padding 40 px top, 32 px bottom, 24 px sides. Two rows split by a rule:
-  - Row 1: "Postwoman" left (Fraunces 20/600, ink). "Built by" (small, muted) with the Open
-    Government Products logo (28 px high) right.
-  - Row 2: the links left, in this order: Contact us, Terms of Use, Privacy Policy, Report
-    Vulnerability (Inter 14/500, ink, underlined, 24 px apart). "© 2026 Open Government
-    Products" right (small, muted; the year is the current one).
-  - Under 640 px everything stacks, left-aligned: product name, then the links one per line
-    (44 px rows), then "Built by" and the logo, then the copyright.
+  max width 72 rem, padding 32 px top and bottom, 24 px sides. One row, as one.gov.sg:
+  - "Postwoman" (Inter 14/600, ink), then the links Contact us, Terms of Use, Privacy Policy and
+    Report Vulnerability (Inter 14/400, muted, no underline, underlined on hover, 24 px apart),
+    then "Built by" (14, muted) and the Open Government Products logo (24 px high).
+  - No copyright line and no social icons.
+  - Under 640 px the items wrap and centre (as one.gov.sg at 320 px). Each link sits in a row at
+    least 44 px high.
 
 ---
 
@@ -375,8 +374,8 @@ are in rem, so 200% zoom works (1.4.4).
 | FieldPicker, popovers, menus | Card fill, 14 px radius, `lg` shadow, rule border; highlighted option blue wash + navy 600; hint line at the bottom, small muted. |
 | SaveIndicator | Small muted text next to the campaign name, green check when saved; failures use the danger alert (P-1). |
 | EmptyState | Card, centred: envelope illustration, Heading 2, one muted sentence, one primary button (P-9). |
-| Masthead | Follows one.gov.sg (D-077). Grey `#f0f0f0` bar, 13 px `#333`, padding 4 px 24 px. The crest is 16 px (`legacy/frontend/src/assets/img/sg-crest.svg`, `aria-hidden`), then "A Singapore Government Agency Website", then the "How to identify" button (underlined text, with a chevron that turns when open). Open, a panel below the bar (same grey, 16 px padding) holds two blocks side by side, stacked under 640 px. Each block has a lucide icon (`Landmark`, `Lock`; 20 px, navy, `aria-hidden`), a 600 title and a 14 px body. Copy is in `components.md` Masthead. Signed-out pages only (V-6). |
-| Footer | See §6. Links are text links with a visible focus ring; the OGP logo link has `alt="Open Government Products"`. |
+| Masthead | Follows one.gov.sg (D-077). Grey `#f0f0f0` bar, 13 px `#333`, padding 4 px 24 px. The crest is 16 px, red `#DB0000` as on one.gov.sg (legacy `legacy/frontend/src/assets/img/sg-crest.svg` is navy `#040651`; recolour the copy in `apps/web`), `aria-hidden`. Then "A Singapore Government Agency Website", then the "How to identify" button (underlined, `#333`, with a chevron that turns when open). Open, a panel below the bar (same grey, 16 px padding) holds two blocks side by side, stacked under 640 px. Each block has a lucide icon (`Building`, `Lock`; 20 px, muted grey, `aria-hidden`), a 600 title and a 14 px muted body, with **.gov.sg** and **https://** in bold. "Trusted websites" is a link with lucide `SquareArrowOutUpRight` (`aria-hidden`). Copy is in `components.md` Masthead. Signed-out pages only (V-6). |
+| Footer | See §6. Links are muted text links: they're in a footer list, not body text, so they don't need an underline at rest (1.4.1); they underline on hover and show the focus ring. The OGP logo link has `alt="Open Government Products"`. |
 
 ### Mapping from `components.md` to shadcn
 
