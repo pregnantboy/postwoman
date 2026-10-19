@@ -255,16 +255,17 @@ test('image dialog: allowed hosts only, alt text or decorative', async ({ page }
 // S-031s finding 6 / T8: what the editor route adds over the home page, measured in Chromium.
 // vite preview serves uncompressed, so gzip is computed here from the bytes the browser loaded.
 test('editor route bundle size', async ({ browser }) => {
-  const scripts = async (path: string) => {
+  const load = async (path: string, type: 'script' | 'stylesheet' | 'font') => {
     const page = await browser.newPage();
     const bodies = new Map<string, Buffer>();
     page.on('response', async (r) => {
-      if (r.request().resourceType() === 'script' && r.status() === 200) bodies.set(new URL(r.url()).pathname, await r.body());
+      if (r.request().resourceType() === type && r.status() === 200) bodies.set(new URL(r.url()).pathname, await r.body());
     });
     await page.goto(path, { waitUntil: 'networkidle' });
     await page.close();
     return bodies;
   };
+  const scripts = (path: string) => load(path, 'script');
   const home = await scripts('/');
   const editor = await scripts('/editor');
   const added = [...editor].filter(([name]) => !home.has(name));
@@ -272,10 +273,16 @@ test('editor route bundle size', async ({ browser }) => {
   const rows = added.map(([name, body]) => `${name}: ${kb(body.length)} raw, ${kb(gzipSync(body).length)} gzip`);
   const gz = added.reduce((n, [, body]) => n + gzipSync(body).length, 0);
   const homeGz = [...home.values()].reduce((n, body) => n + gzipSync(body).length, 0);
-  console.log(`Home page JS: ${kb(homeGz)} gzip\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
+  // SA-22 K4: CSS and fonts have their own budgets. woff2 is already compressed, so fonts count raw.
+  const cssGz = [...(await load('/', 'stylesheet')).values()].reduce((n, body) => n + gzipSync(body).length, 0);
+  const fonts = [...(await load('/', 'font')).values()].reduce((n, body) => n + body.length, 0);
+  console.log(`Home page JS: ${kb(homeGz)} gzip, CSS: ${kb(cssGz)} gzip, fonts: ${kb(fonts)}\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
   expect(added.length).toBeGreaterThan(0);
   // D-069 (4): the editor stays out of the home page; it loads with the editor route.
   expect(homeGz, 'home page JS, gzip (D-075)').toBeLessThan(140 * 1024);
+  expect(cssGz, 'home page CSS, gzip').toBeLessThan(15 * 1024);
+  expect(fonts, 'home page fonts').toBeGreaterThan(0);
+  expect(fonts, 'home page fonts').toBeLessThan(150 * 1024);
   expect(gz, 'editor route JS, gzip').toBeGreaterThan(100 * 1024);
 });
 
