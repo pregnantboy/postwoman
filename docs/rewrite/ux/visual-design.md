@@ -342,13 +342,16 @@ are in rem, so 200% zoom works (1.4.4).
   stepper sits above the form; under 640 px it collapses to "Step 2 of 4: Recipients" with a menu
   (`accessibility.md` 1.4.10).
 - **Footer** (every page, signed in or out; follows one.gov.sg, D-077): paper, top rule, content
-  max width 72 rem, padding 32 px top and bottom, 24 px sides. One row, as one.gov.sg:
-  - "Postwoman" (Inter 14/600, ink), then the links Contact us, Terms of Use, Privacy Policy and
-    Report Vulnerability (Inter 14/400, muted, no underline, underlined on hover, 24 px apart),
-    then "Built by" (14, muted) and the Open Government Products logo (24 px high).
-  - No copyright line and no social icons.
-  - Under 640 px the items wrap and centre (as one.gov.sg at 320 px). Each link sits in a row at
-    least 44 px high.
+  max width 72 rem, padding 40 px top, 32 px bottom, 24 px sides. As built (41bf8a0):
+  - Row 1: "Postwoman" (Fraunces 20/600, ink). Then a rule.
+  - Row 2: the links Contact us, Terms of Use, Privacy Policy and Report Vulnerability on the left
+    (Inter 14/500, muted, no underline, underlined on hover, 24 px apart). On the right, the
+    "Built by" link (14, muted) with the Open Government Products logo, 28 px high.
+  - No copyright line and no social icons, as one.gov.sg. one.gov.sg uses a single row with no
+    product name. We keep the name (D-077), so it gets its own row.
+  - Under 640 px everything stacks, left-aligned, and each link sits in a row at least 44 px high.
+  - The logo follows the link colour (`currentColor`), so it stays visible in dark forced-colours
+    themes.
 
 ---
 
@@ -386,7 +389,7 @@ element styled with the tokens, because it already meets the behaviour in `compo
 |---|---|---|
 | Masthead | Native (custom) | "How to identify" is a `button` with `aria-expanded`/`aria-controls` (not `summary`, which would make the whole bar the button) |
 | Top navigation | Native `nav` + links | `aria-current="page"` styles the underline |
-| Footer | Native `footer` with a `nav aria-label="Footer"` list | OGP logo: `legacy/frontend/src/assets/img/brand/company-logo-dark.svg` (the dark version; `company-logo.svg` is white for dark backgrounds) |
+| Footer | Native `footer` with a `nav aria-label="Footer"` list | OGP logo from `legacy/frontend/src/assets/img/brand/company-logo-dark.svg`, inlined with `fill="currentColor"` so forced colours can recolour it (`company-logo.svg` is the white version for dark backgrounds) |
 | Button | `button` | Variants: default (primary), outline, ghost, destructive, link; sizes default, `lg`, `sm`, `icon`. Add the busy state |
 | Text input, textarea | `input`, `textarea`, `field` | Move `FieldError` above the control (P-2) |
 | Select | `native-select` | Native unless search is needed (`components.md`) |
