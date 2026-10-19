@@ -16,6 +16,24 @@ describe('loadConfig', () => {
     expect(() => loadConfig({})).toThrow(/^Invalid config: DATABASE_URL$/);
   });
 
+  // The footer renders these as hrefs: https only, and mailto for Contact us (SA, D-077).
+  it.each([
+    ['CONTACT_URL', 'javascript:alert(1)'],
+    ['CONTACT_URL', 'http://go.gov.sg/contact'],
+    ['TERMS_URL', 'javascript:alert(1)'],
+    ['TERMS_URL', 'mailto:legal@example.gov.sg'],
+    ['PRIVACY_URL', 'javascript:alert(1)'],
+    ['PRIVACY_URL', 'data:text/html,hi'],
+  ])('rejects %s=%s', (key, value) => {
+    expect(() => loadConfig({ DATABASE_URL, [key]: value })).toThrow(`Invalid config: ${key}`);
+  });
+
+  it('accepts https links and a mailto Contact us', () => {
+    const urls = { CONTACT_URL: 'mailto:support@example.gov.sg', TERMS_URL: 'https://go.gov.sg/postman-legal-tnc', PRIVACY_URL: 'https://go.gov.sg/postman-privacy' };
+    expect(loadConfig({ DATABASE_URL, ...urls })).toMatchObject(urls);
+    expect(loadConfig({ DATABASE_URL, CONTACT_URL: 'https://go.gov.sg/postman-contact-us' }).CONTACT_URL).toBe('https://go.gov.sg/postman-contact-us');
+  });
+
   // D-053: URL params would override the app's TLS and timeout settings.
   it.each(['?sslmode=no-verify', '?sslmode=disable', '?sslrootcert=/tmp/ca.pem', '?options=-c%20statement_timeout%3D0'])(
     'rejects a DB URL with a query string (%s), naming the key only',

@@ -1,6 +1,6 @@
 // The Open Government Products logo: legacy/frontend/src/assets/img/brand/company-logo-dark.svg,
 // inline with fill="currentColor" so forced colours repaint it as link text (D-077, UX review);
-// an <img> keeps its indigo and vanishes on a dark contrast theme. Callers set the colour (LinkText in forced colours).
+// an <img> keeps its indigo and vanishes on a dark contrast theme. It inherits the link's colour.
 export function OgpLogo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 170 44" role="img" aria-label="Open Government Products" focusable="false" className={className}>
