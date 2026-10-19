@@ -342,14 +342,14 @@ are in rem, so 200% zoom works (1.4.4).
   stepper sits above the form; under 640 px it collapses to "Step 2 of 4: Recipients" with a menu
   (`accessibility.md` 1.4.10).
 - **Footer** (every page, signed in or out; follows one.gov.sg, D-077): paper, top rule, content
-  max width 72 rem, padding 40 px top, 32 px bottom, 24 px sides. As built (41bf8a0):
-  - Row 1: "Postwoman" (Fraunces 20/600, ink). Then a rule.
-  - Row 2: the links Contact us, Terms of Use, Privacy Policy and Report Vulnerability on the left
-    (Inter 14/500, muted, no underline, underlined on hover, 24 px apart). On the right, the
-    "Built by" link (14, muted) with the Open Government Products logo, 28 px high.
-  - No copyright line and no social icons, as one.gov.sg. one.gov.sg uses a single row with no
-    product name. We keep the name (D-077), so it gets its own row.
-  - Under 640 px everything stacks, left-aligned, and each link sits in a row at least 44 px high.
+  max width 72 rem, padding 32 px top and bottom, 24 px sides. One row, as one.gov.sg (built in
+  947a9d9):
+  - "Postwoman" (Inter 14/600, ink), then the links Contact us, Terms of Use, Privacy Policy and
+    Report Vulnerability (Inter 14/500, muted, no underline, underlined on hover, 24 px apart),
+    then "Built by" (14, muted) and the Open Government Products logo, 24 px high.
+  - No copyright line and no social icons.
+  - Under 640 px the items wrap and centre, as one.gov.sg does. Each link sits in a row at least
+    44 px high.
   - The logo follows the link colour (`currentColor`), so it stays visible in dark forced-colours
     themes.
 
