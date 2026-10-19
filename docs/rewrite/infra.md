@@ -743,7 +743,7 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
 `AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
 `DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5), `MAIL_FROM`
-(plain, required in production; the address waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
+(plain, required in production; the address waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
 `OTP_IP_VERIFIES_PER_15_MIN` (200), `OTP_GLOBAL_SENDS_PER_10_MIN` (3000) (D-054, D-056; PROPOSED until Q-012). SES uses the SDK's
 `AWS_REGION` and the task role. Build-time, test only: `VITE_EDITOR_HARNESS=1` compiles the `/editor` test harness into the SPA. Only
@@ -805,14 +805,14 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM` (Q-027), `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM` (Q-027), `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
   Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 647967f): all three
   need `DB_SSL_ROOT_CERT` and `DB_OPTIONS`; `api` and `worker-*` need a `rediss://` `REDIS_URL`; only `api` needs
-  `OTP_HMAC_KEY`, `MAIL_FROM`, `CONTACT_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
+  `OTP_HMAC_KEY`, `MAIL_FROM`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
 - **SES in IaC:** the one sender identity (Easy DKIM, MAIL FROM, and the DKIM/MX/SPF records in the
   Route 53 zone), both configuration sets and their event destinations. Nothing is created at runtime
   (D-052).
