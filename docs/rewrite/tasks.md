@@ -1,21 +1,20 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-18, Sprint 3 done, awaiting human review)
+## Resume here (2026-10-19, Sprint 4 done, awaiting human review)
 
-- **State:** Sprint 3 (campaign shell) built and reviewed on `build/sprint-3` (off `build/sprint-2`), not pushed.
-  Code final at `712d689`. Stories done: S-013, S-020, S-021, S-023, S-030, S-031b (except the human SR pass),
-  plus the S-010 footer carry-over. Decisions this sprint: D-061..D-069. Sprint 2 notes below still apply.
-- **Docs in step:** `architecture.md` v4.6 (e287d1f), `infra.md` (dbe3f3b), `ux/` (UX-20 commit).
-- **Human to-dos:** (1) editor screen-reader pass, 43 checks in `notes/fullstack-engineer-editor-s031a-checklist.md`,
-  plus timeout-dialog focus (checks 3 and 4 reopen D-020 if they fail); (2) Q-027 sender address (production
-  refuses the local default); Q-009 subdomain label; Q-012 volumes; infra questions parked (Q-016..Q-018);
-  (3) Google Docs/Outlook paste samples when convenient (D-063); (4) push + `NPM_TASKFORCESH_TOKEN` secret.
-- **Carried forward:** send blocked by design until S-040 (recipients) and S-050 (test send); image hosts
-  hard-coded until S-033; From display-name encoding in S-052a; campaign list row actions (S-022); BCC me (S-035);
-  insert-field button in the subject; `e2e:stack` not in CI.
-- **Team:** Sprint 2/3 agents are `fullstack-engineer-2`, `fullstack-engineer-editor`, `system-architect-2`,
-  `infra-expert-2`, `ux-designer-2`; Sprint 1 agents were stopped. Same git rule and review protocol (D-038).
-  Local: `POSTGRES_HOST_PORT=5433`, `localhost:5173`, mail sink `:8005`.
+- **State:** Sprint 4 (Postmark restyle, S-009) built and reviewed on `build/sprint-4` (off `build/sprint-3`),
+  not pushed. Code final at `3e3c9fe`. Decisions this sprint: D-070..D-075. Sprint 2/3 notes still apply.
+- **What changed:** SGDS dropped (D-070); shadcn/ui + Tailwind v4; Postmark look from `ux/visual-design.md`
+  (D-071); editor keeps its own controls (D-074); home bundle budget 150 kB JS / 15 kB CSS / 150 kB fonts (D-075);
+  CSP `font-src 'self'`; review screenshots in gitignored `apps/web/ux-review/`.
+- **Docs in step:** `architecture.md` v4.7 (082d02e), `infra.md` (89b035d), `ux/` (420eaa9, 477a484).
+- **Human to-dos:** editor screen-reader pass, 43 checks (`notes/fullstack-engineer-editor-s031a-checklist.md`);
+  Q-027 sender address; Q-009 subdomain label; Google Docs/Outlook paste samples; push branches.
+- **Must land before the first AWS deploy:** S-014 (api serves the SPA behind helmet), S-006 Pulumi (human).
+- **Next sprint candidates:** recipients (S-040..S-043), test send (S-050), send pipeline (S-052a), S-014.
+- **Team:** `fullstack-engineer-2`, `fullstack-engineer-editor`, `system-architect-2`, `infra-expert-2`,
+  `ux-designer-2`; the ui-designer session (`postwoman-52`) is done. Local: `.env` with
+  `POSTGRES_HOST_PORT=5433`, `pnpm run setup`, `localhost:5173`, mail at `:8005`.
 
 # Sprint 4 (build): Postmark restyle (S-009)
 
