@@ -199,7 +199,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
   };
 
   return (
-    <div className="rte max-w-3xl rounded-xl border border-input bg-card" onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
+    <div className="rte rounded-xl border border-input bg-card" onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
       {editor && !readOnly && (
         <Toolbar
           editor={editor}
@@ -211,11 +211,13 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
             const at = picker;
             setPicker(null);
             if (refocus && at !== null) {
-              editor.commands.setTextSelection(at + 2);
+              // The caret is still where typing stopped (the menu only took DOM focus), which may be
+              // past the braces if keys arrived before the menu opened, so it isn't moved.
               editor.view.focus();
               // Typing on after `{{`: the key goes into the text, so `{{name}}` can still be typed;
-              // Backspace takes back the second brace, as if the menu had never opened.
-              if (typed === 'Backspace') editor.commands.deleteRange({ from: at + 1, to: at + 2 });
+              // Backspace deletes as it would have, as if the menu had never opened.
+              const { from } = editor.state.selection;
+              if (typed === 'Backspace') editor.commands.deleteRange({ from: from - 1, to: from });
               else if (typed) editor.commands.insertContent(typed, { applyInputRules: true });
             }
           }}
