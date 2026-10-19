@@ -22,3 +22,15 @@ At sprint end (SA-22 second half): one line in `architecture.md` §4.1 on the we
 
 | Date | Range | Result | Findings sent |
 |---|---|---|---|
+| 2026-10-19 | `1bb3198` (FE-25), `4a435a3` (FE-26, for K5/K6) | **No fails; K4 waits on a ruling; 2 should-fix.** At `4a435a3` in a clean worktree: lint, typecheck clean, 187 unit green; my `vite build`: home JS 138.5 kB gzip, CSS 7.7 kB gzip | fullstack-engineer-2 + team-lead, 2026-10-19 |
+
+### SA-22: FE-25 (`1bb3198`)
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| K1 | pass | `apps/web/src/components/ui/*` (shadcn, `components.json`), one `cn()` in `src/lib/utils.ts`; `components/field.tsx` is an app composite over them, not a duplicate |
+| K2 | pass, 1 should-fix | runtime: `radix-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react`, `@fontsource-variable/{inter,fraunces}`; dev: `tailwindcss`, `@tailwindcss/vite`, `tw-animate-css`, `shadcn`. Should-fix: `shadcn` (the whole CLI) is a devDependency only for `@import "shadcn/tailwind.css"` (`styles/globals.css`); the lockfile grew about 4,500 lines. Copy that CSS (or the parts used) into `styles/` and run the CLI with `pnpm dlx shadcn` when adding components |
+| K3 | pass | fonts from `@fontsource-variable/*`, bundled woff2 served from the app's origin; `unicode-range` means a page loads only the subsets it uses (Latin: Inter 48 kB + Fraunces 67 kB) |
+| K4 | **pending ruling**; 1 should-fix | home JS now 134-138 kB gzip against the 120 kB guard (`apps/web/e2e/editor.spec.ts:268`); proposal to raise to 150 kB is with team-lead. I agree with 150: the growth is Radix (~10 kB), `tailwind-merge` (~8 kB) and class strings, not the editor, which stays lazy. Should-fix: the guard counts `resourceType() === 'script'` only, so CSS and fonts are unbudgeted; add CSS (e.g. < 15 kB gzip, now 7.7) and the font bytes loaded by `/` (e.g. < 150 kB, now about 115) to the same test |
+| K5 | pass | Radix dialogs replace native `<dialog>`; `RequireSession.test.tsx` re-pointed to `role="alertdialog"` and now also asserts focus on "Stay signed in"; `login.spec.ts` selector re-pointed; nothing deleted |
+| K6 | pass | no change under `apps/api` or `packages/` in `712d689..4a435a3` |
