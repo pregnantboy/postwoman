@@ -270,7 +270,7 @@ export function CampaignsPage() {
           aria-labelledby="campaigns-caption"
           aria-busy={loading || undefined}
           tabIndex={0}
-          className={cn('overflow-x-auto', loading && 'opacity-60')}
+          className={cn('relative overflow-x-auto', loading && 'opacity-60')}
         >
           <Table className="min-w-[48rem]">
             <TableCaption id="campaigns-caption" className="sr-only">
@@ -316,7 +316,7 @@ export function CampaignsPage() {
           </Table>
         </Card>
         {pages > 1 && (
-          <nav aria-label="Pages of campaigns" className="mt-4 flex items-center gap-3">
+          <nav aria-label="Pages of campaigns" className="mt-4 flex flex-wrap items-center gap-3">
             <Button
               type="button"
               variant="outline"
@@ -328,7 +328,7 @@ export function CampaignsPage() {
               <ChevronLeftIcon aria-hidden="true" />
               Previous page
             </Button>
-            <span className="text-sm tabular-nums">
+            <span className="text-sm whitespace-nowrap tabular-nums">
               Page {page} of {pages}
             </span>
             <Button

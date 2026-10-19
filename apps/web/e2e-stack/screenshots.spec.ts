@@ -1,35 +1,73 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { codeFor } from './signin.js';
 
 // Screenshots of every restyled page for the visual review (UX-22). Run on purpose only:
 // SCREENSHOTS=1 pnpm --filter @postwoman/web e2e:stack e2e-stack/screenshots.spec.ts
+// Each state: 1280 px, 320 px, 1280 px in forced colours, and its axe result (JSON). Plus one
+// viewport shot per kind of focused control.
 test.skip(!process.env.SCREENSHOTS, 'screenshots only on request');
-const out = (name: string) => `test-results-stack/screenshots/${name}.png`;
+const dir = 'test-results-stack/ux-22';
+const axeSummary: Record<string, string[]> = {};
+
+const capture = async (page: Page, name: string) => {
+  await page.screenshot({ path: `${dir}/${name}-1280.png`, fullPage: true });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.screenshot({ path: `${dir}/${name}-1280-forced-colors.png`, fullPage: true });
+  await page.emulateMedia({ forcedColors: 'none' });
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} reflows at 320 px`).toBe(320);
+  await page.screenshot({ path: `${dir}/${name}-320.png`, fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  writeFileSync(`${dir}/${name}-axe.json`, JSON.stringify(violations, null, 2));
+  axeSummary[name] = violations.map((v) => v.id);
+};
+
+// A keypress after focusing gives keyboard modality, so the control shows its :focus-visible ring.
+const focusShot = async (page: Page, control: Locator, name: string) => {
+  await control.focus();
+  await page.keyboard.press('Shift');
+  expect(await control.evaluate((el) => el.matches(':focus-visible')), name).toBe(true);
+  await page.screenshot({ path: `${dir}/focus-${name}.png` });
+};
 
 test('sign-in, list, create, message, review, conflict, timeout', async ({ page, context }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
+  mkdirSync(dir, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/login?reason=idle');
-  await page.screenshot({ path: out('01-sign-in-after-idle'), fullPage: true });
+  await capture(page, '01-sign-in-after-idle');
+  await page.goto('/login');
+  await focusShot(page, page.getByRole('textbox', { name: 'Email address' }), 'input');
+  await focusShot(page, page.getByRole('button', { name: 'Get code' }), 'button');
+  await focusShot(page, page.locator('summary'), 'masthead-disclosure');
+  await focusShot(page, page.getByRole('link', { name: 'Contact us' }), 'link');
   const email = `shots-${Date.now()}@open.gov.sg`;
   await page.goto('/login');
   await page.getByRole('textbox', { name: 'Email address' }).fill('someone@evilgov.sg');
   await page.getByRole('button', { name: 'Get code' }).click();
-  await page.screenshot({ path: out('02-sign-in-error'), fullPage: true });
+  await capture(page, '02-sign-in-error');
   await page.getByRole('textbox', { name: 'Email address' }).fill(email);
   await page.getByRole('button', { name: 'Get code' }).click();
   await page.getByRole('heading', { name: 'Check your email' }).waitFor();
-  await page.screenshot({ path: out('03-code-step'), fullPage: true });
+  await capture(page, '03-code-step');
+  await focusShot(page, page.getByRole('button', { name: 'Use a different email' }), 'link-button');
   await page.getByRole('textbox', { name: 'Code' }).fill(await codeFor(email));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' }).waitFor();
-  await page.screenshot({ path: out('04-campaigns-first-use'), fullPage: true });
+  await capture(page, '04-campaigns-first-use');
+  await focusShot(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }), 'top-nav-link');
+  await focusShot(page, page.getByRole('button', { name: 'Sign out', exact: true }), 'ghost-button');
 
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  await page.screenshot({ path: out('05-create-dialog-error'), fullPage: true });
+  await capture(page, '05-create-dialog-error');
+  await focusShot(page, page.getByRole('radio', { name: 'Password-protected email' }), 'radio-card');
+  await focusShot(page, page.getByRole('dialog').getByRole('button', { name: 'Cancel' }), 'dialog-outline-button');
   await page.getByRole('textbox', { name: 'Campaign name' }).fill('Flu jab reminder, Oct 2026');
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('heading', { level: 1, name: 'Message' }).waitFor();
@@ -38,11 +76,14 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear residents, your flu vaccination is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.screenshot({ path: out('06-message-step'), fullPage: true });
+  await capture(page, '06-message-step');
+  await focusShot(page, page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: /Recipients/ }), 'stepper-link');
+  await focusShot(page, page.getByRole('link', { name: /^Next/ }), 'link-as-button');
 
   await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
   await page.getByRole('heading', { level: 2, name: /things? to fix/ }).waitFor();
-  await page.screenshot({ path: out('07-review-blockers'), fullPage: true });
+  await capture(page, '07-review-blockers');
+  await focusShot(page, page.getByRole('button', { name: 'Send now' }), 'unavailable-button');
 
   for (let i = 2; i <= 12; i++) {
     await page.goto('/campaigns');
@@ -54,7 +95,11 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   }
   await page.goto('/campaigns');
   await page.getByText(/^Showing 1 to 10 of/).waitFor();
-  await page.screenshot({ path: out('08-campaigns-list'), fullPage: true });
+  await capture(page, '08-campaigns-list');
+  await focusShot(page, page.locator('#campaign-search'), 'search-input');
+  await focusShot(page, page.locator('#campaign-status'), 'select');
+  await focusShot(page, page.getByRole('link', { name: 'Campaign 12' }), 'table-link');
+  await focusShot(page, page.getByRole('button', { name: 'Next page' }), 'pager-button');
 
   await page.goto('/campaigns?q=Flu');
   await page.getByRole('link', { name: 'Flu jab reminder, Oct 2026' }).click();
@@ -65,7 +110,8 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await expect(other.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('textbox', { name: 'Subject' }).fill('From this tab');
   await page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' }).waitFor();
-  await page.screenshot({ path: out('09-conflict'), fullPage: true });
+  await capture(page, '09-conflict');
+  await focusShot(page, page.getByRole('button', { name: 'Load the latest version' }), 'banner-button');
 
   // Age the session in Redis to 28.5 minutes idle; the page warns on its next check.
   const id = (await context.cookies()).find((c) => c.name === '__Host-pw_sess')!.value;
@@ -76,5 +122,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.close();
   await other.goto(draftUrl);
   await other.getByRole('alertdialog').waitFor({ timeout: 15_000 });
-  await other.screenshot({ path: out('10-idle-warning'), fullPage: true });
+  await capture(other, '10-idle-warning');
+  await focusShot(other, other.getByRole('button', { name: 'Sign out' }), 'alert-dialog-outline-button');
+  writeFileSync(`${dir}/axe-summary.json`, JSON.stringify(axeSummary, null, 2));
 });
