@@ -1,6 +1,7 @@
 # Visual design: Postmark
 
-Owner: ui-designer. Status: **approved by the human, 2026-10-19.**
+Owner: ux-designer-2 (from ui-designer, whose session ended). Status: **approved by the human,
+2026-10-19**; masthead and footer updated for D-077, sign-out for D-076.
 Inputs: D-070 (`decisions.md`), `ux/accessibility.md`, `ux/components.md`, `ux/journeys.md`,
 wireframes 01 and 04, legacy colours `legacy/frontend/src/styles/_variables.scss`.
 Built on **shadcn/ui + Tailwind CSS v4** (D-070). This guide decides how things look; behaviour
@@ -335,12 +336,20 @@ are in rem, so 200% zoom works (1.4.4).
 - **Signed-in pages:** app bar 64 px, paper, bottom rule, **not sticky** (2.4.11): logo + wordmark,
   main nav links 24 px apart (current: `aria-current="page"`, ink 700 with a 3 px navy underline 8 px
   below the text, so the state isn't colour alone; hover: ink with a 1 px underline),
-  officer's address, "Sign out", "Sign out everywhere". Content max width 72 rem, padding 32 px top
+  officer's address, "Sign out" (one button, D-076). Content max width 72 rem, padding 32 px top
   and 24 px sides. Page header: Heading 1 left, the page's one primary action right.
 - **Campaign steps:** a 13 rem stepper column and a form up to 54 rem wide. Under 1024 px the
   stepper sits above the form; under 640 px it collapses to "Step 2 of 4: Recipients" with a menu
   (`accessibility.md` 1.4.10).
-- **Footer:** paper, top rule, "Contact us" in the same place on every page (3.2.6).
+- **Footer** (every page, signed in or out; follows one.gov.sg, D-077): paper, top rule, content
+  max width 72 rem, padding 40 px top, 32 px bottom, 24 px sides. Two rows split by a rule:
+  - Row 1: "Postwoman" left (Fraunces 20/600, ink). "Built by" (small, muted) with the Open
+    Government Products logo (28 px high) right.
+  - Row 2: the links left, in this order: Contact us, Terms of Use, Privacy Policy, Report
+    Vulnerability (Inter 14/500, ink, underlined, 24 px apart). "© 2026 Open Government
+    Products" right (small, muted; the year is the current one).
+  - Under 640 px everything stacks, left-aligned: product name, then the links one per line
+    (44 px rows), then "Built by" and the logo, then the copyright.
 
 ---
 
@@ -366,7 +375,8 @@ are in rem, so 200% zoom works (1.4.4).
 | FieldPicker, popovers, menus | Card fill, 14 px radius, `lg` shadow, rule border; highlighted option blue wash + navy 600; hint line at the bottom, small muted. |
 | SaveIndicator | Small muted text next to the campaign name, green check when saved; failures use the danger alert (P-1). |
 | EmptyState | Card, centred: envelope illustration, Heading 2, one muted sentence, one primary button (P-9). |
-| Masthead | Grey `#f0f0f0` bar, 13 px `#333`, crest, "A Singapore Government Agency Website", "How to identify" expander. Signed-out pages only (V-6). |
+| Masthead | Follows one.gov.sg (D-077). Grey `#f0f0f0` bar, 13 px `#333`, padding 4 px 24 px. The crest is 16 px (`legacy/frontend/src/assets/img/sg-crest.svg`, `aria-hidden`), then "A Singapore Government Agency Website", then the "How to identify" button (underlined text, with a chevron that turns when open). Open, a panel below the bar (same grey, 16 px padding) holds two blocks side by side, stacked under 640 px. Each block has a lucide icon (`Landmark`, `Lock`; 20 px, navy, `aria-hidden`), a 600 title and a 14 px body. Copy is in `components.md` Masthead. Signed-out pages only (V-6). |
+| Footer | See §6. Links are text links with a visible focus ring; the OGP logo link has `alt="Open Government Products"`. |
 
 ### Mapping from `components.md` to shadcn
 
@@ -375,9 +385,9 @@ element styled with the tokens, because it already meets the behaviour in `compo
 
 | `components.md` item | Build with | Notes |
 |---|---|---|
-| Masthead | Native (custom) | `details`/`summary` for "How to identify" |
+| Masthead | Native (custom) | "How to identify" is a `button` with `aria-expanded`/`aria-controls` (not `summary`, which would make the whole bar the button) |
 | Top navigation | Native `nav` + links | `aria-current="page"` styles the underline |
-| Footer | Native | |
+| Footer | Native `footer` with a `nav aria-label="Footer"` list | OGP logo: `legacy/frontend/src/assets/img/brand/company-logo-dark.svg` (the dark version; `company-logo.svg` is white for dark backgrounds) |
 | Button | `button` | Variants: default (primary), outline, ghost, destructive, link; sizes default, `lg`, `sm`, `icon`. Add the busy state |
 | Text input, textarea | `input`, `textarea`, `field` | Move `FieldError` above the control (P-2) |
 | Select | `native-select` | Native unless search is needed (`components.md`) |

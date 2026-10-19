@@ -592,10 +592,11 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postwoman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
 | 12-hour warning (2 min before) | Dialog title "You'll need to sign in again soon". Text "For your security, sessions last 12 hours. You'll be signed out at 6:15 pm. Your drafts are saved." Button "OK" |
 | Code already sent | Same address entered again while the resend wait runs: no new email is sent. Go to the code step and announce "We already sent a code to name@agency.gov.sg. Use that code, or ask for a new one when the wait ends." If the page no longer knows when that code expires (after a reload), the hint drops "It works until …" and doesn't show a made-up time |
-| Signed-in header | Buttons "Sign out" and "Sign out everywhere" (S-011, logout on all devices). If it fails: "We couldn't sign you out. Try again." |
-| After signing out | Notice above the form, focused like the others: "You've signed out." / "You've signed out on all your devices." |
+| Signed-in header | One button, "Sign out" (D-076 removed "Sign out everywhere"). If it fails: "We couldn't sign you out. Try again." |
+| After signing out | Notice above the form, focused like the others: "You've signed out." |
+| Masthead and footer | Masthead on sign-in (signed-out pages only, V-6). Footer on every page, following one.gov.sg (D-077): copy and order in `components.md` Footer and Masthead |
 | "Stay signed in" fails | The dialog stays open with "We couldn't keep you signed in. Try again." (`role="alert"`); it closes only once the server has extended the session |
-| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button, which gets focus. Deferred: this screen has no footer "Contact us" yet |
+| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button, which gets focus. The footer shows here too (FE-23) |
 | Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
 
 Behaviour:
