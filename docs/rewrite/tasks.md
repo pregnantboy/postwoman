@@ -49,7 +49,7 @@ FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | SA-22 | Review FE-25 structure | FE-25 range | message | shadcn components live in one place; no new runtime deps beyond Tailwind/shadcn/Radix; bundle guard sane | todo |
-| IE-19 | Review build changes | FE-25 range | message | Fonts self-hosted (no external font CDN, CSP-friendly); Docker build still works | todo |
+| IE-19 | Review build changes | FE-25 range | message | Fonts self-hosted (no external font CDN, CSP-friendly); Docker build still works | done (5435112) |
 
 # Sprint 3 (build): campaign shell
 
