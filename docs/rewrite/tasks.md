@@ -28,8 +28,8 @@ FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-25 | Tailwind v4 + shadcn setup, tokens, fonts, app shell | backlog S-009; `ux/visual-design.md` §3-§6; D-070, D-071 | `apps/web` config, `globals.css`, `components/ui/*`, header/footer/masthead | Tokens exactly as §3; Inter and Fraunces self-hosted; masthead on signed-out pages only (V-6); top nav per V-7; plain CSS removed or reduced to what Tailwind can't do; bundle guard still passes or is raised with a reason; tell fullstack-engineer-editor the component paths | in review (1bb3198; SA-22, IE-19, UX-22) |
-| FE-26 | Restyle sign-in, timeout dialogs, campaign list, create dialog, message step, Review, conflict banner | `ux/mockups/*.html`, §7 mapping | restyled pages | Match the mockups; shadcn components per §7 (alert-dialog for confirmations); all copy, focus and live-region behaviour unchanged; e2e:stack + axe green; screenshots of each page attached to the review message | in review (4a435a3; UX-22) |
+| FE-25 | Tailwind v4 + shadcn setup, tokens, fonts, app shell | backlog S-009; `ux/visual-design.md` §3-§6; D-070, D-071 | `apps/web` config, `globals.css`, `components/ui/*`, header/footer/masthead | Tokens exactly as §3; Inter and Fraunces self-hosted; masthead on signed-out pages only (V-6); top nav per V-7; plain CSS removed or reduced to what Tailwind can't do; bundle guard still passes or is raised with a reason; tell fullstack-engineer-editor the component paths | done (1bb3198..0464624; SA-22, IE-19, UX-22 pass) |
+| FE-26 | Restyle sign-in, timeout dialogs, campaign list, create dialog, message step, Review, conflict banner | `ux/mockups/*.html`, §7 mapping | restyled pages | Match the mockups; shadcn components per §7 (alert-dialog for confirmations); all copy, focus and live-region behaviour unchanged; e2e:stack + axe green; screenshots of each page attached to the review message | done (4a435a3..0464624; UX-22 pass) |
 
 ## fullstack-engineer-editor (builds)
 
@@ -42,13 +42,13 @@ FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | UX-21 | ux/ follow-ups from visual-design.md | visual-design.md "Follow-ups" | `ux/components.md`, `ux/accessibility.md`, J13, wireframes | SGDS references replaced by the shadcn mapping; masthead scope V-6; alert-dialog; V-8 tagline | done |
-| UX-22 | Visual + a11y review of FE-25/26/27 | ranges + screenshots, mockups | messages | Matches mockups and tokens; focus visible on every component; contrast per §4; no behaviour regressions | todo |
+| UX-22 | Visual + a11y review of FE-25/26/27 | ranges + screenshots, mockups | messages | Matches mockups and tokens; focus visible on every component; contrast per §4; no behaviour regressions | done |
 
 ## system-architect-2 and infra-expert-2 (light reviews)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| SA-22 | Review FE-25 structure | FE-25 range | message | shadcn components live in one place; no new runtime deps beyond Tailwind/shadcn/Radix; bundle guard sane | todo |
+| SA-22 | Review FE-25 structure | FE-25 range | message | shadcn components live in one place; no new runtime deps beyond Tailwind/shadcn/Radix; bundle guard sane | review done (2223c97, 81c7aa8); §4.1 line at sprint end |
 | IE-19 | Review build changes | FE-25 range | message | Fonts self-hosted (no external font CDN, CSP-friendly); Docker build still works | done (5435112) |
 
 # Sprint 3 (build): campaign shell
