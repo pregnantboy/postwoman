@@ -28,7 +28,7 @@ const capture = async (page: Page, name: string) => {
   axeSummary[name] = violations.map((v) => v.id);
 };
 
-// The footer alone, 1280 and 320 px, plain and forced colours (D-077 review).
+// The footer alone, 1280 and 320 px: plain, forced colours, and forced colours on a dark theme (D-077 review).
 const footerShots = async (page: Page, name: string) => {
   const footer = page.getByRole('contentinfo');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // no leftover focus ring
@@ -37,7 +37,10 @@ const footerShots = async (page: Page, name: string) => {
     await footer.screenshot({ path: `${dir}/footer-${name}-${width}.png` });
     await page.emulateMedia({ forcedColors: 'active' });
     await footer.screenshot({ path: `${dir}/footer-${name}-${width}-forced-colors.png` });
-    await page.emulateMedia({ forcedColors: 'none' });
+    // A dark contrast theme: the logo must repaint as link text, not stay indigo (D-077 review).
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    await footer.screenshot({ path: `${dir}/footer-${name}-${width}-forced-colors-dark.png` });
+    await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light' });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 };
