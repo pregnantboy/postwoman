@@ -41,7 +41,7 @@ FE-26 and FE-27 in parallel after it. Same review protocol (D-038) and git rule.
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| UX-21 | ux/ follow-ups from visual-design.md | visual-design.md "Follow-ups" | `ux/components.md`, `ux/accessibility.md`, J13, wireframes | SGDS references replaced by the shadcn mapping; masthead scope V-6; alert-dialog; V-8 tagline | in progress |
+| UX-21 | ux/ follow-ups from visual-design.md | visual-design.md "Follow-ups" | `ux/components.md`, `ux/accessibility.md`, J13, wireframes | SGDS references replaced by the shadcn mapping; masthead scope V-6; alert-dialog; V-8 tagline | done |
 | UX-22 | Visual + a11y review of FE-25/26/27 | ranges + screenshots, mockups | messages | Matches mockups and tokens; focus visible on every component; contrast per §4; no behaviour regressions | todo |
 
 ## system-architect-2 and infra-expert-2 (light reviews)
