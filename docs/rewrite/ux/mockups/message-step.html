@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- Mockup: Message step (wireframe 01 frame 2, J2) in the Postmark style (visual-design.md).
+     Toolbar order and names from components.md RichTextEditor. Tailwind CDN is for layout only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Message · Flu jab reminder, Oct 2026 · Postwoman</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="postmark.css">
+<style>svg:not(.mark) { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }</style>
+</head>
+<body>
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 56 40"><rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="saved" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+  <symbol id="italic" viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></symbol>
+  <symbol id="underline" viewBox="0 0 24 24"><path d="M6 4v6a6 6 0 0 0 12 0V4M4 20h16"/></symbol>
+  <symbol id="colour" viewBox="0 0 24 24"><path d="M4 20h16M6 16l6-12 6 12M8 12h8"/></symbol>
+  <symbol id="al" viewBox="0 0 24 24"><path d="M15 12H3M17 18H3M21 6H3"/></symbol>
+  <symbol id="ac" viewBox="0 0 24 24"><path d="M17 12H7M19 18H5M21 6H3"/></symbol>
+  <symbol id="ar" viewBox="0 0 24 24"><path d="M21 12H9M21 18H7M21 6H3"/></symbol>
+  <symbol id="aj" viewBox="0 0 24 24"><path d="M3 12h18M3 18h18M3 6h18"/></symbol>
+  <symbol id="ul" viewBox="0 0 24 24"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></symbol>
+  <symbol id="ol" viewBox="0 0 24 24"><path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>
+  <symbol id="indent" viewBox="0 0 24 24"><path d="M21 12H11M21 18H11M21 6H11M3 8l4 4-4 4"/></symbol>
+  <symbol id="outdent" viewBox="0 0 24 24"><path d="M21 12H11M21 18H11M21 6H11M7 8l-4 4 4 4"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+  <symbol id="table" viewBox="0 0 24 24"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18"/></symbol>
+  <symbol id="braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></symbol>
+</svg>
+
+<a class="visually-hidden" href="#main">Skip to main content</a>
+<header class="appbar">
+  <a class="wordmark" href="#"><svg class="mark" width="45" height="32" aria-hidden="true"><use href="#mark"/></svg>Postwoman</a>
+  <nav aria-label="Main"><a href="#">Campaigns</a><a href="#">Mailing lists</a></nav>
+  <div class="ml-auto flex items-center gap-1 text-sm">
+    <span class="mr-2" style="color:var(--muted-foreground)">ian@open.gov.sg</span>
+    <button class="btn btn-ghost btn-sm">Sign out</button>
+    <button class="btn btn-ghost btn-sm">Sign out everywhere</button>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 mb-8">
+    <p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p>
+    <span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span>
+    <p class="ml-auto text-sm inline-flex items-center gap-1.5" style="color:var(--muted-foreground)"><svg class="w-4 h-4" style="color:var(--success)" aria-hidden="true"><use href="#saved"/></svg>Saved at 10:42 am</p>
+  </div>
+
+  <div class="grid gap-8 lg:grid-cols-[13rem_1fr]">
+    <nav class="stepper" aria-label="Campaign steps">
+      <ol>
+        <li><a href="#" aria-current="step"><span class="dot">1</span><span>Message</span></a></li>
+        <li><a href="#"><span class="dot">2</span><span>Recipients<span class="meta tnum">4,812</span></span></a></li>
+        <li><a href="#"><span class="dot">3</span><span>Test<span class="meta">Not sent</span></span></a></li>
+        <li><a href="#"><span class="dot">4</span><span>Review and send</span></a></li>
+      </ol>
+    </nav>
+
+    <form class="max-w-[54rem] space-y-7" onsubmit="return false">
+      <h1 class="font-display text-[1.75rem] leading-tight" tabindex="-1">Message</h1>
+
+      <div>
+        <label class="field-label" for="sender">Sender name</label>
+        <p class="field-hint" id="sender-hint">Recipients see: Ministry of Health via Postman. Emails are sent from &lt;sender address&gt;. Replies go to the reply-to address below.</p>
+        <input class="input" id="sender" value="Ministry of Health" aria-describedby="sender-hint">
+      </div>
+
+      <div>
+        <label class="field-label" for="subject">Subject</label>
+        <p class="field-hint" id="subject-hint">Keep it short. Type {{ or use Insert field to personalise.</p>
+        <input class="input" id="subject" value="Your free flu jab is ready" aria-describedby="subject-hint">
+      </div>
+
+      <div>
+        <p class="field-label" id="msg-label">Message</p>
+        <div class="card" style="border-color:var(--input)">
+          <div class="toolbar" role="toolbar" aria-label="Message formatting">
+            <button class="tb tb-wide" aria-haspopup="menu">Normal text<svg class="w-4 h-4" aria-hidden="true"><use href="#chev"/></svg></button>
+            <span class="tb-sep"></span>
+            <button class="tb" aria-pressed="true" aria-label="Bold"><svg aria-hidden="true"><use href="#bold"/></svg></button>
+            <button class="tb" aria-pressed="false" aria-label="Italic"><svg aria-hidden="true"><use href="#italic"/></svg></button>
+            <button class="tb" aria-pressed="false" aria-label="Underline"><svg aria-hidden="true"><use href="#underline"/></svg></button>
+            <button class="tb tb-wide" aria-label="Text colour: Default" aria-haspopup="menu"><svg aria-hidden="true"><use href="#colour"/></svg><svg class="w-4 h-4" aria-hidden="true"><use href="#chev"/></svg></button>
+            <span class="tb-sep"></span>
+            <button class="tb" aria-pressed="true" aria-label="Align left"><svg aria-hidden="true"><use href="#al"/></svg></button>
+            <button class="tb" aria-pressed="false" aria-label="Align centre"><svg aria-hidden="true"><use href="#ac"/></svg></button>
+            <button class="tb" aria-pressed="false" aria-label="Align right"><svg aria-hidden="true"><use href="#ar"/></svg></button>
+            <button class="tb" aria-pressed="false" aria-label="Justify"><svg aria-hidden="true"><use href="#aj"/></svg></button>
+            <span class="tb-sep"></span>
+            <button class="tb" aria-pressed="false" aria-label="Bulleted list"><svg aria-hidden="true"><use href="#ul"/></svg></button>
+            <button class="tb" aria-pressed="false" aria-label="Numbered list"><svg aria-hidden="true"><use href="#ol"/></svg></button>
+            <button class="tb" aria-label="Increase indent" aria-disabled="true" style="color:var(--muted-foreground)"><svg aria-hidden="true"><use href="#indent"/></svg></button>
+            <button class="tb" aria-label="Decrease indent" aria-disabled="true" style="color:var(--muted-foreground)"><svg aria-hidden="true"><use href="#outdent"/></svg></button>
+            <span class="tb-sep"></span>
+            <button class="tb" aria-label="Link" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#link"/></svg></button>
+            <button class="tb" aria-label="Image" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#image"/></svg></button>
+            <button class="tb" aria-label="Table" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#table"/></svg></button>
+            <button class="btn btn-outline btn-sm ml-auto" aria-haspopup="menu"><svg class="w-4 h-4" aria-hidden="true"><use href="#braces"/></svg>Insert field<svg class="w-4 h-4" aria-hidden="true"><use href="#chev"/></svg></button>
+          </div>
+          <div class="px-5 py-4 min-h-[14rem] leading-relaxed space-y-4" role="textbox" aria-multiline="true" aria-labelledby="msg-label" aria-describedby="field-check" style="background:var(--card);border-radius:0 0 .7rem .7rem">
+            <p><strong>Dear <span class="token">{{name}}</span>,</strong></p>
+            <p>Your flu vaccination is at <span class="token token-unknown">{{clinic}}</span> on <span class="token">{{date}}</span>. Please bring your NRIC.</p>
+            <p>Ministry of Health</p>
+          </div>
+        </div>
+        <div class="alert alert-warning mt-3" id="field-check"><svg aria-hidden="true"><use href="#warn"/></svg>
+          <div><p><strong>{{clinic}}</strong> isn't a column in 'Oct flu list'. Add the column to your list or remove the field.</p><a class="inline-block mt-1 font-semibold" href="#">Go to Recipients</a></div>
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="reply">Replies go to</label>
+        <p class="field-hint" id="reply-hint">Leave blank to receive replies at you@agency.gov.sg.</p>
+        <input class="input max-w-md" id="reply" type="email" aria-describedby="reply-hint">
+      </div>
+
+      <div class="pt-2 border-t" style="border-color:var(--border)">
+        <button class="btn btn-primary btn-lg mt-6">Next: Recipients<svg aria-hidden="true"><use href="#next"/></svg></button>
+      </div>
+    </form>
+  </div>
+</main>
+<footer class="footer"><a href="#">Contact us</a></footer>
+</body>
+</html>

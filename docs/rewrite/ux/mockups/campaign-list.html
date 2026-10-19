@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Mockup: campaign list (wireframe 04, J8) in the Postmark style (visual-design.md).
+     Signed-in pages have no masthead (human, 2026-10-19). Tailwind CDN is for layout only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaigns · Postwoman</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="postmark.css">
+</head>
+<body>
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 56 40"><rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="halt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></symbol>
+</svg>
+
+<a class="visually-hidden" href="#main">Skip to main content</a>
+<header class="appbar">
+  <a class="wordmark" href="#"><svg width="45" height="32" aria-hidden="true"><use href="#mark"/></svg>Postwoman</a>
+  <nav aria-label="Main"><a href="#" aria-current="page">Campaigns</a><a href="#">Mailing lists</a></nav>
+  <div class="ml-auto flex items-center gap-1 text-sm">
+    <span class="mr-2" style="color:var(--muted-foreground)">ian@open.gov.sg</span>
+    <button class="btn btn-ghost btn-sm">Sign out</button>
+    <button class="btn btn-ghost btn-sm">Sign out everywhere</button>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <h1 class="font-display text-[2.25rem] leading-tight">Campaigns</h1>
+    <button class="btn btn-primary"><svg aria-hidden="true"><use href="#plus"/></svg>Create campaign</button>
+  </div>
+
+  <div class="flex flex-wrap gap-4 items-end mb-4">
+    <div class="flex-1 min-w-[16rem]">
+      <label class="field-label" for="q">Search by campaign name</label>
+      <div class="relative"><svg class="absolute left-3 top-1/2 -translate-y-1/2 w-[18px] h-[18px]" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#search"/></svg>
+        <input class="input" style="padding-left:2.5rem" id="q" type="search" value="flu"></div>
+    </div>
+    <div class="w-52"><label class="field-label" for="st">Status</label><select class="select" id="st"><option>All statuses</option><option>Needs attention</option><option>Draft</option><option>Scheduled</option><option>Sending</option><option>Sent</option><option>Stopped</option><option>Halted</option></select></div>
+    <div class="w-64"><label class="field-label" for="so">Sort by</label><select class="select" id="so"><option>Newest created first</option><option>Oldest created first</option><option>Most recently sent first</option><option>Least recently sent first</option></select></div>
+  </div>
+
+  <p class="text-sm mb-3" style="color:var(--muted-foreground)" tabindex="-1">Showing 1 to 10 of 23 campaigns matching "flu"</p>
+
+  <div class="card overflow-x-auto">
+    <table class="table min-w-[48rem]">
+      <caption class="visually-hidden">Your campaigns, newest created first</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Sent</th></tr></thead>
+      <tbody>
+        <tr><td><a class="font-semibold" href="#">Flu jab reminder, Oct 2026</a></td><td>Email</td>
+          <td><span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span></td>
+          <td class="tnum">Sun 18 Oct 2026, 10:42 am</td><td style="color:var(--muted-foreground)">Not sent</td></tr>
+        <tr><td><a class="font-semibold" href="#">Flu jab results (protected)</a></td><td><span class="inline-flex items-center gap-1.5"><svg class="w-4 h-4" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#lock"/></svg>Password-protected email</span></td>
+          <td><span class="badge badge-scheduled"><svg aria-hidden="true"><use href="#clock"/></svg>Scheduled</span></td>
+          <td class="tnum">Fri 16 Oct 2026, 3:05 pm</td><td>Scheduled for Mon 19 Oct, 9:00 am</td></tr>
+        <tr><td><a class="font-semibold" href="#">Polling day notice</a></td><td>Email</td>
+          <td><span class="badge badge-progress"><svg aria-hidden="true"><use href="#send"/></svg>Sending</span></td>
+          <td class="tnum">Thu 15 Oct 2026, 11:20 am</td><td class="tnum">Started Mon 19 Oct, 8:00 am</td></tr>
+        <tr><td><a class="font-semibold" href="#">Flu clinic change, Sep</a></td><td>Email</td>
+          <td><span class="inline-flex flex-wrap gap-1.5"><span class="badge badge-danger"><svg aria-hidden="true"><use href="#halt"/></svg>Halted</span><span class="badge badge-warning"><svg aria-hidden="true"><use href="#warn"/></svg>Needs attention</span></span></td>
+          <td class="tnum">Tue 15 Sep 2026, 9:12 am</td><td class="tnum">Tue 15 Sep 2026, 9:30 am</td></tr>
+        <tr><td><a class="font-semibold" href="#">School term letter</a></td><td>Email</td>
+          <td><span class="badge badge-warning"><svg aria-hidden="true"><use href="#warn"/></svg>Sent with failures</span></td>
+          <td class="tnum">Mon 14 Sep 2026, 2:15 pm</td><td class="tnum">Mon 14 Sep 2026, 5:00 pm</td></tr>
+        <tr><td><a class="font-semibold" href="#">Flu jab reminder, Sep 2026</a></td><td>Email</td>
+          <td><span class="badge badge-success"><svg aria-hidden="true"><use href="#check"/></svg>Sent</span></td>
+          <td class="tnum">Mon 14 Sep 2026, 4:40 pm</td><td class="tnum">Tue 15 Sep 2026, 8:00 am</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <nav class="flex items-center gap-3 mt-4" aria-label="Pages of campaigns">
+    <button class="btn btn-outline btn-sm is-unavailable" aria-disabled="true"><svg class="w-4 h-4" aria-hidden="true"><use href="#left"/></svg>Previous page</button>
+    <span class="text-sm tnum">Page 1 of 3</span>
+    <button class="btn btn-outline btn-sm">Next page<svg class="w-4 h-4" aria-hidden="true"><use href="#right"/></svg></button>
+  </nav>
+
+  <!-- Frame 2: first use -->
+  <p class="text-sm font-semibold mt-20 mb-4" style="color:var(--muted-foreground)">Frame 2 · First use, no campaigns yet</p>
+  <div class="card px-6 py-16 flex flex-col items-center text-center">
+    <svg width="120" height="84" viewBox="0 0 120 84" aria-hidden="true" class="mb-6">
+      <rect x="4" y="10" width="112" height="70" rx="6" fill="#ead9bc"/>
+      <path d="M4 16 60 50l56-34" fill="none" stroke="#d6c19c" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="84" y="18" width="22" height="26" rx="1" fill="#c8402a"/>
+      <rect x="84" y="18" width="22" height="26" rx="1" fill="none" stroke="#ead9bc" stroke-width="3" stroke-dasharray="0 4.1" stroke-linecap="round"/>
+      <circle cx="80" cy="28" r="12" fill="none" stroke="#1f2f5c" stroke-width="2.5"/>
+    </svg>
+    <h2 class="font-display text-[1.75rem] leading-tight">Your campaigns will appear here</h2>
+    <p class="mt-2 max-w-md" style="color:var(--muted-foreground)">Create your first campaign to send an email to a list or a file of recipients.</p>
+    <button class="btn btn-primary mt-6"><svg aria-hidden="true"><use href="#plus"/></svg>Create campaign</button>
+  </div>
+</main>
+<footer class="footer"><a href="#">Contact us</a></footer>
+</body>
+</html>
