@@ -87,6 +87,9 @@
   body { @apply bg-background text-foreground font-sans; }
   /* WCAG 2.4.7: one solid 2 px ring everywhere. Replaces shadcn's `outline-ring/50`. */
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /* At rest the outline colour is currentColor; `transition-colors` would then fade the ring in from
+     white on primary buttons. Starting at the ring colour leaves nothing to fade. */
+  * { outline-color: var(--ring); }
   /* Tailwind's preflight resets links to inherit colour with no underline. Bare links get them back.
      A link that carries any class must add `text-primary underline underline-offset-3` itself
      (table name links, "Back to campaigns"); the `link` button variant already does. */

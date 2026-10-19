@@ -10,7 +10,8 @@ import { codeFor } from './signin.js';
 // Each state: 1280 px, 320 px, 1280 px in forced colours, and its axe result (JSON). Plus one
 // viewport shot per kind of focused control.
 test.skip(!process.env.SCREENSHOTS, 'screenshots only on request');
-const dir = 'test-results-stack/ux-22';
+// Outside Playwright's outputDir, which every run empties; gitignored.
+const dir = 'ux-review';
 const axeSummary: Record<string, string[]> = {};
 
 const capture = async (page: Page, name: string) => {
@@ -32,6 +33,8 @@ const focusShot = async (page: Page, control: Locator, name: string) => {
   await control.focus();
   await page.keyboard.press('Shift');
   expect(await control.evaluate((el) => el.matches(':focus-visible')), name).toBe(true);
+  // The ring is navy at full strength, not mid-transition (UX-22: primary buttons showed none).
+  expect(await control.evaluate((el) => getComputedStyle(el).outlineColor), name).toBe('rgb(31, 47, 92)');
   await page.screenshot({ path: `${dir}/focus-${name}.png` });
 };
 
@@ -65,6 +68,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await focusShot(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }), 'top-nav-link');
   await focusShot(page, page.getByRole('button', { name: 'Sign out', exact: true }), 'ghost-button');
 
+  await focusShot(page, page.getByRole('button', { name: 'Create campaign' }), 'primary-button-create');
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await capture(page, '05-create-dialog-error');
