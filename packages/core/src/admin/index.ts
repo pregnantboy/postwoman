@@ -7,7 +7,6 @@ export const AUDIT_ACTIONS = [
   'auth.login',
   'auth.login_failed',
   'auth.logout',
-  'auth.session_revoked',
   'auth.one_gov_sg_login',
   'api_key.created',
   'api_key.contacts_changed',
