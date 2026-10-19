@@ -86,8 +86,14 @@ function Masthead() {
             <p className="font-semibold">Official website links end with .gov.sg</p>
             <p className="mt-1 text-sm text-[#555]">
               Government agencies communicate via <strong>.gov.sg</strong> websites (e.g. go.gov.sg/open).{' '}
-              <a href="https://www.gov.sg/trusted-sites#govsites" className="inline-flex items-center gap-1 text-primary underline underline-offset-3">
-                Trusted websites
+              {/* A new tab, as on one.gov.sg, so a citizen on unsubscribe keeps the page (D-077). */}
+              <a
+                href="https://www.gov.sg/trusted-sites#govsites"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-primary underline underline-offset-3"
+              >
+                Trusted websites<span className="sr-only"> (opens in a new tab)</span>
                 <SquareArrowOutUpRightIcon aria-hidden="true" className="size-3.5" />
               </a>
             </p>

@@ -47,13 +47,16 @@ export type Service = 'api' | 'worker' | 'migrate';
 
 // TLS can be off only outside AWS (S-007); local-only defaults can't reach production. Each
 // service is checked only for what it uses, since one image runs all three (IE-16).
-const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config) => boolean }[] = [
+const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env: NodeJS.ProcessEnv) => boolean }[] = [
   { key: 'DB_SSL_ROOT_CERT', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
   // else no statement or transaction timeout (infra §3)
   { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_OPTIONS },
   { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   { key: 'MAIL_FROM', services: ['api'], ok: (c) => !c.MAIL_FROM.includes('.localhost>') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
+  // The legacy defaults are real pages, but production must choose them on purpose (D-077).
+  { key: 'TERMS_URL', services: ['api'], ok: (_c, env) => !!env.TERMS_URL },
+  { key: 'PRIVACY_URL', services: ['api'], ok: (_c, env) => !!env.PRIVACY_URL },
   // else every officer shares the ALB's IP bucket
   { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
@@ -64,7 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, service: Servic
   const result = schema.safeParse(env);
   const bad = result.success
     ? result.data.NODE_ENV === 'production'
-      ? PRODUCTION.filter((p) => p.services.includes(service) && !p.ok(result.data)).map((p) => p.key)
+      ? PRODUCTION.filter((p) => p.services.includes(service) && !p.ok(result.data, env)).map((p) => p.key)
       : []
     : result.error.issues.map((i) => i.path.join('.'));
   if (bad.length) throw new Error(`Invalid config: ${bad.join(', ')}`);

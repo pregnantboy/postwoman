@@ -31,6 +31,7 @@ const capture = async (page: Page, name: string) => {
 // The footer alone, 1280 and 320 px, plain and forced colours (D-077 review).
 const footerShots = async (page: Page, name: string) => {
   const footer = page.getByRole('contentinfo');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // no leftover focus ring
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await footer.screenshot({ path: `${dir}/footer-${name}-${width}.png` });

@@ -29,7 +29,7 @@ describe('loadConfig', () => {
 
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
-    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, CONTACT_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
     ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
@@ -51,6 +51,8 @@ describe('loadConfig', () => {
       REDIS_URL: 'rediss://app:pw@r:6379',
       MAIL_FROM: 'Postwoman <donotreply@example.gov.sg>',
       CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
+      TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
+      PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
       TRUST_PROXY_HOPS: '1',
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',
     };

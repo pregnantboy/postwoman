@@ -21,6 +21,9 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await identify.click();
   await expect(identify).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Secure websites use HTTPS')).toBeVisible();
+  const trusted = page.getByRole('link', { name: 'Trusted websites (opens in a new tab)' });
+  await expect(trusted).toHaveAttribute('href', 'https://www.gov.sg/trusted-sites#govsites');
+  await expect(trusted).toHaveAttribute('target', '_blank');
   await axe(page);
   await identify.click();
   await expect(page.getByText('Secure websites use HTTPS')).toBeHidden();
