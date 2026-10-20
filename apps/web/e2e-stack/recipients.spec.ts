@@ -36,7 +36,7 @@ test('upload a CSV, see it checked, leave and come back, replace it', async ({ p
   // Uploading and checking are quick on a 3-row file; the step ends on the checked file.
   await expect(page.getByRole('heading', { level: 2, name: 'flu-oct.csv' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('3 rows')).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'Recipients checked.' })).toBeAttached();
+  await expect(page.getByRole('status').filter({ hasText: 'Recipients checked. 2 will receive this email.' })).toBeAttached();
   await axe(page);
   await shot(page, 'ready');
 
@@ -119,4 +119,69 @@ test('uploading shows progress with Cancel; checking shows the count and survive
   await expect(page.getByText('Checking rows… 7,100 checked so far')).toBeVisible();
   await axe(page);
   await shot(page, 'checking');
+});
+
+test('review: tiles, invalid rows, keep repeated addresses, field check, find', async ({ page }) => {
+  await recipientsStep(page);
+  // The message uses {{name}} and {{clinic}}; the file has name but no clinic (D-083 (1)).
+  const campaignId = Number(/campaigns\/(\d+)/.exec(page.url())![1]);
+  await page.evaluate(async (id) => {
+    const { version } = await (await fetch(`/api/campaigns/${id}`)).json();
+    await fetch(`/api/campaigns/${id}/message`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-postwoman-csrf': '1' },
+      body: JSON.stringify({ version, bodyHtml: '<p>Hi {{name}}, see you at {{clinic}}</p>' }),
+    });
+  }, campaignId);
+  await page.reload();
+  await expect(page.getByText('a column for each field in your message: name, clinic.')).toBeVisible();
+
+  const file = ['recipient,name,phone', 'ann@example.com,Ann,1', 'bob@example.com,,2', 'ann@example.com,Ann again,3', 'not-an-email,=SUM(1),4', ',Nobody,5'].join('\n');
+  await fileInput(page).setInputFiles(csv('flu-oct.csv', file));
+  const who = page.getByRole('region', { name: 'Who will get this email' });
+  await expect(who).toBeVisible({ timeout: 20_000 });
+  const tile = (title: string | RegExp) => who.locator('div', { has: page.getByText(title, { exact: true }) }).last();
+  await expect(tile('Will receive this email')).toContainText('2');
+  await expect(tile('Invalid addresses')).toContainText('2');
+  await expect(tile('Repeated addresses removed')).toContainText('1');
+  await expect(tile('Unsubscribed')).toContainText('None in your file.');
+  await expect(page.getByRole('status').filter({ hasText: 'Recipients checked. 2 will receive this email.' })).toBeAttached();
+  await axe(page);
+  await shot(page, 'review');
+
+  await page.getByRole('button', { name: 'View 2 invalid addresses' }).click();
+  await expect(page.getByRole('button', { name: 'Hide invalid addresses' })).toHaveAttribute('aria-expanded', 'true');
+  const invalid = page.locator('#invalid-rows');
+  await expect(invalid.getByRole('row')).toHaveText([/Row\s*recipient\s*Why we can't send/, /5\s*not-an-email\s*Not a valid email address/, /6\s*empty\s*No email address/]);
+  const download = page.waitForEvent('download');
+  await invalid.getByRole('link', { name: 'Download 2 invalid rows (CSV)' }).click();
+  const csvText = Buffer.concat(await (await (await download).createReadStream()).toArray()).toString();
+  expect(csvText).toBe("row,recipient,name,phone,reason\r\n5,not-an-email,'=SUM(1),4,Not a valid email address\r\n6,,Nobody,5,No email address\r\n");
+  await axe(page);
+  await shot(page, 'review-invalid');
+
+  await page.getByRole('checkbox', { name: 'Keep repeated addresses' }).check();
+  await expect(page.getByRole('status').filter({ hasText: /^3 will receive this email\.$/ })).toBeAttached();
+  await expect(tile('Repeated addresses kept')).toContainText('1');
+  await shot(page, 'review-dupes');
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: 'Keep repeated addresses' })).toBeChecked();
+
+  const fields = page.getByRole('region', { name: 'Fields in your message' });
+  await expect(fields).toContainText('name found, but 1 row is empty.');
+  await expect(fields).toContainText("clinic missing. Your message uses {{clinic}}, but your file has no clinic column.");
+  await expect(fields).toContainText('Other columns in your file, not used in the message: phone.');
+
+  const find = page.getByRole('searchbox', { name: 'Find a recipient' });
+  await find.fill('BOB@example.com');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '1 recipient matches "BOB@example.com".' })).toBeVisible();
+  await axe(page);
+  await shot(page, 'review-find');
+  await find.fill('5');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'No recipient matches "5".' })).toBeVisible();
+  await shot(page, 'review-nomatch');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(find).toBeFocused();
 });

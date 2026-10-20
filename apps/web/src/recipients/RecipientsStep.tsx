@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { api, ApiError } from '../api.js';
 import { useDraft } from '../campaigns/CampaignLayout.js';
 import { useContactUrl } from '../contact.js';
+import { Review } from './Review.js';
 import { checkFile, megabytes, putFile, sampleCsv, type FileProblem } from './upload.js';
 
 // The Recipients step, upload states (S-040, J3 items 1, 3, 5; mockups/recipients-step.html; a11y in
@@ -35,6 +36,7 @@ export function Component() {
   const [dismissed, setDismissed] = useState<number | null>(null); // a failed replacement the officer set aside
   const [status, setStatus] = useState('');
   const lastStill = useRef(0);
+  const justChecked = useRef(false); // announce the result once the review has its count
 
   const load = () =>
     api<RecipientsState>('GET', `/api/campaigns/${draft.id}/recipients`).then(
@@ -56,8 +58,7 @@ export function Component() {
           setStatus(`Still checking. ${n(s.pending.rowCount)} rows checked so far.`);
         }
       } else if (s.ready?.id === checking.id) {
-        // FE-31 adds "N will receive this email." from the review counts.
-        setStatus('Recipients checked.');
+        justChecked.current = true;
       }
     }, POLL_MS);
     return () => clearInterval(t);
@@ -207,7 +208,6 @@ export function Component() {
     );
   } else if (ready) {
     viewKey = 'ready';
-    // FE-31 adds the review (tiles, field check, first rows) below the file card.
     view = (
       <>
         <Card className="flex flex-wrap items-center gap-3 p-4">
@@ -223,6 +223,16 @@ export function Component() {
             Upload a different file
           </Button>
         </Card>
+        <Review
+          key={ready.id}
+          campaignId={draft.id}
+          announce={setStatus}
+          onLoaded={(r) => {
+            if (!justChecked.current) return;
+            justChecked.current = false;
+            setStatus(`Recipients checked. ${n(r.counts.willReceive)} will receive this email.`);
+          }}
+        />
         <div className="border-t border-border pt-2">
           <Button asChild size="lg" className="mt-6">
             <Link to="../test" state={{ focusH1: true }}>
