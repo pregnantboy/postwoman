@@ -90,7 +90,7 @@
       <option value="review-invalid">6. Review: invalid rows open</option>
       <option value="review-dupes">7. Review: duplicates kept</option>
       <option value="review-find">8. Review: find a recipient</option>
-      <option value="review-nomatch">9. Review: no match (row number)</option>
+      <option value="review-nomatch">9. Review: no match</option>
       <option value="review-nofields">9b. Review: message has no fields</option>
     </optgroup>
     <optgroup label="Replace">
@@ -359,24 +359,30 @@
         </div>
       </template>
       <template id="rows-find">
-        <!-- Exact address (any case) or row number; no partial matching (D-087 (7)). More than one match only when
-             repeated addresses are kept. -->
-        <p class="text-sm" role="status">1 recipient matches "Lim.Mei@example.com". <button class="linkish" type="button">Clear search</button></p>
+        <!-- Exact address (any case) or row number; no partial matching (D-087 (7)). Searches every row in the file and
+             shows each row's status (D-088). Status text, one per row:
+               "Will receive"
+               "Invalid: <reason>" (Not a valid email address / No email address / Wrong number of columns)
+               "Repeated, removed" ("Repeated, kept" when Keep repeated addresses is on)
+               "Unsubscribed, won't receive"
+               "Bounced or reported as spam before, won't receive"
+             An address can match several rows (repeats); each row shows its own status. Status is text, not colour alone. -->
+        <p class="text-sm" role="status">2 rows match "Lim.Mei@example.com". <button class="linkish" type="button">Clear search</button></p>
         <div class="card table-card">
           <table class="table">
-            <caption class="visually-hidden">Recipients matching "Lim.Mei@example.com". Row numbers match your spreadsheet.</caption>
-            <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">name</th><th scope="col">date</th></tr></thead>
+            <caption class="visually-hidden">Rows matching "Lim.Mei@example.com", with their status. Row numbers match your spreadsheet.</caption>
+            <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">Status</th><th scope="col">name</th><th scope="col">date</th></tr></thead>
             <tbody>
-              <tr><td class="num" style="min-width:0">3</td><td>lim.mei@example.com</td><td>Lim Mei</td><td>24 Oct</td></tr>
+              <tr><td class="num" style="min-width:0">3</td><td>lim.mei@example.com</td><td>Will receive</td><td>Lim Mei</td><td>24 Oct</td></tr>
+              <tr><td class="num" style="min-width:0">2,940</td><td>LIM.MEI@example.com</td><td>Repeated, removed</td><td>Lim Mei</td><td>31 Oct</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="text-sm" style="color:var(--muted-foreground)">Only recipients who will receive the email are searched.</p>
+        <p class="text-sm" style="color:var(--muted-foreground)">Searches every row in your file. Row 14, for example, shows "Invalid: Not a valid email address".</p>
       </template>
       <template id="rows-none">
-        <!-- Row number searched. For an email address: 'No recipient who will receive this email has the address
-             "lim.mei@gmail.com". Check the spelling, or look in the downloads above.' -->
-        <p class="text-sm" role="status">Row 14 won't receive this email. It may be invalid, repeated, unsubscribed or bounced before: check the downloads above. <button class="linkish" type="button">Clear search</button></p>
+        <!-- Only when the row isn't in the file (D-088). Row number searched: "flu-oct.csv has no row 6000." -->
+        <p class="text-sm" role="status">No row in flu-oct.csv has the address "lim.mei@gmail.com". Check the spelling. <button class="linkish" type="button">Clear search</button></p>
       </template>
       <template id="rows-plain">
         <div class="card table-card">
@@ -419,7 +425,7 @@
       <section data-state="review-invalid" data-meta="4,812" class="space-y-10" hidden data-review data-invalid></section>
       <section data-state="review-dupes" data-meta="4,860" class="space-y-10" hidden data-review data-keep></section>
       <section data-state="review-find" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-find" data-q="Lim.Mei@example.com"></section>
-      <section data-state="review-nomatch" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-none" data-q="14"></section>
+      <section data-state="review-nomatch" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-none" data-q="lim.mei@gmail.com"></section>
       <section data-state="review-nofields" data-meta="4,812" class="space-y-10" hidden data-review data-nofields data-rows="rows-plain"></section>
 
       <!-- ============ 10-11. Replace ============

@@ -112,7 +112,8 @@ itself live. The region speaks only at these moments:
 | Checking still running | "Still checking. 48,000 rows checked so far." At most once every 30 seconds (the P-4 throttle), and only while the officer is on the Recipients step. |
 | Checking finished | "Recipients checked. 4,812 will receive this email." |
 | "Keep repeated addresses" changed | "4,860 will receive this email." |
-| Find a recipient, row picker search | "2 recipients match "lim"." or "No recipient matches …" (the result line is the status element) |
+| Find a recipient | "2 rows match "lim.mei@example.com"." or "No row in flu-oct.csv has the address …" (the result line is the status element; each row's status is a table cell, D-088) |
+| Row picker search (test send) | "2 recipients match …" or "No recipient matches …" |
 | Test sent | The success sentence, as shown. |
 
 Other steps don't announce checking progress. If checking ends while the officer is on another
