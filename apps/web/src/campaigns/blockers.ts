@@ -1,11 +1,30 @@
-import { SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
+import { SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
-// Things that stop a send (J5 blocker list, D-067: drafts save anything, problems block sending).
-// Each one is worded as its fix and points at the field that fixes it.
+// Things that stop a send (J5, D-067: drafts save anything, problems block sending), as the campaign
+// page's section flags (D-090, D-093, D-095; mockups/campaign-page.html "Notes for the build"). Each one
+// is worded as its fix, belongs to one section and points at the field that fixes it. The section
+// flags and the Send reason both come from one blockersFor() call, so they can't disagree (SA-29 S1).
+
+export const SECTIONS = ['to', 'from', 'message', 'test'] as const;
+export type Section = (typeof SECTIONS)[number];
+export const SECTION_NAMES: Record<Section, string> = { to: 'To', from: 'From', message: 'Message', test: 'Test' };
+
+/** todo: not done yet (grey "To do"); busy: in progress ("Checking…"); fix: something is wrong (red "Fix this", D-093 (1)). */
+export type BlockerKind = 'todo' | 'busy' | 'fix';
+export type SectionStatus = 'done' | BlockerKind;
+
 export interface Blocker {
   text: string;
-  step: 'message' | 'recipients' | 'test';
+  section: Section;
+  kind: BlockerKind;
   field?: 'fromName' | 'subject' | 'bodyHtml' | 'replyTo';
+}
+
+export interface BlockerInput {
+  message: CampaignMessage;
+  recipients: { state: RecipientsState | null; review: RecipientsReview | null };
+  /** From the draft (FE-38); undefined until the draft has it. */
+  lastTest?: LastTest;
 }
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,38 +35,71 @@ export const textOf = (html: string) => new DOMParser().parseFromString(html, 't
  * what the server stores: "Write your message" also covers a body that was only invalid HTML
  * (legacy email-template.service.ts:178-184), without waiting for a save.
  */
-export function blockersFor(message: CampaignMessage, recipients: { state: RecipientsState | null; review: RecipientsReview | null }): Blocker[] {
-  const out: Blocker[] = [];
+export function blockersFor({ message, recipients, lastTest }: BlockerInput): Blocker[] {
+  const out: Blocker[] = [...recipientBlockers(recipients)];
   const fromName = message.fromName?.trim() ?? '';
-  if (!fromName) out.push({ text: 'Add a sender name', step: 'message', field: 'fromName' });
+  if (!fromName) out.push({ text: 'Add a sender name', section: 'from', kind: 'todo', field: 'fromName' });
   else if (!SENDER_NAME_PATTERN.test(fromName)) {
-    out.push({ text: 'Fix the sender name: use only letters, numbers, spaces, dashes and underscores', step: 'message', field: 'fromName' });
+    out.push({ text: 'Fix the sender name: use only letters, numbers, spaces, dashes and underscores', section: 'from', kind: 'fix', field: 'fromName' });
   }
-  if (!message.subject?.trim()) out.push({ text: 'Add a subject', step: 'message', field: 'subject' });
-  if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', step: 'message', field: 'bodyHtml' });
   const replyTo = message.replyTo?.trim() ?? '';
-  if (replyTo && !EMAIL.test(replyTo)) out.push({ text: "Fix the reply-to address: it isn't a valid email address", step: 'message', field: 'replyTo' });
-  out.push(...recipientBlockers(recipients));
-  // Test sending arrives with FE-38; until then it always blocks (J5).
-  out.push({ text: 'Send a test email', step: 'test' });
+  if (replyTo && !EMAIL.test(replyTo)) out.push({ text: "Fix the reply-to address: it isn't a valid email address", section: 'from', kind: 'fix', field: 'replyTo' });
+  // Subject and preview text are edited with the body, so their blockers are Message's (D-095).
+  if (!message.subject?.trim()) out.push({ text: 'Add a subject', section: 'message', kind: 'todo', field: 'subject' });
+  if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', section: 'message', kind: 'todo', field: 'bodyHtml' });
+  if (lastTest?.status === 'changed') out.push({ text: 'You changed the message after your last test: send another test', section: 'test', kind: 'fix' });
+  else if (lastTest?.status !== 'current') out.push({ text: 'Send a test email', section: 'test', kind: 'todo' });
   return out;
 }
 
 /**
- * Recipients blockers (FE-32; mockups/test-send.html #r-*; SA-23 P-14, R22). The ready import stays in
- * use while a newer one is checked, and a failed replacement leaves it in place.
+ * Recipients blockers (FE-32; SA-23 P-14, R22). The ready import stays in use while a newer one is
+ * checked, and a failed replacement leaves it in place. A missing field flags To, because the file
+ * is what's checked; the To view offers "edit the message" (D-093 (5)).
  */
-export function recipientBlockers({ state, review }: { state: RecipientsState | null; review: RecipientsReview | null }): Blocker[] {
-  if (state?.pending?.status === 'processing') return [{ text: 'Recipients are still being checked: wait for checking to finish', step: 'recipients' }];
+export function recipientBlockers({ state, review }: BlockerInput['recipients']): Blocker[] {
+  if (state?.pending?.status === 'processing') return [{ text: 'Recipients are still being checked: wait for checking to finish', section: 'to', kind: 'busy' }];
   if (!state?.ready) {
     return state?.pending?.status === 'failed'
-      ? [{ text: `Fix your recipients file: ${state.pending.filename} couldn't be used`, step: 'recipients' }]
-      : [{ text: 'Add recipients', step: 'recipients' }];
+      ? [{ text: `Fix your recipients file: ${state.pending.filename} couldn't be used`, section: 'to', kind: 'fix' }]
+      : [{ text: 'Add recipients', section: 'to', kind: 'todo' }];
   }
   if (!review) return [];
   const out: Blocker[] = review.fields
     .filter((f) => !f.found)
-    .map((f) => ({ text: `Message uses {{${f.field}}}, which isn't in your recipients`, step: 'recipients' as const }));
-  if (review.counts.willReceive === 0) out.unshift({ text: `Upload a different file: no one in ${review.filename} can receive this email`, step: 'recipients' });
+    .map((f) => ({ text: `Message uses {{${f.field}}}, which isn't in your recipients`, section: 'to' as const, kind: 'fix' as const }));
+  if (review.counts.willReceive === 0) out.unshift({ text: `Upload a different file: no one in ${review.filename} can receive this email`, section: 'to', kind: 'fix' });
   return out;
+}
+
+const RANK: Record<SectionStatus, number> = { done: 0, todo: 1, busy: 2, fix: 3 };
+
+/** A section's flag: the worst of its blockers (fix > busy > todo), or done. */
+export function sectionStatus(blockers: Blocker[], section: Section): SectionStatus {
+  return blockers.filter((b) => b.section === section).reduce<SectionStatus>((worst, b) => (RANK[b.kind] > RANK[worst] ? b.kind : worst), 'done');
+}
+
+const join = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+const TODO_NOUN: Partial<Record<Section, string>> = { to: 'recipients', from: 'a sender name', message: 'a message' };
+
+/**
+ * Why Send and Schedule are unavailable, from the same blockers as the flags (mockups/campaign-page.html
+ * CFG): unsaved From changes first (D-095), then flagged sections, then a stale test, then what's left
+ * to do. Null when nothing blocks sending.
+ */
+export function sendReason(blockers: Blocker[], { fromDirty = false }: { fromDirty?: boolean } = {}): string | null {
+  if (fromDirty) return 'Save or cancel your changes to From first.';
+  const status = Object.fromEntries(SECTIONS.map((s) => [s, sectionStatus(blockers, s)])) as Record<Section, SectionStatus>;
+  const testLeft = status.test !== 'done';
+  const flagged = SECTIONS.filter((s) => s !== 'test' && status[s] === 'fix');
+  if (flagged.length) {
+    const n = flagged.length;
+    return `Fix the ${n === 1 ? 'flagged section' : `${n} flagged sections`} first: ${flagged.map((s) => SECTION_NAMES[s]).join(', ')}.${testLeft ? ' Then send a test.' : ''}`;
+  }
+  if (status.to === 'busy') return `Wait for your recipients to be checked${testLeft ? ', then send a test' : ''}.`;
+  const todo = SECTIONS.filter((s) => s !== 'test' && status[s] === 'todo').map((s) => TODO_NOUN[s]!);
+  if (todo.length) return `To send: add ${join(todo)}${testLeft ? ', then send a test' : ''}.`;
+  if (status.test === 'fix') return 'Send another test first: you changed the message after your last test.';
+  if (status.test === 'todo') return 'To send: send a test.';
+  return null;
 }

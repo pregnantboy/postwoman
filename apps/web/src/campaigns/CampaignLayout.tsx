@@ -203,7 +203,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
           }}
         />
       )}
-      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor(message, recipients), touched, editorKey, recipients } satisfies DraftContext} />
+      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor({ message, recipients, lastTest: draft.lastTest }), touched, editorKey, recipients } satisfies DraftContext} />
       {asking && (
         <LeaveDialog
           stay={() => {
@@ -443,6 +443,9 @@ function RecipientsSummary({ recipients: { state, review } }: { recipients: Reci
   );
 }
 
+/** Wizard step for each campaign-page section, until FE-42 replaces the wizard. */
+const STEP_OF = { to: 'recipients', from: 'message', message: 'message', test: 'test' } as const;
+
 export function ReviewStep() {
   const { draft, message, blockers, recipients } = useDraft();
   const navigate = useNavigate();
@@ -463,11 +466,11 @@ export function ReviewStep() {
               {blockers.map((b) => (
                 <li key={b.text}>
                   <a
-                    href={b.step}
+                    href={STEP_OF[b.section]}
                     className="font-semibold text-danger underline underline-offset-3"
                     onClick={(e) => {
                       e.preventDefault();
-                      navigate(`../${b.step}`, { state: { focus: b.field } });
+                      navigate(`../${STEP_OF[b.section]}`, { state: { focus: b.field } });
                     }}
                   >
                     {b.text}
