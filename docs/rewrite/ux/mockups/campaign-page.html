@@ -20,7 +20,7 @@
   .ifl { display:grid; grid-template-columns:7.5rem minmax(0,1fr); gap:.75rem; align-items:start; margin-top:.625rem; }
   .ifl > label { font-weight:600; font-size:.9375rem; padding-top:.5rem; }
   @media (max-width:639px) { .ifl { grid-template-columns:1fr; gap:.25rem; } .ifl > label { padding-top:0; } }
-  .sec { display:grid; grid-template-columns:24px 1fr auto; gap:.25rem 1rem; padding:1.125rem 1.25rem; border-bottom:1px solid var(--border); align-items:start; }
+  .sec { display:grid; grid-template-columns:24px 1fr auto; gap:.25rem 1rem; padding:.875rem 1.25rem; border-bottom:1px solid var(--border); align-items:start; }
   .sec:last-child { border-bottom:0; }
   .sec > svg { width:24px; height:24px; margin-top:2px; }
   .sec-fix { background:var(--danger-muted); box-shadow: inset 4px 0 0 var(--danger); }
@@ -169,6 +169,14 @@
 </template>
 
 <template id="mail-filled">
+  <!-- Which recipient is shown sits above the frame (UX-31 M1); the frame is a fixed 24 rem with internal scroll,
+       because a script-free sandboxed frame can't size to its content. -->
+  <div class="flex items-center gap-2 text-sm">
+    <button class="btn btn-outline btn-sm is-unavailable" aria-disabled="true" aria-describedby="pv-first"><svg aria-hidden="true"><use href="#prev"/></svg>Previous</button>
+    <span class="tnum" id="pv-row">Row 2 · 1 of 4,812</span>
+    <button class="btn btn-outline btn-sm">Next<svg aria-hidden="true"><use href="#fwd"/></svg></button>
+    <span id="pv-first" class="visually-hidden">This is the first recipient.</span>
+  </div>
   <div class="mail">
     <p class="text-xs mb-2" style="color:var(--muted-foreground)"><strong style="color:var(--foreground)">Ministry of Health via Postman</strong> · Your free flu jab is ready, Tan Ah Kow<br>Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026…</p>
     <div class="c">
@@ -182,12 +190,6 @@
       </div>
     </div>
     <p class="f">Sent by Ministry of Health via Postman, the official tool government agencies use to email the public. · <u>Unsubscribe</u></p>
-  </div>
-  <div class="flex items-center gap-2 text-sm">
-    <button class="btn btn-outline btn-sm is-unavailable" aria-disabled="true" aria-describedby="pv-first"><svg aria-hidden="true"><use href="#prev"/></svg>Previous</button>
-    <span class="tnum" id="pv-row">Row 2 · 1 of 4,812</span>
-    <button class="btn btn-outline btn-sm">Next<svg aria-hidden="true"><use href="#fwd"/></svg></button>
-    <span id="pv-first" class="visually-hidden">This is the first recipient.</span>
   </div>
 </template>
 <template id="mail-tokens">
@@ -349,8 +351,11 @@
           </tbody>
         </table>
       </div>
-      <p class="text-sm" style="color:var(--muted-foreground)">Searches every row in your file. Before searching, this shows the first 5 recipients.</p>
+      <p class="text-sm" style="color:var(--muted-foreground)">Searches every row in your file.</p>
+      <!-- Before a search, the table is the first 5 recipients with the caption "First 5 of 4,812 recipients, with the
+           columns your message uses. Row numbers match your spreadsheet: row 1 is the header." (UX-31 L5) -->
     </section>
+    <!-- Done at the end too, so a long review doesn't need a scroll back up (UX-31 L7). -->
     <div class="pt-2 border-t" style="border-color:var(--border)"><a class="btn btn-primary btn-lg mt-6" href="#ready">Done</a></div>
   </div>
 </template>
@@ -371,7 +376,10 @@
   </div>
 </template>
 <template id="test-form">
+  <!-- The body scrolls inside the dialog (max height: viewport minus margins); the buttons stay in a fixed footer.
+       The result goes at the top of the body, under the description, so it's seen without scrolling (UX-31 M3). -->
   <form class="space-y-6" onsubmit="return false">
+    {RESULT}
     <fieldset class="space-y-3">
       <legend class="field-label">Send the test to</legend>
       <p class="field-hint" id="to-hint">Up to 5 email addresses.</p>
@@ -398,8 +406,7 @@
         <button class="btn btn-outline" type="button" style="margin-bottom:1.5rem"><svg aria-hidden="true"><use href="#search"/></svg>Find</button>
       </div>
     </fieldset>
-    {RESULT}
-    <div class="flex justify-end gap-3 pt-2">
+    <div class="flex justify-end gap-3 pt-4 border-t" style="border-color:var(--border)">
       <button class="btn btn-outline btn-lg" type="button">{CLOSE}</button>
       <button class="btn btn-primary btn-lg" type="submit"><svg aria-hidden="true"><use href="#send"/></svg>Send test to 1 address</button>
     </div>
@@ -634,9 +641,14 @@ focus on that section's heading. One status region per page (the hidden role="st
 (30 s throttle), "Recipients checked. 4,812 will receive this email.", test sent, "Sender saved.", keep-repeated
 changes; never routine autosaves (D-067).
 
-Widths: four collapsed sections are about 90 px each, so at 1280×720 the header and the whole checklist fit with room
-to spare (estimated; confirm with a screenshot), and the D-094 trims are undone (section padding 18 px, header margin
-32 px). With From open the checklist grows by about 200 px and may scroll; that's fine while editing. The preview
+As built (Sprint 5, UX-31): section padding is 14 px (the rendered mockup won over these notes); Send and Schedule
+stay unavailable with "Sending arrives in a later release." once everything is Done, until S-052a (D-096); the
+saved line reads "Draft created at …" before the first save; uploading in the To view and leaving asks "Leave and
+cancel the upload?" ("Stay on this page" first); the preview's row switcher sits above a fixed 24 rem frame; the test
+dialog has a fixed footer and puts the result at the top.
+
+Widths: four collapsed sections fit at 1280×720 with room to spare (confirmed in fe-42-new-1280x720.png).
+With From open the checklist grows by about 200 px and may scroll; that's fine while editing. The preview
 column is sticky at 1024 px and up. Under 1024 px the preview stacks below the checklist with "Send a test" above it,
 and Schedule/Send wrap under the name. Under 640 px the accordion's labels go above the inputs, and each section's
 button moves onto its own line under the detail, left-aligned with the text, so the summary gets the full width

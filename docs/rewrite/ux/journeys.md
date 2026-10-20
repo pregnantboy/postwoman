@@ -226,7 +226,10 @@ only `recipient` is known now), and the fallback popover (S-038).
 
 **Where (D-090):** the To view, full width, opened from the To section of the campaign page
 (`mockups/campaign-page.html` #to-upload, #to-checking, #to-review); its states are those of
-`mockups/recipients-step.html`. "Done" returns to the campaign page with focus on the To heading.
+`mockups/recipients-step.html`. "Done" (at the top, and at the end of the review) returns to the
+campaign page with focus on the To heading. Leaving mid-upload asks "Leave and cancel the upload?"
+with "Stay on this page" first (as built, FE-43). "Find a recipient" searches every row and shows
+each row's status (D-088).
 
 **Legacy:** CSV upload only (`common/csv-upload/CsvUpload.tsx`, `create/email/EmailRecipients.tsx`).
 Duplicates are kept and the warning disappears after the first upload (#2). The summary is just
@@ -342,7 +345,8 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
   facts: file, will-receive count, left-out counts, sender, subject, test status. Problems flag
   their section in red with the fix as a link (D-093); see §2.
 - **Send and Schedule** top right: unavailable with the reason until every section is Done; then
-  "Send to 4,812 recipients".
+  "Send to 4,812 recipients". Until the send pipeline lands (S-052a), they stay unavailable with
+  "Sending arrives in a later release." (D-096).
 - **Preview with recipient switcher:** "Row 2 · 1 of 4,812" with Previous / Next, in the right
   column. The preview shows the themed email as citizens see it.
 - **Confirm send dialog** (D-009): title "Send this campaign now?" and a definition list: Campaign,
