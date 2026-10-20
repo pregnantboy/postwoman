@@ -299,3 +299,14 @@ configured (the image); locally Vite serves the SPA.
 | D17 | pass | `SES_ENDPOINT` in the schema, production refuses it (`packages/core/src/config.ts`), passed to the one client |
 
 PM rulings on SA-25/SA-26 items (2026-10-20): `malformed_csv` code with its own copy (D-087 (4), now in R13); FE-29 DoD reworded for live blacklist/unsubscribe joins (`a38c190`); "Find a recipient" returns every row with its status, while the test-send picker offers only rows that will receive (D-088, checked at FE-32/FE-38). Should-fixes to FE-33 and FE-39; flip draft re-check carried to S-052a.
+
+| 2026-10-20 | SA-27 part 2: FE-36 `045fbb9` | **Pass; 1 PM item.** Worktree at `045fbb9`: lint, typecheck clean; unit 271/271. Also 1 should-fix found on FE-29 while tracing params into the theme | fullstack-engineer-2, fullstack-engineer, team-lead, 2026-10-20 |
+
+### SA-27 part 2: FE-36 (S-034) at `045fbb9`
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| D6 | pass | `./theme` subpath, server-only (`packages/templating/package.json`); web check for `xmlMode` and D-075 budgets green |
+| D7 | pass | table layout, inline styles, MSO wrapper, system stack with Inter/Fraunces as names only (`packages/templating/src/theme/index.ts:92-167`); masthead always on (D-085); body inserted as is (already sanitised), every other interpolation escaped once (`:101`, `:123`, `:126`, `:138`, `:152`, `:154`); subject reduced to one line of plain text for the SES header, so no CR/LF can reach a header (`:90`, `textOf` collapses whitespace); preheader first 200 characters as legacy (`legacy/shared/src/theme/index.ts:33-43`); text part with links as "label (url)" and the unsubscribe URL; crest from `APP_ORIGIN` (https required in production), `/email/` never falls back to `index.html` (`apps/api/src/spa.ts`); snapshot, text, escaping and host tests |
+| — | PM | The masthead says "Singapore Government emails are sent from .gov.sg addresses" (`index.ts:139`, as legacy `legacy/shared/src/theme/email-theme.mustache:179`), but every email comes from `MAIL_FROM`, whose address is Q-027 (open). If Q-027 picks a non-`.gov.sg` address the masthead contradicts the From line. Either Q-027 must be a `.gov.sg` address (and production config could refuse anything else), or the masthead copy changes |
+| — | should-fix (FE-29, found here) | A CSV cell containing a NUL byte reaches `jsonb_to_recordset` as `\u0000`, which Postgres `jsonb` rejects; the chunk INSERT throws a non-`ImportFailure` error (`packages/core/src/recipients/import.ts:134-142`, `:265-266`), so the job retries 5 times and the import ends `internal`. Strip NUL in `toRow` (the draft save already strips it, arch §5.1) and add a fixture |
