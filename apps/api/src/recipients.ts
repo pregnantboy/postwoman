@@ -1,9 +1,9 @@
 import type { Express } from 'express';
 import { z } from 'zod';
-import { UPLOAD_FILENAME_MAX, UPLOAD_MAX_BYTES, type StartedImport, type UploadUrl } from '@postwoman/contracts';
+import { UPLOAD_FILENAME_MAX, UPLOAD_MAX_BYTES, type RecipientsState, type StartedImport, type UploadUrl } from '@postwoman/contracts';
 import { AppError, campaigns, recipients, type DbWriter, type JobsQueue, type Uploads } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
-import { noQuery, route } from './route.js';
+import { noBody, noQuery, route } from './route.js';
 
 // S-040 CSV upload, straight to S3 (arch §6.1 step 1; legacy took the same two steps,
 // legacy/backend/src/core/services/upload.service.ts getUploadParameters + the upload-complete route).
@@ -29,6 +29,17 @@ async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {
 }
 
 export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWriter; uploads: Uploads; jobs: JobsQueue }) {
+  // The Recipients step and its "N checked so far" poll, on the writer (arch §5.4). Polling isn't
+  // officer activity, so it never extends the session (D-054 (3)).
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/recipients', auth: 'session', access: ownCampaign, touch: false,
+    params: idParam('campaignId'), query: noQuery, body: noBody,
+    handler: async ({ params }, _req, res) => {
+      const state: RecipientsState = await recipients.importState(db, params.campaignId);
+      res.set('Cache-Control', 'no-store').json(state);
+    },
+  });
+
   route(app, {
     method: 'post', path: '/api/campaigns/:campaignId/upload', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: uploadBody,

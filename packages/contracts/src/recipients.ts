@@ -36,3 +36,24 @@ export type ImportError = (typeof IMPORT_ERRORS)[number];
 /** Why a row is invalid (`import_rows.reason`); `field_count` is a row with the wrong number of columns (D-084 (2)). */
 export const INVALID_REASONS = ['invalid_email', 'missing_recipient', 'field_count'] as const;
 export type InvalidReason = (typeof INVALID_REASONS)[number];
+
+/** An import as the Recipients step shows it. `rowCount` is "N checked so far" while processing. */
+export interface ImportSummary {
+  id: number;
+  filename: string;
+  status: ImportStatus;
+  rowCount: number;
+  /** Set when failed. */
+  error: ImportError | null;
+  /** Normalised headers; on `no_recipient_column`, the columns found. */
+  columns: string[];
+  createdAt: string;
+}
+/**
+ * GET /api/campaigns/:campaignId/recipients. `ready` is the import the campaign uses; `pending` is a newer
+ * one still processing or failed. The ready one stays in use until a newer one is ready (SA-23 P-14).
+ */
+export interface RecipientsState {
+  ready: ImportSummary | null;
+  pending: ImportSummary | null;
+}

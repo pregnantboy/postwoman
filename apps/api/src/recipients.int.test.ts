@@ -208,3 +208,39 @@ describe('start import (S-040)', () => {
     expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 0 }]);
   });
 });
+
+describe('recipients state (FE-30 polling, SA-23 P-14)', () => {
+  const add = async (status: string, extra: Record<string, unknown> = {}) => {
+    const [{ id }] = await q(
+      `INSERT INTO imports (campaign_id, s3_key, filename, status, row_count, error, columns) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [campaign, `campaigns/${campaign}/${crypto.randomUUID()}.csv`, `${status}.csv`, status, extra.rowCount ?? 0, extra.error ?? null, extra.columns ?? []],
+    );
+    return Number(id);
+  };
+  const get = async (userId = a) => (await as(userId))('GET', `/api/campaigns/${campaign}/recipients`);
+
+  it('nothing uploaded yet', async () => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ ready: null, pending: null });
+  });
+
+  it('the ready import stays while a newer one is checked; a failed newer one is shown with it', async () => {
+    await add('superseded');
+    const ready = await add('ready', { rowCount: 4812, columns: ['recipient', 'name'] });
+    const checking = await add('processing', { rowCount: 7100 });
+    let body = await (await get()).json();
+    expect(body.ready).toMatchObject({ id: ready, filename: 'ready.csv', status: 'ready', rowCount: 4812, columns: ['recipient', 'name'], error: null });
+    expect(body.pending).toMatchObject({ id: checking, status: 'processing', rowCount: 7100 });
+
+    await q(`UPDATE imports SET status = 'failed', error = 'no_recipient_column', columns = '{email,name}' WHERE id = $1`, [checking]);
+    body = await (await get()).json();
+    expect(body.ready.id).toBe(ready);
+    expect(body.pending).toMatchObject({ id: checking, status: 'failed', error: 'no_recipient_column', columns: ['email', 'name'] });
+  });
+
+  it("another officer's campaign is a 404", async () => {
+    expect((await get(b)).status).toBe(404);
+  });
+});

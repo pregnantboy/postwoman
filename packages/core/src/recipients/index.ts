@@ -1,7 +1,7 @@
 // Public interface of the recipients module. Other modules import only this file (lint rule postwoman/module-boundaries).
 import { randomUUID } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
-import type { ImportStatus, StartedImport } from '@postwoman/contracts';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import type { ImportError, ImportStatus, ImportSummary, RecipientsState, StartedImport } from '@postwoman/contracts';
 import * as admin from '../admin/index.js';
 import { type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
@@ -51,4 +51,33 @@ export function startCampaignImport(
     });
     return { ...row, status: row.status as ImportStatus };
   });
+}
+
+/**
+ * The campaign's ready import and a newer one still processing or failed (SA-23 P-14). Callers pass
+ * the writer: the officer polls this seconds after the flip (arch §5.4).
+ */
+export async function importState(db: DbWriter, campaignId: number): Promise<RecipientsState> {
+  const rows = await db
+    .select({
+      id: imports.id,
+      filename: imports.filename,
+      status: imports.status,
+      rowCount: imports.rowCount,
+      error: imports.error,
+      columns: imports.columns,
+      createdAt: imports.createdAt,
+    })
+    .from(imports)
+    .where(and(eq(imports.campaignId, campaignId), inArray(imports.status, ['processing', 'ready', 'failed'])))
+    .orderBy(desc(imports.id));
+  const summary = (r: (typeof rows)[number]): ImportSummary => ({
+    ...r,
+    status: r.status as ImportStatus,
+    error: r.error as ImportError | null,
+    createdAt: r.createdAt.toISOString(),
+  });
+  const ready = rows.find((r) => r.status === 'ready');
+  const newest = rows[0];
+  return { ready: ready ? summary(ready) : null, pending: newest && newest !== ready ? summary(newest) : null };
 }
