@@ -133,11 +133,15 @@ function themedFor(message: CampaignMessage, params: Record<string, string>, app
   });
 }
 
+// With no recipients file, each field shows as a {{name}} chip (campaign-page.html "mail-tokens"). A
+// _url/_link field is wrapped in a link by template(), so it gets the plain {{name}} instead.
+const CHIP = 'background-color:#e8edf7;color:#1f2f5c;font-weight:600;border:1px solid #c9d3ea;border-radius:5px;padding:0 4px;white-space:nowrap;';
+const chip = (field: string) => (field.endsWith('_url') || field.endsWith('_link') ? `{{${field}}}` : `<span style="${CHIP}">{{${field}}}</span>`);
+
 /**
  * The live preview (P-17, S4): the stored draft rendered with the real theme for one row, read on the
- * writer. It renders what it can: missing fields are empty; with no file, `{{recipient}}` shows the
- * officer's own address. A template that doesn't parse is a 409 `template_invalid` (Review says why).
- * The caller has checked ownership.
+ * writer. Missing fields render empty; with no file, every field shows as a {{name}} chip. A template
+ * that doesn't parse is a 409 `template_invalid` (the page says why). The caller has checked ownership.
  */
 export async function previewEmail(
   deps: { db: DbWriter; appOrigin: string },
@@ -148,8 +152,11 @@ export async function previewEmail(
   if (!parses(draft.message)) throw new AppError(409, 'template_invalid', "The message has a field written in a way we can't read");
   const row = (await recipients.importState(deps.db, input.campaignId)).ready ? await rowFor(deps.db, input) : null;
   if (!row && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
-  const { subject, html } = themedFor(draft.message, row ? { ...row.params, recipient: row.recipient } : { recipient: input.owner.email }, deps.appOrigin);
-  return { subject, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
+  const params = row
+    ? { ...row.params, recipient: row.recipient }
+    : Object.fromEntries((await messageFields(deps.db, input.campaignId)).map((f) => [f, chip(f)]));
+  const { subject, preheader, html } = themedFor(draft.message, params, deps.appOrigin);
+  return { subject, preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
 }
 
 export interface TestSendDeps {

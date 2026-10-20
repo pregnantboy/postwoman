@@ -27,6 +27,8 @@ export interface EmailThemeFields {
 export interface ThemedEmail {
   /** Plain text for the SES Subject header (D-087 (2)). */
   subject: string;
+  /** The inbox preview line, plain text (as in the HTML, unescaped). */
+  preheader: string;
   html: string;
   text: string;
 }
@@ -112,6 +114,7 @@ const SPACER = Array(20).fill('&#8199;&#65279;&#847;').join(' ');
 /** The themed email: HTML, the text part and the plain subject. Masthead always on (D-085). */
 export function renderEmail(fields: EmailThemeFields): ThemedEmail {
   const subject = textOf(fields.subject, false);
+  const preheader = preheaderOf(fields.previewText && plainText(fields.previewText) ? fields.previewText : fields.body);
   const text = [textOf(fields.body, true), sentBy(fields.fromName), FOOTER_NOTICE, `Unsubscribe: ${fields.unsubLink}`, BUILT_BY].join('\n\n');
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -146,7 +149,7 @@ export function renderEmail(fields: EmailThemeFields): ThemedEmail {
 </head>
 <body style="margin: 0; padding: 0; word-spacing: normal; background-color: #f6f1e7;">
   <table role="presentation" style="mso-hide: all; display: none; max-height: 0; overflow: hidden;"><tr><td>
-    <div style="display: none; max-height: 0; overflow: hidden;">${escape(preheaderOf(fields.previewText && plainText(fields.previewText) ? fields.previewText : fields.body))}</div>
+    <div style="display: none; max-height: 0; overflow: hidden;">${escape(preheader)}</div>
   </td></tr></table>
   <div style="display: none; max-height: 0; overflow: hidden;">${SPACER}</div>
   <div role="article" aria-roledescription="email" aria-label="${escape(subject)}" lang="en"
@@ -191,5 +194,5 @@ ${fields.body}
 </body>
 </html>
 `;
-  return { subject, html, text };
+  return { subject, preheader, html, text };
 }

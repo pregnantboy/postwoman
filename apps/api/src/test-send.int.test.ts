@@ -269,13 +269,16 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     const api = await as(a);
     const { id, version } = await draft(api, { previewText: 'For {{name}}' });
     const preview = (path = '') => api('GET', `/api/campaigns/${id}/preview${path}`);
-    // No file: fields render empty, and {{recipient}} would show the officer's own address.
+    // No file: each field shows as a {{name}} chip.
     const none = await preview();
     expect(none.headers.get('cache-control')).toBe('no-store');
-    expect(await none.json()).toMatchObject({ subject: 'Hello', row: null });
+    const chips = (await none.json()) as EmailPreview;
+    expect(chips).toMatchObject({ subject: 'Hello {{name}}', preheader: 'For {{name}}', row: null });
+    expect(chips.html).toMatch(/Dear <span style="background-color:#e8edf7;[^"]*">\{\{name\}\}<\/span>, your code is ready\./);
     await readyFile(id);
     const first = (await (await preview()).json()) as EmailPreview;
     expect(first.subject).toBe('Hello Tan Ah Kow');
+    expect(first.preheader).toBe('For Tan Ah Kow');
     expect(first.row).toEqual({ rowNo: 3, recipient: 'tan.ah.kow@example.com' });
     expect(first.html).toContain('Dear Tan Ah Kow, your code is ready.');
     expect(first.html).toContain('overflow: hidden;">For Tan Ah Kow</div>');

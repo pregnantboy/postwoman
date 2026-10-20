@@ -69,6 +69,8 @@ export interface TestSendResult {
 export interface EmailPreview {
   /** Plain text, as the inbox shows it. */
   subject: string;
+  /** The inbox preview line after the subject, plain text. */
+  preheader: string;
   html: string;
   /** The row that filled the fields; null with no recipients file. */
   row: { rowNo: number; recipient: string } | null;
