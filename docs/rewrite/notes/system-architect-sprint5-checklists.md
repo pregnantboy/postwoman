@@ -351,3 +351,4 @@ D-089 (human, 2026-10-20): the sender is always `@postman.gov.sg`; masthead copy
 | R23 | pass | stored `row_no` everywhere, no offset |
 | — | still open | SA-27 part 2 should-fix (NUL in a CSV cell fails the import as `internal`, `import.ts` `toRow`) and the SA-25 `__proto__` nit are not in these commits |
 | — | note | engineer saw two flaky e2e/int failures under load while the other engineer's Testcontainers ran; reruns green. Worth watching in CI, not a finding |
+| 2026-10-20 | FE-33 fix `7230df9` | **Pass; all SA-25/26/27 recipients findings closed** (flip draft re-check carried to S-052a). NUL stripped from headers and cells (`packages/core/src/recipients/import.ts` `noNul`), params `Object.create(null)`, fixture with NUL and a `__proto__` column. Worktree at `7230df9`: lint, typecheck clean; unit 292/292; int 143/143 | fullstack-engineer + team-lead, 2026-10-20 |
