@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Link } from 'react-router';
-import { ArrowRightIcon, CircleAlertIcon, DownloadIcon, FileIcon, InfoIcon, LoaderCircleIcon, RotateCwIcon, UploadIcon } from 'lucide-react';
-import { IMPORT_MAX_ROWS, type ImportSummary, type RecipientsState, type StartedImport, type UploadUrl } from '@postwoman/contracts';
+import { CircleAlertIcon, DownloadIcon, FileIcon, InfoIcon, LoaderCircleIcon, RotateCwIcon, UploadIcon } from 'lucide-react';
+import { IMPORT_MAX_ROWS, type ImportSummary, type StartedImport, type UploadUrl } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,11 +10,12 @@ import { useContactUrl } from '../contact.js';
 import { Review } from './Review.js';
 import { checkFile, megabytes, putFile, sampleCsv, type FileProblem } from './upload.js';
 
-// The Recipients step, upload states (S-040, J3 items 1, 3, 5; mockups/recipients-step.html; a11y in
-// accessibility.md "Upload, checking and test send"). CSV upload only this sprint (D-079). Legacy:
+// The To view's body: upload states and the review (S-040, S-041, J3; mockups/recipients-step.html and
+// campaign-page.html #to-*; a11y in accessibility.md "Upload, checking and test send"). CSV upload only
+// (D-079). Recipients state is the page's one copy from useRecipients (SA-29 S1); this view only adds
+// what lives in the browser: the upload in progress and file problems found before upload. Legacy:
 // legacy/frontend/src/components/common/csv-upload/CsvUpload.tsx.
 
-const POLL_MS = 2_000;
 const STILL_CHECKING_EVERY_MS = 30_000; // the region says "still checking" at most this often
 const n = (x: number) => x.toLocaleString('en');
 
@@ -26,42 +26,39 @@ interface Uploading {
   cancel: () => void;
 }
 
-export function Component() {
+/** `onUploadingChange` tells the view a browser upload is running, so leaving can ask first. */
+export function RecipientsPanel({ onUploadingChange }: { onUploadingChange?: (uploading: boolean) => void }) {
   const { draft, recipients } = useDraft();
-  const [state, setState] = useState<RecipientsState | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [uploading, setUploading] = useState<Uploading | null>(null);
+  const { state, review } = recipients;
+  const [uploading, setUploadingRaw] = useState<Uploading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [replacing, setReplacing] = useState(false);
   const [status, setStatus] = useState('');
   const lastStill = useRef(0);
-  const justChecked = useRef(false); // announce the result once the review has its count
+  const watching = useRef<number | null>(null); // the import being checked while this view is open
+  const setUploading = (u: Uploading | null | ((u: Uploading | null) => Uploading | null)) => setUploadingRaw(u);
+  useEffect(() => onUploadingChange?.(!!uploading), [!!uploading]);
+  // Leaving the view stops an upload in progress (the view asked first).
+  const cancelUpload = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelUpload.current?.(), []);
 
-  const load = () =>
-    api<RecipientsState>('GET', `/api/campaigns/${draft.id}/recipients`).then(
-      (s) => (setState(s), recipients.setState(s), setLoadFailed(false), s),
-      () => (setLoadFailed(true), null),
-    );
-  useEffect(() => void load(), [draft.id]);
-
-  // Poll while a file is being checked, also after leaving and coming back (the state is the server's).
-  const checking = state?.pending?.status === 'processing' ? state.pending : null;
+  // Announcements while this view is open (not chatty): "still checking" at most every 30 s, then the
+  // result once the review has its count. Checking that ends elsewhere isn't announced.
   useEffect(() => {
-    if (!checking) return;
-    const t = setInterval(async () => {
-      const s = await load();
-      if (!s) return;
-      if (s.pending?.status === 'processing') {
-        if (Date.now() - lastStill.current >= STILL_CHECKING_EVERY_MS) {
-          lastStill.current = Date.now();
-          setStatus(`Still checking. ${n(s.pending.rowCount)} rows checked so far.`);
-        }
-      } else if (s.ready?.id === checking.id) {
-        justChecked.current = true;
+    const pending = state?.pending;
+    if (pending?.status === 'processing') {
+      watching.current = pending.id;
+      if (Date.now() - lastStill.current >= STILL_CHECKING_EVERY_MS) {
+        lastStill.current = Date.now();
+        if (pending.rowCount) setStatus(`Still checking. ${n(pending.rowCount)} rows checked so far.`);
       }
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [checking?.id]);
+    } else if (watching.current !== null && state?.pending?.id === watching.current) watching.current = null; // it failed: the alert speaks
+  }, [state]);
+  useEffect(() => {
+    if (watching.current === null || review?.importId !== watching.current) return;
+    watching.current = null;
+    setStatus(`Recipients checked. ${n(review.counts.willReceive)} will receive this email.`);
+  }, [review]);
 
   async function start(file: File) {
     setProblem(null);
@@ -70,20 +67,28 @@ export function Component() {
     lastStill.current = Date.now();
     setStatus(`Uploading ${file.name}.`);
     let put: ReturnType<typeof putFile> | undefined;
-    setUploading({ file, pct: 0, cancel: () => put?.cancel() });
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+      put?.cancel();
+    };
+    cancelUpload.current = cancel;
+    setUploading({ file, pct: 0, cancel });
     try {
       const { url, key } = await api<UploadUrl>('POST', `/api/campaigns/${draft.id}/upload`, { filename: file.name, size: file.size });
+      if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled while the URL was being signed
       put = putFile(url, file, (pct) => setUploading((u) => u && { ...u, pct }));
       await put.done;
       await api<StartedImport>('POST', `/api/campaigns/${draft.id}/imports`, { key, filename: file.name });
       setStatus('Uploaded. Checking rows.');
       setReplacing(false);
-      await load();
+      await recipients.refresh();
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return setStatus('');
       if (err instanceof ApiError && err.body.code === 'empty_file') return setProblem({ file, kind: 'empty' });
       setProblem({ file, kind: err instanceof ApiError ? 'server' : 'network' });
     } finally {
+      cancelUpload.current = null;
       setUploading(null);
     }
   }
@@ -91,9 +96,15 @@ export function Component() {
   // "Keep <old file>": set the failed replacement aside on the server, so its error stays gone (D-087).
   async function keepOld(importId: number) {
     await api('POST', `/api/campaigns/${draft.id}/imports/${importId}/dismiss`).catch(() => undefined);
-    await load();
+    await recipients.refresh();
   }
+  // "Keep <old file>" after a file the browser refused (UX-27 M1): nothing reached the server.
+  const keepReady = () => {
+    setProblem(null);
+    setReplacing(false);
+  };
 
+  const checking = state?.pending?.status === 'processing' ? state.pending : null;
   const failed = state?.pending?.status === 'failed' ? state.pending : null;
   const ready = state?.ready ?? null;
   let view: ReactNode;
@@ -102,15 +113,21 @@ export function Component() {
   const choose = <UploadZone onFile={start} />;
   const columnsLine = <ColumnsNeeded fields={state?.fields ?? []} />;
   const sample = <SampleLink fields={state?.fields ?? []} email={draft.officerEmail} />;
+  const keepButton = (onClick: () => void) =>
+    ready && (
+      <Button variant="outline" className="ml-auto" onClick={onClick}>
+        Keep {ready.filename}
+      </Button>
+    );
 
-  if (loadFailed && !state) {
+  if (recipients.failed && !state) {
     viewKey = 'load-failed';
     view = (
       <Alert variant="danger" role="alert">
         <CircleAlertIcon aria-hidden="true" />
         <AlertDescription>
           <p>We couldn't load your recipients. Check your connection and try again.</p>
-          <Button variant="outline" className="mt-3" onClick={() => void load()}>
+          <Button variant="outline" className="mt-3" onClick={() => void recipients.refresh()}>
             Try again
           </Button>
         </AlertDescription>
@@ -147,9 +164,12 @@ export function Component() {
     viewKey = `problem-${problem.kind}`;
     view = (
       <UploadCard title={ready ? 'Upload a different file' : 'Upload a file'} heading={heading}>
-        <ProblemAlert problem={problem} onRetry={() => void start(problem.file)} />
+        <ProblemAlert problem={problem} keeping={ready} onRetry={() => void start(problem.file)} />
         {choose}
-        {sample}
+        <div className="flex flex-wrap items-center gap-4">
+          {sample}
+          {keepButton(keepReady)}
+        </div>
       </UploadCard>
     );
   } else if (checking) {
@@ -170,7 +190,7 @@ export function Component() {
           </Alert>
         )}
         <p className="text-sm text-muted-foreground">
-          You can leave this page or work on other steps. We'll keep checking and show the results here.{ready ? '' : ' Large files can take a few minutes.'}
+          You can go back to the campaign or work on the message. We'll keep checking; the To section shows "Checking…" until it's done.
         </p>
       </UploadCard>
     );
@@ -182,11 +202,7 @@ export function Component() {
         {choose}
         <div className="flex flex-wrap items-center gap-4">
           {sample}
-          {ready && (
-            <Button variant="ghost" className="ml-auto" onClick={() => void keepOld(failed.id)}>
-              Keep {ready.filename}
-            </Button>
-          )}
+          {keepButton(() => void keepOld(failed.id))}
         </div>
       </UploadCard>
     );
@@ -205,9 +221,7 @@ export function Component() {
         {choose}
         <div className="flex flex-wrap items-center gap-4">
           {sample}
-          <Button variant="ghost" className="ml-auto" onClick={() => setReplacing(false)}>
-            Keep {ready.filename}
-          </Button>
+          {keepButton(() => setReplacing(false))}
         </div>
       </UploadCard>
     );
@@ -228,25 +242,7 @@ export function Component() {
             Upload a different file
           </Button>
         </Card>
-        <Review
-          key={ready.id}
-          campaignId={draft.id}
-          announce={setStatus}
-          onLoaded={(r) => {
-            recipients.setReview(r);
-            if (!justChecked.current) return;
-            justChecked.current = false;
-            setStatus(`Recipients checked. ${n(r.counts.willReceive)} will receive this email.`);
-          }}
-        />
-        <div className="border-t border-border pt-2">
-          <Button asChild size="lg" className="mt-6">
-            <Link to="../test" state={{ focusH1: true }}>
-              Next: Test
-              <ArrowRightIcon aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
+        <Review campaignId={draft.id} announce={setStatus} />
       </>
     );
   } else {
@@ -388,7 +384,7 @@ function UploadZone({ onFile }: { onFile: (file: File) => void }) {
 }
 
 /** Errors the browser found when the officer picked the file take focus; the rest are alerts (accessibility.md). */
-function ProblemAlert({ problem, onRetry }: { problem: Problem; onRetry: () => void }) {
+function ProblemAlert({ problem, keeping, onRetry }: { problem: Problem; keeping: ImportSummary | null; onRetry: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const byBrowser = problem.kind !== 'network' && problem.kind !== 'server';
   useEffect(() => {
@@ -421,6 +417,7 @@ function ProblemAlert({ problem, onRetry }: { problem: Problem; onRetry: () => v
       <AlertDescription className="space-y-2">
         <p className="font-semibold">{title}</p>
         <p>{body}</p>
+        {keeping && <p>The campaign still uses {keeping.filename}.</p>}
         {problem.kind === 'network' && (
           <p>
             <Button size="lg" onClick={onRetry}>
@@ -476,3 +473,6 @@ function ServerFailure({ imp, keeping }: { imp: ImportSummary; keeping: ImportSu
     </Alert>
   );
 }
+
+/** The wizard's Recipients step, until FE-42 replaces the wizard with the campaign page. */
+export const Component = () => <RecipientsPanel />;

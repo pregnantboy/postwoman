@@ -1,15 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
 import type { DownloadKind, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview } from '@postwoman/contracts';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { api } from '../api.js';
+import { useDraft } from '../campaigns/CampaignLayout.js';
 
-// Recipient review (S-041, J3 item 4, D-008, D-083; mockups/recipients-step.html states 5-9).
-// Counts come from the server's one classification (SA-23 P-3); this only shows them.
+// Recipient review (S-041, J3 item 4, D-008, D-083, D-088; mockups/recipients-step.html states 5-9,
+// campaign-page.html #to-review). Counts come from the server's one classification (SA-23 P-3), held
+// once for the page by useRecipients (SA-29 S1); this only shows them.
 
 const n = (x: number) => x.toLocaleString('en');
 const plural = (x: number, one: string, many: string) => `${n(x)} ${x === 1 ? one : many}`;
@@ -20,25 +23,20 @@ export const REASON: Record<InvalidReason, string> = {
   field_count: 'Wrong number of columns',
 };
 
-export function Review({ campaignId, onLoaded, announce }: { campaignId: number; onLoaded: (r: RecipientsReview) => void; announce: (text: string) => void }) {
-  const [review, setReview] = useState<RecipientsReview | null>(null);
-  const [failed, setFailed] = useState(false);
+export function Review({ campaignId, announce }: { campaignId: number; announce: (text: string) => void }) {
+  const { recipients } = useDraft();
+  const review = recipients.review;
   const [showInvalid, setShowInvalid] = useState(false);
   const [keepError, setKeepError] = useState(false);
-  const load = () =>
-    api<RecipientsReview>('GET', `/api/campaigns/${campaignId}/recipients/review`).then(
-      (r) => (setReview(r), setFailed(false), onLoaded(r), r),
-      () => (setFailed(true), null),
-    );
-  useEffect(() => void load(), [campaignId]);
+  const [keepSaving, setKeepSaving] = useState<boolean | null>(null); // the box's value while it saves
 
-  if (failed && !review) {
+  if (!review && recipients.state?.ready) {
     return (
       <Alert variant="danger" role="alert">
         <CircleXIcon aria-hidden="true" />
         <AlertDescription>
           <p>We couldn't load the check results. Check your connection and try again.</p>
-          <Button variant="outline" className="mt-3" onClick={() => void load()}>
+          <Button variant="outline" className="mt-3" onClick={() => void recipients.refreshReview()}>
             Try again
           </Button>
         </AlertDescription>
@@ -46,20 +44,22 @@ export function Review({ campaignId, onLoaded, announce }: { campaignId: number;
     );
   }
   if (!review) return null;
-  const { counts, keepDuplicates: keep } = review;
+  const { counts } = review;
+  const keep = keepSaving ?? review.keepDuplicates;
   const download = (kind: DownloadKind, field?: string) =>
     `/api/campaigns/${campaignId}/recipients/download?kind=${kind}${field ? `&field=${encodeURIComponent(field)}` : ''}`;
 
   async function setKeep(value: boolean) {
     setKeepError(false);
-    setReview((r) => r && { ...r, keepDuplicates: value });
+    setKeepSaving(value);
     try {
       await api('PUT', `/api/campaigns/${campaignId}/recipients/settings`, { keepDuplicates: value });
-      const r = await load();
+      const r = await recipients.refreshReview();
       if (r) announce(`${n(r.counts.willReceive)} will receive this email.`);
     } catch {
-      setReview((r) => r && { ...r, keepDuplicates: !value });
       setKeepError(true);
+    } finally {
+      setKeepSaving(null);
     }
   }
 
@@ -161,7 +161,7 @@ function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow
 /** A row's status in Find results (D-088). */
 function statusText(r: RecipientRow): string {
   if (r.status === 'invalid') return `Invalid: ${REASON[r.reason ?? 'invalid_email'].toLowerCase()}`;
-  if (r.status === 'duplicate') return r.receives ? 'Repeated, will receive' : 'Repeated, removed';
+  if (r.status === 'duplicate') return r.receives ? 'Repeated, kept' : 'Repeated, removed';
   if (r.status === 'unsubscribed') return "Unsubscribed, won't receive";
   if (r.status === 'blacklisted') return "Bounced or reported as spam before, won't receive";
   return 'Will receive';
@@ -183,63 +183,53 @@ function RowsTable({
   status?: boolean;
 }) {
   const empty = <em className="text-muted-foreground">empty</em>;
+  // Row numbers stay narrow on one line (UX-27 M2); Status comes right after recipient (D-088).
+  const rowCol = 'w-px whitespace-nowrap text-right tabular-nums';
   return (
     <Card className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <caption className={captionHidden ? 'sr-only' : 'px-4 py-3 text-left text-sm text-muted-foreground'}>{caption}</caption>
-        <thead>
-          <tr className="border-b border-border">
-            <th scope="col" className="px-4 py-2 text-right tabular-nums">
+      <Table>
+        <TableCaption className={captionHidden ? 'sr-only' : 'px-4 py-3 text-sm text-muted-foreground'}>{caption}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className={rowCol}>
               Row
-            </th>
-            <th scope="col" className="px-4 py-2">
-              recipient
-            </th>
+            </TableHead>
+            <TableHead scope="col">recipient</TableHead>
+            {status && <TableHead scope="col">Status</TableHead>}
+            {reason && <TableHead scope="col">Why we can't send</TableHead>}
             {columns.map((c) => (
-              <th scope="col" key={c} className="px-4 py-2">
+              <TableHead scope="col" key={c}>
                 {c}
-              </th>
+              </TableHead>
             ))}
-            {reason && (
-              <th scope="col" className="px-4 py-2">
-                Why we can't send
-              </th>
-            )}
-            {status && (
-              <th scope="col" className="px-4 py-2">
-                Status
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((r) => (
-            <tr key={r.rowNo} className="border-b border-border last:border-0">
-              <td className="px-4 py-2 text-right tabular-nums">{n(r.rowNo)}</td>
-              <td className="px-4 py-2">{r.params.recipient || empty}</td>
+            <TableRow key={r.rowNo}>
+              <TableCell className={rowCol}>{n(r.rowNo)}</TableCell>
+              <TableCell>{r.params.recipient || empty}</TableCell>
+              {status && <TableCell>{statusText(r)}</TableCell>}
+              {reason && <TableCell>{REASON[r.reason ?? 'invalid_email']}</TableCell>}
               {columns.map((c) => (
-                <td key={c} className="px-4 py-2">
-                  {r.params[c] || empty}
-                </td>
+                <TableCell key={c}>{r.params[c] || empty}</TableCell>
               ))}
-              {reason && <td className="px-4 py-2">{REASON[r.reason ?? 'invalid_email']}</td>}
-              {status && <td className="px-4 py-2">{statusText(r)}</td>}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </Card>
   );
 }
 
 function FieldChecks({ review, download }: { review: RecipientsReview; download: (kind: DownloadKind, field?: string) => string }) {
-  if (!review.fields.length && !review.otherColumns.length) return null;
   const code = (s: string) => <code className="rounded bg-muted px-1">{s}</code>;
   return (
     <section aria-labelledby="fields" className="space-y-2">
       <h2 id="fields" className="font-sans text-xl font-semibold">
         Fields in your message
       </h2>
+      {!review.fields.length && <p>Your message has no fields.</p>}
       {review.fields.length > 0 && (
         <Card className="px-5">
           <ul>
@@ -341,10 +331,7 @@ function FindRecipients({ campaignId, review }: { campaignId: number; review: Re
       </p>
       {found ? (
         found.rows.length > 0 && (
-          <>
-            <RowsTable caption={`Rows matching "${found.q}". Row numbers match your spreadsheet.`} captionHidden rows={found.rows} columns={columns} status />
-            <p className="text-sm text-muted-foreground">Shows up to 20 matches.</p>
-          </>
+          <RowsTable caption={`Rows matching "${found.q}", with their status. Row numbers match your spreadsheet.`} captionHidden rows={found.rows} columns={columns} status />
         )
       ) : (
         <RowsTable
@@ -353,6 +340,7 @@ function FindRecipients({ campaignId, review }: { campaignId: number; review: Re
           columns={columns}
         />
       )}
+      <p className="text-sm text-muted-foreground">Searches every row in your file. Before searching, this shows the first 5 recipients.</p>
     </section>
   );
 }
