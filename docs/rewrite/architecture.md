@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.8 (2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.9 (2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -14,6 +14,10 @@ ADRs: [0001 queue and send pipeline](adr/0001-bullmq-pro-queue-postgres-state.md
 [0002 service shape](adr/0002-modular-monolith-two-deployables.md) ·
 [0003 mailing lists and suppression](adr/0003-mailing-lists-and-suppression.md) ·
 [0004 legacy link and key compatibility (superseded by D-045)](adr/0004-legacy-link-and-key-compatibility.md)
+
+Naming (D-092): officers and citizens only ever see **Postman**; "Postwoman" is the codename in this repo and in
+internal identifiers (`@postwoman/*` packages, the `__Host-pw_sess` cookie, the `x-postwoman-csrf` header, the
+`pw:` storage prefix, the `Postwoman` metric namespace, local `*.postwoman.localhost` defaults), which stay as they are.
 
 ---
 
@@ -147,7 +151,7 @@ flowchart TB
 | `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `idem:*`, `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
 | `providers` | SES client; SES limiter for non-campaign mail; the one sender address (config) | Sending from one Postwoman address with the officer's display name and reply-to (D-052); custom From (F-80) is post-MVP | `legacy/backend/src/email/services/email-template.service.ts` |
 | `admin` | `audit_log` | Audit (8.3). Admin console, banners and announcements (G-02, F-91, F-92) are post-MVP (D-052) | `legacy/backend/src/core/services/` |
-| `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2). **Built so far (S-030):** `packages/templating` has `XSS_EMAIL_OPTION` (legacy + D-048 `th` spans + D-068 no `url(` in styles), `filterXSS`, `replaceNewLinesAndSanitize` and `parseTemplate` (variables only) on `xss@1.0.13` and `mustache@4.2.0` as legacy; the api and the web editor import the same client. `template()`, the image-host filter and cheerio come with sending | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
+| `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2). **Built so far (S-030):** `packages/templating` has `XSS_EMAIL_OPTION` (legacy + D-048 `th` spans + D-068 no `url(` in styles), `filterXSS`, `replaceNewLinesAndSanitize` and `parseTemplate` (variables only) on `xss@1.0.13` and `mustache@4.2.0` as legacy; the api and the web editor import the same client. **Built in Sprint 5:** `template()` (with legacy's pre/post-processing, `_url`/`_link` links, empty for missing fields, a missing `recipient` throws; legacy's test cases ported byte for byte) on the subpath `@postwoman/templating/template`, the only place cheerio `1.0.0-rc.10` is loaded; field lookup is a `Map`, so `{{constructor}}` with no such column renders empty (a deliberate, tested departure from legacy's plain object). The citizen email theme (S-034, D-072, D-085) on `@postwoman/templating/theme`: `renderEmail({ subject, previewText, body, fromName, unsubLink, assetOrigin })` → `{ subject, html, text }`, table layout and inline styles, system font stack, gov.sg masthead always on (every sender is `.gov.sg`, D-085; legacy `legacy/backend/src/email/services/email.service.ts:95-96`), preheader = officer preview text else the body's first 200 characters cut on a word boundary (legacy `legacy/shared/src/theme/index.ts:33-43`), body inserted as sanitised and everything else escaped once, the subject reduced to one plain line for the SES header, and a text part. Neither subpath is imported by the web app (D-075 budget test checks). The image-host filter comes with S-033 | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
 
 Web UI stack (`apps/web`, Sprint 4): React 19 + react-router 8 SPA on **shadcn/ui + Tailwind CSS v4** (D-070, no
 SGDS). shadcn components are copied into `apps/web/src/components/ui/` (one `cn()` in `src/lib/utils.ts`), built on
@@ -156,7 +160,22 @@ Vite plugin are build-time only. The Postmark tokens (D-071, `ux/visual-design.m
 `apps/web/src/styles/globals.css`. Fonts (Inter, Fraunces) are self-hosted woff2 from `@fontsource-variable`, with CSP
 `font-src 'self'`. The TipTap editor keeps its own tested controls, styled with the tokens (D-074), and stays a
 lazy chunk. Budgets enforced by `apps/web/e2e/editor.spec.ts` (D-075): home JS < 150 kB gzip, CSS < 15 kB gzip,
-fonts < 150 kB. The api serves the built SPA once S-014 lands; locally Vite serves it and proxies `/api`.
+fonts < 150 kB (home JS 145.0 kB at sprint end; further growth needs the PM's OK). Locally Vite serves the SPA and
+proxies `/api`; the image serves it from the api (S-014, 4.2).
+
+Campaign page (Sprint 5, D-090, D-093..D-096), replacing the four-step wizard: `/campaigns/:id` is one page with four
+sections (To, From, Message, Test), each with a status (`done`, `todo`, `busy` "Checking…", `fix`), a summary and one
+action, a live preview beside them, and Send/Schedule in the header (unavailable with a reason; until S-052a, "Sending
+arrives in a later release.", D-096 (2)). `/campaigns/:id/message` (subject, optional preview text and the lazy
+editor) and `/campaigns/:id/to` (upload and review) are full-width routes; the old wizard paths redirect. From edits in
+an inline accordion with an explicit Save through the same versioned message save (D-095); Test is a dialog. **One
+source per fact:** `CampaignLayout` holds the draft (incl. `lastTest`) and one `useRecipients()` (polls while a file is
+checked), and one `blockersFor()` call (`apps/web/src/campaigns/blockers.ts`) gives every section flag, every summary,
+the Send and Test reasons; the only client-side extra input is the From accordion's unsaved state. The client's
+blockers use the same checks as the server: `parseTemplate` over subject + preview text + body (loaded lazily) and the
+shared `normaliseEmail` from `packages/contracts`; a missing-field blocker compares the current message's fields with
+the ready import's columns, so editing a field out takes effect without refetching a 1M-row review. The preview is the
+server's `renderEmail` output loaded as its own document into `<iframe sandbox="">` (4.2, 8.2).
 
 Conventions: every module write method takes a transaction handle (`tx`), so callers compose
 multi-module writes (e.g. audit + action) in one transaction (FE-2 C7). Each module declares its tables
@@ -205,6 +224,26 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
     same origin (a prefix check is bypassed by `/%09/evil`, SA-15 F20).
   - `trust proxy` = `TRUST_PROXY_HOPS` (1 in AWS, required in production), so `req.ip` is the client
     for per-IP limits and audit rows.
+- Campaign and recipient routes (all `auth: 'session'`, `ownCampaign`, drafts only for writes, writer reads; as built
+  Sprint 3-5, `apps/api/src/campaigns.ts`, `recipients.ts`):
+  - `POST`/`GET /api/campaigns`, `GET /api/campaigns/:id` (incl. `lastTest { status, sentAt, to, rowNo }`, never the
+    hash), `PUT …/message` (partial fields incl. `previewText`; returns the new version and `testStatus`),
+    `PUT …/name` (rename, D-096: same version check, audited).
+  - `GET …/preview?rowNo=` (JSON: subject, preheader, html, row) and `GET …/preview.html?rowNo=&v=` (the same email as
+    a document for the iframe, with its own CSP, 8.2); both `touch: false`, `no-store`; a non-receiving row 404s.
+  - `POST …/test-send` (6.2 "Test send").
+  - `POST …/upload` (presigned PUT, 6.1), `POST …/imports` (completion: creates the import, enqueues the job),
+    `POST …/imports/:importId/dismiss` (sets a failed replacement aside, checked against the campaign, D-087),
+    `GET …/recipients` (import state, the "N checked so far" poll, `touch: false`), `GET …/recipients/review`,
+    `GET …/recipients/rows` (pages of receiving rows; `q` = exact address or row number over every row with its
+    status, D-088), `GET …/recipients/download?kind=` (streamed CSV, formula cells prefixed with `'`),
+    `PUT …/recipients/settings` (`keepDuplicates`).
+- The built web app (S-014, `apps/api/src/spa.ts`): mounted after helmet and every router, before the JSON 404:
+  `express.static` then a GET/HEAD fallback to `index.html`; `/api`, `/v1`, `/assets`, `/email` and `/health` never
+  fall back. `/assets/*` (hashed) `public, max-age=31536000, immutable`; everything else `no-cache`; `/email/*` (the
+  crest) also `Cross-Origin-Resource-Policy: cross-origin` so mail clients and the sandboxed preview can load it. CSP
+  adds `connect-src 'self' <uploads origin>`, the origin taken at startup from a real presigned URL. In production the
+  api refuses to start without the build.
 - Public API `/v1/...` (`Authorization: Bearer`): legacy paths and JSON shapes for `/v1/transactional/email`
   and the email campaign routes are kept (F-72, F-75; FE-1 10), **including the legacy validation error
   body shape** (celebrate/Joi errors, `legacy/backend/src/core/loaders/express.loader.ts`; FE-2 D3).
@@ -226,11 +265,11 @@ file as built in Sprint 1 (S-002):
 |---|---|---|
 | `postgres` | `docker/postgres` (Postgres 17 + pg_partman 5) | App DB; `initdb.d` creates the two users and installs pg_partman (D-046) |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` (switch to `valkey/valkey:8` together with prod after Q-017) | BullMQ Pro, sessions, OTPs, rate limits |
-| `s3`, `s3-init` | SeaweedFS (D-041; replaces MinIO) | Buckets `uploads`, `attachments`, `exports`, `audit` |
+| `s3`, `s3-init` | SeaweedFS (D-041; replaces MinIO) | Buckets `uploads`, `attachments`, `exports`, `audit`; `-s3.allowedOrigins=http://localhost:5173,http://localhost:3000` for browser PUTs |
 | `ses` | fake SES v2 server from `packages/testkit` | Accepts `SendEmail`, stores and lists messages. **With S-060:** emits only the prod event set (Delivery, Bounce, Complaint, Reject, DeliveryDelay, Open) as SNS raw-delivery bodies to `sqs`, and forces bounce, complaint and throttle per address |
 | `sqs` | ElasticMQ | `provider-events` queue + DLQ (stands in for SNS -> SQS) |
 | `migrate` | app image | One-shot: migrations as `migrator_user`, then the dev seed |
-| `api` | app image | Express 5; serves the SPA build in prod mode |
+| `api` | app image | Express 5; serves the built SPA on `:3000` (S-014); `S3_ENDPOINT=http://s3:8333`, `S3_PRESIGN_ENDPOINT=http://localhost:8333`, `SES_ENDPOINT=http://ses:8005` |
 | `worker` (or `worker-send` + `worker-jobs` under the `split-workers` profile) | app image, `--role=all\|send\|jobs` | `all` locally; `send` and `jobs` are the two ECS services in AWS |
 | `web` | Vite dev server | Proxies `/api` to `api` |
 
@@ -243,7 +282,7 @@ infra.md §12 matches this list.
 
 Postgres 17. `snake_case`, `bigint` identity ids starting at 1, UUIDs for protected messages and
 attachments, `timestamptz`. The database starts empty: no legacy ids, offsets or mapping tables (D-045).
-Since S-008 the schema is one squashed migration, `packages/core/src/db/migrations/0000_init.sql` (D-054 (1)). Owner-scoped tables carry `owner_user_id`
+Since S-008 the schema starts from one squashed migration, `packages/core/src/db/migrations/0000_init.sql` (D-054 (1)), and later changes are drizzle-kit migrations on top: `0001_campaign_version` (Sprint 3), `0002_imports_s3_key`, `0003_recipients`, `0004_malformed_csv`, `0005_test_send`, `0006_preview_text` (Sprint 5). Owner-scoped tables carry `owner_user_id`
 plus a nullable `team_id` reserved for G-01 (D-014). All access checks go through `canAccess(user, resource)`.
 
 ```mermaid
@@ -300,7 +339,7 @@ Identity
 
 Campaigns
 - `campaigns(id, owner_user_id, team_id, name, kind 'standard'|'protected', status 'draft'|'scheduled'|'sending'|'stopped'|'halted'|'sent',
-  target_type 'list'|'import', mailing_list_id null, bcc_me bool, scheduled_at, last_test_sent_hash, **version int default 1**,
+  target_type 'list'|'import', mailing_list_id null, bcc_me bool, scheduled_at, last_test_sent_hash, last_test_sent_at, last_test_to text[], last_test_row_no, keep_duplicates bool default false, **version int default 1**,
   **updated_at**, **sent_at null**, deleted_at, created_at)`. Index `(owner_user_id, created_at DESC) WHERE deleted_at IS NULL`
   serves the list (S-020); filters and the sent sort run over one officer's rows, which stay small.
   `sent_at` is set when the first run starts (S-05x), so the list can sort by sent without joining runs.
@@ -327,17 +366,35 @@ Campaigns
     edits are sent with their stored base version, so a newer save elsewhere gives the conflict panel.
     One save in flight; auto-retry only for network errors, 5xx and 429.
   There is no `cancelled` status: cancelling a schedule returns the campaign to `draft` (S-054; UX has
-  no cancelled state). `last_test_sent_hash` is a hash over **subject, from, reply-to, body and the
-  attachment set** at the last test send. Send is blocked until a re-test if any of them changed
-  (D-022, D-034).
-- `email_templates(campaign_id, subject, body_html, from_name, reply_to, params[])`. Mail goes from the one
+  no cancelled state). `last_test_sent_hash` is `sha256(JSON.stringify(['v2', subject, previewText ?? '', fromName,
+  replyTo || officer email, bodyHtml, sorted attachment sha256s]))` over the **stored template fields** (not the
+  rendered email), computed only on the server by `campaigns.messageHash` (SA-23 P-7, D-090 adds preview text).
+  `testStatus` compares it with the current draft (`none` | `current` | `changed`); send is blocked unless `current`
+  (D-022, D-034). `last_test_sent_at`, `last_test_to` (addresses SES accepted) and `last_test_row_no` are display only
+  (P-15), written in the same transaction as the hash and the audit row. `keep_duplicates` is set by
+  `PUT …/recipients/settings` as an absolute value, drafts only, without the version check or a version bump (a bump
+  would give another tab a false autosave conflict; SA-23 P-2). Rename (`PUT …/name`, D-096) is version-checked,
+  bumps the version and writes `campaign.renamed`.
+- `email_templates(campaign_id, subject, preview_text, body_html, from_name, reply_to, params[])`. Mail goes from the one
   Postwoman sender address with `from_name` as the display name and `reply_to` defaulting to the officer (D-052);
   recipients see "<from_name> via Postman" (D-066, as legacy `legacy/backend/src/email/services/email-template.service.ts:186-207`).
-  `params` is derived on the server from the stored (sanitised) subject and body, never taken from the client;
-  unparseable templates give `[]`. The From display name is encoded or rejected when the mail is built (send story).
+  `params` is derived on the server from the stored subject, preview text and body (D-091), never taken from the client;
+  unparseable templates give `[]`. `preview_text` (D-090, D-091) is optional plain text: NUL stripped, whitespace and
+  line breaks collapsed, blank stored as NULL, at most 200 characters as typed; it may use fields, filled per recipient
+  with `template()` like the subject, and a blank result falls back to the automatic preheader.
+  The From header is built by `providers.buildEmail` (6.2).
   No agency logo in MVP (the logo part of S-034 is below the cut line).
-- `imports(id, campaign_id | mailing_list_id, s3_key, etag, filename, status 'processing'|'ready'|'failed'|'superseded', counts..., error, created_at)`.
-- `import_rows(import_id, row_no, recipient_normalised, params jsonb, problem null|'invalid'|'duplicate'|'blacklisted'|'unsubscribed')`.
+- `imports(id, campaign_id | mailing_list_id, s3_key unique, etag, filename, status 'processing'|'ready'|'failed'|'superseded',
+  row_count, invalid_count, duplicate_count, columns text[], empty_counts jsonb, error, created_at)`. `error` is a closed
+  set: `no_recipient_column`, `no_rows`, `too_many_rows`, `file_too_large`, `missing_file`, `not_utf8`,
+  `malformed_csv`, `internal` (D-084 (4), D-087 (4)). `columns` (normalised headers) and `empty_counts` (per column,
+  over non-invalid rows) make the field check a lookup that follows message edits (D-083 (1)). No stored blacklist or
+  unsubscribe counts: those are joined live (6.1). A campaign uses its newest `ready` import; a newer one `processing`
+  blocks test send and send, and a failed replacement leaves the ready one in use (SA-23 P-14).
+- `import_rows(import_id, row_no, recipient_normalised, params jsonb, problem null|'invalid'|'duplicate', reason)`.
+  `row_no` is the spreadsheet row (header = 1, blank lines counted, a quoted multi-line cell is one row; D-083 (2),
+  SA-23 P-13). `reason` (`invalid_email` | `missing_recipient` | `field_count`) is set exactly when `problem = 'invalid'`.
+  The check still allows `blacklisted`/`unsubscribed`, but nothing writes them.
 - `protected_messages(id uuid, campaign_id, recipient, payload, password_hash, kdf_params jsonb)`: PBKDF2-SHA256 via
   WebCrypto, 600k iterations, iteration count stored per message (F-28, D-023). No v1 (legacy 4000-iteration) format (D-045).
   Protected campaigns always use `target_type='import'`: mailing lists never store passwords (D-024).
@@ -431,8 +488,11 @@ Admin
   infra.md, `REINDEX CONCURRENTLY` only when the bloat alarm fires (not scheduled). **No long transactions**: imports
   commit in chunks, and exports use keyset pagination in short transactions, never a long cursor (IE-4 #6).
 - DB connections: no RDS Proxy. Two pools per task (`DB_POOL_MAX` 10, `DB_READ_POOL_MAX` 5), 10 s
-  connect timeout, TCP keepalive, idle-client errors logged at warn without the URL. Only
-  `pg_advisory_xact_lock` is used (IE-4 #1). **Timeouts per service, via the `DB_OPTIONS` config key**
+  connect timeout, TCP keepalive, idle-client errors logged at warn without the URL. Transaction-scoped
+  `pg_advisory_xact_lock` is the default (IE-4 #1, which was about RDS Proxy pinning; there is no Proxy). **One
+  exception (IE-21):** `jobs:import` holds a session lock `pg_try_advisory_lock(4001, importId)` on one dedicated pool
+  client for the whole run, so a stalled-job redelivery can't run the same import twice at once; it is released in
+  `finally`, or by Postgres when that connection drops (the run then aborts at its next chunk). **Timeouts per service, via the `DB_OPTIONS` config key**
   (passed as `options` to both pools; required in production; the URLs can't carry `options`, D-053),
   not `ALTER ROLE`, since one user serves every service: `api` and
   `worker-send` statement 30 s, lock 10 s, idle-in-transaction 60 s, transaction 60 s; `worker-jobs`
@@ -493,14 +553,46 @@ too, where both URLs reach the same server.
 1. **Recipients.** Pick a list or upload a CSV. The CSV goes by presigned PUT, capped at **1M rows
    (D-022) and 200 MB**. 200 MB is about 200 bytes per row at the cap, enough for wide personalisation
    (legacy nginx allowed 51 MB; IE-1 9). `jobs:import` streams it, normalises headers as legacy does
-   (FE-1 2.1), validates with one email validator (FE-1 3.1), and flags invalid, duplicate,
-   blacklisted and suppressed rows. It `COPY`s into `import_rows` in **chunked transactions** keyed by
+   (FE-1 2.1), validates with one email validator (FE-1 3.1), and flags invalid and duplicate rows
+   (blacklisted and suppressed are joined live at review and send). It writes `import_rows` in **chunked transactions** keyed by
    `import_id`, then flips `imports.status` to `ready` (and the previous import to `superseded`) in
    one small transaction. That gives atomic visibility without a long transaction (IE-4 #6). Concurrent
-   uploads are serialised by `jobId = import-<campaign|list>-<id>` plus `pg_advisory_xact_lock` on the
-   flip (FE-1 2.5).
+   uploads each get their own job (`jobId = import-<importId>`) and are ordered by `pg_advisory_xact_lock` on the
+   flip, where the newest import wins (FE-1 2.5, D-084 (6)).
+   **As built (S-040, Sprint 5; `packages/core/src/recipients/import.ts`, infra.md §1.1, D-082):**
+   - Upload: `POST …/upload` with `{ filename, size }` (`size` 1..200 MiB; 0 bytes is 400 `empty_file`) returns a
+     presigned PUT for `campaigns/<id>/<uuid>.csv`, valid 300 s, with `Content-Length` signed so S3 enforces the
+     cap. The browser PUTs, then `POST …/imports { key, filename }` (key must be under that campaign) creates the
+     `imports` row `processing` and audits `campaign.recipients_imported` in one transaction, then adds the job
+     after commit; if `add` throws, the import is failed `internal` and the route returns 503. The api never reads
+     the bucket (no `s3:GetObject`); the worker checks the object.
+   - Job: `jobId = import-<importId>` (a per-campaign id would make BullMQ drop a second upload made while the first
+     runs, D-084 (6)), data `{ importId }`, 5 attempts with backoff, `removeOnComplete: true`, `removeOnFail
+     { count 1000, age 7 d }`. The run holds the import's session lock (5.2); an import no longer `processing` is
+     done without reading S3; a `processing` one deletes its partial rows and starts over. After the last attempt
+     the import is failed unless a live run holds it.
+   - Parse: S3 stream → strict UTF-8 decode (`not_utf8`) → csv-parse (records over 1 MB or an unclosed quote:
+     `malformed_csv`); headers as legacy (lower-cased, BOM and zero-width characters removed,
+     `legacy/backend/src/core/services/parse-csv.service.ts:40-46`); only `recipient` is required (D-083 (1)); NUL
+     stripped; one validator `normaliseEmail` (ASCII dot-atom; stricter than legacy's send-time
+     `validator.isEmail`, `legacy/worker/src/core/loaders/message-worker/email.class.ts:132-134`); a wrong column
+     count is an invalid row (D-084 (2)); stops past 1,000,000 rows (`too_many_rows`).
+   - Write: one `jsonb_to_recordset` INSERT per 10,000 rows, each its own transaction with the `row_count` progress
+     (the "N checked so far" poll reads Postgres, never BullMQ). Then one window `UPDATE` marks second and later
+     occurrences of an address among valid rows as `duplicate` (with `enable_nestloop = off`, because a new import
+     has no statistics; 1M rows in about 8 s). Then the flip under `pg_advisory_xact_lock(4002, campaign_id)`: a
+     newer import of the campaign wins whichever finishes first, older ones become `superseded`. The CSV is deleted
+     after the commit; rows of superseded and failed imports are deleted in 10k batches. Measured: 1M rows in about
+     12 s, the import's own memory growth about 25 MB whatever the size (R9).
+   - Carried to S-052a: the flip doesn't re-check that the campaign is still a draft.
 2. **Review (D-008)** with counts and samples. Dedupe defaults on. Test send. A re-test is required if
    the message changed (D-022). The confirm dialog shows name, count and file (D-009).
+   **As built (S-041):** one classification query (`recipients.classifiedRows`, `review.ts`) over the ready import:
+   `invalid` > `blacklisted` (live join on `email_blacklist`) > `unsubscribed` (live join on the officer-scope
+   `suppressions` the `suppression_policy` enforces for imports, ADR 0003) > `duplicate` > `ok`. The review tiles,
+   lists, find, downloads and the test-send row all read it, and `eligible_recipients()` (step 3) will be
+   `ok`, plus `duplicate` when `keep_duplicates`; so tiles add up to the row count and match what will be sent. All
+   review reads are on the writer (5.4).
 3. **Materialise** (`jobs:materialise`, immediate or as a **delayed job** at `scheduled_at`,
    `jobId = materialise-<runId>`). In chunked `INSERT ... SELECT` transactions it writes `deliveries`
    from `recipients.eligible_recipients(campaign, at)`. That function belongs to the `recipients`
@@ -528,15 +620,37 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
 - **SES account rate (D-028).** `usable = 0.9 × account quota`. The `send` queue's global limiter is
   `0.8 × usable / C` jobs per second: at a 500/s quota, 360/s, which is 7 jobs/s of 50. Every other
   SES call (transactional, test sends, OTP, digests, completion emails) shares the Redis bucket
-  `rl:ses:other` at the remaining 90/s. **Not built yet:** S-010's OTP mail is not behind `rl:ses:other`
-  (`packages/core/src/providers/index.ts`); the D-056 global ceiling caps OTP volume until the bucket lands
-  with S-082. The split is static because BullMQ's limiter can't borrow
+  `rl:ses:other` at the remaining 90/s. **Built (Sprint 5, D-079, `packages/core/src/providers/mail.ts`):** a Lua
+  token bucket in one hash `rl:ses:other` (`tokens`, `ts`), refilled at `SES_OTHER_RATE_PER_S` (default 90) on
+  Redis `TIME`, capacity one second, `PEXPIRE` 10 s on every call (no key without a TTL under `noeviction`); a
+  caller takes one token per message, waits up to 2 s, then gets 503 `ses_busy` with `Retry-After: 1` and logs a
+  `ses_busy` EMF count (limiter `ses_other`). A token bucket rather than a 1 s window, because a window edge would
+  allow 2 × 90 in one second on top of 360/s of campaigns (SA-23 P-10). OTP and test sends go through it; OTP takes
+  its token after its own limiters, and a failed send deletes the stored code. The split is static because BullMQ's limiter can't borrow
   idle headroom. That's accepted (under-send, `legacy/docs/sending.md`). The spike must confirm that
   the queue-level limiter also counts grouped jobs (FE-2 A6).
 - **SES client: `maxAttempts: 1`** (FE-2 A4). AWS SDK v3 retries by default up to 3 attempts and
   treats `ECONNRESET`, `ETIMEDOUT` and `TimeoutError` as retryable. For a non-idempotent `SendEmail`
   that is a hidden double-send. All retry decisions go through our error classes (7.1). Keep-alive
-  agent with `maxSockets` of about 100.
+  agent with `maxSockets` of about 100. Built for non-campaign mail (`new SESv2Client({ maxAttempts: 1 })`).
+- **One mail builder** (`providers.buildEmail`, Sprint 5): From is always the `MAIL_FROM` address (bare,
+  `@postman.gov.sg`, D-089) with the display name "<from_name> via Postman" (D-066), or "Postman" for OTP mail;
+  control characters become spaces, ASCII names are quoted with `"` and `\` escaped, others are RFC 2047 UTF-8
+  B-words of at most 75 characters split between characters; reply-to, subject, HTML and text in UTF-8. The send
+  pipeline reuses it.
+- **Test send** (S-050, `packages/core/src/campaigns/test-send.ts`, `POST …/test-send`): body `{ version, to[1..5],
+  rowNo? }`; addresses through `normaliseEmail`, de-duplicated; the draft at that `version` (else 409
+  `version_conflict`; the client saves pending edits first); the same blockers as Review (409 `test_blocked` with
+  codes); fields filled from a receiving row read on the server (default the first; a message with no fields needs no
+  file, D-086). Then the officer's limit: **20 test emails per rolling hour** (D-084), a sorted set
+  `rl:test:user:<id>` of random members scored by Redis `TIME`, all-or-nothing in one Lua script with `PEXPIRE`, 429
+  with `Retry-After` and `retryAt`, limiter `test_send`. One SES message per address through `rl:ses:other`, rendered
+  by the same chain as the preview (`template()` → `renderEmail` with the test unsubscribe link
+  `${APP_ORIGIN}/unsubscribe/test`, as legacy `legacy/backend/src/core/services/unsubscriber.service.ts:71-73` →
+  `buildEmail`); tags carry no address; no `deliveries` row. If at least one address was accepted, the hash, the
+  P-15 display columns and the `campaign.test_sent` audit row are written in one transaction; if none were, nothing
+  is written (503 `test_send_failed`, with `Retry-After: 1` when SES was busy). Legacy sent one address filled from
+  the first row, with no limit (`legacy/backend/src/email/services/email.service.ts:46-73, 216-227`).
 - **Processing a job** (safe under BullMQ's at-least-once redelivery):
   1. If `campaign_runs.status <> 'running'`, complete the job without sending.
   2. Claim: `UPDATE deliveries SET status='sending', attempt=attempt+1, lease_until=now()+'180 s'
@@ -633,7 +747,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 | Send / schedule / stop | Status transitions in one transaction; a repeated click gets 409; one-shot rule (`legacy/backend/src/core/middlewares/campaign.middleware.ts#canSendCampaign`). |
 | Materialise | `jobId = materialise-<runId>`; insert guarded by run status `materialising`; unique `(first_run_id, import_row_no, queued_at)`. |
 | Send chunk | `jobId = send-<runId>-<chunkNo>` + `queued`-only claim + forward-only result write. |
-| Import | `jobId = import-<type>-<id>` + chunked COPY under `import_id` + atomic status flip. |
+| Import | `jobId = import-<importId>` + whole-run session lock per import + chunked inserts under `import_id` + atomic status flip (newest wins). |
 | SES events | unique event id; forward-only transitions. |
 | Scheduled work | **BullMQ job schedulers** (one per job type; settled with infra-expert, see review log). Digests mark `digest_sent_at` per row, as legacy did (`legacy/sst/packages/functions/src/cron-jobs/unsub-digest/helper.ts`). A per-job heartbeat metric + alarm replaces Cronitor. |
 
@@ -681,12 +795,21 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   an email. There is no CloudFront (D-027): the SPA and API are served from the ALB in ap-southeast-1, and
   the shared logger drops query strings and the Referer header anyway (infra.md §7, §11 item 2).
 - Non-prod SES: staging has SES production access for load tests, so `api` and `worker-*` enforce a
-  config `recipient_allowlist` (OGP test domains, `*@simulator.amazonses.com`) in dev and staging (infra.md §2).
+  config `recipient_allowlist` (OGP test domains, `*@simulator.amazonses.com`) in dev and staging (infra.md §2). **Not built yet** (no code path sends to citizens until S-052a); test sends go to addresses the officer types, capped and audited (6.2).
 - Templates: legacy XSS allowlist ported byte-for-byte (F-23), with two deliberate changes (D-048 `th` spans,
   D-068 no `url(` in styles), applied by the api on every save. The editor emits HTML already run through the
   same `filterXSS` (SA-20 J3), so the server's pass is a byte-for-byte no-op and opening a draft never looks
   like an edit; property and corpus tests prove it. **Server-side allowed-image-host check**
   (FE-1 1.7); hosts in typed config (F-99).
+- CSP (helmet, `apps/api/src/app.ts`): `font-src 'self'`, `connect-src 'self' <uploads bucket origin>` (taken from a
+  presigned URL at startup, so it can't drift from the signed host), otherwise helmet's defaults (`img-src 'self'
+  data:`; opens to exactly the allowed image hosts with S-033). The email preview is a separate document,
+  `GET …/preview.html`, whose response replaces the CSP with `default-src 'none'; img-src https: data: <APP_ORIGIN>;
+  style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` (no script source at all),
+  loaded in `<iframe sandbox="">` (no scripts, opaque origin), because the body is officer HTML and the row is
+  citizen data (SA-23 P-17).
+- CSV uploads and downloads: the key is built from ids, never the filename (CloudTrail keeps keys); downloads prefix
+  any cell starting with `=`, `+`, `-`, `@`, tab or CR with `'` (CSV injection; officers open them in Excel).
 - Attachments (F-22, F-58): magic-byte type check against the legacy allowlist
   (`legacy/backend/src/core/services/file-extensions.service.ts`), size caps, **GuardDuty Malware
   Protection on the attachments bucket only**, and a bucket policy that denies `GetObject` unless the
@@ -714,11 +837,15 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   uses the same `server_user`.
   With `NODE_ENV=production`, `loadConfig(env, service)` refuses to start unless each service has what it
   uses (one image runs all three; IE-16): `api`, `worker` and `migrate` need `DB_SSL_ROOT_CERT` and
-  `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL`; `api` alone needs a real `MAIL_FROM`,
-  `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, and explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links, D-077; served by
-  `GET /api/auth/config` with `CONTACT_URL`) (`packages/core/src/config.ts`). The default service
-  is `api`, the strictest. When the workers start sending mail (S-05x digests, campaign sends), `MAIL_FROM`
-  must extend to `worker`. Config errors name keys, never values. The bundle is `packages/core/certs/rds-ap-southeast-1-bundle.pem`
+  `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL` and a `MAIL_FROM` that is a bare dot-atom address
+  on exactly `postman.gov.sg` (D-089: no display name, no subdomain or look-alike), and refuse the local-only
+  `S3_ENDPOINT` and `SES_ENDPOINT`; `api` alone needs `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, an
+  https `APP_ORIGIN` (crest and unsubscribe links), explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links,
+  D-077; served by `GET /api/auth/config` with `CONTACT_URL`), refuses `S3_PRESIGN_ENDPOINT`, and refuses to start
+  without the built web app (`packages/core/src/config.ts`, `apps/api/src/main.ts`). The default service is `api`,
+  the strictest. S3 settings come only from the schema (D-082): `S3_BUCKET_UPLOADS`; locally `S3_ENDPOINT` (server
+  side, also turns on path-style) and `S3_PRESIGN_ENDPOINT` (the host the browser reaches); no code reads the SDK's
+  `AWS_ENDPOINT_URL_*` variables. Config errors name keys, never values. The bundle is `packages/core/certs/rds-ap-southeast-1-bundle.pem`
   (the three ap-southeast-1 G1 roots, checked by the human against the RDS trust store).
   Redis: TLS + RBAC user from `rediss://<user>:<pass>@…` (Node's trust store; ElastiCache certs chain to public
   roots), private subnets.
@@ -726,7 +853,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 ### 8.3 Audit logging
 
-Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). A nightly `jobs:audit-export` writes NDJSON to an S3
+Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). Sprints 3-5 wire `campaign.created`, `campaign.renamed` (`{ name }`), `campaign.recipients_imported` (at upload completion, with the officer's IP: `{ importId, filename }`; no size, since the api can't see the object) and `campaign.test_sent` (`{ hash, version, to, failed, rowNo, importId }`, never subject, body, sender name, params or rendered output, written only when SES accepted an address). A nightly `jobs:audit-export` writes NDJSON to an S3
 bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retention is a placeholder of
 2 years, pending IM8 (infra.md).
 
@@ -743,7 +870,7 @@ bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retenti
 
 Postwoman is a separate app. It shares no data, hostnames, secrets, SES identities or links with legacy,
 and legacy keeps its own hostnames until it is switched off (outside this plan). Officers start fresh,
-and all mail goes from one Postwoman sender address (D-052).
+and all mail goes from one sender address on `@postman.gov.sg` (D-052, D-089; the local part is Q-027).
 
 | Legacy artefact | Postwoman |
 |---|---|
@@ -862,6 +989,10 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 2026-10-18 | system-architect SA-21 (sprint end) | Docs vs code at `712d689` (S-013, S-020, S-021, S-023, S-030, S-031b; reviews SA-18..SA-20 in `notes/system-architect-sprint3-checklists.md`) | Applied (v4.6): owner policies, 404, boot-time check (8.1); create, message save, drafts take anything, caps, NUL, client `{ version, edits }` storage and retry policy (5.1); `params` server-side, "via Postman" (5.1); shared sanitiser built, D-068, editor emits sanitised HTML (4.1, 8.2). Routes as built: `POST`/`GET /api/campaigns`, `GET /api/campaigns/:id` (writer, `touch: false`), `PUT /api/campaigns/:id/message` (`touch: false`). No deviation left open; carried to the send story: From display-name encoding |
 | 2026-10-19 | system-architect SA-22 (Sprint 4 end) | Postmark restyle at `3e3c9fe` (FE-25..FE-27; review in `notes/system-architect-sprint4-checklists.md`) | Applied (v4.7): web UI stack paragraph in 4.1 (shadcn/ui + Tailwind v4, tokens file, self-hosted fonts and CSP, D-074 editor controls, D-075 budgets, SPA served by the api with S-014). No server or schema change in the sprint apart from CSP `font-src 'self'` |
 | 2026-10-19 | human (D-076), code `d52aa3d` | Remove "sign out everywhere" | Applied (v4.8): route list (4.2), no `user_sess:*` set (5.1), audit action (8.3). Revoking an officer's sessions is `users.disabled_at` (D-058), checked on every request |
+| 2026-10-20 | system-architect SA-23, infra-expert IE-21 | Sprint 5 decisions before code (`notes/system-architect-sprint5-checklists.md` P-1..P-17) | Adopted: keep-duplicates on the campaign; live blacklist/unsubscribe joins in one classification; `import-<importId>` jobs with newest-wins flip; idempotent restart; SQL duplicate marking; test-send hash, audit and 20/rolling-hour limit; `rl:ses:other` token bucket; theme subpath; SPA order; spreadsheet row numbers; P-15 last-test columns; P-16 preview text; P-17 one blockers source and a server-rendered sandboxed preview. IE-21 added the whole-run import lock (5.2) |
+| 2026-10-20 | system-architect SA-24 | IE-20 browser upload spec | Agreed 9 of 12; PM settled the rest (D-082): S3 settings only through the config schema, `S3_ENDPOINT` + `S3_PRESIGN_ENDPOINT` local only, path-style from `S3_ENDPOINT`, `SES_ENDPOINT` likewise; empty file gets the "no rows" copy |
+| 2026-10-20 | human / PM (D-083..D-096) | Recipient review, test send, sender, preview text, campaign page, naming | Applied (v4.9): missing field is a blocker, not an import failure; spreadsheet row numbers; malformed rows invalid; non-UTF-8 and malformed CSV fail with their own codes; find returns every row with its status; sender always a bare `@postman.gov.sg` address and OTP from "Postman" (D-089); preview text with fields (D-090, D-091); checklist campaign page with four sections (D-090, D-093..D-095); rename (D-096); Postman in all user-facing text (D-092) |
+| 2026-10-20 | system-architect SA-25..SA-29, SA-28 (sprint end) | Docs vs code at `3d45b97` (S-014, S-040, S-041, S-034, S-050, campaign page; reviews in `notes/system-architect-sprint5-checklists.md`) | Applied (v4.9): naming note; 4.1 templating/theme as built and the campaign page; 4.2 campaign, recipient, preview and test-send routes, SPA serving; 4.3 compose; 5 migrations 0001-0006; 5.1 campaigns (test columns, keep_duplicates, v2 hash), `email_templates.preview_text`, `imports`/`import_rows` as built; 5.2 the session-lock exception; 6.1 import and review as built; 6.2 `rl:ses:other`, mail builder, test send; 8.2 production config, D-082 keys, CSP and preview CSP, CSV injection; 8.3 wired campaign actions; 9 sender. **Deviations kept:** inserts instead of COPY; `enable_nestloop = off` for the duplicate pass; no size in the import audit; preview text stored as typed (made safe at render); `import_rows.problem` check still lists `blacklisted`/`unsubscribed` though nothing writes them. **Carried:** import flip draft re-check and the non-prod recipient allowlist (8.2) to S-052a; app `img-src` for allowed hosts to S-033 |
 
 ### SA-4: system-architect review of `infra.md` v0.2 (sent to infra-expert 2026-10-15)
 
