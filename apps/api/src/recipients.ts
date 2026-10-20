@@ -35,7 +35,8 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'get', path: '/api/campaigns/:campaignId/recipients', auth: 'session', access: ownCampaign, touch: false,
     params: idParam('campaignId'), query: noQuery, body: noBody,
     handler: async ({ params }, _req, res) => {
-      const state: RecipientsState = await recipients.importState(db, params.campaignId);
+      const [imports, fields] = await Promise.all([recipients.importState(db, params.campaignId), campaigns.messageFields(db, params.campaignId)]);
+      const state: RecipientsState = { ...imports, fields: fields.filter((f) => f !== 'recipient') };
       res.set('Cache-Control', 'no-store').json(state);
     },
   });

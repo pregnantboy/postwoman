@@ -56,4 +56,6 @@ export interface ImportSummary {
 export interface RecipientsState {
   ready: ImportSummary | null;
   pending: ImportSummary | null;
+  /** Fields the saved message uses, `recipient` excluded: the columns the file needs besides `recipient`. */
+  fields: string[];
 }

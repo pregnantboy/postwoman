@@ -57,7 +57,7 @@ export function startCampaignImport(
  * The campaign's ready import and a newer one still processing or failed (SA-23 P-14). Callers pass
  * the writer: the officer polls this seconds after the flip (arch §5.4).
  */
-export async function importState(db: DbWriter, campaignId: number): Promise<RecipientsState> {
+export async function importState(db: DbWriter, campaignId: number): Promise<Omit<RecipientsState, 'fields'>> {
   const rows = await db
     .select({
       id: imports.id,

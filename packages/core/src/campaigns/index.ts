@@ -143,6 +143,12 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
   return { ...(c as Omit<Draft, 'message'>), message: { fromName, subject, bodyHtml, replyTo } };
 }
 
+/** The fields the saved message uses (server-derived at save, arch §5.1), for the CSV columns and the field check. */
+export async function messageFields(db: DbWriter, campaignId: number): Promise<string[]> {
+  const [row] = await db.select({ params: emailTemplates.params }).from(emailTemplates).where(eq(emailTemplates.campaignId, campaignId));
+  return row?.params ?? [];
+}
+
 /** Fields the subject and body use, from the sanitised text; a template that doesn't parse yet has none (a blocker, not a save error). */
 function fieldsOf(subject: string | null, body: string | null): string[] {
   try {

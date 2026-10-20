@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { UPLOAD_MAX_BYTES, type UploadUrl } from '@postwoman/contracts';
+import { UPLOAD_MAX_BYTES, type RecipientsState, type UploadUrl } from '@postwoman/contracts';
 import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type JobsQueue, type Uploads } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -218,25 +218,28 @@ describe('recipients state (FE-30 polling, SA-23 P-14)', () => {
     return Number(id);
   };
   const get = async (userId = a) => (await as(userId))('GET', `/api/campaigns/${campaign}/recipients`);
+  const state = async () => (await (await get()).json()) as RecipientsState;
 
   it('nothing uploaded yet', async () => {
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.json()).toEqual({ ready: null, pending: null });
+    expect(await res.json()).toEqual({ ready: null, pending: null, fields: [] });
+    await q(`INSERT INTO email_templates (campaign_id, params) VALUES ($1, '{recipient,name,clinic}')`, [campaign]);
+    expect((await state()).fields).toEqual(['name', 'clinic']);
   });
 
   it('the ready import stays while a newer one is checked; a failed newer one is shown with it', async () => {
     await add('superseded');
     const ready = await add('ready', { rowCount: 4812, columns: ['recipient', 'name'] });
     const checking = await add('processing', { rowCount: 7100 });
-    let body = await (await get()).json();
+    let body = await state();
     expect(body.ready).toMatchObject({ id: ready, filename: 'ready.csv', status: 'ready', rowCount: 4812, columns: ['recipient', 'name'], error: null });
     expect(body.pending).toMatchObject({ id: checking, status: 'processing', rowCount: 7100 });
 
     await q(`UPDATE imports SET status = 'failed', error = 'no_recipient_column', columns = '{email,name}' WHERE id = $1`, [checking]);
-    body = await (await get()).json();
-    expect(body.ready.id).toBe(ready);
+    body = await state();
+    expect(body.ready?.id).toBe(ready);
     expect(body.pending).toMatchObject({ id: checking, status: 'failed', error: 'no_recipient_column', columns: ['email', 'name'] });
   });
 
