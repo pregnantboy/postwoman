@@ -1,0 +1,169 @@
+import cheerioDefault from 'cheerio';
+import type { Element, Node } from 'cheerio';
+
+// The citizen email theme (S-034, D-072, D-085, D-087): docs/rewrite/ux/mockups/email.html as code.
+// Structure after legacy legacy/shared/src/theme/email-theme.mustache and index.ts (preheader,
+// masthead, body, footer); the look is Postmark. Server-only, on its own subpath
+// (@postwoman/templating/theme), like template() (P-11).
+// Email clients to check by hand, with what degrades where: docs/rewrite/ux/mockups/email-preview.html.
+
+// cheerio rc.10 is CommonJS: Node's ESM loader only sees module.exports, as the default export.
+const cheerio = cheerioDefault as unknown as typeof import('cheerio');
+
+export interface EmailThemeFields {
+  /** The templated subject, as stored: sanitised HTML, may hold <br /> and entities. */
+  subject: string;
+  /** The templated, sanitised body HTML; inserted as is. */
+  body: string;
+  /** The officer's sender name, without " via Postman" (D-066). */
+  fromName: string | null;
+  unsubLink: string;
+  /** Postwoman's public origin (APP_ORIGIN), where the crest image is served. */
+  assetOrigin: string;
+}
+
+export interface ThemedEmail {
+  /** Plain text for the SES Subject header (D-087 (2)). */
+  subject: string;
+  html: string;
+  text: string;
+}
+
+const escape = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const BLOCKS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'table', 'caption', 'blockquote']);
+const LINES = new Set(['li', 'tr']);
+
+/**
+ * HTML as text, entities decoded. `links`: a link reads "label (url)", paragraphs are separated by
+ * a blank line and list items and line breaks start a new line (D-087 (1)). Without: one line.
+ */
+function textOf(html: string, links: boolean): string {
+  const $ = cheerio.load(html, null, false);
+  let out = '';
+  const walk = (node: Node) => {
+    if (node.type === 'text') {
+      out += (node as unknown as { data: string }).data;
+      return;
+    }
+    if (node.type !== 'tag') return;
+    const el = node as Element;
+    if (el.name === 'br') {
+      out += '\n';
+      return;
+    }
+    // The editor wraps list items in <p>; inside an item that paragraph is just its line.
+    const inItem = (el.parent as Element | null)?.name === 'li';
+    const block = BLOCKS.has(el.name) && !inItem ? '\n\n' : LINES.has(el.name) ? '\n' : el.name === 'td' || el.name === 'th' ? ' ' : '';
+    out += block;
+    const before = out.length;
+    el.children.forEach(walk);
+    const href = el.name === 'a' ? el.attribs.href?.trim() : undefined;
+    if (links && href && href !== out.slice(before).trim()) out += ` (${href})`;
+    if (!LINES.has(el.name)) out += block; // a line starts before each item or row, not after
+  };
+  $.root().contents().each((_, n) => walk(n));
+  if (!links) return out.replace(/\s+/g, ' ').trim();
+  return out
+    .split('\n')
+    .map((line) => line.replace(/[^\S\n]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** Legacy's preview line, the body's first 200 characters (legacy theme/index.ts:33-43), cut between characters. */
+const preheaderOf = (body: string) => Array.from(textOf(body, false)).slice(0, 200).join('');
+
+const FOOTER_NOTICE =
+  'This email may contain confidential or legally privileged information and any unauthorised use, retention, or disclosure is prohibited. If you are not the intended recipient, please delete it and notify the sender immediately.';
+const sentBy = (fromName: string | null) =>
+  `Sent ${fromName?.trim() ? `by ${fromName.trim()} ` : ''}via Postman, the official tool government agencies use to email the public.`;
+const BUILT_BY = 'Built by Open Government Products';
+// Zero-width spacers so the masthead text doesn't follow the preheader into the inbox preview
+// (legacy email-theme.mustache:125-145).
+const SPACER = Array(20).fill('&#8199;&#65279;&#847;').join(' ');
+
+/** The themed email: HTML, the text part and the plain subject. Masthead always on (D-085). */
+export function renderEmail(fields: EmailThemeFields): ThemedEmail {
+  const subject = textOf(fields.subject, false);
+  const text = [textOf(fields.body, true), sentBy(fields.fromName), FOOTER_NOTICE, `Unsubscribe: ${fields.unsubLink}`, BUILT_BY].join('\n\n');
+  const html = `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>${escape(subject)}</title>
+  <!--[if mso]>
+  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
+  <style>td, th, div, p, a, h1, h2, h4, li { font-family: Arial, sans-serif !important; }</style>
+  <![endif]-->
+  <style>
+    :root { color-scheme: light; supported-color-schemes: light; }
+    .pw-body p { margin: 0 0 16px; }
+    .pw-body h1, .pw-body h2, .pw-body h4 { font-family: Fraunces, Georgia, 'Times New Roman', serif; font-weight: 600; color: #221d17; margin: 24px 0 12px; }
+    .pw-body h1 { font-size: 28px; line-height: 36px; }
+    .pw-body h2 { font-size: 22px; line-height: 30px; }
+    .pw-body h4 { font-size: 18px; line-height: 26px; }
+    .pw-body ul, .pw-body ol { margin: 0 0 16px; padding-left: 24px; }
+    .pw-body li { margin: 0 0 4px; }
+    .pw-body a { color: #1f2f5c; text-decoration: underline; }
+    .pw-body img { max-width: 100%; height: auto; }
+    .pw-body table { border-collapse: collapse; max-width: 100%; }
+    .pw-body td, .pw-body th { border: 1px solid #e2d8c6; padding: 6px 8px; vertical-align: top; }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; word-spacing: normal; background-color: #f6f1e7;">
+  <table role="presentation" style="mso-hide: all; display: none; max-height: 0; overflow: hidden;"><tr><td>
+    <div style="display: none; max-height: 0; overflow: hidden;">${escape(preheaderOf(fields.body))}</div>
+  </td></tr></table>
+  <div style="display: none; max-height: 0; overflow: hidden;">${SPACER}</div>
+  <div role="article" aria-roledescription="email" aria-label="${escape(subject)}" lang="en"
+    style="background-color: #f6f1e7; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 24px; color: #221d17;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f6f1e7;" bgcolor="#f6f1e7">
+      <tr>
+        <td align="center" style="padding: 24px 8px;">
+          <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+          <div style="max-width: 600px; margin: 0 auto;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+              style="background-color: #fffcf6; border: 1px solid #e2d8c6; border-radius: 11px; border-collapse: separate; overflow: hidden;" bgcolor="#fffcf6">
+              <tr>
+                <td style="background-color: #f0f0f0; border-radius: 11px 11px 0 0; padding: 6px 24px; font-size: 13px; line-height: 18px; color: #333333;" bgcolor="#f0f0f0">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                    <td style="padding-right: 8px; vertical-align: middle;" valign="middle"><img src="${escape(fields.assetOrigin)}/email/sg-crest-red-32.png" width="16" height="16" alt="" style="display: block; width: 16px; height: 16px; border: 0;"></td>
+                    <td style="vertical-align: middle; font-size: 13px; line-height: 18px; color: #333333;" valign="middle">Singapore Government emails are sent from .gov.sg addresses</td>
+                  </tr></table>
+                </td>
+              </tr>
+              <tr>
+                <td class="pw-body" style="padding: 32px 24px 16px; font-size: 16px; line-height: 24px; color: #221d17; word-break: break-word;">
+${fields.body}
+                </td>
+              </tr>
+            </table>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" style="padding: 24px 24px 8px; font-size: 13px; line-height: 20px; color: #645a4c; text-align: center;">
+                  <p style="margin: 0 0 12px;">${escape(sentBy(fields.fromName))}</p>
+                  <p style="margin: 0 0 12px;">${FOOTER_NOTICE}</p>
+                  <p style="margin: 0 0 12px;"><a href="${escape(fields.unsubLink)}" style="color: #1f2f5c; text-decoration: underline; font-weight: 600;">Unsubscribe</a></p>
+                  <p style="margin: 0;">${BUILT_BY}</p>
+                </td>
+              </tr>
+            </table>
+          </div>
+          <!--[if mso]></td></tr></table><![endif]-->
+        </td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>
+`;
+  return { subject, html, text };
+}

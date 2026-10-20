@@ -47,7 +47,7 @@ describe('loadConfig', () => {
 
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
-    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
     ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
@@ -73,8 +73,12 @@ describe('loadConfig', () => {
       PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
       TRUST_PROXY_HOPS: '1',
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',
+      APP_ORIGIN: 'https://postwoman.postman.gov.sg/',
     };
-    expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem' });
+    expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem', APP_ORIGIN: 'https://postwoman.postman.gov.sg' });
+    // Citizens follow APP_ORIGIN links: production names its own https origin (P-11).
+    expect(() => loadConfig({ ...prod, APP_ORIGIN: 'http://postwoman.postman.gov.sg' })).toThrow('Invalid config: APP_ORIGIN');
+    expect(() => loadConfig({ ...prod, APP_ORIGIN: undefined })).toThrow('Invalid config: APP_ORIGIN');
     // The local S3 stand-in settings can't reach production (infra.md §1.1).
     const local = { S3_ENDPOINT: 'http://s3:8333', S3_PRESIGN_ENDPOINT: 'http://localhost:8333' };
     expect(() => loadConfig({ ...prod, ...local })).toThrow('Invalid config: S3_ENDPOINT, S3_PRESIGN_ENDPOINT');

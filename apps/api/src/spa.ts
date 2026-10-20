@@ -9,8 +9,8 @@ import { middleware } from './route.js';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const NO_CACHE = 'no-cache';
 
-/** Paths that are never the SPA: the JSON 404 answers them, not index.html. */
-const NOT_SPA = /^\/(api|v1|assets)(\/|$)|^\/health$/;
+/** Paths that are never the SPA: the JSON 404 answers them, not index.html (/email/: images in emails). */
+const NOT_SPA = /^\/(api|v1|assets|email)(\/|$)|^\/health$/;
 
 /** Static files from `dir`, then index.html for client routes (GET and HEAD only). */
 export function serveSpa(dir: string) {

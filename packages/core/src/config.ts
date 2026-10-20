@@ -30,6 +30,9 @@ const schema = z.object({
   // Sends per second for every non-campaign email (OTP, test sends, later transactional): the
   // rl:ses:other bucket, the 90/s left after campaigns at a 500/s SES quota (arch §6.2, D-028).
   SES_OTHER_RATE_PER_S: z.coerce.number().int().min(1).default(90),
+  // Postwoman's public origin, no trailing slash: email images (the crest under /email/) and the test
+  // unsubscribe link point here (P-11, D-087). S-070 uses it for real unsubscribe links.
+  APP_ORIGIN: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')).default('http://localhost:3000'),
   // The one "Contact us" target: error copy and the footer on every page (D-058; Q-029 open).
   // Rendered as hrefs, so https (or mailto) only: no javascript: and the like (SA).
   CONTACT_URL: z.url({ protocol: /^(https|mailto)$/ }).default('mailto:support@postwoman.localhost'),
@@ -65,6 +68,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_OPTIONS },
   { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   { key: 'MAIL_FROM', services: ['api'], ok: (c) => !c.MAIL_FROM.includes('.localhost>') },
+  // Citizens follow these links, so production must name its own https origin.
+  { key: 'APP_ORIGIN', services: ['api'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
   // The legacy defaults are real pages, but production must choose them on purpose (D-077).
   { key: 'TERMS_URL', services: ['api'], ok: (_c, env) => !!env.TERMS_URL },

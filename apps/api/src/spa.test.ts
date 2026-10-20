@@ -51,7 +51,7 @@ describe('built web app (S-014)', () => {
 
   it('never answers /api, /v1, /health or a missing asset with index.html', async () => {
     const { base } = start();
-    for (const path of ['/api', '/api/nope', '/v1/nope', '/assets/missing.js']) {
+    for (const path of ['/api', '/api/nope', '/v1/nope', '/assets/missing.js', '/email/missing.png']) {
       const res = await fetch(`${base}${path}`);
       expect(res.status, path).toBe(404);
       expect(await res.json(), path).toEqual({ code: 'not_found', message: 'Not found' });
