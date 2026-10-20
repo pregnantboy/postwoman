@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { UPLOAD_MAX_BYTES, type UploadUrl } from '@postwoman/contracts';
-import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type Uploads } from '@postwoman/core';
+import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type JobsQueue, type Uploads } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +21,14 @@ let b: number;
 const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
 
 const signed: { key: string; size: number }[] = [];
+const added: { name: string; data: unknown; jobId?: string }[] = [];
+let queueDown = false;
+const jobs = {
+  add: async (name: string, data: unknown, opts: { jobId?: string }) => {
+    if (queueDown) throw new Error('Redis down');
+    added.push({ name, data, jobId: opts.jobId });
+  },
+} as unknown as JobsQueue;
 const uploads: Uploads = {
   presignPut: async (key, size) => {
     signed.push({ key, size });
@@ -43,6 +51,7 @@ beforeAll(async () => {
     logger: pino({ level: 'silent' }),
     auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => undefined } },
     uploads,
+    jobs,
   }).listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -58,6 +67,8 @@ afterAll(async () => {
 let campaign: number;
 beforeEach(async () => {
   signed.length = 0;
+  added.length = 0;
+  queueDown = false;
   await q(`DELETE FROM imports`);
   await q(`DELETE FROM campaigns`);
   [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Flu jab') RETURNING id`, [a]);
@@ -154,10 +165,20 @@ describe('start import (S-040)', () => {
         details: { importId: started.id, filename: 'Flu list.csv' },
       },
     ]);
+    expect(added).toEqual([{ name: 'import', data: { importId: started.id }, jobId: `import-${started.id}` }]);
     const again = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'Flu list.csv' });
     expect(again.status).toBe(409);
     expect(await again.json()).toMatchObject({ code: 'import_exists' });
     expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 1 }]);
+  });
+
+  it('if the job cannot be added, the import fails and the officer gets a 503 (SA-23 R2)', async () => {
+    const call = await as(a);
+    const key = await uploaded(call);
+    queueDown = true;
+    const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' });
+    expect(res.status).toBe(503);
+    expect(await q(`SELECT status, error FROM imports`)).toEqual([{ status: 'failed', error: 'internal' }]);
   });
 
   it("refuses a key that isn't this campaign's upload", async () => {

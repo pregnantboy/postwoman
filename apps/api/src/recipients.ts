@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import { z } from 'zod';
 import { UPLOAD_FILENAME_MAX, UPLOAD_MAX_BYTES, type StartedImport, type UploadUrl } from '@postwoman/contracts';
-import { AppError, campaigns, recipients, type DbWriter, type Uploads } from '@postwoman/core';
+import { AppError, campaigns, recipients, type DbWriter, type JobsQueue, type Uploads } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
 import { noQuery, route } from './route.js';
 
@@ -28,7 +28,7 @@ async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {
   if (draft.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
 }
 
-export function recipientRoutes(app: Express, { db, uploads }: { db: DbWriter; uploads: Uploads }) {
+export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWriter; uploads: Uploads; jobs: JobsQueue }) {
   route(app, {
     method: 'post', path: '/api/campaigns/:campaignId/upload', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: uploadBody,
@@ -57,6 +57,15 @@ export function recipientRoutes(app: Express, { db, uploads }: { db: DbWriter; u
         key: body.key,
         filename: body.filename,
       });
+      // After the commit (arch §6.5). No job means nothing would ever check the file, so the import
+      // fails rather than staying `processing` (SA-23 R2).
+      try {
+        await recipients.enqueueImport(jobs, started.id);
+      } catch (err) {
+        req.log.error({ err }, 'could not enqueue jobs:import');
+        await recipients.failImport(db, started.id, 'internal');
+        throw new AppError(503, 'unavailable', 'We couldn’t start checking your file. Try again.');
+      }
       res.status(201).json(started);
     },
   });

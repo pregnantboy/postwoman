@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
-import { createDb, createRedis, createSesMailer, createUploads, loadConfig } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSesMailer, createUploads, loadConfig } from '@postwoman/core';
 import { createApp } from './app.js';
 
 const config = loadConfig(process.env, 'api');
@@ -9,6 +9,7 @@ const logger = pino({ level: config.LOG_LEVEL });
 const { db, dbRead, end } = createDb(config, logger);
 const redis = createRedis(config.REDIS_URL);
 const uploads = createUploads(config);
+const jobs = createJobsQueue(redis);
 // The CSP's connect-src takes the host from a real presigned URL, so it can't drift from the signed host
 // (infra.md §1.1). Signing is offline.
 const uploadsOrigin = new URL((await uploads.presignPut('csp-origin-probe', 1)).url).origin;
@@ -18,13 +19,14 @@ const spa = existsSync(`${dir}/index.html`) ? { dir, uploadsOrigin } : undefined
 // In production a missing build would pass health checks and 404 on every page (SA-27), so refuse to start.
 if (!spa && config.NODE_ENV === 'production') throw new Error(`No web build at ${dir}`);
 if (!spa) logger.warn({ dir }, 'no web build, serving the api only');
-const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, spa });
+const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, jobs, spa });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });
 
 process.on('SIGTERM', () => {
   server.close(async () => {
+    await jobs.close();
     redis.disconnect();
     await end();
   });

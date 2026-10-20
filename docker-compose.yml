@@ -26,10 +26,16 @@ x-server-env: &server-env
 x-jobs-env: &jobs-env
   <<: *server-env
   DB_OPTIONS: -c statement_timeout=5min -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=10min
+  # jobs:import reads and deletes CSVs in the uploads bucket (infra.md §1.1); keys as docker/seaweedfs/s3.json.
+  AWS_REGION: ap-southeast-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: localsecret
+  S3_ENDPOINT: http://s3:8333
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
   migrate: { condition: service_completed_successfully }
+  s3-init: { condition: service_completed_successfully }
 
 services:
   postgres:
