@@ -1,6 +1,93 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-19, Sprint 4 done, awaiting human review)
+## Resume here (2026-10-20, Sprint 5 planned, awaiting human go-ahead)
+
+- **State:** `build/sprint-5` created off `build/sprint-4` (67eca83); Sprint 4 WIP discarded. Sprint 5 tables below,
+  no code yet. Human added S-034 to the sprint (2026-10-20). Team not spawned yet: spawn after the go-ahead, run
+  `ListAgents`, then replace the role names in the tables with the names the agents actually got.
+
+# Sprint 5 (build): CSV recipients, review, email theme, test send (planned)
+
+Stories: **S-014** (api serves the SPA), **S-040** (CSV upload + async import), **S-041** (recipient review),
+**S-034** (citizen email theme, added by the human 2026-10-20), **S-050** (test send). Branch `build/sprint-5` off
+`build/sprint-4`. Outcome: an officer uploads a CSV for a campaign, sees the review counts, and sends a test email
+that looks like the real citizen email to up to 5 addresses (visible in the local mail sink at `:8005`).
+
+**Out of scope (PM rulings for this sprint):** mailing lists and the "Use a mailing list" card (S-042, S-043): the
+Recipients step offers upload only and the list card arrives with S-043; the "Save these recipients as a new mailing
+list" checkbox (S-042); `.xlsx` (S-121, D-022); the send pipeline (S-052a); the unsubscribe page (S-070): the theme
+renders the footer link, test emails point it at a placeholder that S-070 replaces; allowed image hosts (S-033).
+
+**Two engineers, two tracks.** fullstack-engineer = recipients track (S-040, S-041). fullstack-engineer-2 = delivery
+track (S-014, S-034, S-050). Order: IE-20 (upload spec), SA-23 (checklists) and UX-23..UX-25 (mockups) before UI
+code; FE-28 and FE-34 can start at the go-ahead. FE-38 (test send UI) needs FE-32's import-rows API.
+
+**Process (D-038, D-078):** only engineers write code; reviewers review commit ranges and reply with pass/fail and
+file:line; architect and infra expert cross-review each other (SA-24, IE-21); a story is done when its backlog AC
+pass with lint, typecheck and test output shown. Everyone commits only their own paths with
+`git commit -m ... -- <paths>`; PM commits ux-designer's `ux/` files. Engineers save review screenshots to
+`apps/web/ux-review/` (gitignored). **Only the PM gives design or layout rulings to engineers;** ux-designer sends
+findings to the PM. **Shared files** (`apps/api/src/app.ts`, `apps/web/src/routes.tsx`,
+`packages/contracts/src/index.ts`, root `package.json`, `docker-compose.yml`): edits are small and additive, made
+and committed in one step, and announced to the other engineer first, because both work in one working tree and
+`git commit -- <path>` would take the other's uncommitted hunks. Contracts go in per-domain files
+(`packages/contracts/src/recipients.ts`, `test-send.ts`) re-exported from `index.ts`. Nobody pushes or opens PRs.
+
+## fullstack-engineer (builds: recipients track)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-28 | S-040 part 1: presigned upload | backlog S-040; arch §6.1 step 1, §5.1 `imports`; infra.md §1 upload spec (IE-20); legacy `legacy/backend/src/core/services/upload.service.ts` | `packages/core/src/recipients/`, `apps/api/src/recipients.ts` (new router), `packages/contracts/src/recipients.ts`, int tests | Owner-only route (S-013 policy) returns a presigned PUT for the uploads bucket, signed with `requestChecksumCalculation: 'WHEN_REQUIRED'` and for the host the browser reaches (IE-20); 200 MB cap enforced in the signature, not just the client; `imports` row created `processing`; a browser PUT to local SeaweedFS succeeds (Playwright); IE-22 and SA-25 pass | todo |
+| FE-29 | S-040 part 2: `jobs:import` worker (first job on the `jobs` queue) | arch §6.1 step 1, §6.2 job rules, ADR-0001; SA-23 checklist; legacy `legacy/backend/src/core/services/parse-csv.service.ts`, `legacy/backend/src/core/utils/recipient.ts` (header normalisation, email validator) | `apps/worker/src/`, `packages/core/src/recipients/`, int tests | Streams the CSV (never whole file in memory); UTF-8 BOM handled; `recipient` column + message fields required; one email validator, cited; invalid/duplicate/blacklisted/officer-unsubscribed rows flagged; chunked `COPY` into `import_rows`; status flip to `ready` (previous import `superseded`) under `pg_advisory_xact_lock`; `jobId = import-campaign-<id>` (no `:`), `removeOnComplete: true`, bounded `removeOnFail`; stops at 1M rows with the J3 message; row problems keep all rows for download; a 1M-row fixture imports with flat memory (number in the review message); SA-25, IE-22 pass | todo |
+| FE-30 | Recipients step UI: upload states | J3 items 1, 3, 5; `ux/mockups/recipients-step.html` (UX-23); UX-26 a11y spec; `apps/web/src/campaigns/` | `apps/web/src/recipients/`, Playwright | Upload card only (list card waits for S-043); "Choose file" button (drag optional, WCAG 2.5.7); size checked before upload; progress bar; "Checking rows… N checked so far" by polling, survives leaving and returning; the five J3 errors with the exact copy; sample CSV built from the message's fields; matches the mockup; e2e + axe green; screenshots in `apps/web/ux-review/` | todo |
+| FE-31 | S-041 recipient review | backlog S-041; J3 item 4; D-008, D-013, D-022; ADR-0003; mockup (UX-23); SA-23 (where "keep duplicates" is stored) | `packages/core/src/recipients/`, api route, `apps/web/src/recipients/` | Tiles: will receive, invalid (reasons), duplicates removed, unsubscribed (officer scope), won't be sent (blacklist), each with View or Download; invalid and problem rows download as CSV with a reason column; "Keep duplicates" toggle off by default and saved on the campaign; field check found/missing plus empty-value counts per field; first 5 rows plus "Find a recipient"; reads go to the writer right after the flip (arch §5.4); e2e + axe; SA-26 pass | todo |
+| FE-32 | Review-step blockers + import-rows read API | J5 blocker list (built in S-023), `apps/web/src/campaigns/` Review; FE-31 | api `GET` import rows (paged, by row number and by search), Review blockers | Review lists "Add recipients", "Recipients are still being checked" and "Recipients file failed" blockers with links; the import-rows API is documented in `packages/contracts/src/recipients.ts` and announced to fullstack-engineer-2 (FE-38 uses it for the row picker); int tests incl. another officer gets 404 | todo |
+| FE-33 | Review fixes + local guide | SA/IE/PM review messages | fix commits, `README.md` Local development | Every finding fixed or disputed in writing to the PM; README shows how to upload the sample CSV and see the review; commands verified by running them | todo |
+
+## fullstack-engineer-2 (builds: delivery track)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-34 | S-014 api serves the built SPA | backlog S-014 AC; D-027; arch §4.2; infra.md §1 CSP note (IE-20); `apps/api/src/app.ts`, Dockerfile | `apps/api/src/`, Dockerfile, tests | All S-014 AC: static files + SPA fallback mounted after helmet; hashed assets long-cached, `index.html` no-cache; `/api/*` never falls through; header test covers `/`; `/editor` harness absent from the image; CSP `connect-src` allows the uploads bucket origin from config (IE-20); IE-23 and SA-27 pass | todo |
+| FE-35 | `template()` port for sending | arch §4.1 templating row (cheerio `1.0.0-rc.10`, `xss 1.0.13` pinned); `legacy/shared/src/templating/` | `packages/templating/src/`, tests | Byte-compatible `template()` with legacy on the legacy test cases (cited); missing field handling as legacy; params come from the stored body (arch §5.1); SA-26 pass | todo |
+| FE-36 | S-034 citizen email theme | backlog S-034; D-072; `ux/mockups/email.html` (UX-25); `legacy/shared/src/theme/index.ts`; `ux/visual-design.md` §2-§5 | `packages/templating/src/theme/` (or a `theme` package per SA-23), snapshot tests | Postmark masthead, preheader, footer with unsubscribe link (placeholder href until S-070), system font stack with Inter/Fraunces only where loaded; table layout and inline styles; masthead rule as legacy (cited); HTML snapshot tests; renders in the fake SES sink; a checklist of email clients (Gmail web, Outlook desktop and web, Apple Mail, iOS Mail) for the human to check with screenshots; buildability of UX-25 confirmed to ux-designer and PM before building | todo |
+| FE-37 | Mail builder + `rl:ses:other` | arch §5.1 `email_templates`, §6.2 `rl:ses:other`; D-066 ("<name> via Postman"), D-067; S-052a note on RFC 5322/2047 encoding; `packages/core/src/providers/index.ts` | `packages/core/src/providers/`, tests | One function builds the SES v2 message: From = one sender (`MAIL_FROM`) with display name "<from_name> via Postman" encoded per RFC 5322/2047 (`<`, `>`, `"`, non-ASCII tested); reply-to; themed HTML + text part; every non-campaign SES call (OTP and test sends) takes a token from the Redis bucket `rl:ses:other` (rate from config, 90/s default per arch §6.2); OTP moved behind it; SA-26, IE-23 pass | todo |
+| FE-38 | S-050 test send | backlog S-050; J4; D-022; arch §5.1 `last_test_sent_hash`, §8.3 audit; FE-32 import-rows API; `ux/mockups/test-send.html` (UX-24); legacy `legacy/frontend/src/components/dashboard/create/email/EmailCredentials.tsx` | api route in `apps/api/src/campaigns.ts`, `packages/core/src/campaigns/`, web panel, Playwright | Up to 5 addresses, prefilled with the officer's; "Fill fields using" row picker (default row 1, shows the address); sends the themed email via FE-37; success copy per J4; `last_test_sent_hash` over subject, from name, reply-to, body and the attachment set (empty this sprint); Review shows "You changed the message after your last test" when the hash differs; audit `campaign.test_sent` with the hash and addresses, never the body; per-officer limit on test sends (SA-23 sets the number); Playwright: test email visible in the sink; e2e + axe; SA-27 pass | todo |
+| FE-39 | Review fixes | SA/IE/PM review messages | fix commits | Every finding fixed or disputed in writing to the PM | todo |
+
+## system-architect (reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-23 | Sprint 5 checklists before code lands | arch §4.1, §5.1, §6.1, §6.2, §8.3; ADR-0001, ADR-0003; backlog S-014, S-034, S-040, S-041, S-050 | `notes/system-architect-sprint5-checklists.md`, sent to both engineers and the PM | Testable items for: import job (job id, removal settings, advisory lock, chunked COPY, memory), where "keep duplicates" lives (proposed schema change if needed), how review counts relate to `eligible_recipients()` at send, test-send hash inputs and audit `details` (hash, not body), test-send per-officer limit, `rl:ses:other`, theme location, SPA fallback ordering | todo |
+| SA-24 | Cross-review IE-20 upload spec | `infra.md` §1 (IE-20) | message to infra-expert + PM | Agree or disagree per point (presign host, CORS, CSP, size cap, lifecycle) with reasons; disagreements go to the PM to settle | todo |
+| SA-25 | Review FE-28, FE-29 | commit ranges, SA-23 | messages; log in checklist file | Pass/fail per item with file:line | todo |
+| SA-26 | Review FE-31, FE-32, FE-35, FE-37 | commit ranges, SA-23 | same | Same; template parity and RFC 2047 encoding checked against tests | todo |
+| SA-27 | Review FE-34, FE-36, FE-38 (incl. security) | commit ranges, SA-23, arch §8 | same | Same; test send can't be used to mail arbitrary people at volume (limit, audit), CSP and fallback order correct | todo |
+| SA-28 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | todo |
+
+## infra-expert (specs and reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-20 | Browser upload path spec, before code | infra.md §1, §12; arch §6.1 step 1; `docker-compose.yml` `s3` service (SeaweedFS `-s3.allowedOrigins`); S-014 CSP | `infra.md` §1 (+ §12 local) | States: uploads bucket CORS (methods, origins, headers, prod and local); CSP `connect-src` addition; which host the presigned URL is signed for locally and in AWS; how the 200 MB cap is enforced on a presigned PUT; object key layout; lifecycle/deletion of uploads (30-day redaction, D-022); KMS; sent to both engineers and the PM | todo |
+| IE-21 | Cross-review SA-23 for ops | SA-23 checklist | message to system-architect + PM | Agree or disagree per item: Redis memory under `noeviction` for import jobs, COPY batch size, worker-jobs sizing for a 1M-row import, `rl:ses:other` key design | todo |
+| IE-22 | Review FE-28, FE-29 infra-facing changes | commit ranges | messages; `notes/infra-expert-sprint5-checklist.md` | Compose/S3/CORS/worker config match IE-20; `docker compose config` parses; pass/fail with file:line | todo |
+| IE-23 | Review FE-34 and FE-37 | commit ranges | same | Image serves the SPA with correct cache headers behind the ALB; BuildKit secret rule kept; SES sender config and `rl:ses:other` match infra.md §6 | todo |
+| IE-24 | Keep infra.md in step | sprint code | `infra.md` | Upload bucket, CORS, lifecycle, worker-jobs sizing and SES bucket match the code at sprint end | todo |
+
+## ux-designer (designs and reviews; no shell, PM commits `ux/`)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-23 | Postmark mockup: Recipients step and review | J3; wireframe `ux/wireframes/02-choose-recipients.html`; `ux/visual-design.md`; `ux/mockups/postmark.css`, `message-step.html` | `ux/mockups/recipients-step.html` | Whole screens (not swatches): upload card (no list card this sprint), uploading, checking, each J3 error, review tiles, field check, first rows + find; copy final; sent to the PM | todo |
+| UX-24 | Postmark mockup: test send + Review blockers | J4, J5; wireframe 01; existing Review page | `ux/mockups/test-send.html` | Test-send panel (addresses, row picker, sending, success, errors incl. rate limit), the re-test blocker and the recipients blockers on Review; copy final; sent to the PM | todo |
+| UX-25 | Citizen email design (S-034) | D-072; `legacy/shared/src/theme/index.ts`; visual-design.md; email constraints (tables, inline styles, no web fonts guaranteed, dark-mode clients) | `ux/mockups/email.html` | Masthead, preheader, body area, footer with unsubscribe link, in Postmark; works at 320 px and 600 px; notes which parts degrade in Outlook; buildability check by fullstack-engineer-2 (via the PM) | todo |
+| UX-26 | A11y spec for upload, polling and test send | `ux/accessibility.md`, `ux/components.md`; WCAG 2.2 AA | `ux/components.md` (FileUpload, CountTile, RecipientPicker, TestSendPanel), `ux/accessibility.md` | Live region rules for progress and "Checking rows" (not chatty), error focus, drag optional (2.5.7), download links named; sent to the PM | todo |
+| UX-27 | Review built UI | FE-30, FE-31, FE-36, FE-38 screenshots in `apps/web/ux-review/` and the email in the sink | findings to the PM only | Matches mockups and tokens; focus visible; copy; contrast; no regressions; each finding with screenshot path | todo |
+| UX-28 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
+
+## Previous state (Sprint 4 done, 2026-10-19)
 
 - **State:** Sprint 4 (Postmark restyle, S-009) built and reviewed on `build/sprint-4` (off `build/sprint-3`),
   not pushed. Code final at `6c6350e` (incl. human follow-ups D-076 single Sign out, D-077 one.gov.sg masthead/footer). Decisions this sprint: D-070..D-077. Sprint 2/3 notes still apply.
