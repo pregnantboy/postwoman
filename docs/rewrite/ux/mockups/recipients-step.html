@@ -1,0 +1,471 @@
+<!doctype html>
+<!-- Mockup: Recipients step and review (UX-23; J3, wireframe 02 frames 3-6) in the Postmark style (visual-design.md).
+     Sprint 5 scope (D-079): CSV upload only. No "Use a mailing list" card, no "Save as mailing list", no .xlsx.
+     Every state is a whole screen; pick one with the mockup bar (outside the app) or the URL hash, e.g. #review.
+     Copy is final. Tailwind CDN is for layout only.
+     Legacy references:
+       recipient column required: legacy/backend/src/core/services/parse-csv.service.ts:54-55
+       headers lower-cased, zero-width spaces removed (so "Recipient" matches): parse-csv.service.ts:40-46
+       row limit: parse-csv.service.ts:67-72; wrong number of values in a row (first one only): :75-82; no rows: :116-120
+       first-row check in the browser before upload: legacy/frontend/src/services/upload.service.ts:170-198
+       summary was "{n} recipients" and a spinner: legacy/frontend/src/components/common/csv-upload/CsvUpload.tsx
+     Row numbers are spreadsheet rows: the header is row 1, so the first recipient is row 2 (see the caption on
+     each table). The same number is used in downloads, "Find a recipient" and the test-send row picker. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipients · Flu jab reminder, Oct 2026 · Postwoman</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="postmark.css">
+<style>
+  svg:not(.mark) { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .mockbar { background:#221d17; color:#fff; font-size:.875rem; padding:.5rem 1.5rem; display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
+  .mockbar select { color:#221d17; padding:.25rem .5rem; border-radius:.375rem; max-width:100%; }
+  .drop { border:2px dashed var(--input); border-radius:calc(var(--radius) * 1.4); background:var(--background); padding:2rem 1.5rem; text-align:center; }
+  .progress { height:.5rem; border-radius:9999px; background:var(--muted); overflow:hidden; box-shadow: inset 0 0 0 1px var(--input); }
+  .progress > span { display:block; height:100%; background:var(--primary); }
+  .tile { background:var(--card); border:1px solid var(--border); border-radius:calc(var(--radius) * 1.4); padding:1rem 1.25rem; display:flex; flex-direction:column; gap:.25rem; }
+  .tile-main { border-left:4px solid var(--primary); }
+  .tile .n { font-size:2rem; line-height:2.5rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .tile .t { font-weight:600; }
+  .tile .d { font-size:.875rem; color:var(--muted-foreground); margin:0; }
+  .tile-zero .n { color:var(--muted-foreground); }
+  .tile a, .tile button.linkish { margin-top:auto; padding-top:.5rem; font-size:.875rem; font-weight:600; }
+  .linkish { background:none; border:0; padding:0; color:var(--primary); text-decoration:underline; text-underline-offset:3px; font:inherit; cursor:pointer; text-align:left; }
+  .spin { animation: spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  input[type=checkbox] { accent-color: var(--primary); width:18px; height:18px; }
+  .checks li { display:grid; grid-template-columns:20px 1fr; gap:.75rem; padding:.75rem 0; border-bottom:1px solid var(--border); }
+  .checks li:last-child { border-bottom:0; }
+  .checks svg { width:20px; height:20px; margin-top:2px; }
+  code { font-size:.9375em; background:var(--muted); padding:0 .25rem; border-radius:.25rem; }
+  .table-card { overflow-x:auto; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 56 40"><rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="err" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M8 13h2M14 13h2M8 17h2M14 17h2"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+</svg>
+
+<div class="mockbar" role="region" aria-label="Mockup controls (not part of the design)">
+  <strong>Mockup, not part of the screen.</strong>
+  <label for="state">State:</label>
+  <select id="state">
+    <optgroup label="Upload">
+      <option value="idle">1. Upload card (no file yet)</option>
+      <option value="uploading">2. Uploading (60%)</option>
+      <option value="checking">3. Checking rows</option>
+    </optgroup>
+    <optgroup label="Errors">
+      <option value="err-excel">4a. Excel file</option>
+      <option value="err-type">4b. Not a CSV</option>
+      <option value="err-size">4c. Over 200 MB (before upload)</option>
+      <option value="err-column">4d. No recipient column</option>
+      <option value="err-rows">4e. Over 1,000,000 rows</option>
+      <option value="err-mismatch">4f. Rows with problems</option>
+      <option value="err-empty">4g. No rows</option>
+      <option value="err-network">4h. Upload stopped (connection)</option>
+      <option value="err-server">4i. Checking failed (our side)</option>
+    </optgroup>
+    <optgroup label="Review">
+      <option value="review">5. Review</option>
+      <option value="review-invalid">6. Review: invalid rows open</option>
+      <option value="review-dupes">7. Review: duplicates kept</option>
+      <option value="review-find">8. Review: find a recipient</option>
+      <option value="review-nomatch">9. Review: no match</option>
+    </optgroup>
+    <optgroup label="Replace">
+      <option value="replace">10. Upload a different file</option>
+      <option value="replace-checking">11. Checking the new file</option>
+    </optgroup>
+  </select>
+</div>
+
+<a class="visually-hidden" href="#main">Skip to main content</a>
+<header class="appbar">
+  <a class="wordmark" href="#"><svg class="mark" width="45" height="32" aria-hidden="true"><use href="#mark"/></svg>Postwoman</a>
+  <nav aria-label="Main"><a href="#">Campaigns</a></nav>
+  <div class="ml-auto flex items-center gap-1 text-sm">
+    <span class="mr-2" style="color:var(--muted-foreground)">ian@open.gov.sg</span>
+    <button class="btn btn-ghost btn-sm">Sign out</button>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 mb-8">
+    <p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p>
+    <span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span>
+    <p class="ml-auto text-sm inline-flex items-center gap-1.5" style="color:var(--muted-foreground)"><svg class="w-4 h-4" style="color:var(--success)" aria-hidden="true"><use href="#saved"/></svg><span id="saved-at">Saved at 10:42 am</span></p>
+  </div>
+
+  <div class="grid gap-8 lg:grid-cols-[13rem_1fr]">
+    <nav class="stepper" aria-label="Campaign steps">
+      <ol>
+        <li><a href="#"><span class="dot">1</span><span>Message</span></a></li>
+        <li><a href="#" aria-current="step"><span class="dot">2</span><span>Recipients<span class="meta tnum" id="meta">Not added</span></span></a></li>
+        <li><a href="#"><span class="dot">3</span><span>Test<span class="meta">Not sent</span></span></a></li>
+        <li><a href="#"><span class="dot">4</span><span>Review and send</span></a></li>
+      </ol>
+    </nav>
+
+    <div class="max-w-[54rem] space-y-7">
+      <h1 class="font-display text-[1.75rem] leading-tight" tabindex="-1">Recipients</h1>
+
+      <!-- ============ 1. Idle ============ -->
+      <section data-state="idle" data-meta="Not added" class="space-y-7">
+        <p>Upload a CSV file with the people who should get this email.</p>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold">Upload a file</h2>
+          <!-- Columns come from the message's fields. With no fields: "Your file needs a column named recipient with
+               email addresses. Add more columns if you want to personalise the message." -->
+          <p>Your file needs a column named <code>recipient</code> with email addresses, and a column for each field in your message: <code>name</code>, <code>clinic</code>, <code>date</code>.</p>
+          <div class="drop">
+            <svg class="w-8 h-8 mx-auto mb-2" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#upload"/></svg>
+            <p class="mb-3">Drag a CSV file here, or</p>
+            <button class="btn btn-primary" type="button">Choose file</button>
+            <input type="file" accept=".csv,text/csv" class="visually-hidden" tabindex="-1" aria-hidden="true">
+            <p class="field-hint mt-3 mb-0">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p>
+          </div>
+          <p class="text-sm"><a href="#"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download a sample file with your columns (CSV)</a></p>
+          <details class="text-sm">
+            <summary class="font-semibold cursor-pointer" style="color:var(--primary)">How to save a spreadsheet as a CSV file</summary>
+            <ul class="list-disc pl-5 mt-2 space-y-1">
+              <li>Excel: File &gt; Save As, then pick "CSV UTF-8 (Comma delimited) (.csv)".</li>
+              <li>Google Sheets: File &gt; Download &gt; Comma Separated Values (.csv).</li>
+              <li>Numbers: File &gt; Export To &gt; CSV.</li>
+            </ul>
+          </details>
+        </div>
+      </section>
+
+      <!-- ============ 2. Uploading ============ -->
+      <section data-state="uploading" data-meta="Uploading…" class="space-y-7" hidden>
+        <p>Upload a CSV file with the people who should get this email.</p>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold" tabindex="-1">Uploading your file</h2>
+          <p class="flex items-center gap-2"><svg class="w-5 h-5" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg><strong>flu-oct.csv</strong><span style="color:var(--muted-foreground)">· 2.1 MB</span></p>
+          <div class="progress" role="progressbar" aria-label="Uploading flu-oct.csv" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"><span style="width:60%"></span></div>
+          <div class="flex flex-wrap items-center gap-3">
+            <p class="tnum">60% uploaded</p>
+            <button class="btn btn-outline btn-sm ml-auto" type="button">Cancel upload</button>
+          </div>
+          <p class="field-hint mb-0">Keep this page open until the upload finishes. After that you can leave while we check the rows.</p>
+        </div>
+      </section>
+
+      <!-- ============ 3. Checking ============ -->
+      <section data-state="checking" data-meta="Checking…" class="space-y-7" hidden>
+        <p>Upload a CSV file with the people who should get this email.</p>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold" tabindex="-1">Checking your file</h2>
+          <p class="flex items-center gap-2"><svg class="w-5 h-5" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg><strong>flu-oct.csv</strong><span style="color:var(--muted-foreground)">· 2.1 MB · uploaded</span></p>
+          <p class="flex items-center gap-2 text-lg"><svg class="w-5 h-5 spin" style="color:var(--primary)" aria-hidden="true"><use href="#loader"/></svg><span class="tnum">Checking rows… 7,100 checked so far</span></p>
+          <p class="field-hint mb-0">You can leave this page or work on other steps. We'll keep checking and show the results here. Large files can take a few minutes.</p>
+        </div>
+      </section>
+
+      <!-- ============ 4. Errors ============
+           Errors found in the browser before upload (4a, 4b, 4c, and 4d when the first line shows it, as legacy
+           upload.service.ts:170-198) take focus. Errors found by the server (4d-4g, 4i) are announced (role="alert")
+           without moving focus. The server checks everything again. The drop zone stays so another file can be picked. -->
+      <template id="err-card">
+        <p>Upload a CSV file with the people who should get this email.</p>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold">Upload a file</h2>
+          <div class="alert alert-danger" tabindex="-1"><svg aria-hidden="true"><use href="#err"/></svg><div class="space-y-2">{ERROR}</div></div>
+          <div class="drop">
+            <p class="mb-3">Drag a CSV file here, or</p>
+            <button class="btn btn-primary" type="button">Choose file</button>
+            <p class="field-hint mt-3 mb-0">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p>
+          </div>
+          <p class="text-sm"><a href="#"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download a sample file with your columns (CSV)</a></p>
+        </div>
+      </template>
+
+      <section data-state="err-excel" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">flu-oct.xlsx is an Excel file</p>
+        <p>Postwoman needs a CSV file. In Excel, choose File &gt; Save As, pick "CSV UTF-8 (Comma delimited) (.csv)", then upload the new file.</p>
+      </section>
+      <section data-state="err-type" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">report.pdf isn't a CSV file</p>
+        <p>Upload a file that ends in .csv. To make one from a spreadsheet, choose File &gt; Save As (or Download) and pick CSV.</p>
+      </section>
+      <section data-state="err-size" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">flu-oct.csv is 240 MB. The limit is 200 MB.</p>
+        <p>Delete columns your message doesn't use, or split the rows into 2 files and create a campaign for each.</p>
+      </section>
+      <section data-state="err-column" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">We couldn't find a recipient column</p>
+        <p>Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <code>recipient</code>, save the file, and upload it again.</p>
+      </section>
+      <section data-state="err-rows" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <!-- The server stops reading at the cap, so the total isn't known (FE-3). -->
+        <p class="alert-title">flu-oct.csv has more than 1,000,000 rows</p>
+        <p>That's the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.</p>
+      </section>
+      <section data-state="err-mismatch" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <!-- Legacy stopped at the first bad row (parse-csv.service.ts:75-82). We list up to 20 and download all (S-040). -->
+        <p class="alert-title">We couldn't use flu-oct.csv: 3 rows have the wrong number of values</p>
+        <p>This usually means a value has a comma in it. Save the file from Excel again as "CSV UTF-8", or put values that contain commas in double quotes ("Blk 123, #04-56"), then upload it again.</p>
+        <div class="card table-card mt-2" style="background:var(--card)">
+          <table class="table">
+            <caption class="visually-hidden">Rows with problems. Row numbers match your spreadsheet: row 1 is the header.</caption>
+            <thead><tr><th scope="col" class="num">Row</th><th scope="col">Problem</th></tr></thead>
+            <tbody>
+              <tr><td class="num" style="min-width:0">14</td><td>5 values, but the file has 4 columns</td></tr>
+              <tr><td class="num" style="min-width:0">2,031</td><td>5 values, but the file has 4 columns</td></tr>
+              <tr><td class="num" style="min-width:0">4,117</td><td>3 values, but the file has 4 columns</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-sm">Row numbers match your spreadsheet (row 1 is the header). Showing all 3. With more than 20, this reads "Showing the first 20 of 312".</p>
+        <p><a href="#" class="font-semibold"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download the 3 rows with problems (CSV)</a></p>
+      </section>
+      <section data-state="err-empty" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">flu-oct.csv has no recipients</p>
+        <p>We found the column names but no rows under them. Check that you saved and picked the right file.</p>
+      </section>
+      <section data-state="err-network" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">The upload stopped</p>
+        <p>Check your connection, then try again. flu-oct.csv is still selected.</p>
+        <p><button class="btn btn-primary btn-lg" type="button"><svg aria-hidden="true"><use href="#retry"/></svg>Try again</button></p>
+      </section>
+      <section data-state="err-server" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">We couldn't check flu-oct.csv</p>
+        <p>Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a href="#">contact us</a>.</p>
+      </section>
+
+      <!-- ============ 5-9. Review ============ -->
+      <template id="review">
+        <div class="card p-4 flex flex-wrap items-center gap-3">
+          <svg class="w-6 h-6" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg>
+          <div>
+            <p class="font-semibold">flu-oct.csv</p>
+            <p class="text-sm tnum" style="color:var(--muted-foreground)">5,202 rows · checked at 10:42 am</p>
+          </div>
+          <button class="btn btn-outline ml-auto" type="button"><svg aria-hidden="true"><use href="#upload"/></svg>Upload a different file</button>
+        </div>
+
+        <section aria-labelledby="who" class="space-y-4">
+          <h2 id="who" class="text-xl font-semibold">Who will get this email</h2>
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="tile tile-main sm:col-span-2 xl:col-span-1">
+              <span class="n">{WILL}</span><span class="t">Will receive this email</span>
+              <p class="d">{WILL_D}</p>
+            </div>
+            <div class="tile">
+              <span class="n">312</span><span class="t">Invalid addresses</span>
+              <p class="d">We can't send to these. Fix them in your file and upload it again, or send without them.</p>
+              <button class="linkish" type="button" aria-expanded="{INV_OPEN}" aria-controls="invalid-rows">{INV_BTN}</button>
+            </div>
+            <div class="tile">
+              <span class="n">48</span><span class="t">{DUP_T}</span>
+              <p class="d">{DUP_D}</p>
+              <a href="#">Download 48 repeated rows (CSV)</a>
+            </div>
+            <div class="tile">
+              <span class="n">27</span><span class="t">Unsubscribed</span>
+              <p class="d">They unsubscribed from an email you sent before, so they won't get this one.</p>
+              <a href="#">Download 27 unsubscribed rows (CSV)</a>
+            </div>
+            <div class="tile">
+              <span class="n">3</span><span class="t">Bounced or reported as spam before</span>
+              <p class="d">Emails to these addresses bounced, or the person reported a government email as spam. We won't send to them.</p>
+              <a href="#">Download 3 rows (CSV)</a>
+            </div>
+            <!-- Zero tiles stay visible, so the officer sees the check ran: class "tile tile-zero", count 0 in muted
+                 ink, no link, description "None in your file." (Invalid: "None. Every address can receive email.") -->
+          </div>
+          <p class="text-sm" style="color:var(--muted-foreground)">Each row is counted once. We check unsubscribes and bounces again when you send, so these numbers can go down a little.</p>
+
+          {INVALID}
+
+          <div class="flex gap-3 items-start">
+            <input type="checkbox" id="keep" class="mt-1" aria-describedby="keep-hint" {KEEP}>
+            <div>
+              <label for="keep" class="font-semibold">Keep repeated addresses</label>
+              <p class="field-hint mb-0" id="keep-hint">Send one email per row, even when an address appears more than once. Turn this on only if each row is a different message, for example one row per appointment.</p>
+            </div>
+          </div>
+          <p class="visually-hidden" role="status">{KEEP_STATUS}</p>
+        </section>
+
+        <section aria-labelledby="fields" class="space-y-2">
+          <h2 id="fields" class="text-xl font-semibold">Fields in your message</h2>
+          <ul class="checks card px-5">
+            <li><svg style="color:var(--success)" aria-hidden="true"><use href="#ok"/></svg><div><code>name</code> found. Every row has a value.</div></li>
+            <li><svg style="color:var(--warning)" aria-hidden="true"><use href="#warn"/></svg><div><code>date</code> found, but <strong>41 rows are empty</strong>. Their email will show nothing where <code>{{date}}</code> is. <a href="#" class="whitespace-nowrap">Download 41 rows with an empty date (CSV)</a></div></li>
+            <li><svg style="color:var(--danger)" aria-hidden="true"><use href="#x"/></svg><div><code>clinic</code> <strong>missing</strong>. Your message uses <code>{{clinic}}</code>, but your file has no <code>clinic</code> column. Add the column and upload the file again, or <a href="#">edit the message</a>. You can't send until this is fixed.</div></li>
+          </ul>
+          <p class="text-sm" style="color:var(--muted-foreground)">Other columns in your file, not used in the message: <code>phone</code>.</p>
+        </section>
+
+        <section aria-labelledby="peek" class="space-y-3">
+          <h2 id="peek" class="text-xl font-semibold">Check a few recipients</h2>
+          <form class="flex flex-wrap items-end gap-2" role="search" onsubmit="return false">
+            <div class="grow max-w-sm">
+              <label class="field-label" for="find">Find a recipient</label>
+              <p class="field-hint" id="find-hint">Email address or row number</p>
+              <input class="input" id="find" type="search" aria-describedby="find-hint" value="{Q}">
+            </div>
+            <button class="btn btn-outline" type="submit"><svg aria-hidden="true"><use href="#search"/></svg>Find</button>
+          </form>
+          {ROWS}
+        </section>
+
+        <div class="pt-2 border-t" style="border-color:var(--border)">
+          <button class="btn btn-primary btn-lg mt-6">Next: Test<svg aria-hidden="true"><use href="#next"/></svg></button>
+        </div>
+      </template>
+
+      <template id="rows-first">
+        <div class="card table-card">
+          <table class="table">
+            <caption class="px-4 py-3 text-sm" style="color:var(--muted-foreground)">First 5 of 4,812 recipients. Row numbers match your spreadsheet: row 1 is the header.</caption>
+            <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">name</th><th scope="col">date</th></tr></thead>
+            <tbody>
+              <tr><td class="num" style="min-width:0">2</td><td>tan.ah.kow@example.com</td><td>Tan Ah Kow</td><td>24 Oct</td></tr>
+              <tr><td class="num" style="min-width:0">3</td><td>lim.mei@example.com</td><td>Lim Mei</td><td>24 Oct</td></tr>
+              <tr><td class="num" style="min-width:0">4</td><td>rajesh.k@example.com</td><td>Rajesh Kumar</td><td><em style="color:var(--muted-foreground)">empty</em></td></tr>
+              <tr><td class="num" style="min-width:0">5</td><td>siti.n@example.com</td><td>Siti Nurhaliza</td><td>25 Oct</td></tr>
+              <tr><td class="num" style="min-width:0">7</td><td>wong.kl@example.com</td><td>Wong Kah Leong</td><td>25 Oct</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <template id="rows-find">
+        <p class="text-sm" role="status">2 recipients match "lim". <button class="linkish" type="button">Clear search</button></p>
+        <div class="card table-card">
+          <table class="table">
+            <caption class="visually-hidden">Recipients matching "lim". Row numbers match your spreadsheet.</caption>
+            <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">name</th><th scope="col">date</th></tr></thead>
+            <tbody>
+              <tr><td class="num" style="min-width:0">3</td><td>lim.mei@example.com</td><td>Lim Mei</td><td>24 Oct</td></tr>
+              <tr><td class="num" style="min-width:0">1,288</td><td>halim.y@example.com</td><td>Halim Yusof</td><td>26 Oct</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="text-sm" style="color:var(--muted-foreground)">Shows up to 20 matches. Only recipients who will receive the email are searched.</p>
+      </template>
+      <template id="rows-none">
+        <p class="text-sm" role="status">No recipient matches "lim.mei@gmail.com". Check the spelling, or look in the invalid, repeated or unsubscribed downloads above. <button class="linkish" type="button">Clear search</button></p>
+      </template>
+      <template id="invalid-open">
+        <div class="card p-5 space-y-3" id="invalid-rows">
+          <h3 class="font-semibold">312 invalid addresses</h3>
+          <div class="card table-card">
+            <table class="table">
+              <caption class="visually-hidden">Invalid addresses, first 20. Row numbers match your spreadsheet.</caption>
+              <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">Why we can't send</th></tr></thead>
+              <tbody>
+                <tr><td class="num" style="min-width:0">14</td><td>tan@example</td><td>Missing the ending after the dot, such as .com or .sg</td></tr>
+                <tr><td class="num" style="min-width:0">87</td><td>lim mei@example.com</td><td>Has a space in it</td></tr>
+                <tr><td class="num" style="min-width:0">102</td><td><em style="color:var(--muted-foreground)">empty</em></td><td>No email address</td></tr>
+                <tr><td class="num" style="min-width:0">215</td><td>raj.k.example.com</td><td>Missing @</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-sm" style="color:var(--muted-foreground)">Showing the first 4 of 312. The download has all of them, with a "reason" column.</p>
+          <p><a href="#" class="font-semibold"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download 312 invalid rows (CSV)</a></p>
+          <p class="text-sm">To send to them, fix the addresses in your file and upload it again. If you don't, they're left out and everyone else still gets the email.</p>
+        </div>
+      </template>
+
+      <section data-state="review" data-meta="4,812" class="space-y-10" hidden data-review></section>
+      <section data-state="review-invalid" data-meta="4,812" class="space-y-10" hidden data-review data-invalid></section>
+      <section data-state="review-dupes" data-meta="4,860" class="space-y-10" hidden data-review data-keep></section>
+      <section data-state="review-find" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-find" data-q="lim"></section>
+      <section data-state="review-nomatch" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-none" data-q="lim.mei@gmail.com"></section>
+
+      <!-- ============ 10-11. Replace ============
+           The checked file stays in use until the new one is checked (the import flips to ready and the old one
+           is superseded in one step, architecture.md §6.1 step 1). A failed new file leaves the old one in use. -->
+      <section data-state="replace" data-meta="4,812" class="space-y-7" hidden>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold" tabindex="-1">Upload a different file</h2>
+          <div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg>
+            <p>This campaign keeps using <strong>flu-oct.csv</strong> (4,812 recipients) until your new file is checked. If the new file has a problem, flu-oct.csv stays.</p></div>
+          <p>Your file needs a column named <code>recipient</code> with email addresses, and a column for each field in your message: <code>name</code>, <code>clinic</code>, <code>date</code>.</p>
+          <div class="drop">
+            <p class="mb-3">Drag a CSV file here, or</p>
+            <button class="btn btn-primary" type="button">Choose file</button>
+            <p class="field-hint mt-3 mb-0">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p>
+          </div>
+          <div class="flex flex-wrap gap-4 items-center">
+            <a href="#" class="text-sm"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download a sample file with your columns (CSV)</a>
+            <button class="btn btn-ghost ml-auto" type="button">Keep flu-oct.csv</button>
+          </div>
+        </div>
+      </section>
+      <section data-state="replace-checking" data-meta="Checking…" class="space-y-7" hidden>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold" tabindex="-1">Checking your file</h2>
+          <p class="flex items-center gap-2"><svg class="w-5 h-5" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg><strong>flu-oct-v2.csv</strong><span style="color:var(--muted-foreground)">· 2.2 MB · uploaded</span></p>
+          <p class="flex items-center gap-2 text-lg"><svg class="w-5 h-5 spin" style="color:var(--primary)" aria-hidden="true"><use href="#loader"/></svg><span class="tnum">Checking rows… 3,400 checked so far</span></p>
+          <div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg>
+            <p>You can't send until checking finishes. If flu-oct-v2.csv has a problem, the campaign goes back to flu-oct.csv (4,812 recipients).</p></div>
+          <p class="field-hint mb-0">You can leave this page or work on other steps. We'll keep checking and show the results here.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="footer"><div class="inner">
+  <p class="name">Postwoman</p>
+  <div class="row"><nav aria-label="Footer"><ul><li><a href="#">Contact us</a></li><li><a href="https://go.gov.sg/postman-legal-tnc">Terms of Use</a></li><li><a href="https://go.gov.sg/postman-privacy">Privacy Policy</a></li><li><a href="https://www.tech.gov.sg/report-vulnerability/">Report Vulnerability</a></li></ul></nav>
+  <a class="built" href="https://open.gov.sg">Built by <img src="../../../../legacy/frontend/src/assets/img/brand/company-logo-dark.svg" alt="Open Government Products"></a></div>
+</div></footer>
+
+<script>
+  // Mockup only: fills the shared templates, then shows one state.
+  const tpl = (id) => document.getElementById(id).innerHTML;
+  document.querySelectorAll('[data-error]').forEach((s) => { s.innerHTML = tpl('err-card').replace('{ERROR}', s.innerHTML); });
+  document.querySelectorAll('[data-review]').forEach((s) => {
+    const keep = 'keep' in s.dataset, inv = 'invalid' in s.dataset;
+    s.innerHTML = tpl('review')
+      .replace('{WILL}', keep ? '4,860' : '4,812')
+      .replace('{WILL_D}', keep ? 'Valid addresses. 48 people get more than one email, one per row.' : 'Valid addresses, one email each.')
+      .replace('{DUP_T}', keep ? 'Repeated addresses kept' : 'Repeated addresses removed')
+      .replace('{DUP_D}', keep ? 'These people get one email per row.' : 'Each person gets one email.')
+      .replace('{KEEP}', keep ? 'checked' : '')
+      .replace('{KEEP_STATUS}', keep ? '4,860 will receive this email.' : '')
+      .replace('{INV_OPEN}', inv)
+      .replace('{INV_BTN}', inv ? 'Hide invalid addresses' : 'View 312 invalid addresses')
+      .replace('{INVALID}', inv ? tpl('invalid-open') : '')
+      .replace('{Q}', s.dataset.q || '')
+      .replace('{ROWS}', tpl(s.dataset.rows || 'rows-first'));
+  });
+  const sel = document.getElementById('state');
+  const show = () => {
+    const id = location.hash.slice(1) || 'idle';
+    document.querySelectorAll('[data-state]').forEach((s) => {
+      s.hidden = s.dataset.state !== id;
+      if (!s.hidden) document.getElementById('meta').textContent = s.dataset.meta;
+    });
+    document.getElementById('saved-at').textContent = id === 'review-dupes' ? 'Saved at 10:43 am' : 'Saved at 10:42 am';
+    sel.value = id;
+  };
+  sel.addEventListener('change', () => { location.hash = sel.value; });
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>
