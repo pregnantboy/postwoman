@@ -5,6 +5,8 @@
 - **State:** human go-ahead 2026-10-20 (D-079). `build/sprint-5` off `build/sprint-4` (67eca83). FE-40 (D-080) done;
   FE-41 (D-081, vertical centring) next for fullstack-engineer-2. Team spawned 2026-10-20; agent names in the
   "Team" line below.
+- **Team (spawned 2026-10-20, exact names):** team-lead (PM), system-architect, infra-expert, ux-designer,
+  fullstack-engineer (recipients track), fullstack-engineer-2 (delivery track).
 
 # Sprint 5 (build): CSV recipients, review, email theme, test send
 
