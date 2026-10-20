@@ -5,7 +5,7 @@
 - **State:** human go-ahead 2026-10-20 (D-079). `build/sprint-5` off `build/sprint-4` (67eca83). FE-40 (D-080) done;
   FE-41 (D-081, vertical centring) next for fullstack-engineer-2. Team spawned 2026-10-20; agent names in the
   "Team" line below.
-- **Human to-dos added this sprint:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027: pick the local part of the `@postman.gov.sg` sender (domain decided, D-089).
+- **Human to-dos added this sprint:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027: pick the local part of the `@postman.gov.sg` sender (domain decided, D-089); Q-030: name the `postman.gov.sg` DNS owner for Postwoman's DKIM/MAIL FROM/DMARC records before the first staging send.
 - **Team (spawned 2026-10-20, exact names):** team-lead (PM), system-architect, infra-expert, ux-designer,
   fullstack-engineer (recipients track), fullstack-engineer-2 (delivery track).
 
