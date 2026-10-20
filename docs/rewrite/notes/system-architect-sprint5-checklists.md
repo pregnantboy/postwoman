@@ -184,6 +184,7 @@ configured (the image); locally Vite serves the SPA.
 | R21 | Rows API (FE-32): paged by `row_no`, search by exact normalised address, scoped to the campaign's current `ready` import resolved on the server (no import id from the client, or if one is in the path it's checked against the campaign); another officer gets 404 (int test); search measured on the 1M fixture (number in the message; add an index on `(import_id, recipient_normalised)` only if it's slow) | arch §8.1; FE-32 DoD | | |
 | R22 | Review blockers (FE-32) come from the server's status, not the client's memory, per P-14: the previous `ready` import stays in use until a replacement is `ready`; "still being checked" (blocks test send with fields, and send) while a newer import is `processing`; "failed" when the newest is `failed` and there is no `ready` one (with a `ready` one, the failure shows on the Recipients step and the old file stays); "Add recipients" when there is none | J5; FE-32 DoD; D-083 | | |
 | R23 | `row_no` is the spreadsheet row per P-13 (header 1, first recipient 2, blank lines counted, multi-line cells one row); the P-13 fixture passes; no `+1`/`+2` offset anywhere in api or web code **(P-13)** | D-083 (2) | | |
+| R24 | S3 config as D-082 final (`40117b0`): `S3_ENDPOINT` and `S3_PRESIGN_ENDPOINT` in `packages/core/src/config.ts` only, both local-only; path-style on exactly when `S3_ENDPOINT` is set; no force key; production refuses either; api and worker S3 clients built from the same config; no direct `process.env` reads of `AWS_ENDPOINT_URL_*`; the api never calls `HeadObject` (IE-20) | D-082 | | |
 
 ## Delivery track (fullstack-engineer-2: FE-34..FE-38; reviews SA-26, SA-27)
 
@@ -205,6 +206,7 @@ configured (the image); locally Vite serves the SPA.
 | D14 | `last_test_sent_hash` per P-7 in the same transaction as the P-8 audit row; Review's "You changed the message after your last test" compares `messageHash(current)` with the stored hash on the writer; unit test: changing each of subject, from name, reply-to, body flips it; filling blank reply-to with the officer's address doesn't **(P-7, P-8)** | D-022, D-034; arch §5.1, §8.3 | | |
 | D15 | Audit `details` exactly the P-8 keys; a test asserts the row has no `subject`, `body`, `params` key and that the body text appears nowhere in `details` **(P-8)** | arch §8.3 | | |
 | D16 | Non-prod recipient allowlist (arch §8.2) applies to test sends if it exists by then; if not built yet, the review notes it as carried to S-052a | arch §8.2 | | |
+| D17 | SES endpoint as `SES_ENDPOINT` in the config schema (local-only, production refuses it), passed to the one SES client; no `AWS_ENDPOINT_URL_SESV2` read in app code (D-082 final) | D-082 | | |
 
 ## Questions for the PM (all answered 2026-10-20: D-083, D-084; recommendations accepted)
 
@@ -227,7 +229,7 @@ configured (the image); locally Vite serves the SPA.
 - **Q-6. FE-29 DoD wording.** `jobId = import-campaign-<id>` should read `import-<importId>` (P-4); please amend
   the task text.
 
-## Held for SA-24 / SA-25 (seen in uncommitted FE-28 work, 2026-10-20)
+## Held for SA-24 / SA-25 (seen in uncommitted FE-28 work, 2026-10-20; config naming superseded by D-082 final, now R24)
 
 - Config keys `S3_PRESIGN_ENDPOINT` + `S3_FORCE_PATH_STYLE` vs IE-20's `S3_BROWSER_ENDPOINT` and "no path-style key".
 - The api calls `HeadObject` at completion; IE-20 as amended says it must not (it would need `s3:GetObject` on
