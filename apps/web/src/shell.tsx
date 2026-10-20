@@ -63,49 +63,52 @@ function Masthead() {
   const [open, setOpen] = useState(false);
   return (
     <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">
-      <div className="flex flex-wrap items-center gap-x-2 px-6 py-1 max-sm:px-4">
-        <span className="inline-flex items-center gap-2">
-          <Crest />
-          A Singapore Government Agency Website
-        </span>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="masthead-panel"
-          onClick={() => setOpen(!open)}
-          className="inline-flex min-h-6 cursor-pointer items-center gap-0.5 text-primary underline underline-offset-3"
-        >
-          How to identify
-          <ChevronDownIcon aria-hidden="true" className={cn('size-3.5', open && 'rotate-180')} />
-        </button>
-      </div>
-      <div id="masthead-panel" hidden={!open} className="grid gap-4 px-6 pt-2 pb-4 sm:grid-cols-2 sm:gap-8">
-        <div className="flex gap-2">
-          <BuildingIcon aria-hidden="true" className="size-5 shrink-0 text-[#555]" />
-          <div>
-            <p className="font-semibold">Official website links end with .gov.sg</p>
-            <p className="mt-1 text-sm text-[#555]">
-              Government agencies communicate via <strong>.gov.sg</strong> websites (e.g. go.gov.sg/open).{' '}
-              {/* A new tab, as on one.gov.sg, so a citizen on unsubscribe keeps the page (D-077). */}
-              <a
-                href="https://www.gov.sg/trusted-sites#govsites"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-primary underline underline-offset-3"
-              >
-                Trusted websites<span className="sr-only"> (opens in a new tab)</span>
-                <SquareArrowOutUpRightIcon aria-hidden="true" className="size-3.5" />
-              </a>
-            </p>
-          </div>
+      {/* The grey runs full width; the content sits in the body's and footer's column (D-080). */}
+      <div className="mx-auto max-w-[72rem] px-6">
+        <div className="flex flex-wrap items-center gap-x-2 py-1">
+          <span className="inline-flex items-center gap-2">
+            <Crest />
+            A Singapore Government Agency Website
+          </span>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="masthead-panel"
+            onClick={() => setOpen(!open)}
+            className="inline-flex min-h-6 cursor-pointer items-center gap-0.5 text-primary underline underline-offset-3"
+          >
+            How to identify
+            <ChevronDownIcon aria-hidden="true" className={cn('size-3.5', open && 'rotate-180')} />
+          </button>
         </div>
-        <div className="flex gap-2">
-          <LockIcon aria-hidden="true" className="size-5 shrink-0 text-[#555]" />
-          <div>
-            <p className="font-semibold">Secure websites use HTTPS</p>
-            <p className="mt-1 text-sm text-[#555]">
-              Look for a lock or <strong>https://</strong> as an added precaution. Share sensitive information only on official, secure websites.
-            </p>
+        <div id="masthead-panel" hidden={!open} className="grid gap-4 pt-2 pb-4 sm:grid-cols-2 sm:gap-8">
+          <div className="flex gap-2">
+            <BuildingIcon aria-hidden="true" className="size-5 shrink-0 text-[#555]" />
+            <div>
+              <p className="font-semibold">Official website links end with .gov.sg</p>
+              <p className="mt-1 text-sm text-[#555]">
+                Government agencies communicate via <strong>.gov.sg</strong> websites (e.g. go.gov.sg/open).{' '}
+                {/* A new tab, as on one.gov.sg, so a citizen on unsubscribe keeps the page (D-077). */}
+                <a
+                  href="https://www.gov.sg/trusted-sites#govsites"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-primary underline underline-offset-3"
+                >
+                  Trusted websites<span className="sr-only"> (opens in a new tab)</span>
+                  <SquareArrowOutUpRightIcon aria-hidden="true" className="size-3.5" />
+                </a>
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <LockIcon aria-hidden="true" className="size-5 shrink-0 text-[#555]" />
+            <div>
+              <p className="font-semibold">Secure websites use HTTPS</p>
+              <p className="mt-1 text-sm text-[#555]">
+                Look for a lock or <strong>https://</strong> as an added precaution. Share sensitive information only on official, secure websites.
+              </p>
+            </div>
           </div>
         </div>
       </div>
