@@ -79,7 +79,8 @@
       <option value="err-size">4c. Over 200 MB (before upload)</option>
       <option value="err-column">4d. No recipient column</option>
       <option value="err-rows">4e. Over 1,000,000 rows</option>
-      <option value="err-mismatch">4f. Rows with problems</option>
+      <option value="err-malformed">4f. Can't read the file</option>
+      <option value="err-utf8">4j. Not saved as CSV UTF-8</option>
       <option value="err-empty">4g. No rows</option>
       <option value="err-network">4h. Upload stopped (connection)</option>
       <option value="err-server">4i. Checking failed (our side)</option>
@@ -89,7 +90,8 @@
       <option value="review-invalid">6. Review: invalid rows open</option>
       <option value="review-dupes">7. Review: duplicates kept</option>
       <option value="review-find">8. Review: find a recipient</option>
-      <option value="review-nomatch">9. Review: no match</option>
+      <option value="review-nomatch">9. Review: no match (row number)</option>
+      <option value="review-nofields">9b. Review: message has no fields</option>
     </optgroup>
     <optgroup label="Replace">
       <option value="replace">10. Upload a different file</option>
@@ -187,7 +189,7 @@
 
       <!-- ============ 4. Errors ============
            Errors found in the browser before upload (4a, 4b, 4c, and 4d when the first line shows it, as legacy
-           upload.service.ts:170-198) take focus. Errors found by the server (4d-4g, 4i) are announced (role="alert")
+           upload.service.ts:170-198) take focus. Errors found by the server (4d-4g, 4i, 4j) are announced (role="alert")
            without moving focus. The server checks everything again. The drop zone stays so another file can be picked. -->
       <template id="err-card">
         <p>Upload a CSV file with the people who should get this email.</p>
@@ -225,23 +227,16 @@
         <p class="alert-title">flu-oct.csv has more than 1,000,000 rows</p>
         <p>That's the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.</p>
       </section>
-      <section data-state="err-mismatch" data-meta="Fix file" class="space-y-7" hidden data-error>
-        <!-- Legacy stopped at the first bad row (parse-csv.service.ts:75-82). We list up to 20 and download all (S-040). -->
-        <p class="alert-title">We couldn't use flu-oct.csv: 3 rows have the wrong number of values</p>
-        <p>This usually means a value has a comma in it. Save the file from Excel again as "CSV UTF-8", or put values that contain commas in double quotes ("Blk 123, #04-56"), then upload it again.</p>
-        <div class="card table-card mt-2" style="background:var(--card)">
-          <table class="table">
-            <caption class="visually-hidden">Rows with problems. Row numbers match your spreadsheet: row 1 is the header.</caption>
-            <thead><tr><th scope="col" class="num">Row</th><th scope="col">Problem</th></tr></thead>
-            <tbody>
-              <tr><td class="num" style="min-width:0">14</td><td>5 values, but the file has 4 columns</td></tr>
-              <tr><td class="num" style="min-width:0">2,031</td><td>5 values, but the file has 4 columns</td></tr>
-              <tr><td class="num" style="min-width:0">4,117</td><td>3 values, but the file has 4 columns</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="text-sm">Row numbers match your spreadsheet (row 1 is the header). Showing all 3. With more than 20, this reads "Showing the first 20 of 312".</p>
-        <p><a href="#" class="font-semibold"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download the 3 rows with problems (CSV)</a></p>
+      <!-- A row with the wrong number of columns is an invalid row, not a failed file (D-084 (2); legacy failed the
+           whole file, parse-csv.service.ts:75-82). Only an unreadable file fails (D-087 (4)). -->
+      <section data-state="err-malformed" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <p class="alert-title">We couldn't read flu-oct.csv</p>
+        <p>It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.</p>
+      </section>
+      <section data-state="err-utf8" data-meta="Fix file" class="space-y-7" hidden data-error>
+        <!-- Windows-1252 or UTF-16 files (D-084 (4), D-087 (5)). -->
+        <p class="alert-title">flu-oct.csv isn't saved as CSV UTF-8</p>
+        <p>In Excel, choose File &gt; Save As, pick "CSV UTF-8 (Comma delimited) (.csv)", then upload the new file.</p>
       </section>
       <section data-state="err-empty" data-meta="Fix file" class="space-y-7" hidden data-error>
         <p class="alert-title">flu-oct.csv has no recipients</p>
@@ -263,7 +258,7 @@
           <svg class="w-6 h-6" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg>
           <div>
             <p class="font-semibold">flu-oct.csv</p>
-            <p class="text-sm tnum" style="color:var(--muted-foreground)">5,202 rows · checked at 10:42 am</p>
+            <p class="text-sm tnum" style="color:var(--muted-foreground)">5,202 rows</p><!-- No "checked at" time (D-087 (10)). -->
           </div>
           <button class="btn btn-outline ml-auto" type="button"><svg aria-hidden="true"><use href="#upload"/></svg>Upload a different file</button>
         </div>
@@ -313,14 +308,23 @@
 
         <section aria-labelledby="fields" class="space-y-2">
           <h2 id="fields" class="text-xl font-semibold">Fields in your message</h2>
+          {FIELDS}
+        </section>
+      </template>
+      <template id="fields-none">
+          <p>Your message has no fields.</p>
+          <p class="text-sm" style="color:var(--muted-foreground)">Other columns in your file, not used in the message: <code>name</code>, <code>phone</code>.</p>
+      </template>
+      <template id="fields-list">
           <ul class="checks card px-5">
             <li><svg style="color:var(--success)" aria-hidden="true"><use href="#ok"/></svg><div><code>name</code> found. Every row has a value.</div></li>
             <li><svg style="color:var(--warning)" aria-hidden="true"><use href="#warn"/></svg><div><code>date</code> found, but <strong>41 rows are empty</strong>. Their email will show nothing where <code>{{date}}</code> is. <a href="#" class="whitespace-nowrap">Download 41 rows with an empty date (CSV)</a></div></li>
             <li><svg style="color:var(--danger)" aria-hidden="true"><use href="#x"/></svg><div><code>clinic</code> <strong>missing</strong>. Your message uses <code>{{clinic}}</code>, but your file has no <code>clinic</code> column. Add the column and upload the file again, or <a href="#">edit the message</a>. You can't send until this is fixed.</div></li>
           </ul>
           <p class="text-sm" style="color:var(--muted-foreground)">Other columns in your file, not used in the message: <code>phone</code>.</p>
-        </section>
+      </template>
 
+      <template id="review-rest">
         <section aria-labelledby="peek" class="space-y-3">
           <h2 id="peek" class="text-xl font-semibold">Check a few recipients</h2>
           <form class="flex flex-wrap items-end gap-2" role="search" onsubmit="return false">
@@ -355,21 +359,39 @@
         </div>
       </template>
       <template id="rows-find">
-        <p class="text-sm" role="status">2 recipients match "lim". <button class="linkish" type="button">Clear search</button></p>
+        <!-- Exact address (any case) or row number; no partial matching (D-087 (7)). More than one match only when
+             repeated addresses are kept. -->
+        <p class="text-sm" role="status">1 recipient matches "Lim.Mei@example.com". <button class="linkish" type="button">Clear search</button></p>
         <div class="card table-card">
           <table class="table">
-            <caption class="visually-hidden">Recipients matching "lim". Row numbers match your spreadsheet.</caption>
+            <caption class="visually-hidden">Recipients matching "Lim.Mei@example.com". Row numbers match your spreadsheet.</caption>
             <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">name</th><th scope="col">date</th></tr></thead>
             <tbody>
               <tr><td class="num" style="min-width:0">3</td><td>lim.mei@example.com</td><td>Lim Mei</td><td>24 Oct</td></tr>
-              <tr><td class="num" style="min-width:0">1,288</td><td>halim.y@example.com</td><td>Halim Yusof</td><td>26 Oct</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="text-sm" style="color:var(--muted-foreground)">Shows up to 20 matches. Only recipients who will receive the email are searched.</p>
+        <p class="text-sm" style="color:var(--muted-foreground)">Only recipients who will receive the email are searched.</p>
       </template>
       <template id="rows-none">
-        <p class="text-sm" role="status">No recipient matches "lim.mei@gmail.com". Check the spelling, or look in the invalid, repeated or unsubscribed downloads above. <button class="linkish" type="button">Clear search</button></p>
+        <!-- Row number searched. For an email address: 'No recipient who will receive this email has the address
+             "lim.mei@gmail.com". Check the spelling, or look in the downloads above.' -->
+        <p class="text-sm" role="status">Row 14 won't receive this email. It may be invalid, repeated, unsubscribed or bounced before: check the downloads above. <button class="linkish" type="button">Clear search</button></p>
+      </template>
+      <template id="rows-plain">
+        <div class="card table-card">
+          <table class="table">
+            <caption class="px-4 py-3 text-sm" style="color:var(--muted-foreground)">First 5 of 4,812 recipients, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.</caption>
+            <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th></tr></thead>
+            <tbody>
+              <tr><td class="num" style="min-width:0">2</td><td>tan.ah.kow@example.com</td></tr>
+              <tr><td class="num" style="min-width:0">3</td><td>lim.mei@example.com</td></tr>
+              <tr><td class="num" style="min-width:0">4</td><td>rajesh.k@example.com</td></tr>
+              <tr><td class="num" style="min-width:0">5</td><td>siti.n@example.com</td></tr>
+              <tr><td class="num" style="min-width:0">7</td><td>wong.kl@example.com</td></tr>
+            </tbody>
+          </table>
+        </div>
       </template>
       <template id="invalid-open">
         <div class="card p-5 space-y-3" id="invalid-rows">
@@ -379,10 +401,11 @@
               <caption class="visually-hidden">Invalid addresses, first 20. Row numbers match your spreadsheet.</caption>
               <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">Why we can't send</th></tr></thead>
               <tbody>
-                <tr><td class="num" style="min-width:0">14</td><td>tan@example</td><td>Missing the ending after the dot, such as .com or .sg</td></tr>
-                <tr><td class="num" style="min-width:0">87</td><td>lim mei@example.com</td><td>Has a space in it</td></tr>
+                <!-- The three reasons (D-087 (6)); the shared validator only says valid or not. -->
+                <tr><td class="num" style="min-width:0">14</td><td>tan@example</td><td>Not a valid email address</td></tr>
+                <tr><td class="num" style="min-width:0">87</td><td>lim mei@example.com</td><td>Not a valid email address</td></tr>
                 <tr><td class="num" style="min-width:0">102</td><td><em style="color:var(--muted-foreground)">empty</em></td><td>No email address</td></tr>
-                <tr><td class="num" style="min-width:0">215</td><td>raj.k.example.com</td><td>Missing @</td></tr>
+                <tr><td class="num" style="min-width:0">215</td><td>raj.k@example.com</td><td>Wrong number of columns</td></tr>
               </tbody>
             </table>
           </div>
@@ -395,12 +418,17 @@
       <section data-state="review" data-meta="4,812" class="space-y-10" hidden data-review></section>
       <section data-state="review-invalid" data-meta="4,812" class="space-y-10" hidden data-review data-invalid></section>
       <section data-state="review-dupes" data-meta="4,860" class="space-y-10" hidden data-review data-keep></section>
-      <section data-state="review-find" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-find" data-q="lim"></section>
-      <section data-state="review-nomatch" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-none" data-q="lim.mei@gmail.com"></section>
+      <section data-state="review-find" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-find" data-q="Lim.Mei@example.com"></section>
+      <section data-state="review-nomatch" data-meta="4,812" class="space-y-10" hidden data-review data-rows="rows-none" data-q="14"></section>
+      <section data-state="review-nofields" data-meta="4,812" class="space-y-10" hidden data-review data-nofields data-rows="rows-plain"></section>
 
       <!-- ============ 10-11. Replace ============
            The checked file stays in use until the new one is checked (the import flips to ready and the old one
-           is superseded in one step, architecture.md §6.1 step 1). A failed new file leaves the old one in use. -->
+           is superseded in one step, architecture.md §6.1 step 1). A failed new file leaves the old one in use.
+           Any error while replacing (browser- or server-found) keeps the card title "Upload a different file", adds
+           "The campaign still uses flu-oct.csv." under the error, and keeps the outline "Keep flu-oct.csv" button
+           (UX-27 M1). Keep is saved on the server, so the error doesn't return on reload (D-087 (9)). -->
+      <!-- Tables: the Row column is only as wide as its numbers (UX-27 M2). -->
       <section data-state="replace" data-meta="4,812" class="space-y-7" hidden>
         <div class="card p-6 space-y-4">
           <h2 class="text-xl font-semibold" tabindex="-1">Upload a different file</h2>
@@ -414,7 +442,7 @@
           </div>
           <div class="flex flex-wrap gap-4 items-center">
             <a href="#" class="text-sm"><svg class="w-4 h-4 inline -mt-0.5 mr-1" aria-hidden="true"><use href="#download"/></svg>Download a sample file with your columns (CSV)</a>
-            <button class="btn btn-ghost ml-auto" type="button">Keep flu-oct.csv</button>
+            <button class="btn btn-outline ml-auto" type="button">Keep flu-oct.csv</button>
           </div>
         </div>
       </section>
@@ -446,9 +474,10 @@
   });
   document.querySelectorAll('[data-review]').forEach((s) => {
     const keep = 'keep' in s.dataset, inv = 'invalid' in s.dataset;
-    s.innerHTML = tpl('review')
+    s.innerHTML = (tpl('review') + tpl('review-rest'))
+      .replace('{FIELDS}', tpl('nofields' in s.dataset ? 'fields-none' : 'fields-list'))
       .replace('{WILL}', keep ? '4,860' : '4,812')
-      .replace('{WILL_D}', keep ? 'Valid addresses. 48 people get more than one email, one per row.' : 'Valid addresses, one email each.')
+      .replace('{WILL_D}', keep ? 'Valid addresses. 48 repeated rows get their own email.' : 'Valid addresses, one email each.')
       .replace('{DUP_T}', keep ? 'Repeated addresses kept' : 'Repeated addresses removed')
       .replace('{DUP_D}', keep ? 'These people get one email per row.' : 'Each person gets one email.')
       .replace('{KEEP}', keep ? 'checked' : '')
