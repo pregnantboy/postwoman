@@ -126,6 +126,7 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect(mail[0]!.html).toContain('Dear Tan Ah Kow, your code is ready.');
     expect(mail[0]!.html).toContain('href="https://pw.example.gov.sg/unsubscribe/test"');
     expect(mail[0]!.text).toContain('Unsubscribe: https://pw.example.gov.sg/unsubscribe/test');
+    expect(JSON.stringify(mail)).not.toMatch(/postwoman/i); // D-092: citizens see "Postman" (SA-29 S6)
 
     const [{ last_test_sent_hash: hash }] = await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id]);
     expect(hash).toMatch(/^[0-9a-f]{64}$/);

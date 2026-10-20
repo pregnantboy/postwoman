@@ -37,7 +37,7 @@ function Wordmark({ to, height, className }: { to: string; height: number; class
   return (
     <Link to={to} className={cn('inline-flex items-center gap-2 font-display text-[1.375rem] font-semibold tracking-[-0.01em] text-foreground no-underline', className)}>
       <Mark height={height} />
-      Postwoman
+      Postman
     </Link>
   );
 }
@@ -204,7 +204,7 @@ export function Page({
   return (
     // Signed out: the footer sits at the window's foot and the sign-in page fits a laptop screen (D-080).
     <div className={cn(!signedIn && 'grid min-h-dvh grid-rows-[auto_1fr_auto]')}>
-      <title>{`${title} · Postwoman`}</title>
+      <title>{`${title} · Postman`}</title>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>

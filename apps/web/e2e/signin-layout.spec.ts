@@ -66,7 +66,7 @@ test('masthead content lines up with the page column at 1440 px, open or closed'
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
   const left = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().left);
-  const column = await left('footer > div > :first-child'); // "Postwoman", inside the column's padding
+  const column = await left('footer > div > :first-child'); // "Postman", inside the column's padding
   expect(column).toBeGreaterThan(24); // centred, not at the window edge
   expect(await left('header > div > :first-child')).toBe(column);
   await page.getByRole('button', { name: 'How to identify' }).click();

@@ -31,7 +31,7 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   const field = page.getByRole('textbox', { name: 'Email address' });
   await field.fill('someone@evilgov.sg');
   await page.getByRole('button', { name: 'Get code' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Use your .gov.sg work email. Postwoman is only for public officers.');
+  await expect(page.getByRole('alert')).toHaveText('Use your .gov.sg work email. Postman is only for public officers.');
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
 

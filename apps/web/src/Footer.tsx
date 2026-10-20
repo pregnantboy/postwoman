@@ -20,7 +20,7 @@ export function Footer({ compact = false }: { compact?: boolean }) {
   return (
     <footer className="border-t border-border">
       <div className={`mx-auto flex max-w-[72rem] flex-wrap items-center justify-center gap-x-6 px-6 text-sm sm:justify-start ${compact ? 'py-4' : 'py-6'}`}>
-        <p className="font-semibold text-foreground">Postwoman</p>
+        <p className="font-semibold text-foreground">Postman</p>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap justify-center gap-x-6">
             {links.map(([label, href]) => (

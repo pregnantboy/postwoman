@@ -47,7 +47,7 @@ it('warns 2 minutes before the idle limit; Escape counts as "Stay signed in"', a
   const root = await mount();
   const d = dialog()!;
   expect(d.textContent).toContain("You'll be signed out soon");
-  expect(d.textContent).toMatch(/you'll be signed out at \d{1,2}:\d{2} [ap]m because you haven't used Postwoman/);
+  expect(d.textContent).toMatch(/you'll be signed out at \d{1,2}:\d{2} [ap]m because you haven't used Postman/);
   expect([...d.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Stay signed in', 'Sign out']);
   expect(document.activeElement?.textContent).toBe('Stay signed in');
   await act(async () => {
@@ -82,7 +82,7 @@ it('a failed session check (not a 401) offers "Try again"', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 503 }));
   const root = await mount();
-  expect(document.body.textContent).toContain("We couldn't load Postwoman. Check your connection and try again.");
+  expect(document.body.textContent).toContain("We couldn't load Postman. Check your connection and try again.");
   serve(10 * 60_000, 12 * 60 * 60_000);
   await act(async () => document.querySelector<HTMLButtonElement>('main button')!.click());
   expect(document.body.textContent).toContain('Page button');

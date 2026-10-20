@@ -8,7 +8,7 @@ const axe = async (page: Page) =>
 
 test('first use, create a campaign, find it in the list', async ({ page }) => {
   await signIn(page);
-  await expect(page).toHaveTitle('Campaigns · Postwoman');
+  await expect(page).toHaveTitle('Campaigns · Postman');
   await expect(page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' })).toBeVisible();
   await axe(page);
 
@@ -31,7 +31,7 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Create campaign' }).click();
 
   await expect(page).toHaveURL(/\/campaigns\/\d+\/message$/);
-  await expect(page).toHaveTitle('Message · Flu jab reminder, Oct 2026 · Postwoman');
+  await expect(page).toHaveTitle('Message · Flu jab reminder, Oct 2026 · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeFocused();
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }).click();

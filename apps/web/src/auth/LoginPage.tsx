@@ -16,7 +16,7 @@ import { Page, PageHeading } from '../shell.js';
 // legacy/backend/src/core/services/auth.service.ts; the wording is J13's.
 
 const NOTICES: Record<LoginNotice, string> = {
-  idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on.",
+  idle: "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved. Sign in to carry on.",
   absolute: 'You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on.',
   other: 'You were signed out. Sign in to carry on.',
   signed_out: "You've signed out.",
@@ -33,7 +33,7 @@ function serverMessage(err: unknown, action: 'send' | 'signIn', contactUrl: stri
   if (err instanceof ApiError) {
     const { code, triesLeft, retryAfterSeconds } = err.body;
     if (code === 'invalid_email') return 'Enter an email address in the format name@agency.gov.sg.';
-    if (code === 'not_gov_sg') return 'Use your .gov.sg work email. Postwoman is only for public officers.';
+    if (code === 'not_gov_sg') return 'Use your .gov.sg work email. Postman is only for public officers.';
     if (code === 'otp_wrong') return `That code didn't work. You have ${triesLeft} more ${triesLeft === 1 ? 'try' : 'tries'}.`;
     if (code === 'otp_expired') return 'This code has expired or been tried too many times. Ask for a new code.';
     if (code === 'rate_limited') return `Too many tries. Try again after ${clock(Date.now() + (retryAfterSeconds ?? 60) * 1000)}.`;
@@ -159,7 +159,7 @@ export function LoginPage() {
       : !EMAIL.test(value)
         ? 'Enter an email address in the format name@agency.gov.sg.'
         : !isGovSg(value)
-          ? 'Use your .gov.sg work email. Postwoman is only for public officers.'
+          ? 'Use your .gov.sg work email. Postman is only for public officers.'
           : null;
     if (problem) return fail(problem, 'email');
     void sendCode(value, false);

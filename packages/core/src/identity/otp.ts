@@ -100,18 +100,18 @@ export async function requestOtp(
   // Legacy wording and the IP line (auth.service.ts:222-233). The code is never logged.
   const ip = input.ip.replace(/[^0-9a-fA-F:.]/g, '');
   const lines = [
-    [`Your OTP is <b>${otp}</b>. It will expire in 10 minutes. Please use this to sign in to Postwoman.`, `Your OTP is ${otp}. It will expire in 10 minutes. Please use this to sign in to Postwoman.`],
+    [`Your OTP is <b>${otp}</b>. It will expire in 10 minutes. Please use this to sign in to Postman.`, `Your OTP is ${otp}. It will expire in 10 minutes. Please use this to sign in to Postman.`],
     ['If your OTP does not work, please request a new OTP.'],
-    [`This sign-in attempt was made from the IP address ${ip}. If you did not try to sign in to Postwoman, you can ignore this email.`],
-    ['The Postwoman Support Team'],
+    [`This sign-in attempt was made from the IP address ${ip}. If you did not try to sign in to Postman, you can ignore this email.`],
+    ['The Postman Support Team'],
   ];
   try {
     // The send waits for an rl:ses:other token (arch §6.2). It runs after every OTP limiter; if SES
     // is busy or fails, the stored code is deleted below, so no unsendable code is left behind.
     await mailer.send({
       to: email,
-      subject: `One-Time Password (OTP) for Postwoman - ${otp}`,
-      displayName: 'Postman', // the officer-facing sender name (D-089); never "Postwoman" or "via Postman"
+      subject: `One-Time Password (OTP) for Postman - ${otp}`,
+      displayName: 'Postman', // the officer-facing sender name (D-089, D-092); not "via Postman"
       html: lines.map(([html]) => `<p>${html}</p>`).join('\n'),
       text: lines.map(([html, text = html]) => text).join('\n\n'),
       tags: { kind: 'otp' },

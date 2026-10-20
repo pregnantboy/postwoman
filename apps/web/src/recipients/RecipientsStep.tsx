@@ -398,7 +398,7 @@ function ProblemAlert({ problem, onRetry }: { problem: Problem; onRetry: () => v
   const contact = useContactUrl();
   const [title, body]: [string, ReactNode] =
     problem.kind === 'excel'
-      ? [`${name} is an Excel file`, 'Postwoman needs a CSV file. In Excel, choose File > Save As, pick "CSV UTF-8 (Comma delimited) (.csv)", then upload the new file.']
+      ? [`${name} is an Excel file`, 'Postman needs a CSV file. In Excel, choose File > Save As, pick "CSV UTF-8 (Comma delimited) (.csv)", then upload the new file.']
       : problem.kind === 'type'
         ? [`${name} isn't a CSV file`, 'Upload a file that ends in .csv. To make one from a spreadsheet, choose File > Save As (or Download) and pick CSV.']
         : problem.kind === 'size'

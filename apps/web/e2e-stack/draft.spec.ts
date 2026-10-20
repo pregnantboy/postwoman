@@ -19,7 +19,7 @@ test('any step opens; Review lists every blocker and each link focuses its field
   await signIn(page);
   await newDraft(page, 'Steps');
   await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
-  await expect(page).toHaveTitle('Review and send · Steps · Postwoman');
+  await expect(page).toHaveTitle('Review and send · Steps · Postman');
   // Focus goes to the blocker summary (it opens with blockers); without them it would be the h1.
   const summary = page.getByRole('heading', { level: 2, name: '5 things to fix before you can send' });
   await expect(summary).toBeVisible();

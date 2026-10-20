@@ -81,6 +81,9 @@ describe('OTP login (S-010)', () => {
     expect(mail[0]!.to).toBe('new.officer@moh.gov.sg');
     // D-089: the From line reads "Postman" at the one bare sender address.
     expect(buildEmail('donotreply@postman.gov.sg', mail[0]!).FromEmailAddress).toBe('"Postman" <donotreply@postman.gov.sg>');
+    // D-092: the product is "Postman" in everything the officer reads (SA-29 S6).
+    expect(mail[0]!.subject).toMatch(/^One-Time Password \(OTP\) for Postman - [A-Z0-9]{8}$/);
+    expect(JSON.stringify(mail[0])).not.toMatch(/postwoman/i);
     const code = lastCode();
     expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);
 

@@ -11,7 +11,7 @@ import { findUnguardedRoutes } from './route.js';
 // S-014: a stand-in for apps/web/dist.
 const dir = mkdtempSync(join(tmpdir(), 'pw-spa-'));
 mkdirSync(join(dir, 'assets'));
-writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Postwoman</title>');
+writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Postman</title>');
 writeFileSync(join(dir, 'assets', 'index-abc123.js'), 'console.log(1)');
 writeFileSync(join(dir, 'favicon.svg'), '<svg/>');
 writeFileSync(join(dir, 'assets-manifest.json'), '{}'); // not under /assets/, so not immutable
@@ -31,7 +31,7 @@ describe('built web app (S-014)', () => {
     for (const path of ['/', '/login', '/campaigns/42/message']) {
       const res = await fetch(`${base}${path}`);
       expect(res.status, path).toBe(200);
-      expect(await res.text(), path).toContain('<title>Postwoman</title>');
+      expect(await res.text(), path).toContain('<title>Postman</title>');
       expect(res.headers.get('cache-control'), path).toBe('no-cache');
       const csp = (res.headers.get('content-security-policy') ?? '').split(';');
       expect(csp, path).toContain("font-src 'self'");

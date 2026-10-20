@@ -9,10 +9,10 @@ import { routes } from './routes.js';
 
 // UX-10: the browser title must be the page's, not index.html's static fallback.
 it.each([
-  ['/login', 'Sign in · Postwoman'],
-  ['/nope', 'Page not found · Postwoman'],
+  ['/login', 'Sign in · Postman'],
+  ['/nope', 'Page not found · Postman'],
 ])('sets document.title on a client render of %s', async (path, title) => {
-  document.head.innerHTML = '<title>Postwoman</title>';
+  document.head.innerHTML = '<title>Postman</title>';
   document.body.innerHTML = '<div id="root"></div>';
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />));
@@ -21,7 +21,7 @@ it.each([
 });
 
 it('renders the error page with its own title', async () => {
-  document.head.innerHTML = '<title>Postwoman</title>';
+  document.head.innerHTML = '<title>Postman</title>';
   document.body.innerHTML = '<div id="root"></div>';
   const boom = () => {
     throw new Error('boom');
@@ -30,7 +30,7 @@ it('renders the error page with its own title', async () => {
   const router = createMemoryRouter([{ path, element, errorElement, children: [{ index: true, Component: boom }] }]);
   const root = createRoot(document.getElementById('root')!);
   await act(async () => root.render(<RouterProvider router={router} />));
-  expect(document.title).toBe('Something went wrong · Postwoman');
+  expect(document.title).toBe('Something went wrong · Postman');
   expect(document.body.textContent).not.toContain('boom');
   act(() => root.unmount());
 });

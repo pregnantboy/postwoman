@@ -54,7 +54,7 @@ export function RequireSession() {
           <div className="mx-auto max-w-[72rem] px-6 pt-8 pb-16">
             <Alert variant="danger" className="mb-4">
               <CircleAlertIcon aria-hidden="true" />
-              <AlertDescription role="alert">We couldn't load Postwoman. Check your connection and try again.</AlertDescription>
+              <AlertDescription role="alert">We couldn't load Postman. Check your connection and try again.</AlertDescription>
             </Alert>
             <Button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
               Try again
@@ -173,7 +173,7 @@ function SessionTimeout() {
             <AlertDialogHeader>
               <AlertDialogTitle>You'll be signed out soon</AlertDialogTitle>
               <AlertDialogDescription>
-                For your security, you'll be signed out at {at} because you haven't used Postwoman for a while. Your drafts are saved.
+                For your security, you'll be signed out at {at} because you haven't used Postman for a while. Your drafts are saved.
               </AlertDialogDescription>
             </AlertDialogHeader>
             {error && (
