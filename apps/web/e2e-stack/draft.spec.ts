@@ -24,7 +24,7 @@ test('any step opens; Review lists every blocker and each link focuses its field
   const summary = page.getByRole('heading', { level: 2, name: '5 things to fix before you can send' });
   await expect(summary).toBeVisible();
   await expect(page.locator('.error-summary')).toBeFocused();
-  for (const text of ['Add a sender name', 'Add a subject', 'Write your message', 'Choose recipients', 'Send a test email']) {
+  for (const text of ['Add a sender name', 'Add a subject', 'Write your message', 'Add recipients', 'Send a test email']) {
     await expect(page.getByRole('link', { name: text })).toBeVisible();
   }
   await expect(page.getByRole('button', { name: 'Send now' })).toHaveAttribute('aria-disabled', 'true');

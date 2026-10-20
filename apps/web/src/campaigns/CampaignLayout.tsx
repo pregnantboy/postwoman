@@ -28,6 +28,7 @@ import { Card } from '@/components/ui/card';
 import { api, ApiError, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../shell.js';
+import { recipientsMeta, useRecipients, type Recipients } from '../recipients/useRecipients.js';
 import { blockersFor, textOf, type Blocker } from './blockers.js';
 import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftSave.js';
 
@@ -52,6 +53,8 @@ export interface DraftContext {
   blockers: Blocker[];
   touched: Partial<Record<Field, boolean>>;
   editorKey: number;
+  /** The campaign's recipients; the Recipients step pushes what it loads (FE-32). */
+  recipients: Recipients;
 }
 export const useDraft = () => useOutletContext<DraftContext>();
 
@@ -110,6 +113,8 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const [editorKey, setEditorKey] = useState(0);
   const save = useDraftSave({ campaignId: draft.id, version: draft.version, storageKey: key, onSaved: (s) => setStored(s.message) });
   const readOnly = save.state.kind === 'conflict';
+  const recipients = useRecipients(draft.id);
+  const meta: Partial<Record<(typeof STEPS)[number]['path'], string | null>> = { recipients: recipientsMeta(recipients) };
 
   const edit = (fields: Partial<CampaignMessage>) => {
     setMessage((m) => ({ ...m, ...fields }));
@@ -155,7 +160,10 @@ function Draft({ initial }: { initial: CampaignDraft }) {
                   <span className="grid size-7 place-items-center rounded-full border-[1.5px] border-input bg-card text-[0.8125rem] font-semibold text-muted-foreground group-aria-[current=step]:border-primary group-aria-[current=step]:bg-primary group-aria-[current=step]:text-primary-foreground">
                     {i + 1}
                   </span>
-                  <span>{s.label}</span>
+                  <span>
+                    {s.label}
+                    {meta[s.path] && <span className="block text-sm font-normal text-muted-foreground tabular-nums">{meta[s.path]}</span>}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -195,7 +203,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
           }}
         />
       )}
-      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor(message), touched, editorKey } satisfies DraftContext} />
+      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor(message, recipients), touched, editorKey, recipients } satisfies DraftContext} />
       {asking && (
         <LeaveDialog
           stay={() => {
@@ -392,8 +400,51 @@ export function PlaceholderStep({ step }: { step: 'recipients' | 'test' }) {
   );
 }
 
+/** What the campaign will send to, as Review shows it (mockups/test-send.html #r-*). */
+function RecipientsSummary({ recipients: { state, review } }: { recipients: Recipients }) {
+  const n = (x: number) => x.toLocaleString('en');
+  let rows: [string, string][];
+  if (state?.pending?.status === 'processing') rows = [['File', `${state.pending.filename}, still being checked`]];
+  else if (!state?.ready) rows = state?.pending?.status === 'failed' ? [['File', `${state.pending.filename} couldn't be used`]] : [['Recipients', 'Not added']];
+  else if (!review) rows = [['File', state.ready.filename]];
+  else {
+    const c = review.counts;
+    const left = [
+      c.invalid && `${n(c.invalid)} invalid`,
+      !review.keepDuplicates && c.duplicate && `${n(c.duplicate)} repeated`,
+      c.unsubscribed && `${n(c.unsubscribed)} unsubscribed`,
+      c.blacklisted && `${n(c.blacklisted)} bounced or reported as spam`,
+    ].filter(Boolean);
+    rows = [
+      ['File', review.filename],
+      ['Will receive', n(c.willReceive)],
+      ...(left.length ? [['Left out', left.join(', ')] as [string, string]] : []),
+    ];
+  }
+  return (
+    <Card role="region" aria-labelledby="review-recipients" className="mb-8 p-6">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 id="review-recipients" className="font-sans text-xl leading-7">
+          Recipients
+        </h2>
+        <Link to="../recipients" state={{ focusH1: true }} className="text-sm font-semibold text-primary underline underline-offset-3">
+          Edit recipients
+        </Link>
+      </div>
+      <dl className="grid gap-x-6 gap-y-2 rounded-lg bg-muted p-4 sm:grid-cols-[10rem_1fr]">
+        {rows.map(([dt, dd]) => (
+          <div key={dt} className="contents">
+            <dt className="font-semibold">{dt}</dt>
+            <dd className="tabular-nums">{dd}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 export function ReviewStep() {
-  const { draft, message, blockers } = useDraft();
+  const { draft, message, blockers, recipients } = useDraft();
   const navigate = useNavigate();
   const summary = useRef<HTMLDivElement>(null);
   useEffect(() => summary.current?.focus(), []);
@@ -443,6 +494,7 @@ export function ReviewStep() {
           <dd>{message.subject?.trim() || 'Not set'}</dd>
         </dl>
       </Card>
+      <RecipientsSummary recipients={recipients} />
       <div className="flex flex-wrap gap-3">
         <Button type="button" size="lg" unavailable aria-disabled="true" aria-describedby="send-blocked">
           <SendIcon aria-hidden="true" />

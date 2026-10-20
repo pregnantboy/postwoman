@@ -192,4 +192,40 @@ test('review: tiles, invalid rows, keep repeated addresses, field check, find', 
   await shot(page, 'review-nomatch');
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(find).toBeFocused();
+  // Review lists the missing field as a blocker and summarises the recipients (FE-32).
+  const steps = page.getByRole('navigation', { name: 'Campaign steps' });
+  await expect(steps.getByRole('link', { name: /Recipients/ })).toContainText('3');
+  await steps.getByRole('link', { name: /Review and send/ }).click();
+  const summary = page.locator('.error-summary');
+  await expect(summary.getByRole('link', { name: "Message uses {{clinic}}, which isn't in your recipients" })).toBeVisible();
+  const card = page.getByRole('region', { name: 'Recipients' });
+  await expect(card).toContainText('Fileflu-oct.csv');
+  await expect(card).toContainText('Will receive3');
+  await expect(card).toContainText('Left out2 invalid');
+  await axe(page);
+  await shot(page, 'review-step-blockers');
+  await summary.getByRole('link', { name: /Message uses/ }).click();
+  await expect(page).toHaveURL(/\/recipients$/);
+});
+
+test('Review: no one can receive it; checking and failed files block sending', async ({ page }) => {
+  await recipientsStep(page);
+  await fileInput(page).setInputFiles(csv('bad.csv', 'recipient\nnot-an-email\n'));
+  const steps = page.getByRole('navigation', { name: 'Campaign steps' });
+  await expect(steps.getByRole('link', { name: /Recipients/ })).toContainText('0', { timeout: 20_000 });
+  await steps.getByRole('link', { name: /Review and send/ }).click();
+  await expect(page.locator('.error-summary')).toContainText('Upload a different file: no one in bad.csv can receive this email');
+
+  const pending = (status: string) => ({ id: 99, filename: 'v2.csv', status, rowCount: 7100, error: status === 'failed' ? 'no_rows' : null, columns: [], createdAt: new Date().toISOString() });
+  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: pending('processing'), fields: [] } }));
+  await page.reload();
+  await expect(page.locator('.error-summary')).toContainText('Recipients are still being checked: wait for checking to finish');
+  await expect(steps.getByRole('link', { name: /Recipients/ })).toContainText('Checking…');
+  await expect(page.getByRole('region', { name: 'Recipients' })).toContainText('v2.csv, still being checked');
+  await page.unroute('**/api/campaigns/*/recipients');
+  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: pending('failed'), fields: [] } }));
+  await page.reload();
+  await expect(page.locator('.error-summary')).toContainText("Fix your recipients file: v2.csv couldn't be used");
+  await expect(steps.getByRole('link', { name: /Recipients/ })).toContainText('Fix file');
+  await axe(page);
 });

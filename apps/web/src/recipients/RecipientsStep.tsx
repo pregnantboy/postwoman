@@ -27,7 +27,7 @@ interface Uploading {
 }
 
 export function Component() {
-  const { draft } = useDraft();
+  const { draft, recipients } = useDraft();
   const [state, setState] = useState<RecipientsState | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [uploading, setUploading] = useState<Uploading | null>(null);
@@ -39,7 +39,7 @@ export function Component() {
 
   const load = () =>
     api<RecipientsState>('GET', `/api/campaigns/${draft.id}/recipients`).then(
-      (s) => (setState(s), setLoadFailed(false), s),
+      (s) => (setState(s), recipients.setState(s), setLoadFailed(false), s),
       () => (setLoadFailed(true), null),
     );
   useEffect(() => void load(), [draft.id]);
@@ -233,6 +233,7 @@ export function Component() {
           campaignId={draft.id}
           announce={setStatus}
           onLoaded={(r) => {
+            recipients.setReview(r);
             if (!justChecked.current) return;
             justChecked.current = false;
             setStatus(`Recipients checked. ${n(r.counts.willReceive)} will receive this email.`);
