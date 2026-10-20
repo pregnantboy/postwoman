@@ -114,7 +114,8 @@ itself live. The region speaks only at these moments:
 | "Keep repeated addresses" changed | "4,860 will receive this email." |
 | Find a recipient | "2 rows match "lim.mei@example.com"." or "No row in flu-oct.csv has the address …" (the result line is the status element; each row's status is a table cell, D-088) |
 | Row picker search (test send) | "2 recipients match …" or "No recipient matches …" |
-| Test sent | The success sentence, as shown. |
+| Test sent | The success sentence, as shown (the alert in the dialog isn't a live region itself). |
+| From saved (campaign page accordion, D-095) | "Sender saved." |
 
 Other steps don't announce checking progress. If checking ends while the officer is on another
 step, nothing is announced; the stepper meta changes ("Checking…" to "4,812") and the result is
@@ -158,6 +159,22 @@ send to these…". The stepper meta is plain text inside the step link ("Recipie
 ends, with the reason "This is the first recipient."), and a search field with a Find button whose
 matches are buttons ("Use row 3 · lim.mei@example.com"). Choosing a row moves focus to the
 summary and updates the status region: "Using row 3, lim.mei@example.com."
+
+**Campaign page (D-090, D-093..D-096; `mockups/campaign-page.html`, as built in Sprint 5).**
+- One status region per page, under `main`; the To view and the test dialog use the same page region.
+- Section headings (`h2`, `tabindex="-1"`) carry the status as a word ("Done", "To do", "Fix this",
+  "Checking…"), never colour alone (1.4.1). Activating the unavailable Send (`aria-disabled`, described
+  by the reason) moves focus to the first flagged or To-do section heading and opens nothing.
+- Returning from the Message or To view (Done or Back) puts focus on that section's heading.
+- From accordion: Edit has `aria-expanded`/`aria-controls`; opening moves focus to Sender name; a
+  failed Save focuses the first invalid field; Save or Cancel returns focus to Edit.
+- Test dialog: focus starts in Address 1 and returns to the opener; the body scrolls with a fixed
+  footer, so the buttons are never pushed off screen at 1280×720 (2.4.11); the result appears at the
+  top of the body.
+- The preview's row line ("Row 2 · 1 of 4,812", Previous / Next) sits above the frame, so the
+  recipient shown is named before the content. The sandboxed frame needs a `title` naming it ("Email preview for row 2"); check this in the axe run.
+- Leaving the To view mid-upload asks "Leave and cancel the upload?" with "Stay on this page" first
+  and focused (P-5).
 
 **Progress bar (1.1.1, 4.1.2).** `role="progressbar"` with `aria-valuenow` and the label
 "Uploading flu-oct.csv", plus the visible "60% uploaded" next to it. Checking has no bar, because
