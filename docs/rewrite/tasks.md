@@ -85,7 +85,7 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 | SA-25 | Review FE-28, FE-29 | commit ranges, SA-23 | messages; log in checklist file | Pass/fail per item with file:line | done (136d6c2) |
 | SA-26 | Review FE-31, FE-32, FE-35, FE-37 | commit ranges, SA-23 | same | Same; template parity and RFC 2047 encoding checked against tests | done (317a503, 3a5328b) |
 | SA-27 | Review FE-34, FE-36, FE-38 (incl. security) | commit ranges, SA-23, arch §8 | same | Same; test send can't be used to mail arbitrary people at volume (limit, audit), CSP and fallback order correct | done except D-090 UI items (1f25737) |
-| SA-28 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | in progress |
+| SA-28 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | done (62f323b, bf2ffde; architecture.md v4.9) |
 
 ## infra-expert (specs and reviews)
 
