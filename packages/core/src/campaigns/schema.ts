@@ -20,6 +20,10 @@ export const campaigns = pgTable(
     keepDuplicates: boolean().notNull().default(false), // D-008: duplicates removed unless the officer opts out (SA-23 P-2)
     scheduledAt: tstz(),
     lastTestSentHash: text(),
+    // The last test as Review shows it ("10:42 am to ian@…, using row 2"); display only, the send gate is the hash (SA-23 P-15).
+    lastTestSentAt: tstz(),
+    lastTestTo: text().array(),
+    lastTestRowNo: integer(), // null: the message had no fields
     // Optimistic concurrency for autosave: a draft write must carry the version it read (arch §5.1).
     version: integer().notNull().default(1),
     updatedAt: createdAt(),

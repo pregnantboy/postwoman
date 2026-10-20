@@ -192,10 +192,12 @@ export async function sendTest(
   if (!sent.length) throw new AppError(503, 'test_send_failed', "We couldn't send the test", undefined, { failed });
 
   const hash = messageHash(draft.message, input.owner.email);
+  const sentAt = new Date();
   await withTx(db, async (tx) => {
+    // The hash gates send (P-7); the rest is what Review shows (P-15).
     await tx
       .update(campaigns)
-      .set({ lastTestSentHash: hash })
+      .set({ lastTestSentHash: hash, lastTestSentAt: sentAt, lastTestTo: sent, lastTestRowNo: row?.rowNo ?? null })
       .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.ownerUserId, input.owner.id), isNull(campaigns.deletedAt)));
     // Exactly these keys (P-8): never the subject, body, sender name, params or the rendered email.
     await admin.audit(tx, {
@@ -207,5 +209,5 @@ export async function sendTest(
       details: { hash, version: draft.version, to: sent, failed, rowNo: row?.rowNo ?? null, importId: row?.importId ?? null },
     });
   });
-  return { sent, failed, row: row && { rowNo: row.rowNo, recipient: row.recipient }, sentAt: new Date().toISOString() };
+  return { sent, failed, row: row && { rowNo: row.rowNo, recipient: row.recipient }, sentAt: sentAt.toISOString() };
 }

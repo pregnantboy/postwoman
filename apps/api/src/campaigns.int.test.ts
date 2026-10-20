@@ -219,6 +219,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
       message: { fromName: null, subject: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
       sender: { address: 'donotreply@postwoman.localhost', via: 'via Postman' },
       officerEmail: 'a@moh.gov.sg',
+      lastTest: { status: 'none', sentAt: null, to: [], rowNo: null }, // FE-38, P-15
     });
     const other = await as(b);
     expect((await other('GET', `/api/campaigns/${id}`)).status).toBe(404);

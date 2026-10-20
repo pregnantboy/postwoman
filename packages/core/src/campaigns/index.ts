@@ -120,6 +120,8 @@ export interface Draft {
   version: number;
   updatedAt: Date;
   message: CampaignMessage;
+  /** The last test as stored (SA-23 P-7, P-15); its status against the message is testStatus(). */
+  lastTest: { hash: string | null; sentAt: Date | null; to: string[]; rowNo: number | null };
 }
 
 /** The draft for the editor, on the writer (arch §5.4: editor load and version check). */
@@ -136,13 +138,21 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
       subject: emailTemplates.subject,
       bodyHtml: emailTemplates.bodyHtml,
       replyTo: emailTemplates.replyTo,
+      lastTestSentHash: campaigns.lastTestSentHash,
+      lastTestSentAt: campaigns.lastTestSentAt,
+      lastTestTo: campaigns.lastTestTo,
+      lastTestRowNo: campaigns.lastTestRowNo,
     })
     .from(campaigns)
     .leftJoin(emailTemplates, eq(emailTemplates.campaignId, campaigns.id))
     .where(and(eq(campaigns.id, id), eq(campaigns.ownerUserId, ownerId), isNull(campaigns.deletedAt)));
   if (!row) return null;
-  const { fromName, subject, bodyHtml, replyTo, ...c } = row;
-  return { ...(c as Omit<Draft, 'message'>), message: { fromName, subject, bodyHtml, replyTo } };
+  const { fromName, subject, bodyHtml, replyTo, lastTestSentHash, lastTestSentAt, lastTestTo, lastTestRowNo, ...c } = row;
+  return {
+    ...(c as Omit<Draft, 'message' | 'lastTest'>),
+    message: { fromName, subject, bodyHtml, replyTo },
+    lastTest: { hash: lastTestSentHash, sentAt: lastTestSentAt, to: lastTestTo ?? [], rowNo: lastTestRowNo },
+  };
 }
 
 /** The fields the saved message uses (server-derived at save, arch §5.1), for the CSV columns and the field check. */

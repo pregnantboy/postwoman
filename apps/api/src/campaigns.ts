@@ -91,9 +91,17 @@ export function campaignRoutes(
     handler: async ({ params }, req, res) => {
       const draft = await campaigns.getDraft(db, params.campaignId, req.user!.id);
       if (!draft) throw new AppError(404, 'not_found', 'Not found');
+      const { lastTest, ...rest } = draft;
       const body: CampaignDraft = {
-        ...draft,
+        ...rest,
         updatedAt: draft.updatedAt.toISOString(),
+        // Review's "send a test" blocker and its "Last test" line (D-022, SA-23 P-7, P-15).
+        lastTest: {
+          status: campaigns.testStatus(lastTest.hash, draft.message, req.user!.email),
+          sentAt: lastTest.sentAt?.toISOString() ?? null,
+          to: lastTest.to,
+          rowNo: lastTest.rowNo,
+        },
         sender: { address: senderAddress(config.MAIL_FROM), via: VIA },
         officerEmail: req.user!.email,
       };

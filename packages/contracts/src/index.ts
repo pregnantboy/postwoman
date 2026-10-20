@@ -1,3 +1,5 @@
+import type { LastTest } from './test-send.js';
+
 /** Error body for every API response, officer `/api` and public `/v1` alike. */
 export interface ApiErrorBody {
   code: string;
@@ -65,6 +67,7 @@ export interface CampaignDraft {
   /** The one sender address (MAIL_FROM, D-052; Q-027 open) and the suffix added to every sender name (D-066). */
   sender: { address: string; via: string };
   officerEmail: string;
+  lastTest: LastTest;
 }
 /** Any subset of the message, with the version it was based on. */
 export type SaveMessageBody = Partial<CampaignMessage> & { version: number };

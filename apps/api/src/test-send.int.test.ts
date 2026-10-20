@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { TestSendResult } from '@postwoman/contracts';
+import type { CampaignDraft, TestSendResult } from '@postwoman/contracts';
 import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -130,6 +130,21 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     // D15: exactly the P-8 keys; nothing of the message.
     expect(details).toEqual({ hash, version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'], failed: [], rowNo: 3, importId });
     expect(JSON.stringify(details)).not.toMatch(/Dear|Hello|Tan Ah Kow|Ministry|subject|body|params/);
+  });
+
+  it('the draft carries the last test for Review: none, current, then changed after an edit (D14, P-15)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    const lastTest = async () => ((await (await api('GET', `/api/campaigns/${id}`)).json()) as CampaignDraft).lastTest;
+    expect(await lastTest()).toEqual({ status: 'none', sentAt: null, to: [], rowNo: null });
+    const { sentAt } = (await (await testSend(api, id, { version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'] })).json()) as TestSendResult;
+    expect(await lastTest()).toEqual({ status: 'current', sentAt, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'], rowNo: 3 });
+    await api('PUT', `/api/campaigns/${id}/message`, { version, subject: 'Hello again {{name}}' });
+    expect((await lastTest()).status).toBe('changed');
+    // Filling in the default reply-to (the officer) after changing the subject back is no change.
+    await api('PUT', `/api/campaigns/${id}/message`, { version: version + 1, subject: 'Hello {{name}}', replyTo: 'a@moh.gov.sg' });
+    expect((await lastTest()).status).toBe('current');
   });
 
   it('a chosen row fills the fields; a row that gets no email is 404 (P-13)', async () => {

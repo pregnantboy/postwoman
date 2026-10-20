@@ -63,3 +63,12 @@ export interface TestSendResult {
 
 /** The last test against the message now (D-022): none sent, sent for this message, or sent before a change. */
 export type TestStatus = 'none' | 'current' | 'changed';
+/** On the draft (GET /api/campaigns/:campaignId): the last test, for Review and the stepper (SA-23 P-15). */
+export interface LastTest {
+  status: TestStatus;
+  /** Null when none was sent. */
+  sentAt: string | null;
+  to: string[];
+  /** Null when none was sent, or the message had no fields. */
+  rowNo: number | null;
+}
