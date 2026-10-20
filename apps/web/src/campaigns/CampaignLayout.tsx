@@ -20,7 +20,7 @@ import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../shell.js';
 import { useRecipients, type Recipients } from '../recipients/useRecipients.js';
 import { blockersFor, textOf, type Blocker, type Section } from './blockers.js';
-import { useTemplateProblem } from './templateCheck.js';
+import { useTemplateCheck } from './templateCheck.js';
 import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftSave.js';
 
 // A campaign draft (S-023, D-090): the campaign page and its full-width views (Message, To), sharing
@@ -143,7 +143,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const readOnly = save.state.kind === 'conflict';
   const recipients = useRecipients(draft.id);
   // Field syntax the server would refuse, checked in the browser (SA-29), for the Message flag.
-  const templateProblem = useTemplateProblem(message);
+  const { problem: templateProblem, fields: messageFields } = useTemplateCheck(message);
   const [fromDirty, setFromDirty] = useState(false);
   // The page's one status region (accessibility.md, UX-26): the key re-reads the same words twice.
   const [said, setSaid] = useState({ text: '', n: 0 });
@@ -194,7 +194,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     edit,
     leave,
     readOnly,
-    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem }),
+    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields }),
     touched,
     editorKey,
     recipients,
