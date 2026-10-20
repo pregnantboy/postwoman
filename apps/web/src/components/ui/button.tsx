@@ -8,7 +8,7 @@ import { Slot } from "radix-ui"
 // cursor) or unavailable (pass `unavailable`: fill, border and text at 60%, not-allowed), never `disabled`.
 // Not `opacity-60` on the button: that fades the focus ring with it (UX-22, 2.4.7).
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent font-sans font-semibold whitespace-nowrap transition-colors duration-150 aria-disabled:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent font-sans font-semibold whitespace-nowrap motion-safe:transition-colors motion-safe:duration-150 aria-disabled:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
   {
     variants: {
       variant: {

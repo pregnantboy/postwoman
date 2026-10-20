@@ -6,7 +6,16 @@ import { signIn } from './signin.js';
 // agrees; From saves explicitly; the Message view autosaves; no lost edits on reload; the version
 // conflict when another tab saved first (D-064, J2).
 const axe = async (page: Page) =>
-  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        // axe can't run inside the preview's script-less sandbox and would wait there until the test
+        // times out; the email itself is checked by the theme tests (accessibility.md §3).
+        .exclude('iframe[title="Email preview"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
 
 /** Creates a draft (it lands on its campaign page) and opens the Message view; returns the view's URL. */
 async function newDraft(page: Page, name: string) {

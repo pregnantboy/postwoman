@@ -5,7 +5,16 @@ import { signIn } from './signin.js';
 // S-050 on the campaign page (FE-44; J4, D-083..D-086; mockups/campaign-page.html #test): the test
 // dialog, its row picker on the rows API, and a send that reaches only the test addresses (UX-27).
 const axe = async (page: Page) =>
-  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        // axe can't run inside the preview's script-less sandbox and would wait there until the test
+        // times out; the email itself is checked by the theme tests (accessibility.md §3).
+        .exclude('iframe[title="Email preview"]')
+        .analyze()
+    ).violations,
+  ).toEqual([]);
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
 const section = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^${name} `) });

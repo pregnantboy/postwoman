@@ -8,6 +8,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? 'github' : 'list',
   // localhost, not 127.0.0.1: the session cookie is Secure, which browsers allow on http://localhost.
-  use: { baseURL: process.env.WEB_URL ?? 'http://localhost:5173', trace: 'retain-on-failure' },
+  // Reduced motion: no colour transitions for axe to catch mid-fade (a button changing variant).
+  use: { baseURL: process.env.WEB_URL ?? 'http://localhost:5173', trace: 'retain-on-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });
