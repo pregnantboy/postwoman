@@ -46,9 +46,16 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search by campaign name' }).fill('dengue');
   await expect(page.getByText('No campaigns match "dengue".')).toBeVisible();
   await expect(page).toHaveURL(/q=dengue/);
+  // A slow reload must not flash the first-use screen and drop focus (it did under load).
+  await page.route('**/api/campaigns?*', async (r) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await r.continue();
+  });
   await page.getByRole('button', { name: 'Clear search and filters' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search by campaign name' })).toBeFocused();
   await expect(row).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search by campaign name' })).toBeFocused();
+  await page.unroute('**/api/campaigns?*');
 
   await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Needs attention' });
   await expect(page.getByText('No campaigns match with status Needs attention.')).toBeVisible();

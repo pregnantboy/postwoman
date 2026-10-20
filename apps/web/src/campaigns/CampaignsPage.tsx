@@ -135,6 +135,9 @@ export function CampaignsPage() {
   const page = Math.max(1, Number(params.get('page')) || 1);
 
   const [data, setData] = useState<CampaignListPage | null>(null);
+  // Whether `data` was fetched with a search or filter: "first use" is judged on the data's own query,
+  // so clearing filters doesn't flash the first-use screen (and drop focus) before the new list arrives.
+  const [dataFiltered, setDataFiltered] = useState(false);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
@@ -157,7 +160,7 @@ export function CampaignsPage() {
     if (status) query.set('status', status);
     api<CampaignListPage>('GET', `/api/campaigns?${query}`)
       .then(
-        (d) => live && (setData(d), setFailed(false)),
+        (d) => live && (setData(d), setDataFiltered(!!q.trim() || !!status), setFailed(false)),
         () => live && setFailed(true),
       )
       .finally(() => {
@@ -204,8 +207,7 @@ export function CampaignsPage() {
     </Button>
   );
 
-  const filtered = !!q.trim() || !!status;
-  const firstUse = data && data.total === 0 && !filtered;
+  const firstUse = data && data.total === 0 && !dataFiltered;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const describe = `${q.trim() ? ` matching "${q.trim()}"` : ''}${status ? ` with status ${FILTERS.find((f) => f.value === status)!.label}` : ''}`;
   // One polite status for the count and for "no results", so both are heard (wireframe 04 frame 5).
