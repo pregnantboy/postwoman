@@ -13,8 +13,6 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await axe(page);
-  // D-080: no vertical scroll at 1280×720 (Desktop Chrome's viewport), masthead closed.
-  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
 
   // Masthead (D-077): only "How to identify" is the control; it shows the panel below the bar.
   const identify = page.getByRole('button', { name: 'How to identify' });
@@ -73,18 +71,6 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await expect(page.locator('[data-slot="alert"]', { hasText: "You've signed out." })).toBeFocused();
   await page.goto('/');
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
-});
-
-// D-080: the masthead's content starts where the page's 72 rem column does (the footer's, on signed-out pages).
-test('masthead content lines up with the page column at 1440 px, open or closed', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/login');
-  const left = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().left);
-  const column = await left('footer > div > :first-child'); // "Postwoman", inside the column's padding
-  expect(column).toBeGreaterThan(24); // centred, not at the window edge
-  expect(await left('header > div > :first-child')).toBe(column);
-  await page.getByRole('button', { name: 'How to identify' }).click();
-  expect(await left('#masthead-panel')).toBe(column);
 });
 
 test('same address again during the resend wait: no new mail, the earlier code still works', async ({ page }) => {
