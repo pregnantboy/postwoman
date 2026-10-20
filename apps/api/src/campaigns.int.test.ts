@@ -250,6 +250,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
         fromName: 'Ministry  of Health',
         replyTo: 'help@moh.gov.sg',
       },
+      testStatus: 'none', // FE-42: whether the last test still matches
     });
     expect(await q(`SELECT params FROM email_templates WHERE campaign_id = $1`, [id])).toEqual([{ params: ['name', 'clinic'] }]);
     expect(await q(`SELECT count(*)::int AS n FROM audit_log WHERE resource_id = $1 AND action <> 'campaign.created'`, [String(id)])).toEqual([{ n: 0 }]);

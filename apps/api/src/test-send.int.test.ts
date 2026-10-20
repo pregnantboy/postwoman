@@ -144,10 +144,13 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect(await lastTest()).toEqual({ status: 'none', sentAt: null, to: [], rowNo: null });
     const { sentAt } = (await (await testSend(api, id, { version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'] })).json()) as TestSendResult;
     expect(await lastTest()).toEqual({ status: 'current', sentAt, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'], rowNo: 3 });
-    await api('PUT', `/api/campaigns/${id}/message`, { version, subject: 'Hello again {{name}}' });
+    // The save itself says the test is now out of date, so the page needn't reload (FE-42).
+    const edited = await api('PUT', `/api/campaigns/${id}/message`, { version, subject: 'Hello again {{name}}' });
+    expect(((await edited.json()) as { testStatus: string }).testStatus).toBe('changed');
     expect((await lastTest()).status).toBe('changed');
     // Filling in the default reply-to (the officer) after changing the subject back is no change.
-    await api('PUT', `/api/campaigns/${id}/message`, { version: version + 1, subject: 'Hello {{name}}', replyTo: 'a@moh.gov.sg' });
+    const restored = await api('PUT', `/api/campaigns/${id}/message`, { version: version + 1, subject: 'Hello {{name}}', replyTo: 'a@moh.gov.sg' });
+    expect(((await restored.json()) as { testStatus: string }).testStatus).toBe('current');
     expect((await lastTest()).status).toBe('current');
   });
 
@@ -296,7 +299,7 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     const api = await as(a);
     const { id } = await draft(api, { bodyHtml: '<p>Dear {{name}}</p><p><img src="https://file.go.gov.sg/crest.png" alt="Crest"></p>' });
     await readyFile(id);
-    const res = await api('GET', `/api/campaigns/${id}/preview.html?rowNo=4`);
+    const res = await api('GET', `/api/campaigns/${id}/preview.html?rowNo=4&v=3`); // v: the web's reload key, ignored
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/^text\/html/);
     expect(res.headers.get('cache-control')).toBe('no-store');

@@ -14,6 +14,8 @@ mkdirSync(join(dir, 'assets'));
 writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Postman</title>');
 writeFileSync(join(dir, 'assets', 'index-abc123.js'), 'console.log(1)');
 writeFileSync(join(dir, 'favicon.svg'), '<svg/>');
+mkdirSync(join(dir, 'email'));
+writeFileSync(join(dir, 'email', 'sg-crest-red-32.png'), 'png');
 writeFileSync(join(dir, 'assets-manifest.json'), '{}'); // not under /assets/, so not immutable
 
 let server: Server | undefined;
@@ -47,6 +49,9 @@ describe('built web app (S-014)', () => {
     expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
     expect((await fetch(`${base}/favicon.svg`)).headers.get('cache-control')).toBe('no-cache');
     expect((await fetch(`${base}/assets-manifest.json`)).headers.get('cache-control')).toBe('no-cache');
+    // Email images load in mail clients and the sandboxed preview (other origins): not same-origin only.
+    expect((await fetch(`${base}/email/sg-crest-red-32.png`)).headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+    expect((await fetch(`${base}/favicon.svg`)).headers.get('cross-origin-resource-policy')).toBe('same-origin');
   });
 
   it('never answers /api, /v1, /health or a missing asset with index.html', async () => {

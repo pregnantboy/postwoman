@@ -18,6 +18,7 @@ import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { campaigns, emailTemplates } from './schema.js';
 
 export { messageHash, previewEmail, sendTest, testStatus, type TestSendDeps } from './test-send.js';
+import { testStatus } from './test-send.js';
 
 /** True if the officer owns this campaign and it isn't deleted. Pass the writer (arch §5.4). */
 export async function ownsCampaign(db: DbWriter, id: number, userId: number): Promise<boolean> {
@@ -185,7 +186,7 @@ function fieldsOf(message: Pick<CampaignMessage, 'subject' | 'previewText' | 'bo
  */
 export function saveMessage(
   db: DbWriter,
-  input: { id: number; ownerId: number; version: number; message: Partial<CampaignMessage> },
+  input: { id: number; ownerId: number; ownerEmail: string; version: number; message: Partial<CampaignMessage> },
 ): Promise<SavedMessage> {
   // Postgres text can't hold NUL; drafts take anything else (D-067, SA-20).
   const m = Object.fromEntries(Object.entries(input.message).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll('\u0000', '') : v])) as Partial<CampaignMessage>;
@@ -205,7 +206,7 @@ export function saveMessage(
       .update(campaigns)
       .set({ version: sql`${campaigns.version} + 1`, updatedAt: sql`now()` })
       .where(and(owned, eq(campaigns.status, 'draft'), eq(campaigns.version, input.version)))
-      .returning({ version: campaigns.version, updatedAt: campaigns.updatedAt });
+      .returning({ version: campaigns.version, updatedAt: campaigns.updatedAt, lastTestSentHash: campaigns.lastTestSentHash });
     if (!bumped) {
       const [current] = await tx.select({ status: campaigns.status, version: campaigns.version, updatedAt: campaigns.updatedAt }).from(campaigns).where(owned);
       if (!current) throw new AppError(404, 'not_found', 'Not found');
@@ -228,7 +229,12 @@ export function saveMessage(
         replyTo: emailTemplates.replyTo,
       });
     await tx.update(emailTemplates).set({ params: fieldsOf(stored!) }).where(eq(emailTemplates.campaignId, input.id));
-    return { version: bumped.version, updatedAt: bumped.updatedAt.toISOString(), message: stored! };
+    return {
+      version: bumped.version,
+      updatedAt: bumped.updatedAt.toISOString(),
+      message: stored!,
+      testStatus: testStatus(bumped.lastTestSentHash, stored!, input.ownerEmail),
+    };
   });
 }
 

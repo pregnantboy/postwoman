@@ -1,4 +1,4 @@
-import type { LastTest } from './test-send.js';
+import type { LastTest, TestStatus } from './test-send.js';
 
 /** Error body for every API response, officer `/api` and public `/v1` alike. */
 export interface ApiErrorBody {
@@ -88,6 +88,8 @@ export interface SavedMessage {
   updatedAt: string;
   /** What the server stored, after sanitising (may differ from what was sent). */
   message: CampaignMessage;
+  /** Whether the last test still matches the message (D-022), so the page can flag it at once. */
+  testStatus: TestStatus;
 }
 /** 409 bodies on a draft write. */
 export type DraftConflict =

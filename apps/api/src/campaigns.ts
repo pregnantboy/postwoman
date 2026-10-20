@@ -129,7 +129,7 @@ export function campaignRoutes(
     method: 'put', path: '/api/campaigns/:campaignId/message', auth: 'session', access: ownCampaign, touch: false,
     params: idParam('campaignId'), query: noQuery, body: saveBody,
     handler: async ({ params, body: { version, ...message } }, req, res) => {
-      const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, version, message });
+      const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, ownerEmail: req.user!.email, version, message });
       res.json(saved);
     },
   });
@@ -160,7 +160,8 @@ export function campaignRoutes(
   // hosts load as they will in the inbox, and nothing else can run or load (SA-29).
   route(app, {
     method: 'get', path: '/api/campaigns/:campaignId/preview.html', auth: 'session', access: ownCampaign, touch: false,
-    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(2).optional() }), body: noBody,
+    // `v` only makes the iframe reload after a save; the server ignores it.
+    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(2).optional(), v: z.string().max(40).optional() }), body: noBody,
     handler: async ({ params, query }, req, res) => {
       const { html } = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res

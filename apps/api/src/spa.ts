@@ -16,7 +16,12 @@ const NOT_SPA = /^\/(api|v1|assets|email)(\/|$)|^\/health$/;
 export function serveSpa(dir: string) {
   const files = express.static(dir, {
     index: false, // `/` goes through the fallback, so it gets the same no-cache header
-    setHeaders: (res, path) => res.setHeader('Cache-Control', path.startsWith(join(dir, 'assets') + sep) ? IMMUTABLE : NO_CACHE),
+    setHeaders: (res, path) => {
+      res.setHeader('Cache-Control', path.startsWith(join(dir, 'assets') + sep) ? IMMUTABLE : NO_CACHE);
+      // Email images (the crest) are loaded by mail clients and the sandboxed preview from other
+      // origins; helmet's Cross-Origin-Resource-Policy: same-origin would block them.
+      if (path.startsWith(join(dir, 'email') + sep)) res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    },
   });
   const fallback = (req: Request, res: Response, next: NextFunction) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || NOT_SPA.test(req.path)) return next();
