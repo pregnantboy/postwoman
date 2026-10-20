@@ -289,6 +289,25 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect(mail).toHaveLength(0); // previewing sends nothing
   });
 
+  it('preview.html: the email as its own document with its own CSP, for the sandboxed iframe (S4)', async () => {
+    const api = await as(a);
+    const { id } = await draft(api, { bodyHtml: '<p>Dear {{name}}</p><p><img src="https://file.go.gov.sg/crest.png" alt="Crest"></p>' });
+    await readyFile(id);
+    const res = await api('GET', `/api/campaigns/${id}/preview.html?rowNo=4`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const csp = res.headers.get('content-security-policy')!;
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain('img-src https: data: https://pw.example.gov.sg;');
+    expect(csp).not.toContain('script-src'); // nothing may run (falls back to default-src 'none')
+    const html = await res.text();
+    expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(html).toContain('Dear Lim Mei');
+    expect(html).toContain('<img src="https://file.go.gov.sg/crest.png" alt="Crest">');
+    expect((await (await as(b))('GET', `/api/campaigns/${id}/preview.html`)).status).toBe(404);
+  });
+
   it('SES busy for every address: 503 with Retry-After 1 (SA-27)', async () => {
     const api = await as(a);
     const { id, version } = await draft(api);

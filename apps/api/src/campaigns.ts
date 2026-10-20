@@ -59,6 +59,11 @@ const testBody = z.strictObject({
   rowNo: z.number().int().min(2).optional(),
 });
 
+// The preview document's own policy: no scripts, no connections, no forms; images over https, data:
+// and from APP_ORIGIN (the crest; plain http locally); the theme's inline styles; framed only by the app.
+const previewCsp = (appOrigin: string) =>
+  `default-src 'none'; img-src https: data: ${appOrigin}; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`;
+
 /** "Postwoman <donotreply@…>" → the address, shown fixed on the Message step (D-052; Q-027 open). */
 const senderAddress = (mailFrom: string) => /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom;
 const VIA = 'via Postman'; // D-066, as legacy mailVia (email-template.service.ts:186-207)
@@ -130,6 +135,22 @@ export function campaignRoutes(
     handler: async ({ params, query }, req, res) => {
       const preview: EmailPreview = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res.set('Cache-Control', 'no-store').json(preview); // row params are citizen data
+    },
+  });
+
+  // The same email as its own document, for the preview iframe's src (with sandbox, S4). It gets its
+  // own CSP instead of inheriting the app's through srcdoc: images the officer links from other
+  // hosts load as they will in the inbox, and nothing else can run or load (SA-29).
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/preview.html', auth: 'session', access: ownCampaign, touch: false,
+    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(2).optional() }), body: noBody,
+    handler: async ({ params, query }, req, res) => {
+      const { html } = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
+      res
+        .set('Cache-Control', 'no-store')
+        .set('Content-Security-Policy', previewCsp(config.APP_ORIGIN))
+        .type('html')
+        .send(html);
     },
   });
 
