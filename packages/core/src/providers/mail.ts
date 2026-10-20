@@ -97,7 +97,7 @@ const MAX_WAIT_MS = 2000;
 
 /**
  * Takes one token from `rl:ses:other`, waiting up to 2 s. Then 503 `ses_busy` with Retry-After 1:
- * SES is busy, which isn't the officer's fault, so not 429.
+ * SES is busy, which isn't the officer's fault, so not 429. Callers count it as the ses_busy metric.
  */
 export async function acquireSesToken(redis: Redis, ratePerS: number): Promise<void> {
   const started = Date.now();
@@ -105,22 +105,25 @@ export async function acquireSesToken(redis: Redis, ratePerS: number): Promise<v
     const wait = (await redis.eval(TAKE, 1, SES_OTHER_KEY, ratePerS)) as number;
     if (wait === 0) return;
     if (Date.now() - started + wait > MAX_WAIT_MS) {
-      throw new AppError(503, 'ses_busy', 'Email sending is busy. Try again in a moment.', undefined, { retryAfterSeconds: 1 });
+      // `limiter` is the metric dimension (infra §7, IE-21), as rateLimited's; not sent to the client.
+      throw Object.assign(new AppError(503, 'ses_busy', 'Email sending is busy. Try again in a moment.', undefined, { retryAfterSeconds: 1 }), {
+        limiter: 'ses_other',
+      });
     }
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
 
 /**
- * Non-campaign mail from the one Postwoman sender (D-052), one token per message. Region,
- * credentials and the local endpoint come from the SDK's env vars (AWS_REGION, task role,
- * AWS_ENDPOINT_URL_SESV2). maxAttempts 1: an SDK retry of SendEmail after a timeout can send twice
+ * Non-campaign mail from the one Postwoman sender (D-052), one token per message. Region and
+ * credentials come from the SDK (AWS_REGION, task role); the local endpoint from config
+ * (SES_ENDPOINT, D-082). maxAttempts 1: an SDK retry of SendEmail after a timeout can send twice
  * (arch §6.2, FE-2 A4); callers decide on retries.
  */
 export function createSesMailer(
-  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S'>,
+  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT'>,
   redis: Redis,
-  ses = new SESv2Client({ maxAttempts: 1 }),
+  ses = new SESv2Client({ maxAttempts: 1, endpoint: config.SES_ENDPOINT }),
 ): Mailer {
   return {
     async send(mail) {

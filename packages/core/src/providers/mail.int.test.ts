@@ -39,7 +39,7 @@ describe('rl:ses:other token bucket', () => {
     const busy = results.filter((r) => r.status === 'rejected').map((r) => (r as PromiseRejectedResult).reason as AppError);
     expect(busy.length).toBeGreaterThan(0);
     for (const err of busy) {
-      expect(err).toMatchObject({ status: 503, code: 'ses_busy', extra: { retryAfterSeconds: 1 } });
+      expect(err).toMatchObject({ status: 503, code: 'ses_busy', extra: { retryAfterSeconds: 1 }, limiter: 'ses_other' });
     }
     const ttl = await a.pttl(SES_OTHER_KEY);
     expect(ttl).toBeGreaterThan(0);
@@ -54,7 +54,7 @@ describe('createSesMailer', () => {
     const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
       const ses = new SESv2Client({ region: 'ap-southeast-1', endpoint, credentials: { accessKeyId: 'l', secretAccessKey: 'l' }, maxAttempts: 1 });
-      const mailer = createSesMailer({ MAIL_FROM: 'Postwoman <donotreply@postwoman.localhost>', SES_OTHER_RATE_PER_S: 90 }, a, ses);
+      const mailer = createSesMailer({ MAIL_FROM: 'Postwoman <donotreply@postwoman.localhost>', SES_OTHER_RATE_PER_S: 90, SES_ENDPOINT: undefined }, a, ses);
       await mailer.send({ to: 'tan@example.com', subject: 'Hi', html: '<p>Hi</p>', text: 'Hi', fromName: 'Agence de santé', replyTo: 'o@moh.gov.sg' });
       expect(messages[0]).toMatchObject({
         from: '=?UTF-8?B?QWdlbmNlIGRlIHNhbnTDqSB2aWEgUG9zdG1hbg==?= <donotreply@postwoman.localhost>',

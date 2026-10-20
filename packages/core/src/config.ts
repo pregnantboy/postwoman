@@ -42,6 +42,8 @@ const schema = z.object({
   S3_BUCKET_UPLOADS: z.string().default('uploads'),
   S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(), // also turns on path-style (SeaweedFS)
   S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // The fake SES locally (compose: http://ses:8005); AWS leaves it unset (D-082).
+  SES_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
@@ -73,6 +75,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // Local S3 stand-in settings (infra.md §1.1).
   { key: 'S3_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.S3_ENDPOINT },
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
+  { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
 ];
 
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. */

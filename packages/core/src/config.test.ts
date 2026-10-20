@@ -78,5 +78,7 @@ describe('loadConfig', () => {
     // The local S3 stand-in settings can't reach production (infra.md §1.1).
     const local = { S3_ENDPOINT: 'http://s3:8333', S3_PRESIGN_ENDPOINT: 'http://localhost:8333' };
     expect(() => loadConfig({ ...prod, ...local })).toThrow('Invalid config: S3_ENDPOINT, S3_PRESIGN_ENDPOINT');
+    // Nor the fake SES (D-082).
+    expect(() => loadConfig({ ...prod, SES_ENDPOINT: 'http://ses:8005' })).toThrow('Invalid config: SES_ENDPOINT');
   });
 });

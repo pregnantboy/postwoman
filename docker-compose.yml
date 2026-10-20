@@ -126,7 +126,7 @@ services:
       <<: *server-env
       # OTP mail goes to the fake SES (the SDK's own endpoint override; prod leaves it unset).
       AWS_REGION: ap-southeast-1
-      AWS_ENDPOINT_URL_SESV2: http://ses:8005
+      SES_ENDPOINT: http://ses:8005
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: localsecret # SeaweedFS checks it (docker/seaweedfs/s3.json); the fake SES doesn't
       # CSV uploads (infra.md §1.1): presigned URLs are signed for the host the browser reaches.
