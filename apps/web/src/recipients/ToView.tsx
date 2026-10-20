@@ -40,7 +40,6 @@ export function Component() {
   const back = { pathname: '..', state: { focusSection: 'to' } };
   return (
     <>
-      <title>{`To · ${draft.name} · Postman`}</title>
       <Link to={back.pathname} state={back.state} relative="path" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
         <ArrowLeftIcon className="size-4" aria-hidden="true" />
         Back to {draft.name}

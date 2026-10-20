@@ -76,9 +76,14 @@ describe('section flags', () => {
       ['from', 'fix', "Fix the reply-to address: it isn't a valid email address"],
     ]);
     expect(texts({ message: { ...written, replyTo: 'Flu.Team@moh.gov.sg' }, recipients: checked, lastTest: test('current') })).toEqual([]);
-    expect(texts({ message: written, recipients: checked, lastTest: test('current'), templateValid: false })).toEqual([
-      ['message', 'fix', "Fix a field in your message: one is written in a way we can't read"],
+    expect(texts({ message: written, recipients: checked, lastTest: test('current'), templateProblem: 'subject' })).toEqual([
+      ['message', 'fix', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}} (in the subject)'],
     ]);
+    expect(texts({ message: written, recipients: checked, lastTest: test('current'), templateProblem: 'unknown' })).toEqual([
+      ['message', 'fix', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}'],
+    ]);
+    expect(blockersFor({ message: written, recipients: checked, lastTest: test('current'), templateProblem: 'bodyHtml' })[0]).toMatchObject({ field: 'bodyHtml' });
+    expect(texts({ message: written, recipients: checked, lastTest: test('current'), templateProblem: null })).toEqual([]);
     // Until the parser has loaded, nothing is claimed either way.
     expect(texts({ message: written, recipients: checked, lastTest: test('current') })).toEqual([]);
   });
@@ -123,7 +128,7 @@ describe('flags and the Send reason agree (SA-29 S1)', () => {
   ];
   const tests = [test('none'), test('current'), test('changed')];
   const cases = messages.flatMap((message) =>
-    recipients.flatMap((r) => tests.flatMap((lastTest) => [true, false].map((templateValid) => ({ message, recipients: r, lastTest, templateValid })))),
+    recipients.flatMap((r) => tests.flatMap((lastTest) => ([null, 'bodyHtml'] as const).map((templateProblem) => ({ message, recipients: r, lastTest, templateProblem })))),
   );
 
   it.each(cases.map((c, i) => [i, c] as const))('case %i', (_i, input) => {

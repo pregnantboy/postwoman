@@ -1,3 +1,4 @@
+import type { TemplateProblem } from './templateCheck.js';
 import { normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
 // Things that stop a send (J5, D-067: drafts save anything, problems block sending), as the campaign
@@ -25,8 +26,8 @@ export interface BlockerInput {
   recipients: { state: RecipientsState | null; review: RecipientsReview | null };
   /** From the draft (FE-38); undefined until the draft has it. */
   lastTest?: LastTest;
-  /** Whether the {{fields}} parse (useTemplateValid); undefined while the parser loads. */
-  templateValid?: boolean;
+  /** Where the {{fields}} don't parse (useTemplateProblem): null if they do, undefined while the parser loads. */
+  templateProblem?: TemplateProblem;
 }
 
 /** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
@@ -38,7 +39,9 @@ export const textOf = (html: string) => new DOMParser().parseFromString(html, 't
  * what the server stores: "Write your message" also covers a body that was only invalid HTML
  * (legacy email-template.service.ts:178-184), without waiting for a save.
  */
-export function blockersFor({ message, recipients, lastTest, templateValid }: BlockerInput): Blocker[] {
+const WHERE: Record<string, string> = { subject: ' (in the subject)', previewText: ' (in the preview text)', bodyHtml: ' (in the message)', unknown: '' };
+
+export function blockersFor({ message, recipients, lastTest, templateProblem }: BlockerInput): Blocker[] {
   const out: Blocker[] = [...recipientBlockers(recipients)];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ text: 'Add a sender name', section: 'from', kind: 'todo', field: 'fromName' });
@@ -51,7 +54,14 @@ export function blockersFor({ message, recipients, lastTest, templateValid }: Bl
   if (!message.subject?.trim()) out.push({ text: 'Add a subject', section: 'message', kind: 'todo', field: 'subject' });
   if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', section: 'message', kind: 'todo', field: 'bodyHtml' });
   // The same check as the server's template_invalid (core campaigns/test-send.ts), on subject, preview text and body.
-  if (templateValid === false) out.push({ text: "Fix a field in your message: one is written in a way we can't read", section: 'message', kind: 'fix' });
+  if (templateProblem) {
+    out.push({
+      text: `Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}${WHERE[templateProblem]}`,
+      section: 'message',
+      kind: 'fix',
+      ...(templateProblem !== 'unknown' && { field: templateProblem }),
+    });
+  }
   if (lastTest?.status === 'changed') out.push({ text: 'You changed the message after your last test: send another test', section: 'test', kind: 'fix' });
   else if (lastTest?.status !== 'current') out.push({ text: 'Send a test email', section: 'test', kind: 'todo' });
   return out;
