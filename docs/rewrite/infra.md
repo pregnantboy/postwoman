@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.11, Sprint 2 as built (code at 647967f): S-007/S-008/S-010/S-011 config, secrets and compose (D-053, D-054, D-056, D-058).** Checked against:
+Owner: infra-expert. Status: **v0.12, Sprint 5 spec: browser CSV upload path (IE-20, §1.1). v0.11 was Sprint 2 as built (code at 647967f).** Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -74,7 +74,7 @@ the static `web` SPA.
 | PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Aurora PostgreSQL 17 (existing; D-050, D-051)**, engine **17.10 or later** (ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11), with the `pg_partman` extension installed by the human once per environment (§9). Prod: writer + 1 Aurora Replica in the other AZ, both `db.r7g.large`; the app uses the **cluster (writer) endpoint** and the **reader endpoint**. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Password auth** with the credentials in the DB URLs, held in Secrets Manager; **TLS required** (`rds.force_ssl = 1`; the app verifies the full chain and hostname with the bundled ap-southeast-1 RDS CA from `DB_SSL_ROOT_CERT`, D-053). No IAM DB auth for now (D-051). **No RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora's shared storage gives readers sub-second lag and failover in under a minute |
 | SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
-| S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; lifecycle delete after 30 days), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`), Block Public Access, versioning, TLS-only bucket policy. **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, expose `ETag` (browser multipart, S-044), max age 3000 s. App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
+| S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; deleted after import, 7-day backstop, §1.1), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`, S3 Bucket Key on), Block Public Access, TLS-only bucket policy; versioning on all **except `uploads`** (§1.1). **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, max age 3000 s; `attachments` also exposes `ETag` (browser multipart, S-044), `uploads` exposes nothing (§1.1). App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
 | Attachment malware scan (D-006) | None | GuardDuty Malware Protection for S3 on `attachments` only. EventBridge scan-result event → `worker` updates `scan_status`. Bucket policy **denies `GetObject` unless the tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND`**, except for the GuardDuty malware-protection role. That role (trusted by `malware-protection-plan.guardduty.amazonaws.com`) needs S3 read/tag permissions and `kms:Decrypt`/`GenerateDataKey` on `files` via S3 (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`). The bucket policy also **denies tagging `GuardDutyMalwareScanStatus` by any other principal**, so nobody can forge a clean tag. Copies, including the legacy migration copy, must not carry source tags | CSVs are not scanned: they are parsed as text and never served. SES virus-scans every outbound message, which covers transactional attachments |
 | "Separate download host" (architecture §8.2) | Inline from the API (`legacy/backend/src/core/routes/common-attachment.routes.ts`) | The API keeps `/v1/attachments/:id/:name`, checks `scan_status`, then returns a 302 to a **5-minute presigned S3 GET** with `response-content-disposition=attachment` and `response-content-type=application/octet-stream` | The S3 regional endpoint already is a different origin from the app, so there is no extra hostname, certificate or CloudFront, and it stays in-region |
 | Secrets | One shared Secrets Manager JSON dumped to `.env` (`legacy/backend/docker-entrypoint.sh:4`) | Secrets Manager, one secret per purpose, injected by ECS (§5) | |
@@ -82,6 +82,103 @@ the static `web` SPA.
 | Images | One ECR repo shared by all environments (`legacy/.github/workflows/deploy-worker.yml:137`) | ECR per environment account, immutable tags, scan on push | |
 | DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP, unsubscribe and protected-email unlock. OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` with path prefix `/api/auth/` (OTP send `/api/auth/otp`, verify `/api/auth/login`; logout shares the prefix at low volume), action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. A looser site-wide per-IP rule backs it up. Both run in Count mode in staging before Block. Shield Standard | §11 item 9 covers the legacy hostnames |
 | Uptime | Pingdom | CloudWatch Synthetics | §7 |
+
+### 1.1 Browser CSV upload path (S-040, IE-20)
+
+Flow (architecture §6.1 step 1): the officer picks a file; the web app checks the size, asks the `api` for a
+presigned PUT, PUTs the file straight to the `uploads` bucket, then tells the `api` the upload finished, which
+enqueues `jobs:import`. The bytes never pass through the `api` or the ALB. Legacy does the same with a presigned
+S3 URL (`legacy/backend/src/core/services/upload.service.ts`).
+
+**Size cap: presigned PUT with a signed `Content-Length`.** The cap is 200 MiB (`209715200` bytes, one constant in
+`packages/contracts`, architecture §6.1).
+1. The web app checks `file.size` first (J3 copy), then sends `{ filename, size }` to the presign route.
+2. The `api` rejects `size` outside `1..209715200` (400, the same J3 error), then signs
+   `PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: 'text/csv' })`, expiry **15 minutes**.
+   The presigner puts `content-length` in `X-Amz-SignedHeaders`, so S3 rejects a body of any other length with
+   403 `SignatureDoesNotMatch`. Checked on local SeaweedFS 4.48 on 2026-10-20: `X-Amz-SignedHeaders=content-length;host`;
+   a 10-byte body got 200, 20 and 5 bytes got 403. AWS documents the same SigV4 rule (every signed header must match).
+3. `jobs:import` also checks `ContentLength <= cap` from its `GetObject`/`HeadObject` response and fails the import
+   if not (defence in depth; costs nothing).
+
+`Content-Type` is **not** signed (the same check accepted `application/vnd.ms-excel` with 200), so nothing may
+trust it. The web app sends `Content-Type: text/csv` itself rather than `file.type`, because Windows with Excel
+reports `.csv` files as `application/vnd.ms-excel`.
+
+Presigned **POST** with a `content-length-range` policy was weighed and rejected: it enforces a range, not the
+exact declared size; it needs `multipart/form-data` and a second code path; and it departs from the S-040 AC and
+`pnpm smoke:s3`, which already prove presigned PUT. Multipart upload was rejected too: a single PUT takes up to
+5 GB, and resumable uploads aren't a requirement. The presigning S3 client keeps
+`requestChecksumCalculation: 'WHEN_REQUIRED'` (S-040; otherwise the URL carries an empty-body CRC32 and the
+upload fails).
+
+**Host the URL is signed for.** SigV4 binds the `host`, so the URL must be signed for the host the **browser** reaches.
+Signing is offline (no network call), so the `api` can sign for a host it can't reach itself.
+
+| | Real S3 calls (`worker-jobs` `GetObject`, `DeleteObject`) | Presigned URLs (browser) |
+|---|---|---|
+| AWS | SDK default: virtual-hosted regional endpoint, `AWS_ENDPOINT_URL_S3` unset | The same client: `https://<S3_BUCKET_UPLOADS>.s3.ap-southeast-1.amazonaws.com/<key>`. Bucket names contain no dots, so the `*.s3` wildcard certificate matches |
+| Local compose | `AWS_ENDPOINT_URL_S3=http://s3:8333`, path-style | A second client built from **`S3_BROWSER_ENDPOINT=http://localhost:8333`** (path-style): `http://localhost:8333/uploads/<key>`. Port 8333 is already published on `127.0.0.1` |
+
+`S3_BROWSER_ENDPOINT` is local-only: when it's unset, the presigner is the normal client (AWS, and an `api` run
+on the host where `AWS_ENDPOINT_URL_S3=http://localhost:8333` already works for both). Production refuses to
+start with it set. Proxying S3 through Vite (`/s3` on :5173) was rejected: it makes uploads same-origin locally,
+so CORS and CSP would go untested until AWS.
+
+**CSP `connect-src`.** helmet sets no `connect-src`, so `fetch`/XHR fall back to `default-src 'self'` and the PUT
+would be blocked. Add `connectSrc: ["'self'", uploadsOrigin]` in `apps/api/src/app.ts`. Derive `uploadsOrigin`
+at startup from the presigning client (presign a throwaway key, take `new URL(url).origin`), so the CSP can never
+drift from the signed host:
+- AWS: `https://<S3_BUCKET_UPLOADS>.s3.ap-southeast-1.amazonaws.com`;
+- local: `http://localhost:8333`.
+Vite's dev server on :5173 sends no CSP, so locally the directive only applies when the `api` serves the built
+SPA (S-014, `http://localhost:3000`). The header test (S-014) asserts the `connect-src` value on `/`.
+
+**CORS on `uploads`.**
+
+| | AWS (bucket CORS, per environment) | Local (SeaweedFS, server-wide) |
+|---|---|---|
+| AllowedOrigins | Exactly the app origin of that environment, e.g. `https://<app hostname>` (Q-009); no `*` | `-s3.allowedOrigins=http://localhost:5173,http://localhost:3000` (Vite, and the `api` serving the built SPA after S-014). Today it lists only `:5173` |
+| AllowedMethods | `PUT` | (server-wide) |
+| AllowedHeaders | `content-type` (`Content-Length` is set by the browser and never preflighted) | (server-wide) |
+| ExposeHeaders | none: a single PUT needs no `ETag` in the browser; `imports.etag` is taken by the worker from its `GetObject` response | — |
+| MaxAgeSeconds | 3000 | — |
+
+**Object key.** `campaigns/<campaign_id>/imports/<import_id>.csv` (lists later: `lists/<list_id>/imports/<import_id>.csv`).
+The `api` builds it from ids only, never from the officer's filename (kept in `imports.filename`). CloudTrail S3
+data events on `uploads` keep object keys for 400 days (§7), so a key must hold no personal data. One key per
+`imports` row, so an import never reads another import's file.
+
+**Deletion (D-022 30-day rule).** The CSV is needed only until the import ends: the review, problem-row
+downloads and sending all read `import_rows`, whose retention is architecture §5.2.
+- `jobs:import` deletes the object **after** the `ready`/`failed` status commits. A redelivered job that finds the
+  import no longer `processing` completes without reading S3, so deleting first can't strand a retry.
+- `uploads` is **not versioned**. On a versioned bucket `DeleteObject` only adds a delete marker and the CSV stays
+  as a noncurrent version, which would defeat the rule. Keys are unique per import, so versioning protects nothing.
+- Lifecycle backstop for abandoned or stuck uploads: expire objects **7 days** after creation, and
+  `AbortIncompleteMultipartUpload` after 1 day. Lifecycle runs asynchronously at day granularity, so a 30-day
+  rule could delete after day 30; 7 days stays well inside it.
+
+**Encryption and IAM.** Bucket default encryption SSE-KMS with the `files` key and S3 Bucket Key enabled, so the
+browser sends no `x-amz-server-side-encryption*` headers (they would also have to be signed and allowed by CORS).
+- A presigned request runs with the signer's permissions: the `api` task role needs `s3:PutObject` on
+  `uploads/campaigns/*` **and `kms:GenerateDataKey` on `files`**, or every upload fails with 403. `worker-jobs` needs
+  `kms:Decrypt` on `files`. Both are conditioned on `kms:ViaService = s3.ap-southeast-1.amazonaws.com` and
+  `kms:EncryptionContext:aws:s3:arn = arn:aws:s3:::<uploads bucket>` (with a Bucket Key the encryption context is
+  the **bucket** ARN, not the object ARN; `docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html`).
+- The `uploads` bucket policy must **not** carry `aws:SourceVpce` or `aws:SourceIp` conditions on `PutObject`: the PUT
+  comes from officers' browsers on the internet. It also must not deny PUTs without an SSE header; default
+  encryption covers them. The TLS-only (`aws:SecureTransport`) deny stays.
+- The presigned URL also dies when the task-role session that signed it expires. The SDK refreshes ECS
+  credentials well before expiry, so a 15-minute URL is safe; S3 checks expiry when the PUT starts, so a slow
+  200 MiB upload that started in time completes.
+
+**Config keys** (new, read from `packages/core` config): `S3_BUCKET_UPLOADS` (required; `uploads` locally),
+`S3_BROWSER_ENDPOINT` (local only, see above). The other buckets get `S3_BUCKET_*` keys when code first uses them.
+
+**Tests (FE-28 / IE-22):** int test that a presigned PUT with a body one byte longer or shorter than the signed
+size gets 403 and the exact size gets 200; Playwright upload from `http://localhost:5173` to local SeaweedFS
+(CORS preflight passes); header test asserts `connect-src` on `/`; `pnpm smoke:s3` keeps passing.
 
 ## 2. Accounts and environments
 
@@ -236,9 +333,9 @@ Each ECS service has its own task role; the execution role is separate.
 
 | Role | Allowed | Not allowed |
 |---|---|---|
-| `api` | `s3:PutObject` on `uploads/*` and `attachments/incoming/*` (presign); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
+| `api` | `s3:PutObject` on `uploads/campaigns/*` and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
 | `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications) | SES identity management |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications) | SES identity management |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
@@ -326,7 +423,7 @@ There is **no session signing key**: the session cookie `__Host-pw_sess` is an o
 **KMS customer-managed keys per environment.** Each has annual rotation and key policies naming
 specific roles, never `*` in the account:
 - `data`: Aurora, snapshots, Backup vault, ElastiCache, SQS.
-- `files`: S3. Also granted to the GuardDuty malware-protection role via S3 (§1); without it, scans
+- `files`: S3 (Bucket Key on). Used via S3 by `api` (`GenerateDataKey`, presigned PUTs) and `worker-jobs` (`Decrypt`), §1.1. Also granted to the GuardDuty malware-protection role via S3 (§1); without it, scans
   fail and the tag gate blocks every attachment.
 - `logs`: CloudWatch Logs, CloudTrail.
 
@@ -426,7 +523,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Aurora | AWS Backup daily cluster snapshot, copied to a **same-region** vault in the log-archive/backup account with Vault Lock (compliance mode) | 14 days |
 | ElastiCache | Multi-AZ replica; daily snapshot | 1 day. Not source of truth: the reconciler rebuilds jobs from Postgres (architecture §6.5); sessions are lost on flush |
 | S3 `attachments` | Versioning; noncurrent versions expire after 30 days | While links in sent Postwoman emails must resolve |
-| S3 `uploads` / `exports` | Lifecycle delete | 30 / 7 days |
+| S3 `uploads` / `exports` | `uploads`: deleted by `jobs:import` when the import ends, unversioned, lifecycle backstop (§1.1); `exports`: lifecycle delete | 7 / 7 days |
 | S3 `audit` | Object Lock compliance | Q-I8 (placeholder 2 years) |
 | Secrets / KMS | 30-day recovery windows, deny-delete, escrow for the unsubscribe token key | — |
 | Infrastructure | Recreated from Pulumi stacks; no hand-made resources (legacy is click-ops apart from the crons, IE-1 §7) | — |
@@ -724,7 +821,7 @@ source of truth. This section records what infra needs from it, as built and rev
 | `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally `docker/postgres/local-users.sql` creates `migrator_user` and `server_user` (they already exist in AWS, D-050), then `packages/core/src/db/pg-partman.sql`, the same script the human runs in AWS (§9), runs from `/docker-entrypoint-initdb.d`. Both only run on an empty volume: after the Sprint 2 migration squash, run `docker compose down -v` once; passwords are local-only, and both DB URLs point at the one local server. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally. TLS + RBAC come from the `rediss://` URL (S-007); int tests run a TLS-only Redis with the `default` user off and the `app` ACL user (`packages/testkit/src/redis.ts`) |
 | `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1). Nothing writes to it until S-060 |
-| `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally, per bucket in prod (§1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
+| `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally (`-s3.allowedOrigins`, needs `http://localhost:3000` added for S-014), per bucket in prod (§1.1). Presigned URLs are signed for `localhost:8333` via `S3_BROWSER_ENDPOINT` (§1.1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
 | `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. Event emission (prod event set only, SNS raw format, no `Send`) and force-bounce hooks come with S-060 |
 | `migrate` | app image, as `migrator_user` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
 | `api` | app image, as `server_user` | ECS service `api`. Locally it sends OTP mail to the fake SES (`AWS_ENDPOINT_URL_SESV2=http://ses:8005`, dummy credentials) |
@@ -739,7 +836,7 @@ Pro token enters only as a BuildKit secret (`npm_token` from `NPM_TASKFORCESH_TO
 step, through a user-level `.npmrc` placeholder line (§5); it is in no layer and no file of the image.
 Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 
-**Configuration.** One config schema in `packages/core`; compose uses only its names. AWS endpoint
+**Configuration.** One config schema in `packages/core`; compose uses only its names. Uploads (§1.1): `S3_BUCKET_UPLOADS`, and locally `S3_BROWSER_ENDPOINT=http://localhost:8333` for presigned URLs (production refuses it). AWS endpoint
 overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2`, `AWS_ENDPOINT_URL_SQS` and
 `AWS_ENDPOINT_URL_S3`, which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
 `DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5), `MAIL_FROM`
@@ -874,3 +971,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-17 | infra-expert ↔ system-architect (IE-15) | OTP limits (D-054), global OTP ceiling (D-056) | Ops view of S-010/S-011: client IP via `trust proxy` hop count, per-IP/global checks before per-email keys, TTL with the increment, WAF outer cap, OTP alarms | **Agreed** (`notes/infra-expert-sprint2-checklist.md` §C R-1..R-8). Applied: OTP WAF rule (§1), Login (OTP) alarms (§7). Regional RDS CA bundle agreed |
 | 2026-10-17 | infra-expert (IE-13, IE-14) | S-008 (1947258, 0bbe68f), S-007 (9867d60) | Local users + pg_partman script parity, per-service `DB_OPTIONS`, TLS clients | Both pass (S-008 orphaned 0001-0003 files removed in 4c4461c). §1, §5, §9, §12 now give the final secret format (plain URLs, no query string), `DB_SSL_ROOT_CERT` and the committed bundle's sha256, `REDIS_URL` as the secret, the OTP HMAC key, and the file paths |
 | 2026-10-17 | infra-expert (IE-16) | Sprint 2 code at 3ebb365 | infra.md against config, compose and secrets | Updated: §3 (`DB_OPTIONS` required, no query string, read-only reader), §4.3 (Redis access string, password only in `REDIS_URL`), §5 (removed the session signing key, which isn't used; marked unbuilt secrets; OTP key size), §12 (init files, Redis TLS test, fake SES for api), §13 (ECS task environment per service). The per-service config-check gap was found here and fixed in 647967f; §13 matches it |
+| 2026-10-20 | infra-expert (IE-20) | Browser CSV upload path for S-040/S-014 | Presign host, CORS, CSP, size cap, key layout, deletion, KMS | New §1.1: presigned PUT with signed `Content-Length` (verified on SeaweedFS), `S3_BROWSER_ENDPOINT` for the local host, CSP `connect-src` derived from the presigner, `uploads` unversioned + deleted after import + 7-day backstop, `kms:GenerateDataKey` for `api`; §1, §4.3, §5, §8, §12 aligned. Sent for SA-24 |
