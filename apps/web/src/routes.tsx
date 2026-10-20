@@ -54,7 +54,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate to="message" replace /> },
               // Own chunk: only this step needs the editor (D-069 (4), S-031s T8).
               { path: 'message', lazy: () => import('./campaigns/MessageStep.js') },
-              { path: 'recipients', element: <PlaceholderStep step="recipients" /> },
+              { path: 'recipients', lazy: () => import('./recipients/RecipientsStep.js') },
               { path: 'test', element: <PlaceholderStep step="test" /> },
               { path: 'review', element: <ReviewStep /> },
             ],
