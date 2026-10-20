@@ -1,6 +1,6 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-20, Sprint 5 in progress)
+## Resume here (2026-10-20, Sprint 5 in progress; UI paused for flow rethink)
 
 - **State:** human go-ahead 2026-10-20 (D-079). `build/sprint-5` off `build/sprint-4` (67eca83). FE-40 (D-080) done;
   FE-41 (D-081, vertical centring) next for fullstack-engineer-2. Team spawned 2026-10-20; agent names in the
@@ -90,6 +90,7 @@ and committed in one step, and announced to the other engineer first, because bo
 | UX-25 | Citizen email design (S-034) | D-072; `legacy/shared/src/theme/index.ts`; visual-design.md; email constraints (tables, inline styles, no web fonts guaranteed, dark-mode clients) | `ux/mockups/email.html` | Masthead, preheader, body area, footer with unsubscribe link, in Postmark; works at 320 px and 600 px; notes which parts degrade in Outlook; buildability check by fullstack-engineer-2 (via the PM) | done (b2fe492, e1332e3; rulings D-085) |
 | UX-26 | A11y spec for upload, polling and test send | `ux/accessibility.md`, `ux/components.md`; WCAG 2.2 AA | `ux/components.md` (FileUpload, CountTile, RecipientPicker, TestSendPanel), `ux/accessibility.md` | Live region rules for progress and "Checking rows" (not chatty), error focus, drag optional (2.5.7), download links named; sent to the PM | done |
 | UX-27 | Review built UI | FE-30, FE-31, FE-36, FE-38 screenshots in `apps/web/ux-review/` and the email in the sink | findings to the PM only | Matches mockups and tokens; focus visible; copy; contrast; no regressions; each finding with screenshot path | todo |
+| UX-29 | Three campaign-flow directions (human request 2026-10-20, flow rethink) | Mobbin refs in the brief; J1-J5; existing mockups | `ux/mockups/flow-directions.html` | A wizard, B checklist page, C compose-like-an-email; 1-2 whole screens each, real copy; where test send and blockers live; gain/lose line each | in progress |
 | UX-28 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | todo |
 
 ## Previous state (Sprint 4 done, 2026-10-19)
