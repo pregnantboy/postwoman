@@ -337,7 +337,7 @@ function ColumnsNeeded({ fields }: { fields: string[] }) {
 function SampleLink({ fields, email }: { fields: string[]; email: string }) {
   return (
     <p className="text-sm">
-      <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv(fields, email))}`} download="postwoman_sample.csv">
+      <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv(fields, email))}`} download="postman_sample.csv">
         <DownloadIcon className="mr-1 inline size-4 -translate-y-px" aria-hidden="true" />
         Download a sample file with your columns (CSV)
       </a>

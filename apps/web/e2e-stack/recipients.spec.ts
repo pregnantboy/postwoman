@@ -91,7 +91,7 @@ test('the sample file has recipient and the officer address', async ({ page }) =
   const download = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download a sample file with your columns (CSV)' }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe('postwoman_sample.csv');
+  expect(file.suggestedFilename()).toBe('postman_sample.csv');
   const text = await (await file.createReadStream()).toArray();
   expect(Buffer.concat(text).toString()).toMatch(/^recipient\r\ne2e-.+@open\.gov\.sg\r\n$/);
 });
