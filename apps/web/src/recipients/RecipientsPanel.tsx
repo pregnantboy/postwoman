@@ -477,6 +477,3 @@ function ServerFailure({ imp, keeping }: { imp: ImportSummary; keeping: ImportSu
     </Alert>
   );
 }
-
-/** The wizard's Recipients step, until FE-42 replaces the wizard with the campaign page. */
-export const Component = () => <RecipientsPanel />;

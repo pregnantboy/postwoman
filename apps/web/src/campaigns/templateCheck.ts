@@ -51,5 +51,3 @@ export function useTemplateCheck(message: Pick<CampaignMessage, TemplateField>):
   return check;
 }
 
-/** The problem alone; useTemplateCheck gives the fields too. */
-export const useTemplateProblem = (message: Pick<CampaignMessage, TemplateField>): TemplateProblem => useTemplateCheck(message).problem;

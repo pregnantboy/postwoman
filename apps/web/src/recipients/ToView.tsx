@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useDraft } from '../campaigns/CampaignLayout.js';
-import { RecipientsPanel } from './RecipientsStep.js';
+import { RecipientsPanel } from './RecipientsPanel.js';
 
 // The To view, /campaigns/:campaignId/to (D-090, D-093 (2); mockups/campaign-page.html #to-*): a
 // full-width view with its own URL, for the upload and the review. Leaving while the browser is still

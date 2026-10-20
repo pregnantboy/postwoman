@@ -61,10 +61,3 @@ export function useRecipients(campaignId: number): Recipients {
   return { state, review, failed, refresh, refreshReview };
 }
 
-/** The line under "Recipients" in the wizard's stepper; goes with the wizard (FE-42). */
-export function recipientsMeta({ state, review }: Pick<Recipients, 'state' | 'review'>): string | null {
-  if (!state) return null;
-  if (state.pending?.status === 'processing') return 'Checking…';
-  if (!state.ready) return state.pending?.status === 'failed' ? 'Fix file' : 'Not added';
-  return review ? review.counts.willReceive.toLocaleString('en') : null;
-}
