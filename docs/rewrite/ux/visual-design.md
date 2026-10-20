@@ -15,6 +15,9 @@ Mockups (open in a browser; they use CDN fonts and Tailwind for layout, mockup o
 | `mockups/campaign-list.html` | Wireframe 04 results state and first-use empty state |
 | `mockups/message-step.html` | Wireframe 01 frame 2: stepper, fields, editor toolbar, field tokens, field check |
 | `mockups/components.html` | Every component look in §7, with states |
+| `mockups/recipients-step.html` | J3 Recipients step (Sprint 5, upload only): upload, checking, each error, review tiles, field check, find a recipient |
+| `mockups/test-send.html` | J4 Test step (addresses, row picker, results, errors) and the J5 recipients and re-test blockers on Review |
+| `mockups/email.html` | The citizen email itself (S-034, D-072), email-safe; `mockups/email-preview.html` shows it at 320 and 640 px with notes on what degrades |
 | `mockups/postmark.css` | The tokens and component CSS the mockups use (reference, not app code) |
 | `mockups/brand-directions.html` | The three directions shown to the human (A Airmail, B Postmark, C Dispatch) |
 

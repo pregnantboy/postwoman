@@ -69,7 +69,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 2.4.7 Focus visible | Always | 2 px+ focus ring, 3:1 against adjacent colours. |
 | **2.4.11 Focus not obscured (minimum)** (new in 2.2) | Focused item not hidden by sticky content | The masthead (signed-out pages only, V-6) and the nav are not sticky. If FE makes the top nav sticky, add `scroll-padding-top` equal to its height. Dialogs never sit over the focused element behind them, because focus is inside the dialog. |
 | 2.5.3 Label in name | Visible label matches accessible name | Button accessible names start with the visible text. |
-| **2.5.7 Dragging movements** (new in 2.2) | A non-drag alternative | File upload always has a "Choose file" button. No drag-to-reorder anywhere. |
+| **2.5.7 Dragging movements** (new in 2.2) | A non-drag alternative | File upload always has a "Choose file" button; the drop zone isn't focusable or announced (see "Upload, checking and test send" below). No drag-to-reorder anywhere. |
 | **2.5.8 Target size (minimum)** (new in 2.2) | 24×24 CSS px | All controls at least 24×24 px; primary actions 44 px high. Table row actions are text buttons, not 16 px icons (`legacy/frontend/src/components/dashboard/settings/credentials/Credentials.tsx`). |
 
 ### Understandable
@@ -82,7 +82,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 3.2.4 Consistent identification | Same names | "Will receive", "Send test", "Download delivery report" use the same words everywhere. |
 | **3.2.6 Consistent help** (new in 2.2) | Help in the same place | "Contact us" is in the footer of every page, in the same place, and goes to the one `CONTACT_URL` (D-058). Error messages that say "contact us" and the halted banner's "Get help" use the same URL. |
 | 3.3.1 Error identification | Described in text | P-2: text errors linked to the field; the page-level error summary on Review. |
-| 3.3.2 Labels or instructions | Clear labels | Visible labels; hints for format ("Up to 5 addresses, separated by commas"). The CSV requirements are stated before upload. |
+| 3.3.2 Labels or instructions | Clear labels | Visible labels; hints for format ("Up to 5 email addresses. Only these addresses get the test.", one field per address). The CSV requirements (the `recipient` column and one column per message field) are stated before upload. |
 | 3.3.3 Error suggestion | Say how to fix | Every upload error states the fix (wireframe 02, frame 4). |
 | 3.3.4 Error prevention (legal, financial, data) | Reversible, checked or confirmed | Sending to citizens can't be undone. Review step + confirm dialog with the full summary (D-009), cancel schedule, stop sending (D-022). Deletes are confirmed and named. |
 | **3.3.7 Redundant entry** (new in 2.2) | Don't make people re-enter | The test send address is prefilled with the officer's email and remembered per officer. Recipients uploaded once can be saved as a mailing list and reused. Re-uploading a fixed file keeps the list name and settings. |
@@ -93,7 +93,75 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | SC | Requirement | How |
 |---|---|---|
 | 4.1.2 Name, role, value | Correct semantics | Confirmations use shadcn `alert-dialog` (`role="alertdialog"`, `aria-modal`, a title and `aria-describedby` on the summary, backdrop clicks ignored). Form dialogs use shadcn `dialog` (`role="dialog"`). Until the restyle, the built dialogs are native `<dialog>` (D-057). Native controls first. Custom widgets (stepper, field picker, editor toolbar, tabs) follow the ARIA Authoring Practices patterns. Toggle buttons use `aria-pressed`, disclosures `aria-expanded`. |
-| 4.1.3 Status messages | Announced without focus | Polite live regions: save indicator (only failures and the recovery after one, so typing isn't interrupted), CSV checking progress, count changes, test send result, campaign status summary (throttled). Errors after an action use `role="alert"`. |
+| 4.1.3 Status messages | Announced without focus | Polite live regions: save indicator (only failures and the recovery after one, so typing isn't interrupted), CSV checking progress, count changes, test send result, campaign status summary (throttled). Errors after an action use `role="alert"`. Rules for upload, checking and test send are in the next section. |
+
+### Upload, checking and test send (UX-26, Sprint 5)
+
+Applies to `mockups/recipients-step.html` and `mockups/test-send.html`; components in `components.md`
+(RecipientUpload, CountTiles, RecipientPicker, TestSendPanel).
+
+**One status region per step, and not chatty (4.1.3, 2.2.2).** Each step has one visually hidden
+`role="status"` element that stays mounted, so new text in it is read. Visible progress text is not
+itself live. The region speaks only at these moments:
+
+| Moment | Announced (polite) |
+|---|---|
+| Upload starts | "Uploading flu-oct.csv." |
+| Upload progress | Nothing. The `progressbar` carries the value for anyone who looks; percentages aren't announced. |
+| Upload finished, checking starts | "Uploaded. Checking rows." |
+| Checking still running | "Still checking. 48,000 rows checked so far." At most once every 30 seconds (the P-4 throttle), and only while the officer is on the Recipients step. |
+| Checking finished | "Recipients checked. 4,812 will receive this email." |
+| "Keep repeated addresses" changed | "4,860 will receive this email." |
+| Find a recipient, row picker search | "2 recipients match "lim"." or "No recipient matches …" (the result line is the status element) |
+| Test sent | The success sentence, as shown. |
+
+Other steps don't announce checking progress. If checking ends while the officer is on another
+step, nothing is announced; the stepper meta changes ("Checking…" to "4,812") and the result is
+on the step.
+
+**Errors and focus (3.3.1, 2.4.3).**
+- Errors found in the browser right after the officer picks a file (wrong type, over 200 MB, no
+  `recipient` column in the first line) move focus to the error alert (`tabindex="-1"`). It's the
+  direct result of their action, so the focus move doesn't surprise anyone, and no `role="alert"`
+  is needed.
+- Errors found by the server while the officer waits (row limit, rows with problems, no rows,
+  checking failed) and the upload dropping use `role="alert"` and **don't** move focus. They
+  arrive at an unpredictable time and can take the officer away from what they're reading.
+- Test-send address errors: on "Send test", focus goes to the first invalid address field. The
+  error sits above the field and is linked with `aria-describedby` (P-2). Rate-limit and server
+  errors are `role="alert"` next to the button. Focus stays on the button.
+- **Focus never drops to `body`.** When the focused control disappears in a state change (for
+  example "Cancel upload" when checking starts, "Choose file" when the review replaces the upload
+  card, or "Send test" during the in-flight state), focus moves to the heading of the new state
+  (`tabindex="-1"`). A busy button uses `aria-disabled`, not `disabled`, so it keeps focus (J1 rule).
+
+**Dragging is optional (2.5.7).** The drop zone is a plain `div`: no role, no tab stop, not
+announced. "Choose file" is a real button that opens the native picker, so keyboard, switch and
+voice users never need to drag. The native `input type="file"` stays in the DOM (visually hidden,
+`tabindex="-1"`, `aria-hidden="true"`) so it isn't a second tab stop. Dropping a file and choosing
+one run the same checks and show the same messages.
+
+**Download links name what they download (2.4.4, 2.5.3).** The visible text says the count, what's
+in it and the format: "Download 312 invalid rows (CSV)", "Download a sample file with your columns
+(CSV)", "Download the 3 rows with problems (CSV)". Never a bare "Download" or an icon alone. The
+icon is `aria-hidden`. They're links (`a` with `download`) because they fetch a file and don't
+change anything.
+
+**Tables and counts (1.3.1).** Tables have a `caption` (visible or visually hidden) that says
+row numbers match the spreadsheet. Count tiles are not live regions. Each tile is the number, then
+the title, then the description, in reading order, so it reads as "312 Invalid addresses. We can't
+send to these…". The stepper meta is plain text inside the step link ("Recipients 4,812").
+
+**Row picker (4.1.2).** Not a combobox: a read-only summary of the current row (a `dl` labelled by
+"Row 2 · tan.ah.kow@example.com"), Previous and Next recipient buttons (`aria-disabled` at the
+ends, with the reason "This is the first recipient."), and a search field with a Find button whose
+matches are buttons ("Use row 3 · lim.mei@example.com"). Choosing a row moves focus to the
+summary and updates the status region: "Using row 3, lim.mei@example.com."
+
+**Progress bar (1.1.1, 4.1.2).** `role="progressbar"` with `aria-valuenow` and the label
+"Uploading flu-oct.csv", plus the visible "60% uploaded" next to it. Checking has no bar, because
+the total isn't known. The spinner is decorative and runs only under
+`prefers-reduced-motion: no-preference`.
 
 ---
 
@@ -111,10 +179,13 @@ Citizens reach these from email clients on phones, often with large text setting
   doesn't apply, but the time must still be stated plainly.
   Decrypted content is rendered with the editor's semantic HTML (headings, lists, tables with
   headers).
-- **Emails themselves** (F-24): the email theme uses real text (not images of text), `lang`,
-  logical heading order, alt text on the masthead image (and on the agency logo when it returns
-  post-MVP, D-052), a link-styled unsubscribe with a clear name,
-  and at least 4.5:1 contrast. The editor warns when an image has no alt text.
+- **Emails themselves** (F-24, S-034, `mockups/email.html`): the email theme uses real text (not
+  images of text), `lang="en"`, `role="article"` with `aria-roledescription="email"` labelled by
+  the subject, layout tables with `role="presentation"`, logical heading order, a decorative
+  masthead crest (`alt=""`, because the sentence next to it carries the meaning; the agency logo
+  gets the agency name as alt when it returns post-MVP, D-052), a link-styled "Unsubscribe", 16 px
+  body text, and at least 4.5:1 contrast (footer muted on paper 6.0:1). The editor warns when an
+  image has no alt text.
 
 ---
 
