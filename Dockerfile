@@ -17,8 +17,11 @@ RUN --mount=type=secret,id=npm_token,env=NPM_TASKFORCESH_TOKEN \
     && pnpm fetch --frozen-lockfile \
     && rm /root/.npmrc
 COPY . .
+# The web build lands in apps/web/dist, which the api serves (S-014). The /editor test harness must
+# never ship: VITE_EDITOR_HARNESS is unset here and .env files are dockerignored; the grep proves it.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --offline && pnpm build
+    pnpm install --frozen-lockfile --offline && pnpm build \
+    && ! grep -rqs EditorPage apps/web/dist
 
 FROM build AS prod-deps
 # Fresh install: --prod over the full install would leave dev packages in node_modules/.pnpm.

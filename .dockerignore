@@ -8,5 +8,5 @@
 legacy
 reference
 docs
-.env*
+**/.env*
 AGENTS.md
