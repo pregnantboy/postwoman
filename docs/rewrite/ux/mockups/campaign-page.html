@@ -84,7 +84,7 @@
     <optgroup label="Campaign page">
       <option value="new">1. New draft, nothing done</option>
       <option value="half">2. Half done</option>
-      <option value="flagged">2b. Problems flagged</option>
+      <option value="flagged">2b. To flagged, From Save failed</option>
       <option value="ready">3. All ready</option>
       <option value="stale">4. Message changed after the last test</option>
       <option value="from-edit">4b. From: editing (accordion open)</option>
@@ -496,7 +496,8 @@
   const CFG = {
     new: { s: { to: 'todo', from: 'todo', message: 'todo', test: 'todo' }, why: 'To send: add recipients, a sender name and a message, then send a test.', pv: 'empty', test: ['off', 'Write a subject and message first.'] },
     half: { s: { to: 'todo', from: 'done', message: 'done', test: 'todo' }, why: 'To send: add recipients, then send a test.', pv: 'tokens', test: ['off', 'Add recipients first. Your message uses fields, so the test fills them from a recipient.'] },
-    flagged: { s: { to: 'fix', from: 'fix', message: 'done', test: 'todo' }, open: 'error', why: 'Fix the 2 flagged sections first: To, From. Then send a test.', pv: 'filled', test: ['off', 'Fix the To and From sections first.'] },
+    // A failed From Save doesn't change From's status: nothing invalid was saved; the field error carries it (UX-31 L2).
+    flagged: { s: { to: 'fix', from: 'done', message: 'done', test: 'todo' }, open: 'error', why: 'Save or cancel your changes to From first.', pv: 'filled', test: ['off', 'Fix the To section first.'] },
     ready: { s: { to: 'done', from: 'done', message: 'done', test: 'done' }, on: true, pv: 'filled', test: ['on'] },
     'from-edit': { s: { to: 'done', from: 'done', message: 'done', test: 'done' }, open: 'edit', why: 'Save or cancel your changes to From first.', pv: 'filled', test: ['on'] },
     stale: { s: { to: 'done', from: 'done', message: 'done', test: 'fix' }, why: 'Send another test first: you changed the message after your last test.', pv: 'filled', test: ['on'] },
@@ -616,8 +617,11 @@ From accordion (D-095), the only explicit Save on the page:
   name (live hint "Recipients see: Ministry of Health via Postman") and Replies go to, with Save (primary) and Cancel.
   Focus moves to Sender name.
 - Save validates; errors show above each field (P-2: aria-invalid, aria-describedby) and focus goes to the first
-  invalid field (#flagged is the moment after a failed Save). On success it saves, collapses, returns focus to Edit,
-  and the page status region says "Sender saved."
+  invalid field (#flagged is the moment after a failed Save). A failed Save leaves the row's status as it was ("Done"
+  or "To do", from the last saved values), with no red bar: nothing invalid was saved, and the field error carries
+  the problem (UX-31 L2, as built). While the accordion has unsaved changes, that reason ("Save or cancel your
+  changes to From first.") is the one Send shows. On success it saves, collapses, returns focus to Edit, and the page
+  status region says "Sender saved."
 - Cancel discards, collapses, returns focus to Edit. Escape in a field does the same.
 - While it's open with changes, Send is unavailable ("Save or cancel your changes to From first."), and leaving the
   page asks with the existing LeaveDialog ("Leave without saving?").
