@@ -1,0 +1,411 @@
+<!doctype html>
+<!-- Mockup: Test step and the Review blockers for recipients and testing (UX-24; J4, J5, wireframe 01 frames 3-4)
+     in the Postmark style (visual-design.md). Every state is a whole screen; pick one with the mockup bar or the URL
+     hash, e.g. #t-success. Copy is final. Tailwind CDN is for layout only.
+     Legacy: legacy/frontend/src/components/dashboard/create/email/EmailCredentials.tsx (one address, worded as
+     "Email credentials have been validated", no way to tell which row filled the test, errors shown raw).
+     Row numbers are spreadsheet rows (header = row 1), as in recipients-step.html.
+     The row picker isn't a select: a file can have 1,000,000 rows. It uses the import-rows API (FE-32): by row
+     number, by search, and previous/next. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test · Flu jab reminder, Oct 2026 · Postwoman</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="postmark.css">
+<style>
+  svg:not(.mark) { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .mockbar { background:#221d17; color:#fff; font-size:.875rem; padding:.5rem 1.5rem; display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
+  .mockbar select { color:#221d17; padding:.25rem .5rem; border-radius:.375rem; max-width:100%; }
+  .linkish { background:none; border:0; padding:0; color:var(--primary); text-decoration:underline; text-underline-offset:3px; font:inherit; cursor:pointer; }
+  .spin { animation: spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  code { font-size:.9375em; background:var(--muted); padding:0 .25rem; border-radius:.25rem; }
+  fieldset { border:0; padding:0; margin:0; min-width:0; }
+  legend { padding:0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 56 40"><rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="fwd" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="err" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zM21.854 2.147l-10.94 10.939"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+</svg>
+
+<div class="mockbar" role="region" aria-label="Mockup controls (not part of the design)">
+  <strong>Mockup, not part of the screen.</strong>
+  <label for="state">State:</label>
+  <select id="state">
+    <optgroup label="Test step">
+      <option value="t-idle">1. Ready (one address, row 2)</option>
+      <option value="t-multi">2. Three addresses, one invalid</option>
+      <option value="t-find">3. Choosing another row</option>
+      <option value="t-missing">4. A field isn't in the file</option>
+      <option value="t-sending">5. Sending</option>
+      <option value="t-success">6. Sent</option>
+      <option value="t-rate">7. Too many tests (rate limit)</option>
+      <option value="t-server">8. Couldn't send (our side)</option>
+      <option value="t-stale">9. Message changed after the last test</option>
+      <option value="t-norecip">10. No recipients yet</option>
+      <option value="t-checking">11. Recipients still being checked</option>
+      <option value="t-message">12. Message not ready</option>
+    </optgroup>
+    <optgroup label="Review and send">
+      <option value="r-none">13. No recipients, no test</option>
+      <option value="r-checking">14. Recipients being checked</option>
+      <option value="r-failed">15. Recipients file failed</option>
+      <option value="r-zero">16. No one can receive it</option>
+      <option value="r-stale">17. Test out of date, field missing</option>
+    </optgroup>
+  </select>
+</div>
+
+<a class="visually-hidden" href="#main">Skip to main content</a>
+<header class="appbar">
+  <a class="wordmark" href="#"><svg class="mark" width="45" height="32" aria-hidden="true"><use href="#mark"/></svg>Postwoman</a>
+  <nav aria-label="Main"><a href="#">Campaigns</a></nav>
+  <div class="ml-auto flex items-center gap-1 text-sm">
+    <span class="mr-2" style="color:var(--muted-foreground)">ian@open.gov.sg</span>
+    <button class="btn btn-ghost btn-sm">Sign out</button>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 mb-8">
+    <p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p>
+    <span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span>
+    <p class="ml-auto text-sm inline-flex items-center gap-1.5" style="color:var(--muted-foreground)"><svg class="w-4 h-4" style="color:var(--success)" aria-hidden="true"><use href="#saved"/></svg>Saved at 10:42 am</p>
+  </div>
+
+  <div class="grid gap-8 lg:grid-cols-[13rem_1fr]">
+    <nav class="stepper" aria-label="Campaign steps">
+      <ol>
+        <li><a href="#"><span class="dot">1</span><span>Message</span></a></li>
+        <li><a href="#"><span class="dot">2</span><span>Recipients<span class="meta tnum" id="meta-r">4,812</span></span></a></li>
+        <li><a href="#" id="step-test"><span class="dot">3</span><span>Test<span class="meta" id="meta-t">Not sent</span></span></a></li>
+        <li><a href="#" id="step-review"><span class="dot">4</span><span>Review and send</span></a></li>
+      </ol>
+    </nav>
+
+    <div class="max-w-[54rem] space-y-7">
+      <h1 class="font-display text-[1.75rem] leading-tight" tabindex="-1" id="h1">Test</h1>
+
+      <!-- ===================== Test step ===================== -->
+      <template id="intro">
+        <p>Send the email to yourself first, to see exactly what recipients will get. You need to send a test before you can send the campaign, and again after you change the message.</p>
+      </template>
+
+      <!-- The panel. {TOP} = an alert above the form, {ADDR} = the address fields, {ROW} = the row picker body,
+           {BTN} = the send button, {AFTER} = the result under the button. -->
+      <template id="panel">
+        {TOP}
+        <form class="card p-6 space-y-8" onsubmit="return false" novalidate>
+          <h2 class="text-xl font-semibold">Send a test email</h2>
+
+          <fieldset class="space-y-3">
+            <legend class="field-label">Send the test to</legend>
+            <p class="field-hint" id="to-hint">Up to 5 email addresses. Only these addresses get the test.</p>
+            {ADDR}
+          </fieldset>
+
+          <fieldset class="space-y-3">
+            <legend class="field-label">Fill fields using</legend>
+            <p class="field-hint" id="row-hint">The test fills <code>{{name}}</code>, <code>{{clinic}}</code> and <code>{{date}}</code> with one recipient's details. It goes only to the addresses above, never to this recipient.</p>
+            {ROW}
+          </fieldset>
+
+          <div class="pt-6 border-t space-y-4" style="border-color:var(--border)">
+            {BTN}
+            {AFTER}
+          </div>
+        </form>
+      </template>
+
+      <template id="addr-one">
+        <div class="flex gap-2 items-end max-w-lg">
+          <div class="grow"><label class="text-sm font-semibold block mb-1" for="a1">Address 1</label><input class="input" id="a1" type="email" value="ian@open.gov.sg" aria-describedby="to-hint" autocomplete="email"></div>
+        </div>
+        <button class="btn btn-outline btn-sm" type="button"><svg aria-hidden="true"><use href="#plus"/></svg>Add another address</button>
+      </template>
+      <template id="addr-three">
+        <div class="max-w-lg"><label class="text-sm font-semibold block mb-1" for="b1">Address 1</label><input class="input" id="b1" type="email" value="ian@open.gov.sg" aria-describedby="to-hint"></div>
+        <div class="flex gap-2 items-end max-w-lg">
+          <div class="grow"><label class="text-sm font-semibold block mb-1" for="b2">Address 2</label><input class="input" id="b2" type="email" value="lim.wl@moh.gov.sg" aria-describedby="to-hint"></div>
+          <button class="btn btn-ghost" type="button" aria-label="Remove address 2">Remove</button>
+        </div>
+        <div class="flex gap-2 items-end max-w-lg">
+          <div class="grow">
+            <label class="text-sm font-semibold block mb-1" for="b3">Address 3</label>
+            <p class="field-error" id="b3-err"><svg class="w-4 h-4" aria-hidden="true"><use href="#err"/></svg>Enter an email address in the format name@example.com.</p>
+            <input class="input" id="b3" type="email" value="ops@moh" aria-invalid="true" aria-describedby="b3-err to-hint">
+          </div>
+          <button class="btn btn-ghost" type="button" aria-label="Remove address 3">Remove</button>
+        </div>
+        <button class="btn btn-outline btn-sm" type="button"><svg aria-hidden="true"><use href="#plus"/></svg>Add another address</button>
+        <!-- At 5 addresses the button is replaced by: "You've added 5 addresses, the most for one test." -->
+      </template>
+
+      <template id="row-current">
+        <div class="card p-4 space-y-3" style="background:var(--background)">
+          <p class="font-semibold" id="row-now">Row 2 · tan.ah.kow@example.com</p>
+          <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[8rem_1fr] text-[.9375rem]" aria-labelledby="row-now">
+            <dt style="color:var(--muted-foreground)">name</dt><dd>Tan Ah Kow</dd>
+            <dt style="color:var(--muted-foreground)">clinic</dt><dd>{CLINIC}</dd>
+            <dt style="color:var(--muted-foreground)">date</dt><dd>24 Oct 2026, 10:00 am</dd>
+          </dl>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-outline btn-sm is-unavailable" type="button" aria-disabled="true" aria-describedby="first-row"><svg aria-hidden="true"><use href="#prev"/></svg>Previous recipient</button>
+            <button class="btn btn-outline btn-sm" type="button">Next recipient<svg aria-hidden="true"><use href="#fwd"/></svg></button>
+            <span id="first-row" class="visually-hidden">This is the first recipient.</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="grow max-w-sm">
+            <label class="text-sm font-semibold block mb-1" for="rowq">Use a different recipient</label>
+            <p class="field-hint" id="rowq-hint">Email address or row number</p>
+            <input class="input" id="rowq" type="search" aria-describedby="rowq-hint" value="{Q}">
+          </div>
+          <button class="btn btn-outline" type="button"><svg aria-hidden="true"><use href="#search"/></svg>Find</button>
+        </div>
+        {RESULTS}
+      </template>
+      <template id="row-results">
+        <div class="space-y-2">
+          <p class="text-sm" role="status">2 recipients match "lim". Choose one:</p>
+          <ul class="space-y-2">
+            <li><button class="btn btn-outline btn-sm" type="button">Use row 3 · lim.mei@example.com</button></li>
+            <li><button class="btn btn-outline btn-sm" type="button">Use row 1,288 · halim.y@example.com</button></li>
+          </ul>
+          <p class="text-sm" style="color:var(--muted-foreground)">No match reads: No recipient matches "lim.mei@gmail.com". Check the spelling, or enter a row number.</p>
+        </div>
+      </template>
+
+      <template id="btn-send"><button class="btn btn-primary btn-lg" type="submit"><svg aria-hidden="true"><use href="#send"/></svg>Send test to {N}</button></template>
+      <template id="btn-sending"><button class="btn btn-primary btn-lg" type="submit" aria-disabled="true"><svg class="spin" aria-hidden="true"><use href="#loader"/></svg>Sending test…</button></template>
+
+      <section data-state="t-idle" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address"></section>
+      <section data-state="t-multi" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-three" data-n="3 addresses"></section>
+      <section data-state="t-find" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address" data-q="lim" data-results></section>
+      <section data-state="t-missing" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address" data-missing></section>
+      <section data-state="t-sending" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-sending></section>
+
+      <section data-state="t-success" data-step="test" data-meta-t="Sent 10:42 am" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address">
+        <div class="alert alert-success" role="status"><svg aria-hidden="true"><use href="#ok"/></svg>
+          <div class="space-y-1">
+            <p class="alert-title">Test sent to ian@open.gov.sg at 10:42 am, using row 2 (tan.ah.kow@example.com).</p>
+            <p>It can take a minute to arrive. If you can't find it, check your junk folder.</p>
+            <!-- Several addresses: "Test sent to ian@open.gov.sg, lim.wl@moh.gov.sg and ops@moh.gov.sg at 10:42 am, using row 2 (…)." -->
+          </div>
+        </div>
+        <div><button class="btn btn-primary btn-lg" type="button">Next: Review and send<svg aria-hidden="true"><use href="#next"/></svg></button></div>
+      </section>
+
+      <section data-state="t-rate" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address">
+        <!-- {LIMIT} and the window come from SA-23 (per-officer test-send limit). -->
+        <div class="alert alert-danger" role="alert"><svg aria-hidden="true"><use href="#err"/></svg>
+          <div class="space-y-1">
+            <p class="alert-title">You've sent {LIMIT} tests in the last hour, the most we allow</p>
+            <p>Nothing was sent this time. You can send another test at 11:05 am.</p>
+          </div>
+        </div>
+      </section>
+
+      <section data-state="t-server" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address">
+        <div class="alert alert-danger" role="alert"><svg aria-hidden="true"><use href="#err"/></svg>
+          <div class="space-y-1">
+            <p class="alert-title">We couldn't send the test</p>
+            <p>Nothing was sent. Try again in a few minutes. If it keeps happening, <a href="#">contact us</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section data-state="t-stale" data-step="test" data-meta-t="Out of date" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address" data-top="stale"></section>
+      <template id="stale">
+        <div class="alert alert-warning"><svg aria-hidden="true"><use href="#warn"/></svg>
+          <div class="space-y-1">
+            <p class="alert-title">You changed the message after your last test</p>
+            <p>Your last test was at 10:42 am, before the change. Send another test to see what recipients will get. You can't send the campaign until you do.</p>
+          </div>
+        </div>
+      </template>
+
+      <section data-state="t-norecip" data-step="test" data-meta-r="Not added" class="space-y-7" hidden>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold">Send a test email</h2>
+          <div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg>
+            <div class="space-y-2">
+              <p class="alert-title">Add recipients first</p>
+              <p>The test fills <code>{{name}}</code>, <code>{{clinic}}</code> and <code>{{date}}</code> with one recipient's details, so it needs your recipients file.</p>
+              <a href="#" class="font-semibold">Go to Recipients</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section data-state="t-checking" data-step="test" data-meta-r="Checking…" class="space-y-7" hidden>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold">Send a test email</h2>
+          <div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg>
+            <div class="space-y-2">
+              <p class="alert-title">Your recipients are still being checked</p>
+              <p>You can send a test when checking finishes. You don't need to stay on this page.</p>
+              <a href="#" class="font-semibold">Go to Recipients</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section data-state="t-message" data-step="test" class="space-y-7" hidden>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold">Send a test email</h2>
+          <div class="alert alert-warning"><svg aria-hidden="true"><use href="#warn"/></svg>
+            <div class="space-y-2">
+              <p class="alert-title">2 things to fix before you can send a test</p>
+              <!-- Same links and wording as the Review blocker list (J5); they open the Message step with focus in the field. -->
+              <ul class="list-disc pl-5 space-y-1">
+                <li><a href="#" class="font-semibold">Add a subject</a></li>
+                <li><a href="#" class="font-semibold">Write your message</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== Review and send ===================== -->
+      <template id="review">
+        <div class="alert alert-danger" tabindex="-1" aria-labelledby="blockers-{ID}">
+          <svg aria-hidden="true"><use href="#err"/></svg>
+          <div>
+            <h2 id="blockers-{ID}" class="mb-2 text-xl font-semibold">{HEAD}</h2>
+            <ul class="list-disc pl-5 space-y-1">{LINKS}</ul>
+          </div>
+        </div>
+
+        <section class="card p-6" aria-labelledby="rv-m-{ID}">
+          <div class="mb-4 flex items-center justify-between gap-4"><h2 id="rv-m-{ID}" class="text-xl font-semibold">Message</h2><a href="#" class="text-sm font-semibold">Edit message</a></div>
+          <dl class="grid gap-x-6 gap-y-2 muted-box p-4 sm:grid-cols-[10rem_1fr]">
+            <dt class="font-semibold">Sender name</dt><dd>Ministry of Health via Postman</dd>
+            <dt class="font-semibold">Subject</dt><dd>Your free flu jab is ready</dd>
+          </dl>
+        </section>
+
+        <section class="card p-6" aria-labelledby="rv-r-{ID}">
+          <div class="mb-4 flex items-center justify-between gap-4"><h2 id="rv-r-{ID}" class="text-xl font-semibold">Recipients</h2><a href="#" class="text-sm font-semibold">Edit recipients</a></div>
+          <dl class="grid gap-x-6 gap-y-2 muted-box p-4 sm:grid-cols-[10rem_1fr]">{RDL}</dl>
+        </section>
+
+        <section class="card p-6" aria-labelledby="rv-t-{ID}">
+          <div class="mb-4 flex items-center justify-between gap-4"><h2 id="rv-t-{ID}" class="text-xl font-semibold">Test</h2><a href="#" class="text-sm font-semibold">{TLINK}</a></div>
+          <dl class="grid gap-x-6 gap-y-2 muted-box p-4 sm:grid-cols-[10rem_1fr]">{TDL}</dl>
+        </section>
+
+        <div>
+          <div class="flex flex-wrap gap-3">
+            <button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="sb-{ID}"><svg aria-hidden="true"><use href="#send"/></svg>Send now</button>
+            <button class="btn btn-outline btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="sb-{ID}"><svg aria-hidden="true"><use href="#clock"/></svg>Schedule</button>
+          </div>
+          <p id="sb-{ID}" class="mt-2 text-sm" style="color:var(--muted-foreground)">{FIXN}</p>
+        </div>
+      </template>
+
+      <section data-state="r-none" data-step="review" data-meta-r="Not added" class="space-y-8" hidden data-review
+        data-head="2 things to fix before you can send"
+        data-links='<li><a href="#" class="font-semibold">Add recipients</a></li><li><a href="#" class="font-semibold">Send a test email</a></li>'
+        data-rdl='<dt class="font-semibold">Recipients</dt><dd>Not added</dd>'
+        data-tdl='<dt class="font-semibold">Last test</dt><dd>Not sent</dd>' data-tlink="Send a test" data-fixn="Fix the 2 items above first."></section>
+
+      <section data-state="r-checking" data-step="review" data-meta-r="Checking…" class="space-y-8" hidden data-review
+        data-head="2 things to fix before you can send"
+        data-links='<li><a href="#" class="font-semibold">Recipients are still being checked: wait for checking to finish</a></li><li><a href="#" class="font-semibold">Send a test email</a></li>'
+        data-rdl='<dt class="font-semibold">File</dt><dd>flu-oct.csv, still being checked</dd>'
+        data-tdl='<dt class="font-semibold">Last test</dt><dd>Not sent</dd>' data-tlink="Send a test" data-fixn="Fix the 2 items above first."></section>
+
+      <section data-state="r-failed" data-step="review" data-meta-r="Fix file" class="space-y-8" hidden data-review
+        data-head="2 things to fix before you can send"
+        data-links='<li><a href="#" class="font-semibold">Fix your recipients file: flu-oct.csv couldn&#39;t be used</a></li><li><a href="#" class="font-semibold">Send a test email</a></li>'
+        data-rdl='<dt class="font-semibold">File</dt><dd>flu-oct.csv couldn&#39;t be used</dd>'
+        data-tdl='<dt class="font-semibold">Last test</dt><dd>Not sent</dd>' data-tlink="Send a test" data-fixn="Fix the 2 items above first."></section>
+
+      <section data-state="r-zero" data-step="review" data-meta-r="0" class="space-y-8" hidden data-review
+        data-head="1 thing to fix before you can send"
+        data-links='<li><a href="#" class="font-semibold">Upload a different file: no one in flu-oct.csv can receive this email</a></li>'
+        data-rdl='<dt class="font-semibold">File</dt><dd>flu-oct.csv, checked at 10:42 am</dd><dt class="font-semibold">Will receive</dt><dd class="tnum">0</dd><dt class="font-semibold">Left out</dt><dd class="tnum">212 invalid, 3 unsubscribed</dd>'
+        data-tdl='<dt class="font-semibold">Last test</dt><dd>10:42 am to ian@open.gov.sg, using row 2</dd>' data-tlink="Send another test" data-fixn="Fix the item above first."></section>
+
+      <section data-state="r-stale" data-step="review" data-meta-t="Out of date" class="space-y-8" hidden data-review
+        data-head="2 things to fix before you can send"
+        data-links='<li><a href="#" class="font-semibold">Message uses {{clinic}}, which isn&#39;t in your recipients</a></li><li><a href="#" class="font-semibold">You changed the message after your last test: send another test</a></li>'
+        data-rdl='<dt class="font-semibold">File</dt><dd>flu-oct.csv, checked at 10:42 am</dd><dt class="font-semibold">Will receive</dt><dd class="tnum font-semibold">4,812</dd><dt class="font-semibold">Left out</dt><dd class="tnum">312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam</dd>'
+        data-tdl='<dt class="font-semibold">Last test</dt><dd>10:42 am to ian@open.gov.sg, using row 2 <span class="badge badge-warning ml-1"><svg aria-hidden="true"><use href="#warn"/></svg>Out of date</span></dd>' data-tlink="Send another test" data-fixn="Fix the 2 items above first."></section>
+    </div>
+  </div>
+</main>
+<footer class="footer"><div class="inner">
+  <p class="name">Postwoman</p>
+  <div class="row"><nav aria-label="Footer"><ul><li><a href="#">Contact us</a></li><li><a href="https://go.gov.sg/postman-legal-tnc">Terms of Use</a></li><li><a href="https://go.gov.sg/postman-privacy">Privacy Policy</a></li><li><a href="https://www.tech.gov.sg/report-vulnerability/">Report Vulnerability</a></li></ul></nav>
+  <a class="built" href="https://open.gov.sg">Built by <img src="../../../../legacy/frontend/src/assets/img/brand/company-logo-dark.svg" alt="Open Government Products"></a></div>
+</div></footer>
+
+<script>
+  // Mockup only: fills the shared templates, then shows one state.
+  const tpl = (id) => document.getElementById(id).innerHTML;
+  document.querySelectorAll('[data-panel]').forEach((s) => {
+    const d = s.dataset;
+    const row = tpl('row-current')
+      .replace('{CLINIC}', 'missing' in d ? '<em style="color:var(--danger)">not in your file, so it will be blank in the test</em>' : 'Bukit Batok Polyclinic')
+      .replace('{Q}', d.q || '')
+      .replace('{RESULTS}', 'results' in d ? tpl('row-results') : '');
+    const after = s.innerHTML;
+    s.innerHTML = tpl('intro') + tpl('panel')
+      .replace('{TOP}', d.top ? tpl(d.top) : '')
+      .replace('{ADDR}', tpl(d.addr))
+      .replace('{ROW}', row)
+      .replace('{BTN}', 'sending' in d ? tpl('btn-sending') : tpl('btn-send').replace('{N}', d.n))
+      .replace('{AFTER}', after);
+  });
+  document.querySelectorAll('[data-review]').forEach((s) => {
+    const d = s.dataset;
+    s.innerHTML = tpl('review').replaceAll('{ID}', d.state)
+      .replace('{HEAD}', d.head).replace('{LINKS}', d.links).replace('{RDL}', d.rdl)
+      .replace('{TDL}', d.tdl).replace('{TLINK}', d.tlink).replace('{FIXN}', d.fixn);
+  });
+  const sel = document.getElementById('state');
+  const show = () => {
+    const id = location.hash.slice(1) || 't-idle';
+    document.querySelectorAll('[data-state]').forEach((s) => {
+      s.hidden = s.dataset.state !== id;
+      if (s.hidden) return;
+      const review = s.dataset.step === 'review';
+      document.getElementById('h1').textContent = review ? 'Review and send' : 'Test';
+      document.title = (review ? 'Review and send' : 'Test') + ' · Flu jab reminder, Oct 2026 · Postwoman';
+      document.getElementById('step-test').toggleAttribute('aria-current', !review);
+      document.getElementById('step-review').toggleAttribute('aria-current', review);
+      if (!review) document.getElementById('step-test').setAttribute('aria-current', 'step');
+      else document.getElementById('step-review').setAttribute('aria-current', 'step');
+      document.getElementById('meta-r').textContent = s.dataset.metaR || '4,812';
+      document.getElementById('meta-t').textContent = s.dataset.metaT || (review && id === 'r-zero' ? 'Sent 10:42 am' : 'Not sent');
+    });
+    sel.value = id;
+  };
+  sel.addEventListener('change', () => { location.hash = sel.value; });
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>
