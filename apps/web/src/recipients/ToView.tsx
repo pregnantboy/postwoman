@@ -56,6 +56,14 @@ export function Component() {
       </div>
       <div className="max-w-[60rem]">
         <RecipientsPanel onUploadingChange={setUploading} />
+        {/* Done at the foot too, after a long review (UX-31 L7). */}
+        <div className="mt-10 border-t border-border pt-6">
+          <Button asChild size="lg">
+            <Link to={back.pathname} state={back.state} relative="path">
+              Done
+            </Link>
+          </Button>
+        </div>
       </div>
       {blocker.state === 'blocked' && (
         <AlertDialog open onOpenChange={(o) => !o && blocker.reset()}>

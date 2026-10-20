@@ -9,7 +9,7 @@ import { useDraft } from '../campaigns/CampaignLayout.js';
 import { useTemplateCheck } from '../campaigns/templateCheck.js';
 import { useContactUrl } from '../contact.js';
 import { Review } from './Review.js';
-import { checkFile, megabytes, putFile, sampleCsv, type FileProblem } from './upload.js';
+import { checkFile, fileSize, putFile, sampleCsv, type FileProblem } from './upload.js';
 
 // The To view's body: upload states and the review (S-040, S-041, J3; mockups/recipients-step.html and
 // campaign-page.html #to-*; a11y in accessibility.md "Upload, checking and test send"). CSV upload only
@@ -144,7 +144,7 @@ export function RecipientsPanel({ onUploadingChange }: { onUploadingChange?: (up
     viewKey = 'uploading';
     view = (
       <UploadCard title="Uploading your file" heading={heading}>
-        <FileLine file={uploading.file.name} detail={megabytes(uploading.file.size)} />
+        <FileLine file={uploading.file.name} detail={fileSize(uploading.file.size)} />
         <div
           className="h-2 overflow-hidden rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--input)]"
           role="progressbar"

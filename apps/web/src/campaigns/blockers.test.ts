@@ -122,6 +122,26 @@ describe('Send reason (mockups/campaign-page.html states)', () => {
     ['from-edit', { message: written, recipients: checked, lastTest: test('current') }, true, 'Save or cancel your changes to From first.'],
     ['stale', { message: written, recipients: checked, lastTest: test('changed') }, false, 'Send another test first: you changed the message after your last test.'],
     ['checking', { message: written, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') }, false, 'Wait for your recipients to be checked, then send a test.'],
+    // Everything left stays in one sentence (UX-31 M5).
+    [
+      'flagged with to-dos',
+      { message: blank, recipients: { state: state(imp('ready')), review: review(0) }, lastTest: test('none') },
+      false,
+      'Fix the flagged section first: To. Then add a sender name and a message, and send a test.',
+    ],
+    [
+      'checking with to-dos',
+      { message: blank, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') },
+      false,
+      'Wait for your recipients to be checked, add a sender name and a message, then send a test.',
+    ],
+    [
+      'flagged while checking',
+      { message: { ...written, replyTo: 'x@y' }, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') },
+      false,
+      'Fix the flagged section first: From. Then wait for your recipients to be checked, and send a test.',
+    ],
+    ['flagged, test done', { message: { ...written, replyTo: 'x@y' }, recipients: checked, lastTest: test('current') }, false, 'Fix the flagged section first: From.'],
     ['test only', { message: written, recipients: checked, lastTest: test('none') }, false, 'To send: send a test.'],
     ['ready', { message: written, recipients: checked, lastTest: test('current') }, false, null],
   ])('%s', (_state, input, fromDirty, expected) => {
@@ -154,6 +174,11 @@ describe('flags and the Send reason agree (SA-29 S1)', () => {
     // Every red section other than Test is named in the reason; a red Test alone gets its own reason.
     for (const s of SECTIONS.filter((x) => x !== 'test' && status[x] === 'fix')) expect(why).toContain(SECTION_NAMES[s]);
     if (status.test !== 'done') expect(why).toMatch(/test/);
+    // Nothing left to do is dropped from the reason (UX-31 M5).
+    if (status.to === 'todo') expect(why).toContain('recipients');
+    if (status.from === 'todo') expect(why).toContain('a sender name');
+    if (status.message === 'todo') expect(why).toContain('a message');
+    if (status.to === 'busy') expect(why).toMatch(/wait for your recipients to be checked/i);
     // Unsaved From changes always win.
     expect(sendReason(b, { fromDirty: true })).toBe('Save or cancel your changes to From first.');
   });

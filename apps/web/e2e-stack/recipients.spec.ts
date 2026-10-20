@@ -35,7 +35,7 @@ async function recipientsStep(page: Page) {
 }
 /** Done in the To view returns to the campaign page, focus on the To section (campaign-page.html notes). */
 async function done(page: Page) {
-  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Done' }).first().click();
   await expect(toSection(page)).toBeFocused();
 }
 const fileInput = (page: Page) => page.locator('input[type=file]');
@@ -260,7 +260,7 @@ test('leaving the To view mid-upload asks, and leaving cancels the upload (FE-43
   await page.route('http://localhost:8333/**', async (route) => (await held, route.continue().catch(() => undefined)));
   await fileInput(page).setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
   await expect(page.getByRole('heading', { level: 2, name: 'Uploading your file' })).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Done' }).first().click();
   const ask = page.getByRole('alertdialog', { name: 'Leave and cancel the upload?' });
   await expect(ask).toBeVisible();
   await axe(page);

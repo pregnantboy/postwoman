@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkFile, headerCells, sampleCsv } from './upload.js';
+import { checkFile, fileSize, headerCells, sampleCsv } from './upload.js';
 
 const file = (name: string, content = 'recipient\na@b.sg\n') => new File([content], name);
 
@@ -24,6 +24,12 @@ describe('checks before upload (D-083 (5))', () => {
 
   it('reads only the first line, quotes honoured', () => {
     expect(headerCells('a,"b ""x"", c",d\r\n1,2,3')).toEqual(['a', 'b "x", c', 'd']);
+  });
+});
+
+describe('file size (UX-31 L6)', () => {
+  it('KB under 1 MB, never 0', () => {
+    expect([fileSize(10), fileSize(12 * 1024), fileSize(1048575), fileSize(2.1 * 1048576)]).toEqual(['1 KB', '12 KB', '1024 KB', '2.1 MB']);
   });
 });
 

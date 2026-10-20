@@ -348,7 +348,7 @@ function FindRecipients({ campaignId, review, columns }: { campaignId: number; r
           columns={columns}
         />
       )}
-      <p className="text-sm text-muted-foreground">Searches every row in your file. Before searching, this shows the first 5 recipients.</p>
+      <p className="text-sm text-muted-foreground">Searches every row in your file.{found ? '' : ' Before searching, this shows the first 5 recipients.'}</p>
     </section>
   );
 }

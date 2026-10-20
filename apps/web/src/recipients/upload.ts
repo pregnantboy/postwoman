@@ -70,4 +70,5 @@ export function putFile(url: string, file: File, onProgress: (pct: number) => vo
   return { done, cancel: () => xhr.abort() };
 }
 
-export const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+/** "2.1 MB", or "12 KB" under 1 MB, so a small file never reads "0.0 MB" (UX-31 L6). */
+export const fileSize = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`);

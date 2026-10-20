@@ -101,22 +101,29 @@ const TODO_NOUN: Partial<Record<Section, string>> = { to: 'recipients', from: 'a
 
 /**
  * Why Send and Schedule are unavailable, from the same blockers as the flags (mockups/campaign-page.html
- * CFG): unsaved From changes first (D-095), then flagged sections, then a stale test, then what's left
- * to do. Null when nothing blocks sending.
+ * CFG, UX-31 M5): unsaved From changes alone (D-095); otherwise one sentence with everything left, in
+ * order: flagged sections, waiting for the file, what's to do, the test. A stale test alone has its
+ * own sentence. Null when nothing blocks sending.
  */
 export function sendReason(blockers: Blocker[], { fromDirty = false }: { fromDirty?: boolean } = {}): string | null {
   if (fromDirty) return 'Save or cancel your changes to From first.';
   const status = Object.fromEntries(SECTIONS.map((s) => [s, sectionStatus(blockers, s)])) as Record<Section, SectionStatus>;
   const testLeft = status.test !== 'done';
   const flagged = SECTIONS.filter((s) => s !== 'test' && status[s] === 'fix');
+  const todo = SECTIONS.filter((s) => s !== 'test' && status[s] === 'todo').map((s) => TODO_NOUN[s]!);
+  const steps = [status.to === 'busy' && 'wait for your recipients to be checked', todo.length && `add ${join(todo)}`].filter((x): x is string => !!x);
+  // "a, b, and send a test" after "Then"; "a, b, then send a test" when it's the whole sentence.
+  const rest = (last: string) => steps.join(', ') + (testLeft ? `${steps.length ? last : ''}send a test` : '');
   if (flagged.length) {
     const n = flagged.length;
-    return `Fix the ${n === 1 ? 'flagged section' : `${n} flagged sections`} first: ${flagged.map((s) => SECTION_NAMES[s]).join(', ')}.${testLeft ? ' Then send a test.' : ''}`;
+    const fix = `Fix the ${n === 1 ? 'flagged section' : `${n} flagged sections`} first: ${flagged.map((s) => SECTION_NAMES[s]).join(', ')}.`;
+    return steps.length || testLeft ? `${fix} Then ${rest(', and ')}.` : fix;
   }
-  if (status.to === 'busy') return `Wait for your recipients to be checked${testLeft ? ', then send a test' : ''}.`;
-  const todo = SECTIONS.filter((s) => s !== 'test' && status[s] === 'todo').map((s) => TODO_NOUN[s]!);
-  if (todo.length) return `To send: add ${join(todo)}${testLeft ? ', then send a test' : ''}.`;
+  if (status.to === 'busy') return `${capitalise(rest(', then '))}.`;
+  if (todo.length) return `To send: ${rest(', then ')}.`;
   if (status.test === 'fix') return 'Send another test first: you changed the message after your last test.';
   if (status.test === 'todo') return 'To send: send a test.';
   return null;
 }
+
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
