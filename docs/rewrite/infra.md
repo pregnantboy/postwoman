@@ -121,9 +121,9 @@ Signing is offline (no network call), so the `api` can sign for a host it can't 
 | | Real S3 calls (`worker-jobs` `GetObject`, `DeleteObject`) | Presigned URLs (browser) |
 |---|---|---|
 | AWS | SDK default: virtual-hosted regional endpoint (`S3_ENDPOINT` unset) | The same client: `https://<S3_BUCKET_UPLOADS>.s3.ap-southeast-1.amazonaws.com/<key>`. Bucket names contain no dots, so the `*.s3` wildcard certificate matches |
-| Local compose | `S3_ENDPOINT=http://s3:8333`, path-style (api and worker) | A second client built from **`S3_BROWSER_ENDPOINT=http://localhost:8333`** (path-style): `http://localhost:8333/uploads/<key>`. Port 8333 is already published on `127.0.0.1` |
+| Local compose | `S3_ENDPOINT=http://s3:8333`, path-style (api and worker) | A second client built from **`S3_PRESIGN_ENDPOINT=http://localhost:8333`** (path-style): `http://localhost:8333/uploads/<key>`. Port 8333 is already published on `127.0.0.1` |
 
-`S3_BROWSER_ENDPOINT` is local-only: when it's unset, the presigner is the normal client (AWS, and an `api` run
+`S3_PRESIGN_ENDPOINT` is local-only: when it's unset, the presigner is the normal client (AWS, and an `api` run
 on the host where `S3_ENDPOINT=http://localhost:8333` already works for both). Production refuses to
 start with it set. Proxying S3 through Vite (`/s3` on :5173) was rejected: it makes uploads same-origin locally,
 so CORS and CSP would go untested until AWS.
@@ -184,10 +184,10 @@ or compose relies on the SDK's `AWS_ENDPOINT_URL_S3`):
 |---|---|---|---|
 | `S3_BUCKET_UPLOADS` | api, worker | the env's bucket name | `uploads` (default) |
 | `S3_ENDPOINT` | api, worker | unset (production refuses it) | `http://s3:8333` |
-| `S3_BROWSER_ENDPOINT` | api | unset (production refuses it) | `http://localhost:8333` |
+| `S3_PRESIGN_ENDPOINT` | api | unset (production refuses it) | `http://localhost:8333` |
 
-Path-style is on exactly when `S3_ENDPOINT` or `S3_BROWSER_ENDPOINT` is set (both are local-only), so there is no
-path-style key; `S3_FORCE_PATH_STYLE` goes. The presigner uses `S3_BROWSER_ENDPOINT ?? S3_ENDPOINT`; the `worker-jobs`
+Path-style is on whenever `S3_ENDPOINT` is set (local only), so there is no
+path-style key; `S3_FORCE_PATH_STYLE` goes. The presigner uses `S3_PRESIGN_ENDPOINT ?? S3_ENDPOINT`; the `worker-jobs`
 reader uses `S3_ENDPOINT`. Both use `requestChecksumCalculation: 'WHEN_REQUIRED'`, `AWS_REGION` and, locally, the
 dummy credentials `local` / `localsecret` (`docker/seaweedfs/s3.json`); in AWS the task role. The other buckets get
 `S3_BUCKET_*` keys when code first uses them.
@@ -837,10 +837,10 @@ source of truth. This section records what infra needs from it, as built and rev
 | `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally `docker/postgres/local-users.sql` creates `migrator_user` and `server_user` (they already exist in AWS, D-050), then `packages/core/src/db/pg-partman.sql`, the same script the human runs in AWS (§9), runs from `/docker-entrypoint-initdb.d`. Both only run on an empty volume: after the Sprint 2 migration squash, run `docker compose down -v` once; passwords are local-only, and both DB URLs point at the one local server. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally. TLS + RBAC come from the `rediss://` URL (S-007); int tests run a TLS-only Redis with the `default` user off and the `app` ACL user (`packages/testkit/src/redis.ts`) |
 | `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1). Nothing writes to it until S-060 |
-| `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally (`-s3.allowedOrigins`, needs `http://localhost:3000` added for S-014), per bucket in prod (§1.1). Presigned URLs are signed for `localhost:8333` via `S3_BROWSER_ENDPOINT` (§1.1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
+| `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally (`-s3.allowedOrigins`, needs `http://localhost:3000` added for S-014), per bucket in prod (§1.1). Presigned URLs are signed for `localhost:8333` via `S3_PRESIGN_ENDPOINT` (§1.1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
 | `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. Event emission (prod event set only, SNS raw format, no `Send`) and force-bounce hooks come with S-060 |
 | `migrate` | app image, as `migrator_user` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
-| `api` | app image, as `server_user` | ECS service `api`. Locally it sends OTP mail to the fake SES (`AWS_ENDPOINT_URL_SESV2=http://ses:8005`, dummy credentials) |
+| `api` | app image, as `server_user` | ECS service `api`. Locally it sends OTP mail to the fake SES (`SES_ENDPOINT=http://ses:8005`, dummy credentials) |
 | `worker` | app image, `--role=all`, as `server_user` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split |
 | `web` | Dockerfile `build` stage, Vite dev server :5173 | In prod the SPA is served by `api` (D-027) |
 
@@ -852,9 +852,9 @@ Pro token enters only as a BuildKit secret (`npm_token` from `NPM_TASKFORCESH_TO
 step, through a user-level `.npmrc` placeholder line (§5); it is in no layer and no file of the image.
 Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 
-**Configuration.** One config schema in `packages/core`; compose uses only its names. S3 (§1.1, D-082): `S3_BUCKET_UPLOADS`, and locally `S3_ENDPOINT=http://s3:8333` (api, worker) and `S3_BROWSER_ENDPOINT=http://localhost:8333` (api); production refuses both endpoints, and path-style follows from them. AWS endpoint
-overrides use the SDK-native `AWS_ENDPOINT_URL_SESV2` and `AWS_ENDPOINT_URL_SQS`
-(S3 instead uses the schema keys above, D-082), which prod leaves unset, so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
+**Configuration.** One config schema in `packages/core`; compose uses only its names. S3 (§1.1, D-082): `S3_BUCKET_UPLOADS`, and locally `S3_ENDPOINT=http://s3:8333` (api, worker) and `S3_PRESIGN_ENDPOINT=http://localhost:8333` (api); production refuses both endpoints; path-style is on whenever `S3_ENDPOINT` is set. AWS endpoint
+overrides are schema keys too (D-082): `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SES_ENDPOINT` (FE-37; replaces the SDK's
+`AWS_ENDPOINT_URL_SESV2`); `AWS_ENDPOINT_URL_SQS` stays until S-060 adds an SQS client. Prod leaves them unset (and refuses the S3 and SES ones), so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
 `DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5), `MAIL_FROM`
 (plain, required in production; the address waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
@@ -990,3 +990,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-20 | infra-expert (IE-20) | Browser CSV upload path for S-040/S-014 | Presign host, CORS, CSP, size cap, key layout, deletion, KMS | New §1.1: presigned PUT with signed `Content-Length` (verified on SeaweedFS), `S3_BROWSER_ENDPOINT` for the local host, CSP `connect-src` derived from the presigner, `uploads` unversioned + deleted after import + 7-day backstop, `kms:GenerateDataKey` for `api`; §1, §4.3, §5, §8, §12 aligned. Sent for SA-24 |
 | 2026-10-20 | system-architect → infra-expert (SA-24) | IE-20 §1.1 | 9 agree; key name drift; path-style derived from a raw env var breaks the one-schema rule; worker S3 client settings missing | Took the FE-28 code's names: `S3_BROWSER_ENDPOINT`, explicit local-only `S3_FORCE_PATH_STYLE` (production refuses `true`); worker client settings added. Empty-file copy goes to the PM |
 | 2026-10-20 | team-lead (D-082) | SA-24 dispute on S3 config | Schema-only S3 settings | `S3_ENDPOINT` + `S3_BROWSER_ENDPOINT` in the schema, path-style derived from them, `S3_FORCE_PATH_STYLE` dropped; worker client settings; 0-byte file gets the "no rows" error |
+| 2026-10-20 | team-lead (D-082 final, 40117b0) | S3/SES config names | Final names | `S3_ENDPOINT` + `S3_PRESIGN_ENDPOINT`, path-style whenever `S3_ENDPOINT` is set, `SES_ENDPOINT` replaces `AWS_ENDPOINT_URL_SESV2`; no SDK env endpoint reads |

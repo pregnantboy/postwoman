@@ -12,7 +12,7 @@ Checked against `infra.md` §1.1 (IE-20, as amended by SA-24 and D-082), §4.3, 
 |---|---|---|
 | A1 | Presign signs `ContentLength` = declared size and `ContentType: 'text/csv'`, 300 s, `requestChecksumCalculation: 'WHEN_REQUIRED'`; size > 209715200 gets the size error, 0 gets "no rows" (D-082) | Blocking |
 | A2 | Int test: a body 1 byte longer or shorter than signed gets 403, the exact size 200 | Blocking |
-| A3 | Config from the schema only (D-082): `S3_BUCKET_UPLOADS`, `S3_ENDPOINT`, `S3_BROWSER_ENDPOINT`; production refuses both endpoints; path-style derived; no `S3_FORCE_PATH_STYLE`, no `AWS_ENDPOINT_URL_S3` for S3 in code or compose | Blocking |
+| A3 | Config from the schema only (D-082): `S3_BUCKET_UPLOADS`, `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT`; production refuses both endpoints; path-style whenever `S3_ENDPOINT` is set; no `S3_FORCE_PATH_STYLE`, no `AWS_ENDPOINT_URL_S3` in code or compose | Blocking |
 | A4 | Key `campaigns/<campaignId>/<uuid>.csv` from ids only; completion checks the prefix; `imports.s3_key` unique | Blocking |
 | A5 | No `HeadObject`/`GetObject` from the `api` (its role can't read `uploads`) | Blocking |
 | A6 | Worker: `ContentLength <= cap` and missing object fail the import; ETag from its `GetObject`; `DeleteObject` only after the `ready`/`failed` commit | Blocking |
@@ -31,7 +31,7 @@ Checked against `infra.md` §1.1 (IE-20, as amended by SA-24 and D-082), §4.3, 
 | B4 | CSP `connect-src 'self' <uploads origin>` from the presigner at startup; header test asserts it on `/` | Blocking |
 | B5 | BuildKit secret rule: token only in the fetch RUN's secret mount; no `.env*` in the build context; image fails to build with the editor harness | Blocking |
 | B6 | Works behind the ALB: `/health` unchanged for the target-group check; no host or scheme assumptions | Blocking |
-| B7 | FE-37: From = `MAIL_FROM` with "<name> via Postman" (RFC 2047); SES client `maxAttempts: 1`; `rl:ses:other` token bucket (Redis `TIME`, TTL on the key, `SES_OTHER_RATE_PER_S` default 90); OTP and test send acquire through it; `ses_busy` metric | Blocking |
+| B7 | FE-37: `SES_ENDPOINT` from config (no `AWS_ENDPOINT_URL_SESV2`, prod refuses it); From = `MAIL_FROM` with "<name> via Postman" (RFC 2047); SES client `maxAttempts: 1`; `rl:ses:other` token bucket (Redis `TIME`, TTL on the key, `SES_OTHER_RATE_PER_S` default 90); OTP and test send acquire through it; `ses_busy` metric | Blocking |
 
 ## Review log
 
