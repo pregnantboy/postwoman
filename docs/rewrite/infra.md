@@ -86,20 +86,22 @@ the static `web` SPA.
 ### 1.1 Browser CSV upload path (S-040, IE-20)
 
 Flow (architecture §6.1 step 1): the officer picks a file; the web app checks the size, asks the `api` for a
-presigned PUT, PUTs the file straight to the `uploads` bucket, then tells the `api` the upload finished, which
-enqueues `jobs:import`. The bytes never pass through the `api` or the ALB. Legacy does the same with a presigned
+presigned PUT (`POST /api/campaigns/:id/upload`), PUTs the file straight to the `uploads` bucket, then tells the `api`
+the upload finished (`POST /api/campaigns/:id/imports`), which creates the `imports` row as `processing` and
+enqueues `jobs:import`. The row is created at completion, not at presign, so an abandoned upload leaves no stuck import. The bytes never pass through the `api` or the ALB. Legacy does the same with a presigned
 S3 URL (`legacy/backend/src/core/services/upload.service.ts`).
 
 **Size cap: presigned PUT with a signed `Content-Length`.** The cap is 200 MiB (`209715200` bytes, one constant in
 `packages/contracts`, architecture §6.1).
 1. The web app checks `file.size` first (J3 copy), then sends `{ filename, size }` to the presign route.
 2. The `api` rejects `size` outside `1..209715200` (400, the same J3 error), then signs
-   `PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: 'text/csv' })`, expiry **15 minutes**.
+   `PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: 'text/csv' })`, expiry **300 s** (legacy 180 s).
    The presigner puts `content-length` in `X-Amz-SignedHeaders`, so S3 rejects a body of any other length with
    403 `SignatureDoesNotMatch`. Checked on local SeaweedFS 4.48 on 2026-10-20: `X-Amz-SignedHeaders=content-length;host`;
    a 10-byte body got 200, 20 and 5 bytes got 403. AWS documents the same SigV4 rule (every signed header must match).
-3. `jobs:import` also checks `ContentLength <= cap` from its `GetObject`/`HeadObject` response and fails the import
-   if not (defence in depth; costs nothing).
+3. `jobs:import` also checks `ContentLength <= cap` from its `GetObject` response and fails the import if not, or if
+   the object is missing (defence in depth). The `api` does not `HeadObject` at completion: that needs `s3:GetObject`
+   on `uploads`, which would let the `api` role read every CSV. The browser already knows its PUT succeeded.
 
 `Content-Type` is **not** signed (the same check accepted `application/vnd.ms-excel` with 200), so nothing may
 trust it. The web app sends `Content-Type: text/csv` itself rather than `file.type`, because Windows with Excel
@@ -144,10 +146,11 @@ SPA (S-014, `http://localhost:3000`). The header test (S-014) asserts the `conne
 | ExposeHeaders | none: a single PUT needs no `ETag` in the browser; `imports.etag` is taken by the worker from its `GetObject` response | — |
 | MaxAgeSeconds | 3000 | — |
 
-**Object key.** `campaigns/<campaign_id>/imports/<import_id>.csv` (lists later: `lists/<list_id>/imports/<import_id>.csv`).
-The `api` builds it from ids only, never from the officer's filename (kept in `imports.filename`). CloudTrail S3
-data events on `uploads` keep object keys for 400 days (§7), so a key must hold no personal data. One key per
-`imports` row, so an import never reads another import's file.
+**Object key.** `campaigns/<campaign_id>/<uuid>.csv` (lists later: `lists/<list_id>/<uuid>.csv`), random uuid from the
+presign route. The `api` builds it from ids only, never from the officer's filename (kept in `imports.filename`).
+Completion accepts only a key under that campaign's prefix, and `imports.s3_key` is unique, so one upload can't start
+two imports (the first would delete the file under the second). CloudTrail S3
+data events on `uploads` keep object keys for 400 days (§7), so a key must hold no personal data. 
 
 **Deletion (D-022 30-day rule).** The CSV is needed only until the import ends: the review, problem-row
 downloads and sending all read `import_rows`, whose retention is architecture §5.2.
@@ -170,15 +173,15 @@ browser sends no `x-amz-server-side-encryption*` headers (they would also have t
   comes from officers' browsers on the internet. It also must not deny PUTs without an SSE header; default
   encryption covers them. The TLS-only (`aws:SecureTransport`) deny stays.
 - The presigned URL also dies when the task-role session that signed it expires. The SDK refreshes ECS
-  credentials well before expiry, so a 15-minute URL is safe; S3 checks expiry when the PUT starts, so a slow
+  credentials well before expiry, so a 300 s URL is safe; S3 checks expiry when the PUT starts, so a slow
   200 MiB upload that started in time completes.
 
 **Config keys** (new, read from `packages/core` config): `S3_BUCKET_UPLOADS` (required; `uploads` locally),
-`S3_BROWSER_ENDPOINT` (local only, see above). The other buckets get `S3_BUCKET_*` keys when code first uses them.
+`S3_BROWSER_ENDPOINT` (local only, see above). Path-style is on exactly when an endpoint override is set (local only), so there is no path-style key. The other buckets get `S3_BUCKET_*` keys when code first uses them.
 
 **Tests (FE-28 / IE-22):** int test that a presigned PUT with a body one byte longer or shorter than the signed
 size gets 403 and the exact size gets 200; Playwright upload from `http://localhost:5173` to local SeaweedFS
-(CORS preflight passes); header test asserts `connect-src` on `/`; `pnpm smoke:s3` keeps passing.
+(CORS preflight passes; the origin must match exactly, so run it in the stack suite on `http://localhost:5173`, not a `127.0.0.1` origin); header test asserts `connect-src` on `/`; `pnpm smoke:s3` keeps passing.
 
 ## 2. Accounts and environments
 
