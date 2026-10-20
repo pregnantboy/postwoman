@@ -149,7 +149,7 @@ export async function previewEmail(
 ): Promise<EmailPreview> {
   const draft = await getDraft(deps.db, input.campaignId, input.owner.id);
   if (!draft) throw new AppError(404, 'not_found', 'Not found');
-  if (!parses(draft.message)) throw new AppError(409, 'template_invalid', "The message has a field written in a way we can't read");
+  if (!parses(draft.message)) throw new AppError(409, 'template_invalid', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}'); // the page's blocker wording (PM)
   const row = (await recipients.importState(deps.db, input.campaignId)).ready ? await rowFor(deps.db, input) : null;
   if (!row && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
   const params = row

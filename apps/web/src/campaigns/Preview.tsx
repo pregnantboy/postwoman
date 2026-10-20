@@ -71,7 +71,7 @@ export function Preview() {
     return (
       <p className="rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 text-muted-foreground">
         {problem === 'template'
-          ? "Your message has a field written in a way we can't read, so it can't be previewed. Check the subject, preview text and message for a {{ without its }}."
+          ? 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}. The preview shows once it can be read.'
           : "We couldn't load the preview. It will try again when your next change is saved."}
       </p>
     );
