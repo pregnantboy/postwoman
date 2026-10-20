@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkFile, headerCells, sampleCsv } from './upload.js';
 
-const file = (name: string, content: string | Uint8Array = 'recipient\na@b.sg\n') => new File([content], name);
+const file = (name: string, content = 'recipient\na@b.sg\n') => new File([content], name);
 
 describe('checks before upload (D-083 (5))', () => {
   it.each<[string, File, unknown]>([
