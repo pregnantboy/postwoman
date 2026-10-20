@@ -75,6 +75,7 @@ pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 st
 |---|---|
 | Web (Vite dev server) | http://localhost:5173 |
 | API | http://localhost:3000/health |
+| Built web app, served by the API as in AWS (CSP and cache headers apply) | http://localhost:3000, after `pnpm run setup` |
 | Mail sink (fake SES) | http://localhost:8005 (JSON at `/messages`) |
 | S3 (SeaweedFS) | http://localhost:8333, path-style, key `local` / secret `localsecret`; buckets `uploads`, `attachments`, `exports`, `audit` |
 | ElasticMQ (SQS) | http://localhost:9324, UI http://localhost:9325 |

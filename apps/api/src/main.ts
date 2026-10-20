@@ -15,6 +15,8 @@ const uploadsOrigin = new URL((await uploads.presignPut('csp-origin-probe', 1)).
 // The built web app (S-014): in the image always; skipped when the api runs without a web build.
 const dir = fileURLToPath(new URL('../../web/dist', import.meta.url));
 const spa = existsSync(`${dir}/index.html`) ? { dir, uploadsOrigin } : undefined;
+// In production a missing build would pass health checks and 404 on every page (SA-27), so refuse to start.
+if (!spa && config.NODE_ENV === 'production') throw new Error(`No web build at ${dir}`);
 if (!spa) logger.warn({ dir }, 'no web build, serving the api only');
 const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, spa });
 const server = app.listen(config.PORT, () => {

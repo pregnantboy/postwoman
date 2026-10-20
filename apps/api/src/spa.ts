@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { middleware } from './route.js';
 
@@ -16,7 +16,7 @@ const NOT_SPA = /^\/(api|v1|assets)(\/|$)|^\/health$/;
 export function serveSpa(dir: string) {
   const files = express.static(dir, {
     index: false, // `/` goes through the fallback, so it gets the same no-cache header
-    setHeaders: (res, path) => res.setHeader('Cache-Control', path.startsWith(join(dir, 'assets')) ? IMMUTABLE : NO_CACHE),
+    setHeaders: (res, path) => res.setHeader('Cache-Control', path.startsWith(join(dir, 'assets') + sep) ? IMMUTABLE : NO_CACHE),
   });
   const fallback = (req: Request, res: Response, next: NextFunction) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || NOT_SPA.test(req.path)) return next();

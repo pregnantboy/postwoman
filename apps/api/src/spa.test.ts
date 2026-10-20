@@ -14,6 +14,7 @@ mkdirSync(join(dir, 'assets'));
 writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Postwoman</title>');
 writeFileSync(join(dir, 'assets', 'index-abc123.js'), 'console.log(1)');
 writeFileSync(join(dir, 'favicon.svg'), '<svg/>');
+writeFileSync(join(dir, 'assets-manifest.json'), '{}'); // not under /assets/, so not immutable
 
 let server: Server | undefined;
 afterEach(() => server?.close());
@@ -45,6 +46,7 @@ describe('built web app (S-014)', () => {
     expect(asset.status).toBe(200);
     expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
     expect((await fetch(`${base}/favicon.svg`)).headers.get('cache-control')).toBe('no-cache');
+    expect((await fetch(`${base}/assets-manifest.json`)).headers.get('cache-control')).toBe('no-cache');
   });
 
   it('never answers /api, /v1, /health or a missing asset with index.html', async () => {
