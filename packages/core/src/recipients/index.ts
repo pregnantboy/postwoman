@@ -7,6 +7,8 @@ import { type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
 import { imports, mailingLists } from './schema.js';
 
+export { abandonImport, enqueueImport, failImport, IMPORT_JOB, runImport, type ImportDeps } from './import.js';
+
 /** True if the officer owns this mailing list and it isn't deleted. Pass the writer (arch §5.4). */
 export async function ownsList(db: DbWriter, id: number, userId: number): Promise<boolean> {
   const rows = await db
