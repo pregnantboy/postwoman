@@ -17,6 +17,7 @@ export const campaigns = pgTable(
     targetType: text().notNull().default('import'),
     mailingListId: ref().references(() => mailingLists.id),
     bccMe: boolean().notNull().default(false),
+    keepDuplicates: boolean().notNull().default(false), // D-008: duplicates removed unless the officer opts out (SA-23 P-2)
     scheduledAt: tstz(),
     lastTestSentHash: text(),
     // Optimistic concurrency for autosave: a draft write must carry the version it read (arch §5.1).

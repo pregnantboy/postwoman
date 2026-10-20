@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { IMPORT_ERRORS, INVALID_REASONS } from '@postwoman/contracts';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { campaigns } from '../campaigns/schema.js';
 import { users } from '../identity/schema.js';
@@ -28,13 +29,16 @@ export const imports = pgTable(
     rowCount: integer().notNull().default(0),
     invalidCount: integer().notNull().default(0),
     duplicateCount: integer().notNull().default(0),
-    blacklistedCount: integer().notNull().default(0),
-    unsubscribedCount: integer().notNull().default(0),
+    // Blacklisted and unsubscribed counts are joined live at review and send, never stored (SA-23 P-3).
+    // Normalised headers and empty values per header (non-invalid rows), for the field check (P-1).
+    columns: text().array().notNull().default(sql`'{}'::text[]`),
+    emptyCounts: jsonb().$type<Record<string, number>>().notNull().default({}),
     error: text(),
     createdAt: createdAt(),
   },
   (t) => [
     check('imports_status_check', isIn(t.status, ['processing', 'ready', 'failed', 'superseded'])),
+    check('imports_error_check', isIn(t.error, IMPORT_ERRORS)),
     check('imports_target_check', sql`num_nonnulls(${t.campaignId}, ${t.mailingListId}) = 1`),
     // One upload starts one import: the worker deletes the CSV when its import ends (infra.md §1.1).
     uniqueIndex('imports_s3_key_key').on(t.s3Key),
@@ -51,10 +55,12 @@ export const importRows = pgTable(
     recipientNormalised: text().notNull(),
     params: jsonb().notNull().default({}),
     problem: text(),
+    reason: text(), // set only when problem = 'invalid'
   },
   (t) => [
     primaryKey({ columns: [t.importId, t.rowNo] }),
     check('import_rows_problem_check', isIn(t.problem, ['invalid', 'duplicate', 'blacklisted', 'unsubscribed'])),
+    check('import_rows_reason_check', sql`(coalesce(${t.problem}, '') = 'invalid') = (${t.reason} IS NOT NULL) AND ${isIn(t.reason, INVALID_REASONS)}`),
   ],
 );
 
