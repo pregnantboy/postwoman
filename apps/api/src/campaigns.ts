@@ -11,6 +11,7 @@ import {
   type CampaignDraft,
   type CampaignListPage,
   type CreatedCampaign,
+  type RenamedCampaign,
   type SavedMessage,
   type EmailPreview,
   type TestSendResult,
@@ -36,6 +37,12 @@ const listQuery = z.strictObject({
   status: z.enum([...CAMPAIGN_STATUSES, 'attention']).optional(),
   sort: z.enum(CAMPAIGN_SORTS).default('created_desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+// Rename (D-096): the same name rule as create (D-065), under the draft's version check.
+const renameBody = z.strictObject({
+  version: z.number().int().positive(),
+  name: createBody.shape.name,
 });
 
 // Drafts take anything typed (D-067); only sizes are capped, and the body cap says so (SA J8).
@@ -124,6 +131,16 @@ export function campaignRoutes(
     handler: async ({ params, body: { version, ...message } }, req, res) => {
       const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, version, message });
       res.json(saved);
+    },
+  });
+
+  // Rename (D-096): an officer action, so it counts as activity; audited.
+  route(app, {
+    method: 'put', path: '/api/campaigns/:campaignId/name', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: renameBody,
+    handler: async ({ params, body }, req, res) => {
+      const renamed: RenamedCampaign = await campaigns.renameCampaign(db, { id: params.campaignId, ownerId: req.user!.id, ip: req.ip ?? null, ...body });
+      res.json(renamed);
     },
   });
 

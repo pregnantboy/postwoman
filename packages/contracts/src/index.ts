@@ -27,6 +27,16 @@ export interface CreateCampaignBody {
   name: string;
   kind: CampaignKind;
 }
+/** PUT /api/campaigns/:campaignId/name (D-096): a draft write under the version check, like the message. */
+export interface RenameBody {
+  version: number;
+  name: string;
+}
+export interface RenamedCampaign {
+  version: number;
+  updatedAt: string;
+  name: string;
+}
 export interface CreatedCampaign {
   id: number;
   name: string;

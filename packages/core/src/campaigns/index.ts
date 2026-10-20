@@ -8,6 +8,7 @@ import type {
   CampaignStatus,
   CampaignStatusFilter,
   CreatedCampaign,
+  RenamedCampaign,
   SavedMessage,
 } from '@postwoman/contracts';
 import { emailTemplateClient, TemplateError } from '@postwoman/templating';
@@ -228,6 +229,43 @@ export function saveMessage(
       });
     await tx.update(emailTemplates).set({ params: fieldsOf(stored!) }).where(eq(emailTemplates.campaignId, input.id));
     return { version: bumped.version, updatedAt: bumped.updatedAt.toISOString(), message: stored! };
+  });
+}
+
+/**
+ * Renames a draft (D-096): owner and draft in the WHERE, conditional on `version` like the message save
+ * (arch §5.1), so a rename in another tab gets the same conflict handling; bumps the version and audits
+ * `campaign.renamed` in the same transaction. The name is already trimmed and checked (D-065).
+ */
+export function renameCampaign(
+  db: DbWriter,
+  input: { id: number; ownerId: number; version: number; name: string; ip: string | null },
+): Promise<RenamedCampaign> {
+  return withTx(db, async (tx) => {
+    const owned = and(eq(campaigns.id, input.id), eq(campaigns.ownerUserId, input.ownerId), isNull(campaigns.deletedAt));
+    const [renamed] = await tx
+      .update(campaigns)
+      .set({ name: input.name, version: sql`${campaigns.version} + 1`, updatedAt: sql`now()` })
+      .where(and(owned, eq(campaigns.status, 'draft'), eq(campaigns.version, input.version)))
+      .returning({ version: campaigns.version, updatedAt: campaigns.updatedAt, name: campaigns.name });
+    if (!renamed) {
+      const [current] = await tx.select({ status: campaigns.status, version: campaigns.version, updatedAt: campaigns.updatedAt }).from(campaigns).where(owned);
+      if (!current) throw new AppError(404, 'not_found', 'Not found');
+      if (current.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+      throw new AppError(409, 'version_conflict', 'The draft was saved somewhere else', undefined, {
+        currentVersion: current.version,
+        updatedAt: current.updatedAt.toISOString(),
+      });
+    }
+    await admin.audit(tx, {
+      action: 'campaign.renamed',
+      actorUserId: input.ownerId,
+      actorIp: input.ip,
+      resourceType: 'campaign',
+      resourceId: input.id,
+      details: { name: renamed.name },
+    });
+    return { version: renamed.version, updatedAt: renamed.updatedAt.toISOString(), name: renamed.name };
   });
 }
 
