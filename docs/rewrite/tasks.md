@@ -1,16 +1,25 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-20, Sprint 5 in progress; UI paused for flow rethink)
+## Resume here (2026-10-20, Sprint 5 done, awaiting human review)
 
-- **State:** human go-ahead 2026-10-20 (D-079). `build/sprint-5` off `build/sprint-4` (67eca83). FE-40 (D-080) done;
-  FE-41 (D-081, vertical centring) next for fullstack-engineer-2. Team spawned 2026-10-20; agent names in the
-  "Team" line below.
+- **State:** Sprint 5 built and reviewed on `build/sprint-5` (off `build/sprint-4`), not pushed. Stories done: S-014 (api serves the
+  SPA), S-040 (CSV upload + import), S-041 (recipient review), S-034 (citizen email theme), S-050 (test send). Mid-sprint the human
+  replaced the four-step wizard with a checklist campaign page (D-090, D-093..D-096) and renamed the product "Postman" everywhere
+  users see it (D-092). Decisions this sprint: D-078..D-096. Docs in step: `architecture.md` v4.9, `infra.md` v0.13, `ux/` (UX-28).
+- **Runs locally:** `pnpm run setup`, then `localhost:5173` (Vite) or `localhost:3000` (api-served build); mail sink `:8005`.
+  Sign in, create a campaign, upload `postman_sample.csv`, review recipients, write the message, send a test, see it in the sink.
+  Send/Schedule stay unavailable ("Sending arrives in a later release.") until S-052a.
+- **Next sprint candidates:** S-052a/S-052b send pipeline + S-051 confirmation (Send button becomes real), S-042/S-043 mailing lists,
+  S-033 allowed image hosts (also opens the app CSP img-src and closes the preview's image privacy gap), S-060 SES events, S-070 unsubscribe.
+- **Carried items:** import flip re-checks draft status and the non-prod recipient allowlist (S-052a); app `img-src` (S-033).
+- **Watch:** home page JS 145.0 of 150 kB (D-075); stack e2e is flaky only when several agents load the machine at once (one real
+  focus bug found and fixed, 565e319); confirm in CI once pushed.
 - **Human to-dos added this sprint:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027: pick the local part of the `@postman.gov.sg` sender (domain decided, D-089); Q-030: name the `postman.gov.sg` DNS owner for Postwoman's DKIM/MAIL FROM/DMARC records before the first staging send.
 - **Human Pulumi notes from Sprint 5 (infra.md v0.13):** worker-send and worker-jobs must set `MAIL_FROM` (production refuses to start without a bare `@postman.gov.sg` address); worker-jobs needs `s3:ListBucket` on the uploads bucket limited to `campaigns/`; the api role needs `kms:GenerateDataKey` on the files key; new env `APP_ORIGIN` (https) and `SES_OTHER_RATE_PER_S`; alarms `ses_busy` and worker-jobs memory; DNS records wait on Q-030.
 - **Team (spawned 2026-10-20, exact names):** team-lead (PM), system-architect, infra-expert, ux-designer,
   fullstack-engineer (recipients track), fullstack-engineer-2 (delivery track).
 
-# Sprint 5 (build): CSV recipients, review, email theme, test send
+# Sprint 5 (build): CSV recipients, review, email theme, test send (done)
 
 Stories: **S-014** (api serves the SPA), **S-040** (CSV upload + async import), **S-041** (recipient review),
 **S-034** (citizen email theme, added by the human 2026-10-20), **S-050** (test send). Branch `build/sprint-5` off
@@ -69,12 +78,12 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 |---|---|---|---|---|---|---|
 | UX-30 | ux-designer | Checklist campaign page, full screens | D-090; `ux/mockups/flow-directions.html` B; recipients-step.html, test-send.html; UX-26 a11y rules | `ux/mockups/campaign-page.html` | New/half/ready/changed-after-test states; Message section in C's compose look with optional preview text; recipients panel; test form placement; send confirmation; every D-083..D-088 blocker mapped to a section; focus order; 1280×720 and narrow widths | done (1087188, 9664ccf, 714dac9); human approved |
 | FE-42 | fullstack-engineer-2 | Campaign page shell: four sections, From accordion, Message view (subject, preview text, body), sandboxed preview iframe on `preview.html` | UX-30; D-090, D-093..D-095; existing `apps/web/src/campaigns/` | web | Section list with status + summary + Edit, preview column, Send/Schedule header with reason when unavailable, Message section (compose look) with autosave, version conflict and lazy editor kept; stepper and Review page removed; section slots for FE-43/FE-44; existing behaviour tests ported; e2e + axe; budgets green; screenshots | done (4772de2..e6f6f4b, 22fb743, 4056af7; SA-29, UX-31 pass; home JS 145.0/150 kB) |
-| FE-43 | fullstack-engineer | `blockers.ts` restructure (first, standalone) + To section and To view | UX-30; FE-30/31/32 components; UX-27 part 1 rulings; D-088 | web | Recipients panel reuses the upload and review components; `blockers.ts` drives section flags; UX-27 M1, M2, L1-L4 fixed; e2e + axe; screenshots | done (5a6f5f9..33af31c; SA-29 pass); UX-31 part 3 fixes M5, L5-L7 in progress |
+| FE-43 | fullstack-engineer | `blockers.ts` restructure (first, standalone) + To section and To view | UX-30; FE-30/31/32 components; UX-27 part 1 rulings; D-088 | web | Recipients panel reuses the upload and review components; `blockers.ts` drives section flags; UX-27 M1, M2, L1-L4 fixed; e2e + axe; screenshots | done (5a6f5f9..33af31c, 1e71179; SA-29, UX-31 pass) |
 | FE-44 | fullstack-engineer-2 | Test form on the campaign page (FE-38 UI) | UX-30; test-send.html; D-084, D-086; FE-38 API, `lastTest` | web | Addresses (1-5), row picker on the rows API, result and rate-limit copy, Test section flag from `lastTest`; sink To assertion e2e; axe; screenshots | done (1e5918b, e6f6f4b; SA-29, UX-31 pass) |
 | FE-45 | fullstack-engineer-2 | Optional preview text (server + theme) + server preview render endpoint (P-17) | D-090, D-091; D-087 (3); SA P-16, P-17 | core, api, contracts, templating | New nullable column, save route field, plain-text sanitising and cap, included in the test hash; theme uses it as the preheader, blank falls back to automatic | done (5bb2390, eaa1a34; SA-29 pass) |
 | FE-46 | fullstack-engineer-2 | D-092: rename user-facing "Postwoman" to "Postman" | D-092; `apps/web/index.html`, `shell.tsx`, `Footer.tsx`, `auth/*`, `recipients/RecipientsStep.tsx`, `core/identity/otp.ts`, `core/providers/mail.ts`, `core/config.ts` defaults | web, core | No user-visible "Postwoman" left (wordmark, titles, sign-in, footer, error pages, OTP email subject/body/sign-off); code identifiers, package names, DB names untouched; tests updated; screenshots of sign-in and the OTP email | done (62f38f4, e5a8570; SA-29 S6 closed) |
 | SA-29 | system-architect | Review FE-42..FE-45 | ranges | messages | Structure, no duplicated state between sections, hash includes preview text, autosave/version rules kept | done (565e319 last) |
-| UX-31 | ux-designer | Review built campaign page | screenshots | findings to PM | Matches UX-30; focus, live regions, contrast | done (parts 1-3); last fixes in progress |
+| UX-31 | ux-designer | Review built campaign page | screenshots | findings to PM | Matches UX-30; focus, live regions, contrast | done |
 
 ## system-architect (reviews)
 
@@ -107,7 +116,7 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 | UX-26 | A11y spec for upload, polling and test send | `ux/accessibility.md`, `ux/components.md`; WCAG 2.2 AA | `ux/components.md` (FileUpload, CountTile, RecipientPicker, TestSendPanel), `ux/accessibility.md` | Live region rules for progress and "Checking rows" (not chatty), error focus, drag optional (2.5.7), download links named; sent to the PM | done |
 | UX-27 | Review built UI | FE-30, FE-31, FE-36, FE-38 screenshots in `apps/web/ux-review/` and the email in the sink | findings to the PM only | Matches mockups and tokens; focus visible; copy; contrast; no regressions; each finding with screenshot path | todo |
 | UX-29 | Three campaign-flow directions (human request 2026-10-20, flow rethink) | Mobbin refs in the brief; J1-J5; existing mockups | `ux/mockups/flow-directions.html` | A wizard, B checklist page, C compose-like-an-email; 1-2 whole screens each, real copy; where test send and blockers live; gain/lose line each | done (312c707); awaiting human choice |
-| UX-28 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | final pass in progress |
+| UX-28 | Keep ux/ in step | sprint outcome | `ux/` | Docs match what was built | done |
 
 ## Previous state (Sprint 4 done, 2026-10-19)
 
