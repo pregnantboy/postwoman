@@ -4,6 +4,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { ImportStatus, StartedImport } from '@postwoman/contracts';
 import * as admin from '../admin/index.js';
 import { type DbWriter, withTx } from '../db/index.js';
+import { AppError } from '../errors.js';
 import { imports, mailingLists } from './schema.js';
 
 /** True if the officer owns this mailing list and it isn't deleted. Pass the writer (arch §5.4). */
@@ -24,25 +25,28 @@ export const isUploadKeyFor = (key: string, campaignId: number) => UPLOAD_KEY.ex
 
 /**
  * Records an uploaded CSV as a `processing` import of the campaign and audits it; `jobs:import`
- * does the rest (arch §6.1 step 1). The caller has checked ownership, draft status and the object.
+ * checks the object and does the rest (arch §6.1 step 1, infra.md §1.1). The caller has checked
+ * ownership, draft status and the key. A key already used is a 409: one upload, one import.
  */
 export function startCampaignImport(
   db: DbWriter,
-  input: { campaignId: number; actorUserId: number; ip: string | null; key: string; filename: string; size: number; etag: string | null },
+  input: { campaignId: number; actorUserId: number; ip: string | null; key: string; filename: string },
 ): Promise<StartedImport> {
   return withTx(db, async (tx) => {
     const [row] = await tx
       .insert(imports)
-      .values({ campaignId: input.campaignId, s3Key: input.key, etag: input.etag, filename: input.filename })
+      .values({ campaignId: input.campaignId, s3Key: input.key, filename: input.filename })
+      .onConflictDoNothing({ target: imports.s3Key })
       .returning({ id: imports.id, filename: imports.filename, status: imports.status });
+    if (!row) throw new AppError(409, 'import_exists', 'This file has already been added');
     await admin.audit(tx, {
       action: 'campaign.recipients_imported',
       actorUserId: input.actorUserId,
       actorIp: input.ip,
       resourceType: 'campaign',
       resourceId: input.campaignId,
-      details: { importId: row!.id, filename: input.filename, bytes: input.size },
+      details: { importId: row.id, filename: input.filename },
     });
-    return { ...row!, status: row!.status as ImportStatus };
+    return { ...row, status: row.status as ImportStatus };
   });
 }

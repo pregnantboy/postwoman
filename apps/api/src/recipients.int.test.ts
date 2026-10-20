@@ -20,14 +20,13 @@ let a: number;
 let b: number;
 const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
 
-const objects = new Map<string, { size: number; etag: string | null }>();
 const signed: { key: string; size: number }[] = [];
 const uploads: Uploads = {
   presignPut: async (key, size) => {
     signed.push({ key, size });
     return { url: `http://s3.test/uploads/${key}?X-Amz-Signature=x`, expiresAt: new Date(Date.now() + 300_000) };
   },
-  head: async (key) => objects.get(key) ?? null,
+  browserOrigin: async () => 'http://s3.test',
 };
 
 beforeAll(async () => {
@@ -59,7 +58,6 @@ afterAll(async () => {
 
 let campaign: number;
 beforeEach(async () => {
-  objects.clear();
   signed.length = 0;
   await q(`DELETE FROM imports`);
   await q(`DELETE FROM campaigns`);
@@ -127,21 +125,20 @@ describe('upload URL (S-040)', () => {
 });
 
 describe('start import (S-040)', () => {
-  async function uploaded(call: Awaited<ReturnType<typeof as>>, size = 42) {
-    const { key } = (await (await call('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size })).json()) as UploadUrl;
-    objects.set(key, { size, etag: '"abc"' });
+  async function uploaded(call: Awaited<ReturnType<typeof as>>) {
+    const { key } = (await (await call('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size: 42 })).json()) as UploadUrl;
     return key;
   }
 
-  it('creates a processing import and audits it, without the file contents', async () => {
+  it('creates a processing import and audits it; the same upload twice is a 409', async () => {
     const call = await as(a);
     const key = await uploaded(call);
     const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'Flu list.csv' });
     expect(res.status).toBe(201);
     const started = (await res.json()) as { id: number };
     expect(started).toEqual({ id: expect.any(Number), filename: 'Flu list.csv', status: 'processing' });
-    expect(await q(`SELECT campaign_id, mailing_list_id, s3_key, etag, filename, status FROM imports`)).toEqual([
-      { campaign_id: String(campaign), mailing_list_id: null, s3_key: key, etag: '"abc"', filename: 'Flu list.csv', status: 'processing' },
+    expect(await q(`SELECT campaign_id, mailing_list_id, s3_key, filename, status FROM imports`)).toEqual([
+      { campaign_id: String(campaign), mailing_list_id: null, s3_key: key, filename: 'Flu list.csv', status: 'processing' },
     ]);
     expect(await q(`SELECT actor_user_id, action, resource_type, resource_id, details FROM audit_log WHERE action = 'campaign.recipients_imported' AND resource_id = $1`, [String(campaign)])).toEqual([
       {
@@ -149,35 +146,32 @@ describe('start import (S-040)', () => {
         action: 'campaign.recipients_imported',
         resource_type: 'campaign',
         resource_id: String(campaign),
-        details: { importId: started.id, filename: 'Flu list.csv', bytes: 42 },
+        details: { importId: started.id, filename: 'Flu list.csv' },
       },
     ]);
+    const again = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'Flu list.csv' });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ code: 'import_exists' });
+    expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 1 }]);
   });
 
-  it("refuses a key that isn't this campaign's upload, or was never uploaded", async () => {
+  it("refuses a key that isn't this campaign's upload", async () => {
     const call = await as(a);
     const key = await uploaded(call);
     const [{ id: other }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Other') RETURNING id`, [a]);
-    for (const k of [key.replace(`campaigns/${campaign}/`, `campaigns/${other}/`), `campaigns/${campaign}/../x.csv`, 'uploads/x.csv']) {
-      objects.set(k, { size: 1, etag: null });
+    for (const k of [
+      key.replace(`campaigns/${campaign}/`, `campaigns/${other}/`),
+      `campaigns/${campaign}/../x.csv`,
+      `campaigns/${campaign}/${key.split('/')[2]}x`,
+      'uploads/x.csv',
+    ]) {
       const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key: k, filename: 'list.csv' });
       expect(res.status, k).toBe(400);
       expect(await res.json()).toMatchObject({ code: 'invalid_upload' });
     }
-    // Under another campaign's own path, it's that campaign's key, not this one's.
+    // Another campaign of the same officer can't claim it either.
     expect((await call('POST', `/api/campaigns/${other}/imports`, { key, filename: 'list.csv' })).status).toBe(400);
-    objects.delete(key);
-    expect((await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' })).status).toBe(400);
     expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 0 }]);
-  });
-
-  it('refuses an object over 200 MB', async () => {
-    const call = await as(a);
-    const key = await uploaded(call);
-    objects.set(key, { size: UPLOAD_MAX_BYTES + 1, etag: null });
-    const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' });
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ code: 'file_too_large' });
   });
 
   it("another officer gets a 404; a sent campaign a 409", async () => {

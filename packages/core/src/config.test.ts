@@ -75,5 +75,9 @@ describe('loadConfig', () => {
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',
     };
     expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem' });
+    // The local S3 stand-in settings can't reach production (infra.md §1.1).
+    expect(() => loadConfig({ ...prod, S3_BROWSER_ENDPOINT: 'http://localhost:8333', S3_FORCE_PATH_STYLE: 'true' })).toThrow(
+      'Invalid config: S3_BROWSER_ENDPOINT, S3_FORCE_PATH_STYLE',
+    );
   });
 });

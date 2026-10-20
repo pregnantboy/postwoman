@@ -40,25 +40,20 @@ export function recipientRoutes(app: Express, { db, uploads }: { db: DbWriter; u
     },
   });
 
-  // After the browser's PUT: the object must be there and within the cap (S3 already enforced the
-  // signed length; this catches a key that was never uploaded).
+  // After the browser's PUT. The api can't read uploads (no s3:GetObject, infra.md §1.1): S3 enforced
+  // the signed length, and jobs:import fails the import if the object is missing or over the cap.
   route(app, {
     method: 'post', path: '/api/campaigns/:campaignId/imports', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: importBody,
     handler: async ({ params, body }, req, res) => {
       await requireDraft(db, params.campaignId, req.user!.id);
       if (!recipients.isUploadKeyFor(body.key, params.campaignId)) throw new AppError(400, 'invalid_upload', 'Upload the file again');
-      const object = await uploads.head(body.key);
-      if (!object) throw new AppError(400, 'invalid_upload', 'Upload the file again');
-      if (object.size > UPLOAD_MAX_BYTES) throw new AppError(400, 'file_too_large', 'Files can be up to 200 MB');
       const started: StartedImport = await recipients.startCampaignImport(db, {
         campaignId: params.campaignId,
         actorUserId: req.user!.id,
         ip: req.ip ?? null,
         key: body.key,
         filename: body.filename,
-        size: object.size,
-        etag: object.etag,
       });
       res.status(201).json(started);
     },

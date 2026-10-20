@@ -15,6 +15,13 @@
       "when": 1792310368358,
       "tag": "0001_campaign_version",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792468312274,
+      "tag": "0002_imports_s3_key",
+      "breakpoints": true
     }
   ]
 }

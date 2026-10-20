@@ -36,6 +36,8 @@ export const imports = pgTable(
   (t) => [
     check('imports_status_check', isIn(t.status, ['processing', 'ready', 'failed', 'superseded'])),
     check('imports_target_check', sql`num_nonnulls(${t.campaignId}, ${t.mailingListId}) = 1`),
+    // One upload starts one import: the worker deletes the CSV when its import ends (infra.md §1.1).
+    uniqueIndex('imports_s3_key_key').on(t.s3Key),
   ],
 );
 
