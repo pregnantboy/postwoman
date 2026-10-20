@@ -1,12 +1,12 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-20, Sprint 5 planned, awaiting human go-ahead)
+## Resume here (2026-10-20, Sprint 5 in progress)
 
-- **State:** `build/sprint-5` created off `build/sprint-4` (67eca83); Sprint 4 WIP discarded. Sprint 5 tables below,
-  no code yet. Human added S-034 to the sprint (2026-10-20). Team not spawned yet: spawn after the go-ahead, run
-  `ListAgents`, then replace the role names in the tables with the names the agents actually got.
+- **State:** human go-ahead 2026-10-20 (D-079). `build/sprint-5` off `build/sprint-4` (67eca83). FE-40 (D-080) done;
+  FE-41 (D-081, vertical centring) next for fullstack-engineer-2. Team spawned 2026-10-20; agent names in the
+  "Team" line below.
 
-# Sprint 5 (build): CSV recipients, review, email theme, test send (planned)
+# Sprint 5 (build): CSV recipients, review, email theme, test send
 
 Stories: **S-014** (api serves the SPA), **S-040** (CSV upload + async import), **S-041** (recipient review),
 **S-034** (citizen email theme, added by the human 2026-10-20), **S-050** (test send). Branch `build/sprint-5` off
@@ -55,6 +55,7 @@ and committed in one step, and announced to the other engineer first, because bo
 | FE-38 | S-050 test send | backlog S-050; J4; D-022; arch §5.1 `last_test_sent_hash`, §8.3 audit; FE-32 import-rows API; `ux/mockups/test-send.html` (UX-24); legacy `legacy/frontend/src/components/dashboard/create/email/EmailCredentials.tsx` | api route in `apps/api/src/campaigns.ts`, `packages/core/src/campaigns/`, web panel, Playwright | Up to 5 addresses, prefilled with the officer's; "Fill fields using" row picker (default row 1, shows the address); sends the themed email via FE-37; success copy per J4; `last_test_sent_hash` over subject, from name, reply-to, body and the attachment set (empty this sprint); Review shows "You changed the message after your last test" when the hash differs; audit `campaign.test_sent` with the hash and addresses, never the body; per-officer limit on test sends (SA-23 sets the number); Playwright: test email visible in the sink; e2e + axe; SA-27 pass | todo |
 | FE-39 | Review fixes | SA/IE/PM review messages | fix commits | Every finding fixed or disputed in writing to the PM | todo |
 | FE-40 | Human ruling D-080: masthead content in the body column; sign-in page without vertical scroll | D-080; `apps/web/src/shell.tsx`, `auth/LoginPage.tsx`, `Footer.tsx` | `apps/web/` | Masthead bar and panel share the body's `max-w-[72rem]` column, background full width; no scroll at 1280×720, 1366×768, 1440×900, 1920×1080 on both sign-in steps with the masthead collapsed; Playwright checks for both; existing tests and budgets green; screenshots `apps/web/ux-review/fe-40-*.png` | done (e704d4e, b4cf4ef, 9b65b89, b86d915; PM checked screenshots; long-address and generic-error edge cases accepted in D-080) |
+| FE-41 | Human ruling D-081: centre signed-out content vertically | D-081, D-080; `apps/web/src/shell.tsx` | `apps/web/` | Content centred between masthead and footer on sign-in, not-found and error pages; D-080 no-scroll checks still pass at 1280×720; screenshots at 1440×900 and 1920×1080 | todo |
 
 ## system-architect (reviews)
 
