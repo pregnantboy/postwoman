@@ -110,6 +110,10 @@ export function toRow(record: string[], columns: string[], rowNo: number): Row |
   const params: Record<string, string> = {};
   columns.forEach((c, i) => (params[c] = record[i] ?? ''));
   const raw = params.recipient ?? '';
+  // The one email check (SA-23 R11, FE-1 3.1), shared with login and test send: ASCII, one @, a real
+  // domain. Legacy checked only at send, with validator.isEmail
+  // (legacy/worker/src/core/loaders/message-worker/email.class.ts:132-134), and its transactional API
+  // with Joi email({ allowUnicode: false }) (email-transactional.routes.ts:63-71); this is the stricter, ASCII one.
   const email = identity.normaliseEmail(raw);
   const reason: InvalidReason | null =
     record.length !== columns.length ? 'field_count' : raw.trim() === '' ? 'missing_recipient' : email === null ? 'invalid_email' : null;
