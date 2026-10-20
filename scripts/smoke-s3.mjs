@@ -14,9 +14,9 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-process.env.AWS_ENDPOINT_URL_S3 ??= 'http://localhost:8333';
 const s3 = new S3Client({
   region: 'ap-southeast-1',
+  endpoint: process.env.S3_ENDPOINT ?? 'http://localhost:8333',
   forcePathStyle: true,
   // The SDK otherwise signs a CRC32 of the *empty* body into presigned PUT URLs, so the browser's
   // upload fails with BadDigest (real S3 too). The app's S3 client needs the same setting.

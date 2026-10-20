@@ -130,9 +130,8 @@ services:
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: localsecret # SeaweedFS checks it (docker/seaweedfs/s3.json); the fake SES doesn't
       # CSV uploads (infra.md §1.1): presigned URLs are signed for the host the browser reaches.
-      AWS_ENDPOINT_URL_S3: http://s3:8333
+      S3_ENDPOINT: http://s3:8333
       S3_PRESIGN_ENDPOINT: http://localhost:8333
-      S3_FORCE_PATH_STYLE: 'true'
     ports: ['127.0.0.1:${API_HOST_PORT:-3000}:3000']
     depends_on:
       migrate: { condition: service_completed_successfully }

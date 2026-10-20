@@ -40,9 +40,8 @@ const schema = z.object({
   // only: the server-side one (compose: http://s3:8333) and the host presigned URLs are signed for,
   // the one the browser reaches (http://localhost:8333). AWS leaves both unset.
   S3_BUCKET_UPLOADS: z.string().default('uploads'),
-  AWS_ENDPOINT_URL_S3: z.url({ protocol: /^https?$/ }).optional(),
+  S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(), // also turns on path-style (SeaweedFS)
   S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
-  S3_FORCE_PATH_STYLE: z.stringbool().default(false), // local only (SeaweedFS)
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
@@ -72,9 +71,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
   // Local S3 stand-in settings (infra.md §1.1).
-  { key: 'AWS_ENDPOINT_URL_S3', services: ['api', 'worker'], ok: (c) => !c.AWS_ENDPOINT_URL_S3 },
+  { key: 'S3_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.S3_ENDPOINT },
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
-  { key: 'S3_FORCE_PATH_STYLE', services: ['api', 'worker'], ok: (c) => !c.S3_FORCE_PATH_STYLE },
 ];
 
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. */

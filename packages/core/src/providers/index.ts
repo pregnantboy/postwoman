@@ -1,40 +1,4 @@
 // Public interface of the providers module. Other modules import only this file (lint rule postwoman/module-boundaries).
-import { PutObjectCommand, S3Client, type S3ClientConfig } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { Config } from '../config.js';
 
 export { acquireSesToken, buildEmail, createSesMailer, encodeDisplayName, type Mail, type Mailer } from './mail.js';
-
-export interface Uploads {
-  /** Presigned PUT into the uploads bucket that S3 accepts only with a body of exactly `size` bytes. */
-  presignPut(key: string, size: number): Promise<{ url: string; expiresAt: Date }>;
-}
-
-// Long enough to start a 200 MB upload (legacy used 180 s, upload.service.ts:55); SigV4 checks
-// expiry when the request starts, so a slow upload in progress isn't cut off.
-const UPLOAD_URL_TTL_S = 300;
-
-/**
- * The CSV uploads bucket (S-040, infra.md §1.1). Region and credentials come from the SDK (AWS_REGION,
- * task role); endpoints and path-style from config (D-082). URLs are signed for the host the browser
- * reaches: S3_PRESIGN_ENDPOINT locally, the regional endpoint in AWS. The api only signs: it has no
- * s3:GetObject on uploads, so the worker checks the object.
- * `requestChecksumCalculation: 'WHEN_REQUIRED'`, or the SDK signs a CRC32 of the empty body and
- * the browser's PUT fails with BadDigest (infra.md §1).
- */
-export function createUploads(
-  config: Pick<Config, 'S3_BUCKET_UPLOADS' | 'AWS_ENDPOINT_URL_S3' | 'S3_PRESIGN_ENDPOINT' | 'S3_FORCE_PATH_STYLE'>,
-  base: S3ClientConfig = {},
-): Uploads {
-  const opts: S3ClientConfig = { ...base, forcePathStyle: config.S3_FORCE_PATH_STYLE, requestChecksumCalculation: 'WHEN_REQUIRED' };
-  const presigner = new S3Client({ ...opts, endpoint: config.S3_PRESIGN_ENDPOINT ?? config.AWS_ENDPOINT_URL_S3 });
-  const Bucket = config.S3_BUCKET_UPLOADS;
-  return {
-    async presignPut(Key, size) {
-      // ContentLength becomes a signed header, which is how a presigned PUT enforces the size cap.
-      // Content-Type isn't signed, so nothing may trust it (infra.md §1.1).
-      const command = new PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: 'text/csv' });
-      return { url: await getSignedUrl(presigner, command, { expiresIn: UPLOAD_URL_TTL_S }), expiresAt: new Date(Date.now() + UPLOAD_URL_TTL_S * 1000) };
-    },
-  };
-}
+export { createUploadSource, createUploads, type UploadSource, type Uploads } from './uploads.js';

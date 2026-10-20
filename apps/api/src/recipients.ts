@@ -35,7 +35,7 @@ export function recipientRoutes(app: Express, { db, uploads }: { db: DbWriter; u
     handler: async ({ params, body }, req, res) => {
       await requireDraft(db, params.campaignId, req.user!.id);
       // An empty file has no rows, which is the J3 error the officer sees, not the size one (D-082).
-      if (body.size === 0) throw new AppError(400, 'no_rows', 'Your file has no rows');
+      if (body.size === 0) throw new AppError(400, 'empty_file', 'Your file has no rows');
       const key = recipients.newUploadKey(params.campaignId);
       const { url, expiresAt } = await uploads.presignPut(key, body.size);
       res.json({ url, key, expiresAt: expiresAt.toISOString() } satisfies UploadUrl);

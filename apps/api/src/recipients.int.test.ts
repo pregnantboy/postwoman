@@ -97,10 +97,10 @@ describe('upload URL (S-040)', () => {
     expect(signed).toEqual([]);
   });
 
-  it('an empty file is no_rows, not a size error (D-082)', async () => {
+  it('an empty file is empty_file, not a size error (D-082)', async () => {
     const res = await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size: 0 });
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ code: 'no_rows' });
+    expect(await res.json()).toMatchObject({ code: 'empty_file' });
     expect(signed).toEqual([]);
   });
 
