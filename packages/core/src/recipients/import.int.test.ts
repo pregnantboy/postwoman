@@ -213,6 +213,14 @@ describe('jobs:import', () => {
     await abandonImport(deps, id);
     expect(await imp(id)).toMatchObject({ status: 'failed', error: 'internal' });
   });
+
+  it('a late abandon after the live run finished leaves the ready import and its rows alone', async () => {
+    const { id } = await upload('recipient\na@b.sg\nb@b.sg\n');
+    await runImport(deps, id);
+    await abandonImport(deps, id);
+    expect(await imp(id)).toMatchObject({ status: 'ready', row_count: 2 });
+    expect(await rows(id)).toHaveLength(2);
+  });
 });
 
 describe('enqueueImport (R3, D-084 (6))', () => {

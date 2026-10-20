@@ -151,10 +151,12 @@ export async function deleteImportRows(db: DbWriter, importId: number) {
   }
 }
 
-/** Ends a `processing` import as failed and drops its rows. */
+/** Ends a `processing` import as failed and drops its rows; an import already ready or failed is left alone. */
 export async function failImport(db: DbWriter, importId: number, code: ImportError) {
-  await db.execute(sql`UPDATE imports SET status = 'failed', error = ${code}, row_count = 0 WHERE id = ${importId} AND status = 'processing'`);
-  await deleteImportRows(db, importId);
+  const { rowCount } = await db.execute(
+    sql`UPDATE imports SET status = 'failed', error = ${code}, row_count = 0 WHERE id = ${importId} AND status = 'processing'`,
+  );
+  if (rowCount) await deleteImportRows(db, importId);
 }
 
 /**
