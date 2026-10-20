@@ -87,7 +87,6 @@ describe('upload URL (S-040)', () => {
 
   it.each<[Record<string, unknown>, string]>([
     [{ filename: 'list.csv', size: UPLOAD_MAX_BYTES + 1 }, 'over 200 MB'],
-    [{ filename: 'list.csv', size: 0 }, 'empty'],
     [{ filename: 'list.csv', size: 1.5 }, 'not an integer'],
     [{ filename: 'list.xlsx', size: 10 }, 'not a .csv'],
     [{ filename: 'a\u0000.csv', size: 10 }, 'NUL in the name'],
@@ -95,6 +94,13 @@ describe('upload URL (S-040)', () => {
     [{ filename: 'list.csv', size: 10, bucket: 'audit' }, 'extra key'],
   ])('refuses %j (%s)', async (body) => {
     expect((await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, body)).status).toBe(400);
+    expect(signed).toEqual([]);
+  });
+
+  it('an empty file is no_rows, not a size error (D-082)', async () => {
+    const res = await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size: 0 });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'no_rows' });
     expect(signed).toEqual([]);
   });
 

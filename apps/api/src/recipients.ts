@@ -17,7 +17,7 @@ const filename = z
   .refine((s) => s.toLowerCase().endsWith('.csv'), 'Upload a .csv file');
 const uploadBody = z.strictObject({
   filename,
-  size: z.number().int().positive().max(UPLOAD_MAX_BYTES, 'Files can be up to 200 MB'),
+  size: z.number().int().min(0).max(UPLOAD_MAX_BYTES, 'Files can be up to 200 MB'),
 });
 const importBody = z.strictObject({ key: z.string().max(200), filename });
 
@@ -34,6 +34,8 @@ export function recipientRoutes(app: Express, { db, uploads }: { db: DbWriter; u
     params: idParam('campaignId'), query: noQuery, body: uploadBody,
     handler: async ({ params, body }, req, res) => {
       await requireDraft(db, params.campaignId, req.user!.id);
+      // An empty file has no rows, which is the J3 error the officer sees, not the size one (D-082).
+      if (body.size === 0) throw new AppError(400, 'no_rows', 'Your file has no rows');
       const key = recipients.newUploadKey(params.campaignId);
       const { url, expiresAt } = await uploads.presignPut(key, body.size);
       res.json({ url, key, expiresAt: expiresAt.toISOString() } satisfies UploadUrl);

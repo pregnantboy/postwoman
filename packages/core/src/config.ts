@@ -33,10 +33,12 @@ const schema = z.object({
   // Footer legal pages (D-077): legacy's until Postwoman has its own (legacy/frontend/src/locales/en/messages.po:259-268).
   TERMS_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-legal-tnc'),
   PRIVACY_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-privacy'),
-  // CSV uploads (S-040, infra.md §1.1). The browser endpoint is the S3 host presigned URLs are signed
-  // for, local only (compose's api talks to s3:8333, the browser to localhost:8333); AWS leaves it unset.
+  // S3 (S-040, infra.md §1.1, D-082). Every S3 setting comes through here. The endpoints are local
+  // only: the server-side one (compose: http://s3:8333) and the host presigned URLs are signed for,
+  // the one the browser reaches (http://localhost:8333). AWS leaves both unset.
   S3_BUCKET_UPLOADS: z.string().default('uploads'),
-  S3_BROWSER_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  AWS_ENDPOINT_URL_S3: z.url({ protocol: /^https?$/ }).optional(),
+  S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   S3_FORCE_PATH_STYLE: z.stringbool().default(false), // local only (SeaweedFS)
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
@@ -67,7 +69,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
   // Local S3 stand-in settings (infra.md §1.1).
-  { key: 'S3_BROWSER_ENDPOINT', services: ['api'], ok: (c) => !c.S3_BROWSER_ENDPOINT },
+  { key: 'AWS_ENDPOINT_URL_S3', services: ['api', 'worker'], ok: (c) => !c.AWS_ENDPOINT_URL_S3 },
+  { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
   { key: 'S3_FORCE_PATH_STYLE', services: ['api', 'worker'], ok: (c) => !c.S3_FORCE_PATH_STYLE },
 ];
 

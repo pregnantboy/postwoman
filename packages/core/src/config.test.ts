@@ -76,8 +76,7 @@ describe('loadConfig', () => {
     };
     expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem' });
     // The local S3 stand-in settings can't reach production (infra.md §1.1).
-    expect(() => loadConfig({ ...prod, S3_BROWSER_ENDPOINT: 'http://localhost:8333', S3_FORCE_PATH_STYLE: 'true' })).toThrow(
-      'Invalid config: S3_BROWSER_ENDPOINT, S3_FORCE_PATH_STYLE',
-    );
+    const local = { AWS_ENDPOINT_URL_S3: 'http://s3:8333', S3_PRESIGN_ENDPOINT: 'http://localhost:8333', S3_FORCE_PATH_STYLE: 'true' };
+    expect(() => loadConfig({ ...prod, ...local })).toThrow('Invalid config: AWS_ENDPOINT_URL_S3, S3_PRESIGN_ENDPOINT, S3_FORCE_PATH_STYLE');
   });
 });

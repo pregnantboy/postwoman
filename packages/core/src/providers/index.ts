@@ -38,19 +38,19 @@ export interface Uploads {
 const UPLOAD_URL_TTL_S = 300;
 
 /**
- * The CSV uploads bucket (S-040, infra.md §1). Region, credentials and the server-side endpoint
- * come from the SDK's env vars (AWS_REGION, task role, AWS_ENDPOINT_URL_S3). URLs are signed for
- * the host the browser reaches: S3_BROWSER_ENDPOINT locally, the regional endpoint in AWS (infra.md
- * §1.1). The api only signs: it has no s3:GetObject on uploads, so the worker checks the object.
+ * The CSV uploads bucket (S-040, infra.md §1.1). Region and credentials come from the SDK (AWS_REGION,
+ * task role); endpoints and path-style from config (D-082). URLs are signed for the host the browser
+ * reaches: S3_PRESIGN_ENDPOINT locally, the regional endpoint in AWS. The api only signs: it has no
+ * s3:GetObject on uploads, so the worker checks the object.
  * `requestChecksumCalculation: 'WHEN_REQUIRED'`, or the SDK signs a CRC32 of the empty body and
  * the browser's PUT fails with BadDigest (infra.md §1).
  */
 export function createUploads(
-  config: Pick<Config, 'S3_BUCKET_UPLOADS' | 'S3_BROWSER_ENDPOINT' | 'S3_FORCE_PATH_STYLE'>,
+  config: Pick<Config, 'S3_BUCKET_UPLOADS' | 'AWS_ENDPOINT_URL_S3' | 'S3_PRESIGN_ENDPOINT' | 'S3_FORCE_PATH_STYLE'>,
   base: S3ClientConfig = {},
 ): Uploads {
   const opts: S3ClientConfig = { ...base, forcePathStyle: config.S3_FORCE_PATH_STYLE, requestChecksumCalculation: 'WHEN_REQUIRED' };
-  const presigner = new S3Client(config.S3_BROWSER_ENDPOINT ? { ...opts, endpoint: config.S3_BROWSER_ENDPOINT } : opts);
+  const presigner = new S3Client({ ...opts, endpoint: config.S3_PRESIGN_ENDPOINT ?? config.AWS_ENDPOINT_URL_S3 });
   const Bucket = config.S3_BUCKET_UPLOADS;
   return {
     async presignPut(Key, size) {
