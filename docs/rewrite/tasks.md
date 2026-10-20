@@ -16,8 +16,11 @@
   focus bug found and fixed, 565e319); confirm in CI once pushed.
 - **Human to-dos added this sprint:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027: pick the local part of the `@postman.gov.sg` sender (domain decided, D-089); Q-030: name the `postman.gov.sg` DNS owner for Postwoman's DKIM/MAIL FROM/DMARC records before the first staging send.
 - **Human Pulumi notes from Sprint 5 (infra.md v0.13):** worker-send and worker-jobs must set `MAIL_FROM` (production refuses to start without a bare `@postman.gov.sg` address); worker-jobs needs `s3:ListBucket` on the uploads bucket limited to `campaigns/`; the api role needs `kms:GenerateDataKey` on the files key; new env `APP_ORIGIN` (https) and `SES_OTHER_RATE_PER_S`; alarms `ses_busy` and worker-jobs memory; DNS records wait on Q-030.
-- **Team (spawned 2026-10-20, exact names):** team-lead (PM), system-architect, infra-expert, ux-designer,
-  fullstack-engineer (recipients track), fullstack-engineer-2 (delivery track).
+- **Team:** spawned 2026-10-20 as system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; left idle
+  (not stopped) at sprint end so the human can ask follow-ups. A fresh session should spawn a new team and brief it from these docs.
+- **Still open from Sprint 4 (human):** editor screen-reader pass (43 checks), Google Docs/Outlook paste samples, push branches.
+- **Housekeeping:** stale worktree from an earlier session at `/private/tmp/claude-502/.../b9cd32ba-.../scratchpad/s001`;
+  teammates wrote two notes to the human's auto-memory (`route-inconsistencies-to-pm.md`, `one-edit-path-per-thing.md`).
 
 # Sprint 5 (build): CSV recipients, review, email theme, test send (done)
 
