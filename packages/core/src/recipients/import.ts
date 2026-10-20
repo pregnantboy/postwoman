@@ -61,7 +61,9 @@ class ImportFailure extends Error {
 }
 
 /** Legacy header rule: lower-cased, zero-width spaces and BOM removed (parse-csv.service.ts:40-46). */
-export const normaliseHeader = (h: string) => h.toLowerCase().replace(/[\u200B-\u200D\uFEFF]/g, '');
+// Postgres text and jsonb can't hold NUL, so it goes from headers and cells, as draft saves do (arch §5.1).
+const noNul = (s: string) => s.replaceAll('\u0000', '');
+export const normaliseHeader = (h: string) => noNul(h).toLowerCase().replace(/[\u200B-\u200D\uFEFF]/g, '');
 
 /**
  * Bytes to text, failing on anything that isn't UTF-8: Windows-1252 and UTF-16 (whose BOM bytes are
@@ -107,8 +109,9 @@ interface Row {
 /** One CSV record (after the header) as a row; `null` for a blank line, which isn't stored. */
 export function toRow(record: string[], columns: string[], rowNo: number): Row | null {
   if (record.length === 1 && record[0]!.trim() === '') return null;
-  const params: Record<string, string> = {};
-  columns.forEach((c, i) => (params[c] = record[i] ?? ''));
+  // No prototype, so a column headed __proto__ or constructor is just a column.
+  const params: Record<string, string> = Object.create(null);
+  columns.forEach((c, i) => (params[c] = noNul(record[i] ?? '')));
   const raw = params.recipient ?? '';
   // The one email check (SA-23 R11, FE-1 3.1), shared with login and test send: ASCII, one @, a real
   // domain. Legacy checked only at send, with validator.isEmail

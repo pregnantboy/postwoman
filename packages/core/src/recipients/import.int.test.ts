@@ -108,6 +108,16 @@ describe('jobs:import', () => {
     expect(deleted).toEqual([key]);
   });
 
+  it('drops NUL bytes from cells and headers; __proto__ is an ordinary column', async () => {
+    const { id } = await upload('recipient,__proto__,na\u0000me\nann@exam\u0000ple.com,x,A\u0000nn\n');
+    await runImport(deps, id);
+    expect(await imp(id)).toMatchObject({ status: 'ready', row_count: 1, invalid_count: 0, columns: ['recipient', '__proto__', 'name'] });
+    expect((await rows(id)).map((r) => [r.recipient_normalised, r.params])).toEqual([
+      // JSON.parse, because a { __proto__: … } literal sets the prototype instead of a key.
+      ['ann@example.com', JSON.parse('{"recipient":"ann@example.com","__proto__":"x","name":"Ann"}')],
+    ]);
+  });
+
   it.each<[string, string | Buffer, string, string[]]>([
     ['no recipient column', 'email,name\na@b.sg,A\n', 'no_recipient_column', ['email', 'name']],
     ['a header only', 'recipient,name\n', 'no_rows', []],
