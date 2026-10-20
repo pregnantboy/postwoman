@@ -3,15 +3,16 @@ import type { IFilterXSSOptions } from 'xss';
 import { xss } from './xss-options.js';
 
 // Port of legacy/shared/src/templating/template-client.ts and errors.ts: the parts the save path
-// needs (sanitise, parse fields). ponytail: template(), pre/postProcessTemplate and the image-host
-// filter come with sending (cheerio rc.10 pin, FE-2 E2).
+// needs (sanitise, parse fields), with no cheerio, so the web bundle can import it. template() for
+// sending is in template.ts, on its own subpath (P-11).
+// ponytail: legacy's image-host filter (filterImageSources) isn't ported; email never used it.
 
 export class TemplateError extends Error {}
 
 export class TemplateClient {
   constructor(
     private readonly xssOptions: IFilterXSSOptions = {},
-    private readonly lineBreak = '<br />',
+    protected readonly lineBreak = '<br />',
   ) {}
 
   filterXSS(value: string): string {
@@ -24,11 +25,15 @@ export class TemplateClient {
   }
 
   /**
-   * The fields a template uses, lower-cased and unique (legacy parseTemplate :66-158, variables
-   * only). Throws TemplateError with legacy's messages for blank or invalid keywords.
+   * The fields a template uses, lower-cased and unique, and with `params` the tokens to join
+   * (legacy parseTemplate :66-158). Throws TemplateError with legacy's messages for blank or
+   * invalid keywords, and when `recipient` has no value.
    */
-  parseTemplate(templateBody: string): { variables: string[] } {
+  parseTemplate(templateBody: string, params?: Record<string, string>): { variables: string[]; tokens: string[] } {
     const variables = new Set<string>();
+    const tokens: string[] = [];
+    // Keys match case-insensitively; a later duplicate wins, as lodash mapKeys (legacy :76).
+    const dict = Object.fromEntries(Object.entries(params ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     try {
       for (const [tokenType, token] of mustache.parse(templateBody)) {
         if (tokenType === 'name') {
@@ -43,13 +48,24 @@ export class TemplateClient {
             );
           }
           variables.add(key);
-        } else if (tokenType !== 'text') {
+          if (!params) continue;
+          const value = dict[key];
+          if (value) {
+            // A field ending in _url or _link becomes a link (legacy :106-117).
+            tokens.push(key.endsWith('_url') || key.endsWith('_link') ? `<a href="${value}" target="_blank">${value}</a>` : value);
+            continue;
+          }
+          // Other missing or empty fields render as nothing; recipient must have a value.
+          if (key === 'recipient') throw new TemplateError(`Param ${key} not found`);
+        } else if (tokenType === 'text') {
+          tokens.push(String(token));
+        } else {
           throw new TemplateError(
             "Check that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person's Name }} are not allowed, but {{ Person_Name }} is allowed.",
           );
         }
       }
-      return { variables: [...variables] };
+      return { variables: [...variables], tokens };
     } catch (err) {
       const message = (err as Error).message;
       if (message.includes('Unclosed tag')) {

@@ -297,5 +297,7 @@ test('the default build has no /editor harness', async () => {
   const js = files.filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(out, 'assets', f), 'utf8')).join('');
   expect(js).not.toContain('EditorPage');
   expect(js).not.toContain('saved-html');
+  // P-11: template() and cheerio stay on their own subpath, out of every web bundle (cheerio.load's option).
+  expect(js, 'no cheerio in the web build').not.toContain('xmlMode');
   rmSync(out, { recursive: true });
 });
