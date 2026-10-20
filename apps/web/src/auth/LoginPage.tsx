@@ -61,7 +61,7 @@ function Envelope({ children, onSubmit }: { children: ReactNode; onSubmit: (e: F
   return (
     <Card className="relative overflow-hidden shadow-md">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[4.5rem] bg-brand-kraft [clip-path:polygon(0_0,100%_0,50%_100%)]" aria-hidden="true" />
-      <form noValidate onSubmit={onSubmit} className="relative px-8 pt-24 pb-10 sm:px-10">
+      <form noValidate onSubmit={onSubmit} className="relative px-8 pt-20 pb-8 sm:px-10">
         {children}
       </form>
     </Card>
@@ -203,7 +203,7 @@ export function LoginPage() {
         )}
         {live}
         <Envelope onSubmit={submitEmail}>
-          <PageHeading className="mb-6">Sign in</PageHeading>
+          <PageHeading className="mb-4">Sign in</PageHeading>
           <Field id="email" label="Email address" hint="Your .gov.sg email, for example name@agency.gov.sg" error={error} errorKey={errorKey} alert>
             <Input
               id="email"
@@ -212,13 +212,13 @@ export function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mb-6"
+              className="mb-5"
               {...fieldAria('email')}
             />
           </Field>
           <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
         </Envelope>
-        <p className="mt-6 text-center text-sm text-muted-foreground">{TAGLINE}</p>
+        <p className="mt-4 text-center text-sm text-muted-foreground">{TAGLINE}</p>
       </Page>
     );
   }
@@ -227,7 +227,7 @@ export function LoginPage() {
     <Page title="Check your email" heading={null}>
       {live}
       <Envelope onSubmit={submitCode}>
-        <PageHeading className="mb-6">Check your email</PageHeading>
+        <PageHeading className="mb-4">Check your email</PageHeading>
         <Field
           id="code"
           label="Code"
@@ -246,12 +246,12 @@ export function LoginPage() {
             spellCheck={false}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="mb-6 font-semibold tracking-[0.3em] uppercase"
+            className="mb-5 font-semibold tracking-[0.3em] uppercase"
             {...fieldAria('code')}
           />
         </Field>
         <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
-        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button
             type="button"
             variant="outline"
@@ -273,7 +273,7 @@ export function LoginPage() {
           type="button"
           variant="link"
           size="sm"
-          className="mt-3 px-0"
+          className="mt-2 px-0"
           onClick={() => {
             setError(null);
             setStatus('');
@@ -284,7 +284,7 @@ export function LoginPage() {
           Use a different email
         </Button>
       </Envelope>
-      <p className="mt-6 text-center text-sm text-muted-foreground">{TAGLINE}</p>
+      <p className="mt-4 text-center text-sm text-muted-foreground">{TAGLINE}</p>
     </Page>
   );
 }

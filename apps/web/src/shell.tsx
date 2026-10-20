@@ -202,7 +202,8 @@ export function Page({
     </div>
   );
   return (
-    <>
+    // Signed out: the footer sits at the window's foot and the sign-in page fits a laptop screen (D-080).
+    <div className={cn(!signedIn && 'grid min-h-dvh grid-rows-[auto_1fr_auto]')}>
       <title>{`${title} · Postwoman`}</title>
       <a className="skip-link" href="#main">
         Skip to main content
@@ -229,8 +230,8 @@ export function Page({
           </div>
         ) : (
           // Signed-out pages: one centred column, 28 rem, with the logo on top (§6).
-          <div className="flex flex-col items-center px-4 py-12">
-            <Wordmark to="/login" height={40} className="mb-8 text-[1.625rem]" />
+          <div className="flex flex-col items-center px-4 py-6">
+            <Wordmark to="/login" height={40} className="mb-6 text-[1.625rem]" />
             <div className="w-full max-w-[28rem]">
               {head}
               {children}
@@ -239,6 +240,6 @@ export function Page({
         )}
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

@@ -13,6 +13,8 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await axe(page);
+  // D-080: no vertical scroll at 1280×720 (Desktop Chrome's viewport), masthead closed.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
 
   // Masthead (D-077): only "How to identify" is the control; it shows the panel below the bar.
   const identify = page.getByRole('button', { name: 'How to identify' });
