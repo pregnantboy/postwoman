@@ -216,3 +216,4 @@ configured (the image); locally Vite serves the SPA.
 
 | Date | Range | Result | Findings sent |
 |---|---|---|---|
+| 2026-10-20 | SA-24: `infra.md` §1.1 at `e7d2459` (IE-20, D-082) | **Agree 9 of 12; 1 small dispute; 2 gaps.** Agree: presign host, signed Content-Length cap (SDK check: `content-length;host` signed, content-type never), no api `HeadObject`, key layout + unique `s3_key`, deletion + unversioned + 7-day backstop, CORS, CSP from the presigner (needs credentials at boot; `createApp` is sync), 300 s expiry, KMS/bucket policy. Dispute: path-style inferred from the SDK's `AWS_ENDPOINT_URL_S3` (outside `config.ts`); prefer an explicit local-only key or parsing it in the schema. Gaps: worker-jobs S3 client local settings; a 0-byte file gets the 200 MB copy (PM, copy) | infra-expert + team-lead, 2026-10-20 |
