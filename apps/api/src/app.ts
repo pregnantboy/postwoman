@@ -4,9 +4,10 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { ApiErrorBody } from '@postwoman/contracts';
-import { AppError } from '@postwoman/core';
+import { AppError, type Uploads } from '@postwoman/core';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
+import { recipientRoutes } from './recipients.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
@@ -15,9 +16,20 @@ const BODY_LIMIT = '10mb';
 
 /**
  * `auth` wires sessions and the login routes (left out by tests that don't need Redis or the DB).
+ * `uploads` (the S3 uploads bucket) wires the CSV upload routes; it needs `auth`.
  * `routes` registers extra routes before the 404 and error handlers (used by tests).
  */
-export function createApp({ logger, auth, routes }: { logger: Logger; auth?: AuthDeps; routes?: (app: Express) => void }): Express {
+export function createApp({
+  logger,
+  auth,
+  uploads,
+  routes,
+}: {
+  logger: Logger;
+  auth?: AuthDeps;
+  uploads?: Uploads;
+  routes?: (app: Express) => void;
+}): Express {
   const app = express();
   // req.ip is the client, not the ALB, so per-IP limits and audit IPs are real (SA F6).
   app.set('trust proxy', auth?.config.TRUST_PROXY_HOPS ?? 0);
@@ -64,6 +76,7 @@ export function createApp({ logger, auth, routes }: { logger: Logger; auth?: Aut
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
     campaignRoutes(app, auth);
+    if (uploads) recipientRoutes(app, { db: auth.db, uploads });
   }
   routes?.(app);
 

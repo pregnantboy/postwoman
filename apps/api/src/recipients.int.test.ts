@@ -1,0 +1,190 @@
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { UPLOAD_MAX_BYTES, type UploadUrl } from '@postwoman/contracts';
+import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type Uploads } from '@postwoman/core';
+import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
+import { pino } from 'pino';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app.js';
+import { SESSION_COOKIE } from './auth.js';
+
+// S-040 part 1 as server_user: presigned upload URL and the import row (FE-28). S3 is faked here;
+// the signature itself is covered by providers/uploads.test.ts and the browser PUT by e2e-stack.
+let pgc: TestPostgres;
+let stopRedis: () => Promise<unknown>;
+let db: ReturnType<typeof createDb>;
+let redis: ReturnType<typeof createRedis>;
+let server: Server;
+let base: string;
+let a: number;
+let b: number;
+const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
+
+const objects = new Map<string, { size: number; etag: string | null }>();
+const signed: { key: string; size: number }[] = [];
+const uploads: Uploads = {
+  presignPut: async (key, size) => {
+    signed.push({ key, size });
+    return { url: `http://s3.test/uploads/${key}?X-Amz-Signature=x`, expiresAt: new Date(Date.now() + 300_000) };
+  },
+  head: async (key) => objects.get(key) ?? null,
+};
+
+beforeAll(async () => {
+  pgc = await startPostgres();
+  const r = await startRedis();
+  stopRedis = () => r.container.stop();
+  const m = createWriterDb({ DATABASE_URL: pgc.url('migrator_user'), DB_POOL_MAX: 1 });
+  await runMigrations(m.db);
+  await m.end();
+  db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
+  redis = createRedis(r.url);
+  [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
+  server = createApp({
+    logger: pino({ level: 'silent' }),
+    auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => undefined } },
+    uploads,
+  }).listen(0);
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  server?.close();
+  redis?.disconnect();
+  await db?.end();
+  await stopRedis?.();
+  await pgc?.container.stop();
+});
+
+let campaign: number;
+beforeEach(async () => {
+  objects.clear();
+  signed.length = 0;
+  await q(`DELETE FROM imports`);
+  await q(`DELETE FROM campaigns`);
+  [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Flu jab') RETURNING id`, [a]);
+});
+
+async function as(userId: number) {
+  const { id } = await identity.createSession(redis, userId);
+  return (method: string, path: string, body?: unknown, headers: Record<string, string> = { 'x-postwoman-csrf': '1' }) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: { cookie: `${SESSION_COOKIE}=${id}`, 'content-type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+}
+
+describe('upload URL (S-040)', () => {
+  it('signs a PUT for exactly the declared size, under the campaign', async () => {
+    const res = await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, { filename: 'Flu list.CSV', size: 1234 });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as UploadUrl;
+    expect(body.key).toMatch(new RegExp(`^campaigns/${campaign}/[0-9a-f-]{36}\\.csv$`));
+    expect(body.url).toContain(body.key);
+    expect(Date.parse(body.expiresAt)).toBeGreaterThan(Date.now());
+    expect(signed).toEqual([{ key: body.key, size: 1234 }]);
+    expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 0 }]); // nothing until the file is there
+  });
+
+  it.each<[Record<string, unknown>, string]>([
+    [{ filename: 'list.csv', size: UPLOAD_MAX_BYTES + 1 }, 'over 200 MB'],
+    [{ filename: 'list.csv', size: 0 }, 'empty'],
+    [{ filename: 'list.csv', size: 1.5 }, 'not an integer'],
+    [{ filename: 'list.xlsx', size: 10 }, 'not a .csv'],
+    [{ filename: 'a\u0000.csv', size: 10 }, 'NUL in the name'],
+    [{ filename: `${'x'.repeat(252)}.csv`, size: 10 }, '256 characters'],
+    [{ filename: 'list.csv', size: 10, bucket: 'audit' }, 'extra key'],
+  ])('refuses %j (%s)', async (body) => {
+    expect((await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, body)).status).toBe(400);
+    expect(signed).toEqual([]);
+  });
+
+  it('allows exactly 200 MB', async () => {
+    expect((await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size: UPLOAD_MAX_BYTES })).status).toBe(200);
+  });
+
+  it("another officer's campaign is a 404; no CSRF header is a 403; no session is a 401", async () => {
+    const body = { filename: 'list.csv', size: 10 };
+    expect((await (await as(b))('POST', `/api/campaigns/${campaign}/upload`, body)).status).toBe(404);
+    expect((await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, body, {})).status).toBe(403);
+    const anon = await fetch(`${base}/api/campaigns/${campaign}/upload`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-postwoman-csrf': '1' },
+      body: JSON.stringify(body),
+    });
+    expect(anon.status).toBe(401);
+    expect(signed).toEqual([]);
+  });
+
+  it('only drafts take recipients (409 not_editable)', async () => {
+    await q(`UPDATE campaigns SET status = 'sent' WHERE id = $1`, [campaign]);
+    const res = await (await as(a))('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size: 10 });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'not_editable' });
+  });
+});
+
+describe('start import (S-040)', () => {
+  async function uploaded(call: Awaited<ReturnType<typeof as>>, size = 42) {
+    const { key } = (await (await call('POST', `/api/campaigns/${campaign}/upload`, { filename: 'list.csv', size })).json()) as UploadUrl;
+    objects.set(key, { size, etag: '"abc"' });
+    return key;
+  }
+
+  it('creates a processing import and audits it, without the file contents', async () => {
+    const call = await as(a);
+    const key = await uploaded(call);
+    const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'Flu list.csv' });
+    expect(res.status).toBe(201);
+    const started = (await res.json()) as { id: number };
+    expect(started).toEqual({ id: expect.any(Number), filename: 'Flu list.csv', status: 'processing' });
+    expect(await q(`SELECT campaign_id, mailing_list_id, s3_key, etag, filename, status FROM imports`)).toEqual([
+      { campaign_id: String(campaign), mailing_list_id: null, s3_key: key, etag: '"abc"', filename: 'Flu list.csv', status: 'processing' },
+    ]);
+    expect(await q(`SELECT actor_user_id, action, resource_type, resource_id, details FROM audit_log WHERE action = 'campaign.recipients_imported' AND resource_id = $1`, [String(campaign)])).toEqual([
+      {
+        actor_user_id: String(a),
+        action: 'campaign.recipients_imported',
+        resource_type: 'campaign',
+        resource_id: String(campaign),
+        details: { importId: started.id, filename: 'Flu list.csv', bytes: 42 },
+      },
+    ]);
+  });
+
+  it("refuses a key that isn't this campaign's upload, or was never uploaded", async () => {
+    const call = await as(a);
+    const key = await uploaded(call);
+    const [{ id: other }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Other') RETURNING id`, [a]);
+    for (const k of [key.replace(`campaigns/${campaign}/`, `campaigns/${other}/`), `campaigns/${campaign}/../x.csv`, 'uploads/x.csv']) {
+      objects.set(k, { size: 1, etag: null });
+      const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key: k, filename: 'list.csv' });
+      expect(res.status, k).toBe(400);
+      expect(await res.json()).toMatchObject({ code: 'invalid_upload' });
+    }
+    // Under another campaign's own path, it's that campaign's key, not this one's.
+    expect((await call('POST', `/api/campaigns/${other}/imports`, { key, filename: 'list.csv' })).status).toBe(400);
+    objects.delete(key);
+    expect((await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' })).status).toBe(400);
+    expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 0 }]);
+  });
+
+  it('refuses an object over 200 MB', async () => {
+    const call = await as(a);
+    const key = await uploaded(call);
+    objects.set(key, { size: UPLOAD_MAX_BYTES + 1, etag: null });
+    const res = await call('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: 'file_too_large' });
+  });
+
+  it("another officer gets a 404; a sent campaign a 409", async () => {
+    const key = await uploaded(await as(a));
+    expect((await (await as(b))('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' })).status).toBe(404);
+    await q(`UPDATE campaigns SET status = 'sent' WHERE id = $1`, [campaign]);
+    expect((await (await as(a))('POST', `/api/campaigns/${campaign}/imports`, { key, filename: 'list.csv' })).status).toBe(409);
+    expect(await q(`SELECT count(*)::int AS n FROM imports`)).toEqual([{ n: 0 }]);
+  });
+});

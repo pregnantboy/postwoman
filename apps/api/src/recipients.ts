@@ -1,0 +1,66 @@
+import type { Express } from 'express';
+import { z } from 'zod';
+import { UPLOAD_FILENAME_MAX, UPLOAD_MAX_BYTES, type StartedImport, type UploadUrl } from '@postwoman/contracts';
+import { AppError, campaigns, recipients, type DbWriter, type Uploads } from '@postwoman/core';
+import { idParam, ownCampaign } from './access.js';
+import { noQuery, route } from './route.js';
+
+// S-040 CSV upload, straight to S3 (arch §6.1 step 1; legacy took the same two steps,
+// legacy/backend/src/core/services/upload.service.ts getUploadParameters + the upload-complete route).
+// `.csv` only in MVP (J3; .xlsx is S-121). Postgres text can't hold NUL, so it's a 400 (SA-20).
+const filename = z
+  .string()
+  .trim()
+  .min(1)
+  .max(UPLOAD_FILENAME_MAX)
+  .refine((s) => !s.includes('\u0000'), 'File names cannot contain NUL characters')
+  .refine((s) => s.toLowerCase().endsWith('.csv'), 'Upload a .csv file');
+const uploadBody = z.strictObject({
+  filename,
+  size: z.number().int().positive().max(UPLOAD_MAX_BYTES, 'Files can be up to 200 MB'),
+});
+const importBody = z.strictObject({ key: z.string().max(200), filename });
+
+/** Recipients change only on drafts (legacy canEditCampaign, campaign.middleware.ts:28-44). */
+async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {
+  const draft = await campaigns.getDraft(db, campaignId, ownerId);
+  if (!draft) throw new AppError(404, 'not_found', 'Not found');
+  if (draft.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+}
+
+export function recipientRoutes(app: Express, { db, uploads }: { db: DbWriter; uploads: Uploads }) {
+  route(app, {
+    method: 'post', path: '/api/campaigns/:campaignId/upload', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: uploadBody,
+    handler: async ({ params, body }, req, res) => {
+      await requireDraft(db, params.campaignId, req.user!.id);
+      const key = recipients.newUploadKey(params.campaignId);
+      const { url, expiresAt } = await uploads.presignPut(key, body.size);
+      res.json({ url, key, expiresAt: expiresAt.toISOString() } satisfies UploadUrl);
+    },
+  });
+
+  // After the browser's PUT: the object must be there and within the cap (S3 already enforced the
+  // signed length; this catches a key that was never uploaded).
+  route(app, {
+    method: 'post', path: '/api/campaigns/:campaignId/imports', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: importBody,
+    handler: async ({ params, body }, req, res) => {
+      await requireDraft(db, params.campaignId, req.user!.id);
+      if (!recipients.isUploadKeyFor(body.key, params.campaignId)) throw new AppError(400, 'invalid_upload', 'Upload the file again');
+      const object = await uploads.head(body.key);
+      if (!object) throw new AppError(400, 'invalid_upload', 'Upload the file again');
+      if (object.size > UPLOAD_MAX_BYTES) throw new AppError(400, 'file_too_large', 'Files can be up to 200 MB');
+      const started: StartedImport = await recipients.startCampaignImport(db, {
+        campaignId: params.campaignId,
+        actorUserId: req.user!.id,
+        ip: req.ip ?? null,
+        key: body.key,
+        filename: body.filename,
+        size: object.size,
+        etag: object.etag,
+      });
+      res.status(201).json(started);
+    },
+  });
+}
