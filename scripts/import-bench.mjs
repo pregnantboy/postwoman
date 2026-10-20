@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
+import { clearInterval, setInterval } from 'node:timers';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 // eslint-disable-next-line no-restricted-imports -- the root has no workspace links; this runs the built core
 import { createDb, createUploadSource, recipients } from '../packages/core/dist/index.js';
