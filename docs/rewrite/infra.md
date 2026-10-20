@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.12, Sprint 5 spec: browser CSV upload path (IE-20, §1.1). v0.11 was Sprint 2 as built (code at 647967f).** Checked against:
+Owner: infra-expert. Status: **v0.13, Sprint 5 as built (IE-24, code at 3d45b97): CSV upload path (§1.1, D-082), SPA served by `api` (S-014), test send and `rl:ses:other` (§6, §7, §9), sender domain `postman.gov.sg` (D-089).** Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -67,7 +67,7 @@ the static `web` SPA.
 
 | Component | Legacy (IE-1) | AWS service and settings | Why |
 |---|---|---|---|
-| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml`. CSP: `font-src 'self'` (fonts are self-hosted, D-073 / FE-25). **Must-have before the first deploy (backlog S-014):** at 1bb3198 the api doesn't serve the SPA yet (no `express.static`; Vite serves it locally), so the CSP covers only API responses. The SPA's CSP comes from the same helmet middleware: mount the static route after `helmet(...)` in `apps/api/src/app.ts`, and extend the header test to `/` and one `/assets/*` file. There is no CloudFront or ALB response-header policy to keep in sync (D-027). **Follow-up:** tighten `style-src` from helmet's default (`'self' https: 'unsafe-inline'`). The editor stores inline `style` attributes (alignment, colour), so the candidate is `style-src-elem 'self'` plus `style-src-attr 'unsafe-inline'`; check it against TipTap and the preview iframe before switching | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
+| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml`. CSP: `font-src 'self'` (fonts are self-hosted, D-073 / FE-25), `connect-src 'self' <uploads origin>` (§1.1). **As built (S-014):** `apps/api/src/spa.ts` mounts `apps/web/dist` after helmet and every router: hashed `/assets/*` get `public, max-age=31536000, immutable`, `index.html` and other files `no-cache`; `/api`, `/v1`, `/assets`, `/email` and `/health` never fall through to `index.html`; production refuses to start without the build (`apps/api/src/main.ts`). Email images (the crest) are served from `/email/*` on `APP_ORIGIN` with `Cross-Origin-Resource-Policy: cross-origin`, because mail clients load them. The email preview is its own document, `GET /api/campaigns/:id/preview.html` in a sandboxed iframe, with its own CSP `default-src 'none'; img-src https: data: <APP_ORIGIN>; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` (`apps/api/src/campaigns.ts`): scripts, fetches and forms are all off; images from any https host load as they will in the inbox, which reveals the officer's IP to those hosts until S-033 limits image hosts. There is no CloudFront or ALB response-header policy to keep in sync (D-027). **Follow-up:** tighten `style-src` from helmet's default (`'self' https: 'unsafe-inline'`). The editor stores inline `style` attributes (alignment, colour), so the candidate is `style-src-elem 'self'` plus `style-src-attr 'unsafe-inline'`; check it against TipTap and the preview iframe before switching | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
 | `api` (Express 5, D-037: officer routes, public API `/v1`, citizen routes; transactional email sent synchronously) | Elastic Beanstalk Docker + a second "callback" EB environment (`legacy/.github/workflows/deploy-eb.yml:71-216`) | ECS on Fargate, behind a public ALB with a regional AWS WAF | No public provider callbacks exist any more, so one service is enough |
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
@@ -476,12 +476,26 @@ specific roles, never `*` in the account:
   (`reference/usesend/apps/web/src/server/service/ses-settings-service.ts`).
 
 **Identities:**
-- **One Postwoman sender identity (D-052)** for every email, campaign and transactional, on Postwoman's
-  own domain (legacy used `mail.postman.gov.sg`, `legacy/backend/src/core/config.ts:842-843`;
-  Postwoman's is to be decided, Q-009). Created by IaC:
-  - Easy DKIM (2048-bit);
-  - **custom MAIL FROM** subdomain (`bounce.<domain>`, MX + SPF), so SPF aligns for DMARC;
-  - DMARC record published by the zone owner.
+- **One Postwoman sender identity (D-052)** for every email, campaign and transactional: the **domain identity
+  `postman.gov.sg`** (D-089; the local part of the address is Q-027). Legacy sends from `mail.postman.gov.sg`
+  (`legacy/backend/src/core/config.ts:842-843`), a different name, so the two don't clash; SES lets the same
+  domain be verified in several accounts, each with its own DKIM selectors, so legacy's records stay untouched.
+  Created by IaC (Pulumi), DNS records added by the zone owner (Q-030: the zone sits in Cloudflare with legacy's
+  operators, `legacy/docs/downtime-procedure/index.md:20`):
+  - **Easy DKIM, 2048-bit:** three CNAMEs `<token>._domainkey.postman.gov.sg`;
+  - **custom MAIL FROM** `bounce.postman.gov.sg`: MX `10 feedback-smtp.ap-southeast-1.amazonses.com` and TXT
+    `v=spf1 include:amazonses.com -all`, so SPF aligns for DMARC; behaviour on MX failure "use default"
+    (`amazonses.com`) so a DNS slip delays alignment rather than sending;
+  - **DMARC** `_dmarc.postman.gov.sg`, one record shared by everything that sends as `postman.gov.sg`: start at
+    `p=none` with aggregate reports (`rua`) to a mailbox OGP reads; move to `p=quarantine` once a few weeks of
+    reports show only aligned mail from SES (and any other known senders); then `p=reject`. The zone owner sets
+    it; staging sends start at `p=none`.
+- **App side (as built, `packages/core/src/config.ts`):** `MAIL_FROM` is a bare address; production refuses one
+  outside `@postman.gov.sg` (api and worker). The display name is per email: `"<from name> via Postman"` for
+  campaigns and tests (D-066), `Postman` for OTP (D-089), RFC 5322/2047-encoded (`packages/core/src/providers/mail.ts`).
+  SES tags `kind=otp` / `kind=test` mark non-campaign mail. `ConfigurationSetName` is not sent yet: it comes with
+  S-060 (event ingest), as `pw-<env>-no-tracking` for non-campaign mail; until then account-level suppression
+  still applies.
 - **No agency custom From domains in MVP** (D-052; S-113 is below the cut line). Agencies publish no
   DNS records, the app creates no SES identities at runtime, and there is no admin console. If custom
   From domains return, they come back with the runtime identity flow and the IAM above.
@@ -530,7 +544,8 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Aurora | CPU > 70% (writer and reader); connections > 80%; oldest transaction > 10 min; **`AuroraReplicaLag` > 2 s for 5 min** (normally milliseconds); `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
 | ElastiCache | Memory > 60% (with `noeviction`, full means writes fail and sending stops); replication lag; failover event; CPU > 70% (Redis is single-threaded) |
 | Login (OTP) | App metrics via EMF from `api` log lines (namespace `Postwoman`; the awslogs driver needs no EMF header): `rate_limited` (dimensions `service=api`, `limiter` = `ip`, `email` or `global`) with `limiter=global` **> 0** → alarm (the D-056 ceiling tripped; treat missing data as not breaching); `otp_sent` (dimension `service=api`) above its anomaly-detection band for 15 min → alarm. Bounces on OTP mail > 50 per hour once SES event ingest lands (S-060; OTP sends carry the SES tag `kind=otp`). Thresholds PROPOSED until Q-012. Under D-052 anyone can make Postwoman mail any `.gov.sg` address, and bounces count against the one shared sender |
-| ECS | Task restarts > 3 per 10 min |
+| SES other bucket | EMF metric `ses_busy` (namespace `Postwoman`, dimensions `service`, `limiter=ses_other`; from `apps/api/src/auth.ts` for OTP and test send) **> 10 in 5 min** → alarm: the 90/s `rl:ses:other` reserve is exhausted (OTP flood or a reserve too small). Missing data is not breaching |
+| ECS | Task restarts > 3 per 10 min; **worker-jobs memory utilisation > 70% for 5 min** (no Node heap cap, so this is the early warning before an out-of-memory kill) |
 | Synthetics | Failing 2 runs in a row |
 | Security | `BreakGlass` sign-in; GuardDuty high findings |
 
@@ -607,15 +622,23 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
   published as an EMF metric.
 
 **`worker-jobs`.**
-- Min 1, max 3, scaling on SQS oldest-message age and the `jobs` backlog.
-- A 1M-row import is a streamed parse plus `COPY`, a few minutes in one task.
+- **1 vCPU / 2 GB** per task. Min 1, max 3, scaling on SQS oldest-message age and the `jobs` backlog.
+- A 1M-row import is a streamed parse plus 10k-row chunked inserts (`IMPORT_CHUNK_ROWS`). Measured in the Linux
+  image (FE-29): 1M rows in 12 s, peak RSS 336 MB at one import per worker and 376 MB at two; the process idles at
+  216 MB and each import adds about 25 MB, flat in the row count. **No `--max-old-space-size` cap**: a 160 MB heap
+  would keep a pure import under 300 MB but risks out-of-memory kills for later jobs (exports); the memory alarm in §7 covers it.
+- Each import holds a session advisory lock on its own pool client for the whole run (IE-21), so one import uses
+  2 of the task's `DB_POOL_MAX` 10 connections.
 - Event ingest of about 1-1.5 M events per 500k campaign (architecture §6.3) arrives over hours and
   is batched per SQS receive (10 messages).
 
 **ElastiCache sizing.**
 - A 1M campaign is 20,000 chunk jobs (ADR 0001). A BullMQ job hash with IDs-only payload is about
   1-2 KB, so about 40 MB per 1M campaign.
-- Sessions, OTPs and rate-limit keys are a few MB.
+- Sessions, OTPs and rate-limit keys are a few MB. The Sprint 5 keys are small and always carry a TTL: `rl:ses:other`
+  (one hash, `PEXPIRE` 10 s), `rl:test:user:<userId>` (a rolling-hour sorted set of at most 20 entries, about 2 KB per
+  officer who tested in the last hour, `PEXPIRE` 1 h, D-084), and an import job is about 2 KB whatever the file size
+  (data `{ importId }`, `removeOnComplete: true`, `removeOnFail` 1,000 or 7 days).
 - **Set `removeOnComplete` (e.g. `{ age: 3600, count: 1000 }`) and `removeOnFail` (e.g. 7 days) on
   every queue.** BullMQ keeps completed jobs by default, and with `noeviction` memory only grows.
 - Keep the events stream trimmed (BullMQ `streams.events.maxLen`, default ≈ 10k).
@@ -855,11 +878,11 @@ Pro token enters only as a BuildKit secret (`npm_token` from `NPM_TASKFORCESH_TO
 step, through a user-level `.npmrc` placeholder line (§5); it is in no layer and no file of the image.
 Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 
-**Configuration.** One config schema in `packages/core`; compose uses only its names. S3 (§1.1, D-082): `S3_BUCKET_UPLOADS`, and locally `S3_ENDPOINT=http://s3:8333` (api, worker) and `S3_PRESIGN_ENDPOINT=http://localhost:8333` (api); production refuses both endpoints; path-style is on whenever `S3_ENDPOINT` is set. AWS endpoint
+**Configuration.** One config schema in `packages/core`; compose uses only its names. `APP_ORIGIN` (api; public origin for email images and links, production requires `https://`). `SES_OTHER_RATE_PER_S` (90). S3 (§1.1, D-082): `S3_BUCKET_UPLOADS`, and locally `S3_ENDPOINT=http://s3:8333` (api, worker) and `S3_PRESIGN_ENDPOINT=http://localhost:8333` (api); production refuses both endpoints; path-style is on whenever `S3_ENDPOINT` is set. AWS endpoint
 overrides are schema keys too (D-082): `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SES_ENDPOINT` (FE-37; replaces the SDK's
 `AWS_ENDPOINT_URL_SESV2`); `AWS_ENDPOINT_URL_SQS` stays until S-060 adds an SQS client. Prod leaves them unset (and refuses the S3 and SES ones), so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
-`DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5), `MAIL_FROM`
-(plain, required in production; the address waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
+`DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5); `MAIL_FROM` (api and worker;
+plain bare address, production requires `@postman.gov.sg`, D-089; the local part waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
 `OTP_IP_VERIFIES_PER_15_MIN` (200), `OTP_GLOBAL_SENDS_PER_10_MIN` (3000) (D-054, D-056; PROPOSED until Q-012). SES uses the SDK's
 `AWS_REGION` and the task role. Build-time, test only: `VITE_EDITOR_HARNESS=1` compiles the `/editor` test harness into the SPA. Only
@@ -917,20 +940,21 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **ECS task definitions:** set `linuxParameters.initProcessEnabled = true` (compose uses `init: true`), so
   SIGTERM reaches Node and BullMQ workers drain on scale-in and deploys. The image runs as `node`
   (uid 1000); `readonlyRootFilesystem` can be enabled once the app is confirmed not to write outside `/tmp`.
-- **ECS task environment** (names from `packages/core/src/config.ts` at 647967f; the image sets `NODE_ENV=production`):
+- **ECS task environment** (names from `packages/core/src/config.ts` at 3d45b97; the image sets `NODE_ENV=production`):
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM` (Q-027), `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
-  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
-  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=<local part>@postman.gov.sg` (D-089, Q-027), `APP_ORIGIN=https://<app hostname>` (Q-009), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
+  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
-  Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 647967f): all three
-  need `DB_SSL_ROOT_CERT` and `DB_OPTIONS`; `api` and `worker-*` need a `rediss://` `REDIS_URL`; only `api` needs
-  `OTP_HMAC_KEY`, `MAIL_FROM`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
-- **SES in IaC:** the one sender identity (Easy DKIM, MAIL FROM, and the DKIM/MX/SPF records in the
-  Route 53 zone), both configuration sets and their event destinations. Nothing is created at runtime
+  Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 3d45b97): all three
+  need `DB_SSL_ROOT_CERT` and `DB_OPTIONS`; `api` and `worker-*` need a `rediss://` `REDIS_URL`, a `@postman.gov.sg` `MAIL_FROM`, and no
+  `S3_ENDPOINT`/`SES_ENDPOINT`; only `api` needs an `https://` `APP_ORIGIN`, no `S3_PRESIGN_ENDPOINT`,
+  `OTP_HMAC_KEY`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
+- **SES in IaC:** the one sender identity (`postman.gov.sg`, Easy DKIM, MAIL FROM `bounce.postman.gov.sg`; the DKIM/MX/SPF/DMARC records go in the
+  `postman.gov.sg` zone, whose owner is Q-030, §6), both configuration sets and their event destinations. Nothing is created at runtime
   (D-052).
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
@@ -948,7 +972,8 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 |---|---|---|
 | Q-I1, Q-I3 | *Withdrawn:* Twilio/SMS (D-015) | — |
 | Q-I2 [Q-010] | Observability outside Singapore (Datadog US1, Sentry) acceptable, or AWS-native in-region only? | Residency |
-| Q-I4 [Q-009] | Postwoman's own hostname, and who owns the parent zone (delegation to Route 53)? MOM part withdrawn (Q-014 moot, D-045) | ACM, ALB, SES sender domain |
+| Q-I4 [Q-009] | Postwoman's own hostname, and who owns the parent zone (delegation to Route 53)? MOM part withdrawn (Q-014 moot, D-045) | ACM, ALB (the sender domain is now `postman.gov.sg`, D-089) |
+| Q-I16 [Q-030] | Who owns the `postman.gov.sg` DNS zone (Cloudflare, legacy's operators), and can they add Postwoman's 3 DKIM CNAMEs, the `bounce.postman.gov.sg` MX + SPF and the shared `_dmarc` record before the first staging send? | SES identity verification and DMARC alignment (§6) |
 | Q-I5 [Q-016] | Accept in-region-only DR, and backups that keep data up to 14 days past redaction? | Residency vs resilience; privacy notice |
 | Q-I6 [Q-016] | *Answered:* Aurora PostgreSQL (D-051) | — |
 | Q-I7 [Q-016] | GCC 2.0 accounts (which guardrails?) or an OGP-managed organization? | §3-§4 |
@@ -994,3 +1019,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-20 | system-architect → infra-expert (SA-24) | IE-20 §1.1 | 9 agree; key name drift; path-style derived from a raw env var breaks the one-schema rule; worker S3 client settings missing | Took the FE-28 code's names: `S3_BROWSER_ENDPOINT`, explicit local-only `S3_FORCE_PATH_STYLE` (production refuses `true`); worker client settings added. Empty-file copy goes to the PM |
 | 2026-10-20 | team-lead (D-082) | SA-24 dispute on S3 config | Schema-only S3 settings | `S3_ENDPOINT` + `S3_BROWSER_ENDPOINT` in the schema, path-style derived from them, `S3_FORCE_PATH_STYLE` dropped; worker client settings; 0-byte file gets the "no rows" error |
 | 2026-10-20 | team-lead (D-082 final, 40117b0) | S3/SES config names | Final names | `S3_ENDPOINT` + `S3_PRESIGN_ENDPOINT`, path-style whenever `S3_ENDPOINT` is set, `SES_ENDPOINT` replaces `AWS_ENDPOINT_URL_SESV2`; no SDK env endpoint reads |
+| 2026-10-20 | infra-expert (IE-24) | Sprint 5 code at 3d45b97 | infra.md against config, compose, SPA, upload and SES code | v0.13: §1 SPA as built, `/email/*` CORP, preview.html CSP (image-host IP leak until S-033); §6 `postman.gov.sg` identity, DKIM, MAIL FROM `bounce.`, DMARC none → quarantine → reject (D-089, Q-030), `MAIL_FROM` domain check; §7 `ses_busy` and worker-jobs memory alarms; §9 worker-jobs 1 vCPU / 2 GB without heap cap, Sprint 5 Redis keys; §12 `APP_ORIGIN`, `SES_OTHER_RATE_PER_S`. §1.1 upload bucket, CORS, lifecycle and D-082 keys checked: match |
