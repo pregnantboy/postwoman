@@ -48,7 +48,7 @@ describe('loadConfig', () => {
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
     ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
-    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL'],
+    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
@@ -57,7 +57,7 @@ describe('loadConfig', () => {
   it('production worker and migrate boot without the api-only keys', () => {
     const db = { NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', DB_OPTIONS: '-c lock_timeout=10s' };
     expect(loadConfig(db, 'migrate')).toMatchObject({ DB_OPTIONS: '-c lock_timeout=10s' });
-    expect(loadConfig({ ...db, REDIS_URL: 'rediss://app:pw@r:6379' }, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379' });
+    expect(loadConfig({ ...db, REDIS_URL: 'rediss://app:pw@r:6379', MAIL_FROM: 'donotreply@postman.gov.sg' }, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379' });
   });
 
   it('production api needs DB TLS, rediss:// and real sender/OTP key values', () => {
@@ -67,7 +67,7 @@ describe('loadConfig', () => {
       DB_SSL_ROOT_CERT: '/ca.pem',
       DB_OPTIONS: '-c statement_timeout=30s',
       REDIS_URL: 'rediss://app:pw@r:6379',
-      MAIL_FROM: 'Postwoman <donotreply@example.gov.sg>',
+      MAIL_FROM: 'donotreply@postman.gov.sg',
       CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
       TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
       PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
@@ -82,6 +82,19 @@ describe('loadConfig', () => {
     // The local S3 stand-in settings can't reach production (infra.md §1.1).
     const local = { S3_ENDPOINT: 'http://s3:8333', S3_PRESIGN_ENDPOINT: 'http://localhost:8333' };
     expect(() => loadConfig({ ...prod, ...local })).toThrow('Invalid config: S3_ENDPOINT, S3_PRESIGN_ENDPOINT');
+    // D-089: only a bare address on exactly postman.gov.sg, any case.
+    expect(loadConfig({ ...prod, MAIL_FROM: 'DoNotReply@Postman.Gov.SG' })).toMatchObject({ MAIL_FROM: 'DoNotReply@Postman.Gov.SG' });
+    for (const MAIL_FROM of [
+      'Postman <donotreply@postman.gov.sg>',
+      'donotreply@mail.postman.gov.sg',
+      'donotreply@postman.gov.sg.evil.com',
+      'donotreply@postmangov.sg',
+      'donotreply@postman.gov.sg ',
+      'a..b@postman.gov.sg',
+      'donotreply@example.gov.sg',
+    ]) {
+      expect(() => loadConfig({ ...prod, MAIL_FROM }), MAIL_FROM).toThrow('Invalid config: MAIL_FROM');
+    }
     // Nor the fake SES (D-082).
     expect(() => loadConfig({ ...prod, SES_ENDPOINT: 'http://ses:8005' })).toThrow('Invalid config: SES_ENDPOINT');
   });

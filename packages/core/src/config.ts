@@ -25,8 +25,9 @@ const schema = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
   // Proxy hops in front of the api: 1 behind the ALB, 0 locally. Sets req.ip for per-IP limits (S-010).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
-  // The one Postwoman sender (D-052). Q-027 is open, so production must set it; the default is local only.
-  MAIL_FROM: z.string().default('Postwoman <donotreply@postwoman.localhost>'),
+  // The one Postwoman sender address, bare: the display name is set per email (D-052, D-066). Production
+  // sends only from @postman.gov.sg (D-089; the local part is Q-027); the default is local only.
+  MAIL_FROM: z.string().default('donotreply@postwoman.localhost'),
   // Sends per second for every non-campaign email (OTP, test sends, later transactional): the
   // rl:ses:other bucket, the 90/s left after campaigns at a 500/s SES quota (arch §6.2, D-028).
   SES_OTHER_RATE_PER_S: z.coerce.number().int().min(1).default(90),
@@ -58,6 +59,9 @@ const schema = z.object({
 });
 
 export type Config = z.infer<typeof schema>;
+
+const ATOM = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const POSTMAN_SENDER = new RegExp(`^${ATOM}(\\.${ATOM})*@postman\\.gov\\.sg$`, 'i');
 export type Service = 'api' | 'worker' | 'migrate';
 
 // TLS can be off only outside AWS (S-007); local-only defaults can't reach production. Each
@@ -67,7 +71,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // else no statement or transaction timeout (infra §3)
   { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_OPTIONS },
   { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
-  { key: 'MAIL_FROM', services: ['api'], ok: (c) => !c.MAIL_FROM.includes('.localhost>') },
+  // D-089: a bare dot-atom address on exactly postman.gov.sg, so no display name and no look-alike domain.
+  { key: 'MAIL_FROM', services: ['api', 'worker'], ok: (c) => POSTMAN_SENDER.test(c.MAIL_FROM) },
   // Citizens follow these links, so production must name its own https origin.
   { key: 'APP_ORIGIN', services: ['api'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
