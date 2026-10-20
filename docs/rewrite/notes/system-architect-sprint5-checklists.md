@@ -254,3 +254,46 @@ configured (the image); locally Vite serves the SPA.
 | D4 | pass | build fails if `EditorPage` is in `apps/web/dist` (`Dockerfile:24`); detectable because the harness is a lazy route chunk named after the module (`apps/web/src/routes.tsx:66`); `**/.env*` in `.dockerignore` |
 | — | should-fix | `main.ts:17-18` serves api-only with a warning when `apps/web/dist/index.html` is missing. In production that would ship a broken site that passes health checks; with `NODE_ENV=production` refuse to start instead (as `loadConfig` does for missing keys) |
 | — | accepted | helmet's `upgrade-insecure-requests` kept: prod is https and browsers exempt `http://localhost`. `/editor` in the image returns `index.html` and the client shows not-found: the harness isn't there, which is what S-014 needs |
+| 2026-10-20 | SA-25: FE-28 `5407e61` `dbbc5aa` `8359518` `87c2c56` `d901f5c` `0283132` `8248a62`; FE-29 `e262c54` `a764e9a` `fb042a0` `bfd530d` `fe88748` `1d9e035` `7333c9e` | **Pass; 2 should-fix, 1 nit, 3 PM items.** Clean worktree at `42a76f5`: lint, typecheck clean; unit 263/263; int 131/131 | fullstack-engineer + team-lead, 2026-10-20 |
+| 2026-10-20 | SA-26 part 1: FE-31 API `6badf7a` (+ `efd5a0e`, `bfd342d`); FE-35 `9f80f55`; FE-37 `e683249`, `5f88996` | **Pass; 1 should-fix, 1 nit, 1 PM item, 1 staging check.** Same run as above | engineers + team-lead, 2026-10-20 |
+| 2026-10-20 | SA-27: FE-34 fixes `0a707ca` | **Pass**: production refuses to start without the build (`apps/api/src/main.ts`); `/assets/` match has the separator, with a test | fullstack-engineer-2 + team-lead, 2026-10-20 |
+
+### SA-25: FE-28, FE-29
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| R1 | pass | `ownCampaign` + drafts only on both routes (`apps/api/src/recipients.ts:61-100`); size `0..UPLOAD_MAX_BYTES`, 0 bytes is 400 `empty_file` (D-082) (`:29`, `:67`); server-built key, strict per-campaign regex (`packages/core/src/recipients/index.ts` `UPLOAD_KEY`); `onConflictDoNothing` on `s3_key` gives 409 |
+| R2 | pass (deviation accepted) | import row + audit in one transaction; enqueue after commit, `failImport('internal')` + 503 if `add` throws (`recipients.ts:89-97`). `bytes` dropped from the audit details: the api can't read the object (IE-20), so a declared size would be untrustworthy. Accepted |
+| R3 | pass | `import-<id>`, data `{ importId }`, attempts 5 exponential, `removeOnComplete: true`, `removeOnFail { count 1000, age 7 d }` (`packages/core/src/recipients/import.ts:42-54`); second upload runs (`apps/worker/src/jobs.int.test.ts:53`) |
+| R4 | pass | `pg_advisory_xact_lock(4002, campaign)`; newer import wins whichever finishes first (`import.ts:310-335`; test `import.int.test.ts:158`) |
+| R5 | pass | session lock `pg_try_advisory_lock(4001, importId)` on a dedicated client for the whole run, refused run throws, lost connection aborts at the next chunk, unlock or drop in `finally` (`import.ts:232-286`); concurrent-run, restart and late-abandon tests (`import.int.test.ts:173-226`) |
+| R6 | pass | GetObject stream, `missing_file`, `file_too_large`, ETag from GetObject, DeleteObject after the commit (`import.ts:250-276`) |
+| R7 | pass (deviation accepted) | one `jsonb_to_recordset` INSERT per 10k chunk with `row_count` in the same transaction (`import.ts:134-142`), not COPY; R7 allowed either, and it avoids a new dependency. Superseded rows deleted in 10k batches, each its own statement (`:145-152`) |
+| R8 | pass (accepted) | one window UPDATE after the last chunk (`import.ts:293-303`). `SET LOCAL enable_nestloop = off` accepted: a fresh import id has no statistics, and the bench (1M in about 8 s) is the guard |
+| R9 | pass (bar restated) | 100k 277 MB, 1M 336 MB (c=1) / 376 MB (c=2) uncapped; with `--max-old-space-size=160`, 288/289 MB. The process sits at 216 MB before any import (module load), so my 300 MB absolute bar was wrong; the property that matters holds: the import's own growth is about 25 MB and the same at 100k and 1M. Sizing (heap cap or 2 GB task) is infra-expert's at IE-24 |
+| R10 | pass | `normaliseHeader` as legacy (`import.ts:64`); only `recipient` required; test with BOM, zero-width space, capitals (`import.int.test.ts:72-109`) |
+| R11 | pass, 1 should-fix | one validator, `identity.normaliseEmail`, cited (`import.ts:113-117`). Should-fix: its `LOCAL` pattern (`packages/core/src/identity/email.ts:3`) accepts a leading, trailing or doubled dot (`.a@x.com`, `a..b@x.com`), which legacy's `validator.isEmail` rejects and SES will refuse at send; such rows would count as "will receive". Reject them and add them to the edge fixture |
+| R12, R13 | pass | cap via `maxRows`, `too_many_rows`, rows deleted; closed error set as a DB check (`0003_recipients.sql`) |
+| R14 | pass | `field_count` invalid rows, import still succeeds (test row 7) |
+| R15 | pass (split accepted) | P-1 lands as `0002_imports_s3_key.sql` + `0003_recipients.sql` (0002 was already under other commits in the shared tree) |
+| R23 | pass | row numbers equal Excel's: header 1, blank line counted, quoted two-line cell one row (test rows 2-9) |
+| R24 | pass | `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` in `config.ts`, path-style iff `S3_ENDPOINT` (`packages/core/src/providers/uploads.ts:30-35`), production refuses both; api only presigns, worker GetObject/DeleteObject; no `AWS_ENDPOINT_URL_*` read in app code or compose |
+| — | should-fix (carry to S-052a) | `flip` doesn't check the campaign is still a draft (`import.ts:316-333`); harmless until send exists, but an import finishing after send starts must not replace the sent campaign's rows. Add the check with S-052a |
+| — | nit | `params` is a plain object (`import.ts:110`): a column headed `__proto__` is silently dropped. `Object.create(null)` fixes it |
+| — | PM | (1) An unreadable CSV (unclosed quote, a 1 MB row) fails as `internal` (`import.ts:265`); a `malformed_csv` code with its own J3 copy is a product call. (2) FE-29's DoD line still says blacklisted/unsubscribed rows are "flagged"; under P-3 they are joined live, so the wording should change |
+
+### SA-26 part 1: FE-31 API, FE-35, FE-37
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| R16 | pass | one `classifiedRows` with the P-3 precedence, blacklist and officer-scope suppressions joined live and gated on `suppression_policy` (`packages/core/src/recipients/review.ts:15-27`); tiles, invalid list, first rows, find and downloads all read it |
+| R17 | pass | every review read takes the writer |
+| R18 | pass | `setKeepDuplicates`: owner + draft in the `WHERE`, no version bump, 404/409 after (`packages/core/src/campaigns/index.ts:222-233`); test shows a stale-version autosave still 200 |
+| R19 | pass | field check recomputed from current params on each read (`review.ts:71-73`) |
+| R20 | pass, 1 should-fix | 10k keyset pages, `no-store`, attachment, `csvCell` escapes `= + - @ tab CR` (`review.ts:101-136`). Should-fix: the download loop waits for `drain` only (`apps/api/src/recipients.ts:139`); if the officer cancels the download the socket closes, `drain` never fires and the handler hangs forever. Wait for `drain` or `close`, and stop on `close` |
+| R21 | partial (FE-32 pending), 1 PM item | find by exact address or row number, limit 20; 409 ms on 1M without an index, so no index. PM: find returns only rows that will receive (`review.ts:96`), so searching for someone unsubscribed or blacklisted says "not found", which reads as "not in my file". Recommend returning any row with its status |
+| D5 | pass | `TemplateRenderer.template()` and pre/post-processing match `legacy/shared/src/templating/template-client.ts:161-240` line for line; legacy's email test cases ported with the same bytes (`packages/templating/src/template.test.ts`); cheerio `1.0.0-rc.10`, xss `1.0.13` exact |
+| D6 | pass, 1 nit | `./template` subpath; `.` has no cheerio; e2e asserts no `xmlMode` in web JS; D-075 budget green. Nit: `dict[key]` on a plain object (`packages/templating/src/template-client.ts:36,52`) makes `{{constructor}}` with no such column render `function Object() { [native code] }` (legacy has the same bug via lodash `mapKeys`). Null-prototype dict or `Object.hasOwn`; a deliberate, harmless departure |
+| D8 | pass; staging check | one `buildEmail`: From is always `MAIL_FROM`'s address, "<name> via Postman", control chars to spaces, ASCII quoted with `"`/`\` escaped, else RFC 2047 B-words ≤ 75 chars split on characters (`packages/core/src/providers/mail.ts:32-77`); tests decode every case. The fake SES doesn't validate headers, so the human should send one quoted and one non-ASCII name through real SES in staging |
+| D9 | pass (deviation accepted) | `maxAttempts: 1`; token bucket with Redis `TIME`, `PEXPIRE` 10 s, 2 s cap, 503 `ses_busy` + `Retry-After: 1`, `ses_busy` metric with limiter `ses_other` (`mail.ts:82-134`, `apps/api/src/auth.ts:79-84`). OTP acquires inside `mailer.send`, after the code is stored; on failure the code is deleted (`packages/core/src/identity/otp.ts:108-122`), so P-10's reason (no unsendable code left) holds. Accepted; no split needed |
+| D17 | pass | `SES_ENDPOINT` in the schema, production refuses it (`packages/core/src/config.ts`), passed to the one client |
