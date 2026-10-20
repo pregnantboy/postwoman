@@ -259,7 +259,7 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
 ### 4.3 Local stack (docker-compose, D-018)
 
 fullstack-engineer owns `docker-compose.yml`, and it is authoritative (D-026). This section mirrors the
-file as built in Sprint 1 (S-002):
+file as built through Sprint 5 (S-002, S-014, S-040):
 
 | Service | Image | Purpose |
 |---|---|---|
