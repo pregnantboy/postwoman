@@ -60,6 +60,20 @@ and committed in one step, and announced to the other engineer first, because bo
 | FE-40 | Human ruling D-080: masthead content in the body column; sign-in page without vertical scroll | D-080; `apps/web/src/shell.tsx`, `auth/LoginPage.tsx`, `Footer.tsx` | `apps/web/` | Masthead bar and panel share the body's `max-w-[72rem]` column, background full width; no scroll at 1280×720, 1366×768, 1440×900, 1920×1080 on both sign-in steps with the masthead collapsed; Playwright checks for both; existing tests and budgets green; screenshots `apps/web/ux-review/fe-40-*.png` | done (e704d4e, b4cf4ef, 9b65b89, b86d915; PM checked screenshots; long-address and generic-error edge cases accepted in D-080) |
 | FE-41 | Human ruling D-081: centre signed-out content vertically | D-081, D-080; `apps/web/src/shell.tsx` | `apps/web/` | Content centred between masthead and footer on sign-in, not-found and error pages; D-080 no-scroll checks still pass at 1280×720; screenshots at 1440×900 and 1920×1080 | done (52e8447; PM checked screenshots) |
 
+## Flow change: checklist campaign page (D-090, human 2026-10-20)
+
+The wizard (Message → Recipients → Test → Review and send) is replaced by one campaign page with sections and a live preview. Server work is unchanged. Order: UX-30 first; then FE-42 (shell, owns `CampaignLayout`/routes), with FE-43 and FE-44 plugging into its section slots; FE-45 server-side can start now. Same review protocol.
+
+| ID | Owner | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|---|
+| UX-30 | ux-designer | Checklist campaign page, full screens | D-090; `ux/mockups/flow-directions.html` B; recipients-step.html, test-send.html; UX-26 a11y rules | `ux/mockups/campaign-page.html` | New/half/ready/changed-after-test states; Message section in C's compose look with optional preview text; recipients panel; test form placement; send confirmation; every D-083..D-088 blocker mapped to a section; focus order; 1280×720 and narrow widths | in progress |
+| FE-42 | fullstack-engineer-2 | Campaign page shell | UX-30; D-090; existing `apps/web/src/campaigns/` | web | Section list with status + summary + Edit, preview column, Send/Schedule header with reason when unavailable, Message section (compose look) with autosave, version conflict and lazy editor kept; stepper and Review page removed; section slots for FE-43/FE-44; existing behaviour tests ported; e2e + axe; budgets green; screenshots | todo |
+| FE-43 | fullstack-engineer | To section + recipients panel | UX-30; FE-30/31/32 components; UX-27 part 1 rulings; D-088 | web | Recipients panel reuses the upload and review components; `blockers.ts` drives section flags; UX-27 M1, M2, L1-L4 fixed; e2e + axe; screenshots | todo |
+| FE-44 | fullstack-engineer-2 | Test form on the campaign page (FE-38 UI) | UX-30; test-send.html; D-084, D-086; FE-38 API, `lastTest` | web | Addresses (1-5), row picker on the rows API, result and rate-limit copy, Test section flag from `lastTest`; sink To assertion e2e; axe; screenshots | todo |
+| FE-45 | fullstack-engineer-2 | Optional preview text (server + theme) | D-090; D-087 (3) | core, api, contracts, templating | New nullable column, save route field, plain-text sanitising and cap, included in the test hash; theme uses it as the preheader, blank falls back to automatic | todo |
+| SA-29 | system-architect | Review FE-42..FE-45 | ranges | messages | Structure, no duplicated state between sections, hash includes preview text, autosave/version rules kept | todo |
+| UX-31 | ux-designer | Review built campaign page | screenshots | findings to PM | Matches UX-30; focus, live regions, contrast | todo |
+
 ## system-architect (reviews)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
