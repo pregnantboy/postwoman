@@ -92,8 +92,30 @@ Sign in (S-010, S-011):
    creates the user.
 3. Open the mail sink, http://localhost:8005, and copy the 8-character code from the newest
    message ("One-Time Password (OTP) for Postwoman - …").
-4. Enter it and choose **Sign in**. **Sign out** and **Sign out everywhere** are on the home page.
+4. Enter it and choose **Sign in**. **Sign out** is in the top bar (D-076).
    Sessions end after 30 minutes without activity (warning 2 minutes before) or 12 hours.
+
+Upload recipients and see the review (S-040, S-041):
+1. On **Campaigns**, choose **Create campaign**, name it, and go to step **2 Recipients**.
+2. Choose **Download a sample file with your columns (CSV)**, or save this as `flu.csv`:
+   ```csv
+   recipient,name
+   ann@example.com,Ann
+   bob@example.com,Bob
+   ann@example.com,Ann again
+   not-an-email,Cat
+   ```
+3. Choose **Choose file** (or drag the file onto the box). The browser uploads it straight to S3
+   (SeaweedFS on :8333) with a presigned PUT, then the worker's `jobs:import` checks it.
+4. After a moment the step shows **Who will get this email**: 2 will receive, 1 invalid, 1 repeated
+   address removed. **View 1 invalid address** lists it with the reason, and the downloads are CSV.
+   Tick **Keep repeated addresses** to send one email per row. **Find a recipient** takes an exact
+   address or a row number (header = row 1).
+5. Put `{{clinic}}` in the message, then go to **4 Review and send**: it lists "Message uses
+   {{clinic}}, which isn't in your recipients" until the file has a `clinic` column.
+
+Import memory and time on a big file: `pnpm exec tsc -b && node scripts/import-bench.mjs 1000000 1`
+(rows, concurrency) against the running stack.
 
 `pnpm --filter @postwoman/web e2e:stack` runs that flow in Chromium against the running stack. It is not in CI yet: CI
 has no compose stack. `pnpm --filter @postwoman/web e2e` (editor, no api needed) is.
