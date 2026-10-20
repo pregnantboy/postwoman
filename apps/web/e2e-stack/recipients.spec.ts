@@ -179,12 +179,16 @@ test('review: tiles, invalid rows, keep repeated addresses, field check, find', 
   const find = page.getByRole('searchbox', { name: 'Find a recipient' });
   await find.fill('BOB@example.com');
   await page.getByRole('button', { name: 'Find' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '1 recipient matches "BOB@example.com".' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '1 row matches "BOB@example.com".' })).toBeVisible();
   await axe(page);
   await shot(page, 'review-find');
+  // Every row is found, with its status (D-088).
   await find.fill('5');
   await page.getByRole('button', { name: 'Find' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'No recipient matches "5".' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /not-an-email/ })).toContainText('Invalid: not a valid email address');
+  await find.fill('9');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'flu-oct.csv has no row 9.' })).toBeVisible();
   await shot(page, 'review-nomatch');
   await page.getByRole('button', { name: 'Clear search' }).click();
   await expect(find).toBeFocused();

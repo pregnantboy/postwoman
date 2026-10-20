@@ -18,6 +18,22 @@ describe('login email rule (D-052, SA F4)', () => {
     },
   );
 
+  // The CSV import and test send use the same check (SA-25 R11): edge addresses.
+  it.each([
+    ['.a@x.com', null],
+    ['a.@x.com', null],
+    ['a..b@x.com', null],
+    ['a.b@x.com', 'a.b@x.com'],
+    ["o'neil+flu@x.com", "o'neil+flu@x.com"],
+    [`${'a'.repeat(65)}@x.com`, null],
+    [`${'a'.repeat(64)}@x.com`, `${'a'.repeat(64)}@x.com`],
+    ['zoë@x.com', null],
+    ['"quoted"@x.com', null],
+    ['a@[127.0.0.1]', null],
+  ])('%s gives %s', (raw, expected) => {
+    expect(normaliseEmail(raw)).toBe(expected);
+  });
+
   it('one normal form, so A@x.gov.sg and a@x.gov.sg share limits', () => {
     expect(normaliseEmail('  A@X.Gov.SG ')).toBe('a@x.gov.sg');
   });

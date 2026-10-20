@@ -338,15 +338,17 @@ describe('recipient review (S-041, SA-23 P-3, R16-R20)', () => {
     expect(r.otherColumns).toEqual(['name']);
   });
 
-  it('find by exact address or row number, among rows that get the email', async () => {
+  it('find by exact address or row number, over every row, with its status (D-088)', async () => {
     await seed();
     const call = await as(a);
-    const find = async (q: string) => ((await (await call('GET', `/api/campaigns/${campaign}/recipients/rows?q=${encodeURIComponent(q)}`)).json()) as { rows: { rowNo: number }[] }).rows.map((r) => r.rowNo);
-    expect(await find(' Bob@Example.com ')).toEqual([3]);
-    expect(await find('3')).toEqual([3]);
-    expect(await find('5')).toEqual([]); // invalid
-    expect(await find('unsub@example.com')).toEqual([]);
-    expect(await find('ann@example.com')).toEqual([2]); // the repeat is removed
+    const find = async (q: string) =>
+      ((await (await call('GET', `/api/campaigns/${campaign}/recipients/rows?q=${encodeURIComponent(q)}`)).json()) as RecipientRowsPage).rows.map((r) => [r.rowNo, r.status, r.receives]);
+    expect(await find(' Bob@Example.com ')).toEqual([[3, 'ok', true]]);
+    expect(await find('3')).toEqual([[3, 'ok', true]]);
+    expect(await find('5')).toEqual([[5, 'invalid', false]]);
+    expect(await find('unsub@example.com')).toEqual([[10, 'unsubscribed', false]]);
+    expect(await find('ann@example.com')).toEqual([[2, 'ok', true], [7, 'duplicate', false]]);
+    expect(await find('nobody@example.com')).toEqual([]);
   });
 
   it('rows API pages through rows that get the email, forwards and back (FE-32, R21)', async () => {

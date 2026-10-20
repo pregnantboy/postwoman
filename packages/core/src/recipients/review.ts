@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientsReview, ReviewCounts } from '@postwoman/contracts';
+import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientsReview, ReviewCounts, RowStatus } from '@postwoman/contracts';
 import type { DbWriter } from '../db/index.js';
 
 // Recipient review (S-041, D-008, D-083, SA-23 P-3, R16-R21). One classification over the campaign's
@@ -45,8 +45,17 @@ async function readyImport(db: DbWriter, campaignId: number): Promise<ReadyImpor
   return row ? { id: Number(row.id), filename: row.filename, rowCount: row.row_count, columns: row.columns, emptyCounts: row.empty_counts } : null;
 }
 
-type Raw = { row_no: number; recipient_normalised: string; params: Record<string, string>; reason: InvalidReason | null };
-const toRow = (r: Raw): RecipientRow => ({ rowNo: r.row_no, recipient: r.recipient_normalised, params: r.params, reason: r.reason });
+type Raw = { row_no: number; recipient_normalised: string; params: Record<string, string>; reason: InvalidReason | null; status: RowStatus };
+const toRow =
+  (keepDuplicates: boolean) =>
+  (r: Raw): RecipientRow => ({
+    rowNo: r.row_no,
+    recipient: r.recipient_normalised,
+    params: r.params,
+    reason: r.reason,
+    status: r.status,
+    receives: r.status === 'ok' || (keepDuplicates && r.status === 'duplicate'),
+  });
 
 /** The review for the campaign's ready import, or null if there is none yet. */
 export async function review(
@@ -66,7 +75,7 @@ export async function review(
     blacklisted: count('blacklisted'),
   };
   const sample = async (where: SQL, limit: number) =>
-    ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} ORDER BY row_no LIMIT ${limit}`)).rows as Raw[]).map(toRow);
+    ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} ORDER BY row_no LIMIT ${limit}`)).rows as Raw[]).map(toRow(input.keepDuplicates));
   // Recomputed from the current message on every read, so editing it after upload needs no re-import (R19).
   const fields: FieldCheck[] = input.messageFields
     .filter((f) => f !== 'recipient')
@@ -87,9 +96,10 @@ export async function review(
 export const ROWS_LIMIT = 20;
 
 /**
- * Rows that will receive the email, in row order (FE-32): the first page, the page after or before
- * a row number (Previous/Next in the test-send picker), or a search ("Find a recipient", J3: an exact
- * address or a spreadsheet row number, no partial match, D-087). Null when there is no ready import.
+ * Rows in row order (FE-32): the first page, or the page after or before a row number (Previous/Next
+ * in the test-send picker), of rows that get the email; or a search ("Find a recipient", J3: an exact
+ * address or a spreadsheet row number, no partial match, D-087) over every row, with its status, so
+ * "no match" means it really isn't in the file (D-088). Null when there is no ready import.
  */
 export async function recipientRows(
   db: DbWriter,
@@ -108,16 +118,17 @@ export async function recipientRows(
       : sql`row_no > ${input.after ?? 0}`;
   const order = input.before !== undefined && !q ? sql`DESC` : sql`ASC`;
   const found = await db.execute(sql`
-    SELECT * FROM (${classifiedRows(imp.id, input.ownerId)}) c WHERE ${where} AND status IN ${receives(input.keepDuplicates)}
+    SELECT * FROM (${classifiedRows(imp.id, input.ownerId)}) c WHERE ${where} ${q ? sql`` : sql`AND status IN ${receives(input.keepDuplicates)}`}
     ORDER BY row_no ${order} LIMIT ${limit}`);
-  const rows = (found.rows as Raw[]).map(toRow);
+  const rows = (found.rows as Raw[]).map(toRow(input.keepDuplicates));
   return { importId: imp.id, rows: input.before !== undefined && !q ? rows.reverse() : rows };
 }
 
 /** One row that will receive the email, for a test send's fields (FE-38: params come from the server, never the client). */
 export async function recipientRow(db: DbWriter, input: { campaignId: number; ownerId: number; keepDuplicates: boolean; rowNo: number }) {
   const found = await recipientRows(db, { ...input, q: String(input.rowNo), limit: 1 });
-  return found?.rows[0] ? { importId: found.importId, row: found.rows[0] } : null;
+  const row = found?.rows[0];
+  return row?.receives ? { importId: found!.importId, row } : null;
 }
 
 const DOWNLOAD_PAGE = 10_000;
@@ -139,7 +150,7 @@ export async function downloadRows(
   const rows = classifiedRows(imp.id, input.ownerId);
   async function* pages() {
     for (let after = 0; ; ) {
-      const page = ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} AND row_no > ${after} ORDER BY row_no LIMIT ${DOWNLOAD_PAGE}`)).rows as Raw[]).map(toRow);
+      const page = ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} AND row_no > ${after} ORDER BY row_no LIMIT ${DOWNLOAD_PAGE}`)).rows as Raw[]).map(toRow(false));
       if (!page.length) return;
       yield page;
       after = page.at(-1)!.rowNo;

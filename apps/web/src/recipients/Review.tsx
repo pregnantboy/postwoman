@@ -158,7 +158,30 @@ function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow
   );
 }
 
-function RowsTable({ caption, captionHidden, rows, columns, reason }: { caption: string; captionHidden?: boolean; rows: RecipientRow[]; columns: string[]; reason?: boolean }) {
+/** A row's status in Find results (D-088). */
+function statusText(r: RecipientRow): string {
+  if (r.status === 'invalid') return `Invalid: ${REASON[r.reason ?? 'invalid_email'].toLowerCase()}`;
+  if (r.status === 'duplicate') return r.receives ? 'Repeated, will receive' : 'Repeated, removed';
+  if (r.status === 'unsubscribed') return "Unsubscribed, won't receive";
+  if (r.status === 'blacklisted') return "Bounced or reported as spam before, won't receive";
+  return 'Will receive';
+}
+
+function RowsTable({
+  caption,
+  captionHidden,
+  rows,
+  columns,
+  reason,
+  status,
+}: {
+  caption: string;
+  captionHidden?: boolean;
+  rows: RecipientRow[];
+  columns: string[];
+  reason?: boolean;
+  status?: boolean;
+}) {
   const empty = <em className="text-muted-foreground">empty</em>;
   return (
     <Card className="overflow-x-auto">
@@ -182,6 +205,11 @@ function RowsTable({ caption, captionHidden, rows, columns, reason }: { caption:
                 Why we can't send
               </th>
             )}
+            {status && (
+              <th scope="col" className="px-4 py-2">
+                Status
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -195,6 +223,7 @@ function RowsTable({ caption, captionHidden, rows, columns, reason }: { caption:
                 </td>
               ))}
               {reason && <td className="px-4 py-2">{REASON[r.reason ?? 'invalid_email']}</td>}
+              {status && <td className="px-4 py-2">{statusText(r)}</td>}
             </tr>
           ))}
         </tbody>
@@ -300,8 +329,10 @@ function FindRecipients({ campaignId, review }: { campaignId: number; review: Re
       <p className="text-sm" role="status">
         {found &&
           (found.rows.length
-            ? `${plural(found.rows.length, 'recipient matches', 'recipients match')} "${found.q}". `
-            : `No recipient matches "${found.q}". Check the spelling, or look in the invalid, repeated or unsubscribed downloads above. `)}
+            ? `${plural(found.rows.length, 'row matches', 'rows match')} "${found.q}". `
+            : /^\d+$/.test(found.q)
+              ? `${review.filename} has no row ${found.q}. `
+              : `No row in ${review.filename} has the address "${found.q}". Check the spelling. `)}
         {found && (
           <button type="button" className="text-primary underline underline-offset-3" onClick={clear}>
             Clear search
@@ -311,8 +342,8 @@ function FindRecipients({ campaignId, review }: { campaignId: number; review: Re
       {found ? (
         found.rows.length > 0 && (
           <>
-            <RowsTable caption={`Recipients matching "${found.q}". Row numbers match your spreadsheet.`} captionHidden rows={found.rows} columns={columns} />
-            <p className="text-sm text-muted-foreground">Shows up to 20 matches. Only recipients who will receive the email are searched.</p>
+            <RowsTable caption={`Rows matching "${found.q}". Row numbers match your spreadsheet.`} captionHidden rows={found.rows} columns={columns} status />
+            <p className="text-sm text-muted-foreground">Shows up to 20 matches.</p>
           </>
         )
       ) : (

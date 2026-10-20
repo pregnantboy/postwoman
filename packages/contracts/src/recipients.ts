@@ -92,6 +92,9 @@ export interface RecipientRow {
   recipient: string;
   params: Record<string, string>;
   reason?: InvalidReason | null;
+  status: RowStatus;
+  /** Gets the email: status ok, or duplicate when the officer keeps repeated addresses. */
+  receives: boolean;
 }
 /** GET /api/campaigns/:campaignId/recipients/review; 404 `no_recipients` until an import is ready. */
 export interface RecipientsReview {
@@ -112,7 +115,8 @@ export interface RecipientsReview {
 /**
  * GET /api/campaigns/:campaignId/recipients/rows: rows that will receive the email, in row order (FE-32).
  * Query, one of: nothing (the first page), `after=<rowNo>` (next page), `before=<rowNo>` (previous page),
- * or `q=<exact address or row number>`. `limit` 1-50, default 20. 404 `no_recipients` until an import is ready.
+ * or `q=<exact address or row number>`. Pages hold only rows that get the email; `q` finds any row in the
+ * file, with its status (D-088), so the test-send picker offers only results with `receives`. `limit` 1-50, default 20. 404 `no_recipients` until an import is ready.
  * A test send uses `rows?limit=1` for its default row and `after`/`before` with `limit=1` for Next/Previous.
  */
 export interface RecipientRowsPage {

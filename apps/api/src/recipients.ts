@@ -144,11 +144,20 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       const reason = query.kind === 'invalid';
       const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
       res.write(line(['row', ...found.columns, ...(reason ? ['reason'] : [])]));
+      // A cancelled download closes the socket: stop reading pages then, and never wait on a drain that won't come.
+      let closed = false;
+      res.once('close', () => (closed = true));
       for await (const page of found.pages) {
+        if (closed) break;
         const chunk = page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), ...(reason ? [REASON_TEXT[r.reason ?? 'invalid_email']] : [])])).join('');
-        if (!res.write(chunk)) await new Promise((resolve) => res.once('drain', resolve));
+        if (!res.write(chunk)) {
+          await new Promise((resolve) => {
+            res.once('drain', resolve);
+            res.once('close', resolve);
+          });
+        }
       }
-      res.end();
+      if (!closed) res.end();
     },
   });
 
