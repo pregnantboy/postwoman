@@ -7,7 +7,7 @@ import { type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
 import { imports, mailingLists } from './schema.js';
 
-export { classifiedRows, csvCell, downloadRows, FIND_LIMIT, findRecipients, review } from './review.js';
+export { classifiedRows, csvCell, downloadRows, recipientRow, recipientRows, review, ROWS_LIMIT } from './review.js';
 export { abandonImport, enqueueImport, failImport, IMPORT_JOB, runImport, type ImportDeps } from './import.js';
 
 /** True if the officer owns this mailing list and it isn't deleted. Pass the writer (arch §5.4). */

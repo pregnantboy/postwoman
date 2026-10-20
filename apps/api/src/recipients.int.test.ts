@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { UPLOAD_MAX_BYTES, type RecipientsReview, type RecipientsState, type UploadUrl } from '@postwoman/contracts';
+import { UPLOAD_MAX_BYTES, type RecipientRowsPage, type RecipientsReview, type RecipientsState, type UploadUrl } from '@postwoman/contracts';
 import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type JobsQueue, type Uploads } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -332,12 +332,41 @@ describe('recipient review (S-041, SA-23 P-3, R16-R20)', () => {
   it('find by exact address or row number, among rows that get the email', async () => {
     await seed();
     const call = await as(a);
-    const find = async (q: string) => ((await (await call('GET', `/api/campaigns/${campaign}/recipients/find?q=${encodeURIComponent(q)}`)).json()) as { rows: { rowNo: number }[] }).rows.map((r) => r.rowNo);
+    const find = async (q: string) => ((await (await call('GET', `/api/campaigns/${campaign}/recipients/rows?q=${encodeURIComponent(q)}`)).json()) as { rows: { rowNo: number }[] }).rows.map((r) => r.rowNo);
     expect(await find(' Bob@Example.com ')).toEqual([3]);
     expect(await find('3')).toEqual([3]);
     expect(await find('5')).toEqual([]); // invalid
     expect(await find('unsub@example.com')).toEqual([]);
     expect(await find('ann@example.com')).toEqual([2]); // the repeat is removed
+  });
+
+  it('rows API pages through rows that get the email, forwards and back (FE-32, R21)', async () => {
+    await seed();
+    const call = await as(a);
+    const page = async (query = '') => {
+      const res = await call('GET', `/api/campaigns/${campaign}/recipients/rows${query}`);
+      return { status: res.status, body: res.status === 200 ? ((await res.json()) as RecipientRowsPage) : null };
+    };
+    const nos = async (query = '') => (await page(query)).body!.rows.map((r) => r.rowNo);
+    const first = await page('?limit=1');
+    expect(first.body).toMatchObject({ importId: expect.any(Number), rows: [{ rowNo: 2, recipient: 'ann@example.com', params: { recipient: 'ann@example.com' } }] });
+    expect(await nos()).toEqual([2, 3, 11]);
+    expect(await nos('?after=2&limit=1')).toEqual([3]);
+    expect(await nos('?after=3&limit=1')).toEqual([11]); // skips invalid, repeated, bounced and unsubscribed rows
+    expect(await nos('?after=11&limit=1')).toEqual([]);
+    expect(await nos('?before=11&limit=1')).toEqual([3]);
+    expect(await nos('?before=11')).toEqual([2, 3]);
+    expect(await nos('?before=2')).toEqual([]);
+    await call('PUT', `/api/campaigns/${campaign}/recipients/settings`, { keepDuplicates: true });
+    expect(await nos('?after=3&limit=1')).toEqual([7]); // the repeat now gets the email
+    for (const bad of ['?q=a&after=2', '?limit=51', '?after=0', '?after=x', '?page=2']) expect((await page(bad)).status, bad).toBe(400);
+    expect((await (await as(b))('GET', `/api/campaigns/${campaign}/recipients/rows`)).status).toBe(404);
+  });
+
+  it('rows API before a file is checked is a 404 no_recipients', async () => {
+    const res = await (await as(a))('GET', `/api/campaigns/${campaign}/recipients/rows`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ code: 'no_recipients' });
   });
 
   it('downloads stream CSV with a reason column and formula cells defused (R20)', async () => {

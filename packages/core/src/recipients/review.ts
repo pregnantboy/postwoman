@@ -84,18 +84,40 @@ export async function review(
   };
 }
 
-export const FIND_LIMIT = 20;
+export const ROWS_LIMIT = 20;
 
-/** "Find a recipient" (J3): an exact address or a spreadsheet row number, among rows that get the email. */
-export async function findRecipients(db: DbWriter, input: { campaignId: number; ownerId: number; keepDuplicates: boolean; q: string }): Promise<RecipientRow[]> {
+/**
+ * Rows that will receive the email, in row order (FE-32): the first page, the page after or before
+ * a row number (Previous/Next in the test-send picker), or a search ("Find a recipient", J3: an exact
+ * address or a spreadsheet row number, no partial match, D-087). Null when there is no ready import.
+ */
+export async function recipientRows(
+  db: DbWriter,
+  input: { campaignId: number; ownerId: number; keepDuplicates: boolean; q?: string; after?: number; before?: number; limit?: number },
+): Promise<{ importId: number; rows: RecipientRow[] } | null> {
   const imp = await readyImport(db, input.campaignId);
-  if (!imp) return [];
-  const q = input.q.trim();
-  const match = /^\d{1,9}$/.test(q) ? sql`row_no = ${Number(q)}` : sql`recipient_normalised = ${q.toLowerCase()}`;
+  if (!imp) return null;
+  const limit = input.limit ?? ROWS_LIMIT;
+  const q = input.q?.trim();
+  const where = q
+    ? /^\d{1,9}$/.test(q)
+      ? sql`row_no = ${Number(q)}`
+      : sql`recipient_normalised = ${q.toLowerCase()}`
+    : input.before !== undefined
+      ? sql`row_no < ${input.before}`
+      : sql`row_no > ${input.after ?? 0}`;
+  const order = input.before !== undefined && !q ? sql`DESC` : sql`ASC`;
   const found = await db.execute(sql`
-    SELECT * FROM (${classifiedRows(imp.id, input.ownerId)}) c WHERE ${match} AND status IN ${receives(input.keepDuplicates)}
-    ORDER BY row_no LIMIT ${FIND_LIMIT}`);
-  return (found.rows as Raw[]).map(toRow);
+    SELECT * FROM (${classifiedRows(imp.id, input.ownerId)}) c WHERE ${where} AND status IN ${receives(input.keepDuplicates)}
+    ORDER BY row_no ${order} LIMIT ${limit}`);
+  const rows = (found.rows as Raw[]).map(toRow);
+  return { importId: imp.id, rows: input.before !== undefined && !q ? rows.reverse() : rows };
+}
+
+/** One row that will receive the email, for a test send's fields (FE-38: params come from the server, never the client). */
+export async function recipientRow(db: DbWriter, input: { campaignId: number; ownerId: number; keepDuplicates: boolean; rowNo: number }) {
+  const found = await recipientRows(db, { ...input, q: String(input.rowNo), limit: 1 });
+  return found?.rows[0] ? { importId: found.importId, row: found.rows[0] } : null;
 }
 
 const DOWNLOAD_PAGE = 10_000;

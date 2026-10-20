@@ -4,7 +4,7 @@ import {
   DOWNLOAD_KINDS,
   UPLOAD_FILENAME_MAX,
   UPLOAD_MAX_BYTES,
-  type RecipientRow,
+  type RecipientRowsPage,
   type RecipientsReview,
   type RecipientsState,
   type StartedImport,
@@ -32,7 +32,15 @@ const importBody = z.strictObject({ key: z.string().max(200), filename });
 
 const DOWNLOAD_NAMES = { invalid: 'invalid', duplicate: 'repeated', unsubscribed: 'unsubscribed', blacklisted: 'bounced-or-spam', empty: 'empty' } as const;
 const downloadQuery = z.strictObject({ kind: z.enum(DOWNLOAD_KINDS), field: z.string().min(1).max(200).optional() }).refine((q) => (q.kind === 'empty') === !!q.field, 'field goes with kind=empty only');
-const findQuery = z.strictObject({ q: z.string().trim().min(1).max(254).refine((s) => !s.includes('\u0000')) });
+const rowNo = z.coerce.number().int().min(1).max(10_000_000);
+const rowsQuery = z
+  .strictObject({
+    q: z.string().trim().min(1).max(254).refine((s) => !s.includes('\u0000')).optional(),
+    after: rowNo.optional(),
+    before: rowNo.optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+  })
+  .refine((x) => [x.q, x.after, x.before].filter((v) => v !== undefined).length <= 1, 'Use one of q, after or before');
 const settingsBody = z.strictObject({ keepDuplicates: z.boolean() });
 
 /** The download's reason column, in the words the review shows. */
@@ -111,13 +119,15 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     },
   });
 
+  // Rows that will receive the email (FE-32): Find on the Recipients step and the test-send row picker.
   route(app, {
-    method: 'get', path: '/api/campaigns/:campaignId/recipients/find', auth: 'session', access: ownCampaign,
-    params: idParam('campaignId'), query: findQuery, body: noBody,
+    method: 'get', path: '/api/campaigns/:campaignId/recipients/rows', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: rowsQuery, body: noBody,
     handler: async ({ params, query }, req, res) => {
       const keepDuplicates = await campaigns.keepsDuplicates(db, params.campaignId);
-      const rows: RecipientRow[] = await recipients.findRecipients(db, { campaignId: params.campaignId, ownerId: req.user!.id, keepDuplicates, q: query.q });
-      res.set('Cache-Control', 'no-store').json({ rows });
+      const page: RecipientRowsPage | null = await recipients.recipientRows(db, { campaignId: params.campaignId, ownerId: req.user!.id, keepDuplicates, ...query });
+      if (!page) throw new AppError(404, 'no_recipients', 'No checked recipients yet');
+      res.set('Cache-Control', 'no-store').json(page);
     },
   });
 

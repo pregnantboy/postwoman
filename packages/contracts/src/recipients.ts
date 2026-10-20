@@ -100,6 +100,16 @@ export interface RecipientsReview {
   /** The first 5 rows that will receive the email. */
   firstRows: RecipientRow[];
 }
+/**
+ * GET /api/campaigns/:campaignId/recipients/rows: rows that will receive the email, in row order (FE-32).
+ * Query, one of: nothing (the first page), `after=<rowNo>` (next page), `before=<rowNo>` (previous page),
+ * or `q=<exact address or row number>`. `limit` 1-50, default 20. 404 `no_recipients` until an import is ready.
+ * A test send uses `rows?limit=1` for its default row and `after`/`before` with `limit=1` for Next/Previous.
+ */
+export interface RecipientRowsPage {
+  importId: number;
+  rows: RecipientRow[];
+}
 export const DOWNLOAD_KINDS = ['invalid', 'duplicate', 'unsubscribed', 'blacklisted', 'empty'] as const;
 export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
 /** PUT /api/campaigns/:campaignId/recipients/settings: an absolute value, never a toggle (SA-23 P-2). */

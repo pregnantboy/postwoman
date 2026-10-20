@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
-import type { DownloadKind, InvalidReason, RecipientRow, RecipientsReview } from '@postwoman/contracts';
+import type { DownloadKind, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -272,7 +272,7 @@ function FindRecipients({ campaignId, review }: { campaignId: number; review: Re
     e.preventDefault();
     const query = q.trim();
     if (!query) return setFound(null);
-    const { rows } = await api<{ rows: RecipientRow[] }>('GET', `/api/campaigns/${campaignId}/recipients/find?q=${encodeURIComponent(query)}`);
+    const { rows } = await api<RecipientRowsPage>('GET', `/api/campaigns/${campaignId}/recipients/rows?q=${encodeURIComponent(query)}`);
     setFound({ q: query, rows });
   }
   const clear = () => (setFound(null), setQ(''), document.getElementById('find')?.focus());
