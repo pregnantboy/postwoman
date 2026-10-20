@@ -1,0 +1,218 @@
+# Sprint 5 review checklists (SA-23)
+
+Owner: system-architect. Date: 2026-10-20. Branch `build/sprint-5`, baseline `9cfc2e8`. Stories S-014, S-040,
+S-041, S-034, S-050 (D-079). Same protocol as before (D-038, D-078): engineers send commit ranges, I reply pass/fail
+per item with file:line, to the engineer and team-lead, and log it below.
+
+Inputs: arch §4.1, §4.2, §5.1, §5.4, §6.1, §6.2, §8.3; ADR-0001, ADR-0003; `infra.md` §1.1 as amended (`e7d2459`,
+D-082); backlog S-014, S-034, S-040, S-041, S-050; `ux/journeys.md` J3, J4, J5.
+
+Items marked **(P-n)** depend on a decision proposed in "Decisions proposed" below. Items marked **(PM)** wait on
+a product answer listed under "Questions for the PM"; until answered, I review against the recommendation.
+
+## Decisions proposed
+
+**P-1. Schema change: one new migration `0002_recipients.sql`.** The schema is `0000_init.sql` plus
+`0001_campaign_version.sql` (Sprint 3 added columns that way: edit the Drizzle `schema.ts`, generate with
+drizzle-kit, commit the SQL and `meta/` snapshot). Sprint 5 adds, in one generated migration:
+- `campaigns.keep_duplicates boolean NOT NULL DEFAULT false` ("keep duplicates" lives on the campaign, as FE-31
+  says; a list campaign later uses the same column).
+- `import_rows.reason text NULL` with a check on a closed set: `invalid_email`, `missing_recipient`,
+  `field_count` (only if Q-2 says a malformed row becomes an invalid row). `NULL` unless `problem = 'invalid'`.
+  S-041 needs "invalid (reasons)" and the download needs a reason column; today `import_rows` has none.
+- `imports.columns text[] NOT NULL DEFAULT '{}'` (normalised headers, for the field check and the "Your columns
+  are: …" error) and `imports.empty_counts jsonb NOT NULL DEFAULT '{}'` (`{ header: rows with an empty value }`,
+  counted over non-invalid rows while streaming). Storing them makes the field check a lookup, and it stays right
+  when the officer edits the message after uploading (FE-1 2.6, `legacy/backend/src/email/services/email-template.service.ts:96-163`).
+- `imports.s3_key` unique (IE-20 as amended: one upload can't start two imports).
+- Drop `imports.blacklisted_count` and `imports.unsubscribed_count` (see P-3: those two are live, so a stored
+  snapshot would be a second, disagreeing number).
+- `import_rows.problem` keeps its check, but the import job writes only `invalid` and `duplicate` (P-3).
+
+**P-2. The "keep duplicates" write.** `PUT /api/campaigns/:campaignId/recipients/settings` with
+`{ keepDuplicates: boolean }`, an absolute value (never "toggle"), drafts only (409 `not_editable`), owner
+condition in the `WHERE`. It **does not** take or bump `campaigns.version`: the version guards the message, and a
+bump would give the officer's other tab a false 409 on its next autosave; setting a boolean to an absolute value
+loses nothing under last-write-wins. It bumps `updated_at`. No audit row (like autosave, arch §8.3); the value is
+captured in `campaign.sent` details at send (S-052a).
+
+**P-3. One classification, used by review and by send.** Blacklist and unsubscribes change after upload
+(`notes/fullstack-engineer-reviews.md:229` made the same point), so they are joined live, not stored. The
+recipients module exports one query (e.g. `classifyRows(db, campaignId)`) over the campaign's current `ready`
+import:
+
+```
+status = CASE WHEN r.problem = 'invalid'                         THEN 'invalid'
+              WHEN b.recipient_normalised IS NOT NULL             THEN 'blacklisted'   -- email_blacklist
+              WHEN s.id IS NOT NULL                               THEN 'unsubscribed'  -- suppressions, enforced scope
+              WHEN r.problem = 'duplicate'                        THEN 'duplicate'
+              ELSE 'ok' END
+```
+
+Scope comes from `suppression_policy` for `import` (`officer`, enforced; scope_id = campaign owner,
+`lifted_at IS NULL`), ADR-0003. Precedence invalid > blacklisted > unsubscribed > duplicate, so a duplicate of a
+blacklisted address is counted as blacklisted and never sent even with keep-duplicates on. The review tiles are
+`count(*) GROUP BY status`; the downloads and "View" lists filter it; and `eligible_recipients(campaign, at)` in
+S-052a is `status = 'ok' OR (status = 'duplicate' AND keep_duplicates)` from the same query. Tiles always add up
+to the row count. The "Will receive" number on Review is that count at the moment of reading (D-009's confirm
+count will be the same query at send).
+
+**P-4. Import job identity and the flip.** `jobId = import-<importId>` (no `:`, not all digits), data
+`{ importId }` only. Not `import-campaign-<campaignId>`: BullMQ ignores an `add` whose `jobId` exists, so a
+second upload made while the first is still checking would be silently dropped (legacy had this collapse,
+FE-1 2.5, `legacy/backend/src/core/services/upload.service.ts`). This changes FE-29's DoD wording; sent to the PM.
+Serialisation is the flip: one transaction with
+`pg_advisory_xact_lock(<namespace const>, campaign_id)` (two-int form, namespace constant in one place), then:
+if this import is no longer `processing`, stop; if a newer import of the campaign (higher id) is `processing`,
+`ready` or `failed`, mark this one `superseded`; else mark older `ready`/`failed` imports `superseded` and this
+one `ready` with its counts. So an older import that finishes after a newer one never wins. Rows of superseded and
+failed imports are deleted after the flip in batches (not inside it), so drafts don't keep 1M dead rows each.
+
+**P-5. Import restart is idempotent.** IE-20 covers a redelivered job that finds the import not `processing`
+(complete without reading S3). The other half: a job that finds it still `processing` (stalled worker, deploy)
+first deletes that import's `import_rows` in batches, then streams from row 1. Progress lives in
+`imports.row_count`, updated in each chunk's transaction, so polling reads Postgres, never BullMQ.
+
+**P-6. Duplicates are found in SQL, not in a JS `Set`.** After the last chunk commits, one statement marks the
+second and later occurrences of each address among non-invalid rows:
+`UPDATE import_rows … SET problem = 'duplicate' FROM (SELECT row_no, row_number() OVER (PARTITION BY
+recipient_normalised ORDER BY row_no) n FROM import_rows WHERE import_id = $1 AND problem IS NULL) d WHERE … d.n > 1`.
+A few seconds on 1M rows, well inside worker-jobs' 5 min statement timeout, and the rows are invisible until the
+flip. Node memory is then bounded by one chunk, not by the file or the row count.
+
+**P-7. Test-send hash.** One function in the campaigns module, `messageHash(template, attachments)`, used by the
+test-send write and by the Review/send gate; the client never sends or computes it.
+`sha256hex(JSON.stringify(['v1', subject ?? '', fromName ?? '', replyTo, bodyHtml ?? '', attachmentShas]))` where:
+values are the stored (sanitised) template fields, **not** the rendered message (rows differ); `replyTo` is the
+resolved value the mail builder uses (blank = the officer's address, arch §5.1), so filling in the default isn't a
+change; `attachmentShas` is the sorted `common_attachments.sha256` list, `[]` this sprint. The `'v1'` tag lets the
+form change later without false matches.
+
+**P-8. Test-send audit.** `campaign.test_sent` (already in `AUDIT_ACTIONS`, `packages/core/src/admin/index.ts`),
+`resourceType 'campaign'`, actor user and IP, written in the same transaction as the `last_test_sent_hash` update.
+`details` keys, closed: `hash`, `version` (the draft version tested), `to` (normalised addresses SES accepted),
+`failed` (`[{ to, code }]`, may be empty), `rowNo` (the row that filled the fields), `importId` (null if none).
+Never: subject, body, from name, params, rendered output, SES message bodies. Written only if SES accepted at least
+one address; if none were accepted, no hash update and no audit row (the response carries the per-address errors).
+
+**P-9. Per-officer test-send limit: 20 test emails per officer per hour**, counted per address (four 5-address
+sends, or twenty to oneself). Fixed window, key `rl:test:user:<userId>`. The check is all-or-nothing: a Lua script
+adds `n` only if `count + n <= 20`, else 429 `rate_limited` with `Retry-After` and nothing is sent. This needs an
+`INCRBY` variant of `hit()` (`packages/core/src/identity/limits.ts` counts by 1) and a `test_send` limiter label
+(`limiterOf` knows only ip/email/global). Legacy had no limit on its test route (no rate limiting under
+`legacy/backend/src/email/`; `legacy/backend/src/email/routes/email-campaign.routes.ts:54-62,127-132`). Reason for
+20: any `.gov.sg` mailbox can sign in (D-052), so without a cap test send is an unthrottled way to mail arbitrary
+people; 20/hour still allows normal iteration. Number to confirm with the PM (Q-1).
+
+**P-10. `rl:ses:other` is a token bucket, not a fixed window.** A 1 s fixed window allows up to 2 × 90 in about one
+second at a window edge; with campaigns at 360/s that is 540/s against 450/s usable at a 500/s quota (infra.md §9).
+- One Redis hash, key `rl:ses:other`, fields `tokens`, `ts`. Lua: read Redis `TIME` (no app clock skew across
+  tasks), refill at `SES_OTHER_RATE_PER_S` (new config key, default 90, arch §6.2), capacity = one second of rate,
+  take 1 token or return the wait in ms. `PEXPIRE` 10 s on every call, so the key never lives without a TTL
+  (`noeviction`).
+- `acquire()` is per message (a 5-address test send takes 5). The caller waits the returned ms and retries, up to
+  2 s total, then fails with 503 `ses_busy` and `Retry-After: 1`. 503, not 429: it isn't the officer's fault.
+- Every non-campaign `SendEmail` goes through it: OTP and test sends now (D-079), transactional, digests and
+  completion mail later. OTP acquires **after** its own limiters and **before** storing the code, so a busy SES
+  leaves no unsendable OTP behind.
+- Lives in `packages/core/src/providers/`; the SES client gets **`maxAttempts: 1`** (arch §6.2, FE-2 A4); today
+  `createSesMailer` builds `new SESv2Client({})` (`packages/core/src/providers/index.ts`), which retries a
+  non-idempotent send up to 3 times.
+
+**P-11. Theme location.** `packages/templating/src/theme/`, exported as a subpath `@postwoman/templating/theme`;
+`template()` (with cheerio `1.0.0-rc.10`) as `@postwoman/templating/template` or another subpath, not from `.`.
+The web already imports `.` (sanitiser, `parseTemplate`); subpaths keep cheerio and the theme out of the home
+bundle without relying on tree-shaking. No new package: the theme has one caller chain (mail builder) and no
+dependency of its own. Masthead rule: legacy shows it when the sender's email ends with `.gov.sg`
+(`legacy/backend/src/email/services/email.service.ts:95-96`, `legacy/backend/src/core/config.ts:706-710`); under
+D-052 every officer is `.gov.sg`, so the masthead is always on (no flag). Placeholder unsubscribe href:
+`${APP_ORIGIN}/unsubscribe/test`, as legacy's `${UNSUBSCRIBE_URL}/test`
+(`legacy/backend/src/core/services/unsubscriber.service.ts:71-73`). `APP_ORIGIN` is a new config key (https in
+production, required for `api` and later `worker`; default `http://localhost:3000`); S-070 reuses it.
+
+**P-12. SPA fallback order in `apps/api/src/app.ts`.** helmet (with IE-20's `connect-src`) → logging → body
+parsers → routers → JSON 404 for `/api` and `/v1` (and `/health` stays JSON) → `express.static(dist, { index: false })`
+→ GET/HEAD fallback to `index.html` → JSON 404 → error handler. Every new `app.use()` is wrapped in
+`middleware()`, or the route-registration test fails (arch §4.2). Only mounted when the built SPA directory is
+configured (the image); locally Vite serves the SPA.
+
+## Recipients track (fullstack-engineer: FE-28..FE-33; reviews SA-25, SA-26)
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| R1 | Presign and import routes are owner-only through `ownCampaign` (S-013), drafts only (409 `not_editable`), sizes `1..UPLOAD_MAX_BYTES` from one constant in `packages/contracts`; the key is built by the server from the campaign id + random uuid, never the filename; the import route accepts only a key under that campaign's prefix; another officer's campaign gets 404 (int test) | IE-20 §1.1; arch §8.1 | | |
+| R2 | `imports` row created `processing` at completion, in the same transaction as the `campaign.recipients_imported` audit (details `importId`, `filename`, `bytes`; no row data); the job is added **after** commit; if `add` throws, the import is marked `failed` and the route returns 503 (no `processing` row without a job) | arch §6.5 "enqueue after commit"; §8.3 | | |
+| R3 | `jobId = import-<importId>`, data `{ importId }` only; queue `jobs`; `removeOnComplete: true` (arch §6.2: the reconciler pattern re-adds by `jobId`, which a kept completed job would block) and `removeOnFail` bounded (count or age); int test: two uploads in a row both run (the second isn't dropped) **(P-4)** | arch §6.1, §6.2; ADR-0001 | | |
+| R4 | Flip under `pg_advisory_xact_lock(<ns>, campaign_id)` in one short transaction; older import finishing after a newer one ends `superseded`, never `ready`; int test with two imports finished out of order; exactly one `ready` import per campaign afterwards **(P-4)** | arch §6.1; FE-1 2.5 | | |
+| R5 | Restart: a job for an import not `processing` completes without touching S3 or rows; a job for a `processing` import with partial rows deletes them (batched) and restarts; int test kills a job mid-import and re-runs it: same rows, same counts **(P-5)** | IE-20 §1.1 deletion; ADR-0001 at-least-once | | |
+| R6 | Streamed: S3 `GetObject` body → CSV parser stream → batches; the file is never read whole; `ContentLength > cap` or missing object fails the import (IE-20 step 3); CSV deleted from S3 after the `ready`/`failed` commit | IE-20 §1.1; arch §6.1 | | |
+| R7 | Chunked `COPY` (or one multi-row insert per chunk) into `import_rows`, each chunk its own transaction, chunk size a named constant (proposed 10,000 rows; IE-21 may change it), `imports.row_count` updated in the same transaction (the "N checked so far" number) | arch §5.2 "no long transactions"; IE-4 #6 | | |
+| R8 | Duplicates marked in SQL after the last chunk, over non-invalid rows, first occurrence kept by `row_no` **(P-6)**; the job writes only `invalid` (with `reason`) and `duplicate` in `problem` **(P-3)** | D-008; FE-1 2.4 | | |
+| R9 | Memory: the review message states peak RSS of the worker importing the 1M-row fixture, and it is under 300 MB and roughly the same for a 100k-row file (nothing in Node grows with rows); also the wall time | FE-29 DoD; FE-1 2.3 | | |
+| R10 | Headers as legacy: lower-cased, `​-‍﻿` stripped (so a UTF-8 BOM and zero-width spaces go) (`legacy/backend/src/core/services/parse-csv.service.ts:40-46`); `recipient` column required, else `failed` with the J3 copy listing the columns found; empty lines skipped; zero data rows fails (`NoRowsFound`, `parse-csv.service.ts:116-121`); fixtures: BOM, zero-width space, `Recipient`, missing recipient | FE-1 2.1, 2.3 | | |
+| R11 | One email validator in one place, used by import and test send (and later the transactional API); normalisation `trim().toLowerCase()` as legacy (`legacy/backend/src/email/services/email.service.ts:327`); the shared edge-address fixture runs through it; `recipient_normalised` is what blacklist and suppression joins compare (legacy's exact-string blacklist join, FE-1 3.1) | FE-1 3.1, 2.4 | | |
+| R12 | 1,000,000-row cap: reading stops at row 1,000,001, the import fails with code `too_many_rows` and its rows are deleted; the file isn't read further | D-022; J3 errors | | |
+| R13 | `imports.error` holds a code from a closed set (`no_recipient_column`, `no_rows`, `too_many_rows`, `file_too_large`, `missing_file`, `not_utf8` if Q-4 says so, `internal`), mapped to J3 copy by the web app; no stack or file content stored | J3 errors; arch §4.2 envelope | | |
+| R14 | Malformed rows (wrong column count) handled per Q-2; whichever way, all of them are reported (first 20 in the UI, all in the download), not only the first as legacy (`parse-csv.service.ts:67-81`) **(PM)** | S-040 AC; J3 | | |
+| R15 | Migration `0002` generated by drizzle-kit, with `meta/` snapshot, and only the P-1 changes; `migrate.int.test.ts` passes from empty; `server_user` grants unchanged **(P-1)** | arch §5; `0001_campaign_version.sql` pattern | | |
+| R16 | Review tiles, "View" lists and downloads all come from one classification query in the recipients module with the P-3 precedence; blacklist and officer-scope unsubscribes joined live; int test: right after the flip, will-receive equals `eligible` count with keep-duplicates off and on; adding a blacklist row after import moves a row from will-receive to blacklisted without re-import **(P-3)** | ADR-0003; D-008; arch §6.1 step 3 | | |
+| R17 | Review reads (status poll, counts, rows, downloads) on the writer, since the officer arrives seconds after the flip | arch §5.4 | | |
+| R18 | "Keep duplicates" saved per P-2: absolute boolean, drafts only, no version bump; int test: saving it doesn't make a concurrent message autosave 409 **(P-2)** | FE-31 DoD; D-008 | | |
+| R19 | Field check reads `imports.columns` and `imports.empty_counts`; message fields come from `email_templates.params` (server-derived, arch §5.1); a field missing from the columns is a Review blocker | S-041 AC; FE-1 2.6 | | |
+| R20 | Downloads (invalid and problem rows with a reason column) streamed in keyset pages, never built in memory; `Content-Disposition: attachment`, `Cache-Control: no-store`; **every cell starting with `=`, `+`, `-`, `@`, tab or CR is prefixed with `'`** (CSV formula injection: officers open these in Excel, and the cells are citizen-supplied) | arch §5.2 keyset exports; §8.2 | | |
+| R21 | Rows API (FE-32): paged by `row_no`, search by exact normalised address, scoped to the campaign's current `ready` import resolved on the server (no import id from the client, or if one is in the path it's checked against the campaign); another officer gets 404 (int test); search measured on the 1M fixture (number in the message; add an index on `(import_id, recipient_normalised)` only if it's slow) | arch §8.1; FE-32 DoD | | |
+| R22 | Review blockers (FE-32) come from the server's status, not the client's memory: "still being checked" while the newest import is `processing`, "failed" when it is `failed`, "Add recipients" when there is none | J5; FE-32 DoD | | |
+
+## Delivery track (fullstack-engineer-2: FE-34..FE-38; reviews SA-26, SA-27)
+
+| ID | Expected | Source | Verdict | file:line |
+|---|---|---|---|---|
+| D1 | SPA mounted in the P-12 order; helmet headers (incl. CSP) on `/`, on `/campaigns/123` (fallback) and on `/assets/*`; the header test covers `/` and asserts IE-20's `connect-src` **(P-12)** | S-014 AC; D-027; IE-20 CSP | | |
+| D2 | `/api/anything` and `/v1/anything` that match no route get the JSON 404, never `index.html`; POST to a client route gets 404, not `index.html`; `/health` unchanged | S-014 AC | | |
+| D3 | `/assets/*` hashed files: `Cache-Control: public, max-age=31536000, immutable`; `index.html` (direct or via fallback): `Cache-Control: no-cache`; a missing `/assets/x.js` is 404, not `index.html` (else a stale chunk gets HTML); dotfiles not served | S-014 AC | | |
+| D4 | Image: `apps/web/dist` built without `VITE_EDITOR_HARNESS`, `/editor` absent (test greps the built output); BullMQ Pro token still a BuildKit secret | S-014 AC; arch §4.3 | | |
+| D5 | `template()` ported byte-for-byte on legacy's test cases (`legacy/shared/src/tests/templating/template-client.test.ts`), including `_url`/`_link` keys becoming links, missing params rendering empty, missing `recipient` throwing, and the output passing through `filterXSS` (`legacy/shared/src/templating/template-client.ts:157-181`); cheerio `1.0.0-rc.10` and `xss 1.0.13` pinned exactly | arch §4.1; FE-2 E2 | | |
+| D6 | `template()` and the theme are subpath exports; the web's D-075 budget test still passes and the home bundle contains no cheerio (check the build output) **(P-11)** | D-075; arch §4.1 | | |
+| D7 | Theme: table layout, inline styles, system font stack first (Inter/Fraunces only as named fallbacks where loaded), masthead always on (P-11), preheader, footer unsubscribe link to `${APP_ORIGIN}/unsubscribe/test` for tests; the body is inserted already templated and sanitised, and the theme escapes anything else it interpolates (preheader, sender name); HTML snapshot tests; email-client checklist file for the human | S-034 AC; D-072; legacy `shared/src/theme/index.ts` | | |
+| D8 | One mail builder (FE-37): From = `MAIL_FROM` address with display name "<from_name> via Postman" (D-066) encoded per RFC 5322/2047; tests for `<`, `>`, `"`, `\`, CR/LF and non-ASCII names; reply-to set; HTML + text part; the same builder will serve S-052a | D-066; arch §5.1 | | |
+| D9 | SES client `maxAttempts: 1`; `rl:ses:other` token bucket per P-10 with Redis `TIME`, TTL on the key, config `SES_OTHER_RATE_PER_S` (default 90); OTP and test send both acquire through it; int test: at a low configured rate, N acquisitions from two clients take at least the expected time; a starved caller gets 503 `ses_busy` after the 2 s cap **(P-10)** | arch §6.2; D-079; FE-2 A4 | | |
+| D10 | Test send route: owner-only, drafts only, body `{ version, to: string[1..5], rowNo? }`; addresses validated by the R11 validator, normalised and de-duplicated; template read on the writer **at that version** (409 `version_conflict` otherwise, so what was tested is what the officer saw); the client flushes pending autosave first | S-050 AC; arch §5.1 version check | | |
+| D11 | The same blockers as Review (empty subject/body after sanitising, invalid reply-to, template syntax, fields missing from the import's columns) checked on the server before sending; params come from the import row read on the server by `rowNo` (default 1), never from the client; behaviour with no `ready` import per Q-3 **(PM)** | J4, J5; legacy needs an upload (`legacy/backend/src/email/services/email.service.ts:46-73`) | | |
+| D12 | One SES message per address (test recipients don't see each other; legacy sent one recipient, `email.service.ts:216-227`); rendered with `template()` + theme + builder, the same chain as S-052a; SES tags mark it a test; no `deliveries` row | J4; arch §6.2 | | |
+| D13 | Per-officer limit per P-9: 20 emails per hour per officer, all-or-nothing, 429 with `Retry-After`, own limiter label in the metric; int test: a 5-address send after 16 sent is refused and sends nothing **(P-9)** | SA-27 DoD | | |
+| D14 | `last_test_sent_hash` per P-7 in the same transaction as the P-8 audit row; Review's "You changed the message after your last test" compares `messageHash(current)` with the stored hash on the writer; unit test: changing each of subject, from name, reply-to, body flips it; filling blank reply-to with the officer's address doesn't **(P-7, P-8)** | D-022, D-034; arch §5.1, §8.3 | | |
+| D15 | Audit `details` exactly the P-8 keys; a test asserts the row has no `subject`, `body`, `params` key and that the body text appears nowhere in `details` **(P-8)** | arch §8.3 | | |
+| D16 | Non-prod recipient allowlist (arch §8.2) applies to test sends if it exists by then; if not built yet, the review notes it as carried to S-052a | arch §8.2 | | |
+
+## Questions for the PM (officer-visible; recommendations only)
+
+- **Q-1. Test-send limit.** Confirm 20 test emails per officer per hour (P-9) and the copy for hitting it
+  (UX-24 has a rate-limit state).
+- **Q-2. Malformed rows** (wrong number of columns). Legacy fails the whole upload at the first one
+  (`legacy/backend/src/core/services/parse-csv.service.ts:67-81`). Recommendation: treat them as invalid rows with
+  reason "wrong number of columns", excluded from sending like a bad address, so the officer can continue or fix
+  and re-upload; one code path for all row problems. The alternative (fail the import, list the bad rows) also
+  works but blocks the officer on one stray comma.
+- **Q-3. Test send with no recipients uploaded.** Legacy can't (it hydrates from the first uploaded row,
+  `email.service.ts:46-73`). Recommendation: allowed when the message has no fields; otherwise a blocker "Add
+  recipients first, so we can fill in the fields".
+- **Q-4. Non-UTF-8 files** (Excel "CSV" in Windows-1252 or UTF-16). Legacy assumes UTF-8 and shows mojibake
+  (FE-1 2.2). Recommendation: detect invalid UTF-8 or a UTF-16 BOM and fail with "Save as CSV UTF-8" copy,
+  like the Excel error in J3.
+- **Q-5. Test addresses: any address, or `.gov.sg` only?** Legacy allowed any valid address
+  (`legacy/backend/src/email/routes/email-campaign.routes.ts:54-62`). Recommendation: any address (officers test
+  in Gmail/Outlook.com to see how citizens see it), with the P-9 cap and the audit row as the controls.
+- **Q-6. FE-29 DoD wording.** `jobId = import-campaign-<id>` should read `import-<importId>` (P-4); please amend
+  the task text.
+
+## Held for SA-24 / SA-25 (seen in uncommitted FE-28 work, 2026-10-20)
+
+- Config keys `S3_PRESIGN_ENDPOINT` + `S3_FORCE_PATH_STYLE` vs IE-20's `S3_BROWSER_ENDPOINT` and "no path-style key".
+- The api calls `HeadObject` at completion; IE-20 as amended says it must not (it would need `s3:GetObject` on
+  `uploads`).
+- Presign omits `ContentType: 'text/csv'`, which IE-20 step 2 includes.
+
+## Review log
+
+| Date | Range | Result | Findings sent |
+|---|---|---|---|
