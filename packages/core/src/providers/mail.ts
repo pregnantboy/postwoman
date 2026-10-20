@@ -11,8 +11,10 @@ export interface Mail {
   subject: string;
   html: string;
   text?: string;
-  /** The officer's sender name; shown as "<name> via Postman" (D-066). Blank: MAIL_FROM's own name. */
+  /** The officer's sender name; shown as "<name> via Postman" (D-066). */
   fromName?: string | null;
+  /** System mail's exact display name, e.g. "Postman" for sign-in codes; used when there's no fromName. */
+  displayName?: string;
   replyTo?: string | null;
   tags?: Record<string, string>;
 }
@@ -60,7 +62,8 @@ function parseMailFrom(mailFrom: string): { name: string; address: string } {
 export function buildEmail(mailFrom: string, mail: Mail): SendEmailCommandInput {
   const sender = parseMailFrom(mailFrom);
   const fromName = mail.fromName?.trim();
-  const display = fromName ? `${fromName} ${VIA}` : sender.name;
+  // MAIL_FROM is a bare address in production (D-089); a local "Name <address>" still shows its name.
+  const display = fromName ? `${fromName} ${VIA}` : (mail.displayName ?? sender.name);
   const utf8 = (Data: string) => ({ Data, Charset: 'UTF-8' });
   return {
     FromEmailAddress: display ? `${encodeDisplayName(display)} <${sender.address}>` : sender.address,

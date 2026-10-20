@@ -32,8 +32,9 @@ export class TemplateClient {
   parseTemplate(templateBody: string, params?: Record<string, string>): { variables: string[]; tokens: string[] } {
     const variables = new Set<string>();
     const tokens: string[] = [];
-    // Keys match case-insensitively; a later duplicate wins, as lodash mapKeys (legacy :76).
-    const dict = Object.fromEntries(Object.entries(params ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
+    // Keys match case-insensitively; a later duplicate wins, as lodash mapKeys (legacy :76). A Map, so
+    // {{constructor}} with no such column is empty; legacy's plain object rendered Object's own function (SA-26).
+    const dict = new Map(Object.entries(params ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     try {
       for (const [tokenType, token] of mustache.parse(templateBody)) {
         if (tokenType === 'name') {
@@ -49,7 +50,7 @@ export class TemplateClient {
           }
           variables.add(key);
           if (!params) continue;
-          const value = dict[key];
+          const value = dict.get(key);
           if (value) {
             // A field ending in _url or _link becomes a link (legacy :106-117).
             tokens.push(key.endsWith('_url') || key.endsWith('_link') ? `<a href="${value}" target="_blank">${value}</a>` : value);

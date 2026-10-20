@@ -1,8 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { CampaignDraft, TestSendResult } from '@postwoman/contracts';
-import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
-import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
+import { AppError, createDb, createRedis, createSesMailer, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
+import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
@@ -20,6 +20,7 @@ let a: number;
 let b: number;
 const mail: Mail[] = [];
 const refuse = new Set<string>();
+const busy = new Set<string>();
 const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
 
 beforeAll(async () => {
@@ -36,6 +37,7 @@ beforeAll(async () => {
   const mailer = {
     send: async (m: Mail) => {
       if (refuse.has(m.to)) throw new Error('MessageRejected');
+      if (busy.has(m.to)) throw new AppError(503, 'ses_busy', 'busy', undefined, { retryAfterSeconds: 1 });
       mail.push(m);
     },
   };
@@ -54,6 +56,7 @@ afterAll(async () => {
 beforeEach(async () => {
   mail.length = 0;
   refuse.clear();
+  busy.clear();
   await redis.flushall();
   await q(`DELETE FROM import_rows`);
   await q(`DELETE FROM imports`);
@@ -235,6 +238,51 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect([res.status, (await read(res)).code]).toEqual([503, 'test_send_failed']);
     expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [other.id]))[0].last_test_sent_hash).toBeNull();
     expect(await audits(other.id)).toHaveLength(0);
+  });
+
+  it('SES busy for every address: 503 with Retry-After 1 (SA-27)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    busy.add('a@moh.gov.sg');
+    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
+    expect([res.status, res.headers.get('retry-after')]).toEqual([503, '1']);
+    expect(await res.json()).toMatchObject({ code: 'test_send_failed', failed: [{ to: 'a@moh.gov.sg', code: 'ses_busy' }] });
+  });
+
+  it("through real SES calls (fake SES): only the test addresses are recipients, never the row's address (UX-27)", async () => {
+    const { server: ses, messages } = createFakeSes();
+    ses.listen(0);
+    const endpoint = `http://127.0.0.1:${(ses.address() as AddressInfo).port}`;
+    // The mailer as main.ts builds it: endpoint from config (SES_ENDPOINT), region and keys from the SDK's env.
+    Object.assign(process.env, { AWS_REGION: 'ap-southeast-1', AWS_ACCESS_KEY_ID: 'local', AWS_SECRET_ACCESS_KEY: 'local' });
+    const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), MAIL_FROM: 'donotreply@postman.gov.sg', SES_ENDPOINT: endpoint });
+    const app = createApp({
+      logger: pino({ level: 'silent' }),
+      auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: createSesMailer(config, redis) },
+    }).listen(0);
+    try {
+      const { id: session } = await identity.createSession(redis, a);
+      const api = (method: string, path: string, body?: unknown) =>
+        fetch(`http://127.0.0.1:${(app.address() as AddressInfo).port}${path}`, {
+          method,
+          headers: { cookie: `${SESSION_COOKIE}=${session}`, 'x-postwoman-csrf': '1', 'content-type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+      const { id, version } = await draft(api as Awaited<ReturnType<typeof as>>);
+      await readyFile(id);
+      const res = await api('POST', `/api/campaigns/${id}/test-send`, { version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'] });
+      expect((await read(res)).row).toEqual({ rowNo: 3, recipient: 'tan.ah.kow@example.com' });
+      expect(messages.map((m) => m.to).sort()).toEqual([['a@moh.gov.sg'], ['lim.wl@moh.gov.sg']]);
+      for (const m of messages) {
+        expect([...m.cc, ...m.bcc]).toEqual([]);
+        expect(m.from).toBe('"Ministry of Health via Postman" <donotreply@postman.gov.sg>');
+      }
+      expect(JSON.stringify(messages.map((m) => [m.to, m.cc, m.bcc]))).not.toContain('tan.ah.kow@example.com');
+    } finally {
+      app.close();
+      ses.close();
+    }
   });
 
   it('version, status, addresses and ownership are checked (D10)', async () => {

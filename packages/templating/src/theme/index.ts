@@ -57,6 +57,7 @@ function textOf(html: string, links: boolean): string {
     const inItem = (el.parent as Element | null)?.name === 'li';
     const block = BLOCKS.has(el.name) && !inItem ? '\n\n' : LINES.has(el.name) ? '\n' : el.name === 'td' || el.name === 'th' ? ' ' : '';
     out += block;
+    if (links && el.name === 'li') out += marker(el);
     const before = out.length;
     el.children.forEach(walk);
     const href = el.name === 'a' ? el.attribs.href?.trim() : undefined;
@@ -76,8 +77,26 @@ function textOf(html: string, links: boolean): string {
 /** HTML as one line of text, tags stripped and entities decoded: the server's "is it empty" check. */
 export const plainText = (html: string) => textOf(html, false);
 
-/** Legacy's preview line, the body's first 200 characters (legacy theme/index.ts:33-43), cut between characters. */
-const preheaderOf = (body: string) => Array.from(textOf(body, false)).slice(0, 200).join('');
+/** A list item's marker in the text part: "- " in a bulleted list, "3. " in a numbered one (UX-27 L1). */
+function marker(li: Element): string {
+  const list = li.parent as Element | null;
+  if (list?.name !== 'ol') return '- ';
+  const items = list.children.filter((c) => c.type === 'tag' && (c as Element).name === 'li');
+  return `${Number(list.attribs.start ?? 1) + items.indexOf(li)}. `;
+}
+
+/**
+ * The inbox preview line: at most the body's first 200 characters, as legacy (legacy theme/index.ts:33-43),
+ * but a longer body is cut at the last space within them, so no word is split (UX-27 L3); with no space,
+ * at 200. Never inside a character.
+ */
+function preheaderOf(body: string): string {
+  const chars = Array.from(textOf(body, false));
+  if (chars.length <= 200) return chars.join('');
+  const head = chars.slice(0, 200);
+  const space = chars[200] === ' ' ? 200 : head.lastIndexOf(' ');
+  return (space > 0 ? head.slice(0, space) : head).join('');
+}
 
 const FOOTER_NOTICE =
   'This email may contain confidential or legally privileged information and any unauthorised use, retention, or disclosure is prohibited. If you are not the intended recipient, please delete it and notify the sender immediately.';
@@ -109,12 +128,14 @@ export function renderEmail(fields: EmailThemeFields): ThemedEmail {
   <style>
     :root { color-scheme: light; supported-color-schemes: light; }
     .pw-body p { margin: 0 0 16px; }
+    .pw-body > :first-child { margin-top: 0; }
     .pw-body h1, .pw-body h2, .pw-body h4 { font-family: Fraunces, Georgia, 'Times New Roman', serif; font-weight: 600; color: #221d17; margin: 24px 0 12px; }
     .pw-body h1 { font-size: 28px; line-height: 36px; }
     .pw-body h2 { font-size: 22px; line-height: 30px; }
     .pw-body h4 { font-size: 18px; line-height: 26px; }
     .pw-body ul, .pw-body ol { margin: 0 0 16px; padding-left: 24px; }
     .pw-body li { margin: 0 0 4px; }
+    .pw-body li p { margin: 0; }
     .pw-body a { color: #1f2f5c; text-decoration: underline; }
     .pw-body img { max-width: 100%; height: auto; }
     .pw-body table { border-collapse: collapse; max-width: 100%; }

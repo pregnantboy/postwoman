@@ -111,6 +111,10 @@ describe('template: fields (legacy template-client.ts)', () => {
     expect(() => emailRenderer.template('Hi {{recipient}}', {})).toThrow(new TemplateError('Param recipient not found'));
     expect(() => emailRenderer.template('Hi {{recipient}}', { recipient: '' })).toThrow(TemplateError);
   });
+  it('a field named like an Object property is just a missing field (departs from legacy, SA-26)', () => {
+    expect(emailRenderer.template('[{{constructor}}][{{tostring}}][{{__proto__}}]', {})).toBe('[][][]');
+    expect(emailRenderer.template('{{constructor}}', { constructor: 'x' })).toBe('x');
+  });
   it('field names match case-insensitively', () => {
     expect(emailRenderer.template('Hi {{Name}}', { NAME: 'Tan' })).toBe('Hi Tan');
   });

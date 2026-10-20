@@ -69,6 +69,12 @@ describe('buildEmail', () => {
     expect(FromEmailAddress!.endsWith(' <donotreply@postwoman.localhost>')).toBe(true);
   });
 
+  it('system mail with a fixed display name, e.g. sign-in codes: "Postman", no " via Postman" (D-089)', () => {
+    expect(buildEmail('donotreply@postman.gov.sg', { to: 'a@moh.gov.sg', subject: 's', html: 'h', displayName: 'Postman' }).FromEmailAddress).toBe(
+      '"Postman" <donotreply@postman.gov.sg>',
+    );
+  });
+
   it('no sender name (system mail such as OTP): MAIL_FROM as configured, no reply-to, no text part', () => {
     const built = buildEmail(MAIL_FROM, { to: 'a@moh.gov.sg', subject: 's', html: 'h', fromName: '  ' });
     expect(built.FromEmailAddress).toBe('"Postwoman" <donotreply@postwoman.localhost>');

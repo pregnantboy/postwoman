@@ -189,7 +189,11 @@ export async function sendTest(
       failed.push({ to: address, code: err instanceof AppError ? err.code : 'send_failed' });
     }
   }
-  if (!sent.length) throw new AppError(503, 'test_send_failed', "We couldn't send the test", undefined, { failed });
+  if (!sent.length) {
+    // SES busy for every address: retry in a second, as ses_busy itself (SA-27, D9).
+    const busy = failed.every((f) => f.code === 'ses_busy');
+    throw new AppError(503, 'test_send_failed', "We couldn't send the test", undefined, { failed, ...(busy && { retryAfterSeconds: 1 }) });
+  }
 
   const hash = messageHash(draft.message, input.owner.email);
   const sentAt = new Date();

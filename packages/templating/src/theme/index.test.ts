@@ -33,7 +33,7 @@ describe('renderEmail (S-034)', () => {
         'Dear Tan Ah Kow,',
         'Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.',
         'What to bring',
-        'Your NRIC\nYour appointment letter (this email is enough)',
+        '- Your NRIC\n- Your appointment letter (this email is enough)',
         'To change your appointment, visit HealthHub (https://www.healthhub.sg) or call 6123 4567.',
         'Ministry of Health',
         'Sent by Ministry of Health via Postman, the official tool government agencies use to email the public.',
@@ -42,6 +42,15 @@ describe('renderEmail (S-034)', () => {
         'Built by Open Government Products',
       ].join('\n\n'),
     );
+  });
+
+  it('text part snapshot (open __snapshots__/flu-row-2.txt)', async () => {
+    await expect(renderEmail(fields()).text).toMatchFileSnapshot('./__snapshots__/flu-row-2.txt');
+  });
+
+  it('text part: numbered lists count from their start (UX-27 L1)', () => {
+    const { text } = renderEmail(fields({ body: '<ol><li><p>One</p></li><li><p>Two</p></li></ol><ol start="4"><li>Four</li></ol>' }));
+    expect(text.startsWith('1. One\n2. Two\n\n4. Four\n\nSent by')).toBe(true);
   });
 
   it('text part: line breaks start a line; a link whose label is its URL is not repeated', () => {
@@ -56,13 +65,21 @@ describe('renderEmail (S-034)', () => {
     expect(html).toContain('aria-label="Flu &amp; you now &lt;3"');
   });
 
-  it('preheader: first 200 characters of the body as text, decoded, cut between characters, escaped once (D-087 (3))', () => {
-    const body = `<p>Tom &amp; Jerry</p><p>${'🏥'.repeat(250)}</p>`;
-    const pre = /<div style="display: none; max-height: 0; overflow: hidden;">([^<]*)<\/div>/.exec(renderEmail(fields({ body })).html)![1]!;
-    expect(pre.startsWith('Tom &amp; Jerry 🏥')).toBe(true);
+  const preheader = (body: string) => /<div style="display: none; max-height: 0; overflow: hidden;">([^<]*)<\/div>/.exec(renderEmail(fields({ body })).html)![1]!;
+  it('preheader: the body as text, decoded and escaped once, cut at the last space within 200 characters (D-087 (3), UX-27 L3)', () => {
+    const words = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' '); // 409 characters
+    const pre = preheader(`<p>Tom &amp; Jerry</p><p>${words}</p>`);
+    expect(pre.startsWith('Tom &amp; Jerry word0 word1')).toBe(true);
     const shown = pre.replace(/&amp;/g, '&');
+    expect(Array.from(shown).length).toBeLessThanOrEqual(200);
+    expect(`Tom & Jerry ${words}`.startsWith(`${shown} `)).toBe(true); // ends on a whole word
+    expect(preheader('<p>Short &amp; sweet.</p>')).toBe('Short &amp; sweet.');
+  });
+
+  it('preheader: with no space to cut at, 200 characters, never inside one', () => {
+    const shown = preheader(`<p>${'🏥'.repeat(250)}</p>`);
     expect(Array.from(shown)).toHaveLength(200);
-    expect(shown).not.toContain('�');
+    expect(shown).not.toContain('\uFFFD');
   });
 
   it('escapes everything but the body; the body goes in as is', () => {

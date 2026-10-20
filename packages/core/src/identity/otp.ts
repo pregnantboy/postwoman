@@ -111,6 +111,7 @@ export async function requestOtp(
     await mailer.send({
       to: email,
       subject: `One-Time Password (OTP) for Postwoman - ${otp}`,
+      displayName: 'Postman', // the officer-facing sender name (D-089); never "Postwoman" or "via Postman"
       html: lines.map(([html]) => `<p>${html}</p>`).join('\n'),
       text: lines.map(([html, text = html]) => text).join('\n\n'),
       tags: { kind: 'otp' },

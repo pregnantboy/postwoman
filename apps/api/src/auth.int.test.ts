@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createDb, createRedis, createWriterDb, loadConfig, runMigrations, type Config, type Mailer } from '@postwoman/core';
+import { buildEmail, createDb, createRedis, createWriterDb, loadConfig, runMigrations, type Config, type Mail, type Mailer } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ let db: ReturnType<typeof createDb>;
 let redis: ReturnType<typeof createRedis>;
 let server: Server | undefined;
 let logs: string[] = [];
-const mail: { to: string; subject: string; html: string }[] = [];
+const mail: Mail[] = [];
 
 beforeAll(async () => {
   pgc = await startPostgres();
@@ -79,6 +79,8 @@ describe('OTP login (S-010)', () => {
     expect(await sent.json()).toMatchObject({ email: 'new.officer@moh.gov.sg', resendAfterSeconds: 30 });
     expect(mail).toHaveLength(1);
     expect(mail[0]!.to).toBe('new.officer@moh.gov.sg');
+    // D-089: the From line reads "Postman" at the one bare sender address.
+    expect(buildEmail('donotreply@postman.gov.sg', mail[0]!).FromEmailAddress).toBe('"Postman" <donotreply@postman.gov.sg>');
     const code = lastCode();
     expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);
 
