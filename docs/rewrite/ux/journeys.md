@@ -51,34 +51,41 @@ Chosen by the lead, agreeing with the UX-1 guess and adjusted for mailing lists:
 
 ## 2. Campaign flow at a glance
 
-The step order stays the same as legacy email so officers who used Postman recognise it
-(`components/dashboard/create/email/EmailCreate.tsx:18-23`).
+**Checklist campaign page (D-090, D-093; `mockups/campaign-page.html`).** The four-step wizard
+(legacy `components/dashboard/create/email/EmailCreate.tsx:18-23`, and our stepper up to Sprint 5)
+is replaced by one page per campaign: a checklist on the left, a live preview on the right, and
+Schedule and Send top right.
 
-| Step | Contents |
-|---|---|
-| 0. Create | Name + type (Email or Password-protected email) |
-| 1. Message | Sender name, subject, body, reply-to, BCC me |
-| 2. Recipients | Mailing list or one-off CSV, then review |
-| 3. Test | Send a test email, filled with a chosen recipient's data |
-| 4. Review and send | Checklist, preview with recipient switcher, send now or schedule |
+| Section | Summary on the page | Opens |
+|---|---|---|
+| To | "flu-oct.csv · 4,812 will receive", what was left out | To view (full width): upload, checking, review (J3) |
+| From | "Ministry of Health via Postman", reply-to | Message view, focus in Sender name |
+| Subject | Subject and optional preview text (D-091) | Message view, focus in Subject |
+| Message | First line, fields used | Message view (full width, compose look: header lines then the editor; J2) |
+| Test | "Last test 10:42 am to ian@open.gov.sg, using row 2" | "Send a test email" dialog (J4) |
+
+Create (J1) stays a dialog: name + type.
 
 Rules that hold whatever order the officer works in:
 
-- **Free navigation.** Every step can be opened at any time from the stepper. Legacy locks steps
-  ahead of `progress` (`components/common/progress-pane/ProgressPane.tsx:55`). Because drafts save
-  themselves, the officer can't lose work by jumping around.
-- **Review and send is the only gate.** It lists every blocker with a link to the step that fixes
-  it (missing field in the message, invalid file, no test sent, test out of date). Send and
-  Schedule stay disabled until the list is empty. This is needed because officers will edit the
-  message after choosing recipients, and the other way round.
-- **Field matching is checked in two places** (#12). On the Message step, the "Insert field" menu
-  lists the columns of the chosen recipients (if chosen) and flags any `{{field}}` the recipients
-  don't have. On the Recipients step, the review shows which message fields were found and which
-  are missing. The same check blocks Review and send.
-- **Auto-save** (F-14) saves 1 s after typing stops and on leaving a field, with a visible
-  "Saving… / Saved 10:42 / Couldn't save, retry" indicator next to the campaign name. "Finish this
-  later" becomes "Back to campaigns". No save-draft modal (`create/save-draft-modal/SaveDraftModal.tsx`
-  goes away).
+- **Free navigation.** Every section opens at any time; each view has "Done" and "Back to
+  <campaign>", and its own URL. Legacy locks steps ahead of `progress`
+  (`components/common/progress-pane/ProgressPane.tsx:55`). Drafts save themselves, so nothing is lost.
+- **The sections are the gate.** Each section shows Done, To do (grey dashed circle) or Fix this
+  (red bar, with the problem as a link). Red is only for something wrong (D-093). Send and Schedule
+  stay unavailable, with a reason naming what's left ("Fix the 2 flagged sections first: To, From.
+  Then send a test."), until every section is Done. Activating the unavailable Send moves focus to
+  the first section that isn't Done (D-093). The blocker-to-section map is in campaign-page.html's notes.
+- **Field matching is checked in two places** (#12). In the Message view, "Insert field" lists the
+  recipients' columns and flags any `{{field}}` they don't have. In the To view, the review shows
+  which message fields were found and which are missing. A missing field flags the To section and
+  blocks test and send (D-083).
+- **Auto-save** (F-14) saves 1 s after typing stops and on leaving a field. The indicator ("Saving… /
+  Saved at 10:42 am / We couldn't save…") sits under the campaign name, and next to the title in the
+  Message view. No save-draft modal (`create/save-draft-modal/SaveDraftModal.tsx` goes away).
+
+The step-by-step text in J1 to J5 below describes the content of each section; where it says
+"step", read "section view".
 
 ---
 
@@ -104,8 +111,9 @@ state; it opens from the nav bar even mid-draft (#25).
   field): "Enter a campaign name." / "Campaign names can be up to 100 characters." Server failure
   (`role="alert"`): "We couldn't create the campaign. Try again in a few minutes. If it keeps
   happening, contact us."
-- After creating, the dialog closes and the officer lands on the Message step: title "Message ·
-  <campaign name> · Postman", focus on the step heading "Message" (`accessibility.md` 2.4.3).
+- After creating, the dialog closes and the officer lands on the campaign page (D-090): title
+  "<campaign name> · Postman", focus on the `h1` campaign name (`accessibility.md` 2.4.3); every
+  section shows "To do". (Before D-090 this landed on the Message step.)
   Cancel or Escape closes the dialog and returns focus to the "Create campaign" button.
 - If the officer opens Create from the nav while on a draft, nothing is lost (auto-save), so no
   warning is needed.
@@ -113,6 +121,12 @@ state; it opens from the nav bar even mid-draft (#25).
 **Fixes:** #22, #25, #26. **Implements:** F-11, D-010, D-011, D-015.
 
 ### J2. Write and personalise the message (wireframed in 01)
+
+**Where (D-090):** the Message view, full width, opened from the From, Subject or Message section
+with focus in that field (`mockups/campaign-page.html` #compose). Compose look: label-left lines
+for Sender name, Replies go to, Subject and **Preview text** (optional, fields allowed, D-091; hint
+"Shown after the subject in most inboxes. Leave blank to use the start of your message."), then
+the editor. "Done" returns to the campaign page. Full width because the editor needs about 54 rem.
 
 **Legacy:** `create/email/EmailTemplate.tsx`. Keywords are typed by hand in `{{ }}` and only
 checked against the CSV after upload. "BCC to me" saves instantly while everything else saves on
@@ -205,6 +219,10 @@ only `recipient` is known now), and the fallback popover (S-038).
 
 ### J3. Choose recipients (wireframed in 02)
 
+**Where (D-090):** the To view, full width, opened from the To section of the campaign page
+(`mockups/campaign-page.html` #to-upload, #to-checking, #to-review); its states are those of
+`mockups/recipients-step.html`. "Done" returns to the campaign page with focus on the To heading.
+
 **Legacy:** CSV upload only (`common/csv-upload/CsvUpload.tsx`, `create/email/EmailRecipients.tsx`).
 Duplicates are kept and the warning disappears after the first upload (#2). The summary is just
 "{n} recipients" (#3). The preview shows row 1 only, unlabelled (#4). Excel files must be converted
@@ -281,6 +299,11 @@ by hand (#6).
 the test.
 
 **New** (final copy and states in `mockups/test-send.html`, UX-24):
+- **Where (D-090):** a "Send a test email" form dialog, opened from "Send a test" above the preview
+  and from the Test section (`mockups/campaign-page.html` #test). When a test isn't possible yet, the
+  button is unavailable with the reason under it ("Add recipients first…"). Focus starts in
+  Address 1 and returns to the opener on close. The result shows in the dialog and the Test section
+  updates to "Last test 10:42 am to …, using row 2".
 - "Send the test to": one field per address, up to 5, the first prefilled with the officer's
   email. Any address is allowed (D-084).
 - "Fill fields using": a row picker, not a dropdown (RecipientPicker, `components.md`). It
@@ -297,9 +320,9 @@ the test.
   hour. Each address counts as one test email. Nothing was sent this time. You can send this test
   at 11:05 am."
 - A test is **required once per campaign, and again after the message changes** (D-022): any
-  change to subject, sender name, reply-to, body or attachments (`architecture.md` §5.1). The
-  review step shows "You changed the message after your last test" as a blocker, and the server
-  blocks send too.
+  change to subject, sender name, reply-to, body or attachments (`architecture.md` §5.1). The Test
+  section is flagged "You changed the message after your last test: send another test", and the
+  server blocks send too.
 
 **Fixes:** #8. **Implements:** F-40, D-022.
 
@@ -309,14 +332,16 @@ the test.
 (`create/email/EmailSend.tsx`). The confirm is generic (#1). Errors are swallowed (#14). A feedback
 iframe takes over the modal (#15). Scheduling has no timezone and reloads the page on error (#19).
 
-**New:**
-- **Review page:** a checklist card per step (Message, Recipients, Test), each with an Edit link
-  and its key facts: sender name, subject, source list or file, will-receive count, removed
-  counts, test status. Blockers appear at the top as an error summary with links.
-- **Preview with recipient switcher:** "Previewing recipient 1 of 4,812" with Previous / Next and
-  a search. The preview shows the themed email as citizens see it.
+**New (D-090: there's no separate Review page; the campaign page is the review):**
+- **Checklist:** the five sections (To, From, Subject, Message, Test) with their status and key
+  facts: file, will-receive count, left-out counts, sender, subject, test status. Problems flag
+  their section in red with the fix as a link (D-093); see §2.
+- **Send and Schedule** top right: unavailable with the reason until every section is Done; then
+  "Send to 4,812 recipients".
+- **Preview with recipient switcher:** "Row 2 · 1 of 4,812" with Previous / Next, in the right
+  column. The preview shows the themed email as citizens see it.
 - **Confirm send dialog** (D-009): title "Send this campaign now?" and a definition list: Campaign,
-  From, Recipients ("4,812 from mailing list 'Oct flu list'"), Starts ("Now"). The primary button
+  From, Subject, Recipients ("4,812 from flu-oct.csv"), Starts ("Now"). The primary button
   repeats the action and size: "Send to 4,812 recipients". The cancel button says "Go back" and
   gets initial focus.
   - While the request is in flight: the button shows "Starting…" and the dialog can't be
@@ -333,7 +358,10 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
 - **Scheduled campaign:** shows the time in SGT, "Reschedule" and "Cancel schedule (goes back to
   draft)". Cancel uses a confirm that names the campaign and the time.
 
-**Blocker list** (error summary, S-023; wireframe 01 frame 4):
+**Blocker list** (error summary, S-023; wireframe 01 frame 4). **Superseded by D-090/D-093:** the
+blockers below keep their wording but now show as section flags on the campaign page, not as an
+error summary on a Review page; the summary-specific rules (heading, focus on the summary, "Fix the
+3 items above first.") no longer apply. Kept for the wording and the history:
 - Heading "3 things to fix before you can send" (singular: "1 thing to fix before you can send").
   When the Review step opens with blockers, focus goes to the summary (`tabindex="-1"`, labelled
   by its heading), so it is read first. No `role="alert"` is needed, because focus moves.
