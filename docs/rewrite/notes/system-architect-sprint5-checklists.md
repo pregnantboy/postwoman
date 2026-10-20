@@ -247,6 +247,7 @@ citizens otherwise). P-16 updated.
 | S3 | Test section status from the server's `lastTest.status`, never a client-side hash; "Send a test" sends the current `version` after flushing pending edits (D10) | P-7; P-15 | | |
 | S4 | Live preview rendered by the server with `renderEmail` (no theme copy or cheerio in the web bundle; D-075 budgets green), shown in an iframe with `sandbox` (no `allow-scripts`, no `allow-same-origin`); preview reads are on the writer and don't extend the session (`touch: false`) **(P-17)** | P-11; arch §4.2, §5.4 | | |
 | S5 | Old wizard routes (stepper, Review page) removed or redirected to the campaign page; no dead components left; editor still a lazy chunk | D-090; D-069 (4) | | |
+| S6 | FE-46 "Postman everywhere" (D-092): no user-facing "Postwoman": web copy, tab titles (`apps/web/src/shell.tsx`), footer (`Footer.tsx`), error copy (`auth/RequireSession.tsx`), OTP subject and body (`packages/core/src/identity/otp.ts`), email theme and API error messages; a test greps the built `apps/web/dist` text and a rendered OTP and campaign email for `Postwoman` (case-insensitive) and finds none. Internal identifiers stay as they are (package scope `@postwoman/*`, cookie `__Host-pw_sess`, header `x-postwoman-csrf`, `sessionStorage` key prefix, metric namespace, local `*.postwoman.localhost` defaults): renaming them breaks sessions and tooling for no user benefit | D-092 | | |
 
 ## Questions for the PM (all answered 2026-10-20: D-083, D-084; recommendations accepted)
 
