@@ -7,8 +7,9 @@ import { OgpLogo } from './OgpLogo.js';
 const REPORT_VULNERABILITY_URL = 'https://www.tech.gov.sg/report-vulnerability/';
 const link = 'inline-flex min-h-11 items-center text-muted-foreground no-underline hover:text-foreground hover:underline';
 
-/** Same place on every page, error screens included (WCAG 3.2.6, D-058; visual-design §6). Each link waits for its URL. */
-export function Footer() {
+/** Same place on every page, error screens included (WCAG 3.2.6, D-058; visual-design §6). Each link waits for its URL.
+ *  `compact`: less padding on signed-out pages, so sign-in fits a laptop screen (D-080). */
+export function Footer({ compact = false }: { compact?: boolean }) {
   const { contactUrl, termsUrl, privacyUrl } = useSiteLinks();
   const links = [
     ['Contact us', contactUrl],
@@ -18,7 +19,7 @@ export function Footer() {
   ].filter(([, href]) => href);
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-center gap-x-6 px-6 py-6 text-sm sm:justify-start">
+      <div className={`mx-auto flex max-w-[72rem] flex-wrap items-center justify-center gap-x-6 px-6 text-sm sm:justify-start ${compact ? 'py-4' : 'py-6'}`}>
         <p className="font-semibold text-foreground">Postwoman</p>
         <nav aria-label="Footer">
           <ul className="flex flex-wrap justify-center gap-x-6">

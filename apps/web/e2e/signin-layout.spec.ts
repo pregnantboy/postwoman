@@ -4,18 +4,36 @@ import { expect, test, type Page } from '@playwright/test';
 
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
 
-test('sign-in has no vertical scroll at 1280×720, email and code steps, masthead closed', async ({ page }) => {
+test('sign-in has no vertical scroll at 1280×720, masthead closed: email and code steps, with an error', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   expect(await fits(page)).toBe(true);
+  await page.getByRole('button', { name: 'Get code' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Enter your email address.');
+  expect(await fits(page)).toBe(true);
 
+  // The code hint takes two lines; addresses over about 26 characters take three and still scroll (FE-40 report).
   const email = 'tan_ah_kow@agency.gov.sg';
   await page.route('/api/auth/otp', (route) => route.fulfill({ json: { email, expiresAt: Date.now() + 600_000, resendAfterSeconds: 30 } }));
+  await page.route('/api/auth/login', (route) => route.fulfill({ status: 400, json: { code: 'otp_wrong', triesLeft: 3 } }));
   await page.getByRole('textbox', { name: 'Email address' }).fill(email);
   await page.getByRole('button', { name: 'Get code' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   expect(await fits(page)).toBe(true);
+  await page.getByRole('textbox', { name: 'Code' }).fill('AAAAAAAA');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('alert')).toHaveText("That code didn't work. You have 3 more tries.");
+  expect(await fits(page)).toBe(true);
+});
+
+test('sign-in has no vertical scroll at 1280×720 with a sign-out notice', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const reason of ['idle', 'absolute', 'other', 'signed_out']) {
+    await page.goto(`/login?reason=${reason}`);
+    await expect(page.locator('[data-slot="alert"]')).toBeFocused();
+    expect(await fits(page), reason).toBe(true);
+  }
 });
 
 // The masthead's content starts where the page's 72 rem column does (the footer's, on signed-out pages).

@@ -230,7 +230,7 @@ export function Page({
           </div>
         ) : (
           // Signed-out pages: one centred column, 28 rem, with the logo on top (§6).
-          <div className="flex flex-col items-center px-4 py-6">
+          <div className="flex flex-col items-center px-4 py-4">
             <Wordmark to="/login" height={40} className="mb-6 text-[1.625rem]" />
             <div className="w-full max-w-[28rem]">
               {head}
@@ -239,7 +239,7 @@ export function Page({
           </div>
         )}
       </main>
-      <Footer />
+      <Footer compact={!signedIn} />
     </div>
   );
 }

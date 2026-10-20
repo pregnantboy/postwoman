@@ -196,7 +196,7 @@ export function LoginPage() {
       <Page title="Sign in" heading={null}>
         {noticeText && (
           // Focused on arrival so it is read first (J13); the ring wraps the whole alert.
-          <Alert className="mb-4" tabIndex={-1} ref={noticeRef}>
+          <Alert className="mb-2" tabIndex={-1} ref={noticeRef}>
             <InfoIcon aria-hidden="true" />
             <AlertDescription>{noticeText}</AlertDescription>
           </Alert>
