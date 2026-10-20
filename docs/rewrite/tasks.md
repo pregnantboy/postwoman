@@ -73,7 +73,7 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 | FE-45 | fullstack-engineer-2 | Optional preview text (server + theme) + server preview render endpoint (P-17) | D-090, D-091; D-087 (3); SA P-16, P-17 | core, api, contracts, templating | New nullable column, save route field, plain-text sanitising and cap, included in the test hash; theme uses it as the preheader, blank falls back to automatic | done (5bb2390, eaa1a34; SA-29 pass) |
 | FE-46 | fullstack-engineer-2 | D-092: rename user-facing "Postwoman" to "Postman" | D-092; `apps/web/index.html`, `shell.tsx`, `Footer.tsx`, `auth/*`, `recipients/RecipientsStep.tsx`, `core/identity/otp.ts`, `core/providers/mail.ts`, `core/config.ts` defaults | web, core | No user-visible "Postwoman" left (wordmark, titles, sign-in, footer, error pages, OTP email subject/body/sign-off); code identifiers, package names, DB names untouched; tests updated; screenshots of sign-in and the OTP email | done (62f38f4, e5a8570; SA-29 S6 closed) |
 | SA-29 | system-architect | Review FE-42..FE-45 | ranges | messages | Structure, no duplicated state between sections, hash includes preview text, autosave/version rules kept | todo |
-| UX-31 | ux-designer | Review built campaign page | screenshots | findings to PM | Matches UX-30; focus, live regions, contrast | in progress |
+| UX-31 | ux-designer | Review built campaign page | screenshots | findings to PM | Matches UX-30; focus, live regions, contrast | part 1 done (3 medium, 4 low, no blockers → FE-42/44 fixes); 390 px and To view pending |
 
 ## system-architect (reviews)
 
