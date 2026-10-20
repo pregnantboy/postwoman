@@ -321,3 +321,18 @@ PM rulings on SA-25/SA-26 items (2026-10-20): `malformed_csv` code with its own 
 D-089 (human, 2026-10-20): the sender is always `@postman.gov.sg`; masthead copy stays. To check at FE-39 review: production `loadConfig` refuses a `MAIL_FROM` that is not a bare address (PM: no `Name <addr>` form; the display name always comes from D-066) or whose domain is not exactly `postman.gov.sg` (`evilpostman.gov.sg`, `postman.gov.sg.example.com` fail), for every service that sends mail. Side effect to confirm: OTP mail (blank `fromName`) then has no display name, since `buildEmail` falls back to `MAIL_FROM`'s own name (`packages/core/src/providers/mail.ts:63`). Ruled (D-089 amended): OTP mail passes the fixed sender name "Postman" (no " via Postman"); check at FE-39 that the OTP From is `"Postman" <…@postman.gov.sg>`. To do at SA-28: arch §5.1/§8.2 and Q-027 references.
 
 2026-10-20: UI work paused while the human rethinks the campaign flow (PM). Server-side items (R*, D5-D17 server parts, P-15) still reviewed; UI-shaped parts of R22, D10-D14 (stepper, Review copy, picker) on hold until the PM sends the new flow.
+
+| 2026-10-20 | SA-27 part 3: FE-38 server `fa6bc3a` | **Pass; 1 nit; GET exposure waits on P-15 and the UI hold.** Worktree at `fa6bc3a`: lint, typecheck clean; unit 288/288 (engineer reported 292, likely uncommitted tests in the shared tree); int 141/141 | fullstack-engineer-2 + team-lead, 2026-10-20 |
+
+### SA-27 part 3: FE-38 server side at `fa6bc3a`
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| D10 | pass (server) | `ownCampaign`, drafts only, body `{ version, to[1..5] ≤ 254, rowNo ≥ 2 }` (`apps/api/src/campaigns.ts` `testBody`); one validator per address with field paths, de-duplicated; draft read on the writer, 409 `version_conflict` on a stale version (`packages/core/src/campaigns/test-send.ts:125-138`). Client autosave flush is UI (on hold) |
+| D11 | pass | server blockers mirror Review, incl. P-14 `recipients_checking`, D-086 `recipients_needed`, D-083 `field_missing` (`test-send.ts:93-103`, `:140-161`); params from the row read on the server by stored `row_no`, a non-receiving row is 404 (D-088) (`:148-158`) |
+| D12 | pass | one `mailer.send` per address through `rl:ses:other`; `template()` → `renderEmail` → `buildEmail`; test unsubscribe link as legacy; tags carry no address; no `deliveries` row (`:165-191`) |
+| D13 | pass, 1 nit | rolling-hour sorted set, Redis `TIME`, UUID members (no address in Redis), all-or-nothing, `PEXPIRE` in the script, wait = until the needed entries leave the hour (`:48-80`); 429 with `Retry-After` and `retryAt`; `rate_limited` metric with limiter `test_send` (`apps/api/src/metrics.ts`). Accepted: tokens are taken before sending, so a failed SES send still counts. Nit: when every address fails with `ses_busy`, the 503 `test_send_failed` has no `Retry-After`; set 1 s as D9 does |
+| D14 | pass (server) | `messageHash` per P-7 (`:33-37`), written with the audit row in one transaction only when an address was accepted (`:192-209`); unit tests for each field and the reply-to default. Review exposure via `testStatus` waits on P-15 columns and the UI hold |
+| D15 | pass | details exactly `{ hash, version, to, failed, rowNo, importId }` (`:207`); int test asserts `toEqual` and that no subject, body, sender name or params appear |
+| D16 | carried | no non-prod recipient allowlist exists yet; carried to S-052a (arch §8.2) |
+| SA-27 security | pass | test send can't mail arbitrary people at volume: 20 emails per officer per rolling hour, counted before any send, refused whole (D-084); every send audited with addresses and IP; one SES message per address, so recipients can't see each other |
