@@ -206,3 +206,28 @@ export function saveMessage(
     return { version: bumped.version, updatedAt: bumped.updatedAt.toISOString(), message: stored! };
   });
 }
+
+/** Whether the officer keeps repeated addresses (D-008; off by default). */
+export async function keepsDuplicates(db: DbWriter, campaignId: number): Promise<boolean> {
+  const [row] = await db.select({ keep: campaigns.keepDuplicates }).from(campaigns).where(eq(campaigns.id, campaignId));
+  return row?.keep ?? false;
+}
+
+/**
+ * Saves "Keep repeated addresses" (SA-23 P-2): an absolute value, drafts only, owner in the WHERE.
+ * It doesn't take or bump `version`, which guards the message: a bump would give the officer's other
+ * tab a false 409 on its next autosave, and last-write-wins loses nothing for a boolean. No audit row;
+ * the value is recorded at send.
+ */
+export async function setKeepDuplicates(db: DbWriter, input: { id: number; ownerId: number; keepDuplicates: boolean }): Promise<void> {
+  const owned = and(eq(campaigns.id, input.id), eq(campaigns.ownerUserId, input.ownerId), isNull(campaigns.deletedAt));
+  const updated = await db
+    .update(campaigns)
+    .set({ keepDuplicates: input.keepDuplicates, updatedAt: sql`now()` })
+    .where(and(owned, eq(campaigns.status, 'draft')))
+    .returning({ id: campaigns.id });
+  if (updated.length) return;
+  const [current] = await db.select({ status: campaigns.status }).from(campaigns).where(owned);
+  if (!current) throw new AppError(404, 'not_found', 'Not found');
+  throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+}

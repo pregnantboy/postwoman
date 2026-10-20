@@ -1,6 +1,15 @@
 import type { Express } from 'express';
 import { z } from 'zod';
-import { UPLOAD_FILENAME_MAX, UPLOAD_MAX_BYTES, type RecipientsState, type StartedImport, type UploadUrl } from '@postwoman/contracts';
+import {
+  DOWNLOAD_KINDS,
+  UPLOAD_FILENAME_MAX,
+  UPLOAD_MAX_BYTES,
+  type RecipientRow,
+  type RecipientsReview,
+  type RecipientsState,
+  type StartedImport,
+  type UploadUrl,
+} from '@postwoman/contracts';
 import { AppError, campaigns, recipients, type DbWriter, type JobsQueue, type Uploads } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
 import { noBody, noQuery, route } from './route.js';
@@ -20,6 +29,14 @@ const uploadBody = z.strictObject({
   size: z.number().int().min(0).max(UPLOAD_MAX_BYTES, 'Files can be up to 200 MB'),
 });
 const importBody = z.strictObject({ key: z.string().max(200), filename });
+
+const DOWNLOAD_NAMES = { invalid: 'invalid', duplicate: 'repeated', unsubscribed: 'unsubscribed', blacklisted: 'bounced-or-spam', empty: 'empty' } as const;
+const downloadQuery = z.strictObject({ kind: z.enum(DOWNLOAD_KINDS), field: z.string().min(1).max(200).optional() }).refine((q) => (q.kind === 'empty') === !!q.field, 'field goes with kind=empty only');
+const findQuery = z.strictObject({ q: z.string().trim().min(1).max(254).refine((s) => !s.includes('\u0000')) });
+const settingsBody = z.strictObject({ keepDuplicates: z.boolean() });
+
+/** The download's reason column, in the words the review shows. */
+const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns' } as const;
 
 /** Recipients change only on drafts (legacy canEditCampaign, campaign.middleware.ts:28-44). */
 async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {
@@ -79,6 +96,58 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
         throw new AppError(503, 'unavailable', 'We couldn’t start checking your file. Try again.');
       }
       res.status(201).json(started);
+    },
+  });
+
+  // S-041 review: counts, field check, the first invalid rows and the first recipients (on the writer, R17).
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/recipients/review', auth: 'session', access: ownCampaign, touch: false,
+    params: idParam('campaignId'), query: noQuery, body: noBody,
+    handler: async ({ params }, req, res) => {
+      const [keepDuplicates, messageFields] = await Promise.all([campaigns.keepsDuplicates(db, params.campaignId), campaigns.messageFields(db, params.campaignId)]);
+      const body: RecipientsReview | null = await recipients.review(db, { campaignId: params.campaignId, ownerId: req.user!.id, keepDuplicates, messageFields });
+      if (!body) throw new AppError(404, 'no_recipients', 'No checked recipients yet');
+      res.set('Cache-Control', 'no-store').json(body);
+    },
+  });
+
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/recipients/find', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: findQuery, body: noBody,
+    handler: async ({ params, query }, req, res) => {
+      const keepDuplicates = await campaigns.keepsDuplicates(db, params.campaignId);
+      const rows: RecipientRow[] = await recipients.findRecipients(db, { campaignId: params.campaignId, ownerId: req.user!.id, keepDuplicates, q: query.q });
+      res.set('Cache-Control', 'no-store').json({ rows });
+    },
+  });
+
+  // Problem rows as CSV, streamed page by page, with a reason column for invalid rows (S-041).
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/recipients/download', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: downloadQuery, body: noBody,
+    handler: async ({ params, query }, req, res) => {
+      const found = await recipients.downloadRows(db, { campaignId: params.campaignId, ownerId: req.user!.id, kind: query.kind, field: query.field });
+      if (!found) throw new AppError(404, 'no_recipients', 'No checked recipients yet');
+      const base = found.filename.replace(/\.csv$/i, '').replace(/[^\w.-]+/g, '-');
+      const name = `${base}-${DOWNLOAD_NAMES[query.kind]}${query.field ? `-${query.field.replace(/[^\w.-]+/g, '-')}` : ''}.csv`;
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
+      const reason = query.kind === 'invalid';
+      const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
+      res.write(line(['row', ...found.columns, ...(reason ? ['reason'] : [])]));
+      for await (const page of found.pages) {
+        const chunk = page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), ...(reason ? [REASON_TEXT[r.reason ?? 'invalid_email']] : [])])).join('');
+        if (!res.write(chunk)) await new Promise((resolve) => res.once('drain', resolve));
+      }
+      res.end();
+    },
+  });
+
+  route(app, {
+    method: 'put', path: '/api/campaigns/:campaignId/recipients/settings', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: settingsBody,
+    handler: async ({ params, body }, req, res) => {
+      await campaigns.setKeepDuplicates(db, { id: params.campaignId, ownerId: req.user!.id, keepDuplicates: body.keepDuplicates });
+      res.json(body);
     },
   });
 }

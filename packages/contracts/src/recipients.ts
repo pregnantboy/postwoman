@@ -59,3 +59,50 @@ export interface RecipientsState {
   /** Fields the saved message uses, `recipient` excluded: the columns the file needs besides `recipient`. */
   fields: string[];
 }
+
+// Review (S-041, D-008, D-083, SA-23 P-3). One status per row, precedence invalid > blacklisted >
+// unsubscribed > duplicate > ok; blacklist and unsubscribes are checked live, so counts can drop at send.
+export type RowStatus = 'ok' | 'invalid' | 'blacklisted' | 'unsubscribed' | 'duplicate';
+export interface ReviewCounts {
+  /** ok rows, plus duplicates when the officer keeps them. */
+  willReceive: number;
+  invalid: number;
+  duplicate: number;
+  unsubscribed: number;
+  blacklisted: number;
+}
+/** A message field against the file: found or missing, and how many usable rows leave it empty. */
+export interface FieldCheck {
+  field: string;
+  found: boolean;
+  empty: number;
+}
+/** `rowNo` is the spreadsheet row (header = 1, D-083 (2)). */
+export interface RecipientRow {
+  rowNo: number;
+  recipient: string;
+  params: Record<string, string>;
+  reason?: InvalidReason | null;
+}
+/** GET /api/campaigns/:campaignId/recipients/review; 404 `no_recipients` until an import is ready. */
+export interface RecipientsReview {
+  importId: number;
+  filename: string;
+  rowCount: number;
+  keepDuplicates: boolean;
+  counts: ReviewCounts;
+  /** Fields the current message uses (`recipient` excluded), checked against the file's columns. */
+  fields: FieldCheck[];
+  /** Columns in the file that the message doesn't use. */
+  otherColumns: string[];
+  /** The first 20 invalid rows, by row number. */
+  invalidRows: RecipientRow[];
+  /** The first 5 rows that will receive the email. */
+  firstRows: RecipientRow[];
+}
+export const DOWNLOAD_KINDS = ['invalid', 'duplicate', 'unsubscribed', 'blacklisted', 'empty'] as const;
+export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
+/** PUT /api/campaigns/:campaignId/recipients/settings: an absolute value, never a toggle (SA-23 P-2). */
+export interface RecipientSettings {
+  keepDuplicates: boolean;
+}

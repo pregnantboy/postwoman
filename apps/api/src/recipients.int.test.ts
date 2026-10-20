@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { UPLOAD_MAX_BYTES, type RecipientsState, type UploadUrl } from '@postwoman/contracts';
+import { UPLOAD_MAX_BYTES, type RecipientsReview, type RecipientsState, type UploadUrl } from '@postwoman/contracts';
 import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type JobsQueue, type Uploads } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -245,5 +245,131 @@ describe('recipients state (FE-30 polling, SA-23 P-14)', () => {
 
   it("another officer's campaign is a 404", async () => {
     expect((await get(b)).status).toBe(404);
+  });
+});
+
+describe('recipient review (S-041, SA-23 P-3, R16-R20)', () => {
+  /** A ready import with rows: [rowNo, address, problem, reason, params]. */
+  async function readyImport(rows: [number, string, string | null, string | null, Record<string, string>][], columns = ['recipient', 'name', 'date']) {
+    const [{ id }] = await q(
+      `INSERT INTO imports (campaign_id, s3_key, filename, status, row_count, columns, empty_counts) VALUES ($1, $2, 'flu-oct.csv', 'ready', $3, $4, $5) RETURNING id`,
+      [campaign, `campaigns/${campaign}/${crypto.randomUUID()}.csv`, rows.length, columns, { date: 1 }],
+    );
+    for (const [rowNo, addr, problem, reason, params] of rows) {
+      await q(`INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason) VALUES ($1, $2, $3, $4, $5, $6)`, [id, rowNo, addr, params, problem, reason]);
+    }
+    return Number(id);
+  }
+  const p = (recipient: string, name = 'A', date = '24 Oct') => ({ recipient, name, date });
+  const rows: [number, string, string | null, string | null, Record<string, string>][] = [
+    [2, 'ann@example.com', null, null, p('ann@example.com', '=HYPERLINK("x")')],
+    [3, 'bob@example.com', null, null, p('bob@example.com', 'Bob', '')],
+    [5, 'not-an-email', 'invalid', 'invalid_email', p('not-an-email', '+65 9123')],
+    [6, '', 'invalid', 'missing_recipient', p('')],
+    [7, 'ann@example.com', 'duplicate', null, p('ann@example.com')],
+    [8, 'bounced@example.com', null, null, p('bounced@example.com')],
+    [9, 'bounced@example.com', 'duplicate', null, p('bounced@example.com')],
+    [10, 'unsub@example.com', null, null, p('unsub@example.com')],
+    [11, 'other-unsub@example.com', null, null, p('other-unsub@example.com')],
+  ];
+  async function seed() {
+    await readyImport(rows);
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('bounced@example.com', 'hard_bounce') ON CONFLICT DO NOTHING`);
+    await q(`DELETE FROM suppressions`);
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via) VALUES ('officer', $1, 'unsub@example.com', 'link'), ('officer', $2, 'other-unsub@example.com', 'link')`, [a, b]);
+    await q(`INSERT INTO email_templates (campaign_id, params) VALUES ($1, '{recipient,name,clinic}')`, [campaign]);
+  }
+  const reviewOf = async () => (await (await as(a))('GET', `/api/campaigns/${campaign}/recipients/review`)).json() as Promise<RecipientsReview>;
+
+  it('one status per row with the precedence; every row counted once; blacklist and unsubscribes live', async () => {
+    await seed();
+    const r = await reviewOf();
+    // ann, bob, other-unsub (another officer's unsubscribe doesn't apply, ADR-0003)
+    expect(r.counts).toEqual({ willReceive: 3, invalid: 2, duplicate: 1, unsubscribed: 1, blacklisted: 2 });
+    expect(r.counts.willReceive + r.counts.invalid + r.counts.duplicate + r.counts.unsubscribed + r.counts.blacklisted).toBe(rows.length);
+    expect(r.invalidRows.map((x) => [x.rowNo, x.reason])).toEqual([[5, 'invalid_email'], [6, 'missing_recipient']]);
+    expect(r.firstRows.map((x) => x.rowNo)).toEqual([2, 3, 11]);
+
+    // A bounce after upload moves the row without a re-import (R16).
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('bob@example.com', 'complaint')`);
+    expect((await reviewOf()).counts).toMatchObject({ willReceive: 2, blacklisted: 3 });
+    await q(`DELETE FROM email_blacklist WHERE recipient_normalised = 'bob@example.com'`);
+  });
+
+  it('keep repeated addresses: saved as an absolute value, drafts only, no version bump; counts follow', async () => {
+    await seed();
+    const call = await as(a);
+    const [{ version }] = await q(`SELECT version FROM campaigns WHERE id = $1`, [campaign]);
+    expect((await call('PUT', `/api/campaigns/${campaign}/recipients/settings`, { keepDuplicates: true })).status).toBe(200);
+    const r = await reviewOf();
+    expect(r.keepDuplicates).toBe(true);
+    // ann's repeat now gets the email; bounced's repeat is still blacklisted, never sent (P-3).
+    expect(r.counts).toMatchObject({ willReceive: 4, duplicate: 1, blacklisted: 2 });
+    expect(await q(`SELECT version, keep_duplicates FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ version, keep_duplicates: true }]);
+    // The message's autosave at the version it read still works (no false 409, R18).
+    expect((await call('PUT', `/api/campaigns/${campaign}/message`, { version, subject: 'Hi' })).status).toBe(200);
+
+    expect((await (await as(b))('PUT', `/api/campaigns/${campaign}/recipients/settings`, { keepDuplicates: false })).status).toBe(404);
+    expect((await call('PUT', `/api/campaigns/${campaign}/recipients/settings`, { keepDuplicates: 'yes' })).status).toBe(400);
+    await q(`UPDATE campaigns SET status = 'sent' WHERE id = $1`, [campaign]);
+    expect((await call('PUT', `/api/campaigns/${campaign}/recipients/settings`, { keepDuplicates: false })).status).toBe(409);
+  });
+
+  it('the field check follows the current message, with no re-import (R19, D-083 (1))', async () => {
+    await seed();
+    let r = await reviewOf();
+    expect(r.fields).toEqual([
+      { field: 'name', found: true, empty: 0 },
+      { field: 'clinic', found: false, empty: 0 },
+    ]);
+    expect(r.otherColumns).toEqual(['date']);
+    await q(`UPDATE email_templates SET params = '{recipient,date}' WHERE campaign_id = $1`, [campaign]);
+    r = await reviewOf();
+    expect(r.fields).toEqual([{ field: 'date', found: true, empty: 1 }]);
+    expect(r.otherColumns).toEqual(['name']);
+  });
+
+  it('find by exact address or row number, among rows that get the email', async () => {
+    await seed();
+    const call = await as(a);
+    const find = async (q: string) => ((await (await call('GET', `/api/campaigns/${campaign}/recipients/find?q=${encodeURIComponent(q)}`)).json()) as { rows: { rowNo: number }[] }).rows.map((r) => r.rowNo);
+    expect(await find(' Bob@Example.com ')).toEqual([3]);
+    expect(await find('3')).toEqual([3]);
+    expect(await find('5')).toEqual([]); // invalid
+    expect(await find('unsub@example.com')).toEqual([]);
+    expect(await find('ann@example.com')).toEqual([2]); // the repeat is removed
+  });
+
+  it('downloads stream CSV with a reason column and formula cells defused (R20)', async () => {
+    await seed();
+    const call = await as(a);
+    const res = await call('GET', `/api/campaigns/${campaign}/recipients/download?kind=invalid`);
+    expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="flu-oct-invalid.csv"');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.text()).toBe('row,recipient,name,date,reason\r\n5,not-an-email,\'+65 9123,24 Oct,Not a valid email address\r\n6,,A,24 Oct,No email address\r\n');
+
+    const all = await (await call('GET', `/api/campaigns/${campaign}/recipients/download?kind=blacklisted`)).text();
+    expect(all.split('\r\n').slice(1, -1).map((l) => l.split(',')[0])).toEqual(['8', '9']);
+    const empty = await call('GET', `/api/campaigns/${campaign}/recipients/download?kind=empty&field=date`);
+    expect(empty.headers.get('content-disposition')).toBe('attachment; filename="flu-oct-empty-date.csv"');
+    expect((await empty.text()).split('\r\n')[1]).toBe('3,bob@example.com,Bob,');
+    const dupes = await (await call('GET', `/api/campaigns/${campaign}/recipients/download?kind=duplicate`)).text();
+    expect(dupes).toBe('row,recipient,name,date\r\n7,ann@example.com,A,24 Oct\r\n');
+    expect((await call('GET', `/api/campaigns/${campaign}/recipients/download?kind=empty`)).status).toBe(400);
+    expect((await (await as(b))('GET', `/api/campaigns/${campaign}/recipients/download?kind=invalid`)).status).toBe(404);
+  });
+
+  it('a formula in a name is prefixed in the download', async () => {
+    await seed();
+    await q(`UPDATE import_rows SET problem = 'invalid', reason = 'invalid_email' WHERE row_no = 2`);
+    const text = await (await (await as(a))('GET', `/api/campaigns/${campaign}/recipients/download?kind=invalid`)).text();
+    expect(text.split('\r\n')[1]).toBe('2,ann@example.com,"\'=HYPERLINK(""x"")",24 Oct,Not a valid email address');
+  });
+
+  it('no checked file yet is a 404 no_recipients', async () => {
+    const res = await (await as(a))('GET', `/api/campaigns/${campaign}/recipients/review`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ code: 'no_recipients' });
   });
 });
