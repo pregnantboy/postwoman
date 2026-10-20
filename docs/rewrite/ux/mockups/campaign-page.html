@@ -1,8 +1,8 @@
 <!doctype html>
 <!-- Mockup: the checklist campaign page (UX-30, D-090). Replaces the four-step wizard (wireframe 01 frames 2-5,
      message-step.html's stepper). One hub page per campaign: a checklist of sections (To, From, Subject, Message, Test)
-     and a live preview; From and Subject are edited in place (D-094), Message and To open full-width views; test
-     send is a dialog; Send confirms in an alert
+     (To, From, Message, Test) and a live preview; From expands in place with Save/Cancel (D-095), Message (subject,
+     preview text, body) and To open full-width views; test send is a dialog; Send confirms in an alert
      dialog. Reuses recipients-step.html (upload, review, D-083, D-087, D-088, UX-27 fixes) and test-send.html
      (D-084, D-086). Rules kept: D-008 counts, D-009 confirm, D-022 test before send, D-066 "via Postman", D-067 autosave.
      States by URL hash, e.g. #half. Copy final. Tailwind CDN is for layout only. -->
@@ -20,7 +20,7 @@
   .ifl { display:grid; grid-template-columns:7.5rem minmax(0,1fr); gap:.75rem; align-items:start; margin-top:.625rem; }
   .ifl > label { font-weight:600; font-size:.9375rem; padding-top:.5rem; }
   @media (max-width:639px) { .ifl { grid-template-columns:1fr; gap:.25rem; } .ifl > label { padding-top:0; } }
-  .sec { display:grid; grid-template-columns:24px 1fr auto; gap:.25rem 1rem; padding:.875rem 1.25rem; border-bottom:1px solid var(--border); align-items:start; }
+  .sec { display:grid; grid-template-columns:24px 1fr auto; gap:.25rem 1rem; padding:1.125rem 1.25rem; border-bottom:1px solid var(--border); align-items:start; }
   .sec:last-child { border-bottom:0; }
   .sec > svg { width:24px; height:24px; margin-top:2px; }
   .sec-fix { background:var(--danger-muted); box-shadow: inset 4px 0 0 var(--danger); }
@@ -87,9 +87,10 @@
       <option value="flagged">2b. Problems flagged</option>
       <option value="ready">3. All ready</option>
       <option value="stale">4. Message changed after the last test</option>
+      <option value="from-edit">4b. From: editing (accordion open)</option>
     </optgroup>
     <optgroup label="Sections">
-      <option value="compose">5. Message (body)</option>
+      <option value="compose">5. Message (subject, preview text, body)</option>
       <option value="to-upload">6a. To: upload</option>
       <option value="to-checking">6b. To: checking</option>
       <option value="to-review">6c. To: review</option>
@@ -127,7 +128,7 @@
   <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
   <!-- Header: name (h1) + Rename, Draft badge, save indicator under the name; Schedule and Send on the right, with
        the reason under them when unavailable. Under 1024 px the buttons wrap below the name. -->
-  <div class="flex flex-wrap items-start gap-x-6 gap-y-4 mt-3 mb-6">
+  <div class="flex flex-wrap items-start gap-x-6 gap-y-4 mt-3 mb-8">
     <div class="space-y-1">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="font-display text-[2.25rem] leading-tight" tabindex="-1">Flu jab reminder, Oct 2026</h1>
@@ -215,8 +216,10 @@
 <!-- ======================= Message view (compose) =======================
      Full-width view, not inline: the editor needs about 54 rem for its toolbar and comfortable lines; inline it would
      share the row with the 26 rem preview (about 40 rem left at 1280 px) and push the other sections off screen.
-     Body only (D-094): sender, reply-to, subject and preview text are edited in place on the campaign page. Opened by
-     "Edit message" / "Write message"; focus goes into the editor. -->
+     Subject, Preview text and body (D-095), in C's compose look: header lines above the editor. From is read-only
+     context here (it's edited on the campaign page). Opened by "Edit message" / "Write message"; focus goes to Subject
+     when it's empty, otherwise into the editor. Everything here autosaves. -->
+
 <template id="compose">
   <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#half"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to Flu jab reminder, Oct 2026</a>
   <div class="flex flex-wrap items-center gap-4 mt-3 mb-6">
@@ -224,10 +227,21 @@
     <p class="text-sm inline-flex items-center gap-1.5" style="color:var(--muted-foreground)"><svg class="w-4 h-4" style="color:var(--success)" aria-hidden="true"><use href="#ok"/></svg>Saved at 10:51 am</p>
     <a class="btn btn-primary ml-auto" href="#half">Done</a>
   </div>
-  <form class="max-w-[60rem]" onsubmit="return false">
-    <p class="text-sm mb-3" style="color:var(--muted-foreground)">From <strong style="color:var(--foreground)">Ministry of Health via Postman</strong> · Subject <strong style="color:var(--foreground)">Your free flu jab is ready, {{name}}</strong> · <a href="#ready">change these on the campaign page</a></p>
-    <div>
-      <span class="visually-hidden" id="msg-label">Message</span>
+  <form class="card px-6 pb-6 max-w-[60rem]" onsubmit="return false">
+    <div class="hl">
+      <span class="lbl" style="color:var(--muted-foreground)">From</span>
+      <p class="pt-2">Ministry of Health via Postman <span class="text-sm" style="color:var(--muted-foreground)">· replies to ian@open.gov.sg · <a href="#from-edit">change on the campaign page</a></span></p>
+    </div>
+    <div class="hl">
+      <label for="subj">Subject</label>
+      <div><input class="input" id="subj" value="Your free flu jab is ready, {{name}}" aria-describedby="subj-hint"><p class="field-hint mt-1 mb-0" id="subj-hint">Keep it short. Type {{ to add a field.</p></div>
+    </div>
+    <div class="hl">
+      <label for="pre">Preview text <span class="font-normal" style="color:var(--muted-foreground)">(optional)</span></label>
+      <div><input class="input" id="pre" value="Your appointment is at {{clinic}} on {{date}}." aria-describedby="pre-hint"><p class="field-hint mt-1 mb-0" id="pre-hint">Shown after the subject in most inboxes. Leave blank to use the start of your message. Type {{ to add a field.</p></div>
+    </div>
+    <div class="pt-5">
+      <p class="field-label" id="msg-label">Message</p>
       <div class="card" style="border-color:var(--input)">
         <div class="toolbar" role="toolbar" aria-label="Message formatting">
           <button class="tb tb-wide" type="button">Normal text</button><span class="tb-sep"></span>
@@ -248,7 +262,6 @@
     </div>
   </form>
   <p class="text-sm mt-4 max-w-[60rem]" style="color:var(--muted-foreground)">Changes save as you type. If you've already sent a test, you'll need to send another before sending.</p>
-  <!-- The From/Subject line is read-only context, so the officer knows which email they're writing. -->
 
 </template>
 
@@ -454,8 +467,8 @@
   const ico = { done: 'ok', todo: 'todo', fix: 'fix', busy: 'loader' };
   const word = { done: 'Done', todo: 'To do', fix: 'Fix this', busy: 'Checking…' };
   const col = { done: 'var(--success)', todo: 'var(--muted-foreground)', fix: 'var(--danger)', busy: 'var(--primary)' };
-  const NAMES = { to: 'To', from: 'From', subject: 'Subject', message: 'Message', test: 'Test' };
-  const EDIT = { to: 'recipients', from: 'sender', subject: 'subject', message: 'message', test: 'test' };
+  const NAMES = { to: 'To', from: 'From', message: 'Message', test: 'Test' };
+  const EDIT = { to: 'recipients', from: 'sender', message: 'message', test: 'test' };
   const T = {
     to: {
       todo: ['todo', 'Not added', 'Upload a CSV file with the people who should get this email.', 'Add recipients'],
@@ -463,12 +476,16 @@
       done: ['done', 'flu-oct.csv · <strong class="tnum">4,812</strong> will receive', '390 left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.', 'Edit'],
       fix: ['fix', 'flu-oct.csv · <strong class="tnum">4,812</strong> will receive', '', 'Edit', ['Message uses {{clinic}}, which isn\'t in your recipients']],
     },
-    // From and Subject are edited in place (D-094): no summary line, no button; the inputs are the content.
-    from: { todo: ['todo'], done: ['done'], fix: ['fix'] },
-    subject: { todo: ['todo'], done: ['done'] },
+    // From: summary + Edit; Edit expands an accordion with Save and Cancel (D-095). The only explicit Save.
+    from: {
+      todo: ['todo', 'Not set', 'The sender name citizens see, and where replies go.', 'Add sender'],
+      done: ['done', 'Ministry of Health via Postman · replies to ian@open.gov.sg', '', 'Edit'],
+      fix: ['fix', 'Ministry of Health via Postman · replies to flu-team@moh', '', 'Edit', ['Fix the reply-to address: it isn\'t a valid email address']],
+    },
+    // Message holds the subject, preview text and body (D-095); subject blockers flag it.
     message: {
-      todo: ['todo', 'Not written', 'Write the email. Type {{ to add a field from your recipients file.', 'Write message'],
-      done: ['done', 'Dear {{name}}, Your free flu jab is ready…', 'Uses 3 fields: name, clinic, date', 'Edit message'],
+      todo: ['todo', 'Not written', 'A subject and the email. Type {{ to add a field from your recipients file.', 'Write message'],
+      done: ['done', '<strong>Your free flu jab is ready, <span class="token">{{name}}</span></strong>', 'Dear {{name}}, Your free flu jab is ready… · uses 3 fields: name, clinic, date', 'Edit message'],
     },
     test: {
       todo: ['todo', 'Not sent', 'Send yourself a test before sending. You need another after any change to the message.', 'Send a test'],
@@ -477,15 +494,16 @@
     },
   };
   const CFG = {
-    new: { s: { to: 'todo', from: 'todo', subject: 'todo', message: 'todo', test: 'todo' }, why: 'To send: add recipients, a sender name, a subject and a message, then send a test.', pv: 'empty', test: ['off', 'Write a subject and message first.'] },
-    half: { s: { to: 'todo', from: 'done', subject: 'done', message: 'done', test: 'todo' }, why: 'To send: add recipients, then send a test.', pv: 'tokens', test: ['off', 'Add recipients first. Your message uses fields, so the test fills them from a recipient.'] },
-    flagged: { s: { to: 'fix', from: 'fix', subject: 'done', message: 'done', test: 'todo' }, why: 'Fix the 2 flagged sections first: To, From. Then send a test.', pv: 'filled', test: ['off', 'Fix the To and From sections first.'] },
-    ready: { s: { to: 'done', from: 'done', subject: 'done', message: 'done', test: 'done' }, on: true, pv: 'filled', test: ['on'] },
-    stale: { s: { to: 'done', from: 'done', subject: 'done', message: 'done', test: 'fix' }, why: 'Send another test first: you changed the message after your last test.', pv: 'filled', test: ['on'] },
+    new: { s: { to: 'todo', from: 'todo', message: 'todo', test: 'todo' }, why: 'To send: add recipients, a sender name and a message, then send a test.', pv: 'empty', test: ['off', 'Write a subject and message first.'] },
+    half: { s: { to: 'todo', from: 'done', message: 'done', test: 'todo' }, why: 'To send: add recipients, then send a test.', pv: 'tokens', test: ['off', 'Add recipients first. Your message uses fields, so the test fills them from a recipient.'] },
+    flagged: { s: { to: 'fix', from: 'fix', message: 'done', test: 'todo' }, open: 'error', why: 'Fix the 2 flagged sections first: To, From. Then send a test.', pv: 'filled', test: ['off', 'Fix the To and From sections first.'] },
+    ready: { s: { to: 'done', from: 'done', message: 'done', test: 'done' }, on: true, pv: 'filled', test: ['on'] },
+    'from-edit': { s: { to: 'done', from: 'done', message: 'done', test: 'done' }, open: 'edit', why: 'Save or cancel your changes to From first.', pv: 'filled', test: ['on'] },
+    stale: { s: { to: 'done', from: 'done', message: 'done', test: 'fix' }, why: 'Send another test first: you changed the message after your last test.', pv: 'filled', test: ['on'] },
   };
   const tpl = (id) => document.getElementById(id).innerHTML;
 
-  // In-place fields (D-094). Label left, input right, hint under the input; errors above the input (P-2).
+  // From's accordion fields (D-095). Label left, input right, hint under the input; errors above the input (P-2).
   const field = (id, label, value, hint, err) => `
     <div class="ifl">
       <label for="${id}">${label}</label>
@@ -495,30 +513,30 @@
         <p class="field-hint mt-1 mb-0" id="${id}-hint">${hint}</p>
       </div>
     </div>`;
-  function inline(key, st) {
-    if (key === 'from') {
-      const name = st === 'todo' ? '' : 'Ministry of Health';
-      return `<div class="grid gap-x-6 xl:grid-cols-2">
-        ${field('f-name', 'Sender name', name, name ? 'Recipients see: <strong>Ministry of Health via Postman</strong>' : 'Recipients see: <em>your sender name</em> via Postman')}
-        ${field('f-reply', 'Replies go to', st === 'todo' ? '' : st === 'fix' ? 'flu-team@moh' : 'flu-team@moh.gov.sg', 'Leave blank to get replies at ian@open.gov.sg.', st === 'fix' ? 'Enter an email address in the format name@example.com.' : '')}
+  // The open accordion: a region labelled by the From heading, replacing the summary and the Edit button.
+  function fromEdit(open) {
+    const err = open === 'error';
+    return `<div class="mt-2 space-y-1" role="group" aria-labelledby="sec-from">
+        ${field('f-name', 'Sender name', 'Ministry of Health', 'Recipients see: <strong>Ministry of Health via Postman</strong>')}
+        ${field('f-reply', 'Replies go to', err ? 'flu-team@moh' : '', 'Leave blank to get replies at ian@open.gov.sg.', err ? 'Enter an email address in the format name@example.com.' : '')}
+        <div class="flex gap-3 pt-3 pl-[8.25rem] max-[639px]:pl-0">
+          <button class="btn btn-primary" type="button">Save</button>
+          <button class="btn btn-outline" type="button">Cancel</button>
+        </div>
       </div>`;
-    }
-    return field('f-subj', 'Subject', st === 'todo' ? '' : 'Your free flu jab is ready, {{name}}', 'Keep it short. Type {{ to add a field.')
-      + field('f-pre', 'Preview text <span class="font-normal" style="color:var(--muted-foreground)">(optional)</span>', st === 'todo' ? '' : 'Your appointment is at {{clinic}} on {{date}}.', 'Shown after the subject in most inboxes. Leave blank to use the start of your message.');
   }
 
-  function section(key, st, testOn) {
-    if (key === 'from' || key === 'subject') {
-      const status = T[key][st][0];
+  function section(key, st, testOn, open) {
+    const [status, summary, detail, label, fixes] = T[key][st];
+    if (key === 'from' && open) {
       return `<div class="sec ${status === 'fix' ? 'sec-fix' : ''}" role="listitem">
         <svg style="color:${col[status]}" aria-hidden="true"><use href="#${ico[status]}"/></svg>
         <div class="min-w-0 col-span-2">
-          <h2 id="sec-${key}" tabindex="-1">${NAMES[key]} <span class="st st-${status}">${word[status]}</span></h2>
-          ${inline(key, st)}
+          <h2 id="sec-from" tabindex="-1">From <span class="st st-${status}">${word[status]}</span></h2>
+          ${fromEdit(open)}
         </div>
       </div>`;
     }
-    const [status, summary, detail, label, fixes] = T[key][st];
     const btn = key === 'test' && !testOn ? null : label; // the reason sits next to Send a test above the preview
     const links = (fixes || []).map((f) => `<li><a href="#" class="font-semibold" style="color:var(--danger)">${f}</a></li>`).join('');
     return `<div class="sec ${status === 'fix' ? 'sec-fix' : ''}" role="listitem">
@@ -529,13 +547,13 @@
         ${links ? `<ul class="list-disc pl-5 mt-1">${links}</ul>` : ''}
         ${detail ? `<p class="text-sm" style="color:var(--muted-foreground)">${detail}</p>` : ''}
       </div>
-      ${btn ? `<a class="btn ${status === 'fix' ? 'btn-primary' : 'btn-outline'} btn-sm" href="#${key === 'to' ? (st === 'todo' ? 'to-upload' : st === 'busy' ? 'to-checking' : 'to-review') : key === 'test' ? 'test' : 'compose'}" aria-label="${btn === 'Edit' ? 'Edit ' + EDIT[key] : btn}">${btn}</a>` : ''}
+      ${btn ? `<a class="btn ${status === 'fix' ? 'btn-primary' : 'btn-outline'} btn-sm" href="#${key === 'to' ? (st === 'todo' ? 'to-upload' : st === 'busy' ? 'to-checking' : 'to-review') : key === 'test' ? 'test' : key === 'from' ? 'from-edit' : 'compose'}" ${key === 'from' ? 'role="button" aria-expanded="false"' : ''} aria-label="${btn === 'Edit' ? 'Edit ' + EDIT[key] : btn}">${btn}</a>` : ''}
     </div>`;
   }
 
   function hub(id) {
     const c = CFG[id];
-    const sections = Object.entries(c.s).map(([k, st]) => section(k, st, c.test[0] === 'on')).join('');
+    const sections = Object.entries(c.s).map(([k, st]) => section(k, st, c.test[0] === 'on', k === 'from' && c.open)).join('');
     const testbtn = c.test[0] === 'on'
       ? `<a class="btn btn-outline btn-sm" href="#test"><svg aria-hidden="true"><use href="#flask"/></svg>Send a test</a>`
       : `<button class="btn btn-outline btn-sm is-unavailable" type="button" aria-disabled="true" aria-describedby="test-why"><svg aria-hidden="true"><use href="#flask"/></svg>Send a test</button>`;
@@ -552,6 +570,7 @@
 
   const views = {
     new: () => hub('new'), half: () => hub('half'), flagged: () => hub('flagged'), ready: () => hub('ready'), stale: () => hub('stale'),
+    'from-edit': () => hub('from-edit'),
     compose: () => tpl('compose'),
     'to-upload': () => tpl('to-head') + tpl('to-upload'),
     'to-checking': () => tpl('to-head') + tpl('to-checking'),
@@ -588,34 +607,35 @@ link that opens the section with focus in the field), and the Send reason names 
            file is what's checked, with "edit the message" offered in the To view)
   From:    Add a sender name (To do) · Fix the sender name: use only letters, numbers, spaces, dashes and underscores ·
            Fix the reply-to address: it isn't a valid email address
-  Subject: Add a subject (To do)
-  Message: Write your message (To do)
+  Message: Write your message (To do) · Add a subject (To do; subject is in the Message view, D-095)
   Test:    Send a test email (To do) · You changed the message after your last test: send another test
 Red is only for something wrong; work not yet done is "To do" (grey dashed circle), so a new draft isn't all red (D-093).
 
-In-place fields (D-094): From (Sender name, Replies go to) and Subject (Subject, Preview text) are edited in the
-checklist. Their problems show as the field's own error above the input (P-2: aria-invalid, aria-describedby, shown
-on blur, not announced) plus the section's "Fix this" status; there's no separate blocker link, because the field is
-right there. The sender-name hint updates as the officer types ("Recipients see: Ministry of Health via Postman").
-Each field saves like any draft field: 1 s after typing stops and on blur, indicator under the campaign name.
-Message (body only), To and Test keep their buttons: "Edit message"/"Write message" opens the Message view, "Edit"/
-"Add recipients" the To view, "Send a test" the dialog.
+From accordion (D-095), the only explicit Save on the page:
+- "Edit" (or "Add sender") is a button with aria-expanded and aria-controls; it expands the row in place into Sender
+  name (live hint "Recipients see: Ministry of Health via Postman") and Replies go to, with Save (primary) and Cancel.
+  Focus moves to Sender name.
+- Save validates; errors show above each field (P-2: aria-invalid, aria-describedby) and focus goes to the first
+  invalid field (#flagged is the moment after a failed Save). On success it saves, collapses, returns focus to Edit,
+  and the page status region says "Sender saved."
+- Cancel discards, collapses, returns focus to Edit. Escape in a field does the same.
+- While it's open with changes, Send is unavailable ("Save or cancel your changes to From first."), and leaving the
+  page asks with the existing LeaveDialog ("Leave without saving?").
+Everything else autosaves (D-067): the Message view, To, Keep repeated addresses.
 
-Focus and keyboard: Tab order is Back, name, Rename, Schedule, Send, then the sections top to bottom (To's button;
-Sender name, Replies go to; Subject, Preview text; Message's button; Test's button), then Send a test and the preview
-controls. Activating an unavailable Send moves focus to the first section that isn't Done: its first invalid or empty
-field for From and Subject, otherwise its heading (tabindex -1). Returning from a section view puts focus on that
-section's heading. One status region per page (the hidden role="status" under main): checking progress (30 s
-throttle), "Recipients checked. 4,812 will receive this email.", test sent, keep-repeated changes; never routine saves
-(D-067).
+Focus and keyboard: Tab order is Back, name, Rename, Schedule, Send, then each section's button top to bottom (To,
+From, Message, Test), then Send a test and the preview controls. Activating an unavailable Send moves focus to the
+first flagged or To-do section heading (tabindex -1) and opens nothing (D-095). Returning from a section view puts
+focus on that section's heading. One status region per page (the hidden role="status" under main): checking progress
+(30 s throttle), "Recipients checked. 4,812 will receive this email.", test sent, "Sender saved.", keep-repeated
+changes; never routine autosaves (D-067).
 
-Widths: at 1280×720, with the in-place fields, these trims keep the header and all five section headings on screen
-(estimated, to confirm with a screenshot): section padding 14 px (was 18), header bottom margin 24 px (was 32),
-labels to the left of the inputs instead of above, and Sender name and Replies go to side by side at 1280 px and up.
-The Test row's detail line may sit just under the fold. The preview column is sticky at 1024 px and up. Under 1280 px
-the From fields stack; under 1024 px the preview stacks below the checklist with "Send a test" above it, and
-Schedule/Send wrap under the name. Under 640 px labels go above the inputs. Section views are single column at every
-width. Autosave: the indicator sits under the campaign name on the page and next to the title in the Message view;
+Widths: four collapsed sections are about 90 px each, so at 1280×720 the header and the whole checklist fit with room
+to spare (estimated; confirm with a screenshot), and the D-094 trims are undone (section padding 18 px, header margin
+32 px). With From open the checklist grows by about 200 px and may scroll; that's fine while editing. The preview
+column is sticky at 1024 px and up. Under 1024 px the preview stacks below the checklist with "Send a test" above it,
+and Schedule/Send wrap under the name. Under 640 px the accordion's labels go above the inputs. Section views are
+single column at every width. Autosave: the indicator sits under the campaign name on the page and next to the title in the Message view;
 Done waits for a save in progress, as step changes do today (J2).
 -->
 </body>

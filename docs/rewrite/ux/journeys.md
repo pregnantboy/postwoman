@@ -59,9 +59,8 @@ Schedule and Send top right.
 | Section | Summary on the page | Opens |
 |---|---|---|
 | To | "flu-oct.csv · 4,812 will receive", what was left out | To view (full width): upload, checking, review (J3) |
-| From | Sender name and Replies go to, **edited in place** (D-094), hint "Recipients see: Ministry of Health via Postman" | nothing; the inputs are in the checklist |
-| Subject | Subject and optional Preview text (D-091), **edited in place** (D-094) | nothing; the inputs are in the checklist |
-| Message | First line, fields used | Message view (full width, body only; J2) via "Edit message" |
+| From | "Ministry of Health via Postman · replies to ian@open.gov.sg" | "Edit" expands an accordion in place: Sender name (live "Recipients see: …" hint), Replies go to, **Save** and Cancel (D-095) |
+| Message | Subject and first line, fields used | Message view (full width; Subject, optional Preview text, body; J2) via "Edit message" |
 | Test | "Last test 10:42 am to ian@open.gov.sg, using row 2" | "Send a test email" dialog (J4) |
 
 Create (J1) stays a dialog: name + type.
@@ -75,8 +74,12 @@ Rules that hold whatever order the officer works in:
   (red bar, with the problem as a link). Red is only for something wrong (D-093). Send and Schedule
   stay unavailable, with a reason naming what's left ("Fix the 2 flagged sections first: To, From.
   Then send a test."), until every section is Done. Activating the unavailable Send moves focus to
-  the first section that isn't Done (D-093): into its first invalid or empty field for From and
-  Subject, otherwise to its heading. The blocker-to-section map is in campaign-page.html's notes.
+  the first flagged or To-do section heading and opens nothing (D-093, D-095).
+- **One explicit Save.** Only the From accordion has Save and Cancel (D-095). Save validates (errors
+  above each field, focus to the first), then saves, collapses, returns focus to Edit and announces
+  "Sender saved."; Cancel discards and returns focus to Edit. While it's open with changes, Send is
+  unavailable ("Save or cancel your changes to From first.") and leaving the page asks "Leave without
+  saving?". Everything else autosaves. The blocker-to-section map is in campaign-page.html's notes.
 - **Field matching is checked in two places** (#12). In the Message view, "Insert field" lists the
   recipients' columns and flags any `{{field}}` they don't have. In the To view, the review shows
   which message fields were found and which are missing. A missing field flags the To section and
@@ -123,12 +126,12 @@ state; it opens from the nav bar even mid-draft (#25).
 
 ### J2. Write and personalise the message (wireframed in 01)
 
-**Where (D-090, D-094):** sender name, reply-to, subject and **Preview text** (optional, fields
-allowed, D-091; hint "Shown after the subject in most inboxes. Leave blank to use the start of your
-message.") are edited in place in the From and Subject sections of the campaign page, label left of
-the input, errors above it (P-2). The body is edited in the Message view, full width, opened by
-"Edit message" (`mockups/campaign-page.html` #compose), with a read-only From/Subject line for
-context. "Done" returns to the campaign page. Full width because the editor needs about 54 rem.
+**Where (D-090, D-095):** sender name and reply-to are edited in the From accordion on the campaign
+page, with Save and Cancel (`mockups/campaign-page.html` #from-edit). Subject, **Preview text**
+(optional, fields allowed, D-091; hint "Shown after the subject in most inboxes. Leave blank to use
+the start of your message.") and the body are edited in the Message view, full width, in the compose
+look: a read-only From line, then the Subject and Preview text lines, then the editor (#compose). It
+autosaves. "Done" returns to the campaign page. Full width because the editor needs about 54 rem.
 
 **Legacy:** `create/email/EmailTemplate.tsx`. Keywords are typed by hand in `{{ }}` and only
 checked against the CSV after upload. "BCC to me" saves instantly while everything else saves on
@@ -335,7 +338,7 @@ the test.
 iframe takes over the modal (#15). Scheduling has no timezone and reloads the page on error (#19).
 
 **New (D-090: there's no separate Review page; the campaign page is the review):**
-- **Checklist:** the five sections (To, From, Subject, Message, Test) with their status and key
+- **Checklist:** the four sections (To, From, Message, Test; D-095) with their status and key
   facts: file, will-receive count, left-out counts, sender, subject, test status. Problems flag
   their section in red with the fix as a link (D-093); see §2.
 - **Send and Schedule** top right: unavailable with the reason until every section is Done; then
