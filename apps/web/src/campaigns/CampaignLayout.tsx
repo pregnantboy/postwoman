@@ -1,16 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, Outlet, useBlocker, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
-import type { CampaignDraft, CampaignMessage } from '@postwoman/contracts';
-import {
-  ArrowLeftIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  ClockIcon,
-  CopyIcon,
-  PencilIcon,
-  SendIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useBlocker, useLocation, useOutletContext, useParams } from 'react-router';
+import type { CampaignDraft, CampaignMessage, LastTest, RenamedCampaign } from '@postwoman/contracts';
+import { CircleAlertIcon, CircleCheckIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -22,26 +13,33 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { api, ApiError, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../shell.js';
-import { recipientsMeta, useRecipients, type Recipients } from '../recipients/useRecipients.js';
-import { blockersFor, textOf, type Blocker } from './blockers.js';
+import { useRecipients, type Recipients } from '../recipients/useRecipients.js';
+import { blockersFor, textOf, type Blocker, type Section } from './blockers.js';
+import { useTemplateProblem } from './templateCheck.js';
 import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftSave.js';
 
-// A campaign draft and its steps (S-023, S-030; J1, J2, J5, wireframe 01). Every step can be
-// opened at any time; the draft saves itself (D-067) and Review lists what blocks sending.
+// A campaign draft (S-023, D-090): the campaign page and its full-width views (Message, To), sharing
+// one draft, its autosave (D-067), the recipients and the version-conflict handling (D-064, J2).
+// mockups/campaign-page.html; the stepper and Review page it replaces are gone (D-093).
 
-const STEPS = [
+/** Views with their own URL under the campaign page, for the tab title. */
+const VIEWS = [
   { path: 'message', label: 'Message' },
-  { path: 'recipients', label: 'Recipients' },
-  { path: 'test', label: 'Test' },
-  { path: 'review', label: 'Review and send' },
+  { path: 'to', label: 'To' },
 ] as const;
 const FIELD_LABEL: Record<Field, string> = { fromName: 'Sender name', subject: 'Subject', previewText: 'Preview text', bodyHtml: 'Message', replyTo: 'Replies go to' };
+
+/** Location state a view sends back to the campaign page, to focus that section's heading. */
+export interface ReturnState {
+  focusSection?: Section;
+  /** Open the From accordion (the Message view's "change on the campaign page"). */
+  openFrom?: boolean;
+}
 
 export type Field = keyof CampaignMessage;
 export interface DraftContext {
@@ -53,8 +51,28 @@ export interface DraftContext {
   blockers: Blocker[];
   touched: Partial<Record<Field, boolean>>;
   editorKey: number;
-  /** The campaign's recipients; the Recipients step pushes what it loads (FE-32). */
+  /** The campaign's recipients, loaded and polled while checking (FE-32). */
   recipients: Recipients;
+  saveState: SaveState;
+  retrySave: () => void;
+  /** From's explicit Save (D-095): true when the fields reached the server. */
+  saveNow: (fields: Partial<CampaignMessage>) => Promise<boolean>;
+  /** Rename (D-096), under the same version as the saves; throws on failure. */
+  rename: (name: string) => Promise<void>;
+  /** Goes up whenever a save or rename lands, so the preview reloads. */
+  revision: number;
+  /** From has changes not yet saved or cancelled (D-095): Send's reason, and leaving asks. */
+  fromDirty: boolean;
+  setFromDirty: (dirty: boolean) => void;
+  /** Speaks through the page's one status region. */
+  announce: (text: string) => void;
+  /** After a test is sent (FE-44), so the Test section and Send reason update. */
+  setLastTest: (lastTest: LastTest) => void;
+  /**
+   * Runs a request that must see the saved draft (a test send, SA-23 D10): saves pending edits first,
+   * then calls with the version. Rejects with 'unsaved' if the edits couldn't be saved.
+   */
+  withSavedVersion: <T>(call: (version: number) => Promise<T>) => Promise<T>;
 }
 export const useDraft = () => useOutletContext<DraftContext>();
 
@@ -103,18 +121,33 @@ export function CampaignLayout() {
 function Draft({ initial }: { initial: CampaignDraft }) {
   const { user } = useSignedIn();
   const { pathname } = useLocation();
-  const step = STEPS.find((s) => pathname.endsWith(`/${s.path}`)) ?? STEPS[0];
   const [draft, setDraft] = useState(initial);
   const key = draftKey(user.id, draft.id);
   // Edits made before a reload or a sign-in come back on top of the server's draft (SA I7).
   const [message, setMessage] = useState<CampaignMessage>(() => ({ ...initial.message, ...storedEdits(key)?.edits }));
   const [stored, setStored] = useState(initial.message);
+  const [revision, setRevision] = useState(0);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [editorKey, setEditorKey] = useState(0);
-  const save = useDraftSave({ campaignId: draft.id, version: draft.version, storageKey: key, onSaved: (s) => setStored(s.message) });
+  const save = useDraftSave({
+    campaignId: draft.id,
+    version: draft.version,
+    storageKey: key,
+    onSaved: (s) => {
+      setStored(s.message);
+      setRevision((r) => r + 1);
+      // An edit can make the last test out of date (D-022); the server says, from the stored hash.
+      setDraft((d) => (d.lastTest.status === s.testStatus ? d : { ...d, lastTest: { ...d.lastTest, status: s.testStatus } }));
+    },
+  });
   const readOnly = save.state.kind === 'conflict';
   const recipients = useRecipients(draft.id);
-  const meta: Partial<Record<(typeof STEPS)[number]['path'], string | null>> = { recipients: recipientsMeta(recipients) };
+  // Field syntax the server would refuse, checked in the browser (SA-29), for the Message flag.
+  const templateProblem = useTemplateProblem(message);
+  const [fromDirty, setFromDirty] = useState(false);
+  // The page's one status region (accessibility.md, UX-26): the key re-reads the same words twice.
+  const [said, setSaid] = useState({ text: '', n: 0 });
+  const announce = useCallback((text: string) => setSaid((s) => ({ text, n: s.n + 1 })), []);
 
   const edit = (fields: Partial<CampaignMessage>) => {
     setMessage((m) => ({ ...m, ...fields }));
@@ -124,6 +157,15 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     setTouched((t) => ({ ...t, [field]: true }));
     void save.flush();
   };
+  const saveNow = async (fields: Partial<CampaignMessage>) => {
+    setMessage((m) => ({ ...m, ...fields }));
+    return save.saveNow(fields);
+  };
+  const rename = async (name: string) => {
+    const renamed = await save.versioned((version) => api<RenamedCampaign>('PUT', `/api/campaigns/${draft.id}/name`, { version, name }));
+    setDraft((d) => ({ ...d, name: renamed.name }));
+    setRevision((r) => r + 1);
+  };
 
   // The conflict banner and the panel of unsaved changes outlive the read-only state, so the
   // officer can still copy text back after loading the latest version (J2).
@@ -132,63 +174,55 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     if (save.state.kind === 'conflict' && !conflict) setConflict({ updatedAt: save.state.updatedAt, unsaved: diff(save.unsaved(), stored) });
   }, [save.state]);
 
-  // Changing step or leaving waits for a save in progress; if saving failed, ask (J2).
+  // Leaving the page or changing view waits for a save in progress; if saving failed, or From has
+  // changes not saved or cancelled (D-095), ask (J2).
   const [asking, setAsking] = useState(false);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && Object.keys(save.unsaved()).length > 0 && save.state.kind !== 'conflict');
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname && (fromDirty || Object.keys(save.unsaved()).length > 0) && save.state.kind !== 'conflict',
+  );
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    if (save.state.kind === 'failed') return setAsking(true);
+    if (fromDirty || save.state.kind === 'failed') return setAsking(true);
     void save.flush().then(() => (Object.keys(save.unsaved()).length ? setAsking(true) : blocker.proceed?.()));
   }, [blocker.state]);
 
+  const view = VIEWS.find((v) => pathname.endsWith(`/${v.path}`));
+  const context: DraftContext = {
+    draft,
+    message,
+    edit,
+    leave,
+    readOnly,
+    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem }),
+    touched,
+    editorKey,
+    recipients,
+    saveState: save.state,
+    retrySave: () => void save.flush(),
+    saveNow,
+    rename,
+    revision,
+    fromDirty,
+    setFromDirty,
+    announce,
+    setLastTest: (lastTest) => setDraft((d) => ({ ...d, lastTest })),
+    withSavedVersion: async (call) => {
+      await save.flush();
+      if (Object.keys(save.unsaved()).length) throw new Error('unsaved');
+      let result: Awaited<ReturnType<typeof call>>;
+      await save.versioned(async (version) => {
+        result = await call(version);
+        return { version };
+      });
+      return result!;
+    },
+  };
   return (
-    <Page
-      title={`${step.label} · ${draft.name}`}
-      heading={step.label}
-      aside={
-        // CampaignStepper (visual-design §7): numbered circles; the current step is filled navy.
-        <nav aria-label="Campaign steps">
-          <ol className="grid gap-1">
-            {STEPS.map((s, i) => (
-              <li key={s.path}>
-                <Link
-                  to={s.path}
-                  state={{ focusH1: true }}
-                  aria-current={s === step ? 'step' : undefined}
-                  className="group grid grid-cols-[1.75rem_1fr] items-center gap-3 rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted aria-[current=step]:bg-card aria-[current=step]:font-semibold aria-[current=step]:shadow-[inset_0_0_0_1px_var(--border)]"
-                >
-                  <span className="grid size-7 place-items-center rounded-full border-[1.5px] border-input bg-card text-[0.8125rem] font-semibold text-muted-foreground group-aria-[current=step]:border-primary group-aria-[current=step]:bg-primary group-aria-[current=step]:text-primary-foreground">
-                    {i + 1}
-                  </span>
-                  <span>
-                    {s.label}
-                    {meta[s.path] && <span className="block text-sm font-normal text-muted-foreground tabular-nums">{meta[s.path]}</span>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      }
-      before={
-        <>
-          <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
-            <ArrowLeftIcon className="size-4" aria-hidden="true" />
-            Back to campaigns
-          </Link>
-          <div className="mt-3 mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="font-display text-[1.875rem] leading-tight font-semibold sm:text-[2.25rem]">{draft.name}</p>
-            <Badge variant="neutral">
-              <PencilIcon aria-hidden="true" />
-              Draft
-            </Badge>
-            <div className="ml-auto">
-              <SaveIndicator state={save.state} retry={() => void save.flush()} />
-            </div>
-          </div>
-        </>
-      }
-    >
+    <Page title={view ? `${view.label} · ${draft.name}` : draft.name} heading={null}>
+      <p className="sr-only" role="status">
+        <span key={said.n}>{said.text}</span>
+      </p>
       {conflict && (
         <Conflict
           updatedAt={conflict.updatedAt}
@@ -200,10 +234,11 @@ function Draft({ initial }: { initial: CampaignDraft }) {
             setStored(latest.message);
             save.restart(latest.version);
             setEditorKey((k) => k + 1);
+            setRevision((r) => r + 1);
           }}
         />
       )}
-      <Outlet context={{ draft, message, edit, leave, readOnly, blockers: blockersFor({ message, recipients, lastTest: draft.lastTest }), touched, editorKey, recipients } satisfies DraftContext} />
+      <Outlet context={context} />
       {asking && (
         <LeaveDialog
           stay={() => {
@@ -212,6 +247,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
           }}
           leave={() => {
             setAsking(false);
+            setFromDirty(false);
             blocker.proceed?.();
           }}
         />
@@ -225,7 +261,7 @@ function diff(unsaved: Partial<CampaignMessage>, stored: CampaignMessage) {
   return (Object.entries(unsaved) as [Field, string | null][]).filter(([k, v]) => v !== stored[k]);
 }
 
-function SaveIndicator({ state, retry }: { state: SaveState; retry: () => void }) {
+export function SaveIndicator({ state, retry }: { state: SaveState; retry: () => void }) {
   // Routine saves aren't announced (D-067); a failure is an alert, and the first save after it
   // is polite, through a status element that stays mounted so its new text is heard (UX-18).
   const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())}` : '';
@@ -387,130 +423,5 @@ function LeaveDialog({ stay, leave }: { stay: () => void; leave: () => void }) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-// --- Steps ---------------------------------------------------------------------------------
-
-export function PlaceholderStep({ step }: { step: 'recipients' | 'test' }) {
-  return (
-    <Card className="p-6 text-muted-foreground">
-      {step === 'recipients' ? 'Choosing recipients arrives in a later release.' : 'Test sending arrives in a later release.'}
-    </Card>
-  );
-}
-
-/** What the campaign will send to, as Review shows it (mockups/test-send.html #r-*). */
-function RecipientsSummary({ recipients: { state, review } }: { recipients: Recipients }) {
-  const n = (x: number) => x.toLocaleString('en');
-  let rows: [string, string][];
-  if (state?.pending?.status === 'processing') rows = [['File', `${state.pending.filename}, still being checked`]];
-  else if (!state?.ready) rows = state?.pending?.status === 'failed' ? [['File', `${state.pending.filename} couldn't be used`]] : [['Recipients', 'Not added']];
-  else if (!review) rows = [['File', state.ready.filename]];
-  else {
-    const c = review.counts;
-    const left = [
-      c.invalid && `${n(c.invalid)} invalid`,
-      !review.keepDuplicates && c.duplicate && `${n(c.duplicate)} repeated`,
-      c.unsubscribed && `${n(c.unsubscribed)} unsubscribed`,
-      c.blacklisted && `${n(c.blacklisted)} bounced or reported as spam`,
-    ].filter(Boolean);
-    rows = [
-      ['File', review.filename],
-      ['Will receive', n(c.willReceive)],
-      ...(left.length ? [['Left out', left.join(', ')] as [string, string]] : []),
-    ];
-  }
-  return (
-    <Card role="region" aria-labelledby="review-recipients" className="mb-8 p-6">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 id="review-recipients" className="font-sans text-xl leading-7">
-          Recipients
-        </h2>
-        <Link to="../recipients" state={{ focusH1: true }} className="text-sm font-semibold text-primary underline underline-offset-3">
-          Edit recipients
-        </Link>
-      </div>
-      <dl className="grid gap-x-6 gap-y-2 rounded-lg bg-muted p-4 sm:grid-cols-[10rem_1fr]">
-        {rows.map(([dt, dd]) => (
-          <div key={dt} className="contents">
-            <dt className="font-semibold">{dt}</dt>
-            <dd className="tabular-nums">{dd}</dd>
-          </div>
-        ))}
-      </dl>
-    </Card>
-  );
-}
-
-/** Wizard step for each campaign-page section, until FE-42 replaces the wizard. */
-const STEP_OF = { to: 'recipients', from: 'message', message: 'message', test: 'test' } as const;
-
-export function ReviewStep() {
-  const { draft, message, blockers, recipients } = useDraft();
-  const navigate = useNavigate();
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => summary.current?.focus(), []);
-  const n = blockers.length;
-  return (
-    <>
-      {n > 0 && (
-        // Error summary: the danger alert look; `error-summary` marks it for the e2e.
-        <Alert variant="danger" className="error-summary mb-8" ref={summary} tabIndex={-1} aria-labelledby="blockers-title">
-          <CircleAlertIcon aria-hidden="true" />
-          <AlertDescription>
-            <h2 id="blockers-title" className="mb-2 font-sans text-xl leading-7">
-              {n} {n === 1 ? 'thing' : 'things'} to fix before you can send
-            </h2>
-            <ul className="list-disc space-y-1 pl-5">
-              {blockers.map((b) => (
-                <li key={b.text}>
-                  <a
-                    href={STEP_OF[b.section]}
-                    className="font-semibold text-danger underline underline-offset-3"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      navigate(`../${STEP_OF[b.section]}`, { state: { focus: b.field } });
-                    }}
-                  >
-                    {b.text}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-      <Card role="region" aria-labelledby="review-message" className="mb-8 p-6">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 id="review-message" className="font-sans text-xl leading-7">
-            Message
-          </h2>
-          <Link to="../message" state={{ focusH1: true }} className="text-sm font-semibold text-primary underline underline-offset-3">
-            Edit message
-          </Link>
-        </div>
-        <dl className="grid gap-x-6 gap-y-2 rounded-lg bg-muted p-4 sm:grid-cols-[10rem_1fr]">
-          <dt className="font-semibold">Sender name</dt>
-          <dd>{message.fromName?.trim() ? `${message.fromName.trim()} ${draft.sender.via}` : 'Not set'}</dd>
-          <dt className="font-semibold">Subject</dt>
-          <dd>{message.subject?.trim() || 'Not set'}</dd>
-        </dl>
-      </Card>
-      <RecipientsSummary recipients={recipients} />
-      <div className="flex flex-wrap gap-3">
-        <Button type="button" size="lg" unavailable aria-disabled="true" aria-describedby="send-blocked">
-          <SendIcon aria-hidden="true" />
-          Send now
-        </Button>
-        <Button type="button" variant="outline" size="lg" unavailable aria-disabled="true" aria-describedby="send-blocked">
-          <ClockIcon aria-hidden="true" />
-          Schedule
-        </Button>
-      </div>
-      <p id="send-blocked" className="mt-2 text-sm text-muted-foreground">
-        Fix the {n} {n === 1 ? 'item' : 'items'} above first.
-      </p>
-    </>
   );
 }

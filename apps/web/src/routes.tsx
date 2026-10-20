@@ -2,7 +2,7 @@ import { isRouteErrorResponse, Navigate, Outlet, useLocation, useRouteError, typ
 import { LoginPage } from './auth/LoginPage.js';
 import { RequireSession } from './auth/RequireSession.js';
 import { CampaignsPage } from './campaigns/CampaignsPage.js';
-import { CampaignLayout, PlaceholderStep, ReviewStep } from './campaigns/CampaignLayout.js';
+import { CampaignLayout } from './campaigns/CampaignLayout.js';
 
 export { Page } from './shell.js';
 import { Page } from './shell.js';
@@ -50,13 +50,15 @@ export const routes: RouteObject[] = [
           {
             path: 'campaigns/:campaignId',
             element: <CampaignLayout />,
+            // The campaign page and its full-width views (D-090, D-093 (2)); the wizard's steps are gone.
             children: [
-              { index: true, element: <Navigate to="message" replace /> },
-              // Own chunk: only this step needs the editor (D-069 (4), S-031s T8).
-              { path: 'message', lazy: () => import('./campaigns/MessageStep.js') },
-              { path: 'recipients', lazy: () => import('./recipients/RecipientsStep.js') },
-              { path: 'test', element: <PlaceholderStep step="test" /> },
-              { path: 'review', element: <ReviewStep /> },
+              { index: true, lazy: () => import('./campaigns/CampaignPage.js') },
+              // Own chunk: only this view needs the editor (D-069 (4), S-031s T8).
+              { path: 'message', lazy: () => import('./campaigns/MessageView.js') },
+              { path: 'to', lazy: () => import('./recipients/ToView.js') },
+              // Old wizard URLs still land somewhere sensible.
+              { path: 'recipients', element: <Navigate to="../to" replace /> },
+              { path: '*', element: <Navigate to=".." replace /> },
             ],
           },
         ],

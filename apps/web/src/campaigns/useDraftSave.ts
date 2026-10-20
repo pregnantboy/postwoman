@@ -147,6 +147,47 @@ export function useDraftSave(opts: { campaignId: number; version: number; storag
     [flush],
   );
 
+  /**
+   * Saves these fields now and says whether they reached the server: From's explicit Save (D-095, SA-29
+   * S8), through the same queue and version as autosave. A conflict shows as usual.
+   */
+  const saveNow = useCallback(
+    async (fields: Partial<CampaignMessage>): Promise<boolean> => {
+      change(fields);
+      await flush();
+      return !stopped.current && !Object.keys(fields).some((k) => k in unsaved.current);
+    },
+    [change, flush],
+  );
+
+  /**
+   * Another versioned draft write (rename, D-096), queued with the saves so neither sees a stale
+   * version: it waits for a save in flight, runs with the current version and adopts the new one.
+   * A version conflict stops editing, as a save's does.
+   */
+  const versioned = useCallback(async <T extends { version: number }>(write: (version: number) => Promise<T>): Promise<T> => {
+    while (inFlight.current) await inFlight.current;
+    const run = write(version.current);
+    inFlight.current = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    try {
+      const result = await run;
+      version.current = result.version;
+      keep();
+      return result;
+    } catch (err) {
+      if (err instanceof ApiError && err.body.code === 'version_conflict') {
+        stopped.current = true;
+        setState({ kind: 'conflict', updatedAt: (err.body as { updatedAt?: string }).updatedAt ?? '' });
+      }
+      throw err;
+    } finally {
+      inFlight.current = null;
+    }
+  }, []);
+
   /** After loading the server's latest version (conflict resolved): start again from it. */
   const restart = useCallback((newVersion: number) => {
     version.current = newVersion;
@@ -183,6 +224,8 @@ export function useDraftSave(opts: { campaignId: number; version: number; storag
     change,
     flush,
     restart,
+    saveNow,
+    versioned,
     /** What hasn't reached the server, for the conflict panel and the leave check. */
     unsaved: () => ({ ...unsaved.current }),
   };

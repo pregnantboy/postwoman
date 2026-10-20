@@ -30,9 +30,10 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await dialog.getByRole('radio', { name: 'Password-protected email' }).check();
   await dialog.getByRole('button', { name: 'Create campaign' }).click();
 
-  await expect(page).toHaveURL(/\/campaigns\/\d+\/message$/);
-  await expect(page).toHaveTitle('Message · Flu jab reminder, Oct 2026 · Postman');
-  await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeFocused();
+  // A new draft opens on its campaign page, its name focused (D-090).
+  await expect(page).toHaveURL(/\/campaigns\/\d+$/);
+  await expect(page).toHaveTitle('Flu jab reminder, Oct 2026 · Postman');
+  await expect(page.getByRole('heading', { level: 1, name: 'Flu jab reminder, Oct 2026' })).toBeFocused();
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }).click();
   const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ });

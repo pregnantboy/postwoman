@@ -289,7 +289,7 @@ export function CampaignsPage() {
               {data.items.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="min-w-56">
-                    <Link to={`/campaigns/${c.id}/message`} className="font-semibold text-primary underline underline-offset-3">
+                    <Link to={`/campaigns/${c.id}`} className="font-semibold text-primary underline underline-offset-3">
                       {c.name}
                     </Link>
                   </TableCell>

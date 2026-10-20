@@ -2,45 +2,103 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
 
-// S-023: free step navigation, Review blockers with links, no lost edits on reload, and the
-// version conflict when another tab saved first (D-064, J2, J5).
+// S-023 on the campaign page (D-090, D-093..D-096): sections flag what's left and the Send reason
+// agrees; From saves explicitly; the Message view autosaves; no lost edits on reload; the version
+// conflict when another tab saved first (D-064, J2).
 const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 
+/** Creates a draft (it lands on its campaign page) and opens the Message view; returns the view's URL. */
 async function newDraft(page: Page, name: string) {
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await expect(page.getByRole('textbox', { name: 'Subject' })).toBeFocused();
   return page.url();
 }
+const section = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^${name} `) });
 
-test('any step opens; Review lists every blocker and each link focuses its field', async ({ page }) => {
+test('campaign page: To do sections, the Send reason, From saved in place, Message and back', async ({ page }) => {
   await signIn(page);
-  await newDraft(page, 'Steps');
-  await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
-  await expect(page).toHaveTitle('Review and send · Steps · Postman');
-  // Focus goes to the blocker summary (it opens with blockers); without them it would be the h1.
-  const summary = page.getByRole('heading', { level: 2, name: '5 things to fix before you can send' });
-  await expect(summary).toBeVisible();
-  await expect(page.locator('.error-summary')).toBeFocused();
-  for (const text of ['Add a sender name', 'Add a subject', 'Write your message', 'Add recipients', 'Send a test email']) {
-    await expect(page.getByRole('link', { name: text })).toBeVisible();
-  }
-  await expect(page.getByRole('button', { name: 'Send now' })).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByText('Fix the 5 items above first.')).toBeVisible();
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill('Steps');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await expect(page).toHaveTitle('Steps · Postman');
+  await expect(page.getByRole('heading', { level: 1, name: 'Steps' })).toBeFocused();
+  // A new draft is "To do" everywhere, not red (D-093 (1)).
+  for (const name of ['To', 'From', 'Message', 'Test']) await expect(section(page, name)).toHaveText(`${name} To do`);
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByText('To send: add recipients, a sender name and a message, then send a test.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send a test' }).first()).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByText('Write a subject and message first.')).toBeVisible();
+  await expect(page.getByText(/Your email will appear here/)).toBeVisible();
   await axe(page);
+  // An unavailable Send moves focus to the first section left to do (D-093 (3)). Pressed from the
+  // keyboard: Playwright won't click an aria-disabled button, though people can activate it.
+  await send.focus();
+  await page.keyboard.press('Enter');
+  await expect(section(page, 'To')).toBeFocused();
 
-  await page.getByRole('link', { name: 'Add a subject' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeVisible();
+  // From: Edit opens in place; Save validates, saves, closes, says so, and returns focus (D-095).
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await expect(page.getByRole('textbox', { name: 'Sender name' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('MOH!');
+  await page.getByRole('textbox', { name: 'Replies go to' }).fill('help@moh');
+  await expect(page.getByText('Save or cancel your changes to From first.')).toBeVisible();
+  await axe(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_).')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Sender name' })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Sender name' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('textbox', { name: 'Replies go to' })).toHaveAttribute('aria-invalid', 'true');
+  // Escape cancels: nothing is saved and focus goes back to the button.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Add sender' })).toBeFocused();
+  await expect(section(page, 'From')).toHaveText('From To do');
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await expect(page.getByText('Recipients see: Ministry of Health via Postman')).toBeVisible();
+  // Leaving with unsaved From changes asks first (D-095).
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await expect(page.getByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Stay on this page' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Edit sender' })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Sender saved.' })).toBeAttached();
+  await expect(section(page, 'From')).toHaveText('From Done');
+  await expect(page.getByText(/^Ministry of Health via Postman · replies to /)).toBeVisible();
+
+  // Message: its own view; subject and preview text autosave; Done returns focus to its section.
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await expect(page).toHaveTitle('Message · Steps · Postman');
   await expect(page.getByRole('textbox', { name: 'Subject' })).toBeFocused();
-  await expect(page.getByText('Add a subject.', { exact: true })).toBeVisible(); // the field's own error, same words
-  await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveAttribute('aria-invalid', 'true');
-  await page.keyboard.type('Hello');
-  await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: '4 things to fix before you can send' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Recipients' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Recipients' })).toBeFocused(); // step change moves focus (2.4.3)
+  await page.keyboard.type('Hello {{name}}');
+  await page.getByRole('textbox', { name: /^Preview text/ }).fill('Your jab is ready');
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Dear {{name}}');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await axe(page);
+  await page.getByRole('link', { name: 'Done' }).click();
+  await expect(section(page, 'Message')).toBeFocused();
+  await expect(section(page, 'Message')).toHaveText('Message Done');
+  await expect(page.getByText('To send: add recipients, then send a test.')).toBeVisible();
+  // With fields and no file, the test waits for recipients (D-086), and the preview shows the fields.
+  await expect(page.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
+  await expect(page.getByText('Fields show as {{name}} until you add recipients.', { exact: false })).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toContainText('Dear {{name}}');
+
+  // Rename (D-096): a small dialog; the page title follows.
+  await page.getByRole('button', { name: 'Rename campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill('Steps, renamed');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Steps, renamed' })).toBeVisible();
+  await expect(page).toHaveTitle('Steps, renamed · Postman');
+  // The old wizard URLs land on the page or the To view.
+  await page.goto(page.url() + '/review');
+  await expect(page.getByRole('heading', { level: 1, name: 'Steps, renamed' })).toBeVisible();
 });
 
 test('an edit made just before a reload is not lost', async ({ page }) => {

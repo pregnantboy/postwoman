@@ -44,7 +44,8 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
       const made = await api<CreatedCampaign>('POST', '/api/campaigns', { name: value, kind });
       created.current = true;
       // The draft loads from the writer on the next page (arch §5.4); focus goes to its heading.
-      navigate(`/campaigns/${made.id}/message`, { state: { focusH1: true, name: made.name } });
+      // The new draft's campaign page, its name focused (D-090; campaign-page.html "new").
+      navigate(`/campaigns/${made.id}`, { state: { focusH1: true, name: made.name } });
     } catch {
       setFailed(true); // what was typed stays (J1)
       setBusy(false);

@@ -100,21 +100,22 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await focusShot(page, page.getByRole('dialog').getByRole('button', { name: 'Cancel' }), 'dialog-outline-button');
   await page.getByRole('textbox', { name: 'Campaign name' }).fill('Flu jab reminder, Oct 2026');
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('heading', { level: 1, name: 'Message' }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'Flu jab reminder, Oct 2026' }).waitFor();
+  await capture(page, '05-campaign-page');
+  await focusShot(page, page.getByRole('button', { name: 'Send', exact: true }), 'unavailable-button');
+  await focusShot(page, page.getByRole('button', { name: 'Schedule' }), 'unavailable-outline-button');
+  await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Your free flu jab is ready');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear residents, your flu vaccination is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await capture(page, '06-message-step');
-  await focusShot(page, page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: /Recipients/ }), 'stepper-link');
-  await focusShot(page, page.getByRole('link', { name: /^Next/ }), 'link-as-button');
-
-  await page.getByRole('navigation', { name: 'Campaign steps' }).getByRole('link', { name: 'Review and send' }).click();
-  await page.getByRole('heading', { level: 2, name: /things? to fix/ }).waitFor();
-  await capture(page, '07-review-blockers');
-  await focusShot(page, page.getByRole('button', { name: 'Send now' }), 'unavailable-button');
-  await focusShot(page, page.getByRole('button', { name: 'Schedule' }), 'unavailable-outline-button');
+  await capture(page, '06-message-view');
+  await focusShot(page, page.getByRole('link', { name: 'Done' }), 'link-as-button');
+  await page.getByRole('link', { name: 'Done' }).click();
+  await capture(page, '07-campaign-page-half');
 
   for (let i = 2; i <= 12; i++) {
     await page.goto('/campaigns');
@@ -122,7 +123,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
     await page.getByRole('textbox', { name: 'Campaign name' }).fill(`Campaign ${i}`);
     if (i % 3 === 0) await page.getByRole('radio', { name: 'Password-protected email' }).check();
     await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-    await page.getByRole('heading', { level: 1, name: 'Message' }).waitFor();
+    await page.getByRole('heading', { level: 1, name: `Campaign ${i}` }).waitFor();
   }
   await page.goto('/campaigns');
   await page.getByText(/^Showing 1 to 10 of/).waitFor();
