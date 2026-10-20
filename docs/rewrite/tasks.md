@@ -68,11 +68,11 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 |---|---|---|---|---|---|---|
 | UX-30 | ux-designer | Checklist campaign page, full screens | D-090; `ux/mockups/flow-directions.html` B; recipients-step.html, test-send.html; UX-26 a11y rules | `ux/mockups/campaign-page.html` | New/half/ready/changed-after-test states; Message section in C's compose look with optional preview text; recipients panel; test form placement; send confirmation; every D-083..D-088 blocker mapped to a section; focus order; 1280×720 and narrow widths | done (1087188, 9664ccf, 714dac9); human approved |
 | FE-42 | fullstack-engineer-2 | Campaign page shell: four sections, From accordion, Message view (subject, preview text, body), sandboxed preview iframe on `preview.html` | UX-30; D-090, D-093..D-095; existing `apps/web/src/campaigns/` | web | Section list with status + summary + Edit, preview column, Send/Schedule header with reason when unavailable, Message section (compose look) with autosave, version conflict and lazy editor kept; stepper and Review page removed; section slots for FE-43/FE-44; existing behaviour tests ported; e2e + axe; budgets green; screenshots | done (4772de2..e6f6f4b, 22fb743, 4056af7; SA-29, UX-31 pass; home JS 145.0/150 kB) |
-| FE-43 | fullstack-engineer | `blockers.ts` restructure (first, standalone) + To section and To view | UX-30; FE-30/31/32 components; UX-27 part 1 rulings; D-088 | web | Recipients panel reuses the upload and review components; `blockers.ts` drives section flags; UX-27 M1, M2, L1-L4 fixed; e2e + axe; screenshots | built (5a6f5f9, 5eea4d9, e31c596, c015886, bfae8a6, 3c31a6d, 22fb743, 33af31c; SA-29 partly passed, rest pending; UX-31 part 3 pending) |
+| FE-43 | fullstack-engineer | `blockers.ts` restructure (first, standalone) + To section and To view | UX-30; FE-30/31/32 components; UX-27 part 1 rulings; D-088 | web | Recipients panel reuses the upload and review components; `blockers.ts` drives section flags; UX-27 M1, M2, L1-L4 fixed; e2e + axe; screenshots | done (5a6f5f9..33af31c; SA-29 pass; UX-31 part 3 pending) |
 | FE-44 | fullstack-engineer-2 | Test form on the campaign page (FE-38 UI) | UX-30; test-send.html; D-084, D-086; FE-38 API, `lastTest` | web | Addresses (1-5), row picker on the rows API, result and rate-limit copy, Test section flag from `lastTest`; sink To assertion e2e; axe; screenshots | done (1e5918b, e6f6f4b; SA-29, UX-31 pass) |
 | FE-45 | fullstack-engineer-2 | Optional preview text (server + theme) + server preview render endpoint (P-17) | D-090, D-091; D-087 (3); SA P-16, P-17 | core, api, contracts, templating | New nullable column, save route field, plain-text sanitising and cap, included in the test hash; theme uses it as the preheader, blank falls back to automatic | done (5bb2390, eaa1a34; SA-29 pass) |
 | FE-46 | fullstack-engineer-2 | D-092: rename user-facing "Postwoman" to "Postman" | D-092; `apps/web/index.html`, `shell.tsx`, `Footer.tsx`, `auth/*`, `recipients/RecipientsStep.tsx`, `core/identity/otp.ts`, `core/providers/mail.ts`, `core/config.ts` defaults | web, core | No user-visible "Postwoman" left (wordmark, titles, sign-in, footer, error pages, OTP email subject/body/sign-off); code identifiers, package names, DB names untouched; tests updated; screenshots of sign-in and the OTP email | done (62f38f4, e5a8570; SA-29 S6 closed) |
-| SA-29 | system-architect | Review FE-42..FE-45 | ranges | messages | Structure, no duplicated state between sections, hash includes preview text, autosave/version rules kept | todo |
+| SA-29 | system-architect | Review FE-42..FE-45 | ranges | messages | Structure, no duplicated state between sections, hash includes preview text, autosave/version rules kept | done except message.spec port |
 | UX-31 | ux-designer | Review built campaign page | screenshots | findings to PM | Matches UX-30; focus, live regions, contrast | part 1 done (3 medium, 4 low, no blockers → FE-42/44 fixes); 390 px and To view pending |
 
 ## system-architect (reviews)
@@ -84,7 +84,7 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 | SA-25 | Review FE-28, FE-29 | commit ranges, SA-23 | messages; log in checklist file | Pass/fail per item with file:line | done (136d6c2) |
 | SA-26 | Review FE-31, FE-32, FE-35, FE-37 | commit ranges, SA-23 | same | Same; template parity and RFC 2047 encoding checked against tests | done (317a503, 3a5328b) |
 | SA-27 | Review FE-34, FE-36, FE-38 (incl. security) | commit ranges, SA-23, arch §8 | same | Same; test send can't be used to mail arbitrary people at volume (limit, audit), CSP and fallback order correct | done except D-090 UI items (1f25737) |
-| SA-28 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | todo |
+| SA-28 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | in progress |
 
 ## infra-expert (specs and reviews)
 
@@ -94,7 +94,7 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 | IE-21 | Cross-review SA-23 for ops | SA-23 checklist | message to system-architect + PM | Agree or disagree per item: Redis memory under `noeviction` for import jobs, COPY batch size, worker-jobs sizing for a 1M-row import, `rl:ses:other` key design | done (agrees with SA-23; FE-29 additions) |
 | IE-22 | Review FE-28, FE-29 infra-facing changes | commit ranges | messages; `notes/infra-expert-sprint5-checklist.md` | Compose/S3/CORS/worker config match IE-20; `docker compose config` parses; pass/fail with file:line | done (08dd95e) |
 | IE-23 | Review FE-34 and FE-37 | commit ranges | same | Image serves the SPA with correct cache headers behind the ALB; BuildKit secret rule kept; SES sender config and `rl:ses:other` match infra.md §6 | done (f11d44e) |
-| IE-24 | Keep infra.md in step | sprint code | `infra.md` | Upload bucket, CORS, lifecycle, worker-jobs sizing and SES bucket match the code at sprint end | todo |
+| IE-24 | Keep infra.md in step | sprint code | `infra.md` | Upload bucket, CORS, lifecycle, worker-jobs sizing and SES bucket match the code at sprint end | in progress |
 
 ## ux-designer (designs and reviews; no shell, PM commits `ux/`)
 
