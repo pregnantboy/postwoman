@@ -22,19 +22,19 @@
       <iframe src="email.html" title="Citizen email at 320 pixels wide" width="320" height="900" style="border:1px solid var(--border);background:#fff"></iframe>
     </figure>
     <figure>
-      <figcaption class="text-sm font-semibold mb-2">640 px (desktop reading pane; the email is 600 px)</figcaption>
-      <iframe src="email.html" title="Citizen email at 640 pixels wide" width="640" height="900" style="border:1px solid var(--border);background:#fff"></iframe>
+      <figcaption class="text-sm font-semibold mb-2">600 px (desktop reading pane)</figcaption>
+      <iframe src="email.html" title="Citizen email at 600 pixels wide" width="600" height="900" style="border:1px solid var(--border);background:#fff"></iframe>
     </figure>
   </div>
 
   <section class="card p-6 space-y-4 max-w-[54rem]">
     <h2 class="text-xl font-semibold">Notes for FE-36</h2>
     <ul class="list-disc pl-5 space-y-2">
-      <li><strong>Slots</strong> use legacy's names (<code>legacy/shared/src/theme/index.ts</code>): <code>subject</code>, <code>preheader</code>, <code>showMasthead</code>, <code>body</code> (triple-stash), <code>unsubLink</code>, plus <code>fromName</code> for the footer line. No agency logo (arch §5.1).</li>
-      <li><strong>Masthead</strong> shows when the officer's address ends with <code>.gov.sg</code> (<code>legacy/backend/src/email/services/email.service.ts:95-97</code>, <code>legacy/backend/src/core/config.ts:706-710</code>). Legacy's preview forced it on (<code>legacy/backend/src/email/middlewares/email.middleware.ts:119</code>); test emails should follow the real rule, so the test shows what citizens get. Its sentence, "Singapore Government emails are sent from .gov.sg addresses", is only true if the Postwoman sender address is on .gov.sg: depends on Q-027.</li>
-      <li><strong>Images:</strong> one, the crest, as a 32×32 PNG shown at 16 px, red <code>#DB0000</code> like the app's masthead (made from <code>legacy/frontend/src/assets/img/sg-crest.svg</code>), served from a public HTTPS host we control (<code>ASSET_HOST</code>). Gmail strips SVG and data URIs. It's decorative (<code>alt=""</code>); with images blocked the sentence still reads.</li>
+      <li><strong>Slots</strong> use legacy's names (<code>legacy/shared/src/theme/index.ts</code>): <code>subject</code>, <code>preheader</code>, <code>body</code> (triple-stash), <code>unsubLink</code>, plus <code>fromName</code> for the footer line. Everything except <code>body</code> is HTML-escaped. No agency logo (arch §5.1).</li>
+      <li><strong>Masthead</strong> is always on (D-085: every officer is on .gov.sg). Legacy showed it only when the officer's address ended with <code>.gov.sg</code> (<code>legacy/backend/src/email/services/email.service.ts:95-97</code>, <code>legacy/backend/src/core/config.ts:706-710</code>). Its sentence, "Singapore Government emails are sent from .gov.sg addresses", is only true if the Postwoman sender address is on .gov.sg: depends on Q-027.</li>
+      <li><strong>Images:</strong> one, the crest, as a 32×32 PNG shown at 16 px, red <code>#DB0000</code> like the app's masthead (made from <code>legacy/frontend/src/assets/img/sg-crest.svg</code>), served from Postwoman's own origin under <code>/email/</code> (D-085). Gmail strips SVG and data URIs. It's decorative (<code>alt=""</code>); with images blocked the sentence still reads.</li>
       <li><strong>Width:</strong> fluid up to 600 px, no media queries, so it holds in clients that drop them (Gmail with non-Google accounts). At 320 px the text column is 254 px. Outlook desktop gets a fixed 600 px table through <code>[if mso]</code>.</li>
-      <li><strong>Fonts:</strong> system stack (Inter if installed, then Apple, Segoe UI, Roboto, Helvetica, Arial); headings in the body use Fraunces, then Georgia. The <code>@font-face</code> block is an optional enhancement from our own host, never Google Fonts, inside <code>@media screen</code> so Outlook ignores it. Body 16/24 (legacy used 14 px, <code>email-theme.mustache:154</code>).</li>
+      <li><strong>Fonts:</strong> system stack (Inter if installed, then Apple, Segoe UI, Roboto, Helvetica, Arial); headings in the body use Fraunces if installed, then Georgia. No web fonts this sprint (D-085); if added later, from Postwoman's own origin, never Google Fonts. Body 16/24 (legacy used 14 px, <code>email-theme.mustache:154</code>).</li>
       <li><strong>Accessibility:</strong> <code>lang="en"</code>, <code>role="article"</code> with <code>aria-roledescription="email"</code> and the subject as its label (legacy did the same with a placeholder label); every layout table is <code>role="presentation"</code>; text contrast: ink on card 16:1, muted footer <code>#645a4c</code> on paper 6.0:1, navy link on paper 11:1.</li>
       <li><strong>Unsubscribe</strong> link is a placeholder until S-070 (D-079). Also add the <code>List-Unsubscribe</code> headers at S-070, not in this sprint.</li>
     </ul>
@@ -44,11 +44,11 @@
       <table class="table">
         <thead><tr><th scope="col">Client</th><th scope="col">What changes</th><th scope="col">Acceptable?</th></tr></thead>
         <tbody>
-          <tr><td>Outlook desktop (Windows, Word engine)</td><td style="white-space:normal">Square corners (no <code>border-radius</code>); Arial instead of Inter/Fraunces (forced by the <code>mso</code> style so it can't fall back to Times); fixed 600 px; image <code>max-width</code> ignored, so a wide officer image can overflow; heading margins a little different.</td><td>Yes. Layout, colours and text hold.</td></tr>
+          <tr><td>Outlook desktop (Windows, Word engine)</td><td style="white-space:normal">Square corners (no <code>border-radius</code>); Arial for everything (forced by the <code>mso</code> style so it can't fall back to Times); fixed 600 px; image <code>max-width</code> ignored, so a wide officer image can overflow; heading margins a little different.</td><td>Yes. Layout, colours and text hold.</td></tr>
           <tr><td>New Outlook, Outlook.com, Outlook iOS/Android</td><td style="white-space:normal">Dark mode partly inverts: paper and card go dark, ink goes light; navy links get lightened. The officer's own text colours can lose contrast.</td><td>Yes, can't be prevented. Keep the editor's colour palette (all 4.5:1 on white) as it is.</td></tr>
           <tr><td>Gmail app (iOS, Android), dark mode</td><td style="white-space:normal">Full inversion on iOS, partial on Android; ignores <code>color-scheme</code>. The grey masthead turns dark grey.</td><td>Yes.</td></tr>
-          <tr><td>Gmail web</td><td style="white-space:normal">No web fonts (system stack shows); clips emails over 102 kB with "View entire message", so a very long body moves the footer and Unsubscribe behind that link.</td><td>Yes. Flag in the human's client checklist; the 102 kB limit matters for long tables.</td></tr>
-          <tr><td>Apple Mail, iOS Mail</td><td style="white-space:normal">Everything works, including the optional web fonts. <code>color-scheme: light</code> keeps it out of auto dark mode.</td><td>Reference rendering.</td></tr>
+          <tr><td>Gmail web</td><td style="white-space:normal">Clips emails over 102 kB with "View entire message", so a very long body moves the footer and Unsubscribe behind that link.</td><td>Yes. Flag in the human's client checklist; the 102 kB limit matters for long tables.</td></tr>
+          <tr><td>Apple Mail, iOS Mail</td><td style="white-space:normal">Everything works (system fonts). <code>color-scheme: light</code> keeps it out of auto dark mode.</td><td>Reference rendering.</td></tr>
           <tr><td>Images blocked (common on agency and corporate mail)</td><td style="white-space:normal">Crest gone; masthead sentence stays. Officer images show their alt text.</td><td>Yes.</td></tr>
         </tbody>
       </table>

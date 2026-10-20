@@ -128,6 +128,9 @@
 
     <div class="max-w-[54rem] space-y-7">
       <h1 class="font-display text-[1.75rem] leading-tight" tabindex="-1">Recipients</h1>
+      <!-- The step's one status region: always mounted, visually hidden; text per accessibility.md
+           "Upload, checking and test send". Shown here with the checking message. -->
+      <p class="visually-hidden" role="status" id="step-status">Still checking. 7,100 rows checked so far.</p>
 
       <!-- ============ 1. Idle ============ -->
       <section data-state="idle" data-meta="Not added" class="space-y-7">
@@ -190,7 +193,7 @@
         <p>Upload a CSV file with the people who should get this email.</p>
         <div class="card p-6 space-y-4">
           <h2 class="text-xl font-semibold">Upload a file</h2>
-          <div class="alert alert-danger" tabindex="-1"><svg aria-hidden="true"><use href="#err"/></svg><div class="space-y-2">{ERROR}</div></div>
+          <div class="alert alert-danger" {ATTR}><svg aria-hidden="true"><use href="#err"/></svg><div class="space-y-2">{ERROR}</div></div>
           <div class="drop">
             <p class="mb-3">Drag a CSV file here, or</p>
             <button class="btn btn-primary" type="button">Choose file</button>
@@ -200,19 +203,20 @@
         </div>
       </template>
 
-      <section data-state="err-excel" data-meta="Fix file" class="space-y-7" hidden data-error>
+      <section data-state="err-excel" data-meta="Fix file" class="space-y-7" hidden data-error data-browser>
         <p class="alert-title">flu-oct.xlsx is an Excel file</p>
         <p>Postwoman needs a CSV file. In Excel, choose File &gt; Save As, pick "CSV UTF-8 (Comma delimited) (.csv)", then upload the new file.</p>
       </section>
-      <section data-state="err-type" data-meta="Fix file" class="space-y-7" hidden data-error>
+      <section data-state="err-type" data-meta="Fix file" class="space-y-7" hidden data-error data-browser>
         <p class="alert-title">report.pdf isn't a CSV file</p>
         <p>Upload a file that ends in .csv. To make one from a spreadsheet, choose File &gt; Save As (or Download) and pick CSV.</p>
       </section>
-      <section data-state="err-size" data-meta="Fix file" class="space-y-7" hidden data-error>
+      <section data-state="err-size" data-meta="Fix file" class="space-y-7" hidden data-error data-browser>
         <p class="alert-title">flu-oct.csv is 240 MB. The limit is 200 MB.</p>
         <p>Delete columns your message doesn't use, or split the rows into 2 files and create a campaign for each.</p>
       </section>
-      <section data-state="err-column" data-meta="Fix file" class="space-y-7" hidden data-error>
+      <!-- Shown here as found by the browser's first-line check (focus). If only the server finds it, role="alert". -->
+      <section data-state="err-column" data-meta="Fix file" class="space-y-7" hidden data-error data-browser>
         <p class="alert-title">We couldn't find a recipient column</p>
         <p>Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <code>recipient</code>, save the file, and upload it again.</p>
       </section>
@@ -305,7 +309,6 @@
               <p class="field-hint mb-0" id="keep-hint">Send one email per row, even when an address appears more than once. Turn this on only if each row is a different message, for example one row per appointment.</p>
             </div>
           </div>
-          <p class="visually-hidden" role="status">{KEEP_STATUS}</p>
         </section>
 
         <section aria-labelledby="fields" class="space-y-2">
@@ -339,7 +342,7 @@
       <template id="rows-first">
         <div class="card table-card">
           <table class="table">
-            <caption class="px-4 py-3 text-sm" style="color:var(--muted-foreground)">First 5 of 4,812 recipients. Row numbers match your spreadsheet: row 1 is the header.</caption>
+            <caption class="px-4 py-3 text-sm" style="color:var(--muted-foreground)">First 5 of 4,812 recipients, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.</caption>
             <thead><tr><th scope="col" class="num">Row</th><th scope="col">recipient</th><th scope="col">name</th><th scope="col">date</th></tr></thead>
             <tbody>
               <tr><td class="num" style="min-width:0">2</td><td>tan.ah.kow@example.com</td><td>Tan Ah Kow</td><td>24 Oct</td></tr>
@@ -437,7 +440,10 @@
 <script>
   // Mockup only: fills the shared templates, then shows one state.
   const tpl = (id) => document.getElementById(id).innerHTML;
-  document.querySelectorAll('[data-error]').forEach((s) => { s.innerHTML = tpl('err-card').replace('{ERROR}', s.innerHTML); });
+  // Browser-found errors take focus; server-found ones are announced without a focus move (accessibility.md).
+  document.querySelectorAll('[data-error]').forEach((s) => {
+    s.innerHTML = tpl('err-card').replace('{ATTR}', 'browser' in s.dataset ? 'tabindex="-1"' : 'role="alert"').replace('{ERROR}', s.innerHTML);
+  });
   document.querySelectorAll('[data-review]').forEach((s) => {
     const keep = 'keep' in s.dataset, inv = 'invalid' in s.dataset;
     s.innerHTML = tpl('review')
@@ -446,7 +452,6 @@
       .replace('{DUP_T}', keep ? 'Repeated addresses kept' : 'Repeated addresses removed')
       .replace('{DUP_D}', keep ? 'These people get one email per row.' : 'Each person gets one email.')
       .replace('{KEEP}', keep ? 'checked' : '')
-      .replace('{KEEP_STATUS}', keep ? '4,860 will receive this email.' : '')
       .replace('{INV_OPEN}', inv)
       .replace('{INV_BTN}', inv ? 'Hide invalid addresses' : 'View 312 invalid addresses')
       .replace('{INVALID}', inv ? tpl('invalid-open') : '')
@@ -460,6 +465,11 @@
       s.hidden = s.dataset.state !== id;
       if (!s.hidden) document.getElementById('meta').textContent = s.dataset.meta;
     });
+    document.getElementById('step-status').textContent = {
+      uploading: 'Uploading flu-oct.csv.', checking: 'Still checking. 7,100 rows checked so far.',
+      'replace-checking': 'Still checking. 3,400 rows checked so far.',
+      review: 'Recipients checked. 4,812 will receive this email.', 'review-dupes': '4,860 will receive this email.',
+    }[id] || '';
     document.getElementById('saved-at').textContent = id === 'review-dupes' ? 'Saved at 10:43 am' : 'Saved at 10:42 am';
     sel.value = id;
   };

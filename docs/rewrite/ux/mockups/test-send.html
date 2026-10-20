@@ -6,7 +6,11 @@
      "Email credentials have been validated", no way to tell which row filled the test, errors shown raw).
      Row numbers are spreadsheet rows (header = row 1), as in recipients-step.html.
      The row picker isn't a select: a file can have 1,000,000 rows. It uses the import-rows API (FE-32): by row
-     number, by search, and previous/next. -->
+     number, by search, and previous/next.
+     Rulings: D-083 (spreadsheet row numbers; a field missing from the file blocks test and send), D-084 (20 test
+     emails per officer per rolling hour, per address, all or nothing; any address allowed), D-086 (a test with no
+     recipients file only when the message has no fields). -->
+<!-- Reading these states: t-norecip is a message WITH fields and no file; t-nofields is a message without fields. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -55,7 +59,8 @@
       <option value="t-idle">1. Ready (one address, row 2)</option>
       <option value="t-multi">2. Three addresses, one invalid</option>
       <option value="t-find">3. Choosing another row</option>
-      <option value="t-missing">4. A field isn't in the file</option>
+      <option value="t-missing">4. A field isn't in the file (blocked)</option>
+      <option value="t-nofields">4b. No recipients, message has no fields</option>
       <option value="t-sending">5. Sending</option>
       <option value="t-success">6. Sent</option>
       <option value="t-rate">7. Too many tests (rate limit)</option>
@@ -124,17 +129,25 @@
             {ADDR}
           </fieldset>
 
-          <fieldset class="space-y-3">
-            <legend class="field-label">Fill fields using</legend>
-            <p class="field-hint" id="row-hint">The test fills <code>{{name}}</code>, <code>{{clinic}}</code> and <code>{{date}}</code> with one recipient's details. It goes only to the addresses above, never to this recipient.</p>
-            {ROW}
-          </fieldset>
+          {ROWSET}
 
           <div class="pt-6 border-t space-y-4" style="border-color:var(--border)">
             {BTN}
             {AFTER}
           </div>
         </form>
+      </template>
+
+      <template id="rowset">
+          <fieldset class="space-y-3">
+            <legend class="field-label">Fill fields using</legend>
+            <p class="field-hint" id="row-hint">The test fills <code>{{name}}</code>, <code>{{clinic}}</code> and <code>{{date}}</code> with one recipient's details. It goes only to the addresses above, never to this recipient.</p>
+            {ROW}
+          </fieldset>
+      </template>
+      <!-- No recipients file and no fields in the message (D-084, D-086): no row picker; the test still sends. -->
+      <template id="rowset-none">
+          <p class="text-sm" style="color:var(--muted-foreground)">Your message has no fields to fill, so you can send a test before adding recipients.</p>
       </template>
 
       <template id="addr-one">
@@ -163,7 +176,7 @@
 
       <template id="row-current">
         <div class="card p-4 space-y-3" style="background:var(--background)">
-          <p class="font-semibold" id="row-now">Row 2 · tan.ah.kow@example.com</p>
+          <p class="font-semibold" id="row-now" tabindex="-1">Row 2 · tan.ah.kow@example.com</p>
           <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[8rem_1fr] text-[.9375rem]" aria-labelledby="row-now">
             <dt style="color:var(--muted-foreground)">name</dt><dd>Tan Ah Kow</dd>
             <dt style="color:var(--muted-foreground)">clinic</dt><dd>{CLINIC}</dd>
@@ -202,7 +215,22 @@
       <section data-state="t-idle" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address"></section>
       <section data-state="t-multi" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-three" data-n="3 addresses"></section>
       <section data-state="t-find" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address" data-q="lim" data-results></section>
-      <section data-state="t-missing" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address" data-missing></section>
+      <!-- A field missing from the file blocks the test too (D-083, D-086). -->
+      <section data-state="t-missing" data-step="test" class="space-y-7" hidden>
+        <div class="card p-6 space-y-4">
+          <h2 class="text-xl font-semibold">Send a test email</h2>
+          <div class="alert alert-warning"><svg aria-hidden="true"><use href="#warn"/></svg>
+            <div class="space-y-2">
+              <p class="alert-title">1 thing to fix before you can send a test</p>
+              <ul class="list-disc pl-5 space-y-1">
+                <li><a href="#" class="font-semibold">Message uses {{clinic}}, which isn't in your recipients</a></li>
+              </ul>
+              <p>Add a <code>clinic</code> column to your file and upload it again, or remove <code>{{clinic}}</code> from the message.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section data-state="t-nofields" data-step="test" data-meta-r="Not added" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address" data-nofields></section>
       <section data-state="t-sending" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-sending></section>
 
       <section data-state="t-success" data-step="test" data-meta-t="Sent 10:42 am" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address">
@@ -210,18 +238,24 @@
           <div class="space-y-1">
             <p class="alert-title">Test sent to ian@open.gov.sg at 10:42 am, using row 2 (tan.ah.kow@example.com).</p>
             <p>It can take a minute to arrive. If you can't find it, check your junk folder.</p>
-            <!-- Several addresses: "Test sent to ian@open.gov.sg, lim.wl@moh.gov.sg and ops@moh.gov.sg at 10:42 am, using row 2 (…)." -->
+            <!-- Several addresses: "Test sent to ian@open.gov.sg, lim.wl@moh.gov.sg and ops@moh.gov.sg at 10:42 am, using row 2 (…)."
+                 No recipients file (message without fields): "Test sent to ian@open.gov.sg at 10:42 am." -->
+            <!-- Row numbers are spreadsheet rows (D-083). -->
           </div>
         </div>
         <div><button class="btn btn-primary btn-lg" type="button">Next: Review and send<svg aria-hidden="true"><use href="#next"/></svg></button></div>
       </section>
 
       <section data-state="t-rate" data-step="test" class="space-y-7" hidden data-panel data-addr="addr-one" data-n="1 address">
-        <!-- {LIMIT} and the window come from SA-23 (per-officer test-send limit). -->
+        <!-- D-084: 20 test emails per officer per rolling hour, each address counts as one, all or nothing.
+             The time is when enough of the officer's earlier test emails drop out of the hour for this whole test. -->
         <div class="alert alert-danger" role="alert"><svg aria-hidden="true"><use href="#err"/></svg>
           <div class="space-y-1">
-            <p class="alert-title">You've sent {LIMIT} tests in the last hour, the most we allow</p>
-            <p>Nothing was sent this time. You can send another test at 11:05 am.</p>
+            <p class="alert-title">You've reached the limit of 20 test emails an hour</p>
+            <p>Each address counts as one test email. Nothing was sent this time. You can send this test at 11:05 am.</p>
+            <!-- With room for some addresses: "You've sent 18 test emails in the last hour, and this test needs 3.
+                 The limit is 20 an hour, and each address counts as one. Nothing was sent this time. Remove 1 address,
+                 or send this test at 11:05 am." -->
           </div>
         </div>
       </section>
@@ -368,14 +402,14 @@
   document.querySelectorAll('[data-panel]').forEach((s) => {
     const d = s.dataset;
     const row = tpl('row-current')
-      .replace('{CLINIC}', 'missing' in d ? '<em style="color:var(--danger)">not in your file, so it will be blank in the test</em>' : 'Bukit Batok Polyclinic')
+      .replace('{CLINIC}', 'Bukit Batok Polyclinic')
       .replace('{Q}', d.q || '')
       .replace('{RESULTS}', 'results' in d ? tpl('row-results') : '');
     const after = s.innerHTML;
     s.innerHTML = tpl('intro') + tpl('panel')
       .replace('{TOP}', d.top ? tpl(d.top) : '')
       .replace('{ADDR}', tpl(d.addr))
-      .replace('{ROW}', row)
+      .replace('{ROWSET}', 'nofields' in d ? tpl('rowset-none') : tpl('rowset').replace('{ROW}', row))
       .replace('{BTN}', 'sending' in d ? tpl('btn-sending') : tpl('btn-send').replace('{N}', d.n))
       .replace('{AFTER}', after);
   });

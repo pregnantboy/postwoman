@@ -3,8 +3,11 @@
      no external CSS. Open email-preview.html to see it at 320 px and 600 px, with the notes on what degrades.
      Structure from legacy legacy/shared/src/theme/email-theme.mustache (preheader, masthead, body, footer) and
      legacy/shared/src/theme/index.ts; the look is Postmark (visual-design.md §2, §5), not legacy's.
-     Slots are marked SLOT and use legacy's names: subject, preheader, showMasthead, body, unsubLink. One new slot:
+     Slots are marked SLOT and use legacy's names: subject, preheader, body, unsubLink (no showMasthead: always on,
+     D-085). One new slot:
      fromName (the sender name without " via Postman", D-066). No agency logo slot (arch §5.1, below the MVP cut).
+     Escaping: subject (in <title> and aria-label), preheader and fromName are officer-typed text and are HTML-escaped
+     (double-stash); only body is inserted raw (triple-stash), because it's already sanitised and templated.
      The sample content below is a filled test email for row 2 of flu-oct.csv. -->
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -35,14 +38,11 @@
     .pw-body img { max-width: 100%; height: auto; }
     .pw-body table { border-collapse: collapse; max-width: 100%; }
     .pw-body td, .pw-body th { border: 1px solid #e2d8c6; padding: 6px 8px; vertical-align: top; }
-    /* ENHANCEMENT, optional: Inter and Fraunces from our own asset host (never Google Fonts: a citizen's email
-       shouldn't ping a third party). Inside @media screen so Outlook desktop ignores it and keeps Arial.
-       Drop this block if the asset host isn't ready; the stacks below fall back cleanly. */
-    @media screen {
-      @font-face { font-family: Inter; font-style: normal; font-weight: 400 700; font-display: swap; src: url('https://ASSET_HOST/email/inter-var.woff2') format('woff2'); }
-      @font-face { font-family: Fraunces; font-style: normal; font-weight: 600; font-display: swap; src: url('https://ASSET_HOST/email/fraunces-600.woff2') format('woff2'); }
-    }
   </style>
+  <!-- No web fonts this sprint (D-085). If they come later: Inter and Fraunces from Postwoman's own origin (never
+       Google Fonts), in a separate <style> block inside @media screen, so Outlook ignores it and a client that
+       rejects the at-rule can't drop the body styles above. -->
+
 </head>
 
 <body style="margin: 0; padding: 0; word-spacing: normal; background-color: #f6f1e7;">
@@ -66,19 +66,19 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
               style="background-color: #fffcf6; border: 1px solid #e2d8c6; border-radius: 11px; border-collapse: separate; overflow: hidden;" bgcolor="#fffcf6">
 
-              <!-- SLOT showMasthead START. Shown when the officer's address ends with .gov.sg, as legacy
-                   (legacy/backend/src/email/services/email.service.ts:95-97, config showMastheadDomain,
-                   legacy/backend/src/core/config.ts:706-710). Grey bar as the app's masthead (D-077).
-                   The crest is a hosted PNG (Gmail strips SVG), decorative, so alt="". -->
+              <!-- Masthead: always on (D-085: every officer is on .gov.sg; legacy showed it only for .gov.sg
+                   officers, legacy/backend/src/email/services/email.service.ts:95-97, legacy/backend/src/core/config.ts:706-710).
+                   Grey bar as the app's masthead (D-077). The sentence depends on the sender address being on
+                   .gov.sg (Q-027). The crest is a PNG from Postwoman's own origin under /email/ (D-085; Gmail strips
+                   SVG), decorative, so alt="". -->
               <tr>
                 <td style="background-color: #f0f0f0; border-radius: 11px 11px 0 0; padding: 6px 24px; font-size: 13px; line-height: 18px; color: #333333;" bgcolor="#f0f0f0">
                   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                    <td style="padding-right: 8px; vertical-align: middle;" valign="middle"><img src="https://ASSET_HOST/email/sg-crest-red-32.png" width="16" height="16" alt="" style="display: block; width: 16px; height: 16px; border: 0;"></td>
+                    <td style="padding-right: 8px; vertical-align: middle;" valign="middle"><img src="https://POSTWOMAN_ORIGIN/email/sg-crest-red-32.png" width="16" height="16" alt="" style="display: block; width: 16px; height: 16px; border: 0;"></td>
                     <td style="vertical-align: middle; font-size: 13px; line-height: 18px; color: #333333;" valign="middle">Singapore Government emails are sent from .gov.sg addresses</td>
                   </tr></table>
                 </td>
               </tr>
-              <!-- SLOT showMasthead END -->
 
               <tr>
                 <td class="pw-body" style="padding: 32px 24px 16px; font-size: 16px; line-height: 24px; color: #221d17; word-break: break-word;">

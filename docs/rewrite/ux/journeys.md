@@ -248,6 +248,26 @@ by hand (#6).
      offer a download of all of them, not only the first error (FE-3).
    - Upload failed (network): Retry, file kept selected.
 
+**Sprint 5 (UX-23, final copy in `mockups/recipients-step.html`):**
+- Upload card only until S-043; no "Save as mailing list" until S-042 (D-079).
+- **Row numbers are spreadsheet rows** (D-083): the header is row 1, so the first recipient is
+  row 2. The same number is used in the first-rows table, "Find a recipient" (email address or
+  row number), problem-row and invalid-row downloads, and the test-send row picker. Tables say so
+  in their caption.
+- Tiles: "Will receive this email", "Invalid addresses", "Repeated addresses removed" (or "kept"),
+  "Unsubscribed", "Bounced or reported as spam before" (the blacklist includes complaints, D-006).
+  **Zero tiles stay visible** ("0", "None in your file.") so the officer sees the check ran (D-083).
+  Under them: "Each row is counted once. We check unsubscribes and bounces again when you send, so
+  these numbers can go down a little."
+- The toggle reads "Keep repeated addresses" and saves like any draft field.
+- **A message field missing from the file doesn't fail the import** (D-083). The field check
+  shows "`clinic` missing … You can't send until this is fixed", and it blocks test send and send.
+- Extra errors beyond item 5, all in the mockup: no rows (legacy
+  `legacy/backend/src/core/services/parse-csv.service.ts:116-120`), not a CSV (non-Excel), and
+  checking failed on our side. Headers match case-insensitively, as legacy (`parse-csv.service.ts:40-46`).
+- "Upload a different file": the checked file stays in use until the new one is checked; a failed
+  new file leaves it in use (architecture.md §6.1 step 1). Sending is blocked while the new file is checked.
+
 **Fixes:** #2, #3, #4, #5 (demo truncation gone with D-012), #6 (partly), #12.
 **Implements:** F-30, F-31, F-32, M-01, D-008, D-013, D-022.
 
@@ -257,10 +277,22 @@ by hand (#6).
 `create/email/EmailCredentials.tsx:84-85`). The officer can't tell which recipient's data filled
 the test.
 
-**New:**
-- "Send a test to" (prefilled with the officer's email, editable, up to 5 addresses).
-- "Fill fields using:" a recipient picker (defaults to row 1, shows that recipient's address).
-- Success: "Test sent to you@agency.gov.sg at 10:42 using row 1 (tan.ah.kow@example.com)."
+**New** (final copy and states in `mockups/test-send.html`, UX-24):
+- "Send the test to": one field per address, up to 5, the first prefilled with the officer's
+  email. Any address is allowed (D-084).
+- "Fill fields using": a row picker, not a dropdown (RecipientPicker, `components.md`). It
+  defaults to the first recipient who will receive the email (row 2, spreadsheet numbering,
+  D-083), shows that recipient's address and the value of each message field, and has
+  Previous/Next and a search by email address or row number.
+- Success: "Test sent to you@agency.gov.sg at 10:42 am, using row 2 (tan.ah.kow@example.com). It
+  can take a minute to arrive. If you can't find it, check your junk folder."
+- **Recipients needed** (D-084, D-086): if the message has fields, the test needs a checked
+  recipients file ("Add recipients first"). With no file and no fields, the test sends without
+  the row picker. A message field missing from the file blocks the test (D-083).
+- **Limit** (D-084): 20 test emails per officer per rolling hour; each address counts as one; a
+  test that would go over sends nothing. Copy: "You've reached the limit of 20 test emails an
+  hour. Each address counts as one test email. Nothing was sent this time. You can send this test
+  at 11:05 am."
 - A test is **required once per campaign, and again after the message changes** (D-022): any
   change to subject, sender name, reply-to, body or attachments (`architecture.md` §5.1). The
   review step shows "You changed the message after your last test" as a blocker, and the server
@@ -315,8 +347,12 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
     a later release." / "Test sending arrives in a later release.", and Review always lists
     "Choose recipients" and "Send a test email". Review's Message card shows "Not set" for an
     empty sender name or subject.
-  - Later stories add: "You changed the message after
-    your last test: send another test", "Message uses {{clinic}}, which isn't in your recipients".
+  - Sprint 5 adds (`mockups/test-send.html`, D-083, D-086), in step order: "Add recipients",
+    "Recipients are still being checked: wait for checking to finish", "Fix your recipients file:
+    flu-oct.csv couldn't be used", "Upload a different file: no one in flu-oct.csv can receive
+    this email", "Message uses {{clinic}}, which isn't in your recipients", "Send a test email",
+    "You changed the message after your last test: send another test". Review also gets the
+    Recipients card (file, will receive, left out) and the Test card (last test, "Out of date" badge).
 - "Send now" and "Schedule" stay focusable with `aria-disabled="true"` and
   `aria-describedby` "Fix the 3 items above first."
 - With no blockers there's no summary, and the checklist cards show (frame 5).
