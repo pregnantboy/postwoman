@@ -37,7 +37,7 @@ export function Component() {
   }, [uploading]);
 
   // Returning puts focus on the To section's heading (campaign-page.html notes).
-  const back = { pathname: '..', state: { focus: 'to' } };
+  const back = { pathname: '..', state: { focusSection: 'to' } };
   return (
     <>
       <title>{`To · ${draft.name} · Postman`}</title>

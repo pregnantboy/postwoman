@@ -1,4 +1,4 @@
-import { SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
+import { normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
 // Things that stop a send (J5, D-067: drafts save anything, problems block sending), as the campaign
 // page's section flags (D-090, D-093, D-095; mockups/campaign-page.html "Notes for the build"). Each one
@@ -25,9 +25,12 @@ export interface BlockerInput {
   recipients: { state: RecipientsState | null; review: RecipientsReview | null };
   /** From the draft (FE-38); undefined until the draft has it. */
   lastTest?: LastTest;
+  /** Whether the {{fields}} parse (useTemplateValid); undefined while the parser loads. */
+  templateValid?: boolean;
 }
 
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
+export const isEmail = (s: string) => normaliseEmail(s) !== null;
 export const textOf = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
 
 /**
@@ -35,7 +38,7 @@ export const textOf = (html: string) => new DOMParser().parseFromString(html, 't
  * what the server stores: "Write your message" also covers a body that was only invalid HTML
  * (legacy email-template.service.ts:178-184), without waiting for a save.
  */
-export function blockersFor({ message, recipients, lastTest }: BlockerInput): Blocker[] {
+export function blockersFor({ message, recipients, lastTest, templateValid }: BlockerInput): Blocker[] {
   const out: Blocker[] = [...recipientBlockers(recipients)];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ text: 'Add a sender name', section: 'from', kind: 'todo', field: 'fromName' });
@@ -43,10 +46,12 @@ export function blockersFor({ message, recipients, lastTest }: BlockerInput): Bl
     out.push({ text: 'Fix the sender name: use only letters, numbers, spaces, dashes and underscores', section: 'from', kind: 'fix', field: 'fromName' });
   }
   const replyTo = message.replyTo?.trim() ?? '';
-  if (replyTo && !EMAIL.test(replyTo)) out.push({ text: "Fix the reply-to address: it isn't a valid email address", section: 'from', kind: 'fix', field: 'replyTo' });
+  if (replyTo && !isEmail(replyTo)) out.push({ text: "Fix the reply-to address: it isn't a valid email address", section: 'from', kind: 'fix', field: 'replyTo' });
   // Subject and preview text are edited with the body, so their blockers are Message's (D-095).
   if (!message.subject?.trim()) out.push({ text: 'Add a subject', section: 'message', kind: 'todo', field: 'subject' });
   if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', section: 'message', kind: 'todo', field: 'bodyHtml' });
+  // The same check as the server's template_invalid (core campaigns/test-send.ts), on subject, preview text and body.
+  if (templateValid === false) out.push({ text: "Fix a field in your message: one is written in a way we can't read", section: 'message', kind: 'fix' });
   if (lastTest?.status === 'changed') out.push({ text: 'You changed the message after your last test: send another test', section: 'test', kind: 'fix' });
   else if (lastTest?.status !== 'current') out.push({ text: 'Send a test email', section: 'test', kind: 'todo' });
   return out;

@@ -70,6 +70,19 @@ describe('section flags', () => {
     expect(sectionStatus(b.slice(0, 1).concat(b[2]!), 'to')).toBe('busy');
     expect(sectionStatus(b, 'from')).toBe('done');
   });
+  it('the server checks win: its email check for reply-to, its parser for fields (SA-29 parity)', () => {
+    const texts = (input: BlockerInput) => blockersFor(input).map((b) => [b.section, b.kind, b.text]);
+    expect(texts({ message: { ...written, replyTo: 'a..b@x.com' }, recipients: checked, lastTest: test('current') })).toEqual([
+      ['from', 'fix', "Fix the reply-to address: it isn't a valid email address"],
+    ]);
+    expect(texts({ message: { ...written, replyTo: 'Flu.Team@moh.gov.sg' }, recipients: checked, lastTest: test('current') })).toEqual([]);
+    expect(texts({ message: written, recipients: checked, lastTest: test('current'), templateValid: false })).toEqual([
+      ['message', 'fix', "Fix a field in your message: one is written in a way we can't read"],
+    ]);
+    // Until the parser has loaded, nothing is claimed either way.
+    expect(texts({ message: written, recipients: checked, lastTest: test('current') })).toEqual([]);
+  });
+
   it('test: none is To do, changed is red, current is done', () => {
     expect(flags({ message: written, recipients: checked, lastTest: test('none') }).test).toBe('todo');
     expect(flags({ message: written, recipients: checked, lastTest: test('changed') }).test).toBe('fix');
@@ -109,7 +122,9 @@ describe('flags and the Send reason agree (SA-29 S1)', () => {
     { state: state(imp('ready')), review: review(3, [{ field: 'clinic', found: false, empty: 0 }]) },
   ];
   const tests = [test('none'), test('current'), test('changed')];
-  const cases = messages.flatMap((message) => recipients.flatMap((r) => tests.map((lastTest) => ({ message, recipients: r, lastTest }))));
+  const cases = messages.flatMap((message) =>
+    recipients.flatMap((r) => tests.flatMap((lastTest) => [true, false].map((templateValid) => ({ message, recipients: r, lastTest, templateValid })))),
+  );
 
   it.each(cases.map((c, i) => [i, c] as const))('case %i', (_i, input) => {
     const b = blockersFor(input);

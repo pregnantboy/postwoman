@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Link, useLocation } from 'react-router';
 import { SENDER_NAME_PATTERN } from '@postwoman/contracts';
 import { RichTextEditor } from '../editor/RichTextEditor.js';
-import { EMAIL, textOf } from './blockers.js';
+import { isEmail, textOf } from './blockers.js';
 import { type Field, useDraft } from './CampaignLayout.js';
 
 // The Message step (S-030, J2, wireframe 01 frame 2), a lazy route so the editor (TipTap) only
@@ -43,7 +43,7 @@ export function Component() {
       (shown('fromName') && fromName && !SENDER_NAME_PATTERN.test(fromName) ? 'Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_).' : ''),
     subject: empty('subject', 'Add a subject.'),
     previewText: '', // optional (P-16); the field arrives with the new campaign page (FE-42)
-    replyTo: shown('replyTo') && replyTo.trim() && !EMAIL.test(replyTo.trim()) ? 'Enter an email address in the format name@example.com.' : '',
+    replyTo: shown('replyTo') && replyTo.trim() && !isEmail(replyTo) ? 'Enter an email address in the format name@example.com.' : '',
     // From what the server stored after cleaning (legacy email-template.service.ts:178-184).
     bodyHtml:
       empty('bodyHtml', 'Write your message.') ||
