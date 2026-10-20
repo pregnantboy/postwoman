@@ -58,6 +58,10 @@ test('upload a CSV, see it checked, leave and come back, replace it', async ({ p
   await shot(page, 'err-server-no-rows');
   await page.getByRole('button', { name: 'Keep flu-oct.csv' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'flu-oct.csv' })).toBeFocused();
+  // Kept on the server (D-087): the error doesn't come back after a reload.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: 'flu-oct.csv' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('errors the browser finds take focus and name the fix', async ({ page }) => {

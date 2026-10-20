@@ -246,6 +246,15 @@ describe('recipients state (FE-30 polling, SA-23 P-14)', () => {
   it("another officer's campaign is a 404", async () => {
     expect((await get(b)).status).toBe(404);
   });
+
+  it('Keep <old file> sets a failed replacement aside on the server (D-087)', async () => {
+    const ready = await add('ready', { rowCount: 3 });
+    const failed = await add('failed', { error: 'no_rows' });
+    expect((await (await as(b))('POST', `/api/campaigns/${campaign}/imports/${failed}/dismiss`)).status).toBe(404);
+    expect((await (await as(a))('POST', `/api/campaigns/${campaign}/imports/${ready}/dismiss`)).status).toBe(404); // only a failed one
+    expect((await (await as(a))('POST', `/api/campaigns/${campaign}/imports/${failed}/dismiss`)).status).toBe(204);
+    expect(await state()).toMatchObject({ ready: { id: ready }, pending: null });
+  });
 });
 
 describe('recipient review (S-041, SA-23 P-3, R16-R20)', () => {

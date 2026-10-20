@@ -114,7 +114,7 @@ describe('jobs:import', () => {
     ['an empty file', '', 'no_rows', []],
     ['Windows-1252', Buffer.from('recipient,name\na@b.sg,Ren\xe9e\n', 'latin1'), 'not_utf8', []],
     ['UTF-16 with a BOM', Buffer.from('﻿recipient\na@b.sg\n', 'utf16le'), 'not_utf8', []],
-    ['an unclosed quote', 'recipient,name\na@b.sg,"Ann\n', 'internal', []],
+    ['an unclosed quote', 'recipient,name\na@b.sg,"Ann\n', 'malformed_csv', []],
   ])('fails %s with %s, keeps no rows, deletes the file', async (_what, content, error, columns) => {
     const { id, key } = await upload(content);
     await runImport(deps, id);

@@ -29,6 +29,13 @@
       "when": 1792469039286,
       "tag": "0003_recipients",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792477243346,
+      "tag": "0004_malformed_csv",
+      "breakpoints": true
     }
   ]
 }

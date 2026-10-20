@@ -31,7 +31,16 @@ export interface StartedImport {
 }
 
 /** Why an import failed (`imports.error`); the web app maps each to the J3 copy. */
-export const IMPORT_ERRORS = ['no_recipient_column', 'no_rows', 'too_many_rows', 'file_too_large', 'missing_file', 'not_utf8', 'internal'] as const;
+export const IMPORT_ERRORS = [
+  'no_recipient_column',
+  'no_rows',
+  'too_many_rows',
+  'file_too_large',
+  'missing_file',
+  'not_utf8',
+  'malformed_csv', // csv-parse can't read it: an unclosed quote, or a row over 1 MB (D-087)
+  'internal',
+] as const;
 export type ImportError = (typeof IMPORT_ERRORS)[number];
 /** Why a row is invalid (`import_rows.reason`); `field_count` is a row with the wrong number of columns (D-084 (2)). */
 export const INVALID_REASONS = ['invalid_email', 'missing_recipient', 'field_count'] as const;

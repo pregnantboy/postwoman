@@ -160,4 +160,15 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       res.json(body);
     },
   });
+
+  // "Keep <old file>": a failed replacement is set aside on the server, so its error stays gone (D-087).
+  route(app, {
+    method: 'post', path: '/api/campaigns/:campaignId/imports/:importId/dismiss', auth: 'session', access: ownCampaign,
+    params: z.strictObject({ ...idParam('campaignId').shape, ...idParam('importId').shape }), query: noQuery, body: noBody,
+    handler: async ({ params }, req, res) => {
+      await requireDraft(db, params.campaignId, req.user!.id);
+      if (!(await recipients.dismissFailedImport(db, params.campaignId, params.importId))) throw new AppError(404, 'not_found', 'Not found');
+      res.status(204).end();
+    },
+  });
 }

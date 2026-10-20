@@ -33,7 +33,6 @@ export function Component() {
   const [uploading, setUploading] = useState<Uploading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [replacing, setReplacing] = useState(false);
-  const [dismissed, setDismissed] = useState<number | null>(null); // a failed replacement the officer set aside
   const [status, setStatus] = useState('');
   const lastStill = useRef(0);
   const justChecked = useRef(false); // announce the result once the review has its count
@@ -89,7 +88,13 @@ export function Component() {
     }
   }
 
-  const failed = state?.pending?.status === 'failed' && state.pending.id !== dismissed ? state.pending : null;
+  // "Keep <old file>": set the failed replacement aside on the server, so its error stays gone (D-087).
+  async function keepOld(importId: number) {
+    await api('POST', `/api/campaigns/${draft.id}/imports/${importId}/dismiss`).catch(() => undefined);
+    await load();
+  }
+
+  const failed = state?.pending?.status === 'failed' ? state.pending : null;
   const ready = state?.ready ?? null;
   let view: ReactNode;
   let viewKey: string;
@@ -178,7 +183,7 @@ export function Component() {
         <div className="flex flex-wrap items-center gap-4">
           {sample}
           {ready && (
-            <Button variant="ghost" className="ml-auto" onClick={() => setDismissed(failed.id)}>
+            <Button variant="ghost" className="ml-auto" onClick={() => void keepOld(failed.id)}>
               Keep {ready.filename}
             </Button>
           )}
@@ -451,7 +456,9 @@ function ServerFailure({ imp, keeping }: { imp: ImportSummary; keeping: ImportSu
             ? [`${name} is over 200 MB`, "Delete columns your message doesn't use, or split the rows into 2 files and create a campaign for each."]
             : imp.error === 'not_utf8'
               ? [`${name} isn't saved as CSV UTF-8`, 'In Excel, choose File > Save As, pick "CSV UTF-8 (Comma delimited) (.csv)", then upload the new file.']
-              : [
+              : imp.error === 'malformed_csv'
+                ? [`We couldn't read ${name}. It may have a missing closing quote mark or a very long row.`, 'Open it in Excel, choose File > Save As > CSV UTF-8, then upload the new file.']
+                : [
                   `We couldn't check ${name}`,
                   <>
                     Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a href={contact}>contact us</a>.

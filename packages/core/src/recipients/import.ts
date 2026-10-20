@@ -260,9 +260,8 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
       });
     } catch (err) {
       if (lockLost) throw lockLost;
-      // ponytail: a file csv-parse can't read (unclosed quote, a 1 MB row) fails as `internal`; it gets
-      // its own J3 code and copy if officers hit it.
-      const code = err instanceof ImportFailure ? err.code : err instanceof CsvError ? 'internal' : null;
+      // A file csv-parse can't read: an unclosed quote, or a row over 1 MB (D-087).
+      const code = err instanceof ImportFailure ? err.code : err instanceof CsvError ? 'malformed_csv' : null;
       if (!code) throw err;
       await failImport(deps.db, importId, code);
       await deps.uploads.delete(imp.s3_key);

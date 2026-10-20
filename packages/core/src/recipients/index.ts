@@ -82,3 +82,16 @@ export async function importState(db: DbWriter, campaignId: number): Promise<Omi
   const newest = rows[0];
   return { ready: ready ? summary(ready) : null, pending: newest && newest !== ready ? summary(newest) : null };
 }
+
+/**
+ * "Keep <old file>" after a failed replacement (D-087): the failed import is set aside for good, so
+ * its error doesn't come back on reload. Only a failed import of this campaign; false otherwise.
+ */
+export async function dismissFailedImport(db: DbWriter, campaignId: number, importId: number): Promise<boolean> {
+  const done = await db
+    .update(imports)
+    .set({ status: 'superseded' })
+    .where(and(eq(imports.id, importId), eq(imports.campaignId, campaignId), eq(imports.status, 'failed')))
+    .returning({ id: imports.id });
+  return done.length === 1;
+}
