@@ -164,6 +164,29 @@ the same transaction as `last_test_sent_hash` and the P-8 audit row, read with t
 `audit_log` index: the audit table stays insert-and-export, never an app read path (arch §8.3). These columns are
 display only; the send gate is still the hash (P-7).
 
+**P-16. Optional preview text (D-090, FE-45).** `email_templates.preview_text text NULL` (the message fields live
+there), next free migration (`0006_preview_text.sql`, drizzle-kit + snapshot). Saved through the existing
+`PUT /api/campaigns/:id/message` as one more partial field, under the same version check and the same "drafts take
+any value" rule (D-064, D-067): NUL stripped, CR/LF and runs of whitespace collapsed to one space, trimmed, blank
+stored as NULL; hard cap 200 characters (the automatic preheader's length, legacy `shared/src/theme/index.ts:33-43`),
+over it is a 400 like the other caps. Plain text, escaped once by the theme; it is not HTML and not run through
+`template()` (fields in preview text: Q-7). Theme: non-blank `preview_text` is the preheader, else the automatic one
+(D-087 (3)). Hash: P-7's form becomes
+`['v2', subject, previewText ?? '', fromName, replyTo, bodyHtml, attachmentShas]`; the tag moves to `v2` because the
+array changed (every earlier test reads "changed" once; there is no production data). No server blocker: the field
+is optional.
+
+**P-17. Campaign page structure (D-090, SA-29).** One source per fact: the draft (GET campaign, incl. `lastTest`)
+and the recipients state come from their existing server reads; every section flag, every summary and the
+Send/Schedule "unavailable because …" reason derive from one `blockers.ts` computation over those, never from a
+section's own copy. The live preview is rendered by the server with the real theme (`renderEmail`), not a second
+theme in the web app, and shown in a sandboxed iframe (no scripts, no same-origin), because the body is officer
+HTML and row params are citizen data.
+
+**Q-7 (PM).** May preview text contain fields such as `{{name}}`? Recommendation: not this sprint; plain text,
+`{{…}}` shown as typed. Allowing fields means `template()` on it, field-check and blocker changes, and the D-083 rules
+for one more place.
+
 ## Recipients track (fullstack-engineer: FE-28..FE-33; reviews SA-25, SA-26)
 
 | ID | Expected | Source | Verdict | file:line |
@@ -214,6 +237,12 @@ display only; the send gate is still the hash (P-7).
 | D15 | Audit `details` exactly the P-8 keys; a test asserts the row has no `subject`, `body`, `params` key and that the body text appears nowhere in `details` **(P-8)** | arch §8.3 | | |
 | D16 | Non-prod recipient allowlist (arch §8.2) applies to test sends if it exists by then; if not built yet, the review notes it as carried to S-052a | arch §8.2 | | |
 | D17 | SES endpoint as `SES_ENDPOINT` in the config schema (local-only, production refuses it), passed to the one SES client; no `AWS_ENDPOINT_URL_SESV2` read in app code (D-082 final) | D-082 | | |
+| D18 | Preview text per P-16: nullable `email_templates.preview_text`; saved via the message route under the version check; NUL/CR/LF/whitespace normalised, blank → NULL, > 200 → 400; theme uses it (escaped once) else the automatic preheader; `messageHash` `v2` includes it; unit test: changing preview text flips the hash, blank vs NULL doesn't; snapshot with and without it **(P-16)** | D-090; D-087 (3) | | |
+| S1 | One source per fact: no section stores its own copy of draft, recipients or `lastTest` data; section flags, summaries and the Send/Schedule reason all come from one `blockers.ts` call; unit test that the header reason and the section flags agree for each blocker **(P-17)** | D-090; SA-29 | | |
+| S2 | Autosave rules kept for every field incl. preview text: one save in flight, `version` on every write, 409 conflict panel, `sessionStorage` `{ version, edits }`, retry only on network/5xx/429, no audit per save (arch §5.1, D-064, D-067); existing autosave/conflict tests ported, not deleted | D-064; D-067 | | |
+| S3 | Test section status from the server's `lastTest.status`, never a client-side hash; "Send a test" sends the current `version` after flushing pending edits (D10) | P-7; P-15 | | |
+| S4 | Live preview rendered by the server with `renderEmail` (no theme copy or cheerio in the web bundle; D-075 budgets green), shown in an iframe with `sandbox` (no `allow-scripts`, no `allow-same-origin`); preview reads are on the writer and don't extend the session (`touch: false`) **(P-17)** | P-11; arch §4.2, §5.4 | | |
+| S5 | Old wizard routes (stepper, Review page) removed or redirected to the campaign page; no dead components left; editor still a lazy chunk | D-090; D-069 (4) | | |
 
 ## Questions for the PM (all answered 2026-10-20: D-083, D-084; recommendations accepted)
 
