@@ -18,7 +18,7 @@ export interface Blocker {
   text: string;
   section: Section;
   kind: BlockerKind;
-  field?: 'fromName' | 'subject' | 'bodyHtml' | 'replyTo';
+  field?: 'fromName' | 'subject' | 'previewText' | 'bodyHtml' | 'replyTo';
 }
 
 export interface BlockerInput {
