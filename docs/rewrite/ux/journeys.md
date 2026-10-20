@@ -5,6 +5,9 @@ Inputs: `legacy-screen-audit.md` (UX-1), `legacy-inventory.md` (PM-1, feature ID
 `G-NN`), `decisions.md` (D-001 to D-032), `backlog.md` v1.0 (story IDs `S-NNN`, mapped in §7),
 `architecture.md` v3, `reference/usesend/apps/web` (design reference only, D-021).
 
+**Product name (D-092):** users see "Postman" everywhere (app, titles, sign-in, footer, emails);
+"Postwoman" is only the internal codename, used in this doc for the rewrite itself.
+
 Pain-point references like **#13** point to the numbered list in `legacy-screen-audit.md` §4.
 Legacy paths are relative to `legacy/frontend/src/` unless written in full.
 
@@ -102,7 +105,7 @@ state; it opens from the nav bar even mid-draft (#25).
   (`role="alert"`): "We couldn't create the campaign. Try again in a few minutes. If it keeps
   happening, contact us."
 - After creating, the dialog closes and the officer lands on the Message step: title "Message ·
-  <campaign name> · Postwoman", focus on the step heading "Message" (`accessibility.md` 2.4.3).
+  <campaign name> · Postman", focus on the step heading "Message" (`accessibility.md` 2.4.3).
   Cancel or Escape closes the dialog and returns focus to the "Create campaign" button.
 - If the officer opens Create from the nav while on a draft, nothing is lost (auto-save), so no
   warning is needed.
@@ -370,7 +373,7 @@ browser and never stored; it's lost on refresh or going back (#7, lines 163-166)
 
 **New:**
 - Same flow as J2 to J5, with a "Protected content" step after Message. The step says up front:
-  "For security, Postwoman never stores this content. It only exists in this browser tab until
+  "For security, Postman never stores this content. It only exists in this browser tab until
   you upload recipients."
 - **Auto-save does not cover Message B.** That is deliberate (F-28 security). To prevent
   accidental loss:
@@ -426,7 +429,7 @@ is in a tooltip only (#20).
 | Stopping | "Stopping… Messages already handed to SES will still arrive." | none |
 | Stopped | "You stopped this campaign. 2,186 sent, 2,626 not sent." | Resume sending |
 | Sent | "Sent to 4,750 of 4,812. 62 couldn't be delivered." | Retry 12 failed, Download report |
-| Halted | "Postwoman halted this campaign: 156 of 1,200 emails (13%) bounced." | see below |
+| Halted | "Postman halted this campaign: 156 of 1,200 emails (13%) bounced." | see below |
 
 - **Starting** replaces the false "sent" flash. The page never claims more than the backend
   returned.
@@ -478,7 +481,7 @@ Wireframe 04 (`wireframes/04-campaign-list.html`) has every state and the rules.
 
 | Where | Copy |
 |---|---|
-| Page | Title "Campaigns · Postwoman", `h1` "Campaigns", primary button "Create campaign" |
+| Page | Title "Campaigns · Postman", `h1` "Campaigns", primary button "Create campaign" |
 | First use (no campaigns, no search or filter) | `h2` "Your campaigns will appear here". "Create your first campaign to send an email to a list or a file of recipients." Button "Create campaign". Replaces legacy "We are excited to have you here!" (`legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx:555-570`) |
 | Loading (over 1 s) | Polite status "Loading campaigns…", with skeleton rows hidden from screen readers |
 | Error | "We couldn't load your campaigns. Check your connection and try again." Button "Try again" (`role="alert"`, focus not moved) |
@@ -608,7 +611,7 @@ placeholder, `login-input/LoginInput.tsx:183`). Errors are shown under the field
 (`aria-invalid`, `aria-describedby`) and focus stays in it:
 - Empty: "Enter your email address."
 - Not an email: "Enter an email address in the format name@agency.gov.sg."
-- Not `.gov.sg`: "Use your .gov.sg work email. Postwoman is only for public officers."
+- Not `.gov.sg`: "Use your .gov.sg work email. Postman is only for public officers."
 
 The browser checks the format first, but the server is the gate: it applies the same `.gov.sg`
 rule before sending a code, and the page shows its message in the same place.
@@ -625,15 +628,15 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Code errors | Empty: "Enter the code from your email." Wrong length: "The code has 8 letters and numbers. Check your email and try again." Wrong code: "That code didn't work. You have 3 more tries." (1: "1 more try") Expired or out of tries: "This code has expired or been tried too many times. Ask for a new code." |
 | Either step | Rate limited: "Too many tries. Try again after 10:47 am." Server failure on the email step or resend: "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us." On "Sign in": "We couldn't sign you in. Try again in a few minutes. If it keeps happening, contact us." Any other error code gets the same copy ("contact us" links to the configured contact URL, 3.2.6; see Behaviour) |
 | Resend | When the wait ends, announced once: "You can now ask for a new code." After resending: "We sent a new code to name@agency.gov.sg. The earlier code no longer works." (legacy overwrites the old code, `legacy/backend/src/core/services/auth.service.ts:227`) |
-| Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postwoman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
+| Idle warning (2 min before) | Dialog title "You'll be signed out soon". Text "For your security, you'll be signed out at 10:42 am because you haven't used Postman for a while. Your drafts are saved." Buttons "Stay signed in" (primary) and "Sign out" |
 | 12-hour warning (2 min before) | Dialog title "You'll need to sign in again soon". Text "For your security, sessions last 12 hours. You'll be signed out at 6:15 pm. Your drafts are saved." Button "OK" |
 | Code already sent | Same address entered again while the resend wait runs: no new email is sent. Go to the code step and announce "We already sent a code to name@agency.gov.sg. Use that code, or ask for a new one when the wait ends." If the page no longer knows when that code expires (after a reload), the hint drops "It works until …" and doesn't show a made-up time |
 | Signed-in header | One button, "Sign out" (D-076 removed "Sign out everywhere"). If it fails: "We couldn't sign you out. Try again." |
 | After signing out | Notice above the form, focused like the others: "You've signed out." |
 | Masthead and footer | Masthead on sign-in (signed-out pages only, V-6). Footer on every page, following one.gov.sg (D-077): copy and order in `components.md` Footer and Masthead |
 | "Stay signed in" fails | The dialog stays open with "We couldn't keep you signed in. Try again." (`role="alert"`); it closes only once the server has extended the session |
-| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postwoman. Check your connection and try again." with a "Try again" button, which gets focus. The footer shows here too (FE-23) |
-| Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
+| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postman. Check your connection and try again." with a "Try again" button, which gets focus. The footer shows here too (FE-23) |
+| Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
 
 Behaviour:
 - Each step is a `form` with `novalidate`, so Enter submits and our messages replace the browser's

@@ -45,7 +45,8 @@ found them too plain.
 
 ### Idea
 
-Postwoman sends official letters to citizens. Postmark borrows from good stationery and the
+Postman sends official letters to citizens. (Users see the product name "Postman" everywhere;
+"Postwoman" is only the internal codename, D-092.) Postmark borrows from good stationery and the
 post: cream paper, navy ink, a kraft envelope, a postage stamp and its cancellation mark. It
 should feel calm, careful and trustworthy, like a well-set government letter, not like a
 marketing tool.
@@ -57,16 +58,16 @@ adds nothing new to them; it names the three traits they already have:
 
 | We are | We are not | Example (from `journeys.md`) |
 |---|---|---|
-| Plain | Jargon ("credentials", "template keywords") | "Use your .gov.sg work email. Postwoman is only for public officers." |
-| Calm | Alarming ("Uh oh", "Failed!") | "You were signed out because you hadn't used Postwoman for 30 minutes. Your drafts are saved." |
+| Plain | Jargon ("credentials", "template keywords") | "Use your .gov.sg work email. Postman is only for public officers." |
+| Calm | Alarming ("Uh oh", "Failed!") | "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved." |
 | Exact | Vague ("some", "soon") | "Send to 4,812 recipients", "It works until 10:52 am." |
 
 ### Logo
 
 - **Mark:** a red postage stamp (perforated edge, cream envelope inside) with a navy postmark
-  ring over its corner and three wavy cancellation lines. It has no letterforms, so it survives a
-  rename from the working name "Postwoman" (D-066 keeps "via Postman" for citizens).
-- **Wordmark:** "Postwoman" in Fraunces 600, ink `#221d17`, after the mark with an 8 px gap.
+  ring over its corner and three wavy cancellation lines. It has no letterforms, so it works with
+  any product name.
+- **Wordmark:** "Postman" in Fraunces 600 (D-092; was the codename "Postwoman"), ink `#221d17`, after the mark with an 8 px gap.
 - **Sizes:** 32 px tall in the app bar, 40 px on sign-in; never under 24 px. Favicon: the stamp
   alone.
 - **Clear space:** half the mark's height on every side.
@@ -347,7 +348,7 @@ are in rem, so 200% zoom works (1.4.4).
 - **Footer** (every page, signed in or out; follows one.gov.sg, D-077): paper, top rule, content
   max width 72 rem, padding 32 px top and bottom, 24 px sides. One row, as one.gov.sg (built in
   6c6350e, final):
-  - "Postwoman" (Inter 14/600, ink), then the links Contact us, Terms of Use, Privacy Policy and
+  - "Postman" (Inter 14/600, ink), then the links Contact us, Terms of Use, Privacy Policy and
     Report Vulnerability (Inter 14/500, muted, no underline, underlined on hover, 24 px apart),
     then "Built by" (14, muted) and the Open Government Products logo, 24 px high.
   - No copyright line and no social icons.

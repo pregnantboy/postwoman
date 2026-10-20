@@ -62,7 +62,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 2.2.1 Timing adjustable | Warn before timeouts | 30-minute idle timeout with a warning 2 minutes before and "Stay signed in" (extends the session with one action); 12-hour absolute limit (D-034), also warned 2 minutes before, because 2.2.1 has no security exception (copy in `journeys.md` J13). The warning is a modal confirmation (native `<dialog>` now, shadcn `alert-dialog` in the restyle, D-070) with the time in its description; focus moves to "Stay signed in" so it is announced. OTP: the 10-minute validity is stated. No auto-hiding messages. |
 | 2.2.2 Pause, stop, hide | Moving or auto-updating content | Live stats update in place without motion. The "Updated" time shows the last refresh. Polling continues, but announcements are throttled (P-4). |
 | 2.4.1 Bypass blocks | Skip link | "Skip to main content" first in the tab order. |
-| 2.4.2 Page titled | Useful titles | "Review and send · Flu jab reminder · Postwoman". The title changes on step change. |
+| 2.4.2 Page titled | Useful titles | "Review and send · Flu jab reminder · Postman" (users see "Postman", D-092). The title changes on step change. |
 | 2.4.3 Focus order | Logical | Dialog focus rules (P-5). After a step change, focus goes to the step heading. After send, focus goes to the Starting banner heading. |
 | 2.4.4 Link purpose | In context | "Edit" links have visually hidden context ("Edit recipients"). |
 | 2.4.6 Headings and labels | Descriptive | Step headings name the step; buttons name the action and object ("Retry 12 failed messages"). |
