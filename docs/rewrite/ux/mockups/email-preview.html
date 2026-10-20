@@ -36,6 +36,7 @@
       <li><strong>Width:</strong> fluid up to 600 px, no media queries, so it holds in clients that drop them (Gmail with non-Google accounts). At 320 px the text column is 254 px. Outlook desktop gets a fixed 600 px table through <code>[if mso]</code>.</li>
       <li><strong>Fonts:</strong> system stack (Inter if installed, then Apple, Segoe UI, Roboto, Helvetica, Arial); headings in the body use Fraunces if installed, then Georgia. No web fonts this sprint (D-085); if added later, from Postwoman's own origin, never Google Fonts. Body 16/24 (legacy used 14 px, <code>email-theme.mustache:154</code>).</li>
       <li><strong>Accessibility:</strong> <code>lang="en"</code>, <code>role="article"</code> with <code>aria-roledescription="email"</code> and the subject as its label (legacy did the same with a placeholder label); every layout table is <code>role="presentation"</code>; text contrast: ink on card 16:1, muted footer <code>#645a4c</code> on paper 6.0:1, navy link on paper 11:1.</li>
+      <li><strong>Text part</strong> (D-087 (1)): the body as text, list items as "- item" or "1. item", links as "label (url)", then the footer sentences and "Unsubscribe: &lt;url&gt;"; no masthead line. The first element in the body has no top margin, so a message starting with a heading isn't pushed down.</li>
       <li><strong>Unsubscribe</strong> link is a placeholder until S-070 (D-079). Also add the <code>List-Unsubscribe</code> headers at S-070, not in this sprint.</li>
     </ul>
 

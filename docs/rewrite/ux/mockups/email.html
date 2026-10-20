@@ -47,7 +47,8 @@
 
 <body style="margin: 0; padding: 0; word-spacing: normal; background-color: #f6f1e7;">
   <!-- Preheader: the preview line in the inbox. As legacy: the first 200 characters of the body with tags stripped
-       (legacy/shared/src/theme/index.ts:33-43), hidden twice for Outlook 2007-2016 (mso-hide), then a spacer so the
+       (legacy/shared/src/theme/index.ts:33-43), entities decoded (D-087 (3)) and cut at the last space before 200
+       (UX-27 L3), hidden twice for Outlook 2007-2016 (mso-hide), then a spacer so the
        masthead text doesn't follow it into the preview (email-theme.mustache:125-145). -->
   <table role="presentation" style="mso-hide: all; display: none; max-height: 0; overflow: hidden;"><tr><td>
     <div style="display: none; max-height: 0; overflow: hidden;">Dear Tan Ah Kow, Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am. What to bring: your NRIC. Your appointment letter (this email) is enough.</div><!-- SLOT preheader -->
