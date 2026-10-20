@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { api, ApiError } from '../api.js';
 import { useDraft } from '../campaigns/CampaignLayout.js';
+import { useTemplateCheck } from '../campaigns/templateCheck.js';
 import { useContactUrl } from '../contact.js';
 import { Review } from './Review.js';
 import { checkFile, megabytes, putFile, sampleCsv, type FileProblem } from './upload.js';
@@ -16,6 +17,8 @@ import { checkFile, megabytes, putFile, sampleCsv, type FileProblem } from './up
 // what lives in the browser: the upload in progress and file problems found before upload. Legacy:
 // legacy/frontend/src/components/common/csv-upload/CsvUpload.tsx.
 
+/** The server's field list (from the saved message), until the browser has parsed the message as it is now. */
+const savedFields = (s: { fields: string[] } | null) => s?.fields ?? [];
 const STILL_CHECKING_EVERY_MS = 30_000; // the region says "still checking" at most this often
 const n = (x: number) => x.toLocaleString('en');
 
@@ -28,7 +31,8 @@ interface Uploading {
 
 /** `onUploadingChange` tells the view a browser upload is running, so leaving can ask first. */
 export function RecipientsPanel({ onUploadingChange }: { onUploadingChange?: (uploading: boolean) => void }) {
-  const { draft, recipients } = useDraft();
+  const { draft, recipients, message } = useDraft();
+  const fieldsNow = useTemplateCheck(message).fields ?? savedFields(recipients.state);
   const { state, review } = recipients;
   const [uploading, setUploadingRaw] = useState<Uploading | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -111,8 +115,8 @@ export function RecipientsPanel({ onUploadingChange }: { onUploadingChange?: (up
   let viewKey: string;
   const heading = useRef<HTMLHeadingElement>(null);
   const choose = <UploadZone onFile={start} />;
-  const columnsLine = <ColumnsNeeded fields={state?.fields ?? []} />;
-  const sample = <SampleLink fields={state?.fields ?? []} email={draft.officerEmail} />;
+  const columnsLine = <ColumnsNeeded fields={fieldsNow} />;
+  const sample = <SampleLink fields={fieldsNow} email={draft.officerEmail} />;
   const keepButton = (onClick: () => void) =>
     ready && (
       <Button variant="outline" className="ml-auto" onClick={onClick}>

@@ -56,6 +56,8 @@ export interface ImportSummary {
   error: ImportError | null;
   /** Normalised headers; on `no_recipient_column`, the columns found. */
   columns: string[];
+  /** Rows (not invalid) with nothing in each column, so the field check can follow the message as it's edited. */
+  emptyCounts: Record<string, number>;
   createdAt: string;
 }
 /**

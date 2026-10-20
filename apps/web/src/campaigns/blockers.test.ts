@@ -5,7 +5,7 @@ import { blockersFor, recipientBlockers, SECTION_NAMES, SECTIONS, sectionStatus,
 
 // Section flags and the Send reason (D-090, D-093, D-095, mockups/campaign-page.html; SA-29 S1).
 const imp = (status: ImportSummary['status'], filename = 'flu-oct.csv'): ImportSummary => ({
-  id: 1, filename, status, rowCount: 3, error: status === 'failed' ? 'no_rows' : null, columns: [], createdAt: '2026-10-20T02:42:00Z',
+  id: 1, filename, status, rowCount: 3, error: status === 'failed' ? 'no_rows' : null, columns: ['recipient', 'name'], emptyCounts: {}, createdAt: '2026-10-20T02:42:00Z',
 });
 const review = (willReceive: number, fields: RecipientsReview['fields'] = []): RecipientsReview => ({
   importId: 1, filename: 'flu-oct.csv', rowCount: 3, keepDuplicates: false,
@@ -45,6 +45,20 @@ describe('recipient blockers', () => {
       ['fix', 'Upload a different file: no one in flu-oct.csv can receive this email'],
       ['fix', "Message uses {{clinic}}, which isn't in your recipients"],
     ]);
+  });
+});
+
+describe('missing fields follow the message as edited (no review refetch)', () => {
+  const staleReview = review(3, [{ field: 'clinic', found: false, empty: 0 }]); // fetched when the message used {{clinic}}
+  const texts = (messageFields?: string[]) => recipientBlockers({ state: state(imp('ready')), review: staleReview }, messageFields).map((b) => b.text);
+  it('a field removed from the message stops blocking at once', () => {
+    expect(texts(['name'])).toEqual([]);
+  });
+  it('a field added to the message that the file lacks blocks at once', () => {
+    expect(texts(['name', 'date'])).toEqual(["Message uses {{date}}, which isn't in your recipients"]);
+  });
+  it("until the parser loads, the server's list stands in", () => {
+    expect(texts(undefined)).toEqual(["Message uses {{clinic}}, which isn't in your recipients"]);
   });
 });
 

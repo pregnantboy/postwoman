@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
-import type { DownloadKind, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview } from '@postwoman/contracts';
+import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview } from '@postwoman/contracts';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { api } from '../api.js';
 import { useDraft } from '../campaigns/CampaignLayout.js';
+import { useTemplateCheck } from '../campaigns/templateCheck.js';
 
 // Recipient review (S-041, J3 item 4, D-008, D-083, D-088; mockups/recipients-step.html states 5-9,
 // campaign-page.html #to-review). Counts come from the server's one classification (SA-23 P-3), held
@@ -24,8 +25,9 @@ export const REASON: Record<InvalidReason, string> = {
 };
 
 export function Review({ campaignId, announce }: { campaignId: number; announce: (text: string) => void }) {
-  const { recipients } = useDraft();
+  const { recipients, message } = useDraft();
   const review = recipients.review;
+  const current = useTemplateCheck(message).fields;
   const [showInvalid, setShowInvalid] = useState(false);
   const [keepError, setKeepError] = useState(false);
   const [keepSaving, setKeepSaving] = useState<boolean | null>(null); // the box's value while it saves
@@ -45,6 +47,13 @@ export function Review({ campaignId, announce }: { campaignId: number; announce:
   }
   if (!review) return null;
   const { counts } = review;
+  // The field check follows the message as it is now (fields parsed in the browser against the file's
+  // columns and empty counts); the server's list stands in until the parser loads.
+  const imp = recipients.state?.ready;
+  const fields: FieldCheck[] =
+    current && imp ? current.map((field) => ({ field, found: imp.columns.includes(field), empty: imp.emptyCounts[field] ?? 0 })) : review.fields;
+  const names = fields.map((f) => f.field);
+  const otherColumns = imp ? imp.columns.filter((c) => c !== 'recipient' && !names.includes(c)) : review.otherColumns;
   const keep = keepSaving ?? review.keepDuplicates;
   const download = (kind: DownloadKind, field?: string) =>
     `/api/campaigns/${campaignId}/recipients/download?kind=${kind}${field ? `&field=${encodeURIComponent(field)}` : ''}`;
@@ -121,8 +130,8 @@ export function Review({ campaignId, announce }: { campaignId: number; announce:
         </div>
       </section>
 
-      <FieldChecks review={review} download={download} />
-      <FindRecipients campaignId={campaignId} review={review} />
+      <FieldChecks fields={fields} otherColumns={otherColumns} download={download} />
+      <FindRecipients campaignId={campaignId} review={review} columns={fields.filter((f) => f.found).map((f) => f.field)} />
     </div>
   );
 }
@@ -222,18 +231,18 @@ function RowsTable({
   );
 }
 
-function FieldChecks({ review, download }: { review: RecipientsReview; download: (kind: DownloadKind, field?: string) => string }) {
+function FieldChecks({ fields, otherColumns, download }: { fields: FieldCheck[]; otherColumns: string[]; download: (kind: DownloadKind, field?: string) => string }) {
   const code = (s: string) => <code className="rounded bg-muted px-1">{s}</code>;
   return (
     <section aria-labelledby="fields" className="space-y-2">
       <h2 id="fields" className="font-sans text-xl font-semibold">
         Fields in your message
       </h2>
-      {!review.fields.length && <p>Your message has no fields.</p>}
-      {review.fields.length > 0 && (
+      {!fields.length && <p>Your message has no fields.</p>}
+      {fields.length > 0 && (
         <Card className="px-5">
           <ul>
-            {review.fields.map(({ field, found, empty }) => (
+            {fields.map(({ field, found, empty }) => (
               <li key={field} className="grid grid-cols-[20px_1fr] gap-3 border-b border-border py-3 last:border-0">
                 {!found ? (
                   <>
@@ -267,10 +276,10 @@ function FieldChecks({ review, download }: { review: RecipientsReview; download:
           </ul>
         </Card>
       )}
-      {review.otherColumns.length > 0 && (
+      {otherColumns.length > 0 && (
         <p className="text-sm text-muted-foreground">
           Other columns in your file, not used in the message:{' '}
-          {review.otherColumns.map((c, i) => (
+          {otherColumns.map((c, i) => (
             <span key={c}>
               {i > 0 && ', '}
               {code(c)}
@@ -283,10 +292,9 @@ function FieldChecks({ review, download }: { review: RecipientsReview; download:
   );
 }
 
-function FindRecipients({ campaignId, review }: { campaignId: number; review: RecipientsReview }) {
+function FindRecipients({ campaignId, review, columns }: { campaignId: number; review: RecipientsReview; columns: string[] }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<{ q: string; rows: RecipientRow[] } | null>(null);
-  const columns = review.fields.filter((f) => f.found).map((f) => f.field);
   async function find(e: FormEvent) {
     e.preventDefault();
     const query = q.trim();

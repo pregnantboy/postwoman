@@ -10,33 +10,46 @@ export type TemplateField = 'subject' | 'previewText' | 'bodyHtml';
 /** undefined: the parser is loading; null: it parses; otherwise where (or 'unknown' when no single part fails alone). */
 export type TemplateProblem = TemplateField | 'unknown' | null | undefined;
 
-export function useTemplateProblem(message: Pick<CampaignMessage, TemplateField>): TemplateProblem {
+export interface TemplateCheck {
+  problem: TemplateProblem;
+  /** The message's fields as the server derives them (lower-cased, without `recipient`); undefined while loading or if it doesn't parse. */
+  fields: string[] | undefined;
+}
+
+/**
+ * Parses the message as it is now, so the field check and the missing-field blocker follow edits at
+ * once, with no review refetch (the review's counts are seconds on a 1M-row file).
+ */
+export function useTemplateCheck(message: Pick<CampaignMessage, TemplateField>): TemplateCheck {
   const parts: [TemplateField, string][] = [
     ['subject', message.subject ?? ''],
     ['previewText', message.previewText ?? ''],
     ['bodyHtml', message.bodyHtml ?? ''],
   ];
   const key = JSON.stringify(parts);
-  const [problem, setProblem] = useState<TemplateProblem>(undefined);
+  const [check, setCheck] = useState<TemplateCheck>({ problem: undefined, fields: undefined });
   useEffect(() => {
     let current = true;
     void import('@postwoman/templating').then(({ emailTemplateClient }) => {
       if (!current) return;
-      const parses = (text: string) => {
+      const variables = (text: string) => {
         try {
-          emailTemplateClient.parseTemplate(text);
-          return true;
+          return emailTemplateClient.parseTemplate(text).variables;
         } catch {
-          return false;
+          return null;
         }
       };
       // The verdict is the server's: all three joined. The part that fails on its own says where.
-      if (parses(parts.map(([, text]) => text).join(' '))) return setProblem(null);
-      setProblem(parts.find(([, text]) => !parses(text))?.[0] ?? 'unknown');
+      const all = variables(parts.map(([, text]) => text).join(' '));
+      if (all) return setCheck({ problem: null, fields: all.filter((f) => f !== 'recipient') });
+      setCheck({ problem: parts.find(([, text]) => !variables(text))?.[0] ?? 'unknown', fields: undefined });
     });
     return () => {
       current = false;
     };
   }, [key]);
-  return problem;
+  return check;
 }
+
+/** The problem alone; useTemplateCheck gives the fields too. */
+export const useTemplateProblem = (message: Pick<CampaignMessage, TemplateField>): TemplateProblem => useTemplateCheck(message).problem;

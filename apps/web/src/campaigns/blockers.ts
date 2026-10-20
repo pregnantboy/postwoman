@@ -26,8 +26,10 @@ export interface BlockerInput {
   recipients: { state: RecipientsState | null; review: RecipientsReview | null };
   /** From the draft (FE-38); undefined until the draft has it. */
   lastTest?: LastTest;
-  /** Where the {{fields}} don't parse (useTemplateProblem): null if they do, undefined while the parser loads. */
+  /** Where the {{fields}} don't parse (useTemplateCheck): null if they do, undefined while the parser loads. */
   templateProblem?: TemplateProblem;
+  /** The message's fields now (useTemplateCheck), so a missing-field blocker follows edits; review.fields until it loads. */
+  messageFields?: string[];
 }
 
 /** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
@@ -41,8 +43,8 @@ export const textOf = (html: string) => new DOMParser().parseFromString(html, 't
  */
 const WHERE: Record<string, string> = { subject: ' (in the subject)', previewText: ' (in the preview text)', bodyHtml: ' (in the message)', unknown: '' };
 
-export function blockersFor({ message, recipients, lastTest, templateProblem }: BlockerInput): Blocker[] {
-  const out: Blocker[] = [...recipientBlockers(recipients)];
+export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields }: BlockerInput): Blocker[] {
+  const out: Blocker[] = [...recipientBlockers(recipients, messageFields)];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ text: 'Add a sender name', section: 'from', kind: 'todo', field: 'fromName' });
   else if (!SENDER_NAME_PATTERN.test(fromName)) {
@@ -72,17 +74,17 @@ export function blockersFor({ message, recipients, lastTest, templateProblem }: 
  * checked, and a failed replacement leaves it in place. A missing field flags To, because the file
  * is what's checked; the To view offers "edit the message" (D-093 (5)).
  */
-export function recipientBlockers({ state, review }: BlockerInput['recipients']): Blocker[] {
+export function recipientBlockers({ state, review }: BlockerInput['recipients'], messageFields?: string[]): Blocker[] {
   if (state?.pending?.status === 'processing') return [{ text: 'Recipients are still being checked: wait for checking to finish', section: 'to', kind: 'busy' }];
   if (!state?.ready) {
     return state?.pending?.status === 'failed'
       ? [{ text: `Fix your recipients file: ${state.pending.filename} couldn't be used`, section: 'to', kind: 'fix' }]
       : [{ text: 'Add recipients', section: 'to', kind: 'todo' }];
   }
-  if (!review) return [];
-  const out: Blocker[] = review.fields
-    .filter((f) => !f.found)
-    .map((f) => ({ text: `Message uses {{${f.field}}}, which isn't in your recipients`, section: 'to' as const, kind: 'fix' as const }));
+  const columns = state.ready.columns;
+  const missing = messageFields ? messageFields.filter((f) => !columns.includes(f)) : (review?.fields.filter((f) => !f.found).map((f) => f.field) ?? []);
+  const out: Blocker[] = missing.map((f) => ({ text: `Message uses {{${f}}}, which isn't in your recipients`, section: 'to' as const, kind: 'fix' as const }));
+  if (!review) return out;
   if (review.counts.willReceive === 0) out.unshift({ text: `Upload a different file: no one in ${review.filename} can receive this email`, section: 'to', kind: 'fix' });
   return out;
 }

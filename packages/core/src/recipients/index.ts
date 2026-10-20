@@ -67,6 +67,7 @@ export async function importState(db: DbWriter, campaignId: number): Promise<Omi
       rowCount: imports.rowCount,
       error: imports.error,
       columns: imports.columns,
+      emptyCounts: imports.emptyCounts,
       createdAt: imports.createdAt,
     })
     .from(imports)
