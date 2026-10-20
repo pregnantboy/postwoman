@@ -259,7 +259,7 @@ export function Component() {
       <p className="sr-only" role="status">
         {status}
       </p>
-      {!ready && !uploading && state && !checking && <p>Upload a CSV file with the people who should get this email.</p>}
+      {state && !ready && <p>Upload a CSV file with the people who should get this email.</p>}
       {view}
     </div>
   );
