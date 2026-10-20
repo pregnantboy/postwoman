@@ -7,8 +7,19 @@ export class AppError extends Error {
     message: string,
     /** Per-field details for officer forms. Never sent on /v1 (legacy shape has two keys). */
     readonly fields?: { path: string; message: string }[],
-    /** Officer /api only: what the page needs to word the error (J13). `retryAfterSeconds` also sets Retry-After. */
-    readonly extra?: { triesLeft?: number; retryAfterSeconds?: number; expiresAt?: number; currentVersion?: number; updatedAt?: string },
+    /** Officer /api only: what the page needs to word the error (J13, J4). `retryAfterSeconds` also sets Retry-After. */
+    readonly extra?: {
+      triesLeft?: number;
+      retryAfterSeconds?: number;
+      expiresAt?: number;
+      currentVersion?: number;
+      updatedAt?: string;
+      retryAt?: number;
+      used?: number;
+      limit?: number;
+      blockers?: unknown[];
+      failed?: unknown[];
+    },
   ) {
     super(message);
   }

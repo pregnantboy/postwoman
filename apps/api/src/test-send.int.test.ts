@@ -1,0 +1,242 @@
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { TestSendResult } from '@postwoman/contracts';
+import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
+import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
+import { pino } from 'pino';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app.js';
+import { SESSION_COOKIE } from './auth.js';
+
+// S-050 test send against real Postgres and Redis, as server_user (SA-23 D10-D15). Mail goes to an
+// in-memory mailer that can be told to refuse an address.
+let pgc: TestPostgres;
+let stopRedis: () => Promise<unknown>;
+let db: ReturnType<typeof createDb>;
+let redis: ReturnType<typeof createRedis>;
+let server: Server;
+let base: string;
+let a: number;
+let b: number;
+const mail: Mail[] = [];
+const refuse = new Set<string>();
+const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
+
+beforeAll(async () => {
+  pgc = await startPostgres();
+  const r = await startRedis();
+  stopRedis = () => r.container.stop();
+  const m = createWriterDb({ DATABASE_URL: pgc.url('migrator_user'), DB_POOL_MAX: 1 });
+  await runMigrations(m.db);
+  await m.end();
+  db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
+  redis = createRedis(r.url);
+  [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), APP_ORIGIN: 'https://pw.example.gov.sg' });
+  const mailer = {
+    send: async (m: Mail) => {
+      if (refuse.has(m.to)) throw new Error('MessageRejected');
+      mail.push(m);
+    },
+  };
+  server = createApp({ logger: pino({ level: 'silent' }), auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer } }).listen(0);
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  server?.close();
+  redis?.disconnect();
+  await db?.end();
+  await stopRedis?.();
+  await pgc?.container.stop();
+});
+
+beforeEach(async () => {
+  mail.length = 0;
+  refuse.clear();
+  await redis.flushall();
+  await q(`DELETE FROM import_rows`);
+  await q(`DELETE FROM imports`);
+  await q(`DELETE FROM email_templates`);
+  await q(`DELETE FROM campaigns`);
+});
+
+async function as(userId: number) {
+  const { id } = await identity.createSession(redis, userId);
+  return (method: string, path: string, body?: unknown) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: { cookie: `${SESSION_COOKIE}=${id}`, 'x-postwoman-csrf': '1', 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+}
+
+/** A JSON response body, loosely typed for assertions. */
+interface Body { id: number; version: number; code: string; row: unknown; fields: unknown; retryAt: number }
+const read = async (res: Response) => (await res.json()) as Body;
+
+const BODY = '<p>Dear {{name}}, your code is ready.</p>';
+/** A draft with a message; returns its id and version. */
+async function draft(api: Awaited<ReturnType<typeof as>>, message: Record<string, string | null> = {}) {
+  const { id } = await read(await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' }));
+  const saved = await read(
+    await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Hello {{name}}', bodyHtml: BODY, ...message }),
+  );
+  return { id, version: saved.version };
+}
+
+/** A checked file: row 2 invalid, rows 3 and 4 get the email. */
+async function readyFile(campaignId: number, columns = ['recipient', 'name'], status = 'ready') {
+  const [{ id }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns, row_count) VALUES ($1, $2, 'flu.csv', $3, $4, 3) RETURNING id`, [
+    campaignId,
+    `campaigns/${campaignId}/${crypto.randomUUID()}.csv`,
+    status,
+    columns,
+  ]);
+  if (status === 'ready') {
+    await q(
+      `INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason) VALUES
+        ($1, 2, 'bad', '{"name":"Bad"}', 'invalid', 'invalid_email'),
+        ($1, 3, 'tan.ah.kow@example.com', '{"name":"Tan Ah Kow"}', NULL, NULL),
+        ($1, 4, 'lim.mei@example.com', '{"name":"Lim Mei"}', NULL, NULL)`,
+      [id],
+    );
+  }
+  return Number(id);
+}
+
+const testSend = (api: Awaited<ReturnType<typeof as>>, id: number, body: unknown) => api('POST', `/api/campaigns/${id}/test-send`, body);
+// audit_log is append-only for server_user, so rows from earlier tests stay: read one campaign's.
+const audits = (id: number) => q(`SELECT details FROM audit_log WHERE action = 'campaign.test_sent' AND resource_id = $1 ORDER BY id`, [String(id)]);
+
+describe('POST /api/campaigns/:id/test-send (S-050)', () => {
+  it('fills the fields from the first row that gets the email, one message per address, then hash + audit (D11, D12, P-8)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    const importId = await readyFile(id);
+    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg', ' Lim.WL@moh.gov.sg ', 'a@MOH.gov.sg'] });
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as TestSendResult;
+    expect(result).toMatchObject({ sent: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'], failed: [], row: { rowNo: 3, recipient: 'tan.ah.kow@example.com' } });
+    expect(mail.map((m) => m.to)).toEqual(['a@moh.gov.sg', 'lim.wl@moh.gov.sg']);
+    expect(mail[0]).toMatchObject({ subject: 'Hello Tan Ah Kow', fromName: 'Ministry of Health', replyTo: 'a@moh.gov.sg', tags: { kind: 'test', campaign: String(id) } });
+    expect(mail[0]!.html).toContain('Dear Tan Ah Kow, your code is ready.');
+    expect(mail[0]!.html).toContain('href="https://pw.example.gov.sg/unsubscribe/test"');
+    expect(mail[0]!.text).toContain('Unsubscribe: https://pw.example.gov.sg/unsubscribe/test');
+
+    const [{ last_test_sent_hash: hash }] = await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id]);
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    const [{ details }] = await audits(id);
+    // D15: exactly the P-8 keys; nothing of the message.
+    expect(details).toEqual({ hash, version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'], failed: [], rowNo: 3, importId });
+    expect(JSON.stringify(details)).not.toMatch(/Dear|Hello|Tan Ah Kow|Ministry|subject|body|params/);
+  });
+
+  it('a chosen row fills the fields; a row that gets no email is 404 (P-13)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    expect((await read(await testSend(api, id, { version, to: ['a@moh.gov.sg'], rowNo: 4 }))).row).toEqual({ rowNo: 4, recipient: 'lim.mei@example.com' });
+    expect(mail[0]!.subject).toBe('Hello Lim Mei');
+    const invalid = await testSend(api, id, { version, to: ['a@moh.gov.sg'], rowNo: 2 });
+    expect([invalid.status, (await read(invalid)).code]).toEqual([404, 'row_not_found']);
+  });
+
+  it('no file: sends if the message has no fields (no row), else "Add recipients first" (D-086)', async () => {
+    const api = await as(a);
+    const plain = await draft(api, { subject: 'Hello', bodyHtml: '<p>No fields here.</p>' });
+    const ok = (await (await testSend(api, plain.id, { version: plain.version, to: ['a@moh.gov.sg'] })).json()) as TestSendResult;
+    expect(ok).toMatchObject({ sent: ['a@moh.gov.sg'], row: null });
+    expect((await audits(plain.id))[0].details).toMatchObject({ rowNo: null, importId: null });
+
+    const withFields = await draft(api);
+    const res = await testSend(api, withFields.id, { version: withFields.version, to: ['a@moh.gov.sg'] });
+    expect(res.status).toBe(409);
+    expect(await read(res)).toMatchObject({ code: 'test_blocked', blockers: [{ code: 'recipients_needed' }] });
+  });
+
+  it('blocks on the Review problems: message, missing field, newer file still being checked (D11, P-14)', async () => {
+    const api = await as(a);
+    const empty = await draft(api, { fromName: '', subject: '  ', bodyHtml: '<p> </p>', replyTo: 'nope' });
+    expect(await (await testSend(api, empty.id, { version: empty.version, to: ['a@moh.gov.sg'] })).json()).toMatchObject({
+      blockers: [{ code: 'sender_name_missing' }, { code: 'subject_missing' }, { code: 'body_missing' }, { code: 'reply_to_invalid' }],
+    });
+    const missing = await draft(api);
+    await readyFile(missing.id, ['recipient']);
+    expect(await (await testSend(api, missing.id, { version: missing.version, to: ['a@moh.gov.sg'] })).json()).toMatchObject({
+      blockers: [{ code: 'field_missing', field: 'name' }],
+    });
+    const checking = await draft(api);
+    await readyFile(checking.id);
+    await readyFile(checking.id, ['recipient', 'name'], 'processing');
+    expect(await (await testSend(api, checking.id, { version: checking.version, to: ['a@moh.gov.sg'] })).json()).toMatchObject({
+      blockers: [{ code: 'recipients_checking' }],
+    });
+    expect(mail).toHaveLength(0);
+  });
+
+  it('20 per officer per rolling hour, all or nothing, with when to retry (D13, P-9)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    const five = ['1@x.sg', '2@x.sg', '3@x.sg', '4@x.sg', '5@x.sg'];
+    for (const to of [five, five, five, ['1@x.sg']]) expect((await testSend(api, id, { version, to })).status).toBe(200);
+    expect(mail).toHaveLength(16);
+    const over = await testSend(api, id, { version, to: five });
+    expect(over.status).toBe(429);
+    expect(Number(over.headers.get('retry-after'))).toBeGreaterThan(3500);
+    const body = await read(over);
+    expect(body).toMatchObject({ code: 'rate_limited', used: 16, limit: 20 });
+    expect(body.retryAt).toBeGreaterThan(Date.now() + 3_500_000);
+    expect(mail).toHaveLength(16); // nothing sent
+    expect((await testSend(api, id, { version, to: five.slice(0, 4) })).status).toBe(200); // exactly fits
+    expect((await testSend(api, id, { version, to: ['1@x.sg'] })).status).toBe(429);
+    // The key holds no addresses and always has a TTL (IE-21).
+    const members = await redis.zrange(`rl:test:user:${a}`, 0, -1);
+    expect(members).toHaveLength(20);
+    expect(members.join()).not.toContain('@');
+    expect(await redis.pttl(`rl:test:user:${a}`)).toBeGreaterThan(0);
+    // Another officer has their own allowance.
+    const other = await as(b);
+    const theirs = await draft(other);
+    await readyFile(theirs.id);
+    expect((await testSend(other, theirs.id, { version: theirs.version, to: five })).status).toBe(200);
+  });
+
+  it('a refused address is reported; all refused is 503 with no hash and no audit row (P-8)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    refuse.add('bounce@x.sg');
+    expect(await (await testSend(api, id, { version, to: ['a@moh.gov.sg', 'bounce@x.sg'] })).json()).toMatchObject({
+      sent: ['a@moh.gov.sg'],
+      failed: [{ to: 'bounce@x.sg', code: 'send_failed' }],
+    });
+    expect((await audits(id))[0].details.failed).toEqual([{ to: 'bounce@x.sg', code: 'send_failed' }]);
+
+    const other = await draft(api);
+    await readyFile(other.id);
+    const res = await testSend(api, other.id, { version: other.version, to: ['bounce@x.sg'] });
+    expect([res.status, (await read(res)).code]).toEqual([503, 'test_send_failed']);
+    expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [other.id]))[0].last_test_sent_hash).toBeNull();
+    expect(await audits(other.id)).toHaveLength(0);
+  });
+
+  it('version, status, addresses and ownership are checked (D10)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    const stale = await testSend(api, id, { version: version - 1, to: ['a@moh.gov.sg'] });
+    expect([stale.status, (await read(stale)).code]).toEqual([409, 'version_conflict']);
+    const bad = await testSend(api, id, { version, to: ['a@moh.gov.sg', 'ops@moh'] });
+    expect(bad.status).toBe(400);
+    expect((await read(bad)).fields).toEqual([{ path: 'body.to.1', message: 'Enter an email address in the format name@example.com' }]);
+    expect((await testSend(api, id, { version, to: [] })).status).toBe(400);
+    expect((await testSend(api, id, { version, to: ['1@x.sg', '2@x.sg', '3@x.sg', '4@x.sg', '5@x.sg', '6@x.sg'] })).status).toBe(400);
+    expect((await testSend(await as(b), id, { version, to: ['b@moh.gov.sg'] })).status).toBe(404);
+    await q(`UPDATE campaigns SET status = 'sending' WHERE id = $1`, [id]);
+    const sent = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
+    expect([sent.status, (await read(sent)).code]).toEqual([409, 'not_editable']);
+    expect(mail).toHaveLength(0);
+  });
+});

@@ -1,0 +1,211 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { and, eq, isNull } from 'drizzle-orm';
+import type { Redis } from 'ioredis';
+import {
+  SENDER_NAME_PATTERN,
+  TEST_SEND_LIMIT,
+  type CampaignMessage,
+  type TestBlocker,
+  type TestSendResult,
+  type TestStatus,
+} from '@postwoman/contracts';
+import { emailRenderer } from '@postwoman/templating/template';
+import { plainText, renderEmail } from '@postwoman/templating/theme';
+import * as admin from '../admin/index.js';
+import { type DbWriter, withTx } from '../db/index.js';
+import { AppError } from '../errors.js';
+import * as identity from '../identity/index.js';
+import type { Mailer } from '../providers/index.js';
+import * as recipients from '../recipients/index.js';
+import { campaigns } from './schema.js';
+import { getDraft, keepsDuplicates, messageFields } from './index.js';
+
+// Test send (S-050, J4; SA-23 P-7..P-9, P-13, P-14, D10-D16). Legacy sent one address, filled from
+// the first uploaded row, with no limit (legacy/backend/src/email/services/email.service.ts:46-73,
+// 216-227; legacy/backend/src/email/routes/email-campaign.routes.ts:54-62).
+
+/**
+ * The tested message's fingerprint (P-7): the stored (sanitised) fields, not the rendered email, so
+ * every row matches. Reply-to as the mail goes out (blank is the officer), so filling in the default
+ * isn't a change. `attachments` are common_attachments.sha256 values, none this sprint. 'v1' lets the
+ * form change later without false matches.
+ */
+export function messageHash(message: CampaignMessage, ownerEmail: string, attachments: string[] = []): string {
+  const replyTo = message.replyTo || ownerEmail;
+  const form = ['v1', message.subject ?? '', message.fromName ?? '', replyTo, message.bodyHtml ?? '', [...attachments].sort()];
+  return createHash('sha256').update(JSON.stringify(form)).digest('hex');
+}
+
+/** Whether the last test matches the message now (D-022); Review blocks send unless 'current'. */
+export function testStatus(lastHash: string | null, message: CampaignMessage, ownerEmail: string): TestStatus {
+  if (!lastHash) return 'none';
+  return lastHash === messageHash(message, ownerEmail) ? 'current' : 'changed';
+}
+
+// Rolling hour per officer (P-9, D-084): a sorted set of one member per test email, scored by Redis
+// TIME. Drop entries older than an hour, then add `n` only if they all fit; otherwise return when
+// enough old entries leave the hour for the whole test. PEXPIRE in the same script (IE-21).
+const TAKE_TESTS = `
+local t = redis.call('TIME')
+local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+local hour = 3600000
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - hour)
+local used = redis.call('ZCARD', KEYS[1])
+local limit = tonumber(ARGV[1])
+local n = #ARGV - 1
+if used + n > limit then
+  local oldest = redis.call('ZRANGE', KEYS[1], used + n - limit - 1, used + n - limit - 1, 'WITHSCORES')
+  return {used, tonumber(oldest[2]) + hour - now, now}
+end
+for i = 2, #ARGV do redis.call('ZADD', KEYS[1], now, ARGV[i]) end
+redis.call('PEXPIRE', KEYS[1], hour)
+return {used, 0, now}`;
+
+/** Counts `n` test emails for the officer, or throws 429 and counts none. */
+async function takeTestSends(redis: Redis, userId: number, n: number): Promise<void> {
+  // Members are random: the key never holds an address (S-010), and the same address twice counts twice.
+  const members = Array.from({ length: n }, () => randomUUID());
+  const [used, waitMs, now] = (await redis.eval(TAKE_TESTS, 1, `rl:test:user:${userId}`, TEST_SEND_LIMIT, ...members)) as [number, number, number];
+  if (!waitMs) return;
+  // `limiter` is the metric dimension (infra §7), as rateLimited's; not sent to the client.
+  throw Object.assign(
+    new AppError(429, 'rate_limited', 'Too many test emails', undefined, {
+      retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
+      retryAt: now + waitMs,
+      used,
+      limit: TEST_SEND_LIMIT,
+    }),
+    { limiter: 'test_send' },
+  );
+}
+
+/** The fields the message uses and whether it parses (a template error is a blocker, not a 500). */
+function parses(message: CampaignMessage): boolean {
+  try {
+    emailRenderer.parseTemplate(`${message.subject ?? ''} ${message.bodyHtml ?? ''}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Message problems, the same list as Review (apps/web/src/campaigns/blockers.ts, J5). */
+function messageBlockers(message: CampaignMessage): TestBlocker[] {
+  const out: TestBlocker[] = [];
+  const fromName = message.fromName?.trim() ?? '';
+  if (!fromName) out.push({ code: 'sender_name_missing' });
+  else if (!SENDER_NAME_PATTERN.test(fromName)) out.push({ code: 'sender_name_invalid' });
+  if (!plainText(message.subject ?? '')) out.push({ code: 'subject_missing' });
+  if (!plainText(message.bodyHtml ?? '')) out.push({ code: 'body_missing' });
+  if (message.replyTo && !identity.normaliseEmail(message.replyTo)) out.push({ code: 'reply_to_invalid' });
+  if (!parses(message)) out.push({ code: 'template_invalid' });
+  return out;
+}
+
+export interface TestSendDeps {
+  db: DbWriter;
+  redis: Redis;
+  mailer: Mailer;
+  /** APP_ORIGIN: the crest image and the test unsubscribe link (P-11). */
+  appOrigin: string;
+}
+
+/**
+ * Sends the draft at `version` to up to 5 addresses, one SES message each (D12), filled from one
+ * row read here, never from the client (D11). Blocked (409 test_blocked) on the same problems as
+ * Review; 429 over the officer's limit, sending nothing. If any address was accepted, the hash and
+ * the `campaign.test_sent` audit row are written in one transaction (P-7, P-8). The caller has
+ * checked ownership.
+ */
+export async function sendTest(
+  deps: TestSendDeps,
+  input: { campaignId: number; owner: { id: number; email: string }; ip: string | null; version: number; to: string[]; rowNo?: number },
+): Promise<TestSendResult> {
+  const { db } = deps;
+  const to = input.to.map((a) => identity.normaliseEmail(a));
+  const bad = to.flatMap((a, i) => (a ? [] : [{ path: `body.to.${i}`, message: 'Enter an email address in the format name@example.com' }]));
+  if (bad.length) throw new AppError(400, 'invalid_email', 'Enter an email address in the format name@example.com', bad);
+  const addresses = [...new Set(to as string[])];
+
+  const draft = await getDraft(db, input.campaignId, input.owner.id);
+  if (!draft) throw new AppError(404, 'not_found', 'Not found');
+  if (draft.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be tested');
+  if (draft.version !== input.version) {
+    throw new AppError(409, 'version_conflict', 'The draft was saved somewhere else', undefined, {
+      currentVersion: draft.version,
+      updatedAt: draft.updatedAt.toISOString(),
+    });
+  }
+
+  const blockers = messageBlockers(draft.message);
+  const fields = await messageFields(db, input.campaignId);
+  const state = await recipients.importState(db, input.campaignId);
+  if (state.pending?.status === 'processing') blockers.push({ code: 'recipients_checking' });
+  else if (fields.length && !state.ready) blockers.push({ code: 'recipients_needed' });
+  for (const field of fields) {
+    if (state.ready && field !== 'recipient' && !state.ready.columns.includes(field)) blockers.push({ code: 'field_missing', field });
+  }
+  // The row: the one asked for, else the first that gets the email (P-13: stored row_no, no offset).
+  let row: { importId: number; rowNo: number; recipient: string; params: Record<string, string> } | null = null;
+  if (state.ready && !blockers.length) {
+    const keepDuplicates = await keepsDuplicates(db, input.campaignId);
+    const ref = { campaignId: input.campaignId, ownerId: input.owner.id, keepDuplicates };
+    const found =
+      input.rowNo !== undefined
+        ? await recipients.recipientRow(db, { ...ref, rowNo: input.rowNo })
+        : await recipients.recipientRows(db, { ...ref, limit: 1 }).then((p) => (p?.rows[0] ? { importId: p.importId, row: p.rows[0] } : null));
+    if (found) row = { importId: found.importId, ...found.row };
+    else if (input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
+    else if (fields.length) blockers.push({ code: 'no_receiving_rows' });
+  }
+  if (blockers.length) throw new AppError(409, 'test_blocked', "The test can't be sent yet", undefined, { blockers });
+
+  await takeTestSends(deps.redis, input.owner.id, addresses.length);
+
+  // The row's own address fills {{recipient}}; the test goes only to `addresses`.
+  const params = row ? { ...row.params, recipient: row.recipient } : {};
+  const themed = renderEmail({
+    subject: emailRenderer.template(draft.message.subject ?? '', params),
+    body: emailRenderer.template(draft.message.bodyHtml ?? '', params),
+    fromName: draft.message.fromName,
+    unsubLink: `${deps.appOrigin}/unsubscribe/test`, // as legacy (legacy/backend/src/core/services/unsubscriber.service.ts:71-73)
+    assetOrigin: deps.appOrigin,
+  });
+  const sent: string[] = [];
+  const failed: TestSendResult['failed'] = [];
+  for (const address of addresses) {
+    try {
+      await deps.mailer.send({
+        to: address,
+        subject: themed.subject,
+        html: themed.html,
+        text: themed.text,
+        fromName: draft.message.fromName,
+        replyTo: draft.message.replyTo || input.owner.email,
+        tags: { kind: 'test', campaign: String(input.campaignId) },
+      });
+      sent.push(address);
+    } catch (err) {
+      failed.push({ to: address, code: err instanceof AppError ? err.code : 'send_failed' });
+    }
+  }
+  if (!sent.length) throw new AppError(503, 'test_send_failed', "We couldn't send the test", undefined, { failed });
+
+  const hash = messageHash(draft.message, input.owner.email);
+  await withTx(db, async (tx) => {
+    await tx
+      .update(campaigns)
+      .set({ lastTestSentHash: hash })
+      .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.ownerUserId, input.owner.id), isNull(campaigns.deletedAt)));
+    // Exactly these keys (P-8): never the subject, body, sender name, params or the rendered email.
+    await admin.audit(tx, {
+      action: 'campaign.test_sent',
+      actorUserId: input.owner.id,
+      actorIp: input.ip,
+      resourceType: 'campaign',
+      resourceId: input.campaignId,
+      details: { hash, version: draft.version, to: sent, failed, rowNo: row?.rowNo ?? null, importId: row?.importId ?? null },
+    });
+  });
+  return { sent, failed, row: row && { rowNo: row.rowNo, recipient: row.recipient }, sentAt: new Date().toISOString() };
+}

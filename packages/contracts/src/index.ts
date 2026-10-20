@@ -82,3 +82,4 @@ export const MESSAGE_BODY_MAX = 1_000_000; // characters; legacy capped transact
 /** Legacy display-name rule (legacy/frontend/src/components/dashboard/settings/update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:77). */
 export const SENDER_NAME_PATTERN = /^[\w\d\s-_]*$/;
 export * from './recipients.js';
+export * from './test-send.js';

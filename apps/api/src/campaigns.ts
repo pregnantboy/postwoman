@@ -6,13 +6,16 @@ import {
   CAMPAIGN_SORTS,
   CAMPAIGN_STATUSES,
   MESSAGE_BODY_MAX,
+  TEST_SEND_MAX_ADDRESSES,
   type CampaignDraft,
   type CampaignListPage,
   type CreatedCampaign,
   type SavedMessage,
+  type TestSendResult,
 } from '@postwoman/contracts';
-import { AppError, campaigns, type Config, type Db, type DbWriter } from '@postwoman/core';
+import { AppError, campaigns, type Config, type Db, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
+import { logRateLimit, metric } from './metrics.js';
 import { type AccessPolicy, noBody, noParams, noQuery, route } from './route.js';
 
 // S-021 create, S-020 list. Both act only on the signed-in officer's own campaigns, so their
@@ -44,11 +47,23 @@ const saveBody = z
   })
   .refine((b) => Object.keys(b).length > 1, 'Send at least one field');
 
+// Test send (S-050, SA-23 D10): the version tested, 1 to 5 addresses, and optionally the spreadsheet
+// row that fills the fields (row 1 is the header, D-083). Addresses are checked in core with the one
+// validator, so each bad one is reported against its field.
+const testBody = z.strictObject({
+  version: z.number().int().positive(),
+  to: z.array(z.string().max(254)).min(1).max(TEST_SEND_MAX_ADDRESSES),
+  rowNo: z.number().int().min(2).optional(),
+});
+
 /** "Postwoman <donotreply@…>" → the address, shown fixed on the Message step (D-052; Q-027 open). */
 const senderAddress = (mailFrom: string) => /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom;
 const VIA = 'via Postman'; // D-066, as legacy mailVia (email-template.service.ts:186-207)
 
-export function campaignRoutes(app: Express, { db, dbRead, config }: { db: DbWriter; dbRead: Db; config: Config }) {
+export function campaignRoutes(
+  app: Express,
+  { db, dbRead, redis, mailer, config }: { db: DbWriter; dbRead: Db; redis: Redis; mailer: Mailer; config: Config },
+) {
   route(app, {
     method: 'post', path: '/api/campaigns', auth: 'session', access: signedIn,
     params: noParams, query: noQuery, body: createBody,
@@ -93,6 +108,28 @@ export function campaignRoutes(app: Express, { db, dbRead, config }: { db: DbWri
     handler: async ({ params, body: { version, ...message } }, req, res) => {
       const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, version, message });
       res.json(saved);
+    },
+  });
+
+  // Sends the test (J4); one SES message per address through rl:ses:other. An officer action, so it
+  // counts as activity. Over the hourly limit nothing is sent (429, D-084).
+  route(app, {
+    method: 'post', path: '/api/campaigns/:campaignId/test-send', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: testBody,
+    handler: async ({ params, body }, req, res) => {
+      // An address that got no rl:ses:other token is a ses_busy count (IE-21), as for OTP.
+      const busy = (failed: TestSendResult['failed'] = []) =>
+        failed.filter((f) => f.code === 'ses_busy').forEach(() => metric(req, 'ses_busy', { limiter: 'ses_other' }));
+      const result: TestSendResult = await campaigns
+        .sendTest({ db, redis, mailer, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...body })
+        .catch((err: unknown) => {
+          logRateLimit(req, err);
+          if (err instanceof AppError) busy(err.extra?.failed as TestSendResult['failed'] | undefined);
+          throw err;
+        });
+      busy(result.failed);
+      metric(req, 'test_sent');
+      res.json(result);
     },
   });
 }

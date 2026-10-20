@@ -73,6 +73,9 @@ function textOf(html: string, links: boolean): string {
     .trim();
 }
 
+/** HTML as one line of text, tags stripped and entities decoded: the server's "is it empty" check. */
+export const plainText = (html: string) => textOf(html, false);
+
 /** Legacy's preview line, the body's first 200 characters (legacy theme/index.ts:33-43), cut between characters. */
 const preheaderOf = (body: string) => Array.from(textOf(body, false)).slice(0, 200).join('');
 

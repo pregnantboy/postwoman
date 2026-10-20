@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError, admin, identity, withTx, type Config, type Db, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
+import { logRateLimit, metric } from './metrics.js';
 import { type AccessPolicy, type Authenticate, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 export interface AuthDeps {
@@ -55,33 +56,6 @@ export function createAuthenticate({ db, redis }: AuthDeps): Authenticate {
     req.user = user;
     req.sessionId = id;
   };
-}
-
-/**
- * One CloudWatch EMF log line per count (infra §7 alarms), through pino; no metrics library.
- * Namespace Postwoman, dimension service=api (+ limiter). Never an email or IP.
- */
-function metric(req: Request, name: 'otp_sent' | 'rate_limited' | 'ses_busy', dims: { limiter?: string } = {}) {
-  const dimensions = ['service', ...Object.keys(dims)];
-  req.log.info(
-    {
-      _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: 'Postwoman', Dimensions: [dimensions], Metrics: [{ Name: name, Unit: 'Count' }] }] },
-      service: 'api',
-      ...dims,
-      [name]: 1,
-      event: name,
-    },
-    name,
-  );
-}
-
-/**
- * One rate_limited count per 429 from a limiter (ip | email | global; global is the D-056 ceiling),
- * or one ses_busy count when rl:ses:other had no token (limiter ses_other, IE-21). The resend wait isn't one.
- */
-function logRateLimit(req: Request, err: unknown) {
-  const limiter = (err as { limiter?: unknown }).limiter;
-  if (typeof limiter === 'string') metric(req, err instanceof AppError && err.code === 'ses_busy' ? 'ses_busy' : 'rate_limited', { limiter });
 }
 
 // The resource is the caller's own session, which `auth: 'session'` already proved.

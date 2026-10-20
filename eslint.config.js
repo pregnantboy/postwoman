@@ -3,14 +3,16 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 import moduleBoundaries from './eslint-rules/module-boundaries.js';
 
-// Workspaces are imported by package name and entry point only, never by deep path.
+// Workspaces are imported by package name and entry point only, never by deep path. The exceptions
+// are templating's server-only subpaths (cheerio, P-11), which browser code may not import at all.
+const serverSubpaths = ['@postwoman/templating/template', '@postwoman/templating/theme'];
 const entryOnly = {
-  group: ['@postwoman/*/*', '**/packages/**', '**/apps/**'],
+  group: ['@postwoman/*/*', ...serverSubpaths.map((p) => `!${p}`), '**/packages/**', '**/apps/**'],
   message: 'Import workspace packages by name through their entry point.',
 };
 // Browser-side and shared packages must not pull in server-only code (FE-5).
 const serverOnly = {
-  group: ['@postwoman/core', '@postwoman/testkit'],
+  group: ['@postwoman/core', '@postwoman/testkit', ...serverSubpaths],
   message: 'Server-only package; not allowed in browser or shared code.',
 };
 

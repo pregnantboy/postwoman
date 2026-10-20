@@ -1,0 +1,65 @@
+// Test send (S-050, J4, D-022, D-083, D-084, D-086; SA-23 P-7..P-9, P-13, D10-D16).
+
+/** Test emails per officer per rolling hour; each address counts as one, all or nothing (D-084). */
+export const TEST_SEND_LIMIT = 20;
+/** Addresses in one test (J4). */
+export const TEST_SEND_MAX_ADDRESSES = 5;
+
+/**
+ * POST /api/campaigns/:campaignId/test-send. `version` is the draft the officer saw (409
+ * `version_conflict` otherwise, so what was tested is what they saw). `rowNo` is the spreadsheet row
+ * whose fields fill the test (D-083); omitted, the first row that will receive the email.
+ */
+export interface TestSendBody {
+  version: number;
+  to: string[];
+  rowNo?: number;
+}
+
+/** What stops a test, checked on the server too (J5 wording on the client). */
+export type TestBlockerCode =
+  | 'sender_name_missing'
+  | 'sender_name_invalid'
+  | 'subject_missing'
+  | 'body_missing'
+  | 'reply_to_invalid'
+  | 'template_invalid'
+  | 'recipients_needed' // the message has fields and there is no checked file (D-086)
+  | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
+  | 'field_missing' // a message field isn't a column in the file (D-083)
+  | 'no_receiving_rows'; // the message has fields and no row can receive the email
+export interface TestBlocker {
+  code: TestBlockerCode;
+  /** For field_missing. */
+  field?: string;
+}
+/** 409 when the test is blocked. */
+export interface TestBlockedBody {
+  code: 'test_blocked';
+  message: string;
+  blockers: TestBlocker[];
+}
+/** 429 when the test would go over the limit; nothing was sent (D-084). */
+export interface TestRateLimitedBody {
+  code: 'rate_limited';
+  message: string;
+  retryAfterSeconds: number;
+  /** When this whole test fits in the hour again, epoch ms (the copy shows it as a time). */
+  retryAt: number;
+  /** Test emails already sent in the last hour. */
+  used: number;
+  limit: number;
+}
+
+export interface TestSendResult {
+  /** Addresses SES accepted, normalised. */
+  sent: string[];
+  /** Addresses SES refused or that couldn't be sent, with a code (e.g. `ses_busy`). */
+  failed: { to: string; code: string }[];
+  /** The row that filled the fields and its address; null when the message has no fields and no file. */
+  row: { rowNo: number; recipient: string } | null;
+  sentAt: string;
+}
+
+/** The last test against the message now (D-022): none sent, sent for this message, or sent before a change. */
+export type TestStatus = 'none' | 'current' | 'changed';
