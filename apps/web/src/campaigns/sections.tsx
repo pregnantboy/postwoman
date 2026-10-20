@@ -56,7 +56,7 @@ export function SectionRow({
     <div
       role="listitem"
       className={cn(
-        'grid grid-cols-[24px_1fr_auto] items-start gap-x-4 gap-y-1 border-b border-border px-5 py-3.5 last:border-b-0',
+        'grid grid-cols-[24px_1fr] items-start gap-x-4 gap-y-1 border-b sm:grid-cols-[24px_1fr_auto] border-border px-5 py-3.5 last:border-b-0',
         status === 'fix' && 'bg-danger-muted shadow-[inset_4px_0_0_var(--danger)]',
       )}
     >
@@ -83,7 +83,8 @@ export function SectionRow({
           </ul>
         )}
       </div>
-      {action && <div className="justify-self-end">{action}</div>}
+      {/* Under 640 px the action goes on its own line under the text, so the summary gets the width (UX-31 M4). */}
+      {action && <div className="col-start-2 mt-2 justify-self-start sm:col-start-auto sm:mt-0 sm:justify-self-end">{action}</div>}
     </div>
   );
 }
