@@ -33,6 +33,11 @@ const schema = z.object({
   // Footer legal pages (D-077): legacy's until Postwoman has its own (legacy/frontend/src/locales/en/messages.po:259-268).
   TERMS_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-legal-tnc'),
   PRIVACY_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-privacy'),
+  // CSV uploads (S-040, infra.md §1). The presign endpoint is the S3 host the browser reaches,
+  // local only (compose's api talks to s3:8333, the browser to localhost:8333); AWS leaves it unset.
+  S3_BUCKET_UPLOADS: z.string().default('uploads'),
+  S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  S3_FORCE_PATH_STYLE: z.stringbool().default(false), // local only (SeaweedFS)
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
