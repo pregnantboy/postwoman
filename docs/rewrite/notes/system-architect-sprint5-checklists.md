@@ -337,3 +337,17 @@ D-089 (human, 2026-10-20): the sender is always `@postman.gov.sg`; masthead copy
 | D16 | carried | no non-prod recipient allowlist exists yet; carried to S-052a (arch §8.2) |
 | SA-27 security | pass | test send can't mail arbitrary people at volume: 20 emails per officer per rolling hour, counted before any send, refused whole (D-084); every send audited with addresses and IP; one SES message per address, so recipients can't see each other |
 | 2026-10-20 | SA-27 part 3b: P-15 `c320b83` | **Pass.** `0005_test_send.sql` adds exactly the three P-15 columns (drizzle-kit + snapshot; 0004 was taken by `malformed_csv`); written in the hash + audit transaction only when an address was accepted (`packages/core/src/campaigns/test-send.ts`); draft GET (writer) returns `lastTest { status, sentAt, to, rowNo }` with status from `testStatus`, never the hash itself (`apps/api/src/campaigns.ts`). Worktree at `c320b83`: lint, typecheck clean; int 142/142 incl. none → current → changed → current | fullstack-engineer-2 + team-lead, 2026-10-20 |
+| 2026-10-20 | SA-26 part 2: FE-32 `aff2b18`, `23a653f`, `470ad24`, `d00e00f` (+ SA-25/26 should-fixes) | **Pass; 1 should-fix and 1 nit still open from SA-25/SA-27.** Worktree at `d00e00f`: lint, typecheck clean; unit 292/292; int 142/142 | fullstack-engineer + team-lead, 2026-10-20 |
+
+### SA-26 part 2: FE-32 and fixes at `d00e00f`
+
+| ID | Verdict | Evidence |
+|---|---|---|
+| R11 fix | pass | dot-atom local part, ≤ 64 (`packages/core/src/identity/email.ts:3-6`); edge fixture incl. `.a@`, `a.@`, `a..b@`, 64/65 chars, non-ASCII, quoted local, IP literal (`email.test.ts`) |
+| R13 | pass | `malformed_csv` in the closed set via `0004_malformed_csv.sql` (D-087 (4)) |
+| R20 fix | pass | download stops on `close` and waits on drain-or-close (`apps/api/src/recipients.ts`, download route) |
+| R21 | pass | `GET …/recipients/rows`: pages (`after`/`before`, ≤ 50) of receiving rows; `q` (exact address or row number) over every row with `status` and `receives` (D-088) (`packages/core/src/recipients/review.ts` `recipientRows`); `recipientRow` returns only a receiving row (FE-38); 404 for another officer and for no ready import. Dismiss route checks `importId` against the campaign and `failed` status in its `WHERE` (`packages/core/src/recipients/index.ts` `dismissFailedImport`) |
+| R22 | pass (server-state logic) | blockers from `useRecipients` server state, P-14 cases unit-tested (`apps/web/src/campaigns/blockers.test.ts`); look and copy are ux's and on hold with the flow |
+| R23 | pass | stored `row_no` everywhere, no offset |
+| — | still open | SA-27 part 2 should-fix (NUL in a CSV cell fails the import as `internal`, `import.ts` `toRow`) and the SA-25 `__proto__` nit are not in these commits |
+| — | note | engineer saw two flaky e2e/int failures under load while the other engineer's Testcontainers ran; reruns green. Worth watching in CI, not a finding |
