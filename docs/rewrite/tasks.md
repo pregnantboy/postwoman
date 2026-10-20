@@ -6,6 +6,7 @@
   FE-41 (D-081, vertical centring) next for fullstack-engineer-2. Team spawned 2026-10-20; agent names in the
   "Team" line below.
 - **Human to-dos added this sprint:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027: pick the local part of the `@postman.gov.sg` sender (domain decided, D-089); Q-030: name the `postman.gov.sg` DNS owner for Postwoman's DKIM/MAIL FROM/DMARC records before the first staging send.
+- **Human Pulumi notes from Sprint 5 (infra.md v0.13):** worker-send and worker-jobs must set `MAIL_FROM` (production refuses to start without a bare `@postman.gov.sg` address); worker-jobs needs `s3:ListBucket` on the uploads bucket limited to `campaigns/`; the api role needs `kms:GenerateDataKey` on the files key; new env `APP_ORIGIN` (https) and `SES_OTHER_RATE_PER_S`; alarms `ses_busy` and worker-jobs memory; DNS records wait on Q-030.
 - **Team (spawned 2026-10-20, exact names):** team-lead (PM), system-architect, infra-expert, ux-designer,
   fullstack-engineer (recipients track), fullstack-engineer-2 (delivery track).
 
@@ -94,7 +95,7 @@ The wizard (Message → Recipients → Test → Review and send) is replaced by 
 | IE-21 | Cross-review SA-23 for ops | SA-23 checklist | message to system-architect + PM | Agree or disagree per item: Redis memory under `noeviction` for import jobs, COPY batch size, worker-jobs sizing for a 1M-row import, `rl:ses:other` key design | done (agrees with SA-23; FE-29 additions) |
 | IE-22 | Review FE-28, FE-29 infra-facing changes | commit ranges | messages; `notes/infra-expert-sprint5-checklist.md` | Compose/S3/CORS/worker config match IE-20; `docker compose config` parses; pass/fail with file:line | done (08dd95e) |
 | IE-23 | Review FE-34 and FE-37 | commit ranges | same | Image serves the SPA with correct cache headers behind the ALB; BuildKit secret rule kept; SES sender config and `rl:ses:other` match infra.md §6 | done (f11d44e) |
-| IE-24 | Keep infra.md in step | sprint code | `infra.md` | Upload bucket, CORS, lifecycle, worker-jobs sizing and SES bucket match the code at sprint end | in progress |
+| IE-24 | Keep infra.md in step | sprint code | `infra.md` | Upload bucket, CORS, lifecycle, worker-jobs sizing and SES bucket match the code at sprint end | done (c733bf7, infra.md v0.13) |
 
 ## ux-designer (designs and reviews; no shell, PM commits `ux/`)
 
