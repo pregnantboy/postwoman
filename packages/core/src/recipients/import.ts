@@ -264,13 +264,8 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
     }
     if (lockLost) throw lockLost;
 
-    // Second and later rows of each address among valid rows, first kept by row number (P-6).
-    const dupes = await deps.db.execute(sql`
-      UPDATE import_rows r SET problem = 'duplicate'
-      FROM (SELECT row_no, row_number() OVER (PARTITION BY recipient_normalised ORDER BY row_no) AS n
-            FROM import_rows WHERE import_id = ${importId} AND problem IS NULL) d
-      WHERE r.import_id = ${importId} AND r.row_no = d.row_no AND d.n > 1`);
-    const superseded = await flip(deps.db, Number(imp.campaign_id), importId, { ...result, etag, duplicates: dupes.rowCount ?? 0 });
+    const duplicates = await markDuplicates(deps.db, importId);
+    const superseded = await flip(deps.db, Number(imp.campaign_id), importId, { ...result, etag, duplicates });
     await deps.uploads.delete(imp.s3_key); // after the commit, so a retry never finds rows without a file (IE-20)
     for (const id of superseded) await deleteImportRows(deps.db, id);
   } finally {
@@ -282,6 +277,23 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
       lock.release();
     }
   }
+}
+
+/**
+ * Second and later rows of each address among valid rows, first kept by row number (P-6). A new
+ * import id has no statistics yet, so the planner guesses one row and picks a nested loop that
+ * re-runs the window per row (minutes at 100k rows); a merge join is O(n log n) whatever it guesses.
+ */
+function markDuplicates(db: DbWriter, importId: number): Promise<number> {
+  return withTx(db, async (tx) => {
+    await tx.execute(sql`SET LOCAL enable_nestloop = off`);
+    const { rowCount } = await tx.execute(sql`
+      UPDATE import_rows r SET problem = 'duplicate'
+      FROM (SELECT row_no, row_number() OVER (PARTITION BY recipient_normalised ORDER BY row_no) AS n
+            FROM import_rows WHERE import_id = ${importId} AND problem IS NULL) d
+      WHERE r.import_id = ${importId} AND r.row_no = d.row_no AND d.n > 1`);
+    return rowCount ?? 0;
+  });
 }
 
 /**
