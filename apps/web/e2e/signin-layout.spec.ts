@@ -36,6 +36,31 @@ test('sign-in has no vertical scroll at 1280×720 with a sign-out notice', async
   }
 });
 
+// D-081: the column sits midway between masthead and footer; a short window scrolls, nothing is cut off.
+test('signed-out content is centred vertically on sign-in and not-found pages', async ({ page }) => {
+  const gaps = () =>
+    page.evaluate(() => {
+      const column = document.querySelector('main > div')!;
+      const first = column.firstElementChild!.getBoundingClientRect();
+      const last = column.lastElementChild!.getBoundingClientRect();
+      return <[number, number]>[first.top - document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('footer')!.getBoundingClientRect().top - last.bottom];
+    });
+  for (const [width, height] of <[number, number][]>[[1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/login', '/nope']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const [above, below] = await gaps();
+      expect(above, `${path} at ${width}×${height}`).toBeGreaterThan(40);
+      expect(Math.abs(above - below), `${path} at ${width}×${height}`).toBeLessThanOrEqual(1);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.goto('/login');
+  const [above] = await gaps();
+  expect(above).toBeGreaterThanOrEqual(16); // the column's own padding, not pushed above the masthead
+});
+
 // The masthead's content starts where the page's 72 rem column does (the footer's, on signed-out pages).
 test('masthead content lines up with the page column at 1440 px, open or closed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

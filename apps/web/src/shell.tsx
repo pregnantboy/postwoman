@@ -229,8 +229,9 @@ export function Page({
             )}
           </div>
         ) : (
-          // Signed-out pages: one centred column, 28 rem, with the logo on top (§6).
-          <div className="flex flex-col items-center px-4 py-4">
+          // Signed-out pages: one centred column, 28 rem, with the logo on top (§6), centred between
+          // masthead and footer (D-081). min-h, not h: a short window scrolls rather than clipping.
+          <div className="flex min-h-full flex-col items-center justify-center px-4 py-4">
             <Wordmark to="/login" height={40} className="mb-6 text-[1.625rem]" />
             <div className="w-full max-w-[28rem]">
               {head}
