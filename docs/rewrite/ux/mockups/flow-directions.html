@@ -1,0 +1,303 @@
+<!doctype html>
+<!-- UX-29: three directions for the campaign creation flow, for the human to choose. Simple whole screens in Postmark,
+     not a spec. Same rules in all three: review counts (D-008), a test before send and after any change (D-022),
+     blockers (D-083..D-088), "<sender> via Postman" (D-066). Example: the flu-jab campaign from the other mockups.
+     Tailwind CDN is for layout only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign flow: three directions · Postwoman mockups</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="postmark.css">
+<style>
+  svg:not(.mark) { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .screen { background:var(--background); border:1px solid #cfc3ad; border-radius:14px; overflow:hidden; box-shadow:var(--shadow-md); min-width:1180px; }
+  .screen-wrap { overflow-x:auto; padding-bottom:.5rem; }
+  .label { font-size:.8125rem; font-weight:600; color:var(--muted-foreground); text-transform:uppercase; letter-spacing:.04em; }
+  .tile { background:var(--card); border:1px solid var(--border); border-radius:calc(var(--radius) * 1.4); padding:.875rem 1rem; }
+  .tile .n { font-size:1.75rem; line-height:2.25rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .tile-main { border-left:4px solid var(--primary); }
+  .sec { display:grid; grid-template-columns:28px 1fr auto; gap:.75rem; padding:1rem 1.25rem; border-bottom:1px solid var(--border); align-items:start; }
+  .sec:last-child { border-bottom:0; }
+  .sec svg.st { width:22px; height:22px; margin-top:1px; }
+  .sec-bad { background:var(--danger-muted); box-shadow: inset 4px 0 0 var(--danger); }
+  .hdr-line { display:grid; grid-template-columns:7rem 1fr; align-items:center; gap:1rem; padding:.625rem 0; border-bottom:1px solid var(--border); }
+  .chip { display:inline-flex; align-items:center; gap:.5rem; padding:.25rem .625rem; border-radius:9999px; background:var(--accent); color:var(--primary); font-weight:600; font-size:.9375rem; border:1px solid #c9d3ea; }
+  .token { display:inline-flex; padding:0 .375rem; border-radius:5px; background:var(--accent); color:var(--primary); font-weight:600; font-size:.9375em; border:1px solid #c9d3ea; }
+  .mail { background:#f6f1e7; padding:1rem; border-radius:var(--radius); }
+  .mail .c { background:#fffcf6; border:1px solid #e2d8c6; border-radius:11px; overflow:hidden; font-size:.9375rem; }
+  .mail .m { background:#f0f0f0; font-size:.75rem; color:#333; padding:.25rem 1rem; display:flex; gap:.375rem; align-items:center; }
+  .mail .b { padding:1.25rem 1rem .5rem; }
+  .mail .b p { margin:0 0 .75rem; }
+  .mail h4 { font-family:var(--font-display); font-weight:600; font-size:1.125rem; margin:.75rem 0 .5rem; }
+  .mail .f { text-align:center; font-size:.6875rem; color:#645a4c; padding:.75rem 1rem 0; }
+  .scrim { position:absolute; inset:0; background:rgb(34 29 23 / .45); }
+  .sheet { position:absolute; top:0; right:0; bottom:0; width:40rem; background:var(--card); border-left:1px solid var(--border); box-shadow:var(--shadow-lg); padding:1.5rem; overflow:auto; }
+  .crest { width:10px; height:10px; border-radius:2px; background:#db0000; display:inline-block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 56 40"><rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="err" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="todo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-dasharray="3 3"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zM21.854 2.147l-10.94 10.939"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M10 2v7.31M14 9.3V2M8.5 2h7M14 9.3a6.5 6.5 0 1 1-4 0M5.52 16h12.96"/></symbol>
+  <symbol id="saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+</svg>
+
+<template id="appbar">
+  <header class="appbar">
+    <a class="wordmark" href="#"><svg class="mark" width="45" height="32" aria-hidden="true"><use href="#mark"/></svg>Postwoman</a>
+    <nav aria-label="Main"><a href="#">Campaigns</a></nav>
+    <div class="ml-auto flex items-center gap-1 text-sm"><span class="mr-2" style="color:var(--muted-foreground)">ian@open.gov.sg</span><button class="btn btn-ghost btn-sm">Sign out</button></div>
+  </header>
+</template>
+<template id="mail">
+  <div class="mail">
+    <p class="text-xs mb-2" style="color:var(--muted-foreground)"><strong style="color:var(--foreground)">Ministry of Health via Postman</strong> · Your free flu jab is ready, Tan Ah Kow</p>
+    <div class="c">
+      <div class="m"><span class="crest"></span>Singapore Government emails are sent from .gov.sg addresses</div>
+      <div class="b">
+        <p><strong>Dear Tan Ah Kow,</strong></p>
+        <p>Your free flu jab is ready. Your appointment is at <strong>Bukit Batok Polyclinic</strong> on <strong>24 Oct 2026, 10:00 am</strong>.</p>
+        <h4>What to bring</h4>
+        <ul class="list-disc pl-5 mb-3"><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+        <p>Ministry of Health</p>
+      </div>
+    </div>
+    <p class="f">Sent by Ministry of Health via Postman, the official tool government agencies use to email the public. · <u>Unsubscribe</u></p>
+  </div>
+</template>
+
+<main class="page space-y-16" style="max-width:84rem">
+  <div class="space-y-3">
+    <h1 class="font-display text-[2.25rem] leading-tight">Campaign flow: three directions</h1>
+    <p class="max-w-[54rem]">The same flu-jab campaign in three shapes. All three keep today's safety rules: the review counts, a test before sending (and again after any change), the list of things to fix before send, and "Ministry of Health via Postman". What changes is where those live.</p>
+    <nav aria-label="Directions" class="flex gap-3 pt-2">
+      <a class="btn btn-outline" href="#a">A. Wizard</a>
+      <a class="btn btn-outline" href="#b">B. Checklist page</a>
+      <a class="btn btn-outline" href="#c">C. Compose like an email</a>
+    </nav>
+  </div>
+
+  <!-- ===================================== A ===================================== -->
+  <section id="a" class="space-y-6" aria-labelledby="a-h">
+    <div class="space-y-2">
+      <h2 id="a-h" class="font-display text-[1.75rem]">A. Wizard (today's flow)</h2>
+      <p>Four steps in a side stepper: Message, Recipients, Test, Review and send. Each step is its own page; any step can be opened at any time. Test send is step 3. Blockers are listed on Review and send.</p>
+      <p class="alert alert-info" style="display:block"><strong>Officer gains:</strong> one job per page, the same order as legacy Postman, lots of room for each step. <strong>Loses:</strong> can't see the whole campaign at once; the email preview and the counts only meet on the last page; more clicks back and forth to fix things.</p>
+    </div>
+
+    <p class="label">A1 · Recipients step, mid-flow</p>
+    <div class="screen-wrap"><div class="screen">
+      <div data-appbar></div>
+      <div class="page" style="max-width:72rem">
+        <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
+        <div class="flex items-center gap-4 mt-3 mb-8"><p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p><span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span><p class="ml-auto text-sm inline-flex items-center gap-1.5" style="color:var(--muted-foreground)"><svg class="w-4 h-4" style="color:var(--success)" aria-hidden="true"><use href="#saved"/></svg>Saved at 10:42 am</p></div>
+        <div class="grid gap-8 grid-cols-[13rem_1fr]">
+          <nav class="stepper" aria-label="Campaign steps"><ol>
+            <li><a href="#"><span class="dot" style="background:var(--success);border-color:var(--success);color:#fff">✓</span><span>Message</span></a></li>
+            <li><a href="#" aria-current="step"><span class="dot">2</span><span>Recipients<span class="meta tnum">4,812</span></span></a></li>
+            <li><a href="#"><span class="dot">3</span><span>Test<span class="meta">Not sent</span></span></a></li>
+            <li><a href="#"><span class="dot">4</span><span>Review and send</span></a></li>
+          </ol></nav>
+          <div class="space-y-6 max-w-[54rem]">
+            <h1 class="font-display text-[1.75rem]">Recipients</h1>
+            <div class="card p-4 flex items-center gap-3"><svg class="w-6 h-6" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg><div><p class="font-semibold">flu-oct.csv</p><p class="text-sm" style="color:var(--muted-foreground)">5,202 rows</p></div><button class="btn btn-outline ml-auto"><svg aria-hidden="true"><use href="#upload"/></svg>Upload a different file</button></div>
+            <h2 class="text-xl font-semibold">Who will get this email</h2>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="tile tile-main"><div class="n">4,812</div><div class="font-semibold">Will receive this email</div><p class="text-sm" style="color:var(--muted-foreground)">Valid addresses, one email each.</p></div>
+              <div class="tile"><div class="n">312</div><div class="font-semibold">Invalid addresses</div><a class="text-sm font-semibold" href="#">View 312 invalid addresses</a></div>
+              <div class="tile"><div class="n">48</div><div class="font-semibold">Repeated addresses removed</div><a class="text-sm font-semibold" href="#">Download 48 repeated rows (CSV)</a></div>
+              <div class="tile"><div class="n">27</div><div class="font-semibold">Unsubscribed</div><a class="text-sm font-semibold" href="#">Download 27 unsubscribed rows (CSV)</a></div>
+              <div class="tile"><div class="n">3</div><div class="font-semibold">Bounced or reported as spam before</div><a class="text-sm font-semibold" href="#">Download 3 rows (CSV)</a></div>
+            </div>
+            <div class="alert alert-danger"><svg aria-hidden="true"><use href="#err"/></svg><p><code>clinic</code> <strong>missing</strong>. Your message uses {{clinic}}, but your file has no <code>clinic</code> column. <a href="#">Edit the message</a></p></div>
+            <div class="pt-6 border-t" style="border-color:var(--border)"><button class="btn btn-primary btn-lg">Next: Test<svg aria-hidden="true"><use href="#next"/></svg></button></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+
+    <p class="label">A2 · Review and send</p>
+    <div class="screen-wrap"><div class="screen">
+      <div data-appbar></div>
+      <div class="page" style="max-width:72rem">
+        <div class="flex items-center gap-4 mb-8"><p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p><span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span></div>
+        <div class="grid gap-8 grid-cols-[13rem_1fr]">
+          <nav class="stepper" aria-label="Campaign steps"><ol>
+            <li><a href="#"><span class="dot" style="background:var(--success);border-color:var(--success);color:#fff">✓</span><span>Message</span></a></li>
+            <li><a href="#"><span class="dot" style="border-color:var(--warning);color:var(--warning)">!</span><span>Recipients<span class="meta">Fix 1</span></span></a></li>
+            <li><a href="#"><span class="dot">3</span><span>Test<span class="meta">Not sent</span></span></a></li>
+            <li><a href="#" aria-current="step"><span class="dot">4</span><span>Review and send</span></a></li>
+          </ol></nav>
+          <div class="grid grid-cols-[1fr_22rem] gap-6">
+            <div class="space-y-5">
+              <h1 class="font-display text-[1.75rem]">Review and send</h1>
+              <div class="alert alert-danger"><svg aria-hidden="true"><use href="#err"/></svg><div><p class="font-semibold text-lg mb-1">2 things to fix before you can send</p><ul class="list-disc pl-5"><li><a class="font-semibold" style="color:var(--danger)" href="#">Message uses {{clinic}}, which isn't in your recipients</a></li><li><a class="font-semibold" style="color:var(--danger)" href="#">Send a test email</a></li></ul></div></div>
+              <div class="card p-5"><div class="flex justify-between mb-3"><h2 class="text-lg font-semibold">Message</h2><a class="text-sm font-semibold" href="#">Edit message</a></div><dl class="muted-box p-3 grid grid-cols-[8rem_1fr] gap-y-1"><dt class="font-semibold">From</dt><dd>Ministry of Health via Postman</dd><dt class="font-semibold">Subject</dt><dd>Your free flu jab is ready, {{name}}</dd></dl></div>
+              <div class="card p-5"><div class="flex justify-between mb-3"><h2 class="text-lg font-semibold">Recipients</h2><a class="text-sm font-semibold" href="#">Edit recipients</a></div><dl class="muted-box p-3 grid grid-cols-[8rem_1fr] gap-y-1"><dt class="font-semibold">File</dt><dd>flu-oct.csv</dd><dt class="font-semibold">Will receive</dt><dd class="font-semibold tnum">4,812</dd><dt class="font-semibold">Left out</dt><dd class="tnum">312 invalid, 48 repeated, 27 unsubscribed, 3 bounced</dd></dl></div>
+              <div class="card p-5"><div class="flex justify-between mb-3"><h2 class="text-lg font-semibold">Test</h2><a class="text-sm font-semibold" href="#">Send a test</a></div><dl class="muted-box p-3 grid grid-cols-[8rem_1fr]"><dt class="font-semibold">Last test</dt><dd>Not sent</dd></dl></div>
+              <div class="flex gap-3"><button class="btn btn-primary btn-lg is-unavailable" aria-disabled="true"><svg aria-hidden="true"><use href="#send"/></svg>Send now</button><button class="btn btn-outline btn-lg is-unavailable" aria-disabled="true"><svg aria-hidden="true"><use href="#clock"/></svg>Schedule</button></div>
+              <p class="text-sm" style="color:var(--muted-foreground)">Fix the 2 items above first.</p>
+            </div>
+            <div class="space-y-2"><p class="label">Preview · row 2 of 4,812</p><div data-mail></div></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ===================================== B ===================================== -->
+  <section id="b" class="space-y-6" aria-labelledby="b-h">
+    <div class="space-y-2">
+      <h2 id="b-h" class="font-display text-[1.75rem]">B. Checklist page</h2>
+      <p>One page per campaign. Left: a section per part (To, From, Subject, Message, Test), each with a tick or a warning, a one-line summary and Edit. Right: the email as citizens will see it, with "Send a test" above it. Send is top right and stays unavailable, with the reason, until every section is ticked. Edit opens the section in a side panel; the message opens full width.</p>
+      <p class="alert alert-info" style="display:block"><strong>Officer gains:</strong> the whole campaign and what's left to do on one screen; the preview is always there; each problem is flagged on the section that fixes it. <strong>Loses:</strong> a busier page; editing happens in panels, so the message editor leaves the page; less obvious "what do I do first" for a first-time officer.</p>
+    </div>
+
+    <p class="label">B1 · Half done: recipients missing, test not sent</p>
+    <div class="screen-wrap"><div class="screen">
+      <div data-appbar></div>
+      <div class="page" style="max-width:76rem">
+        <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
+        <div class="flex items-center gap-4 mt-3 mb-8">
+          <p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p><span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span>
+          <div class="ml-auto text-right">
+            <div class="flex gap-2 justify-end"><button class="btn btn-outline btn-lg is-unavailable" aria-disabled="true"><svg aria-hidden="true"><use href="#clock"/></svg>Schedule</button><button class="btn btn-primary btn-lg is-unavailable" aria-disabled="true"><svg aria-hidden="true"><use href="#send"/></svg>Send</button></div>
+            <p class="text-sm mt-1" style="color:var(--muted-foreground)">Add recipients and send a test first.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-[1fr_26rem] gap-8 items-start">
+          <div class="card">
+            <div class="sec sec-bad"><svg class="st" style="color:var(--danger)" aria-hidden="true"><use href="#err"/></svg>
+              <div><p class="font-semibold">To</p><p style="color:var(--danger)" class="font-semibold">Add recipients</p><p class="text-sm" style="color:var(--muted-foreground)">Upload a CSV file. Your message uses {{name}}, {{clinic}} and {{date}}.</p></div>
+              <button class="btn btn-primary btn-sm">Add recipients</button></div>
+            <div class="sec"><svg class="st" style="color:var(--success)" aria-hidden="true"><use href="#ok"/></svg>
+              <div><p class="font-semibold">From</p><p>Ministry of Health via Postman</p><p class="text-sm" style="color:var(--muted-foreground)">Replies go to flu-team@moh.gov.sg</p></div>
+              <button class="btn btn-outline btn-sm">Edit</button></div>
+            <div class="sec"><svg class="st" style="color:var(--success)" aria-hidden="true"><use href="#ok"/></svg>
+              <div><p class="font-semibold">Subject</p><p>Your free flu jab is ready, <span class="token">{{name}}</span></p><p class="text-sm" style="color:var(--muted-foreground)">Preview text: Your appointment is at {{clinic}} on {{date}}.</p></div>
+              <button class="btn btn-outline btn-sm">Edit</button></div>
+            <div class="sec"><svg class="st" style="color:var(--success)" aria-hidden="true"><use href="#ok"/></svg>
+              <div><p class="font-semibold">Message</p><p>Dear {{name}}, Your free flu jab is ready…</p><p class="text-sm" style="color:var(--muted-foreground)">Uses 3 fields · 86 words</p></div>
+              <button class="btn btn-outline btn-sm">Edit message</button></div>
+            <div class="sec"><svg class="st" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#todo"/></svg>
+              <div><p class="font-semibold">Test</p><p>Not sent</p><p class="text-sm" style="color:var(--muted-foreground)">Send yourself a test before sending. You'll need another after any change.</p></div>
+              <span></span></div>
+          </div>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between"><p class="label">Preview</p><button class="btn btn-outline btn-sm"><svg aria-hidden="true"><use href="#flask"/></svg>Send a test</button></div>
+            <div data-mail></div>
+            <p class="text-sm" style="color:var(--muted-foreground)">Until recipients are added, fields show as {{name}}; shown filled here for comparison. With recipients: "Previewing row 2 of 4,812", Previous, Next.</p>
+          </div>
+        </div>
+      </div>
+    </div></div>
+
+    <p class="label">B2 · To, opened in a side panel (after upload)</p>
+    <div class="screen-wrap"><div class="screen relative" style="height:46rem">
+      <div data-appbar></div>
+      <div class="page" style="max-width:76rem">
+        <div class="flex items-center gap-4 mb-8"><p class="font-display text-[2.25rem] leading-tight">Flu jab reminder, Oct 2026</p></div>
+        <div class="card h-80"></div>
+      </div>
+      <div class="scrim"></div>
+      <div class="sheet space-y-5" role="dialog" aria-label="To">
+        <div class="flex items-center"><h2 class="font-display text-[1.75rem]">To</h2><button class="btn btn-ghost ml-auto" aria-label="Close"><svg aria-hidden="true"><use href="#x"/></svg></button></div>
+        <div class="card p-4 flex items-center gap-3"><svg class="w-6 h-6" style="color:var(--muted-foreground)" aria-hidden="true"><use href="#file"/></svg><div><p class="font-semibold">flu-oct.csv</p><p class="text-sm">5,202 rows</p></div><button class="btn btn-outline btn-sm ml-auto">Upload a different file</button></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="tile tile-main col-span-2"><div class="n">4,812</div><div class="font-semibold">Will receive this email</div><p class="text-sm" style="color:var(--muted-foreground)">Valid addresses, one email each.</p></div>
+          <div class="tile"><div class="n">312</div><div class="font-semibold">Invalid addresses</div><a class="text-sm font-semibold" href="#">View 312 invalid addresses</a></div>
+          <div class="tile"><div class="n">48</div><div class="font-semibold">Repeated addresses removed</div><a class="text-sm font-semibold" href="#">Download 48 rows (CSV)</a></div>
+          <div class="tile"><div class="n">27</div><div class="font-semibold">Unsubscribed</div><a class="text-sm font-semibold" href="#">Download 27 rows (CSV)</a></div>
+          <div class="tile"><div class="n">3</div><div class="font-semibold">Bounced or reported as spam before</div><a class="text-sm font-semibold" href="#">Download 3 rows (CSV)</a></div>
+        </div>
+        <label class="flex gap-3 items-start"><input type="checkbox" style="accent-color:var(--primary);width:18px;height:18px;margin-top:3px"><span><strong>Keep repeated addresses</strong><br><span class="text-sm" style="color:var(--muted-foreground)">Send one email per row, even when an address appears more than once.</span></span></label>
+        <div class="alert alert-danger"><svg aria-hidden="true"><use href="#err"/></svg><p><code>clinic</code> <strong>missing</strong>. Your message uses {{clinic}}, but your file has no <code>clinic</code> column.</p></div>
+        <div class="flex gap-3 pt-2"><button class="btn btn-primary btn-lg">Done</button><p class="text-sm self-center" style="color:var(--muted-foreground)">To shows "flu-oct.csv · 4,812 will receive" with a warning until clinic is fixed.</p></div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ===================================== C ===================================== -->
+  <section id="c" class="space-y-6" aria-labelledby="c-h">
+    <div class="space-y-2">
+      <h2 id="c-h" class="font-display text-[1.75rem]">C. Compose like an email</h2>
+      <p>One page that looks like writing an email: From, To, Subject and Preview text lines above the editor. "Send test" and "Review and send" top right. Review and send opens a confirmation sheet with the counts, the test status and anything that blocks sending.</p>
+      <p class="alert alert-info" style="display:block"><strong>Officer gains:</strong> feels like the email they already know how to write; fewest clicks for a simple send; the message gets the whole page. <strong>Loses:</strong> the recipient counts and blockers stay out of sight until the end, so problems surface late; reviewing invalid or repeated rows needs a detour from the To chip.</p>
+    </div>
+
+    <p class="label">C1 · Compose</p>
+    <div class="screen-wrap"><div class="screen">
+      <div data-appbar></div>
+      <div class="page" style="max-width:64rem">
+        <div class="flex items-center gap-4 mb-6">
+          <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Campaigns</a>
+          <p class="font-display text-[1.5rem]">Flu jab reminder, Oct 2026</p><span class="badge badge-neutral"><svg aria-hidden="true"><use href="#draft"/></svg>Draft</span>
+          <div class="ml-auto flex gap-2"><button class="btn btn-outline"><svg aria-hidden="true"><use href="#flask"/></svg>Send test</button><button class="btn btn-primary">Review and send<svg aria-hidden="true"><use href="#next"/></svg></button></div>
+        </div>
+        <div class="card p-6">
+          <div class="hdr-line"><span class="font-semibold" style="color:var(--muted-foreground)">From</span><span>Ministry of Health <span style="color:var(--muted-foreground)">via Postman</span> · replies to flu-team@moh.gov.sg</span></div>
+          <div class="hdr-line"><span class="font-semibold" style="color:var(--muted-foreground)">To</span><span class="flex items-center gap-3"><span class="chip"><svg class="w-4 h-4" aria-hidden="true"><use href="#file"/></svg>flu-oct.csv · 4,812</span><span class="text-sm inline-flex items-center gap-1" style="color:var(--warning)"><svg class="w-4 h-4" aria-hidden="true"><use href="#warn"/></svg>No clinic column</span></span></div>
+          <div class="hdr-line"><span class="font-semibold" style="color:var(--muted-foreground)">Subject</span><span>Your free flu jab is ready, <span class="token">{{name}}</span></span></div>
+          <div class="hdr-line"><span class="font-semibold" style="color:var(--muted-foreground)">Preview text</span><span style="color:var(--muted-foreground)">Your appointment is at {{clinic}} on {{date}}.</span></div>
+          <div class="toolbar mt-5" style="border-radius:.7rem .7rem 0 0;border:1px solid var(--input);border-bottom:1px solid var(--border)"><span class="tb tb-wide">Normal text</span><span class="tb-sep"></span><span class="tb"><b>B</b></span><span class="tb"><i>I</i></span><span class="tb"><u>U</u></span><span class="tb-sep"></span><span class="tb">•</span><span class="tb">1.</span><span class="btn btn-outline btn-sm ml-auto">Insert field</span></div>
+          <div class="p-5 min-h-[16rem] space-y-4" style="border:1px solid var(--input);border-top:0;border-radius:0 0 .7rem .7rem">
+            <p><strong>Dear <span class="token">{{name}}</span>,</strong></p>
+            <p>Your free flu jab is ready. Your appointment is at <span class="token token-unknown">{{clinic}}</span> on <span class="token">{{date}}</span>.</p>
+            <p class="font-display text-lg">What to bring</p>
+            <ul class="list-disc pl-5"><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+            <p>Ministry of Health</p>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--muted-foreground)">Last test: not sent. "Send test" opens a small dialog: your address (up to 5), and which row fills the fields.</p>
+        </div>
+      </div>
+    </div></div>
+
+    <p class="label">C2 · Review and send sheet</p>
+    <div class="screen-wrap"><div class="screen relative" style="height:46rem">
+      <div data-appbar></div>
+      <div class="page" style="max-width:64rem"><div class="card h-96"></div></div>
+      <div class="scrim"></div>
+      <div class="sheet space-y-5" role="dialog" aria-label="Review and send">
+        <div class="flex items-center"><h2 class="font-display text-[1.75rem]">Review and send</h2><button class="btn btn-ghost ml-auto" aria-label="Close"><svg aria-hidden="true"><use href="#x"/></svg></button></div>
+        <div class="alert alert-danger"><svg aria-hidden="true"><use href="#err"/></svg><div><p class="font-semibold mb-1">2 things to fix before you can send</p><ul class="list-disc pl-5"><li><a class="font-semibold" style="color:var(--danger)" href="#">Message uses {{clinic}}, which isn't in your recipients</a></li><li><a class="font-semibold" style="color:var(--danger)" href="#">Send a test email</a></li></ul></div></div>
+        <dl class="muted-box p-4 grid grid-cols-[9rem_1fr] gap-y-2">
+          <dt class="font-semibold">From</dt><dd>Ministry of Health via Postman</dd>
+          <dt class="font-semibold">Subject</dt><dd>Your free flu jab is ready, {{name}}</dd>
+          <dt class="font-semibold">To</dt><dd>flu-oct.csv</dd>
+          <dt class="font-semibold">Will receive</dt><dd class="font-semibold tnum">4,812</dd>
+          <dt class="font-semibold">Left out</dt><dd class="tnum">312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam · <a href="#">See details</a></dd>
+          <dt class="font-semibold">Last test</dt><dd>Not sent</dd>
+        </dl>
+        <div><p class="label mb-2">Preview · row 2 of 4,812</p><div data-mail></div></div>
+        <div class="flex gap-3"><button class="btn btn-primary btn-lg is-unavailable" aria-disabled="true"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button><button class="btn btn-outline btn-lg is-unavailable" aria-disabled="true"><svg aria-hidden="true"><use href="#clock"/></svg>Schedule</button></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="card p-6 space-y-2 max-w-[54rem]">
+    <h2 class="text-xl font-semibold">Designer's note</h2>
+    <p>B keeps every safety rule in view the whole time and fixes the problem where it's flagged, which suits officers sending under time pressure. A is the safest choice for build effort, since it's what exists. C is the friendliest to write in, but it moves the recipient check to the end, which is where legacy's wrong-recipient mistakes happened.</p>
+  </section>
+</main>
+
+<script>
+  // Mockup only: repeat the app bar and the email preview.
+  document.querySelectorAll('[data-appbar]').forEach((el) => { el.innerHTML = document.getElementById('appbar').innerHTML; });
+  document.querySelectorAll('[data-mail]').forEach((el) => { el.innerHTML = document.getElementById('mail').innerHTML; });
+</script>
+</body>
+</html>
