@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { createDb, createRedis, createSesMailer, createUploads, loadConfig } from '@postwoman/core';
 import { createApp } from './app.js';
@@ -6,7 +8,15 @@ const config = loadConfig(process.env, 'api');
 const logger = pino({ level: config.LOG_LEVEL });
 const { db, dbRead, end } = createDb(config, logger);
 const redis = createRedis(config.REDIS_URL);
-const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config), config }, uploads: createUploads(config) });
+const uploads = createUploads(config);
+// The CSP's connect-src takes the host from a real presigned URL, so it can't drift from the signed host
+// (infra.md §1.1). Signing is offline.
+const uploadsOrigin = new URL((await uploads.presignPut('csp-origin-probe', 1)).url).origin;
+// The built web app (S-014): in the image always; skipped when the api runs without a web build.
+const dir = fileURLToPath(new URL('../../web/dist', import.meta.url));
+const spa = existsSync(`${dir}/index.html`) ? { dir, uploadsOrigin } : undefined;
+if (!spa) logger.warn({ dir }, 'no web build, serving the api only');
+const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config), config }, uploads, spa });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });

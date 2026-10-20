@@ -8,6 +8,7 @@ import { AppError, type Uploads } from '@postwoman/core';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
 import { recipientRoutes } from './recipients.js';
+import { serveSpa } from './spa.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
@@ -17,17 +18,21 @@ const BODY_LIMIT = '10mb';
 /**
  * `auth` wires sessions and the login routes (left out by tests that don't need Redis or the DB).
  * `uploads` (the S3 uploads bucket) wires the CSV upload routes; it needs `auth`.
+ * `spa` serves the built web app from `dir` (S-014); `uploadsOrigin` is the S3 host the browser PUTs
+ * CSVs to, allowed in connect-src (infra.md §1.1).
  * `routes` registers extra routes before the 404 and error handlers (used by tests).
  */
 export function createApp({
   logger,
   auth,
   uploads,
+  spa,
   routes,
 }: {
   logger: Logger;
   auth?: AuthDeps;
   uploads?: Uploads;
+  spa?: { dir: string; uploadsOrigin?: string };
   routes?: (app: Express) => void;
 }): Express {
   const app = express();
@@ -54,8 +59,10 @@ export function createApp({
   });
 
   // Fonts are self-hosted (FE-25), so no `https:` / `data:` fonts. style-src stays helmet's default:
-  // the editor stores inline style attributes (infra.md §1).
-  app.use(middleware(helmet({ contentSecurityPolicy: { directives: { fontSrc: ["'self'"] } } })));
+  // the editor stores inline style attributes (infra.md §1). connect-src adds the uploads bucket, which
+  // the browser PUTs CSVs to directly (infra.md §1.1).
+  const connectSrc = ["'self'", ...(spa?.uploadsOrigin ? [spa.uploadsOrigin] : [])];
+  app.use(middleware(helmet({ contentSecurityPolicy: { directives: { fontSrc: ["'self'"], connectSrc } } })));
   app.use(middleware(logging));
   app.use(middleware(express.json({ limit: BODY_LIMIT })));
   app.use(middleware(express.urlencoded({ extended: false, limit: BODY_LIMIT })));
@@ -79,6 +86,8 @@ export function createApp({
     if (uploads) recipientRoutes(app, { db: auth.db, uploads });
   }
   routes?.(app);
+  // Last before the 404, so no API path can fall through to index.html.
+  if (spa) app.use(...serveSpa(spa.dir));
 
   app.use(
     middleware((_req: Request, res: Response) => {
