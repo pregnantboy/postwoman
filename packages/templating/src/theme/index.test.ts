@@ -27,6 +27,12 @@ describe('renderEmail (S-034)', () => {
     await expect(html).toMatchFileSnapshot('./__snapshots__/flu-row-2.html');
   });
 
+  it('with preview text (HTML snapshot)', async () => {
+    await expect(renderEmail(fields({ previewText: emailRenderer.template('Your jab is ready, {{name}}', row) })).html).toMatchFileSnapshot(
+      './__snapshots__/flu-row-2-preview-text.html',
+    );
+  });
+
   it('text part: body as text with links as "label (url)", then the footer (D-087 (1))', () => {
     expect(renderEmail(fields()).text).toBe(
       [
@@ -82,6 +88,7 @@ describe('renderEmail (S-034)', () => {
     // As template() returns it (sanitised, entities escaped), like the subject; shown as plain text, escaped once.
     expect(pre(emailRenderer.template('Your jab is ready, {{name}} & co <3', row))).toBe('Your jab is ready, Tan Ah Kow &amp; co &lt;3');
     expect(pre('   ')).toBe(pre(null));
+    expect(pre('<b></b>')).toBe(pre(null)); // only empty fields, say: nothing to show, so the body's start
     expect(pre(null).startsWith('Dear Tan Ah Kow')).toBe(true);
   });
 

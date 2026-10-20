@@ -12,6 +12,7 @@ import {
   type CampaignListPage,
   type CreatedCampaign,
   type SavedMessage,
+  type EmailPreview,
   type TestSendResult,
 } from '@postwoman/contracts';
 import { AppError, campaigns, type Config, type Db, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
@@ -118,6 +119,17 @@ export function campaignRoutes(
     handler: async ({ params, body: { version, ...message } }, req, res) => {
       const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, version, message });
       res.json(saved);
+    },
+  });
+
+  // The live preview (P-17, S4): rendered on the server with the real theme, on the writer. Reading it
+  // isn't activity, so an open preview never keeps the session alive (D-054 (3)).
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/preview', auth: 'session', access: ownCampaign, touch: false,
+    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(2).optional() }), body: noBody,
+    handler: async ({ params, query }, req, res) => {
+      const preview: EmailPreview = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
+      res.set('Cache-Control', 'no-store').json(preview); // row params are citizen data
     },
   });
 

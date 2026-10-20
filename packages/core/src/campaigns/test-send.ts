@@ -5,6 +5,7 @@ import {
   SENDER_NAME_PATTERN,
   TEST_SEND_LIMIT,
   type CampaignMessage,
+  type EmailPreview,
   type TestBlocker,
   type TestSendResult,
   type TestStatus,
@@ -102,6 +103,55 @@ function messageBlockers(message: CampaignMessage): TestBlocker[] {
   return out;
 }
 
+type Row = { importId: number; rowNo: number; recipient: string; params: Record<string, string> };
+
+/**
+ * The row whose fields fill a test or the preview: the one asked for, else the first that gets the
+ * email (P-13: stored row_no, no offset). Null if there's none; 404 if `rowNo` isn't one that gets it.
+ */
+async function rowFor(db: DbWriter, input: { campaignId: number; owner: { id: number }; rowNo?: number }): Promise<Row | null> {
+  const keepDuplicates = await keepsDuplicates(db, input.campaignId);
+  const ref = { campaignId: input.campaignId, ownerId: input.owner.id, keepDuplicates };
+  const found =
+    input.rowNo !== undefined
+      ? await recipients.recipientRow(db, { ...ref, rowNo: input.rowNo })
+      : await recipients.recipientRows(db, { ...ref, limit: 1 }).then((p) => (p?.rows[0] ? { importId: p.importId, row: p.rows[0] } : null));
+  if (!found && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
+  return found && { importId: found.importId, ...found.row };
+}
+
+/** The citizen email for one set of params: the same chain a test and (later) a send use (D12). */
+function themedFor(message: CampaignMessage, params: Record<string, string>, appOrigin: string) {
+  return renderEmail({
+    subject: emailRenderer.template(message.subject ?? '', params),
+    // Fields in the preview text are filled like the subject's (D-091); blank uses the body (P-16).
+    previewText: message.previewText && emailRenderer.template(message.previewText, params),
+    body: emailRenderer.template(message.bodyHtml ?? '', params),
+    fromName: message.fromName,
+    unsubLink: `${appOrigin}/unsubscribe/test`, // as legacy (legacy/backend/src/core/services/unsubscriber.service.ts:71-73)
+    assetOrigin: appOrigin,
+  });
+}
+
+/**
+ * The live preview (P-17, S4): the stored draft rendered with the real theme for one row, read on the
+ * writer. It renders what it can: missing fields are empty; with no file, `{{recipient}}` shows the
+ * officer's own address. A template that doesn't parse is a 409 `template_invalid` (Review says why).
+ * The caller has checked ownership.
+ */
+export async function previewEmail(
+  deps: { db: DbWriter; appOrigin: string },
+  input: { campaignId: number; owner: { id: number; email: string }; rowNo?: number },
+): Promise<EmailPreview> {
+  const draft = await getDraft(deps.db, input.campaignId, input.owner.id);
+  if (!draft) throw new AppError(404, 'not_found', 'Not found');
+  if (!parses(draft.message)) throw new AppError(409, 'template_invalid', "The message has a field written in a way we can't read");
+  const row = (await recipients.importState(deps.db, input.campaignId)).ready ? await rowFor(deps.db, input) : null;
+  if (!row && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
+  const { subject, html } = themedFor(draft.message, row ? { ...row.params, recipient: row.recipient } : { recipient: input.owner.email }, deps.appOrigin);
+  return { subject, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
+}
+
 export interface TestSendDeps {
   db: DbWriter;
   redis: Redis;
@@ -145,34 +195,17 @@ export async function sendTest(
   for (const field of fields) {
     if (state.ready && field !== 'recipient' && !state.ready.columns.includes(field)) blockers.push({ code: 'field_missing', field });
   }
-  // The row: the one asked for, else the first that gets the email (P-13: stored row_no, no offset).
-  let row: { importId: number; rowNo: number; recipient: string; params: Record<string, string> } | null = null;
+  let row: Row | null = null;
   if (state.ready && !blockers.length) {
-    const keepDuplicates = await keepsDuplicates(db, input.campaignId);
-    const ref = { campaignId: input.campaignId, ownerId: input.owner.id, keepDuplicates };
-    const found =
-      input.rowNo !== undefined
-        ? await recipients.recipientRow(db, { ...ref, rowNo: input.rowNo })
-        : await recipients.recipientRows(db, { ...ref, limit: 1 }).then((p) => (p?.rows[0] ? { importId: p.importId, row: p.rows[0] } : null));
-    if (found) row = { importId: found.importId, ...found.row };
-    else if (input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
-    else if (fields.length) blockers.push({ code: 'no_receiving_rows' });
+    row = await rowFor(db, input);
+    if (!row && fields.length) blockers.push({ code: 'no_receiving_rows' });
   }
   if (blockers.length) throw new AppError(409, 'test_blocked', "The test can't be sent yet", undefined, { blockers });
 
   await takeTestSends(deps.redis, input.owner.id, addresses.length);
 
   // The row's own address fills {{recipient}}; the test goes only to `addresses`.
-  const params = row ? { ...row.params, recipient: row.recipient } : {};
-  const themed = renderEmail({
-    subject: emailRenderer.template(draft.message.subject ?? '', params),
-    // Fields in the preview text are filled like the subject's (D-091); blank uses the body (P-16).
-    previewText: draft.message.previewText && emailRenderer.template(draft.message.previewText, params),
-    body: emailRenderer.template(draft.message.bodyHtml ?? '', params),
-    fromName: draft.message.fromName,
-    unsubLink: `${deps.appOrigin}/unsubscribe/test`, // as legacy (legacy/backend/src/core/services/unsubscriber.service.ts:71-73)
-    assetOrigin: deps.appOrigin,
-  });
+  const themed = themedFor(draft.message, row ? { ...row.params, recipient: row.recipient } : {}, deps.appOrigin);
   const sent: string[] = [];
   const failed: TestSendResult['failed'] = [];
   for (const address of addresses) {

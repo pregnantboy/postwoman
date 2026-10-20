@@ -61,6 +61,19 @@ export interface TestSendResult {
   sentAt: string;
 }
 
+/**
+ * GET /api/campaigns/:campaignId/preview?rowNo=: the email as a recipient gets it (P-17), rendered by the
+ * server with the real theme for one row (default the first that gets the email). `html` is a whole
+ * document, for an iframe with `sandbox` and no `allow-scripts` or `allow-same-origin` (S4).
+ */
+export interface EmailPreview {
+  /** Plain text, as the inbox shows it. */
+  subject: string;
+  html: string;
+  /** The row that filled the fields; null with no recipients file. */
+  row: { rowNo: number; recipient: string } | null;
+}
+
 /** The last test against the message now (D-022): none sent, sent for this message, or sent before a change. */
 export type TestStatus = 'none' | 'current' | 'changed';
 /** On the draft (GET /api/campaigns/:campaignId): the last test, for Review and the stepper (SA-23 P-15). */

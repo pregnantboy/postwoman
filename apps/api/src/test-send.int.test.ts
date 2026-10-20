@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { CampaignDraft, TestSendResult } from '@postwoman/contracts';
+import type { CampaignDraft, EmailPreview, TestSendResult } from '@postwoman/contracts';
 import { AppError, createDb, createRedis, createSesMailer, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
 import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -252,6 +252,8 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect((await save(saved.version + 1, 'x'.repeat(201))).status).toBe(400);
     const withField = await saveOk(saved.version + 1, 'Ready at {{clinic}}, {{name}}');
     expect(withField.message.previewText).toBe('Ready at {{clinic}}, {{name}}');
+    // Its fields are the message's fields (D-091): subject and body use name; clinic only here.
+    expect((await q(`SELECT params FROM email_templates WHERE campaign_id = $1`, [id]))[0].params.sort()).toEqual(['clinic', 'name']);
 
     await readyFile(id); // columns recipient and name: no clinic
     const blocked = await testSend(api, id, { version: withField.version, to: ['a@moh.gov.sg'] });
@@ -260,6 +262,30 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     const fixed = await saveOk(withField.version, 'Ready for you, {{name}}');
     expect((await testSend(api, id, { version: fixed.version, to: ['a@moh.gov.sg'] })).status).toBe(200);
     expect(mail[0]!.html).toContain('overflow: hidden;">Ready for you, Tan Ah Kow</div>');
+  });
+
+  it('preview: the stored draft with the real theme for a row, no-store, owner only (P-17, S4)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api, { previewText: 'For {{name}}' });
+    const preview = (path = '') => api('GET', `/api/campaigns/${id}/preview${path}`);
+    // No file: fields render empty, and {{recipient}} would show the officer's own address.
+    const none = await preview();
+    expect(none.headers.get('cache-control')).toBe('no-store');
+    expect(await none.json()).toMatchObject({ subject: 'Hello', row: null });
+    await readyFile(id);
+    const first = (await (await preview()).json()) as EmailPreview;
+    expect(first.subject).toBe('Hello Tan Ah Kow');
+    expect(first.row).toEqual({ rowNo: 3, recipient: 'tan.ah.kow@example.com' });
+    expect(first.html).toContain('Dear Tan Ah Kow, your code is ready.');
+    expect(first.html).toContain('overflow: hidden;">For Tan Ah Kow</div>');
+    expect(((await (await preview('?rowNo=4')).json()) as EmailPreview).subject).toBe('Hello Lim Mei');
+    expect((await preview('?rowNo=2')).status).toBe(404);
+    expect((await api('GET', `/api/campaigns/${id}/preview?rowNo=x`)).status).toBe(400);
+    expect((await (await as(b))('GET', `/api/campaigns/${id}/preview`)).status).toBe(404);
+    // A field that can't be parsed: 409, Review says why.
+    expect((await api('PUT', `/api/campaigns/${id}/message`, { version, subject: 'Hi {{ name' })).status).toBe(200);
+    expect((await preview()).status).toBe(409);
+    expect(mail).toHaveLength(0); // previewing sends nothing
   });
 
   it('SES busy for every address: 503 with Retry-After 1 (SA-27)', async () => {
