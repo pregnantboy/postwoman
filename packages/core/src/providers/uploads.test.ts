@@ -16,7 +16,6 @@ describe('createUploads presignPut (S-040, infra.md §1)', () => {
     expect(u.searchParams.get('X-Amz-Expires')).toBe('300');
     expect([...u.searchParams.keys()].some((k) => k.toLowerCase().includes('checksum'))).toBe(false);
     expect(expiresAt.getTime() - Date.now()).toBeGreaterThan(290_000);
-    expect(await uploads.browserOrigin()).toBe('http://localhost:8333');
   });
 
   it('uses the regional virtual-hosted endpoint when no presign endpoint is set (AWS)', async () => {
@@ -24,6 +23,5 @@ describe('createUploads presignPut (S-040, infra.md §1)', () => {
     const uploads = createUploads({ S3_BUCKET_UPLOADS: 'pw-uploads', S3_BROWSER_ENDPOINT: undefined, S3_FORCE_PATH_STYLE: false }, base);
     const u = new URL((await uploads.presignPut('campaigns/1/a.csv', 1)).url);
     expect(u.host).toBe('pw-uploads.s3.ap-southeast-1.amazonaws.com');
-    expect(await uploads.browserOrigin()).toBe('https://pw-uploads.s3.ap-southeast-1.amazonaws.com');
   });
 });

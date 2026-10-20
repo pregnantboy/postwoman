@@ -31,8 +31,6 @@ export function createSesMailer(config: Pick<Config, 'MAIL_FROM'>, ses = new SES
 export interface Uploads {
   /** Presigned PUT into the uploads bucket that S3 accepts only with a body of exactly `size` bytes. */
   presignPut(key: string, size: number): Promise<{ url: string; expiresAt: Date }>;
-  /** Origin of the presigned URLs, for the CSP `connect-src` (infra.md §1.1). */
-  browserOrigin(): Promise<string>;
 }
 
 // Long enough to start a 200 MB upload (legacy used 180 s, upload.service.ts:55); SigV4 checks
@@ -54,15 +52,12 @@ export function createUploads(
   const opts: S3ClientConfig = { ...base, forcePathStyle: config.S3_FORCE_PATH_STYLE, requestChecksumCalculation: 'WHEN_REQUIRED' };
   const presigner = new S3Client(config.S3_BROWSER_ENDPOINT ? { ...opts, endpoint: config.S3_BROWSER_ENDPOINT } : opts);
   const Bucket = config.S3_BUCKET_UPLOADS;
-  // ContentLength becomes a signed header, which is how a presigned PUT enforces the size cap.
-  // Content-Type isn't signed, so nothing may trust it (infra.md §1.1).
-  const sign = (Key: string, size: number) =>
-    getSignedUrl(presigner, new PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: 'text/csv' }), { expiresIn: UPLOAD_URL_TTL_S });
   return {
     async presignPut(Key, size) {
-      return { url: await sign(Key, size), expiresAt: new Date(Date.now() + UPLOAD_URL_TTL_S * 1000) };
+      // ContentLength becomes a signed header, which is how a presigned PUT enforces the size cap.
+      // Content-Type isn't signed, so nothing may trust it (infra.md §1.1).
+      const command = new PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: 'text/csv' });
+      return { url: await getSignedUrl(presigner, command, { expiresIn: UPLOAD_URL_TTL_S }), expiresAt: new Date(Date.now() + UPLOAD_URL_TTL_S * 1000) };
     },
-    // Taken from a signed URL, so the CSP can't drift from the host the URLs point at.
-    browserOrigin: async () => new URL(await sign('origin-check', 1)).origin,
   };
 }

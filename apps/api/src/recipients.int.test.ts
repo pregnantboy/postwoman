@@ -26,7 +26,6 @@ const uploads: Uploads = {
     signed.push({ key, size });
     return { url: `http://s3.test/uploads/${key}?X-Amz-Signature=x`, expiresAt: new Date(Date.now() + 300_000) };
   },
-  browserOrigin: async () => 'http://s3.test',
 };
 
 beforeAll(async () => {

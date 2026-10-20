@@ -40,6 +40,13 @@ const putUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: 'uploads', 
 const put = await fetch(putUrl, { method: 'PUT', headers: { 'content-type': 'text/csv' }, body: 'email\na@b.sg\n' });
 check(put.ok, `presigned PUT (${put.status})`);
 
+// The CSV size cap (infra.md §1.1): a signed Content-Length makes S3 refuse any other body length.
+const capKey = `smoke/${Date.now()}-cap.csv`;
+const capUrl = await getSignedUrl(s3, new PutObjectCommand({ Bucket: 'uploads', Key: capKey, ContentLength: 10 }), { expiresIn: 300 });
+const sizes = [];
+for (const n of [10, 11, 9]) sizes.push((await fetch(capUrl, { method: 'PUT', body: 'x'.repeat(n) })).status);
+check(sizes[0] === 200 && sizes[1] === 403 && sizes[2] === 403, `signed Content-Length: 10 bytes ${sizes[0]}, 11 bytes ${sizes[1]}, 9 bytes ${sizes[2]}`);
+
 const getUrl = await getSignedUrl(
   s3,
   new GetObjectCommand({
