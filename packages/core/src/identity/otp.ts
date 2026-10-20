@@ -97,19 +97,27 @@ export async function requestOtp(
   const now = Date.now();
   const age = (await redis.eval(PUT, 1, k.otp, mac(config.OTP_HMAC_KEY, email, otp).toString('base64'), TRIES, now, RESEND_MS, TTL_MS)) as number;
   if (age >= 0) throw resendWait(age, now);
+  // Legacy wording and the IP line (auth.service.ts:222-233). The code is never logged.
+  const ip = input.ip.replace(/[^0-9a-fA-F:.]/g, '');
+  const lines = [
+    [`Your OTP is <b>${otp}</b>. It will expire in 10 minutes. Please use this to sign in to Postwoman.`, `Your OTP is ${otp}. It will expire in 10 minutes. Please use this to sign in to Postwoman.`],
+    ['If your OTP does not work, please request a new OTP.'],
+    [`This sign-in attempt was made from the IP address ${ip}. If you did not try to sign in to Postwoman, you can ignore this email.`],
+    ['The Postwoman Support Team'],
+  ];
   try {
-    // Legacy wording and the IP line (auth.service.ts:222-233). The code is never logged.
+    // The send waits for an rl:ses:other token (arch §6.2). It runs after every OTP limiter; if SES
+    // is busy or fails, the stored code is deleted below, so no unsendable code is left behind.
     await mailer.send({
       to: email,
       subject: `One-Time Password (OTP) for Postwoman - ${otp}`,
-      html: `<p>Your OTP is <b>${otp}</b>. It will expire in 10 minutes. Please use this to sign in to Postwoman.</p>
-<p>If your OTP does not work, please request a new OTP.</p>
-<p>This sign-in attempt was made from the IP address ${input.ip.replace(/[^0-9a-fA-F:.]/g, '')}. If you did not try to sign in to Postwoman, you can ignore this email.</p>
-<p>The Postwoman Support Team</p>`,
+      html: lines.map(([html]) => `<p>${html}</p>`).join('\n'),
+      text: lines.map(([html, text = html]) => text).join('\n\n'),
       tags: { kind: 'otp' },
     });
-  } catch {
+  } catch (err) {
     await redis.del(k.otp); // so the officer can retry at once
+    if (err instanceof AppError && err.code === 'ses_busy') throw err;
     throw new AppError(503, 'otp_send_failed', 'Could not send the code');
   }
   return { email, expiresAt: now + TTL_MS, resendAfterSeconds: RESEND_MS / 1000 };

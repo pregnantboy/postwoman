@@ -16,7 +16,7 @@ const uploadsOrigin = new URL((await uploads.presignPut('csp-origin-probe', 1)).
 const dir = fileURLToPath(new URL('../../web/dist', import.meta.url));
 const spa = existsSync(`${dir}/index.html`) ? { dir, uploadsOrigin } : undefined;
 if (!spa) logger.warn({ dir }, 'no web build, serving the api only');
-const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config), config }, uploads, spa });
+const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, spa });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });

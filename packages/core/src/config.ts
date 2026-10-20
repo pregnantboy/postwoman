@@ -27,6 +27,9 @@ const schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   // The one Postwoman sender (D-052). Q-027 is open, so production must set it; the default is local only.
   MAIL_FROM: z.string().default('Postwoman <donotreply@postwoman.localhost>'),
+  // Sends per second for every non-campaign email (OTP, test sends, later transactional): the
+  // rl:ses:other bucket, the 90/s left after campaigns at a 500/s SES quota (arch §6.2, D-028).
+  SES_OTHER_RATE_PER_S: z.coerce.number().int().min(1).default(90),
   // The one "Contact us" target: error copy and the footer on every page (D-058; Q-029 open).
   // Rendered as hrefs, so https (or mailto) only: no javascript: and the like (SA).
   CONTACT_URL: z.url({ protocol: /^(https|mailto)$/ }).default('mailto:support@postwoman.localhost'),
