@@ -167,7 +167,10 @@ downloads and sending all read `import_rows`, whose retention is architecture §
 browser sends no `x-amz-server-side-encryption*` headers (they would also have to be signed and allowed by CORS).
 - A presigned request runs with the signer's permissions: the `api` task role needs `s3:PutObject` on
   `uploads/campaigns/*` **and `kms:GenerateDataKey` on `files`**, or every upload fails with 403. `worker-jobs` needs
-  `kms:Decrypt` on `files`. Both are conditioned on `kms:ViaService = s3.ap-southeast-1.amazonaws.com` and
+  `kms:Decrypt` on `files`, and `s3:ListBucket` on the bucket (condition `s3:prefix` like `campaigns/*`): without it S3
+  answers `GetObject` on a missing key with 403 `AccessDenied`, not 404 `NoSuchKey`
+  (`docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html`), and the worker would retry instead of failing the
+  import as `missing_file`. SeaweedFS's admin identity always gets `NoSuchKey`, so only staging shows this. Both are conditioned on `kms:ViaService = s3.ap-southeast-1.amazonaws.com` and
   `kms:EncryptionContext:aws:s3:arn = arn:aws:s3:::<uploads bucket>` (with a Bucket Key the encryption context is
   the **bucket** ARN, not the object ARN; `docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-key.html`).
 - The `uploads` bucket policy must **not** carry `aws:SourceVpce` or `aws:SourceIp` conditions on `PutObject`: the PUT
@@ -351,7 +354,7 @@ Each ECS service has its own task role; the execution role is separate.
 |---|---|---|
 | `api` | `s3:PutObject` on `uploads/campaigns/*` and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
 | `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications) | SES identity management |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications) | SES identity management |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
