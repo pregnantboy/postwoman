@@ -30,7 +30,7 @@ pass with lint, typecheck and test output shown. Everyone commits only their own
 `git commit -m ... -- <paths>`; PM commits ux-designer's `ux/` files. Engineers save review screenshots to
 `apps/web/ux-review/` (gitignored). **Only the PM gives design or layout rulings to engineers;** ux-designer sends
 findings to the PM. **Shared files** (`apps/api/src/app.ts`, `apps/web/src/routes.tsx`,
-`packages/contracts/src/index.ts`, root `package.json`, `docker-compose.yml`): edits are small and additive, made
+`packages/contracts/src/index.ts`, `packages/core/src/config.ts`, root `package.json`, `docker-compose.yml`): edits are small and additive, made
 and committed in one step, and announced to the other engineer first, because both work in one working tree and
 `git commit -- <path>` would take the other's uncommitted hunks. Contracts go in per-domain files
 (`packages/contracts/src/recipients.ts`, `test-send.ts`) re-exported from `index.ts`. Nobody pushes or opens PRs.
