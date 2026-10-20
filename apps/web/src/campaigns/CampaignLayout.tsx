@@ -163,7 +163,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   };
   const rename = async (name: string) => {
     const renamed = await save.versioned((version) => api<RenamedCampaign>('PUT', `/api/campaigns/${draft.id}/name`, { version, name }));
-    setDraft((d) => ({ ...d, name: renamed.name }));
+    setDraft((d) => ({ ...d, name: renamed.name, version: renamed.version, updatedAt: renamed.updatedAt }));
     setRevision((r) => r + 1);
   };
 
@@ -261,7 +261,11 @@ function diff(unsaved: Partial<CampaignMessage>, stored: CampaignMessage) {
   return (Object.entries(unsaved) as [Field, string | null][]).filter(([k, v]) => v !== stored[k]);
 }
 
-export function SaveIndicator({ state, retry }: { state: SaveState; retry: () => void }) {
+/** The save line before any save this visit: a new draft says when it was made (UX-31 L1). */
+export const lastSaved = (draft: CampaignDraft) => `${draft.version === 1 ? 'Draft created' : 'Saved'} at ${clock(new Date(draft.updatedAt).getTime())}`;
+
+/** `idle`: what to show before this visit's first save (UX-31 L1): the last save, or when the draft was created. */
+export function SaveIndicator({ state, retry, idle }: { state: SaveState; retry: () => void; idle?: string }) {
   // Routine saves aren't announced (D-067); a failure is an alert, and the first save after it
   // is polite, through a status element that stays mounted so its new text is heard (UX-18).
   const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())}` : '';
@@ -295,6 +299,17 @@ export function SaveIndicator({ state, retry }: { state: SaveState; retry: () =>
             </Button>
           </AlertDescription>
         </Alert>
+      </>
+    );
+  }
+  if (idle) {
+    return (
+      <>
+        {live}
+        <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CircleCheckIcon className="size-4 text-success" aria-hidden="true" />
+          {idle}
+        </p>
       </>
     );
   }

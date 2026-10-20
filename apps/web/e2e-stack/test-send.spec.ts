@@ -102,3 +102,35 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await expect(page.getByRole('link', { name: 'You changed the message after your last test: send another test' })).toBeVisible();
   await expect(page.getByText('Send another test first: you changed the message after your last test.')).toBeVisible();
 });
+
+test('removing a field the file lacks clears the To flag and allows a test, without a reload (3c31a6d)', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill('Field check');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Hello {{name}}');
+  await page.getByRole('textbox', { name: /^Preview text/ }).fill('At {{clinic}}');
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Dear {{name}}');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Add recipients' }).click();
+  await page.locator('input[type=file]').setInputFiles(csv('nameonly.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
+  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Done' }).first().click();
+  await expect(section(page, 'To')).toHaveText('To Fix this');
+  await expect(page.getByRole('link', { name: "Message uses {{clinic}}, which isn't in your recipients" })).toBeVisible();
+  const sendTest = page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' });
+  await expect(sendTest).toHaveAttribute('aria-disabled', 'true');
+
+  await page.getByRole('link', { name: 'Edit message' }).click();
+  await page.getByRole('textbox', { name: /^Preview text/ }).fill('');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await expect(section(page, 'To')).toHaveText('To Done');
+  await expect(sendTest).not.toHaveAttribute('aria-disabled');
+});

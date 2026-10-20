@@ -7,7 +7,7 @@ import { clock } from '../api.js';
 import { PageHeading } from '../shell.js';
 import { ToSectionSummary, toButtonLabel } from '../recipients/ToSection.js';
 import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, textOf, type Blocker, type Section } from './blockers.js';
-import { SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
+import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
 import { FromSection } from './FromSection.js';
 import { Preview } from './Preview.js';
 import { RenameDialog } from './RenameDialog.js';
@@ -84,7 +84,7 @@ export function CampaignPage() {
               Draft
             </Badge>
           </div>
-          <SaveIndicator state={saveState} retry={retrySave} />
+          <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
         </div>
         <div className="ml-auto text-right">
           <div className="flex justify-end gap-2">
@@ -200,6 +200,23 @@ function SectionLink({ to, label, name, primary }: { to: string; label: string; 
   );
 }
 
+/** Text with each {{field}} shown as the field token (components.md FieldToken; UX-31 L3). */
+function WithTokens({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\{\{\s*\w+\s*\}\})/).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className="mx-px inline-flex rounded-[calc(var(--radius)*0.6)] border border-[#c9d3ea] bg-accent px-1.5 text-[0.9375em] font-semibold text-primary">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 function MessageSummary({ fields }: { fields: string[] }) {
   const { message } = useDraft();
   const subject = message.subject?.trim() ?? '';
@@ -216,9 +233,9 @@ function MessageSummary({ fields }: { fields: string[] }) {
   const line = body.length > 60 ? `${body.slice(0, 60).trimEnd()}…` : body;
   return (
     <>
-      <p className="font-semibold">{subject || 'No subject yet'}</p>
+      <p className="font-semibold">{subject ? <WithTokens text={subject} /> : 'No subject yet'}</p>
       <p className="text-sm text-muted-foreground">
-        {line || 'No message yet'}
+        {line ? <WithTokens text={line} /> : 'No message yet'}
         {shown.length > 0 && ` · uses ${shown.length} ${shown.length === 1 ? 'field' : 'fields'}: ${shown.join(', ')}`}
       </p>
     </>

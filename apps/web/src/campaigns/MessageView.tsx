@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { RichTextEditor } from '../editor/RichTextEditor.js';
 import { PageHeading } from '../shell.js';
 import { textOf } from './blockers.js';
-import { SaveIndicator, useDraft, type Field, type ReturnState } from './CampaignLayout.js';
+import { lastSaved, SaveIndicator, useDraft, type Field, type ReturnState } from './CampaignLayout.js';
 
 // The Message view, /campaigns/:campaignId/message (D-093 (2), D-095; mockups/campaign-page.html
 // #compose): subject, preview text and body in the compose look, From as read-only context. A lazy
@@ -21,8 +21,9 @@ export function Component() {
   const { draft, message, edit, leave, readOnly, editorKey, recipients, saveState, retrySave } = useDraft();
   const editor = useRef<{ focus(): void }>(null);
   const { state } = useLocation() as { state: { focus?: Field } | null };
-  // The editor offers the file's columns as fields; before a file, only `recipient` (J2).
-  const fields = recipients.state?.ready?.columns.length ? recipients.state.ready.columns : ['recipient'];
+  // The editor offers the file's columns as fields. Before a file there are none, so no token is
+  // flagged unknown and Insert field says why it's empty (components.md FieldToken, FieldPicker; UX-31 M2).
+  const fields = recipients.state?.ready?.columns ?? [];
 
   // Focus: the field a fix link names; else Subject when it's empty, otherwise the editor (campaign-page.html).
   useEffect(() => {
@@ -41,7 +42,7 @@ export function Component() {
       </Link>
       <div className="mt-3 mb-6 flex flex-wrap items-center gap-4">
         <PageHeading className="text-[1.75rem] leading-9 sm:text-[1.75rem] sm:leading-9">Message</PageHeading>
-        <SaveIndicator state={saveState} retry={retrySave} />
+        <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
         <Button asChild className="ml-auto">
           <Link to=".." relative="path" state={back}>
             Done

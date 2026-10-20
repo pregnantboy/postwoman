@@ -31,6 +31,12 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  // A new result scrolls the body back to the top, where it shows.
+  useEffect(() => {
+    if (result) top.current?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
   const ready = recipients.state?.ready ?? null;
   const shownFields = fields.filter((f) => f !== 'recipient');
 
@@ -81,7 +87,8 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="max-h-[calc(100dvh-3rem)] max-w-[36rem] overflow-y-auto"
+        // A body that scrolls under a header and a footer that stay put, at any height (UX-31 M3).
+        className="flex max-h-[calc(100dvh-3rem)] max-w-[36rem] flex-col gap-0 overflow-hidden p-0"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           document.getElementById('test-to-0')?.focus();
@@ -90,11 +97,28 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
         <p className="sr-only" role="status">
           <span key={said.n}>{said.text}</span>
         </p>
-        <form noValidate onSubmit={(e) => void send(e)} className="space-y-6">
-          <DialogHeader>
+        <form noValidate onSubmit={(e) => void send(e)} className="flex min-h-0 flex-col">
+          <DialogHeader className="px-6 pt-6 pb-4">
             <DialogTitle>Send a test email</DialogTitle>
             <DialogDescription>See exactly what recipients will get. Only the addresses below get the test.</DialogDescription>
           </DialogHeader>
+          <div ref={body} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-6">
+            {/* The result first, under the description, scrolled into view (UX-31 M3). */}
+            <div ref={top} className="empty:hidden">
+              {result?.kind === 'sent' && <SentAlert result={result.result} />}
+              {result?.kind === 'limit' && <LimitAlert {...result} />}
+              {result?.kind === 'error' && (
+                <Alert variant="danger" role="alert">
+                  <CircleAlertIcon aria-hidden="true" />
+                  <AlertDescription>
+                    <p className="font-semibold">We couldn't send the test</p>
+                    <p>
+                      Nothing was sent. Try again in a few minutes. If it keeps happening, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
+                    </p>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
 
           <fieldset className="space-y-3" aria-describedby="test-to-hint">
             <legend className="text-base font-semibold">Send the test to</legend>
@@ -163,21 +187,9 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
             <p className="text-sm text-muted-foreground">Your message has no fields to fill, so you can send a test before adding recipients.</p>
           )}
 
-          {result?.kind === 'sent' && <SentAlert result={result.result} />}
-          {result?.kind === 'limit' && <LimitAlert {...result} />}
-          {result?.kind === 'error' && (
-            <Alert variant="danger" role="alert">
-              <CircleAlertIcon aria-hidden="true" />
-              <AlertDescription>
-                <p className="font-semibold">We couldn't send the test</p>
-                <p>
-                  Nothing was sent. Try again in a few minutes. If it keeps happening, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
-                </p>
-              </AlertDescription>
-            </Alert>
-          )}
 
-          <DialogFooter>
+          </div>
+          <DialogFooter className="border-t border-border px-6 py-4">
             <Button type="button" variant="outline" size="lg" onClick={onClose}>
               {done ? 'Close' : 'Cancel'}
             </Button>

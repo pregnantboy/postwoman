@@ -27,6 +27,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await expect(page).toHaveTitle('Steps · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Steps' })).toBeFocused();
+  await expect(page.getByText(/^Draft created at \d{1,2}:\d{2} [ap]m$/)).toBeVisible(); // the save line is always there (UX-31 L1)
   // A new draft is "To do" everywhere, not red (D-093 (1)).
   for (const name of ['To', 'From', 'Message', 'Test']) await expect(section(page, name)).toHaveText(`${name} To do`);
   const send = page.getByRole('button', { name: 'Send', exact: true });
@@ -80,6 +81,9 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
+  // No file yet, so no column list: {{name}} is a normal field token, not "unknown" (FieldToken; UX-31 M2).
+  await expect(page.locator('.field-token[data-field="name"]')).toBeVisible();
+  await expect(page.locator('.field-token.unknown')).toHaveCount(0);
   await axe(page);
   await page.getByRole('link', { name: 'Done' }).click();
   await expect(section(page, 'Message')).toBeFocused();
