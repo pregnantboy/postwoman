@@ -6,6 +6,7 @@ import {
   CAMPAIGN_SORTS,
   CAMPAIGN_STATUSES,
   MESSAGE_BODY_MAX,
+  PREVIEW_TEXT_MAX,
   TEST_SEND_MAX_ADDRESSES,
   type CampaignDraft,
   type CampaignListPage,
@@ -42,6 +43,7 @@ const saveBody = z
     version: z.number().int().positive(),
     fromName: z.string().max(200).nullable().optional(),
     subject: z.string().max(1000).nullable().optional(),
+    previewText: z.string().max(PREVIEW_TEXT_MAX, `Preview text can be up to ${PREVIEW_TEXT_MAX} characters`).nullable().optional(),
     bodyHtml: z.string().max(MESSAGE_BODY_MAX, `Messages can be up to ${MESSAGE_BODY_MAX.toLocaleString('en')} characters`).nullable().optional(),
     replyTo: z.string().max(254).nullable().optional(),
   })

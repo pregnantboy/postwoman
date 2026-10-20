@@ -41,7 +41,7 @@ const STEPS = [
   { path: 'test', label: 'Test' },
   { path: 'review', label: 'Review and send' },
 ] as const;
-const FIELD_LABEL: Record<Field, string> = { fromName: 'Sender name', subject: 'Subject', bodyHtml: 'Message', replyTo: 'Replies go to' };
+const FIELD_LABEL: Record<Field, string> = { fromName: 'Sender name', subject: 'Subject', previewText: 'Preview text', bodyHtml: 'Message', replyTo: 'Replies go to' };
 
 export type Field = keyof CampaignMessage;
 export interface DraftContext {

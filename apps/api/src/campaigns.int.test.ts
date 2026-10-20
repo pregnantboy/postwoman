@@ -216,7 +216,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       id, name: 'Draft', kind: 'standard', status: 'draft', version: 1, updatedAt: expect.any(String),
-      message: { fromName: null, subject: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
+      message: { fromName: null, subject: null, previewText: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
       sender: { address: 'donotreply@postwoman.localhost', via: 'via Postman' },
       officerEmail: 'a@moh.gov.sg',
       lastTest: { status: 'none', sentAt: null, to: [], rowNo: null }, // FE-38, P-15
@@ -245,6 +245,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
       updatedAt: expect.any(String),
       message: {
         subject: 'Hi {{Name}}<br /><b>now</b>x',
+        previewText: null,
         bodyHtml: '<p>Dear {{name}}</p>alert(1)<a href>x</a><p style>at {{clinic}}</p><table><tbody><tr><th colspan="2">H</th></tr></tbody></table>',
         fromName: 'Ministry  of Health',
         replyTo: 'help@moh.gov.sg',
@@ -258,7 +259,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     const { call, id } = await draft();
     const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: '', bodyHtml: '<p>{{ unclosed</p>', replyTo: '  ', fromName: 'MOH!' });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: '', bodyHtml: '<p>{{ unclosed</p>', replyTo: null, fromName: 'MOH!' });
+    expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: '', previewText: null, bodyHtml: '<p>{{ unclosed</p>', replyTo: null, fromName: 'MOH!' });
     expect(await q(`SELECT params FROM email_templates WHERE campaign_id = $1`, [id])).toEqual([{ params: [] }]);
   });
 
@@ -308,7 +309,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     const { call, id } = await draft();
     const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'a\u0000b', bodyHtml: '<p>c\u0000d</p>', fromName: 'e\u0000f', replyTo: 'g\u0000@x.gov.sg' });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: 'ab', bodyHtml: '<p>cd</p>', fromName: 'ef', replyTo: 'g@x.gov.sg' });
+    expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: 'ab', previewText: null, bodyHtml: '<p>cd</p>', fromName: 'ef', replyTo: 'g@x.gov.sg' });
     expect((await call('GET', `/api/campaigns?q=${encodeURIComponent('a\u0000')}`)).status).toBe(400);
   });
 });

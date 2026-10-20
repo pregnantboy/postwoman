@@ -44,6 +44,7 @@ function asStored(field: keyof CampaignMessage, v: string | null): string | null
   if (field === 'subject') return s.replace(/(\n|\r\n)/g, '<br />');
   if (field === 'replyTo') return s.trim().toLowerCase() || null;
   if (field === 'fromName') return s.replace(/[\r\n]/g, ' ');
+  if (field === 'previewText') return s.replace(/\s+/g, ' ').trim() || null;
   return s;
 }
 const sameAsStored = (field: keyof CampaignMessage, sent: unknown, stored: CampaignMessage) =>

@@ -53,6 +53,8 @@ export interface CampaignListPage {
 export interface CampaignMessage {
   fromName: string | null;
   subject: string | null;
+  /** The inbox preview line (P-16, D-091): plain text, may use fields; null means taken from the body. */
+  previewText: string | null;
   bodyHtml: string | null;
   replyTo: string | null;
 }
@@ -81,6 +83,8 @@ export interface SavedMessage {
 export type DraftConflict =
   | { code: 'version_conflict'; message: string; currentVersion: number; updatedAt: string }
   | { code: 'not_editable'; message: string };
+/** Preview text, as typed (P-16). */
+export const PREVIEW_TEXT_MAX = 200;
 export const MESSAGE_BODY_MAX = 1_000_000; // characters; legacy capped transactional bodies at 1 MiB (config.ts:511-517)
 /** Legacy display-name rule (legacy/frontend/src/components/dashboard/settings/update-custom-from-address-modal/UpdateCustomFromAddressModal.tsx:77). */
 export const SENDER_NAME_PATTERN = /^[\w\d\s-_]*$/;

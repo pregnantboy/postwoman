@@ -49,6 +49,8 @@ export const emailTemplates = pgTable('email_templates', {
     .primaryKey()
     .references(() => campaigns.id, { onDelete: 'cascade' }),
   subject: text(),
+  // The inbox preview line, plain text with fields (D-091); null: derived from the body (P-16).
+  previewText: text(),
   bodyHtml: text(),
   fromName: text(),
   replyTo: text(),

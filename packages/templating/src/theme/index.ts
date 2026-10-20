@@ -15,6 +15,8 @@ export interface EmailThemeFields {
   subject: string;
   /** The templated, sanitised body HTML; inserted as is. */
   body: string;
+  /** The officer's preview text after template() (D-091), like the subject; shown as plain text. Blank or absent: the body's start (P-16). */
+  previewText?: string | null;
   /** The officer's sender name, without " via Postman" (D-066). */
   fromName: string | null;
   unsubLink: string;
@@ -144,7 +146,7 @@ export function renderEmail(fields: EmailThemeFields): ThemedEmail {
 </head>
 <body style="margin: 0; padding: 0; word-spacing: normal; background-color: #f6f1e7;">
   <table role="presentation" style="mso-hide: all; display: none; max-height: 0; overflow: hidden;"><tr><td>
-    <div style="display: none; max-height: 0; overflow: hidden;">${escape(preheaderOf(fields.body))}</div>
+    <div style="display: none; max-height: 0; overflow: hidden;">${escape(preheaderOf(fields.previewText?.trim() ? fields.previewText : fields.body))}</div>
   </td></tr></table>
   <div style="display: none; max-height: 0; overflow: hidden;">${SPACER}</div>
   <div role="article" aria-roledescription="email" aria-label="${escape(subject)}" lang="en"

@@ -42,6 +42,7 @@ export function Component() {
       empty('fromName', 'Add a sender name.') ||
       (shown('fromName') && fromName && !SENDER_NAME_PATTERN.test(fromName) ? 'Sender name can only use letters, numbers, spaces, dashes (-) and underscores (_).' : ''),
     subject: empty('subject', 'Add a subject.'),
+    previewText: '', // optional (P-16); the field arrives with the new campaign page (FE-42)
     replyTo: shown('replyTo') && replyTo.trim() && !EMAIL.test(replyTo.trim()) ? 'Enter an email address in the format name@example.com.' : '',
     // From what the server stored after cleaning (legacy email-template.service.ts:178-184).
     bodyHtml:

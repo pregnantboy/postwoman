@@ -136,6 +136,7 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
       updatedAt: campaigns.updatedAt,
       fromName: emailTemplates.fromName,
       subject: emailTemplates.subject,
+      previewText: emailTemplates.previewText,
       bodyHtml: emailTemplates.bodyHtml,
       replyTo: emailTemplates.replyTo,
       lastTestSentHash: campaigns.lastTestSentHash,
@@ -147,10 +148,10 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
     .leftJoin(emailTemplates, eq(emailTemplates.campaignId, campaigns.id))
     .where(and(eq(campaigns.id, id), eq(campaigns.ownerUserId, ownerId), isNull(campaigns.deletedAt)));
   if (!row) return null;
-  const { fromName, subject, bodyHtml, replyTo, lastTestSentHash, lastTestSentAt, lastTestTo, lastTestRowNo, ...c } = row;
+  const { fromName, subject, previewText, bodyHtml, replyTo, lastTestSentHash, lastTestSentAt, lastTestTo, lastTestRowNo, ...c } = row;
   return {
     ...(c as Omit<Draft, 'message' | 'lastTest'>),
-    message: { fromName, subject, bodyHtml, replyTo },
+    message: { fromName, subject, previewText, bodyHtml, replyTo },
     lastTest: { hash: lastTestSentHash, sentAt: lastTestSentAt, to: lastTestTo ?? [], rowNo: lastTestRowNo },
   };
 }
@@ -161,10 +162,13 @@ export async function messageFields(db: DbWriter, campaignId: number): Promise<s
   return row?.params ?? [];
 }
 
-/** Fields the subject and body use, from the sanitised text; a template that doesn't parse yet has none (a blocker, not a save error). */
-function fieldsOf(subject: string | null, body: string | null): string[] {
+/**
+ * Fields the subject, preview text (D-091) and body use, from the stored text; a template that doesn't
+ * parse yet has none (a blocker, not a save error).
+ */
+function fieldsOf(message: Pick<CampaignMessage, 'subject' | 'previewText' | 'bodyHtml'>): string[] {
   try {
-    return emailTemplateClient.parseTemplate(`${subject ?? ''} ${body ?? ''}`).variables;
+    return emailTemplateClient.parseTemplate(`${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`).variables;
   } catch (err) {
     if (err instanceof TemplateError) return [];
     throw err;
@@ -186,6 +190,8 @@ export function saveMessage(
   const m = Object.fromEntries(Object.entries(input.message).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll('\u0000', '') : v])) as Partial<CampaignMessage>;
   const clean: Partial<CampaignMessage> = {
     ...(m.subject !== undefined && { subject: m.subject === null ? null : emailTemplateClient.replaceNewLinesAndSanitize(m.subject) }),
+    // Plain text on one line (P-16): whitespace runs, line breaks included, become one space; blank is null.
+    ...(m.previewText !== undefined && { previewText: m.previewText?.replace(/\s+/g, ' ').trim() || null }),
     ...(m.bodyHtml !== undefined && { bodyHtml: m.bodyHtml === null ? null : emailTemplateClient.filterXSS(m.bodyHtml) }),
     // Display name only (D-052): line breaks can't reach a header; the From line is built at send.
     ...(m.fromName !== undefined && { fromName: m.fromName === null ? null : m.fromName.replace(/[\r\n]/g, ' ') }),
@@ -213,8 +219,14 @@ export function saveMessage(
       .update(emailTemplates)
       .set(clean)
       .where(eq(emailTemplates.campaignId, input.id))
-      .returning({ fromName: emailTemplates.fromName, subject: emailTemplates.subject, bodyHtml: emailTemplates.bodyHtml, replyTo: emailTemplates.replyTo });
-    await tx.update(emailTemplates).set({ params: fieldsOf(stored!.subject, stored!.bodyHtml) }).where(eq(emailTemplates.campaignId, input.id));
+      .returning({
+        fromName: emailTemplates.fromName,
+        subject: emailTemplates.subject,
+        previewText: emailTemplates.previewText,
+        bodyHtml: emailTemplates.bodyHtml,
+        replyTo: emailTemplates.replyTo,
+      });
+    await tx.update(emailTemplates).set({ params: fieldsOf(stored!) }).where(eq(emailTemplates.campaignId, input.id));
     return { version: bumped.version, updatedAt: bumped.updatedAt.toISOString(), message: stored! };
   });
 }

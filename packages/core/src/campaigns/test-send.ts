@@ -25,14 +25,14 @@ import { getDraft, keepsDuplicates, messageFields } from './index.js';
 // 216-227; legacy/backend/src/email/routes/email-campaign.routes.ts:54-62).
 
 /**
- * The tested message's fingerprint (P-7): the stored (sanitised) fields, not the rendered email, so
- * every row matches. Reply-to as the mail goes out (blank is the officer), so filling in the default
- * isn't a change. `attachments` are common_attachments.sha256 values, none this sprint. 'v1' lets the
- * form change later without false matches.
+ * The tested message's fingerprint (P-7, P-16): the stored (sanitised) fields, not the rendered email,
+ * so every row matches. Reply-to as the mail goes out (blank is the officer), so filling in the default
+ * isn't a change. `attachments` are common_attachments.sha256 values, none this sprint. 'v2' added the
+ * preview text; a v1 hash never matches, so drafts tested before need a new test.
  */
 export function messageHash(message: CampaignMessage, ownerEmail: string, attachments: string[] = []): string {
   const replyTo = message.replyTo || ownerEmail;
-  const form = ['v1', message.subject ?? '', message.fromName ?? '', replyTo, message.bodyHtml ?? '', [...attachments].sort()];
+  const form = ['v2', message.subject ?? '', message.previewText ?? '', message.fromName ?? '', replyTo, message.bodyHtml ?? '', [...attachments].sort()];
   return createHash('sha256').update(JSON.stringify(form)).digest('hex');
 }
 
@@ -82,7 +82,7 @@ async function takeTestSends(redis: Redis, userId: number, n: number): Promise<v
 /** The fields the message uses and whether it parses (a template error is a blocker, not a 500). */
 function parses(message: CampaignMessage): boolean {
   try {
-    emailRenderer.parseTemplate(`${message.subject ?? ''} ${message.bodyHtml ?? ''}`);
+    emailRenderer.parseTemplate(`${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`);
     return true;
   } catch {
     return false;
@@ -166,6 +166,8 @@ export async function sendTest(
   const params = row ? { ...row.params, recipient: row.recipient } : {};
   const themed = renderEmail({
     subject: emailRenderer.template(draft.message.subject ?? '', params),
+    // Fields in the preview text are filled like the subject's (D-091); blank uses the body (P-16).
+    previewText: draft.message.previewText && emailRenderer.template(draft.message.previewText, params),
     body: emailRenderer.template(draft.message.bodyHtml ?? '', params),
     fromName: draft.message.fromName,
     unsubLink: `${deps.appOrigin}/unsubscribe/test`, // as legacy (legacy/backend/src/core/services/unsubscriber.service.ts:71-73)

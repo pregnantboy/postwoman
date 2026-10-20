@@ -76,6 +76,15 @@ describe('renderEmail (S-034)', () => {
     expect(preheader('<p>Short &amp; sweet.</p>')).toBe('Short &amp; sweet.');
   });
 
+  it("preheader: the officer's preview text when given, escaped once; blank falls back to the body (P-16)", () => {
+    const pre = (previewText: string | null) =>
+      /<div style="display: none; max-height: 0; overflow: hidden;">([^<]*)<\/div>/.exec(renderEmail(fields({ previewText })).html)![1]!;
+    // As template() returns it (sanitised, entities escaped), like the subject; shown as plain text, escaped once.
+    expect(pre(emailRenderer.template('Your jab is ready, {{name}} & co <3', row))).toBe('Your jab is ready, Tan Ah Kow &amp; co &lt;3');
+    expect(pre('   ')).toBe(pre(null));
+    expect(pre(null).startsWith('Dear Tan Ah Kow')).toBe(true);
+  });
+
   it('preheader: with no space to cut at, 200 characters, never inside one', () => {
     const shown = preheader(`<p>${'🏥'.repeat(250)}</p>`);
     expect(Array.from(shown)).toHaveLength(200);

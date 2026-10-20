@@ -240,6 +240,28 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect(await audits(other.id)).toHaveLength(0);
   });
 
+  it('preview text: saved on one line, blank is none, capped at 200 as typed; its fields fill per row and must be in the file (P-16, D-091)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    type Saved = { version: number; message: { previewText: string | null } };
+    const save = (v: number, previewText: string | null) => api('PUT', `/api/campaigns/${id}/message`, { version: v, previewText });
+    const saveOk = async (v: number, previewText: string | null) => (await (await save(v, previewText)).json()) as Saved;
+    const saved = await saveOk(version, '  Your jab,\r\n  {{name}}\u0000  ');
+    expect(saved.message.previewText).toBe('Your jab, {{name}}');
+    expect((await saveOk(saved.version, '   ')).message.previewText).toBeNull();
+    expect((await save(saved.version + 1, 'x'.repeat(201))).status).toBe(400);
+    const withField = await saveOk(saved.version + 1, 'Ready at {{clinic}}, {{name}}');
+    expect(withField.message.previewText).toBe('Ready at {{clinic}}, {{name}}');
+
+    await readyFile(id); // columns recipient and name: no clinic
+    const blocked = await testSend(api, id, { version: withField.version, to: ['a@moh.gov.sg'] });
+    expect(await blocked.json()).toMatchObject({ code: 'test_blocked', blockers: [{ code: 'field_missing', field: 'clinic' }] });
+
+    const fixed = await saveOk(withField.version, 'Ready for you, {{name}}');
+    expect((await testSend(api, id, { version: fixed.version, to: ['a@moh.gov.sg'] })).status).toBe(200);
+    expect(mail[0]!.html).toContain('overflow: hidden;">Ready for you, Tan Ah Kow</div>');
+  });
+
   it('SES busy for every address: 503 with Retry-After 1 (SA-27)', async () => {
     const api = await as(a);
     const { id, version } = await draft(api);
