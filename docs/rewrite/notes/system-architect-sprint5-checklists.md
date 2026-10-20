@@ -157,6 +157,13 @@ parsers → routers → JSON 404 for `/api` and `/v1` (and `/health` stays JSON)
 `middleware()`, or the route-registration test fails (arch §4.2). Only mounted when the built SPA directory is
 configured (the image); locally Vite serves the SPA.
 
+**P-15. Last-test details on the campaign (FE-38 question, 2026-10-20).** Migration `0004_test_send.sql`
+(drizzle-kit, meta snapshot): `campaigns.last_test_sent_at timestamptz NULL`, `last_test_to text[] NULL` (the
+addresses SES accepted, same as audit `to`), `last_test_row_no int NULL` (NULL = message had no fields). Written in
+the same transaction as `last_test_sent_hash` and the P-8 audit row, read with the draft on the writer. Not an
+`audit_log` index: the audit table stays insert-and-export, never an app read path (arch §8.3). These columns are
+display only; the send gate is still the hash (P-7).
+
 ## Recipients track (fullstack-engineer: FE-28..FE-33; reviews SA-25, SA-26)
 
 | ID | Expected | Source | Verdict | file:line |
