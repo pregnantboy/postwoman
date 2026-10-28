@@ -72,7 +72,7 @@ the static `web` SPA.
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
 | PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Aurora PostgreSQL 17 (existing; D-050, D-051)**, engine **17.10 or later** (ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11), with the `pg_partman` extension installed by the human once per environment (§9). Prod: writer + 1 Aurora Replica in the other AZ, both `db.r7g.large`; the app uses the **cluster (writer) endpoint** and the **reader endpoint**. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Password auth** with the credentials in the DB URLs, held in Secrets Manager; **TLS required** (`rds.force_ssl = 1`; the app verifies the full chain and hostname with the bundled ap-southeast-1 RDS CA from `DB_SSL_ROOT_CERT`, D-053). No IAM DB auth for now (D-051). **No RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora's shared storage gives readers sub-second lag and failover in under a minute |
-| SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days. Full settings in §6.2 | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
+| SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 10). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days. Full settings in §6.2 | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
 | S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; deleted after import, 7-day backstop, §1.1), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`, S3 Bucket Key on), Block Public Access, TLS-only bucket policy; versioning on all **except `uploads`** (§1.1). **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, max age 3000 s; `attachments` also exposes `ETag` (browser multipart, S-044), `uploads` exposes nothing (§1.1). App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
 | Attachment malware scan (D-006) | None | GuardDuty Malware Protection for S3 on `attachments` only. EventBridge scan-result event → `worker` updates `scan_status`. Bucket policy **denies `GetObject` unless the tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND`**, except for the GuardDuty malware-protection role. That role (trusted by `malware-protection-plan.guardduty.amazonaws.com`) needs S3 read/tag permissions and `kms:Decrypt`/`GenerateDataKey` on `files` via S3 (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`). The bucket policy also **denies tagging `GuardDutyMalwareScanStatus` by any other principal**, so nobody can forge a clean tag. Copies, including the legacy migration copy, must not carry source tags | CSVs are not scanned: they are parsed as text and never served. SES virus-scans every outbound message, which covers transactional attachments |
@@ -458,8 +458,9 @@ specific roles, never `*` in the account:
 - **Account-level suppression list enabled for BOUNCE and COMPLAINT.** This backs up the app's
   `email_blacklist` (architecture §5). SES accepts a send to a suppressed address but doesn't deliver it, and counts it
   under the `Bounce` metric, not `Reputation.BounceRate`
-  (`docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html`). Ingest maps that bounce to
-  `skipped_blacklisted`; its sub-type (`OnAccountSuppressionList`) is not stated in that page, so confirm it in staging.
+  (`docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html`). Ingest treats that bounce as a hard
+  bounce (`bounced`, SA-30 P-13; v0.13 said `skipped_blacklisted`, which is only for materialise); its sub-type
+  (`OnAccountSuppressionList`) is not stated in that page, so confirm it in staging.
   The list is per account: Postwoman's starts empty, and legacy's stays in legacy's account (Q-I17).
 
 **Sender identity (D-099): `info@mail.postman.gov.sg`, the domain shared with legacy.**
@@ -501,15 +502,15 @@ in them.
   unsubscribe comes with S-070, which D-098 (5) already puts before any send to citizens.
 
 **Alternative for dev and staging (PM call, only if the zone owner refuses 9 CNAMEs).** dev and staging could verify a
-non-prod subdomain such as `nonprod.mail.postman.gov.sg`. The `MAIL_FROM` check would then need the deployment
-environment (`APP_ENV`, §9.1), which the allowlist needs anyway. Recommendation: verify `mail.postman.gov.sg` in all
+non-prod subdomain such as `nonprod.mail.postman.gov.sg`, but the exact `MAIL_FROM` check (D-099) would then need a
+way to tell environments apart, which D-101 (1) chose not to add. Recommendation: verify `mail.postman.gov.sg` in all
 three accounts. Staging is only a real rehearsal if it sends exactly as prod does, and dev stays in the sandbox.
 
 **App side.** `MAIL_FROM=info@mail.postman.gov.sg` in every AWS environment; production refuses anything else (D-099;
 FE-48 replaces the D-089 domain check at `packages/core/src/config.ts:64,75`). The display name is set per email:
 `"<from name> via Postman"` for campaigns and tests (D-066), `Postman` for OTP (D-089), RFC 5322/2047-encoded
 (`packages/core/src/providers/mail.ts`). SES tags (values `[A-Za-z0-9_-]`, never an address):
-- campaign mail: `delivery_id`, `run_id` (FE-49);
+- campaign mail: `delivery_id`, `run_id`, `kind=campaign` (FE-49, SA-30 R16);
 - OTP: `kind=otp` (`packages/core/src/identity/otp.ts:117`);
 - test send: `kind=test`, `campaign=<id>` (`packages/core/src/campaigns/test-send.ts:227`).
 
@@ -638,11 +639,12 @@ to an address on SES's suppression list has sub-type `Suppressed` (global) or `O
 | `bounce.bounceType`, `bounceSubType` | `Permanent` = hard bounce (blacklist); `Transient`/`Undetermined` = soft |
 | `bounce.feedbackId`, `complaint.feedbackId` | Part of the dedupe key |
 
-The address to blacklist is the **delivery row's** recipient, already normalised, not the event's copy.
+What each event does to a row (precedence, deferral, blacklist) is SA-30 P-8 and P-13, not this section. Blacklisted
+addresses go through `normaliseEmail` (P-13).
 
 **Dedupe key: SES events have no event id**, raw delivery removes the SNS `MessageId`, and the SQS `MessageId` differs
-when SNS delivers twice. Proposed key (SA-30 rules on it):
-`<eventType>:<mail.messageId>:<feedbackId, else the block's timestamp, else mail.timestamp>`.
+when SNS delivers twice. Key (SA-30 P-13): `<eventType>:<mail.messageId>:<feedbackId for Bounce and Complaint, else the block's timestamp>`,
+with `mail.timestamp` for Reject, which has no block timestamp.
 
 **Mailbox simulator** (`docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html`). Labels work
 (`success+42@simulator.amazonses.com`), which is how a load test gets unique addresses. Simulator sends count against
@@ -670,7 +672,7 @@ worker's own writes**: real SES can report a Delivery within a second, before th
 |---|---|
 | SNS topic `ses-events` (standard) | SSE-KMS with `data`. Topic policy: `ses.amazonaws.com` may `sns:Publish` with `aws:SourceAccount` = this account and `aws:SourceArn` = the two configuration-set ARNs. The `data` key policy grants `ses.amazonaws.com` `kms:GenerateDataKey*` and `kms:Decrypt` (SES publishing to an encrypted topic) |
 | Subscription | `sqs` → `provider-events`, `RawMessageDelivery=true`, no filter policy |
-| SQS `provider-events` (standard) | SSE-KMS with `data`; the key policy grants `sns.amazonaws.com` `kms:GenerateDataKey*`/`kms:Decrypt` with `aws:SourceArn` = the topic. Queue policy: `sqs:SendMessage` only from `sns.amazonaws.com` with `aws:SourceArn` = the topic; deny without `aws:SecureTransport`. Visibility timeout **60 s**, retention **4 days**, `ReceiveMessageWaitTimeSeconds` **20**, redrive to the DLQ at **maxReceiveCount 5** |
+| SQS `provider-events` (standard) | SSE-KMS with `data`; the key policy grants `sns.amazonaws.com` `kms:GenerateDataKey*`/`kms:Decrypt` with `aws:SourceArn` = the topic. Queue policy: `sqs:SendMessage` only from `sns.amazonaws.com` with `aws:SourceArn` = the topic; deny without `aws:SecureTransport`. Visibility timeout **60 s**, retention **4 days**, `ReceiveMessageWaitTimeSeconds` **20**, redrive to the DLQ at **maxReceiveCount 10**: an event for a row still `sending` is left on the queue and retried (SA-30 P-8), so `10 × 60 s` must stay well above the 180 s lease |
 | SQS `provider-events-dlq` | SSE-KMS with `data`; retention **14 days**; redrive-allow from `provider-events` only. Operators inspect it and redrive after a fix (`StartMessageMoveTask`, `Operator` permission set) |
 
 **Consumer (FE-54).** Runs in `worker-jobs` (and in `--role=all` locally).
@@ -680,11 +682,11 @@ worker's own writes**: real SES can report a Delivery within a second, before th
 - Per receive: parse all, apply them in one transaction (dedupe insert, forward-only updates, blacklist), then
   `DeleteMessageBatch` for the ones handled. A batch must finish well inside 60 s; a late one is redelivered and dedupe
   absorbs it. If the transaction fails, retry the messages one by one, so one bad message doesn't hold back nine.
-- A message that can't be applied (DB error, an unknown `delivery_id` per architecture §6.4) is **not deleted**: it
-  returns after 60 s, and after 5 receives SQS moves it to the DLQ. Malformed JSON or a missing `eventType` goes the same
-  way, so a person sees it. OTP and test events (`kind` tag) are deleted without touching `deliveries`; whether their
-  hard bounces and complaints also go to `email_blacklist` is SA-30's call (SES's account-level list covers them
-  either way).
+- What's left on the queue (SA-30 P-8, P-13): an event for a row still `sending` (deferred; it returns after 60 s),
+  a database error, malformed JSON or a missing `eventType`. After 10 receives SQS moves it to the DLQ, so a person sees
+  it. An unknown `delivery_id` (redacted, or a bad tag) is deleted with the `ses_event_unmatched` metric. OTP and test
+  events (`kind` tag) change no `deliveries` row, but their hard bounces and complaints still blacklist the address
+  (D-101 (3)).
 - SQS calls keep the SDK's default retries (receive and delete are idempotent), unlike SES (`maxAttempts: 1`).
 - On SIGTERM: stop receiving (abort the long poll), finish the batch in hand, exit. Worker tasks get ECS
   `stopTimeout` 120 s (§13).
@@ -692,11 +694,11 @@ worker's own writes**: real SES can report a Delivery within a second, before th
   subject. Log `eventType`, `mail.messageId` and `delivery_id`. The queue keeps that personal data for up to 4 days and
   the DLQ for 14, both encrypted with `data`.
 
-**Ordering race (for system-architect, SA-30).** A Delivery can arrive while its row is still `sending`, because the
-chunk writes its results in one UPDATE after all 50 sends (architecture §6.2 step 4). If ingest moves that row on first,
-the step 4 guard `status IN ('sending','unconfirmed')` skips it, and the SES message id and the `accepted` count are lost.
-Either ingest leaves `sending` rows alone (the message returns after 60 s), or the result UPDATE also accepts rows an
-event has already moved. FE-54's tests must cover it whichever is chosen.
+**Ordering race (settled in SA-30 P-8).** A Delivery can arrive while its row is still `sending`, because the chunk
+writes its results in one UPDATE after all 50 sends. Ingest defers such events, so the result write keeps its
+architecture §6.2 step 4 guard and always lands the SES message id. **Open ops point (IE-26):** under SA-30 P-10 a
+`sending` row whose worker died is swept to `unconfirmed` only when its run stalls, which for a large run can be its
+end, tens of minutes later; its events are deferred meanwhile and can reach the DLQ after 10 minutes.
 
 ### 6.3 SES tenants (optional)
 
@@ -738,7 +740,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Area | Alarm |
 |---|---|
 | API | ALB 5xx > 1% for 5 min; p95 > 2 s |
-| Queues | SQS `provider-events` oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; **stuck runs**, reconciler re-enqueues > 0 (signals lost jobs) and **reconciler or sweeper heartbeat missing**, as defined in §7.1 |
+| Queues | SQS `provider-events` oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; **stuck runs**, reconciler re-enqueues > 0 (signals lost jobs) and **reconciler heartbeat missing**, as defined in §7.1 |
 | Delivery health | `unconfirmed` deliveries > 0.1% of a run; `account_blocked` > 0 (§7.1) |
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
 | Aurora | CPU > 70% (writer and reader); connections > 80%; oldest transaction > 10 min; **`AuroraReplicaLag` > 2 s for 5 min** (normally milliseconds); `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
@@ -758,13 +760,14 @@ put ids in the log line as plain properties.
 | Metric | Emitted by | Extra dimensions | Alarm |
 |---|---|---|---|
 | `send_result` (count) | worker-send, once per chunk, one datapoint per class | `class` = the six classes in architecture §7.1 | `class=account_blocked` **> 0** → page: the `send` queue is paused and needs ops (FE-50); `class=throttled` > 0 in 5 consecutive minutes → warn (the limiter is above the real SES rate, Q-012); `class=rejected_permanent` > 1% of `accepted` over 15 min → warn |
-| `job_heartbeat` (count) | worker-jobs, after each successful run of the reconciler, the sweeper and partition maintenance | `job` | reconciler or sweeper: sum < 1 over 3 min; partition maintenance: < 1 over 2 h. Missing data is breaching |
+| `job_heartbeat` (count) | worker-jobs, after each successful run of a job scheduler | `job` = `reconciler` (its tick includes the sweep, SA-30 P-10), `partition_maintenance` | reconciler: sum < 1 over 3 min; partition maintenance: < 1 over 2 h. Missing data is breaching |
 | `reconciler_reenqueued` (count) | reconciler | — | > 0 → warn (jobs were lost: Redis flush or failover) |
-| `unconfirmed_marked` (count) | sweeper | — | > 0 → warn (an ambiguous SES call; FE-50) |
+| `unconfirmed_marked` (count) | reconciler's sweep step | — | > 0 → warn (an ambiguous SES call; FE-50) |
 | `run_unconfirmed_pct` | once, when a run becomes `done` | — | > 0.1 → alarm (the §7 delivery-health rule, computed per run where the run id is known) |
-| `runs_running`, `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler, each minute (Postgres count; BullMQ `getJobCounts` on `send`) | — | **Stuck runs:** `runs_running > 0` and the sum of `send_result{class=accepted}` = 0 for 10 min (metric math). `send_waiting` also drives worker-send scaling (§9) |
+| `runs_stalled` (gauge) | reconciler tick: runs it found stalled (SA-30 P-10) | — | **Stuck runs:** > 0 in 10 consecutive minutes → alarm (re-adding jobs didn't help: paused queue, `account_blocked`, a broken worker) |
+| `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
-| `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (the message is retried) | — | > 0 for 15 min → warn; the same messages then reach the DLQ alarm |
+| `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
 the SES row above.
@@ -984,12 +987,13 @@ plus migrate 5, gives about 155.
 ### 9.1 Send-path configuration (Sprint 6, IE-25)
 
 Every key goes through the schema in `packages/core/src/config.ts` (D-082); no code reads an SDK environment variable.
+Every AWS environment runs `NODE_ENV=production` (the image sets it, §13), so "production requires" below means dev,
+staging and prod alike.
 "worker" means both roles unless a role is named.
 
 | Key | Services | Local compose | dev | staging | prod | Rule |
 |---|---|---|---|---|---|---|
-| `APP_ENV` (new) | api, worker | `local` (default) | `dev` | `staging` | `prod` | **Required when `NODE_ENV=production`**, which every AWS environment runs (the image sets it, §13). `NODE_ENV` can't tell staging from prod, and the allowlist rule needs that. Name and location settle with SA-30 |
-| `RECIPIENT_ALLOWLIST` (new) | worker (materialise; worker-send as a second check if SA-30 wants one) | unset (fake SES receives everything) | `*@simulator.amazonses.com` plus OGP test addresses | same | **must be unset** | Comma-separated exact addresses and `*@domain` entries, case-insensitive. `APP_ENV=prod` refuses it set; `dev` and `staging` **refuse it unset** (fail closed: staging has production SES access). Refused rows are recorded, never sent (arch §8.2) |
+| `RECIPIENT_ALLOWLIST` (new) | api, worker | unset = everyone (the sink) | `*@simulator.amazonses.com` plus OGP test addresses | same | OGP test addresses until S-070 lands, then `*` | D-101 (1): **required whenever `NODE_ENV=production`** (every AWS environment), so a deployment that forgets it won't start; `*` is the explicit "everyone". Exact addresses and `*@domain` entries, comma-separated, lower case. Checked by the send route (refuses the send, D-101 (2)), the test send, and worker-send before each `SendEmail` (SA-30 P-12) |
 | `MAIL_FROM` | api, worker | `donotreply@postwoman.localhost` (default) | `info@mail.postman.gov.sg` | same | same | Production refuses anything else (D-099, FE-48) |
 | `APP_ORIGIN` | api, **worker** | `http://localhost:3000` (default) | `https://<app host>` | same | same | worker-send renders the crest URL and the placeholder unsubscribe link `${APP_ORIGIN}/unsubscribe/test` into every campaign email, so production must require an `https://` value for `worker` too, not only `api` (`config.ts:77` today) |
 | `SES_MAX_SEND_RATE` (new) | worker-send | `500` (default) | `1` (sandbox) | granted rate (≥ 500) | granted rate (500 assumed, Q-012) | The account's max send rate. Campaign rate = `0.8 × 0.9 × SES_MAX_SEND_RATE` (D-028) = 360/s at 500; the global limiter allows that ÷ `SEND_CHUNK_SIZE` jobs/s (7.2 at 500). Spread the jobs evenly over each second rather than in bursts, if FE-47 shows the limiter can (an SES rate limit is per second) |
@@ -1112,7 +1116,7 @@ source of truth. This section records what infra needs from it, as built and rev
 |---|---|---|
 | `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally `docker/postgres/local-users.sql` creates `migrator_user` and `server_user` (they already exist in AWS, D-050), then `packages/core/src/db/pg-partman.sql`, the same script the human runs in AWS (§9), runs from `/docker-entrypoint-initdb.d`. Both only run on an empty volume: after the Sprint 2 migration squash, run `docker compose down -v` once; passwords are local-only, and both DB URLs point at the one local server. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally. TLS + RBAC come from the `rediss://` URL (S-007); int tests run a TLS-only Redis with the `default` user off and the `app` ACL user (`packages/testkit/src/redis.ts`) |
-| `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1, §6.2). From S-060 the fake SES writes events to it and the worker reads them, both by the full queue URL `http://sqs:9324/000000000000/provider-events` (§9.1). No SNS locally: the fake writes the raw event body, which is what SNS raw delivery hands SQS |
+| `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s; `docker/elasticmq.conf` has maxReceiveCount 5 and must move to 10 (§6.2). From S-060 the fake SES writes events to it and the worker reads them, both by the full queue URL `http://sqs:9324/000000000000/provider-events` (§9.1). No SNS locally: the fake writes the raw event body, which is what SNS raw delivery hands SQS |
 | `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally (`-s3.allowedOrigins=http://localhost:5173,http://localhost:3000`: Vite and the api-served SPA), per bucket in prod (§1.1). Presigned URLs are signed for `localhost:8333` via `S3_PRESIGN_ENDPOINT` (§1.1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
 | `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. From S-060 (FE-53): events per §6.1 (prod event set only, no `Send`, the simulator-address mapping), a throttle hook, and a counting mode for load tests. Needs `SES_EVENTS_QUEUE_URL`, `SQS_ENDPOINT`, `AWS_REGION`, the dummy credentials and `depends_on: sqs` (healthy) |
 | `migrate` | app image, as `migrator_user` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
@@ -1209,17 +1213,16 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   `postman.gov.sg` zone through its owner (Q-030, §6); Postwoman publishes no DMARC record. Nothing is created at
   runtime (D-052).
 - **Planned for Sprint 6 (IE-25; IE-30 confirms against the code at sprint end).** Values per environment in §9.1.
-  - Every app task (api, worker-send, worker-jobs): `APP_ENV` = `dev` / `staging` / `prod`.
+  - Every app task (api, worker-send, worker-jobs): `RECIPIENT_ALLOWLIST` (required; prod gets `*` only after S-070,
+    D-101 (1)).
   - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`.
-  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; in dev and
-    staging `RECIPIENT_ALLOWLIST`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY`, `SEND_INFLIGHT_PER_JOB`.
-  - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`; in dev and staging `RECIPIENT_ALLOWLIST`
-    (materialise runs here); optional `SEND_CHUNK_SIZE` (must match worker-send's).
+  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY`, `SEND_INFLIGHT_PER_JOB`.
+  - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
   - Both worker services: `stopTimeout` 120 s (§9, §6.2).
   - IAM (§4.3): `ses:FromAddress` condition on every `ses:SendEmail` grant; `worker-jobs` gets `kms:Decrypt` on `data`
     via SQS.
   - Resources: SNS `ses-events`, SQS `provider-events` and `provider-events-dlq`, the subscription and both
-    configuration sets with their event destinations, as §6.2; the `data` key policy grants for SES and SNS.
+    configuration sets with their event destinations, as §6.2; the `data` key policy grants for SES and SNS; `provider-events` maxReceiveCount 10.
   - Alarms: §7.1.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
@@ -1287,4 +1290,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-20 | team-lead (D-082 final, 40117b0) | S3/SES config names | Final names | `S3_ENDPOINT` + `S3_PRESIGN_ENDPOINT`, path-style whenever `S3_ENDPOINT` is set, `SES_ENDPOINT` replaces `AWS_ENDPOINT_URL_SESV2`; no SDK env endpoint reads |
 | 2026-10-20 | infra-expert (IE-24) | Sprint 5 code at 3d45b97 | infra.md against config, compose, SPA, upload and SES code | v0.13: §1 SPA as built, `/email/*` CORP, preview.html CSP (image-host IP leak until S-033); §6 `postman.gov.sg` identity, DKIM, MAIL FROM `bounce.`, DMARC none → quarantine → reject (D-089, Q-030), `MAIL_FROM` domain check; §7 `ses_busy` and worker-jobs memory alarms; §9 worker-jobs 1 vCPU / 2 GB without heap cap, Sprint 5 Redis keys; §12 `APP_ORIGIN`, `SES_OTHER_RATE_PER_S`. §1.1 upload bucket, CORS, lifecycle and D-082 keys checked: match |
 | 2026-10-20 | infra-expert (after SA-28) | §12 vs `architecture.md` §4.3 v4.9 and compose | Stale §12 rows | `s3` origins now listed as built; `api` serves the SPA and carries the S3/SES endpoints; `worker`/`worker-jobs` S3 env; intro cites Sprint 5 |
-| 2026-10-28 | infra-expert (IE-25) | Sprint 6 spec before code: SES events, send config, D-099 | Identity, event contract, consumer, config keys, metrics | v0.14: §6 identity `mail.postman.gov.sg` shared with legacy (9 DKIM CNAMEs across 3 accounts, MAIL FROM `pw-bounce.mail.postman.gov.sg`, no Postwoman DMARC record, shared-reputation notes), configuration-set use per mail kind; §6.1 event contract with samples, fields read, dedupe key proposal (no event id in SES events), simulator mapping; §6.2 SNS/SQS/KMS settings and the consumer; §7.1 metrics and alarms; §9 worker-send step scaling (not target tracking) and §9.1 config keys incl. `APP_ENV`; §4.3 `ses:FromAddress`, worker-jobs `kms:Decrypt` on `data`; §12 compose needs; §13 planned deltas; §14 Q-I16 rewritten, Q-I17. Sent to SA-30 owner: the ordering race (§6.2), `APP_ENV` for the allowlist rule, dedupe key |
+| 2026-10-28 | infra-expert (IE-25) | Sprint 6 spec before code: SES events, send config, D-099 | Identity, event contract, consumer, config keys, metrics | v0.14: §6 identity `mail.postman.gov.sg` shared with legacy (9 DKIM CNAMEs across 3 accounts, MAIL FROM `pw-bounce.mail.postman.gov.sg`, no Postwoman DMARC record, shared-reputation notes), configuration-set use per mail kind; §6.1 event contract with samples, fields read, dedupe key proposal (no event id in SES events), simulator mapping; §6.2 SNS/SQS/KMS settings and the consumer; §7.1 metrics and alarms; §9 worker-send step scaling (not target tracking) and §9.1 config keys (allowlist per D-101 (1)); §4.3 `ses:FromAddress`, worker-jobs `kms:Decrypt` on `data`; §12 compose needs; §13 planned deltas; §14 Q-I16 rewritten, Q-I17. Aligned with SA-30 (d69608d) and D-101 after they landed: deferral of `sending`-row events and maxReceiveCount 10 (P-8), dedupe key and unknown-id deletion (P-13), suppression bounce is `bounced`, OTP/test blacklisting (D-101 (3)), sweep inside the reconciler (P-10) |
