@@ -124,6 +124,10 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ DATABASE_URL, RECIPIENT_ALLOWLIST: 'moh.gov.sg' })).toThrow('Invalid config: RECIPIENT_ALLOWLIST');
   });
 
+  it('send defaults: 12 chunk jobs per task (D-104), 10 in flight per job, rate 500 (infra.md §9.1)', () => {
+    expect(loadConfig({ DATABASE_URL })).toMatchObject({ SEND_JOB_CONCURRENCY: 12, SEND_INFLIGHT_PER_JOB: 10, SES_MAX_SEND_RATE: 500 });
+  });
+
   it('SEND_CHUNK_SIZE divides materialise\'s 10,000-row batch (IE-25)', () => {
     expect(loadConfig({ DATABASE_URL }).SEND_CHUNK_SIZE).toBe(50);
     expect(loadConfig({ DATABASE_URL, SEND_CHUNK_SIZE: '100' }).SEND_CHUNK_SIZE).toBe(100);

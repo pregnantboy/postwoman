@@ -72,7 +72,7 @@ async function stack(rate = 500, sesEndpoint = endpoint) {
   const send = createSendQueue(producer);
   await send.resume();
   const jobs = createJobsQueue(producer);
-  const config = { SES_MAX_SEND_RATE: rate, SEND_CHUNK_SIZE: 50, SEND_JOB_CONCURRENCY: 8, SES_ENDPOINT: sesEndpoint, SEND_INFLIGHT_PER_JOB: 10 };
+  const config = { SES_MAX_SEND_RATE: rate, SEND_CHUNK_SIZE: 50, SEND_JOB_CONCURRENCY: 12, SES_ENDPOINT: sesEndpoint, SEND_INFLIGHT_PER_JOB: 10 };
   const workers = [
     createJobsWorker({ connection, logger, materialise: { db: app.db, send, chunkSize: 50 }, reconcile: { db: app.db, jobs, send }, imports: { db: app.db, pool: app.pool, uploads: { get: async () => null, delete: async () => undefined } } }),
     createSendWorker({

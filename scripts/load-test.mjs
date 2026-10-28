@@ -2,7 +2,7 @@
 // injected throttling and one worker kill mid-run. Reports duplicates, failures, duration, peak Redis
 // memory and the worker's peak memory and CPU. Needs the stack built from this tree and running:
 //   pnpm run setup && pnpm tsc -b
-//   node scripts/load-test.mjs [recipients=100000] [--restart=kill|graceful|none]
+//   node scripts/load-test.mjs [recipients=100000] [--restart=kill|graceful|none] [--no-throttle]
 // Writes nothing outside its own campaign; run `curl -X DELETE localhost:8005/messages` to clear the sink after.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +13,7 @@ import { createDb, createJobsQueue, createRedis, delivery } from '../packages/co
 
 const n = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 100_000);
 const restart = (process.argv.find((a) => a.startsWith('--restart=')) ?? '--restart=kill').split('=')[1];
+const throttle = !process.argv.includes('--no-throttle');
 const port = process.env.POSTGRES_HOST_PORT ?? '5432';
 const url = process.env.DATABASE_URL ?? `postgres://server_user:server_user@localhost:${port}/postwoman`;
 const { pool: db, end } = createDb({ DATABASE_URL: url, DATABASE_READ_URL: url, DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
@@ -75,7 +76,7 @@ for (;;) {
     // no sample this tick
   }
   // Injected throttling: SES allows 200/s for 15 s once a fifth is sent.
-  if (!throttleAt && accepted >= n / 5) {
+  if (throttle && !throttleAt && accepted >= n / 5) {
     throttleAt = (Date.now() - started) / 1000;
     await fetch(`${ses}/hooks/throttle`, { method: 'PUT', body: JSON.stringify({ maxPerSecond: 200 }) });
     log('throttle on (200/s)', counts);

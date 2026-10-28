@@ -37,8 +37,8 @@ const schema = z.object({
   SEND_CHUNK_SIZE: z.coerce.number().int().min(1).max(1000).refine((n) => 10_000 % n === 0, 'must divide 10000').default(50),
   // The SES account's max send rate (infra.md §9.1). Campaigns get 0.8 × 0.9 of it (D-028, D-103).
   SES_MAX_SEND_RATE: z.coerce.number().int().min(1).default(500),
-  // worker-send: chunk jobs at once per task, and SES calls in flight per job (infra.md §9.1).
-  SEND_JOB_CONCURRENCY: z.coerce.number().int().min(1).default(8),
+  // worker-send: chunk jobs at once per task (12, D-104), and SES calls in flight per job (infra.md §9.1).
+  SEND_JOB_CONCURRENCY: z.coerce.number().int().min(1).default(12),
   SEND_INFLIGHT_PER_JOB: z.coerce.number().int().min(1).default(10),
   // Sent as ConfigurationSetName on campaign mail, so SES publishes its events (infra.md §6).
   SES_CONFIGURATION_SET_TRACKING: z.string().min(1).default('pw-local-tracking'),
