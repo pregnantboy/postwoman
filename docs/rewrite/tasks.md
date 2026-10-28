@@ -1,6 +1,6 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-28, Sprint 6 built and reviewed; awaiting the human's review)
+## Resume here (2026-10-28, Sprint 6 built and reviewed; follow-up D-106 test-send-optional in progress)
 
 - **State:** Sprint 6 "Sending for real" built and reviewed on `build/sprint-6` (off `build/sprint-5`), not pushed. Stories:
   S-051 send confirmation, S-052a send pipeline, S-052b resilience (local; 500k staging run waits for Pulumi), S-060 SES events.
@@ -28,6 +28,18 @@
 - **Watch:** home page JS 145.3 of 150 kB (D-075); stack e2e flakes when agents share the stack (load runs, rebuilds).
 - **Team:** spawned 2026-10-28 as system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2 (PM address
   `team-lead`). Lesson: a hold on the shared compose stack must reach both engineers before anyone restarts it.
+
+## Sprint 6 follow-up: test send optional (D-106, human 2026-10-28)
+
+Order: UX-38 first (copy and states), then FE-58 (server) and FE-59 (UI) in parallel; FE-58 fixes the contract change first and tells fullstack-engineer-2. Same review protocol; screenshots at 1280×720.
+
+| ID | Owner | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|---|
+| UX-38 | ux-designer | Test-optional states | D-106; `ux/mockups/campaign-page.html` (Test section, `#dlg-confirm`, 8a-8i); J4, J5 | `ux/mockups/campaign-page.html`, `ux/journeys.md` J4/J5, `ux/components.md` | Test section "Recommended" state (no test; outdated test); Ready header with Send live; confirm dialog with the warning and the acknowledge checkbox (unticked, ticked, error if Send pressed unticked), focus and screen-reader rules; final copy; sent to the PM | todo |
+| FE-58 | fullstack-engineer | Server: send without a current test | D-106; `packages/core/src/campaigns/send.ts`, `blockers.ts`; `packages/contracts/src/send.ts` | core, api, contracts, int tests | `sendWithoutTest?: boolean` on `POST …/send`; `test_needed`/`test_changed` block only when it is absent; every other blocker unchanged; audit details `test: current/none/outdated`; contract announced to fullstack-engineer-2; int tests for all three cases plus the 409 backstop; SA-36 pass | todo |
+| FE-59 | fullstack-engineer-2 | UI: Test section and confirm dialog | UX-38; FE-58 contract; `apps/web/src/campaigns/` | web, unit, stack e2e | Test section and Send per UX-38; dialog warning and checkbox gate Send and send `sendWithoutTest: true`; the 409 `test_needed`/`test_changed` maps to the warning state; e2e: send with no test after ticking; axe; screenshots incl. 1280×720; UX-39, SA-36 pass | todo |
+| SA-36 | system-architect | Review FE-58, FE-59 | ranges; D-106 | checklist file | Backstop holds (no skip without the flag); audit detail correct; nothing else loosened | todo |
+| UX-39 | ux-designer | Review FE-59 | screenshots | findings to PM | Matches UX-38; focus, labels, contrast | todo |
 
 # Sprint 6 (build): Sending for real (done, 2026-10-28; awaiting human review)
 
