@@ -189,7 +189,7 @@ type SesEvent = Record<string, unknown> & { eventType: string };
  * SES event-publishing records for one accepted message, as SNS raw delivery puts them on SQS
  * (docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-contents.html). Per recipient, like
  * the simulator: bounce → Bounce only, complaint → Delivery then Complaint, suppressionlist → Bounce
- * (OnAccountSuppressionList), reject → Reject, anything else → Delivery.
+ * (Suppressed), reject → Reject, anything else → Delivery.
  */
 export function sesEvents(message: StoredMessage): SesEvent[] {
   const now = new Date().toISOString();
@@ -198,13 +198,21 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
   for (const t of message.tags) tags[t.Name] = [t.Value];
   const fromDomain = /@([^>\s]+)>?$/.exec(message.from ?? '')?.[1];
   if (fromDomain) tags['ses:from-domain'] = [fromDomain];
+  // infra.md §6.1 (IE-25): headers may be just From, To and Subject; the ingest reads none of them.
   const mail = {
     timestamp: message.receivedAt,
     source: message.from,
+    sourceArn: 'arn:aws:ses:ap-southeast-1:000000000000:identity/mail.postman.gov.sg',
     sendingAccountId: '000000000000',
     messageId: message.messageId,
     destination: recipients,
     headersTruncated: false,
+    headers: [
+      { name: 'From', value: message.from ?? '' },
+      { name: 'To', value: message.to.join(', ') },
+      { name: 'Subject', value: message.subject ?? '' },
+    ],
+    commonHeaders: { from: [message.from ?? ''], to: message.to, messageId: message.messageId, subject: message.subject ?? '' },
     tags,
   };
   const delivery = (to: string): SesEvent => ({
@@ -237,7 +245,7 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
       case 'transientbounce':
         return [bounce(to, 'Transient', 'MailboxFull', '4.2.2', 'smtp; 452 4.2.2 mailbox full')];
       case 'suppressionlist':
-        return [bounce(to, 'Permanent', 'OnAccountSuppressionList', '5.1.1', 'Amazon SES did not send the message to this address because it is on the suppression list for your account.')];
+        return [bounce(to, 'Permanent', 'Suppressed', '5.1.1', 'Amazon SES did not send the message to this address because it is on the suppression list for your account.')];
       case 'complaint':
       case 'complaintnotype':
         return [

@@ -124,7 +124,7 @@ describe('events, throttle and stats (FE-53)', () => {
     expect(all.find((e) => e.eventType === 'Complaint')).toMatchObject({
       complaint: { complainedRecipients: [{ emailAddress: 'complaint@simulator.amazonses.com' }], complaintFeedbackType: 'abuse' },
     });
-    expect(all.find((e) => e.mail.tags.delivery_id?.[0] === '4')?.bounce?.bounceSubType).toBe('OnAccountSuppressionList');
+    expect(all.find((e) => e.mail.tags.delivery_id?.[0] === '4')?.bounce?.bounceSubType).toBe('Suppressed');
     expect(all.find((e) => e.mail.tags.delivery_id?.[0] === '6')?.bounce?.bounceType).toBe('Transient');
     const noType = all.find((e) => e.mail.tags.delivery_id?.[0] === '8' && e.eventType === 'Complaint')!;
     expect(noType.complaint).toBeDefined();
