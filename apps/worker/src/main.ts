@@ -3,7 +3,7 @@ import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
 import { createDb, createJobsQueue, createRedis, createSendQueue, createUploadSource, delivery, loadConfig } from '@postwoman/core';
 import { startEventsConsumer } from './events.js';
-import { createJobsWorker, scheduleReconciler } from './jobs.js';
+import { createJobsWorker, scheduleJobs } from './jobs.js';
 import { createSendWorker } from './send.js';
 
 // `all` locally; `send` and `jobs` are the two ECS services (architecture.md §4.3).
@@ -54,7 +54,7 @@ const events =
   jobsRole && config.SES_EVENTS_QUEUE_URL
     ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger })
     : null;
-if (jobsRole) await scheduleReconciler(jobsQueue); // every minute (SA-30 P-10)
+if (jobsRole) await scheduleJobs(jobsQueue); // the reconciler and partition maintenance
 logger.info({ role, queues: ROLES[role], sesEvents: !!events }, 'worker started');
 
 process.on('SIGTERM', async () => {

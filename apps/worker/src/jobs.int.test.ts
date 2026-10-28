@@ -4,7 +4,7 @@ import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createJobsWorker } from './jobs.js';
+import { createJobsWorker, PARTITION_JOB, scheduleJobs } from './jobs.js';
 
 // The jobs worker end to end on real Redis and Postgres (SA-23 R3, R5; IE-22 A7, A8): jobs added by
 // the api's enqueueImport run, and a job out of attempts fails its import.
@@ -96,6 +96,45 @@ describe('jobs worker', () => {
     } finally {
       await worker.close();
       await jobs.close();
+      connection.disconnect();
+      producer.disconnect();
+    }
+  });
+
+  it('schedules the reconciler (every minute) and partition maintenance (hourly); a maintenance run heartbeats (FE-50, IE-25)', { timeout: 60_000 }, async () => {
+    const connection = createRedis(redisUrl, { blocking: true });
+    const producer = createRedis(redisUrl);
+    const jobs = createJobsQueue(producer);
+    const lines: Record<string, unknown>[] = [];
+    const logger = pino({ level: 'info' }, { write: (l: string) => void lines.push(JSON.parse(l) as Record<string, unknown>) });
+    const send = createSendQueue(producer);
+    const worker = createJobsWorker({
+      connection,
+      logger,
+      materialise: { db: app.db, send, chunkSize: 50 },
+      reconcile: { db: app.db, jobs, send },
+      imports: { db: app.db, pool: app.pool, uploads: { get: async () => null, delete: async () => undefined } },
+    });
+    try {
+      await scheduleJobs(jobs);
+      await scheduleJobs(jobs); // upserted, not duplicated, on every start
+      const schedulers = await jobs.getJobSchedulers();
+      expect(schedulers.map((j) => [j.key, j.every]).sort()).toEqual([
+        ['partition-maintenance', 3_600_000],
+        ['reconciler', 60_000],
+      ]);
+      await jobs.add(PARTITION_JOB, {}, { removeOnComplete: true });
+      await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'partition_maintenance'));
+      expect(lines.some((l) => l.event === 'job_heartbeat' && l.job === 'partition_maintenance')).toBe(true);
+      // The reconciler ran too (its first scheduled run is immediate) and beat.
+      await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'reconciler'));
+      expect(lines.filter((l) => l.msg === 'job failed')).toEqual([]);
+    } finally {
+      await worker.close();
+      await jobs.removeJobScheduler('reconciler');
+      await jobs.removeJobScheduler('partition-maintenance');
+      await jobs.close();
+      await send.close();
       connection.disconnect();
       producer.disconnect();
     }

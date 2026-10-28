@@ -27,6 +27,11 @@ export function createJobsWorker({
       if (job.name === recipients.IMPORT_JOB) return recipients.runImport(imports, (job.data as { importId: number }).importId);
       if (job.name === delivery.MATERIALISE_JOB) return delivery.materialise(materialise, (job.data as { runId: number }).runId);
       if (job.name === delivery.RECONCILE_JOB) return reconcileTick(reconcile, logger);
+      if (job.name === PARTITION_JOB) {
+        // pg_partman makes the coming deliveries/delivery_events partitions ahead (arch §5.2, infra.md §9).
+        await imports.pool.query('SELECT ops.run_partition_maintenance()');
+        return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'partition_maintenance' });
+      }
       logger.warn({ job: job.name }, 'no processor yet');
     },
     { connection },
@@ -44,9 +49,17 @@ export function createJobsWorker({
   return worker;
 }
 
-/** The reconciler runs every minute as a BullMQ job scheduler (arch §7.2): one per type, upserted at start. */
-export const scheduleReconciler = (jobs: JobsQueue) =>
-  jobs.upsertJobScheduler('reconciler', { every: 60_000 }, { name: delivery.RECONCILE_JOB, opts: { removeOnComplete: true, removeOnFail: true } });
+export const PARTITION_JOB = 'partition_maintenance';
+
+/**
+ * BullMQ job schedulers (arch §7.2), one per type, upserted when a jobs-role worker starts: the
+ * reconciler every minute (SA-30 P-10) and partition maintenance every hour (its heartbeat alarms after 2 h).
+ */
+export async function scheduleJobs(jobs: JobsQueue) {
+  const opts = { removeOnComplete: true, removeOnFail: true };
+  await jobs.upsertJobScheduler('reconciler', { every: 60_000 }, { name: delivery.RECONCILE_JOB, opts });
+  await jobs.upsertJobScheduler('partition-maintenance', { every: 3_600_000 }, { name: PARTITION_JOB, opts });
+}
 
 /** One tick plus its metrics (infra.md §7.1); the heartbeat only after it succeeded, so a missing one alarms. */
 async function reconcileTick(deps: delivery.ReconcileDeps, logger: Logger) {
