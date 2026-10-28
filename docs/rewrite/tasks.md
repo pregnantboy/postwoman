@@ -1,6 +1,8 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-28, Sprint 5 accepted; Sprint 6 chosen, not planned yet)
+## Resume here (2026-10-28, Sprint 6 planned on `build/sprint-6`; awaiting the human's go-ahead)
+
+- **Sprint 6 plan written** (tables below, rulings D-098). Next: human go-ahead, then spawn the team and brief it.
 
 - **State:** Sprint 5 built and reviewed on `build/sprint-5` (off `build/sprint-4`), not pushed. Stories done: S-014 (api serves the
   SPA), S-040 (CSV upload + import), S-041 (recipient review), S-034 (citizen email theme), S-050 (test send). Mid-sprint the human
@@ -10,7 +12,6 @@
   Sign in, create a campaign, upload `postman_sample.csv`, review recipients, write the message, send a test, see it in the sink.
   Send/Schedule stay unavailable ("Sending arrives in a later release.") until S-052a.
 - **Sprint 6 (D-097, human 2026-10-28): "Sending for real"** = S-051, S-052a, S-052b (local parts; staging load test waits for Pulumi), S-060.
-  Not planned yet: a fresh PM session writes the Sprint 6 tables, shows the plan, and waits for the go-ahead before code.
   Carry into S-052a: import flip re-checks draft status; non-prod recipient allowlist (SA-23 D16). Send/Schedule lose "Sending arrives in a later release." (D-096).
 - **Later candidates:** S-042/S-043 mailing lists, S-070 unsubscribe, S-033 allowed image hosts (closes Q-031).
 - **Carried items:** import flip re-checks draft status and the non-prod recipient allowlist (S-052a); app `img-src` (S-033).
@@ -23,6 +24,93 @@
 - **Still open from Sprint 4 (human):** editor screen-reader pass (43 checks), Google Docs/Outlook paste samples, push branches.
 - **Housekeeping:** stale worktree from an earlier session at `/private/tmp/claude-502/.../b9cd32ba-.../scratchpad/s001`;
   teammates wrote two notes to the human's auto-memory (`route-inconsistencies-to-pm.md`, `one-edit-path-per-thing.md`).
+
+# Sprint 6 (build): Sending for real (planned, awaiting go-ahead)
+
+Stories: **S-051** (send confirmation), **S-052a** (send pipeline core), **S-052b** (resilience; local parts only, the
+500k staging load test waits for the human's Pulumi staging), **S-060** (SES delivery events). Branch `build/sprint-6`
+off `build/sprint-5` (D-097). Outcome: an officer presses Send on a ready campaign, confirms, and every recipient's
+email arrives in the local mail sink once; the campaign page shows Sending, then Sent with counts; fake SES delivery,
+bounce and complaint events update the counts and blacklist bounced and complaining addresses.
+
+**Scope rulings (D-098, PM defaults):** Send goes live; Schedule stays unavailable with "Scheduling arrives in a later
+release." (S-054). After a send the page shows a minimal read-only status (Starting, Sending, Sent, with counts);
+full live progress is S-061. No completion email (S-058). No auto-halt (S-057) and no Stop (S-055). S-053's
+send-start suppression is covered by materialise using `eligible_recipients()`; its report half waits for S-062.
+Real sends keep the placeholder unsubscribe link (`/unsubscribe/test` pattern) and no List-Unsubscribe headers;
+the opaque per-delivery link and RFC 8058 headers come with S-070, which must land before any send to citizens.
+Non-prod recipient allowlist (arch §8.2) is built now. Local load test: 100k recipients (S-052b local).
+
+**Two engineers, two tracks.** fullstack-engineer = pipeline track (S-052a, S-052b). fullstack-engineer-2 = events and
+UI track (S-060, S-051). Order: SA-30, IE-25 and UX-32/UX-33 before code that depends on them; FE-47 (spike) and
+FE-53 (fake SES events) start at the go-ahead. **FE-47's result goes to system-architect and the PM before FE-49
+starts.** Junction: fullstack-engineer owns `POST /api/campaigns/:id/send` and `packages/contracts/src/send.ts`
+(announced to fullstack-engineer-2 as soon as the shape is fixed); fullstack-engineer-2 owns the run status read API
+and `packages/contracts/src/run.ts`. FE-51's load test needs FE-53's throttle hook.
+
+**Process (D-038, D-078):** only engineers write code; reviewers review commit ranges and reply with pass/fail and
+file:line; architect and infra expert cross-review each other (SA-32, IE-26); a story is done when its backlog AC
+pass with lint, typecheck and test output shown. Everyone commits only their own paths with
+`git commit -m ... -- <paths>`; PM commits ux-designer's `ux/` files. Engineers save review screenshots to
+`apps/web/ux-review/` (gitignored), one at 1280×720 in every UI review. **Only the PM gives design or layout rulings
+to engineers;** reviewers send inconsistencies to the PM. **Shared files** (D-078 list plus, this sprint,
+`apps/worker/src/main.ts`, `packages/core/src/queues.ts`, `packages/core/src/delivery/schema.ts`,
+`packages/testkit/src/fake-ses.ts`): edits are small and additive, announced to the other engineer first, and
+committed in the same step. Nobody pushes or opens PRs.
+
+## fullstack-engineer (builds: pipeline track)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-47 | Spike: BullMQ Pro global limiter with groups (FE-2 A6) | arch §6.2 (limiter, groups); ADR-0001; BullMQ Pro docs (Context7); `packages/core/src/queues.ts` | `notes/fullstack-engineer-s052-spike.md`, throwaway test under `apps/worker/` | Measured with a local Redis: does a queue-level `limiter` cap jobs across many groups at once (e.g. 7 jobs/s with 50 groups)? does `worker.rateLimit` + `RateLimitError` work inside a group? does `pauseGroup` stop a group mid-run? Numbers and the code used are in the note; result sent to system-architect and the PM **before FE-49 starts** | todo |
+| FE-48 | S-052a part 1: send route + materialise | backlog S-052a; arch §5.1 `campaign_runs`, `deliveries`, §6.1 step 3, §6.5, §7.2; SA-30 checklist; arch §8.2 allowlist; legacy `legacy/backend/src/core/middlewares/campaign.middleware.ts#canSendCampaign` | `packages/core/src/delivery/`, `apps/api/src/` send route, `packages/contracts/src/send.ts`, int tests | `POST /api/campaigns/:id/send { version }`: owner-only (404 for others), draft version check (409 `version_conflict`), same blockers as the campaign page re-checked on the server (409 `send_blocked` with codes), one-shot (second click 409), run + `campaign.send_started` audit in one transaction, `jobs:materialise` (`jobId = materialise-<runId>`) added after commit; materialise writes `deliveries` from `eligible_recipients()` in chunked `INSERT … SELECT`, `chunk_no` of 50, `addBulk` of `send-<runId>-<chunkNo>` jobs, run `running`; the import flip refuses when the campaign is no longer a draft (carried, SA-23); non-prod recipient allowlist from config (refused rows recorded, never sent; production refuses to start with an allowlist set, or as SA-30 rules); contract announced to fullstack-engineer-2; SA-33, IE-27 pass | todo |
+| FE-49 | S-052a part 2: send processor on worker-send | arch §6.2 "Processing a job", §7.1; FE-47 result; SA-30; `packages/core/src/providers/mail.ts` (`buildEmail`); `packages/templating/` | `apps/worker/src/`, `packages/core/src/delivery/`, int tests | `send` queue with group per run and the global limiter from config (`0.8 × 0.9 × quota / 50`, D-028); job skips unless the run is `running`; claim only `queued` rows with a 180 s lease; render with the test-send chain (`template()` → `renderEmail` → `buildEmail`, "<name> via Postman" encoded, D-066/D-067); SES v2 `maxAttempts: 1`, `EmailTags` `delivery_id` and `run_id`, `ConfigurationSetName` from config (IE-25); every outcome classified per arch §7.1; results in one batched forward-only UPDATE; run status re-checked every 10 messages; int test shows a redelivered job sends nothing twice; SA-33, IE-27 pass | todo |
+| FE-50 | S-052b: resilience | backlog S-052b; arch §6.2 step 5, §6.5, §7.1, §7.3; SA-30 | `apps/worker/src/`, `packages/core/src/delivery/`, int tests | Throttle returns unattempted and throttled rows to `queued` then `rateLimit` + `RateLimitError`; not-sent transient retries with backoff, `failed` after 3 attempts; `account_blocked` pauses the `send` queue and logs an alarm metric; sweeper (every minute) turns expired leases into `unconfirmed`, never `queued`; reconciler (every minute, `running` runs only) re-adds missing chunk jobs; run becomes `done` when nothing is `queued` or `sending`, and the campaign shows as sent; heartbeat metrics per IE-25; int tests for each path (Redis flushed mid-run, worker killed mid-chunk); SA-33, IE-27 pass | todo |
+| FE-51 | S-052b local load test | FE-53 throttle hook; backlog S-052b AC (staging numbers for reference) | `scripts/` load-test script, `notes/fullstack-engineer-s052b-load.md` | One command runs 100k recipients through the compose stack against fake SES at the configured 360/s with injected throttling and one worker restart mid-run: zero duplicate `delivery_id`s in the sink, zero throttle-caused `failed` rows, every row `accepted` or explained; duration, peak Redis memory and worker memory recorded; runnable by the human | todo |
+| FE-52 | Review fixes + local guide | SA/IE/PM review messages | fix commits, `README.md` Local development | Every finding fixed or disputed in writing to the PM; README shows how to send a campaign and run the load test locally; commands verified by running them | todo |
+
+## fullstack-engineer-2 (builds: events and UI track)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-53 | Fake SES: events to ElasticMQ + test hooks (first) | IE-25 event shape (start from AWS's SES event JSON, align when IE-25 lands); `packages/testkit/src/fake-ses.ts`; `docker/elasticmq.conf`; arch §6.4 | `packages/testkit/src/`, compose if needed, tests | For each accepted message the fake puts SES-shaped Delivery events (raw SNS delivery, with `mail.tags`) on `provider-events`; SES mailbox-simulator style addresses produce Bounce (permanent), Complaint and Reject; a throttle hook (rate or on/off, via env or an HTTP endpoint) returns `TooManyRequestsException`; a counting mode keeps memory flat for 100k messages while the sink UI still shows recent mail; hooks announced to fullstack-engineer (FE-51 needs them); IE-28 pass | todo |
+| FE-54 | S-060 events ingest | backlog S-060; arch §6.4, §5.1 `delivery_events`, `email_blacklist`; SA-30 precedence table; IE-25; legacy `legacy/backend/src/email/utils/callback/parsers/ses.ts` (fixes :221-229) | `apps/worker/src/` (jobs role), `packages/core/src/delivery/`, int tests | SQS consumer on the jobs role, batched per receive; `delivery_events` deduped on the event id; legacy precedence and out-of-order guard (Open never overrides an error, nothing moves a delivery backwards); an event for an `unconfirmed` row reconciles it; hard bounces and complaints add to `email_blacklist`; OTP/test mail events (`kind` tags) are ignored safely; unknown or failing messages retry, then reach the DLQ; int tests replay every event twice and out of order; SA-34, IE-28 pass | todo |
+| FE-55 | S-051 Send live + confirm dialog | backlog S-051; J5; D-009; `ux/mockups/campaign-page.html` `#dlg-confirm`; UX-33; FE-48 contract; `apps/web/src/campaigns/` | web, Playwright | Buildability of UX-32/UX-33 confirmed to the PM before building; Send enabled when every section is ready ("Send to N recipients"), Schedule keeps a reason (D-098); confirm dialog per J5 (Campaign, From, Subject, Recipients with file name, Starts Now; "Go back" gets focus; "Starting…" in flight, not dismissable; every send error shown in the dialog with Try again, never swallowed); preview Previous/Next/Find across rows checked against J5 and gaps fixed; e2e: send a ready campaign and see every recipient in the sink; axe; screenshots incl. 1280×720; UX-36, SA-34 pass | todo |
+| FE-56 | Post-send status state + run status API | UX-32; D-093 (4); arch §5.1 `campaign_runs`, stats shards; S-061 (later, not this sprint) | `apps/api/src/`, `packages/contracts/src/run.ts`, web, Playwright | Owner-only read API with run status and counts (queued, accepted, delivered, bounced, complained, failed, unconfirmed) from Postgres, cheap at 1M rows (SA-30 rules how); the campaign page after send is read-only and shows Starting, Sending or Sent with the counts, polling politely; campaign list shows Sending/Sent; "Tell us how this went" link only after Sent (F-93); e2e + axe; screenshots incl. 1280×720; SA-34, UX-36 pass | todo |
+| FE-57 | Review fixes + local guide | SA/IE/UX/PM review messages | fix commits, `README.md` | Every finding fixed or disputed in writing to the PM; README shows how to trigger a bounce and a complaint locally and see the counts change; commands verified by running them | todo |
+
+## system-architect (specs and reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-30 | Sprint 6 checklists before code | arch §5.1, §6, §7, §8.2, §8.3; ADR-0001, ADR-0003; backlog S-051, S-052a, S-052b, S-060; D-098 | `notes/system-architect-sprint6-checklists.md`, sent to both engineers, infra-expert and the PM | Testable items for: send route (blockers, version, one-shot, audit details), `campaigns.status` and `campaign_runs.status` transitions, materialise SQL and chunking, claim/lease and forward-only writes, SES v2 error-to-class mapping, reconciler and sweeper rules, event precedence table and dedupe, blacklist writes, allowlist location and production rule, run status counts (stats shards or a query), what the deferred unsubscribe link means for staging; open questions listed for the PM | todo |
+| SA-31 | Rule on the FE-47 spike | FE-47 note | `architecture.md` §6.2 (if it changes), message to PM and fullstack-engineer | States whether the limiter design in §6.2 holds; if not, a replacement the engineer can build, sent before FE-49 starts | todo |
+| SA-32 | Cross-review IE-25 | `infra.md` §6 (IE-25) | message to infra-expert + PM | Agree or disagree per point (event shape, queue settings, config keys, IAM, which worker runs ingest) with reasons; disagreements go to the PM | todo |
+| SA-33 | Review FE-48..FE-51 | commit ranges, SA-30 | messages; log in checklist file | Pass/fail per item with file:line; duplicate-send proof checked in tests and the load-test note | todo |
+| SA-34 | Review FE-53..FE-56 | commit ranges, SA-30 | same | Same; precedence and out-of-order tests, send route used as specified by the UI, read API cost | todo |
+| SA-35 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | todo |
+
+## infra-expert (specs and reviews)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-25 | SES events + send config spec, before code | infra.md §1, §4.3, §6, §9, §12; arch §6.2-§6.4; `docker/elasticmq.conf` | `infra.md` §6, §9, §12 | States: configuration set name and event destinations; SNS→SQS raw delivery and a sample event JSON per type the fake must match; consumer settings (batch, visibility, DLQ); config keys for SES quota, limiter rate, chunk size, config set, allowlist per environment; worker-send sizing and env; metrics and alarms (heartbeats, unconfirmed rate, stuck runs, `account_blocked`); sent to both engineers, system-architect and the PM | todo |
+| IE-26 | Cross-review SA-30 for ops | SA-30 checklist | message to system-architect + PM | Agree or disagree per item: Redis memory for 20k jobs under `noeviction`, `removeOnFail`, connection counts, lease vs DB failover, sweeper and reconciler load at 1M rows | todo |
+| IE-27 | Review FE-48..FE-51 infra-facing changes | commit ranges | messages; `notes/infra-expert-sprint6-checklist.md` | Config keys, compose, worker roles, metrics match IE-25; `docker compose config` parses; pass/fail with file:line | todo |
+| IE-28 | Review FE-53, FE-54 | commit ranges | same | Fake event shape matches real SES; SQS consumer settings and DLQ match IE-25 | todo |
+| IE-29 | 500k staging load-test runbook | backlog S-052b; FE-51 note; infra.md §9 | `infra.md` (new section) | Steps the human runs after Pulumi staging: SES mailbox-simulator recipients, quota and limiter values, what to watch, pass criteria (500k at 360/s in ≤ 25 min, zero duplicates, zero throttling failures left `failed`), how to clean up | todo |
+| IE-30 | Keep infra.md in step + Pulumi notes | sprint code | `infra.md` | Matches the code at sprint end; new env, IAM, alarms listed for the human's Pulumi | todo |
+
+## ux-designer (designs and reviews; no shell, PM commits `ux/`)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-32 | Post-send status state | D-093 (4), D-098; J7; `ux/mockups/campaign-page.html`; `ux/visual-design.md` | `ux/mockups/campaign-page.html` (new states) | Whole screens: Starting, Sending (counts), Sent (counts incl. bounced, complained, failed, unconfirmed with plain explanations), read-only sections; list row chips Sending/Sent; feedback link after Sent; 1280×720 and narrow; copy final; sent to the PM | todo |
+| UX-33 | Send-live states and confirm dialog errors | J5; D-009, D-096, D-098; `#dlg-confirm` | `ux/mockups/campaign-page.html` | Send enabled label, Schedule unavailable reason, confirm dialog final copy for: in flight, service busy, campaign changed in another tab, a blocker appeared since opening, already sent, non-prod allowlist refusal; copy final; sent to the PM | todo |
+| UX-34 | A11y spec for the confirm dialog and status polling | `ux/accessibility.md`, `ux/components.md`; WCAG 2.2 AA | `ux/components.md` (SendConfirmDialog, RunStatus), `ux/accessibility.md` | Focus on open, close and error; live region rules for status changes (announce state changes, not every count); sent to the PM | todo |
+| UX-35 | Buildability pass with fullstack-engineer-2 (via the PM) | UX-32, UX-33; FE-55/FE-56 replies | findings to the PM | Every point fullstack-engineer-2 flags is answered or the design changed; PM rules on disagreements | todo |
+| UX-36 | Review built UI | FE-55, FE-56 screenshots in `apps/web/ux-review/` | findings to the PM only | Matches UX-32/UX-33; focus, live regions, contrast, copy; each finding with a screenshot path | todo |
+| UX-37 | Keep ux/ in step | sprint outcome | `ux/` (journeys J5, J7) | Docs match what was built | todo |
 
 # Sprint 5 (build): CSV recipients, review, email theme, test send (done)
 
