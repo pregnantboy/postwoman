@@ -532,3 +532,6 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
   page, so the officer isn't misled about the send, but the dialog's wording is off. Copy/state choice is the PM's.
 - Ruled D-102 (11): the dialog stays open with "We couldn't save your latest changes, so nothing was sent." and Try
   again; fix in FE-57. Re-check when it lands.
+- E5 **pass** at `d0c9509`: the loop catches any `handleBatch` failure, logs name and code, waits 1 s, carries on
+  (`apps/worker/src/events.ts`); unit test. `elasticmq.conf:9` comment reworded. FE-56 `recipientAllowlist` fix
+  confirmed at `b8490d1` (`apps/api/src/auth.ts:86`, int test for set, `*` and unset). FE-54 and FE-56 have no open items.
