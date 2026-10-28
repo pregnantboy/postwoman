@@ -47,6 +47,11 @@
    It's one join on `(scope_type, scope_id, recipient_normalised)` with a partial index. Skipped
    recipients are kept as rows with `skipped_blacklisted` / `skipped_unsubscribed`, so counts and
    reports explain them. The review step (D-008) shows them before send, counted against the same scope.
+   **Sprint 6 note (SA-35, 2026-10-28):** as built, materialise inserts only eligible rows
+   (`recipients.eligibleRecipients`, D-098 (4)); skipped recipients are not yet written as `skipped_*` rows. The
+   report half of S-053 waits for S-062, and that story must add them at materialise (status `skipped_*`, no chunk
+   job, counted in the shards' existing `skipped_*` columns), so the report shows who was skipped *at send time*
+   rather than a later live join.
 6. **Scope is not cross-applied:** a list unsubscribe doesn't suppress the officer's one-off
    campaigns, and an officer-scope unsubscribe doesn't suppress the officer's lists. This is
    predictable for officers; widening it is a policy change.
