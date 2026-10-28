@@ -345,20 +345,48 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
   facts: file, will-receive count, left-out counts, sender, subject, test status. Problems flag
   their section in red with the fix as a link (D-093); see §2.
 - **Send and Schedule** top right: unavailable with the reason until every section is Done; then
-  "Send to 4,812 recipients". Until the send pipeline lands (S-052a), they stay unavailable with
-  "Sending arrives in a later release." (D-096).
+  Send is live as "Send to 4,812 recipients", with "You'll see a summary before anything is sent."
+  under it. Schedule stays unavailable with "Scheduling arrives in a later release." until S-054
+  (D-098 (1); built in Sprint 6, replacing D-096's "Sending arrives in a later release.").
 - **Preview with recipient switcher:** "Row 2 · 1 of 4,812" with Previous / Next, in the right
   column. The preview shows the themed email as citizens see it.
 - **Confirm send dialog** (D-009): title "Send this campaign now?" and a definition list: Campaign,
   From, Subject, Recipients ("4,812 from flu-oct.csv"), Starts ("Now"). The primary button
   repeats the action and size: "Send to 4,812 recipients". The cancel button says "Go back" and
-  gets initial focus.
-  - While the request is in flight: the button shows "Starting…" and the dialog can't be
-    dismissed.
-  - On error: the dialog stays open and shows the reason, for example "We couldn't start this
-    campaign: the service is busy. Nothing was sent." with Try again.
-  - On success: go to the campaign page in the **Starting** state (J7). Feedback is a small "Tell
-    us how this went" link on that page after sending completes, not a modal (F-93).
+  gets initial focus. Under the summary: "Once sending starts, you can't stop it or take emails
+  back." (no Stop this sprint, D-098 (3)). Built in Sprint 6 (FE-55) as `mockups/campaign-page.html`
+  states 8a-8i:
+  - **Test environment** (8b): wherever a recipient allowlist is set (every non-production
+    environment, D-101 (1), D-102 (4)), a notice: "Postman only sends to addresses on this
+    environment's allowlist. If any recipient isn't on it, sending won't start."
+  - **In flight** (8c): the button shows "Starting…", both buttons are unavailable and Escape is
+    ignored.
+  - **Errors** stay in the dialog, above the summary, and take focus. Each says what did and
+    didn't happen (D-100, D-102):
+    - Busy or server error (8d): "We couldn't start sending. Nothing was sent." / "Postman is busy
+      or had a problem. Try again in a minute. If it keeps happening, contact us." with Try again.
+    - Saving the latest edits failed just before Send (8d's layout, D-102 (11)): "We couldn't
+      save your latest changes, so nothing was sent." with Try again.
+    - No reply (8e): "We didn't hear back, so we don't know if sending started." / "Check your
+      internet connection, then try again. If sending already started, we'll show you its status
+      instead. Nobody gets the email twice." Try again is safe: the route is one-shot, so a retry
+      that finds the run started lands on 8h (D-100 (1), D-102 (1)).
+    - Changed in another tab (8f): "This campaign was changed in another tab or window. Nothing was
+      sent." with only "Load the latest version".
+    - Something needs fixing (8g): "Something needs fixing before you can send. Nothing was sent."
+      with the blockers in section-flag wording and "This changed after you opened this summary,
+      for example in another tab."; only "Go back to the campaign" (focus to the first flagged
+      section).
+    - Not on the allowlist (8i, non-production): "312 recipients aren't on this test environment's
+      allowlist. Nothing was sent." / "Upload a file with only test addresses, for example ones
+      ending in @simulator.amazonses.com." Go back only; shown on its own even with other blockers
+      (D-101 (2), D-102 (3)).
+    - Already sending (8h): "This campaign has already started sending." / "It was started from
+      another tab or window, or your earlier click went through. Nobody gets the email twice."
+      with only "See sending status".
+  - On success: the dialog closes and the page becomes the **Starting** status (J7), with focus on
+    its heading. Feedback is a "Tell us how this went" link on that page once it's Sent, never a
+    modal and never in the dialog (F-93).
 - **Schedule dialog** (F-46): date and time inputs labelled "Singapore time (SGT)". A live
   sentence under them: "Sends on Tue 20 Oct 2026, 9:00 am SGT, in 4 days." (useSend shows a
   similar readout, `reference/usesend/apps/web/src/app/(dashboard)/campaigns/schedule-campaign.tsx:243-251`,
@@ -455,7 +483,40 @@ browser and never stored; it's lost on refresh or going back (#7, lines 163-166)
 (#13). Retry is shown during normal sending (#16). Halted is a dead end (#17). Report availability
 is in a tooltip only (#20).
 
-**New:** one campaign page with a status banner, progress, breakdown and report.
+**Built in Sprint 6 (FE-56; D-098 (2), D-100..D-102; `mockups/campaign-page.html` 9a-9f).** After
+Send the campaign page becomes a minimal read-only status page: no Rename, Edit, Stop, retry or
+report, and no completion email (D-098 (3)). It has a header badge, a banner with the heading, one or
+two sentences and "Updated hh:mm:ss am", a table "What happened to each email", "What you sent"
+(To with "N left out when you reviewed it", From, Subject, Started, Last test) and the preview.
+- **Starting** (run materialising): "Starting…" / "Postman has your campaign and is getting 4,812
+  emails ready. Sending begins in a few seconds." / "You can leave this page. Sending carries on."
+  No table yet.
+- **Sending** (running): "Sending: 1,250 of 4,812 done" (done = everything no longer waiting), a
+  navy progress bar, and the table with "Not sent yet".
+- **Sent** (done): "Sent to 4,795 of 4,812" (accepted + delivered + complained, so the number never
+  drops at the switch, D-100 (2)); when any bounced, failed or are unconfirmed, a sentence naming
+  only those ("12 bounced, 3 failed and 2 are unconfirmed."); "Finished at 11:04 am SGT. Results
+  from email providers can keep arriving for a few hours, so these numbers may still change." and
+  "Tell us how this went" (legacy's FormSG form, address prefilled, URL from config, D-100 (4)).
+  The badge stays "Sent" whatever the counts (D-100 (3)).
+- **Nobody left** (done with 0 recipients, D-101 (5)): "Nobody was left to send to" / "Between your
+  review and the start of sending, everyone who was going to get this email either unsubscribed
+  or had an earlier email bounce or get reported as spam. Postman didn't send any emails." /
+  "Finished at … To send this message to other people, create a new campaign." No table; To reads
+  "flu-oct.csv · nobody left to send to".
+- **Table rows** (D-102 (7), (8)): Delivered (incl. opened), Waiting for a result, Not sent yet
+  (sending only; recipient_count − counted), Bounced, Reported as spam, Failed (incl. rejected),
+  Unconfirmed, then Total (= recipient_count). Each has a plain meaning; zero rows stay, muted.
+  Under 640 px each row stacks: status and count on one line, meaning under it.
+- **Polling:** every 5 s while Starting or Sending, every 60 s for 24 h after Sent (late bounces
+  and complaints, D-102 (6)), paused while the tab is hidden. A failed poll keeps the numbers with
+  "Couldn't refresh at … Showing numbers from … Retrying…" and Refresh now.
+- **Screen readers** hear state changes only ("Sending started.", "Sending finished. Sent to 4,795
+  of 4,812."), never counts (`accessibility.md` "Send and status").
+- **Campaign list:** Starting and Sending show "Sending"; done shows "Sent".
+
+**Target design (S-055..S-058, S-061, S-062; not built):** one campaign page with a status banner,
+progress, breakdown and report.
 
 | State | Banner (example) | Actions |
 |---|---|---|
