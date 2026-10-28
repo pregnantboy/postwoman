@@ -500,3 +500,17 @@ Unit 84/84, `core/delivery/events.int` 5/5, `worker/events.int` 1/1 (run by me).
   isn't in a try/catch and `loop` awaits `handleBatch` unguarded (`:52`), so one SQS error rejects the loop's promise,
   which nothing awaits until `stop`: an unhandled rejection takes worker-jobs down. Fix: catch it like the receive
   (`:45-49`); the messages come back and dedupe absorbs them. E5 open until the fix; I missed it.
+
+### SA-33 part 5: FE-49 fixes at `5579e7a`; partition maintenance at `365bf5a`, 2026-10-28
+
+- R19 **pass**: `classify.ts:24-35`: `CredentialsProviderError` and any other 4xx → `account_blocked`; 5xx and the
+  connect timeout (`/did not establish a connection/`) → `not_sent_transient`; request and socket timeouts stay
+  `ambiguous`. Throttle names are matched before the 4xx rule, so a 429 is still `throttled`. Table test uses the
+  three timeout messages verbatim from `@smithy/node-http-handler` 4.12.1 (27/27).
+- R16 **pass**: `throwOnRequestTimeout: true` in `createCampaignSes`; int test with a server that never answers ends
+  the chunk with the row `sending` (ambiguous).
+- Test-only fixes (throttle window tolerance, R25 race wait, timeouts) accepted.
+- Partition maintenance (PM add-on to FE-50): hourly `upsertJobScheduler('partition-maintenance')` calling
+  `ops.run_partition_maintenance()` on the writer pool, heartbeat after success (`apps/worker/src/jobs.ts`); matches
+  arch §5.2 and infra §7.1. Pass.
+- Still open (minor, from SA-34 part 3): `ORDER BY` in the result-write and sweep `FOR UPDATE` CTEs, not in `5579e7a`.
