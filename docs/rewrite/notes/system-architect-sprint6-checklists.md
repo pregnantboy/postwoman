@@ -514,3 +514,5 @@ Unit 84/84, `core/delivery/events.int` 5/5, `worker/events.int` 1/1 (run by me).
   `ops.run_partition_maintenance()` on the writer pool, heartbeat after success (`apps/worker/src/jobs.ts`); matches
   arch §5.2 and infra §7.1. Pass.
 - Still open (minor, from SA-34 part 3): `ORDER BY` in the result-write and sweep `FOR UPDATE` CTEs, not in `5579e7a`.
+- Lock order **pass** at `dc975b3`: `writeResults` locks every row it may touch in id order first, then the CTE also
+  orders by id; the sweep CTE orders by id; matches the ingest's id-order lock. FE-49 and FE-50 have no open items.
