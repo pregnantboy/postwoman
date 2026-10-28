@@ -496,3 +496,7 @@ Unit 84/84, `core/delivery/events.int` 5/5, `worker/events.int` 1/1 (run by me).
   them is possible. Postgres aborts one (40P01), and both sides retry (result write: not a 22/23/42 code; ingest: the
   one-by-one pass), so nothing is lost, but `ORDER BY d.id` in both `FOR UPDATE` CTEs avoids it.
 - Stale comment: `docker/elasticmq.conf:9` still says "deferred events"; P-8 no longer defers.
+- **Correction (infra-expert, IE-28):** E5 should have failed. `DeleteMessageBatch` (`apps/worker/src/events.ts:90-96`)
+  isn't in a try/catch and `loop` awaits `handleBatch` unguarded (`:52`), so one SQS error rejects the loop's promise,
+  which nothing awaits until `stop`: an unhandled rejection takes worker-jobs down. Fix: catch it like the receive
+  (`:45-49`); the messages come back and dedupe absorbs them. E5 open until the fix; I missed it.
