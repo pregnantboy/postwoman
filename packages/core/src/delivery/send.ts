@@ -174,6 +174,11 @@ async function writeResults(
   input: { runId: number; chunkNo: number; campaignId: number; finals: (Outcome & { id: string; attempt: number; status: string })[]; requeue: { id: string; attempt: number }[] },
 ) {
   const { runId, chunkNo } = input;
+  // Every row this write may touch, locked first and in id order, as the ingest locks them: no deadlock (SA-34).
+  const ids = JSON.stringify([...input.finals, ...input.requeue].map((r) => r.id));
+  await tx.execute(sql`
+    SELECT 1 FROM deliveries WHERE active_run_id = ${runId} AND chunk_no = ${chunkNo}
+      AND id IN (SELECT jsonb_array_elements_text(${ids}::jsonb)::bigint) ORDER BY id FOR UPDATE`);
   if (input.finals.length) {
     const data = JSON.stringify(
       input.finals.map((f) => ({ id: f.id, attempt: f.attempt, status: f.status, mid: f.messageId ?? null, cls: f.status === 'failed' ? f.cls : null, code: f.status === 'failed' ? f.code : null, detail: f.detail ?? null })),
@@ -182,7 +187,8 @@ async function writeResults(
       WITH u AS (SELECT * FROM jsonb_to_recordset(${data}::jsonb) AS x(id bigint, attempt int, status text, mid text, cls text, code text, detail text)),
       o AS (
         SELECT d.id, d.queued_at, d.status AS old FROM deliveries d JOIN u ON u.id = d.id AND u.attempt = d.attempt
-        WHERE d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status IN ('sending', 'unconfirmed') FOR UPDATE OF d)
+        WHERE d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status IN ('sending', 'unconfirmed')
+        ORDER BY d.id FOR UPDATE OF d)
       UPDATE deliveries d SET status = u.status, provider_message_id = coalesce(u.mid, d.provider_message_id),
         sent_at = CASE WHEN u.status = 'accepted' THEN now() ELSE d.sent_at END,
         error_class = u.cls, error_code = u.code, error_detail = u.detail, lease_until = NULL

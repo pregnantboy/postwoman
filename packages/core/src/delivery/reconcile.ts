@@ -78,13 +78,17 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileResult> {
   return out;
 }
 
-/** `sending` rows of the run past their lease become `unconfirmed`, never `queued` (arch §6.5, §7.1). */
+/**
+ * `sending` rows of the run past their lease become `unconfirmed`, never `queued` (arch §6.5, §7.1). Rows are
+ * locked in id order, as the ingest and the result write lock them, so they can't deadlock.
+ */
 async function sweep(db: DbWriter, runId: number): Promise<number> {
   return withTx(db, async (tx) => {
     const { rows } = await tx.execute(sql`
       WITH o AS (
         SELECT id, queued_at, status AS old, campaign_id FROM deliveries
-        WHERE active_run_id = ${runId} AND status = 'sending' AND lease_until < now() FOR UPDATE)
+        WHERE active_run_id = ${runId} AND status = 'sending' AND lease_until < now()
+        ORDER BY id FOR UPDATE)
       UPDATE deliveries d SET status = 'unconfirmed', lease_until = NULL FROM o
       WHERE d.id = o.id AND d.queued_at = o.queued_at
       RETURNING o.old, d.status AS new, o.campaign_id`);
