@@ -642,7 +642,7 @@ to an address on SES's suppression list has sub-type `Suppressed` (global) or `O
 | `bounce.bounceType`, `bounceSubType` | `Permanent` = hard bounce (blacklist); `Transient`/`Undetermined` = soft |
 | `bounce.feedbackId`, `complaint.feedbackId` | Part of the dedupe key |
 
-What each event does to a row (precedence, deferral, blacklist) is SA-30 P-8 and P-13, not this section. Blacklisted
+What each event does to a row (precedence, blacklist) is SA-30 P-8 and P-13, not this section. Blacklisted
 addresses go through `normaliseEmail` (P-13).
 
 **Dedupe key: SES events have no event id**, raw delivery removes the SNS `MessageId`, and the SQS `MessageId` differs
@@ -675,18 +675,17 @@ worker's own writes**: real SES can report a Delivery within a second, before th
 |---|---|
 | SNS topic `ses-events` (standard) | SSE-KMS with `data`. Topic policy: `ses.amazonaws.com` may `sns:Publish` with `aws:SourceAccount` = this account and `aws:SourceArn` = the two configuration-set ARNs. The `data` key policy grants `ses.amazonaws.com` `kms:GenerateDataKey*` and `kms:Decrypt` (SES publishing to an encrypted topic) |
 | Subscription | `sqs` → `provider-events`, `RawMessageDelivery=true`, no filter policy |
-| SQS `provider-events` (standard) | SSE-KMS with `data`; the key policy grants `sns.amazonaws.com` `kms:GenerateDataKey*`/`kms:Decrypt` with `aws:SourceArn` = the topic. Queue policy: `sqs:SendMessage` only from `sns.amazonaws.com` with `aws:SourceArn` = the topic; deny without `aws:SecureTransport`. Visibility timeout **60 s**, retention **4 days**, `ReceiveMessageWaitTimeSeconds` **20**, redrive to the DLQ at **maxReceiveCount 10**: an event for a row still `sending` is left on the queue and retried (SA-30 P-8), so `10 × 60 s` must stay well above the 180 s lease |
+| SQS `provider-events` (standard) | SSE-KMS with `data`; the key policy grants `sns.amazonaws.com` `kms:GenerateDataKey*`/`kms:Decrypt` with `aws:SourceArn` = the topic. Queue policy: `sqs:SendMessage` only from `sns.amazonaws.com` with `aws:SourceArn` = the topic; deny without `aws:SecureTransport`. Visibility timeout **60 s**, retention **4 days**, `ReceiveMessageWaitTimeSeconds` **20**, redrive to the DLQ at **maxReceiveCount 10** (10 × 60 s rides out a database failover or a short outage before a message reaches the DLQ) |
 | SQS `provider-events-dlq` | SSE-KMS with `data`; retention **14 days**; redrive-allow from `provider-events` only. Operators inspect it and redrive after a fix (`StartMessageMoveTask`, `Operator` permission set) |
 
 **Consumer (FE-54).** Runs in `worker-jobs` (and in `--role=all` locally).
 - `ReceiveMessage` with `MaxNumberOfMessages` 10, `WaitTimeSeconds` 20, the queue's 60 s visibility. **4 receive loops
-  per task** (a constant): about 800 events/s per task at about 50 ms per batch, against about 360/s of Delivery events
+  per task** (a constant): about 800 events/s per task at about 50 ms per batch, against about 350/s of Delivery events
   at full send rate; opens trickle in over hours.
 - Per receive: parse all, apply them in one transaction (dedupe insert, forward-only updates, blacklist), then
   `DeleteMessageBatch` for the ones handled. A batch must finish well inside 60 s; a late one is redelivered and dedupe
   absorbs it. If the transaction fails, retry the messages one by one, so one bad message doesn't hold back nine.
-- What's left on the queue (SA-30 P-8, P-13): an event for a row still `sending` (deferred; it returns after 60 s),
-  a database error, malformed JSON or a missing `eventType`. After 10 receives SQS moves it to the DLQ, so a person sees
+- What's left on the queue (SA-30 P-13): a database error, malformed JSON or a missing `eventType`. After 10 receives SQS moves it to the DLQ, so a person sees
   it. An unknown `delivery_id` (redacted, or a bad tag) is deleted with the `ses_event_unmatched` metric. OTP and test
   events (`kind` tag) change no `deliveries` row, but their hard bounces and complaints still blacklist the address
   (D-101 (3)).
@@ -697,11 +696,11 @@ worker's own writes**: real SES can report a Delivery within a second, before th
   subject. Log `eventType`, `mail.messageId` and `delivery_id`. The queue keeps that personal data for up to 4 days and
   the DLQ for 14, both encrypted with `data`.
 
-**Ordering race (settled in SA-30 P-8).** A Delivery can arrive while its row is still `sending`, because the chunk
-writes its results in one UPDATE after all 50 sends. Ingest defers such events, so the result write keeps its
-architecture §6.2 step 4 guard and always lands the SES message id. **Open ops point (IE-26):** under SA-30 P-10 a
-`sending` row whose worker died is swept to `unconfirmed` only when its run stalls, which for a large run can be its
-end, tens of minutes later; its events are deferred meanwhile and can reach the DLQ after 10 minutes.
+**Ordering race (settled in SA-30 P-8, revised after IE-26).** A Delivery can arrive while its row is still `sending`,
+because the chunk writes its results in one UPDATE after all 50 sends, or because the worker died. Ingest **applies**
+events to `sending` rows (they rank with `accepted`) and fills `provider_message_id` and `sent_at` from the event when
+they are empty; the worker's result write keeps its guard and skips such a row, so nothing counts twice. Nothing is
+deferred, so a dead worker's events no longer pile up towards the DLQ.
 
 ### 6.3 SES tenants (optional)
 
@@ -771,7 +770,6 @@ put ids in the log line as plain properties.
 | `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
-| `ses_event_deferred` (count) | ingest, an event left on the queue because its row is `sending` (SA-30 P-8, E18) | — | None; sizes visibility and `maxReceiveCount`; FE-51 records it |
 | `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
 | `job_failed` (count) | worker, BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
@@ -831,23 +829,27 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
 | SES max send rate (prod) | 500/s; daily 5 M |
 | Largest campaign | 500k planning, 1M design headroom |
 | Monthly volume | 10 M campaign + 1 M transactional |
-| Split (D-028; same formula as architecture v3 §6.2) | `usable = 0.9 × quota` = 450/s. Campaigns `0.8 × usable` = **360/s** via the BullMQ Pro global limiter on `send`. `other_reserve` = the remaining **90/s** via the Redis bucket `rl:ses:other` (transactional peak 50/s, plus test sends, OTP, digests, completion emails; used by `api` and `worker-jobs`). The split is static, because BullMQ's limiter can't borrow unused reserve |
+| Split (D-028; same formula as architecture v3 §6.2) | `usable = 0.9 × quota` = 450/s. Campaigns `0.8 × usable` = 360/s, rounded down to whole chunk jobs: **7 jobs/s = 350/s** (D-103) via the BullMQ Pro global limiter on `send`. `other_reserve` = the remaining **90/s** via the Redis bucket `rl:ses:other` (transactional peak 50/s, plus test sends, OTP, digests, completion emails; used by `api` and `worker-jobs`). The split is static, because BullMQ's limiter can't borrow unused reserve |
 
 **Throughput is set by the SES account rate.**
-- At 360/s, a 500k campaign takes about 23 min and 1M takes about 46 min. Legacy runs at 225/s per
+- At 350/s (D-103), a 500k campaign takes about 24 min and 1M takes about 48 min. Legacy runs at 225/s per
   campaign (`legacy/backend/src/core/config.ts:505-509`).
-- The `send` queue's global limiter is `floor(360 / C)` jobs/s. With C = 50, that is 7 chunk jobs/s.
+- The `send` queue's global limiter is `floor(0.8 × 0.9 × quota / C)` jobs/s. With C = 50, that is 7 chunk jobs/s.
+  The limiter is a fixed 1 s window that releases jobs at its edge, so each job paces its 50 sends across about 1 s
+  (D-103, SA-30 R17); SES then sees an even rate, not 350 messages at once.
 - useSend splits its SES quota the same way, as a transactional percentage
   (`reference/usesend/apps/web/src/server/service/email-queue-service.ts:51-64`).
 
 **`worker-send`.**
-- Tasks are 1 vCPU / 2 GB, BullMQ worker concurrency 4 chunk jobs per task. Each job sends its 50
-  messages with bounded concurrency (about 25 in flight).
-- Use an SES client with a keep-alive HTTPS agent and `maxSockets` of about 100. The SDK default of
+- Tasks are 1 vCPU / 2 GB, BullMQ worker concurrency **8** chunk jobs per task (IE-25 after SA-32). A paced job takes
+  about 1 s, so one task carries at most about 8 × 50 = 400 messages/s: one task reaches the full 350/s, and so does
+  the single local worker in FE-51's load test. With 4, one task would top out near 200/s. Each job has at most 10 SES
+  calls in flight (pacing keeps the real number near 5).
+- Use an SES client with a keep-alive HTTPS agent and `maxSockets` of about 100 (≥ 8 × 10). The SDK default of
   50 caps concurrency.
-- That is about 250 emails/s per task. Legacy measured about 200/s per process
-  (`legacy/docs/sending.md:126`).
-- 2 tasks cover 360/s. Autoscaling: min 1, max 6. **Not target tracking on waiting jobs:** the global limiter keeps
+- CPU is the open question: rendering at 350/s on 1 vCPU is unmeasured (legacy measured about 200/s per process,
+  `legacy/docs/sending.md:126`). FE-51 records worker CPU; if a task runs hot, the CPU step below adds a second one.
+- One task covers 350/s; a second comes from scaling. Autoscaling: min 1, max 6. **Not target tracking on waiting jobs:** the global limiter keeps
   thousands of chunk jobs waiting for the whole of a large run by design, so that target would always ask for the
   maximum. Instead, step scaling on `send_waiting` (§7.1): > 0 → 2 tasks; plus one task when CPU > 70% for 5 min, up
   to 6. Back to 1 when `send_waiting` = 0 for 15 min.
@@ -980,7 +982,7 @@ plus migrate 5, gives about 170.
 
 **Load test before launch** (staging temporarily at prod Aurora + ElastiCache classes, with a reader):
 - Acceptance (backlog S-052b): a **500k-recipient** campaign at the D-028 campaign rate. That is
-  360/s on a 500/s quota, about 23 min, against S-052b's "≤ 25 min" with zero duplicates. An
+  350/s on a 500/s quota (D-103), about 24 min, against S-052b's "≤ 25 min" with zero duplicates. An
   optional 1M run checks headroom.
 - Send it to the SES mailbox simulator, mostly `success@`, with a few % `bounce@` and
   `complaint@` to exercise auto-halt.
@@ -1001,21 +1003,21 @@ staging and prod alike.
 
 | Key | Services | Local compose | dev | staging | prod | Rule |
 |---|---|---|---|---|---|---|
-| `RECIPIENT_ALLOWLIST` (new) | api, worker | unset = everyone (the sink) | `*@simulator.amazonses.com` plus OGP test addresses | same | OGP test addresses until S-070 lands, then `*` | D-101 (1): **required whenever `NODE_ENV=production`** (every AWS environment), so a deployment that forgets it won't start; `*` is the explicit "everyone". Exact addresses and `*@domain` entries, comma-separated, lower case. Checked by the send route (refuses the send, D-101 (2)), the test send, and worker-send before each `SendEmail` (SA-30 P-12) |
+| `RECIPIENT_ALLOWLIST` (new) | api, worker | unset = everyone (the sink) | `*@simulator.amazonses.com,*@open.gov.sg` (OGP officer domain, so officers can test to their own inboxes; D-101 (6)) | same | OGP test addresses until S-070 lands, then `*` | D-101 (1): **required whenever `NODE_ENV=production`** (every AWS environment), so a deployment that forgets it won't start; `*` is the explicit "everyone". Exact addresses and `*@domain` entries, comma-separated, lower case. Checked by the send route (refuses the send, D-101 (2)), the test send (400 per address, D-101 (6)), and worker-send before each `SendEmail` (SA-30 P-12) |
 | `MAIL_FROM` | api, worker | `donotreply@postwoman.localhost` (default) | `info@mail.postman.gov.sg` | same | same | Production refuses anything else (D-099, FE-48) |
 | `APP_ORIGIN` | api, **worker** | `http://localhost:3000` (default) | `https://<app host>` | same | same | worker-send renders the crest URL and the placeholder unsubscribe link `${APP_ORIGIN}/unsubscribe/test` into every campaign email, so production must require an `https://` value for `worker` too, not only `api` (`config.ts:77` today) |
-| `SES_MAX_SEND_RATE` (new) | worker-send | `500` (default) | `1` (sandbox) | granted rate (≥ 500) | granted rate (500 assumed, Q-012) | The account's max send rate. Campaign rate = `0.8 × 0.9 × SES_MAX_SEND_RATE` (D-028) = 360/s at 500; the global limiter allows that ÷ `SEND_CHUNK_SIZE` jobs/s (7.2 at 500). Spread the jobs evenly over each second rather than in bursts, if FE-47 shows the limiter can (an SES rate limit is per second) |
+| `SES_MAX_SEND_RATE` (new) | worker-send | `500` (default) | `1` (sandbox) | granted rate (≥ 500) | granted rate (500 assumed, Q-012) | The account's max send rate. Limiter max = `floor(0.8 × 0.9 × SES_MAX_SEND_RATE / SEND_CHUNK_SIZE)` jobs per 1 s (D-103: 7 at 500, so 350 messages/s); each job paces its sends across about 1 s. In the dev sandbox this floors to 0: the code must use at least 1 job per window there, or dev never sends |
 | `SES_OTHER_RATE_PER_S` | api, worker-jobs | `90` (default) | `1` | `0.18 × granted` | `90` | Exists (Sprint 5). Set it to `0.2 × 0.9 × SES_MAX_SEND_RATE` whenever the quota changes |
-| `SEND_CHUNK_SIZE` (new) | worker | `50` (default) | 50 | 50 | 50 | C in architecture §6.2. A key only so a load test can try another size without a rebuild; materialise and the limiter must read the same value, so change it only with no run in flight |
-| `SEND_JOB_CONCURRENCY` (new) | worker-send | `4` (default) | 4 | 4 | 4 | BullMQ worker concurrency per task (§9) |
-| `SEND_INFLIGHT_PER_JOB` (new) | worker-send | `25` (default) | 25 | 25 | 25 | SES calls in flight per chunk job. The SES client's keep-alive agent needs `maxSockets` ≥ `SEND_JOB_CONCURRENCY × SEND_INFLIGHT_PER_JOB` (100) |
+| `SEND_CHUNK_SIZE` (new) | worker | `50` (default) | 50 | 50 | 50 | C in architecture §6.2. A key only so a load test can try another size without a rebuild. It **must divide 10,000**, materialise's batch, so `chunk_no` stays continuous across batches (SA-30 P-4); the schema should refuse other values. Materialise and the limiter read the same value, so change it only with no run in flight |
+| `SEND_JOB_CONCURRENCY` (new) | worker-send | `8` (default) | 8 | 8 | 8 | BullMQ worker concurrency per task: one task reaches 350/s with ~1 s paced jobs (§9). Each job holds a DB connection only for its claim and result write, so `DB_POOL_MAX` 10 fits |
+| `SEND_INFLIGHT_PER_JOB` (new) | worker-send | `10` (default) | 10 | 10 | 10 | Cap on SES calls in flight per chunk job. The SES client's keep-alive agent needs `maxSockets` ≥ `SEND_JOB_CONCURRENCY × SEND_INFLIGHT_PER_JOB` (80; use 100) |
 | `SES_CONFIGURATION_SET_TRACKING` (new) | worker-send | `pw-local-tracking` (default) | `pw-dev-tracking` | `pw-staging-tracking` | `pw-prod-tracking` | Sent as `ConfigurationSetName` on campaign mail. Production refuses the local default |
 | `SES_CONFIGURATION_SET_NO_TRACKING` (new) | api (OTP, test send), worker-jobs (later) | `pw-local-no-tracking` (default) | `pw-dev-no-tracking` | … | `pw-prod-no-tracking` | Same rule |
 | `SES_EVENTS_QUEUE_URL` (new) | worker-jobs | `http://sqs:9324/000000000000/provider-events` | `https://sqs.ap-southeast-1.amazonaws.com/<account>/provider-events` | same pattern | same pattern | The full URL. Don't call `GetQueueUrl`: ElasticMQ answers with `localhost`, which is wrong inside compose |
 | `SQS_ENDPOINT` (new) | worker-jobs | `http://sqs:9324` | unset | unset | unset | Local only; replaces the SDK's `AWS_ENDPOINT_URL_SQS` (D-082 pattern); production refuses it |
 | `SES_ENDPOINT` | api, **worker** | `http://ses:8005` | unset | unset | unset | Exists; compose must now set it on the worker too (§12) |
 
-`DB_POOL_MAX` 10 stays enough for worker-send: 4 concurrent jobs, each holding a connection only for its claim and
+`DB_POOL_MAX` 10 stays enough for worker-send: 8 concurrent jobs, each holding a connection only for its claim and
 its result transaction.
 
 ## 10. Monthly cost estimate
@@ -1224,7 +1226,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   - Every app task (api, worker-send, worker-jobs): `RECIPIENT_ALLOWLIST` (required; prod gets `*` only after S-070,
     D-101 (1)).
   - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`.
-  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY`, `SEND_INFLIGHT_PER_JOB`.
+  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY` (8), `SEND_INFLIGHT_PER_JOB` (10).
   - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`, `DB_POOL_MAX=15`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
   - Both worker services: `stopTimeout` 120 s (§9, §6.2).
   - IAM (§4.3): `ses:FromAddress` condition on every `ses:SendEmail` grant; `worker-jobs` gets `kms:Decrypt` on `data`
@@ -1299,3 +1301,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-20 | infra-expert (IE-24) | Sprint 5 code at 3d45b97 | infra.md against config, compose, SPA, upload and SES code | v0.13: §1 SPA as built, `/email/*` CORP, preview.html CSP (image-host IP leak until S-033); §6 `postman.gov.sg` identity, DKIM, MAIL FROM `bounce.`, DMARC none → quarantine → reject (D-089, Q-030), `MAIL_FROM` domain check; §7 `ses_busy` and worker-jobs memory alarms; §9 worker-jobs 1 vCPU / 2 GB without heap cap, Sprint 5 Redis keys; §12 `APP_ORIGIN`, `SES_OTHER_RATE_PER_S`. §1.1 upload bucket, CORS, lifecycle and D-082 keys checked: match |
 | 2026-10-20 | infra-expert (after SA-28) | §12 vs `architecture.md` §4.3 v4.9 and compose | Stale §12 rows | `s3` origins now listed as built; `api` serves the SPA and carries the S3/SES endpoints; `worker`/`worker-jobs` S3 env; intro cites Sprint 5 |
 | 2026-10-28 | infra-expert (IE-25) | Sprint 6 spec before code: SES events, send config, D-099 | Identity, event contract, consumer, config keys, metrics | v0.14: §6 identity `mail.postman.gov.sg` shared with legacy (9 DKIM CNAMEs across 3 accounts, MAIL FROM `pw-bounce.mail.postman.gov.sg`, no Postwoman DMARC record, shared-reputation notes), configuration-set use per mail kind; §6.1 event contract with samples, fields read, dedupe key proposal (no event id in SES events), simulator mapping; §6.2 SNS/SQS/KMS settings and the consumer; §7.1 metrics and alarms; §9 worker-send step scaling (not target tracking) and §9.1 config keys (allowlist per D-101 (1)); §4.3 `ses:FromAddress`, worker-jobs `kms:Decrypt` on `data`; §12 compose needs; §13 planned deltas; §14 Q-I16 rewritten, Q-I17. Aligned with SA-30 (d69608d) and D-101 after they landed: deferral of `sending`-row events and maxReceiveCount 10 (P-8), dedupe key and unknown-id deletion (P-13), suppression bounce is `bounced`, OTP/test blacklisting (D-101 (3)), sweep inside the reconciler (P-10) |
+| 2026-10-28 | system-architect → infra-expert (SA-32), IE-26 replies | IE-25 v0.14; SA-30 ops review | SA-32 agreed the event contract, queue settings, consumer, config sets, allowlist row, IAM, metrics; raised limiter floor (D-103), worker-send concurrency, chunk size dividing 10,000, the E18 metric. IE-26: all five points agreed by SA (4c71a99), P-8 revised so ingest applies events to `sending` rows | Applied: 7 jobs/s = 350/s with in-job pacing; `SEND_JOB_CONCURRENCY` 8 (one task reaches the full rate, FE-51 included) and `SEND_INFLIGHT_PER_JOB` 10; `SEND_CHUNK_SIZE` must divide 10,000; `ses_event_deferred` dropped, `ses_event_unexpected_state` kept; worker-jobs `DB_POOL_MAX` 15 settled; staging allowlist adds `*@open.gov.sg` (D-101 (6)). No open disagreements |
