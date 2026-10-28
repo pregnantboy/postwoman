@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.9 (2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.10 (2026-10-28, SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -627,8 +627,12 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
   `ses_busy` EMF count (limiter `ses_other`). A token bucket rather than a 1 s window, because a window edge would
   allow 2 × 90 in one second on top of 360/s of campaigns (SA-23 P-10). OTP and test sends go through it; OTP takes
   its token after its own limiters, and a failed send deletes the stored code. The split is static because BullMQ's limiter can't borrow
-  idle headroom. That's accepted (under-send, `legacy/docs/sending.md`). The spike must confirm that
-  the queue-level limiter also counts grouped jobs (FE-2 A6).
+  idle headroom. That's accepted (under-send, `legacy/docs/sending.md`). **Confirmed by the FE-47 spike (SA-31,
+  `notes/fullstack-engineer-s052-spike.md`, bullmq-pro 7.49):** the queue-level `limiter` counts grouped jobs across
+  every group and every worker (one Redis key), so every worker-send task sets
+  `limiter: { max: floor(0.8 × 0.9 × quota / C), duration: 1000 }` from the same config value (7 jobs/s, 350 msg/s
+  at a 500/s quota: `floor` under-sends by 10/s rather than overshoot). It is a fixed 1 s window: all 7 jobs start at
+  the window edge, so pacing inside the job (step 3) is required, not optional.
 - **SES client: `maxAttempts: 1`** (FE-2 A4). AWS SDK v3 retries by default up to 3 attempts and
   treats `ECONNRESET`, `ETIMEDOUT` and `TimeoutError` as retryable. For a non-idempotent `SendEmail`
   that is a hidden double-send. All retry decisions go through our error classes (7.1). Keep-alive
@@ -656,7 +660,8 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
   2. Claim: `UPDATE deliveries SET status='sending', attempt=attempt+1, lease_until=now()+'180 s'
      WHERE active_run_id=$1 AND chunk_no=$2 AND status='queued' RETURNING id, attempt, recipient, params`.
      A redelivered job gets only rows still `queued`. The 180 s lease is longer than an Aurora failover (IE-4 #2).
-  3. Send row by row with bounded concurrency, spread across the second. Re-check the run status
+  3. Send row by row with bounded concurrency, **paced**: send *i* of a chunk starts no earlier than
+     `i × 1000 / C` ms after the job starts (20 ms at C = 50), so a chunk spans about a second (SA-31). Re-check the run status
      every 10 messages. Render (templating, theme, opaque v2 unsubscribe link, RFC 8058 headers) and
      call `SendEmail` with `EmailTags` `delivery_id`, `run_id` (values `[A-Za-z0-9_-]`, FE-2).
   4. Classify each outcome (7.1) and write all results in **one batched, forward-only UPDATE**:
