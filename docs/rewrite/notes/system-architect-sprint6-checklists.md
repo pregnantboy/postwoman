@@ -360,3 +360,28 @@ Unit tests 9/9 pass (run by me).
 - E3 pass: Permanent, Transient, complaint with and without a feedback type, Reject (`:233-262`).
 - E4 pass: 1,000 messages kept (`:61`, `:170-171`), delivery-id set about 10 MB at 100k (`:77-78`).
 - Note for FE-54, not this range: `docker/elasticmq.conf` has `maxReceiveCount = 5`; IE-25 §6.2 says 10.
+
+### SA-33 part 1: FE-48 (no allowlist yet) at `ef60eb3`, `3be2d93`, `ebfa202`, `ddf8967`, `62a1794`, `21d08cf`, `3205429`, `6610067`, 2026-10-28
+
+`send.int` and `materialise.int` 14/14 pass (run by me).
+- P-1 pass: `0007` adds the four run columns and the `import_id` FK.
+- R1 pass: order 404 → `already_sent` (+status) → `version_conflict` (+`currentVersion`) → `send_blocked`
+  (`packages/core/src/campaigns/send.ts:29-50`); owner policy on the route (`apps/api/src/send.ts:14`).
+- R2 pass: lock 4002 then `FOR UPDATE` (`send.ts:24-27`); the flip takes the same lock (`recipients/import.ts`
+  `lockCampaignImports`).
+- R3 pass: flip supersedes when the campaign isn't a draft (`import.ts` flip, `campaign?.status !== 'draft'`); test
+  shown failing without the fix.
+- R4 pass: one `draftBlockers(…, 'test' | 'send')` (`campaigns/blockers.ts:48-57`); send adds `no_receiving_rows`,
+  `test_needed`, `test_changed` (`send.ts:44-49`).
+- R5, R6 pass: one `withTx` for run, status, `sent_at`, audit with exactly the P-5 keys (`send.ts:52-65`); `add`
+  failure logged, still 202 (`apps/api/src/send.ts:20-21`).
+- R7 pass: `packages/contracts/src/send.ts`; 202 body is a superset (`status`, `startedAt`). R8 pass: `config.ts:80`.
+- R9 **fail (cost at 1M)**: every batch runs `count(*)` over the run's rows so far (`delivery/materialise.ts:88-91`),
+  and new pages aren't all-visible, so it heap-reads them: about 100 batches × 500k rows on average = ~50M reads
+  for a 1M send. FE-51's 100k run won't show it. Fix: keep the running total on the locked run row
+  (`recipient_count = recipient_count + inserted` in each batch's transaction) and take `done` from it; `last` stays
+  `max(import_row_no)` (one descent of the unique index). The end step (`:106-108`) uses the same column. Then
+  record a 1M-row materialise time in FE-51's note.
+- R10, R11, R12 pass: crash/resume and redelivery tests; zero eligible ends `done`/`sent` (`materialise.ts:110-113`);
+  `addBulk` of 1,000 with P-6 options (`:37-54`), materialise job options per P-4 (`:24-30`).
+- Allowlist (P-12): ruled (D-101, `9cfb838`); review when built.
