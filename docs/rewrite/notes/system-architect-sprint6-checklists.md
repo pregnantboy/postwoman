@@ -1,0 +1,317 @@
+# Sprint 6 review checklists (SA-30)
+
+Owner: system-architect. Date: 2026-10-28. Branch `build/sprint-6`, baseline `917b858`. Stories S-051, S-052a,
+S-052b (local), S-060 (D-097, D-098, D-099). Same protocol as Sprint 5 (D-038, D-078): engineers send commit
+ranges, I reply pass/fail per item with file:line, to the engineer and the PM, and log it below.
+
+Inputs: arch §5.1, §5.4, §6.1-§6.5, §7.1-§7.3, §8.2, §8.3; ADR-0001, ADR-0003; backlog S-051, S-052a, S-052b,
+S-053, S-060; D-008, D-009, D-022, D-028, D-066, D-084, D-086, D-098, D-099; `infra.md` §6 (IE-25 pending).
+
+Items marked **(P-n)** depend on a decision proposed below. Items marked **(PM)** wait on a product answer under
+"Questions for the PM"; until answered, I review against the recommendation. **Config key names come from IE-25**
+(`infra.md`), not from this file; where I need one I describe it and say "IE-25 names it" (D-082's three versions in
+an hour came from two docs naming the same key).
+
+## Decisions proposed
+
+**P-1. One migration `0007_send.sql`** (Drizzle `schema.ts` + drizzle-kit, as before):
+- `campaign_runs.import_id bigint NOT NULL REFERENCES imports(id)`: the import the run sends (the send route picks
+  it; materialise reads it, never "the newest ready import" again). The table is empty, so `NOT NULL` is free.
+- `campaign_runs.recipient_count int NOT NULL DEFAULT 0`: rows materialised; the denominator for counts (P-9).
+- `campaign_runs.created_at` already exists; it is the run's fixed `queued_at` (P-4).
+- `campaign_runs.progress bigint NOT NULL DEFAULT 0` and `progress_at timestamptz`: last progress the reconciler
+  saw (P-10).
+- `campaign_stats_shards` unchanged (its counters are current-status counts, P-9).
+- No new delivery status: an allowlist refusal is `failed` with `error_class = 'not_allowlisted'` (P-12).
+
+**P-2. Send route transaction** (`POST /api/campaigns/:campaignId/send { version }`, owner policy as every
+`:campaignId` route). One `withTx`, in this order:
+1. `pg_advisory_xact_lock(4002, campaign_id)`: the lock the import flip takes (arch §6.1), so a flip and a send
+   are serialised. Both take the advisory lock before any row lock, so no deadlock.
+2. `SELECT … FROM campaigns WHERE id AND owner_user_id AND deleted_at IS NULL FOR UPDATE`. None: 404.
+   A concurrent autosave or keep-duplicates write waits on the row lock and then fails its own `status = 'draft'`
+   condition (`not_editable`), so nothing changes between the blocker check and the flip.
+3. `status <> 'draft'`: 409 `already_sent` (one-shot, as legacy
+   `legacy/backend/src/core/middlewares/campaign.middleware.ts:46-66`; covers `sending` and `sent`).
+4. `version <> $version`: 409 `version_conflict` with `currentVersion` (the draft rule, arch §5.1).
+5. Server blockers (P-3): 409 `send_blocked` with `blockers`.
+6. Insert `campaign_runs (campaign_id, kind 'initial', status 'materialising', import_id)`; `UPDATE campaigns SET
+   status = 'sending', sent_at = now(), updated_at = now()` (no version bump: the status already stops every draft
+   write); audit `campaign.send_started` (P-5).
+7. Commit, then `jobs.add('materialise', { runId }, { jobId: 'materialise-<runId>' })`. If `add` throws, log and
+   still answer **202** `{ runId }`: the send is committed and the reconciler re-adds the job within a minute
+   (P-10), so telling the officer it failed would be false.
+
+**P-3. One server blocker list for test and send.** Extract `messageBlockers` and the recipients checks from
+`packages/core/src/campaigns/test-send.ts:94-208` into one function with a `for: 'test' | 'send'` switch, not a
+second copy. Send adds to the test list:
+- `recipients_needed` whenever there is no ready import (test allows no file when the message has no fields,
+  D-086; a send always targets an import);
+- `no_receiving_rows` when will-receive is 0 (the same classification as Review, `recipients/review.ts:15-27`);
+- `test_needed` (no test) and `test_changed` (hash differs): `testStatus` on the server, today client-only
+  (`apps/web/src/campaigns/blockers.ts`);
+- `not_allowlisted` with a count, outside production (P-12, PM Q-2).
+Codes go in `packages/contracts/src/send.ts` as `SendBlockerCode` (a superset of `TestBlockerCode`). "Unsaved From
+changes" stays client-only (D-095).
+
+**P-4. Materialise** (`jobs:materialise`, data `{ runId }`):
+- Does nothing unless the run is `materialising`.
+- Batches of 10,000 eligible rows, each its own transaction, keyset on `row_no` over the import's PK
+  `(import_id, row_no)`:
+  ```sql
+  INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, params, queued_at)
+  SELECT $campaign, $run, $run, ($done + row_number() OVER (ORDER BY row_no) - 1) / 50, row_no, recipient_normalised, params, $runCreatedAt
+  FROM (<classifiedRows(import, owner)>) c
+  WHERE status IN <receives(keep_duplicates)> AND row_no > $lastRowNo
+  ORDER BY row_no LIMIT 10000
+  ```
+  The eligible set is `recipients.classifiedRows` (`packages/core/src/recipients/review.ts:15`), exported through the
+  recipients module as `eligibleRecipients`; `delivery` never names `import_rows` (FE-2 C6).
+- `queued_at` is the run's `created_at`, the same value for every row: a restarted batch then hits the unique key
+  `(first_run_id, import_row_no, queued_at)` and all rows sit in one partition. Never `now()` per batch.
+- Restart: `$lastRowNo = max(import_row_no)` and `$done = count(*)` for `first_run_id = $run`, read in the batch's
+  transaction, so a crash resumes exactly and `chunk_no` stays continuous (10,000 is a multiple of 50).
+- End, one transaction: run `running`, `chunk_count`, `recipient_count`, `materialised_at`, `progress_at = now()`;
+  stats delta `+recipient_count` is not needed (queued is derived, P-9). Then `addBulk` the `send` jobs in batches of
+  1,000. A crash mid-`addBulk` is healed by the reconciler (P-10).
+- Zero eligible rows (a blacklist or unsubscribe landed after Review): the run goes straight to `done` and the
+  campaign to `sent` with all counts 0. The status page shows Sent with 0 (UX-32 should cover it; flagged as PM Q-5).
+
+**P-5. Audit `campaign.send_started`** added to the closed union (`packages/core/src/admin/index.ts`), written in
+the P-2 transaction with the officer's IP. `details` exactly: `{ runId, version, hash, importId, willReceive,
+keepDuplicates }` (`hash` = `messageHash`, so the audit names the tested message). Never subject, body, sender name,
+params, file name or addresses (same rule as `campaign.test_sent`, arch §8.3). No audit row when the run finishes
+(system event; a log line and the metric). arch §8.3's "sent" becomes `send_started` (SA-35).
+
+**P-6. Send job.** `jobId = send-<runId>-<chunkNo>`, data `{ runId, chunkNo }`, `group: { id: String(runId) }`,
+`attempts: 3`, exponential backoff from 5 s, `removeOnComplete: true`, **`removeOnFail: true`**. BullMQ ignores an
+`add` whose job id exists in any state, so a retained failed job would make its chunk impossible for the reconciler
+to re-add; failures are kept in the logs and the `job failed` line instead. The limiter shape waits on FE-47 and
+SA-31; this file doesn't redesign §6.2.
+
+**P-7. "Failed after 3 attempts" counts job attempts, not `deliveries.attempt`.** The claim bumps `attempt` on every
+claim (arch §6.2 step 2), so a row throttled twice already has `attempt = 3`. `attempt` stays only the fence for
+forward-only writes. A row that comes back `not_sent_transient` returns to `queued`, unless this is the job's last
+attempt (`job.attemptsMade + 1 >= job.opts.attempts`), when it becomes `failed` with its error. Throttling uses
+`RateLimitError`, which BullMQ doesn't count as an attempt.
+
+**P-8. Events for a row still `sending` are deferred.** SES can report Delivery before the worker's batched
+result write commits. The ingest neither applies nor stores such an event: it leaves that SQS message (visibility
+timeout, then redelivery) and deletes the rest of the batch. Within the 180 s lease the row becomes `accepted` (or
+`unconfirmed`), and the redelivered event then applies. So the result write's `WHERE status IN
+('sending','unconfirmed') AND attempt = u.attempt` (arch §6.2 step 4) stays as designed and always lands
+`provider_message_id` and `sent_at`. Needs `maxReceiveCount × visibility timeout` well above 180 s (IE-25: e.g.
+60 s × 10).
+
+**P-9. Counts are current-status counters in `campaign_stats_shards`.** Each column counts rows of the campaign
+now in that status. Every statement that changes `deliveries.status` returns old and new status of the rows it
+actually changed (`UPDATE … FROM (SELECT id, status AS old … FOR UPDATE) o … RETURNING o.old, d.status`), and the
+same transaction adds `+1 new, −1 old` for counted statuses to one random shard (one upsert per statement). Replays
+change no rows, so they can't double count. `queued`/`sending` are not counted: "not finished" =
+`campaign_runs.recipient_count − sum(counted columns)`. One helper in `delivery` does this for every writer (result
+write, sweeper, ingest). The read API (FE-56) reads one run row and 16 shard rows on the writer: cheap at any size.
+
+**P-10. Reconciler, sweeper and finish, without per-minute full scans.** `status` is not indexed (HOT, arch §5.1),
+so `WHERE status = 'sending' AND lease_until < now()` heap-reads every row of a run. Rule:
+- **Finish check after each chunk:** the send job, after its result write, reads the 16 shard rows; when
+  `sum(counted) = recipient_count` it runs the finish transaction (below). So Sent shows seconds after the last chunk.
+- **Reconciler tick** (job scheduler on `jobs`, every minute, one per type, heartbeat metric):
+  1. Runs `materialising` with `created_at` older than 1 minute: re-add `materialise-<runId>` (no-op if live).
+  2. Runs `running`: read `sum(counted)` from the shards. If it differs from `campaign_runs.progress`, store it with
+     `progress_at = now()` and stop (the run is moving). If unchanged and `progress_at` is older than 2 minutes, the
+     run is **stalled**: (a) sweep: `sending` rows of the run with `lease_until < now()` become `unconfirmed`
+     (never `queued`), with deltas; (b) re-add `send` jobs for chunks of the run that still have `queued` rows
+     (`SELECT DISTINCT chunk_no … WHERE active_run_id = $run AND status = 'queued'`; live ids dedupe);
+     (c) if no row of the run is `queued` or `sending`, finish.
+- So the heavy scan runs only for stalled runs (Redis lost, worker killed with rows left `sending`, a long throttle,
+  the paused queue), at most once a minute each. A worker killed mid-chunk while others continue leaves its rows
+  `sending` until the run stalls at its end; they become `unconfirmed` then, which is the same outcome, a few minutes
+  later. IE-26 to check the cost at 1M rows.
+- **Finish transaction:** `UPDATE campaign_runs SET status = 'done', finished_at = now() WHERE id = $run AND status
+  = 'running' AND NOT EXISTS (… active_run_id = $run AND status IN ('queued','sending'))`; if a row changed,
+  `UPDATE campaigns SET status = 'sent' WHERE id = $campaign AND status = 'sending'`. Idempotent; either path may run it.
+
+**P-11. SES v2 error classes** (amends arch §7.1; exception names from `@aws-sdk/client-sesv2` `SendEmailCommand`
+`@throws`). Classify by `err.name`, then message, then network code:
+
+| Error | Class | Row |
+|---|---|---|
+| 200 with `MessageId` | `accepted` | `accepted` |
+| `MessageRejected`, `BadRequestException` | `rejected_permanent` | `failed` |
+| `TooManyRequestsException`, `LimitExceededException` whose message is **not** about the daily quota | `throttled` | `queued` |
+| `TooManyRequestsException` / `LimitExceededException` whose message mentions the daily quota (match `/daily/i`), `AccountSuspendedException`, `SendingPausedException`, **`MailFromDomainNotVerifiedException`**, **`NotFoundException`** (config set missing) | `account_blocked` | `queued`, `send` queue paused, alarm metric |
+| HTTP 5xx with an SES response; `ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN` (request never written) | `not_sent_transient` | `queued` (P-7) |
+| Timeout after the request was written, `ECONNRESET`, `EPIPE`, `TimeoutError`, `AbortError`, anything else | `ambiguous` | stays `sending` (sweeper → `unconfirmed`) |
+
+Changes from §7.1: `MailFromDomainNotVerified` moves from `rejected_permanent` to `account_blocked` (an account-wide
+misconfiguration would otherwise fail 1M rows one by one); `NotFoundException` added. Which exception carries
+"Daily message quota exceeded" in SES v2 is not in the SDK types: fullstack-engineer confirms with the AWS docs
+(Context7) during FE-47, and FE-53's fake emits both the rate and the daily-quota variant.
+
+**P-12. Recipient allowlist** (arch §8.2, D-098 (5)). One config key (IE-25 names it) holding exact addresses and
+`*@domain` entries (exact domain, lower case), or the single value `*` meaning everyone.
+- **Required for `api` and `worker` when `NODE_ENV=production`; unset locally means everyone (the sink).** Staging
+  runs `NODE_ENV=production` too (TLS, `DB_OPTIONS`), so "production refuses an allowlist" can't be told apart from
+  staging with today's keys. Inverting the rule fails closed: any deployed environment that forgets the key won't
+  start, and **production sets `*` only once S-070 has landed**, which is the D-098 (5) gate written in config. PM Q-1.
+- Enforced in three places: the send route (count of eligible rows outside it → `not_allowlisted` blocker with the
+  count; PM Q-2), the test send (an address outside it → 400 per address, same shape as `invalid_email`), and the send
+  processor right before `SendEmail` (row → `failed`, `error_class = 'not_allowlisted'`, never sent). The worker
+  check is the backstop that FE-48's "refused rows recorded, never sent" means. OTP mail is not checked (officers
+  must sign in to staging).
+
+**P-13. Event identity and precedence (FE-54).** Raw SNS delivery (infra §6) leaves no SNS `MessageId`, and the
+SES event has no single id. So:
+- `provider_event_id = <eventType>:<mail.messageId>:<feedbackId for Bounce/Complaint, else the type's timestamp>`;
+  `occurred_at` = the type's own timestamp (`delivery.timestamp`, `bounce.timestamp`, `complaint.timestamp`,
+  `open.timestamp`, `deliveryDelay.timestamp`; `mail.timestamp` for Reject). Never receipt time, or replays
+  don't dedupe on `(provider_event_id, occurred_at)`.
+- Rank: `accepted` 1 < `delivered` 2 < `opened` 3 < `bounced` = `rejected` 4 < `complained` 5. An event moves a
+  row only to a higher rank. From-state × event:
+
+| Row now ↓ / event → | Delivery | Open | Bounce (any) | Complaint | Reject | DeliveryDelay, other |
+|---|---|---|---|---|---|---|
+| `sending` | defer (P-8) | defer | defer | defer | defer | defer |
+| `unconfirmed`, `accepted` | `delivered` | `opened` | `bounced` | `complained` | `rejected` | record only |
+| `delivered` | no-op | `opened` | `bounced` | `complained` | no-op | record only |
+| `opened` | no-op | no-op | `bounced` | `complained` | no-op | record only |
+| `bounced`, `rejected` | no-op | no-op (never overrides an error) | no-op | `complained` | no-op | record only |
+| `complained` | no-op | no-op | no-op | no-op | no-op | record only |
+| `queued`, `failed`, `unsent` | log + metric, no-op (SES didn't accept it from us) | same | same | same | same | same |
+
+  Legacy guarded by timestamp instead and let Open overwrite anything without an error code
+  (`legacy/backend/src/email/utils/callback/query.ts`, `updateMessageWithRead`); rank keeps "complaint after open
+  wins" and "Open never overrides an error". `error_code` = `hard_bounce` / `soft_bounce` (bounceType `Permanent` /
+  `Transient`) plus the subtype in `error_detail`; complaint feedback type in `error_detail`. A suppression-list
+  bounce (subtype `OnAccountSuppressionList`) is a `bounced` hard bounce, not `skipped_blacklisted` (that status is
+  for materialise; infra §6 says otherwise, raised in SA-32). `delivered_at`/`opened_at` set when those apply.
+- Blacklist: hard bounce → each `bounce.bouncedRecipients[].emailAddress`; complaint → each
+  `complaint.complainedRecipients[].emailAddress` (legacy read `bounce.bouncedRecipients` for complaints too, so it
+  never blacklisted them: `legacy/backend/src/email/utils/callback/parsers/ses.ts:221-229`) unless
+  `complaintFeedbackType = 'not-spam'`. Legacy also required a feedback type to be present (`ses.ts:126-132`); many
+  complaint reports have none, so Postwoman blacklists those (deviation, logged for the PM). Addresses through
+  `normaliseEmail`; `INSERT … ON CONFLICT DO NOTHING` with `reason` and `source_event_id`; first reason wins.
+- Mail without a `delivery_id` tag (`kind=test`, `kind=otp`): no `deliveries` change, no `delivery_events` row;
+  hard bounces and complaints still blacklist (as legacy, which blacklisted before looking for the message id,
+  `ses.ts:255-259`). PM Q-3.
+- A `delivery_id` that matches no row (redacted, or a bad tag): log + metric, delete the message (retrying can't help).
+  A malformed body or a database error: leave the message; after `maxReceiveCount` it reaches the DLQ.
+
+## Pipeline track (fullstack-engineer: FE-48..FE-51; review SA-33)
+
+Send route and status (FE-48)
+- R1 Route order and codes exactly as P-2 (404, `already_sent`, `version_conflict` + `currentVersion`, `send_blocked`
+  + `blockers`), owner policy registered; int test for each code.
+- R2 Advisory lock 4002 and `FOR UPDATE` taken before the blocker check; int test: an import flip racing a send
+  either lands before the send (and the send sees it) or is refused because the campaign is no longer a draft.
+- R3 Import flip refuses when the campaign isn't `draft` (carried SA-23; `recipients/import.ts` flip): import ends
+  `superseded` or `failed`, never `ready`; int test.
+- R4 Server blockers from the one shared function (P-3); int test per send-only code; test send's behaviour unchanged.
+- R5 Two concurrent sends: exactly one run, one audit row, one 202; the other 409 `already_sent`.
+- R6 Run, campaign `sending` + `sent_at`, and `campaign.send_started` (P-5 keys exactly) in one `withTx`; job added
+  after commit; `add` failure → 202 + log (P-2 step 7).
+- R7 Contract `packages/contracts/src/send.ts`: body `{ version }`, 202 `{ runId }`, error codes, `SendBlockerCode`.
+- R8 `MAIL_FROM` production check is exactly `info@mail.postman.gov.sg` (D-099); config comment and tests updated.
+
+Materialise (FE-48)
+- R9 P-4 SQL: chunked by 10,000 with keyset on `row_no`, `chunk_no` continuous, `queued_at` = run `created_at`,
+  eligible set from the recipients module only.
+- R10 Restart test: kill after batch k, rerun: no duplicate rows, same `chunk_no`s, same totals.
+- R11 Zero-eligible run → `done` and campaign `sent` (P-4).
+- R12 Run `running` with `chunk_count`, `recipient_count`; `addBulk` in batches; job id `send-<runId>-<chunkNo>`.
+
+Send processor (FE-49)
+- R13 Job completes without sending unless the run is `running`; claim exactly arch §6.2 step 2 (`queued` only,
+  `attempt + 1`, 180 s lease).
+- R14 Rendering uses the test-send chain (`themedFor` in `campaigns/test-send.ts`, exported, not copied):
+  `template()` → `renderEmail` → `buildEmail`; From "<name> via Postman" encoded (D-066/D-067); template compiled
+  once per job; `{{recipient}}` = the row's address.
+- R15 Unsubscribe link is `${APP_ORIGIN}/unsubscribe/test`; no `List-Unsubscribe` headers; a code comment points at
+  S-070 (D-098 (5)). Test asserts both.
+- R16 SES client `maxAttempts: 1`; `EmailTags` `delivery_id`, `run_id`, `kind=campaign`; `ConfigurationSetName` from
+  config (IE-25 names it and picks tracking or no-tracking for campaigns).
+- R17 Pacing: messages within a job spaced so a job takes about one second (no 50-message burst); bounded concurrency.
+- R18 Allowlist backstop before `SendEmail` (P-12); test with a non-allowlisted row: `failed`, `not_allowlisted`,
+  fake SES saw nothing.
+- R19 Every outcome classified per P-11 by one pure function with a table-driven unit test covering every row.
+- R20 One batched forward-only UPDATE per job (arch §6.2 step 4) plus shard deltas (P-9) in the same transaction.
+- R21 Run status re-checked every 10 messages.
+- R22 **Duplicate-send proof:** int test runs the same job twice (and two workers at once on one chunk): each
+  `delivery_id` reaches fake SES once.
+
+Resilience (FE-50)
+- R23 Throttle: unattempted + throttled rows back to `queued` in one transaction (`WHERE status = 'sending' AND
+  attempt = $n`), then `worker.rateLimit(ms)` + `RateLimitError`; no row `failed` because of throttling.
+- R24 Not-sent transient: rows `queued`, job throws; on the job's last attempt those rows `failed` (P-7).
+- R25 `account_blocked`: rows `queued`, `send` queue paused, alarm metric logged; how ops resumes it is written in
+  the README (FE-52).
+- R26 Send job options per P-6, including `removeOnFail: true`.
+- R27 Reconciler and finish per P-10: progress probe, stalled-only sweep and re-add, materialise re-add, finish
+  transaction idempotent; heartbeat metric per scheduler (IE-25 names them).
+- R28 Sweeper turns expired leases into `unconfirmed`, never `queued`; int test with a worker killed mid-chunk.
+- R29 Redis flushed mid-run: the run completes within a few minutes with no duplicates (int test).
+- R30 Counter invariant: after every pipeline int test, per campaign, shard sums equal `count(*) GROUP BY status`
+  for counted statuses, and `recipient_count − sum` equals the `queued` + `sending` count.
+- R31 Run `done` → campaign `sent`; nothing left `queued` or `sending`.
+
+Load test (FE-51)
+- R32 100k through compose at the configured rate with injected throttling and one worker restart: zero duplicate
+  `delivery_id`s in the sink, zero throttle-caused `failed`, every row `accepted` or explained; R30 holds at the end.
+- R33 Note records duration, peak Redis memory (`used_memory_peak`), worker RSS, and how many reconciler stalls fired.
+
+## Events and UI track (fullstack-engineer-2: FE-53..FE-56; review SA-34)
+
+Fake SES (FE-53)
+- E1 Event bodies shaped like real SES events (IE-25 samples), raw (no SNS envelope), with `mail.tags`.
+- E2 Throttle hook returns `TooManyRequestsException`; a daily-quota variant too (P-11).
+- E3 Simulator-style addresses produce Bounce (Permanent, and one Transient), Complaint (with and without a feedback
+  type) and Reject.
+- E4 Counting mode keeps memory flat at 100k.
+
+Ingest (FE-54)
+- E5 Consumer on the jobs role; one transaction per receive batch; messages deleted only after commit.
+- E6 `provider_event_id` and `occurred_at` per P-13; insert `ON CONFLICT DO NOTHING`; replaying a batch changes
+  nothing (rows, counters, blacklist).
+- E7 Precedence table P-13 implemented as one pure function with a table-driven test covering every cell, plus an int
+  test that replays every event twice and in reverse order and ends in the same state.
+- E8 Events for `sending` rows deferred (P-8); int test: Delivery before the result write ends `delivered` with
+  `provider_message_id` set.
+- E9 `unconfirmed` row reconciled by any applying event; counters move (P-9).
+- E10 Blacklist writes per P-13, including complaints from `complainedRecipients` and test/OTP mail (PM Q-3).
+- E11 Unknown `delivery_id`: deleted with a metric; malformed or failing: left, reaches the DLQ after
+  `maxReceiveCount` (IE-25).
+- E12 R30's counter invariant holds after the ingest tests.
+
+Send live (FE-55)
+- E13 The dialog calls `POST …/send` with the version the page holds; every error code in R7 shown in the dialog
+  (UX-33 copy), none swallowed; `version_conflict` and `already_sent` offer the right next step.
+- E14 The confirm dialog's count is the review's `willReceive` (D-009); file name from the ready import.
+
+Run status (FE-56)
+- E15 Owner-only `GET` (contract in `packages/contracts/src/run.ts`): run status, `recipient_count`, counted
+  statuses from the 16 shards, "not finished" derived (P-9); writer; no `deliveries` scan. A query plan or a test
+  shows no `deliveries` access.
+- E16 Campaign `sending` with no run row visible yet can't happen (same transaction, P-2); `materialising` shows
+  Starting.
+- E17 Polling stops at `done`; interval and hidden-tab behaviour per UX-34.
+
+## Questions for the PM
+
+- **Q-1 (P-12) Allowlist production rule.** Recommend: the allowlist key is required whenever `NODE_ENV=production`,
+  with `*` as the explicit "everyone" value, and production sets `*` only after S-070 lands. Alternative: a new
+  environment-name key so production can refuse an allowlist; it adds a key and fails open if mis-set.
+- **Q-2 (P-12) Route behaviour when some recipients are outside the allowlist.** Recommend: refuse the send
+  (`send_blocked`, `not_allowlisted`, with the count), which matches UX-33's "non-prod allowlist refusal" state; the
+  worker backstop still records any that slip through. Alternative: send to the allowed ones and record the rest
+  `failed`.
+- **Q-3 (P-13) Blacklist hard bounces and complaints from test and OTP mail?** Recommend yes, as legacy (it
+  blacklisted before looking up the message, `ses.ts:255-259`): an address that hard-bounced a test will bounce a
+  campaign too.
+- **Q-4 (P-13) Complaints with no feedback type.** Recommend blacklisting them (deviation from legacy
+  `ses.ts:126-132`, which also never reached complaints because of the `:221-229` bug). Only `not-spam` is exempt.
+- **Q-5 (P-4) Zero recipients at send.** Blacklist or unsubscribes can empty the list between Review and Send.
+  Recommend the campaign ends Sent with 0 counts and UX-32 has plain copy for it, rather than a new error state.
+
+## Review log
+
+(Empty until engineers send commit ranges.)
