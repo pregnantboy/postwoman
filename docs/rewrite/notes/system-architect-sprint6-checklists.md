@@ -455,3 +455,21 @@ Unit tests 9/9 pass (run by me).
   true` is set (`dist-cjs/index.js:83-98`), so R16's "a hung call ends ambiguous after 15 s" doesn't hold today:
   `createCampaignSes` (`send.ts:33`) must set `throwOnRequestTimeout: true`, with a test that a stalled fake ends the
   call as `ambiguous`.
+
+### SA-33 part 4: FE-50 at `04d52d3`, 2026-10-28
+
+`reconcile.int` and `worker/send.int` 11/11 pass (run by me). R23-R26 were reviewed with FE-49.
+- R27 **pass**: `packages/core/src/delivery/reconcile.ts:41-79`. Materialising runs over 1 min re-added, over 5 min
+  counted stalled (`:47-55`); running runs probed through the 16 shard rows against `progress` (`:58-70`); only a run
+  idle for 2 min is swept, has missing chunks re-added (checked with `getJob` first, so `reconciler_reenqueued`
+  counts real losses, `:98-106`) and finished; an unfinished stalled run is looked at again 2 min later (`:76`).
+  Scheduler `upsertJobScheduler('reconciler', every 60 s)`, heartbeat only after a successful tick
+  (`apps/worker/src/jobs.ts`). A tick that overruns a minute can overlap the next; every step is idempotent, so
+  accepted.
+- R28 pass: sweep is a `FOR UPDATE` CTE, `sending` with expired lease → `unconfirmed`, deltas applied (`:82-95`);
+  tests: killed worker's chunk (lease expired), unexpired lease untouched, live job not re-added, finish idempotent.
+- R29 pass: 1,500 recipients, Redis flushed after ≥ 300 accepted, all accepted, zero duplicate `delivery_id`s.
+- P-7 shown: last attempt fails the not-sent row with `attempt` 2, earlier attempt requeues. Pass.
+- R30, R31 pass.
+- Note for IE-27: `run_unconfirmed_pct` comes from `worker-send` when a chunk finishes the run and from
+  `worker-jobs` when the reconciler does, so the alarm must not filter on one `service` value.
