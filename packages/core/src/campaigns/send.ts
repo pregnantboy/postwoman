@@ -22,7 +22,7 @@ import { messageHash, testStatus } from './test-send.js';
  */
 export function startSend(
   db: DbWriter,
-  input: { campaignId: number; owner: { id: number; email: string }; ip: string | null; version: number; allowlist: Allowlist | null },
+  input: { campaignId: number; owner: { id: number; email: string }; ip: string | null; version: number; allowlist: Allowlist | null; sendWithoutTest?: boolean },
 ): Promise<SendStarted> {
   return withTx(db, async (tx) => {
     await recipients.lockCampaignImports(tx, input.campaignId);
@@ -52,9 +52,11 @@ export function startSend(
     if (usable && !willReceive) blockers.push({ code: 'no_receiving_rows' });
     // Outside production, anyone outside the allowlist refuses the whole send (D-101 (2)).
     if (notAllowlisted) blockers.push({ code: 'not_allowlisted', count: notAllowlisted });
+    // A test is recommended, not required (D-106): the officer may confirm sending without a current one.
+    // Without the flag (an older tab) it still blocks, as before.
     const test = testStatus(draft.lastTest.hash, draft.message, input.owner.email);
-    if (test === 'none') blockers.push({ code: 'test_needed' });
-    if (test === 'changed') blockers.push({ code: 'test_changed' });
+    if (!input.sendWithoutTest && test === 'none') blockers.push({ code: 'test_needed' });
+    if (!input.sendWithoutTest && test === 'changed') blockers.push({ code: 'test_changed' });
     if (blockers.length) throw new AppError(409, 'send_blocked', "This campaign can't be sent yet", undefined, { blockers });
 
     const importId = usable!.id;
@@ -62,14 +64,22 @@ export function startSend(
     const updated = await tx.execute(sql`
       UPDATE campaigns SET status = 'sending', sent_at = now(), updated_at = now() WHERE id = ${input.campaignId} RETURNING sent_at`);
     const startedAt = new Date((updated.rows[0] as { sent_at: Date }).sent_at);
-    // Exactly these keys (P-5): never the subject, body, sender name, params, file name or addresses.
+    // Exactly these keys (P-5, plus `test` per D-106): never the subject, body, sender name, params, file name or addresses.
     await admin.audit(tx, {
       action: 'campaign.send_started',
       actorUserId: input.owner.id,
       actorIp: input.ip,
       resourceType: 'campaign',
       resourceId: input.campaignId,
-      details: { runId, version: campaign.version, hash: messageHash(draft.message, input.owner.email), importId, willReceive, keepDuplicates: campaign.keep_duplicates },
+      details: {
+        runId,
+        version: campaign.version,
+        hash: messageHash(draft.message, input.owner.email),
+        importId,
+        willReceive,
+        keepDuplicates: campaign.keep_duplicates,
+        test: test === 'changed' ? 'outdated' : test, // D-106: whether a current test was sent
+      },
     });
     return { runId, status: 'sending', startedAt: startedAt.toISOString() };
   });

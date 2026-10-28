@@ -96,7 +96,7 @@ async function file(campaignId: number, status = 'ready') {
   );
   return Number(id);
 }
-const send = (api: Api, id: number, version: number) => api('POST', `/api/campaigns/${id}/send`, { version });
+const send = (api: Api, id: number, version: number, extra: object = {}) => api('POST', `/api/campaigns/${id}/send`, { version, ...extra });
 const audits = (id: number) => q(`SELECT details FROM audit_log WHERE action = 'campaign.send_started' AND resource_id = $1`, [String(id)]);
 
 describe('POST /api/campaigns/:id/send (S-052a)', () => {
@@ -115,7 +115,7 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     expect(new Date(c.sent_at).toISOString()).toBe(started.startedAt);
 
     const [{ last_test_sent_hash: hash }] = await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id]);
-    expect((await audits(id)).map((r) => r.details)).toEqual([{ runId: started.runId, version, hash, importId, willReceive: 2, keepDuplicates: false }]);
+    expect((await audits(id)).map((r) => r.details)).toEqual([{ runId: started.runId, version, hash, importId, willReceive: 2, keepDuplicates: false, test: 'current' }]);
 
     const job = await jobs.getJob(`materialise-${started.runId}`);
     expect(job).toMatchObject({ name: 'materialise', data: { runId: started.runId } });
@@ -203,6 +203,41 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     const res = await send(api, id, version);
     expect([res.status, await read(res)]).toEqual([409, expect.objectContaining({ code: 'send_blocked', blockers: [{ code: 'not_allowlisted', count: 2 }] })]);
     expect(await q(`SELECT 1 FROM campaign_runs`)).toHaveLength(0);
+  });
+
+  it('sendWithoutTest: no test or an outdated one no longer blocks, and the audit says which; without the flag it still does (D-106)', async () => {
+    const api = await as(a);
+    const testOf = async (id: number) => (await audits(id)).map((r) => (r.details as { test: string }).test);
+
+    const untested = await ready(api, { tested: false });
+    const blocked = await send(api, untested.id, untested.version); // an old tab, no flag
+    expect([blocked.status, ((await read(blocked)).blockers as { code: string }[]).map((b) => b.code)]).toEqual([409, ['test_needed']]);
+    expect((await send(api, untested.id, untested.version, { sendWithoutTest: true })).status).toBe(202);
+    expect(await testOf(untested.id)).toEqual(['none']);
+
+    const outdated = await ready(api);
+    await api('PUT', `/api/campaigns/${outdated.id}/message`, { version: outdated.version, subject: 'Hello again {{name}}' });
+    expect((await read(await send(api, outdated.id, outdated.version + 1, { sendWithoutTest: false }))).code).toBe('send_blocked');
+    expect((await send(api, outdated.id, outdated.version + 1, { sendWithoutTest: true })).status).toBe(202);
+    expect(await testOf(outdated.id)).toEqual(['outdated']);
+
+    const current = await ready(api);
+    expect((await send(api, current.id, current.version, { sendWithoutTest: true })).status).toBe(202);
+    expect(await testOf(current.id)).toEqual(['current']);
+  });
+
+  it('sendWithoutTest skips only the test: every other blocker, and the check order, stay (D-106)', async () => {
+    const api = await as(a);
+    const empty = await ready(api, { tested: false });
+    await api('PUT', `/api/campaigns/${empty.id}/message`, { version: empty.version, subject: ' ' });
+    const res = await send(api, empty.id, empty.version + 1, { sendWithoutTest: true });
+    expect([res.status, ((await read(res)).blockers as { code: string }[]).map((b) => b.code)]).toEqual([409, ['subject_missing']]);
+    // Stale version still beats blockers; a sent campaign is still already_sent.
+    expect((await read(await send(api, empty.id, empty.version, { sendWithoutTest: true }))).code).toBe('version_conflict');
+    const done = await ready(api);
+    await send(api, done.id, done.version);
+    expect((await read(await send(api, done.id, done.version, { sendWithoutTest: true }))).code).toBe('already_sent');
+    expect((await send(api, done.id, done.version, { sendWithoutTest: 'yes' })).status).toBe(400);
   });
 
   it('a failed newer file leaves the ready one in use (D-087)', async () => {
