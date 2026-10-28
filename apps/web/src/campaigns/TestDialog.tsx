@@ -20,6 +20,21 @@ const n = (x: number) => x.toLocaleString('en');
 const join = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 type Result = { kind: 'sent'; result: TestSendResult } | { kind: 'limit'; used: number; needed: number; retryAt: number } | { kind: 'error' };
 
+type FieldError = { path: string; message: string };
+/**
+ * The server's per-address errors (`body.to.N`, N into the de-duplicated `to` it was sent) under every
+ * field holding that address (D-102 (10)), keyed by field index.
+ */
+export function addressErrors(addresses: string[], to: string[], fields: FieldError[]): Record<number, string> {
+  const byAddress = new Map(fields.filter((f) => /^body\.to\.\d+$/.test(f.path)).map((f) => [to[Number(f.path.split('.')[2])], f.message]));
+  const found: Record<number, string> = {};
+  addresses.forEach((a, i) => {
+    const message = byAddress.get(a.trim().toLowerCase());
+    if (message) found[i] = message;
+  });
+  return found;
+}
+
 export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: () => void; fields: string[] }) {
   const { draft, recipients, withSavedVersion, setLastTest } = useDraft();
   // Its own status region: while the modal is open, everything outside it is aria-hidden, the page's
@@ -75,17 +90,11 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
       if (err instanceof ApiError && err.body.code === 'version_conflict') return onClose(); // the page's conflict banner takes over
       // Per-address refusals (D-102 (10): outside the allowlist): the server indexes the de-duplicated list,
       // so match by address and show its words under every field holding it.
-      const refused = err instanceof ApiError && err.status === 400 ? ((err.body as { fields?: { path: string; message: string }[] }).fields ?? []).filter((f) => /^body\.to\.\d+$/.test(f.path)) : [];
-      if (refused.length) {
-        const byAddress = new Map(refused.map((f) => [to[Number(f.path.split('.')[2])], f.message]));
-        const found: Record<number, string> = {};
-        addresses.forEach((a, i) => {
-          const message = byAddress.get(a.trim().toLowerCase());
-          if (message) found[i] = message;
-        });
+      const found = err instanceof ApiError && err.status === 400 ? addressErrors(addresses, to, (err.body as { fields?: FieldError[] }).fields ?? []) : {};
+      const first = Object.keys(found)[0];
+      if (first !== undefined) {
         setErrors(found);
-        const first = Object.keys(found)[0];
-        if (first !== undefined) return document.getElementById(`test-to-${first}`)?.focus();
+        return document.getElementById(`test-to-${first}`)?.focus();
       }
       if (err instanceof ApiError && err.body.code === 'rate_limited') {
         const b = err.body as unknown as { used: number; retryAt: number };

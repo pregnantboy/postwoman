@@ -40,7 +40,7 @@ async function readyCampaign(page: Page, name: string, rows: string[]) {
   await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
   const test = page.getByRole('dialog', { name: 'Send a test email' });
   await test.getByRole('button', { name: /^Send test to/ }).click();
-  await expect(test.getByText(/^Test sent/)).toBeVisible({ timeout: 15_000 });
+  await expect(test.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Escape');
 }
 
@@ -139,7 +139,7 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
   const test2 = page.getByRole('dialog', { name: 'Send a test email' });
   await test2.getByRole('button', { name: /^Send test to/ }).click();
-  await expect(test2.getByText(/^Test sent/)).toBeVisible({ timeout: 15_000 });
+  await expect(test2.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Escape');
   await send.click();
   sql(`UPDATE campaigns SET status = 'sending', sent_at = now() WHERE id = ${id};

@@ -87,7 +87,7 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await expect(opener).toBeFocused();
   await expect(section(page, 'Test')).toHaveText('Test Done');
   await expect(page.getByText(/^Last test .* using row 3$/)).toBeVisible();
-  await expect(page.getByText('Sending arrives in a later release.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Send to \d+ recipients?$/ })).toBeVisible(); // ready: Send is live (D-098)
 
   // The sink: one message per test address, never to the row's own address (UX-27).
   const sent = ((await (await fetch(`${SINK}/messages`)).json()) as { to: string[]; cc: string[]; bcc: string[]; subject: string }[]).filter((m) =>
