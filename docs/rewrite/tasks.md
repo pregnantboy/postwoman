@@ -110,7 +110,7 @@ committed in the same step. Nobody pushes or opens PRs.
 | UX-33 | Send-live states and confirm dialog errors | J5; D-009, D-096, D-098; `#dlg-confirm` | `ux/mockups/campaign-page.html` | Send enabled label, Schedule unavailable reason, confirm dialog final copy for: in flight, service busy, campaign changed in another tab, a blocker appeared since opening, already sent, non-prod allowlist refusal; copy final; sent to the PM | done (ba1dab0; rulings D-100) |
 | UX-34 | A11y spec for the confirm dialog and status polling | `ux/accessibility.md`, `ux/components.md`; WCAG 2.2 AA | `ux/components.md` (SendConfirmDialog, RunStatus), `ux/accessibility.md` | Focus on open, close and error; live region rules for status changes (announce state changes, not every count); sent to the PM | done (ba1dab0) |
 | UX-35 | Buildability pass with fullstack-engineer-2 (via the PM) | UX-32, UX-33; FE-55/FE-56 replies | findings to the PM | Every point fullstack-engineer-2 flags is answered or the design changed; PM rules on disagreements | done (buildable; rulings D-102) |
-| UX-36 | Review built UI | FE-55, FE-56 screenshots in `apps/web/ux-review/` | findings to the PM only | Matches UX-32/UX-33; focus, live regions, contrast, copy; each finding with a screenshot path | todo |
+| UX-36 | Review built UI | FE-55, FE-56 screenshots in `apps/web/ux-review/` | findings to the PM only | Matches UX-32/UX-33; focus, live regions, contrast, copy; each finding with a screenshot path | done (parts 1, 2 and re-check pass; 8g spacing nit to FE-57) |
 | UX-37 | Keep ux/ in step | sprint outcome | `ux/` (journeys J5, J7) | Docs match what was built | todo |
 
 # Sprint 5 (build): CSV recipients, review, email theme, test send (done)
