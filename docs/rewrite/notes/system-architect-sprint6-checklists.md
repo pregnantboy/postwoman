@@ -562,3 +562,19 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
   row `unconfirmed` and the run `done` without the reconciler. Ingest unchanged (P-13 ranks `unconfirmed` with `accepted`).
 - Clean run 3 (D-104, FE-51 note): 349/s, `done` at 292 s, 0 duplicates, 0 failed. Above the ~345/s threshold, so
   the 25-minute AC stands (500k ≈ 23.9 min).
+
+### SA-36: D-106 (test optional with acknowledgement), items before FE-58/FE-59
+
+- T1 `POST …/send` body `{ version, sendWithoutTest?: boolean }` (strict schema; any other value 400). Without
+  `sendWithoutTest: true`, a missing or outdated test still adds `test_needed` / `test_changed` (409 `send_blocked`).
+- T2 With it, **only** those two codes are dropped; every other blocker (message, recipients, `field_missing`,
+  `no_receiving_rows`, `not_allowlisted`, `recipients_checking`) still blocks. Int test: `sendWithoutTest` plus another
+  blocker is still 409 with that blocker.
+- T3 Order unchanged: 404 → `already_sent` → `version_conflict` → `send_blocked`.
+- T4 `campaign.send_started` details add `test: 'current' | 'none' | 'outdated'`, computed on the server from
+  `testStatus` in the same transaction, never taken from the client; `hash` stays the message hash sent. A
+  `sendWithoutTest: true` with a current test records `current`.
+- T5 Test send itself unchanged (limits, blockers, audit, hash).
+- T6 UI (FE-59): the checkbox is required only when the page's test status isn't current; the flag is sent only then;
+  a `test_needed`/`test_changed` 409 (an old tab, or the message changed under the dialog) shows the warning, never a
+  silent send. Section flags: Test is "Recommended", not a blocker; nothing else in `blockersFor` changes.
