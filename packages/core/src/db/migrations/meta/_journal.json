@@ -50,6 +50,13 @@
       "when": 1792478939822,
       "tag": "0006_preview_text",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793188265253,
+      "tag": "0007_send",
+      "breakpoints": true
     }
   ]
 }

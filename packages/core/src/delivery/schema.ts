@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { campaigns } from '../campaigns/schema.js';
+import { imports } from '../recipients/schema.js';
 
 // architecture.md §5.1 Sending.
 export const campaignRuns = pgTable(
@@ -22,7 +23,13 @@ export const campaignRuns = pgTable(
     campaignId: ref().notNull().references(() => campaigns.id),
     kind: text().notNull(),
     status: text().notNull().default('materialising'),
+    // The import the run sends, chosen by the send route; materialise reads only this (SA-30 P-1).
+    importId: ref().notNull().references(() => imports.id),
     chunkCount: integer().notNull().default(0),
+    recipientCount: integer().notNull().default(0), // rows materialised: the denominator for counts (P-9)
+    // The last progress the reconciler saw and when it moved; a run that stops moving is stalled (P-10).
+    progress: bigint({ mode: 'number' }).notNull().default(0),
+    progressAt: tstz(),
     materialisedAt: tstz(),
     finishedAt: tstz(),
     createdAt: createdAt(),
