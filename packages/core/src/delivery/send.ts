@@ -1,0 +1,247 @@
+import http from 'node:http';
+import https from 'node:https';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
+import { sql } from 'drizzle-orm';
+import type { CampaignMessage } from '@postwoman/contracts';
+import { allows, type Allowlist } from '../allowlist.js';
+import * as campaigns from '../campaigns/index.js';
+import type { Config } from '../config.js';
+import { type DbWriter, type Tx, withTx } from '../db/index.js';
+import { buildEmail } from '../providers/index.js';
+import { classifySendError, type SendClass } from './classify.js';
+import { applyStatusDeltas, type StatusChange } from './stats.js';
+
+// One `send` job = one chunk of a run (arch §6.2 "Processing a job", §7.1; SA-30 P-7, P-9, P-11,
+// P-12, R13-R22; SA-31 pacing). Safe under BullMQ's at-least-once redelivery: only `queued` rows are
+// claimed, and results are written forward-only, fenced on the claim's attempt.
+
+const LEASE = '180 seconds'; // longer than an Aurora failover (IE-4 #2)
+const STATUS_CHECK_EVERY = 10; // R21
+const WRITE_RETRY_MS = 120_000; // IE-26: hold results through a failover rather than lose them to the sweeper
+
+/**
+ * The SES client for campaign mail (arch §6.2): maxAttempts 1 (an SDK retry of SendEmail can send
+ * twice, FE-2 A4), keep-alive sockets for every call in flight, and a timeout so a hung call becomes
+ * `ambiguous` rather than holding its chunk forever.
+ */
+export function createCampaignSes(config: Pick<Config, 'SES_ENDPOINT' | 'SEND_JOB_CONCURRENCY' | 'SEND_INFLIGHT_PER_JOB'>): SESv2Client {
+  const agent = { keepAlive: true, maxSockets: config.SEND_JOB_CONCURRENCY * config.SEND_INFLIGHT_PER_JOB };
+  return new SESv2Client({
+    maxAttempts: 1,
+    endpoint: config.SES_ENDPOINT,
+    requestHandler: { connectionTimeout: 3_000, requestTimeout: 15_000, httpAgent: new http.Agent(agent), httpsAgent: new https.Agent(agent) },
+  });
+}
+
+export interface SendDeps {
+  db: DbWriter;
+  ses: SESv2Client;
+  /** MAIL_FROM, the one sender address (D-099). */
+  mailFrom: string;
+  /** APP_ORIGIN: the crest and the placeholder unsubscribe link. */
+  appOrigin: string;
+  /** SES_CONFIGURATION_SET_TRACKING: SES publishes events only for mail sent with a configuration set. */
+  configurationSet: string;
+  allowlist: Allowlist | null;
+  chunkSize: number;
+  /** SES calls in flight per job (SEND_INFLIGHT_PER_JOB). */
+  inflight: number;
+  /** Tests only: the pacing clock. */
+  clock?: { now(): number; sleep(ms: number): Promise<unknown> };
+}
+
+/** Why a chunk stopped early; the processor turns it into a job outcome. */
+export type ChunkStop = 'throttled' | 'account_blocked' | 'not_sent_transient' | 'stopped';
+export interface ChunkResult {
+  /** Rows per class, for the send_result metric (IE-25 §7.1); `not_allowlisted` is the P-12 backstop. */
+  classes: Partial<Record<SendClass | 'not_allowlisted' | 'not_attempted', number>>;
+  stop: ChunkStop | null;
+  /** The run finished with this chunk (P-10). */
+  finished: boolean;
+}
+
+type Claimed = { id: string; attempt: number; recipient: string; params: Record<string, string> };
+type Outcome = { cls: SendClass | 'not_allowlisted'; messageId?: string; code?: string; detail?: string };
+type RunInfo = { status: string; campaign_id: string; owner_email: string } & Record<'subject' | 'preview_text' | 'body_html' | 'from_name' | 'reply_to', string | null>;
+
+const runStatus = async (db: DbWriter, runId: number) =>
+  ((await db.execute(sql`SELECT status FROM campaign_runs WHERE id = ${runId}`)).rows[0] as { status: string } | undefined)?.status;
+
+/**
+ * Sends one chunk. `lastAttempt` is the job's (P-7: job.attemptsMade + 1 >= attempts): a not-sent
+ * transient error then fails its rows instead of returning them to `queued`.
+ */
+export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: number; lastAttempt: boolean }): Promise<ChunkResult> {
+  const { db, runId, chunkNo } = { db: deps.db, ...job };
+  const clock = deps.clock ?? { now: () => Date.now(), sleep };
+  const [run] = (
+    await db.execute(sql`
+      SELECT r.status, r.campaign_id, u.email AS owner_email, t.subject, t.preview_text, t.body_html, t.from_name, t.reply_to
+      FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id JOIN users u ON u.id = c.owner_user_id
+      LEFT JOIN email_templates t ON t.campaign_id = c.id WHERE r.id = ${runId}`)
+  ).rows as RunInfo[];
+  // Step 1: a run that isn't running sends nothing (a stopped run, a redelivered job after the end).
+  if (run?.status !== 'running') return { classes: {}, stop: null, finished: false };
+  const message: CampaignMessage = { subject: run.subject, previewText: run.preview_text, bodyHtml: run.body_html, fromName: run.from_name, replyTo: run.reply_to };
+
+  // Step 2: claim only `queued` rows; a redelivered job gets none it already took.
+  const rows = (
+    await db.execute(sql`
+      UPDATE deliveries SET status = 'sending', attempt = attempt + 1, lease_until = now() + ${LEASE}::interval
+      WHERE active_run_id = ${runId} AND chunk_no = ${chunkNo} AND status = 'queued'
+      RETURNING id, attempt, recipient, params`)
+  ).rows as Claimed[];
+  rows.sort((a, b) => Number(a.id) - Number(b.id));
+
+  // Step 3: paced over about a second (SA-31: send i no earlier than i × 1000 / C ms in), at most
+  // `inflight` at once, the run re-checked every 10 messages.
+  const outcomes = new Map<string, Outcome>();
+  let stop: ChunkStop | null = null;
+  let next = 0;
+  const t0 = clock.now();
+  const spacing = 1000 / deps.chunkSize;
+  const lane = async () => {
+    for (;;) {
+      if (stop) return;
+      const i = next++;
+      const row = rows[i];
+      if (!row) return;
+      if (i > 0 && i % STATUS_CHECK_EVERY === 0 && (await runStatus(db, runId)) !== 'running') stop ??= 'stopped';
+      const wait = t0 + i * spacing - clock.now();
+      if (wait > 0) await clock.sleep(wait);
+      if (stop) return;
+      outcomes.set(row.id, await sendOne(deps, run, message, runId, row));
+      const cls = outcomes.get(row.id)!.cls;
+      if (cls === 'throttled' || cls === 'account_blocked' || cls === 'not_sent_transient') stop ??= cls;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, deps.inflight) }, lane));
+
+  // Step 4/5: final results forward-only; unattempted, throttled, blocked and (unless last attempt)
+  // not-sent rows back to `queued`; ambiguous rows stay `sending` for the sweeper. One transaction.
+  const finals: (Outcome & { id: string; attempt: number; status: 'accepted' | 'failed' })[] = [];
+  const requeue: { id: string; attempt: number }[] = [];
+  const classes: ChunkResult['classes'] = {};
+  for (const row of rows) {
+    const o = outcomes.get(row.id);
+    const cls = o?.cls ?? 'not_attempted';
+    classes[cls] = (classes[cls] ?? 0) + 1;
+    if (!o) requeue.push(row);
+    else if (o.cls === 'accepted') finals.push({ ...o, id: row.id, attempt: row.attempt, status: 'accepted' });
+    else if (o.cls === 'rejected_permanent' || o.cls === 'not_allowlisted' || (o.cls === 'not_sent_transient' && job.lastAttempt)) {
+      finals.push({ ...o, id: row.id, attempt: row.attempt, status: 'failed' });
+    } else if (o.cls !== 'ambiguous') requeue.push(row);
+  }
+  const campaignId = Number(run.campaign_id);
+  await retryWrite(() => withTx(db, (tx) => writeResults(tx, { runId, chunkNo, campaignId, finals, requeue })));
+  const finished = await finishIfDone(db, runId, campaignId);
+  return { classes, stop, finished };
+}
+
+async function sendOne(deps: SendDeps, run: RunInfo, message: CampaignMessage, runId: number, row: Claimed): Promise<Outcome> {
+  // P-12 backstop: never send outside the allowlist, whatever got past the route.
+  if (!allows(deps.allowlist, row.recipient)) return { cls: 'not_allowlisted', code: 'not_allowlisted' };
+  // The test-send chain (R14). The unsubscribe link is the `/unsubscribe/test` placeholder and there are
+  // no List-Unsubscribe headers until S-070, which must land before any send to citizens (D-098 (5)).
+  const themed = campaigns.themedFor(message, { ...row.params, recipient: row.recipient }, deps.appOrigin);
+  const input = buildEmail(deps.mailFrom, {
+    to: row.recipient,
+    subject: themed.subject,
+    html: themed.html,
+    text: themed.text,
+    fromName: message.fromName,
+    replyTo: message.replyTo || run.owner_email,
+    tags: { delivery_id: row.id, run_id: String(runId), kind: 'campaign' },
+  });
+  try {
+    const out = await deps.ses.send(new SendEmailCommand({ ...input, ConfigurationSetName: deps.configurationSet }));
+    return { cls: 'accepted', messageId: out.MessageId };
+  } catch (err) {
+    const e = err as { name?: string; message?: string };
+    return { cls: classifySendError(err), code: e.name ?? 'unknown', detail: String(e.message ?? '').slice(0, 500) };
+  }
+}
+
+/**
+ * The batched forward-only write (arch §6.2 step 4, FE-2 A8): only rows still `sending` or
+ * `unconfirmed` at this claim's attempt change, so a late or duplicate writer, or an event that
+ * already moved the row (P-8 revised), is skipped. Counter deltas come from the rows that changed (P-9).
+ */
+async function writeResults(
+  tx: Tx,
+  input: { runId: number; chunkNo: number; campaignId: number; finals: (Outcome & { id: string; attempt: number; status: string })[]; requeue: { id: string; attempt: number }[] },
+) {
+  const { runId, chunkNo } = input;
+  if (input.finals.length) {
+    const data = JSON.stringify(
+      input.finals.map((f) => ({ id: f.id, attempt: f.attempt, status: f.status, mid: f.messageId ?? null, cls: f.status === 'failed' ? f.cls : null, code: f.status === 'failed' ? f.code : null, detail: f.detail ?? null })),
+    );
+    const { rows } = await tx.execute(sql`
+      WITH u AS (SELECT * FROM jsonb_to_recordset(${data}::jsonb) AS x(id bigint, attempt int, status text, mid text, cls text, code text, detail text)),
+      o AS (
+        SELECT d.id, d.queued_at, d.status AS old FROM deliveries d JOIN u ON u.id = d.id AND u.attempt = d.attempt
+        WHERE d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status IN ('sending', 'unconfirmed') FOR UPDATE OF d)
+      UPDATE deliveries d SET status = u.status, provider_message_id = coalesce(u.mid, d.provider_message_id),
+        sent_at = CASE WHEN u.status = 'accepted' THEN now() ELSE d.sent_at END,
+        error_class = u.cls, error_code = u.code, error_detail = u.detail, lease_until = NULL
+      FROM o JOIN u ON u.id = o.id
+      WHERE d.id = o.id AND d.queued_at = o.queued_at
+      RETURNING o.old, d.status AS new`);
+    await applyStatusDeltas(tx, input.campaignId, rows as unknown as StatusChange[]);
+  }
+  if (input.requeue.length) {
+    // `sending` → `queued` moves no counter (neither is counted).
+    const data = JSON.stringify(input.requeue.map((r) => ({ id: r.id, attempt: r.attempt })));
+    await tx.execute(sql`
+      UPDATE deliveries d SET status = 'queued', lease_until = NULL
+      FROM jsonb_to_recordset(${data}::jsonb) AS u(id bigint, attempt int)
+      WHERE d.id = u.id AND d.attempt = u.attempt AND d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status = 'sending'`);
+  }
+}
+
+// Data errors are bugs, not outages: no point waiting two minutes on them.
+const PERMANENT_SQLSTATE = /^(22|23|42)/;
+
+/** Retries a result write through a failover for up to 120 s (IE-26, R20); the write is idempotent. */
+async function retryWrite(fn: () => Promise<void>): Promise<void> {
+  const until = Date.now() + WRITE_RETRY_MS;
+  for (let delay = 200; ; delay = Math.min(delay * 2, 5_000)) {
+    try {
+      return await fn();
+    } catch (err) {
+      const code = (err as { code?: unknown }).code;
+      if ((typeof code === 'string' && PERMANENT_SQLSTATE.test(code)) || Date.now() + delay > until) throw err;
+      await sleep(delay);
+    }
+  }
+}
+
+const COUNTED_SUM = sql`coalesce(sum(accepted + delivered + opened + bounced + complained + rejected + failed + unsent + skipped_blacklisted + skipped_unsubscribed + invalid + unconfirmed), 0)::int`;
+
+/**
+ * P-10: after a chunk, the run is finished once every row is counted (16 shard rows, no scan); then
+ * the finish transaction, which the reconciler also runs. Idempotent. True if this call finished it.
+ */
+export async function finishIfDone(db: DbWriter, runId: number, campaignId: number): Promise<boolean> {
+  const { rows } = await db.execute(sql`
+    SELECT r.recipient_count AS total, (SELECT ${COUNTED_SUM} FROM campaign_stats_shards WHERE campaign_id = ${campaignId}) AS counted
+    FROM campaign_runs r WHERE r.id = ${runId} AND r.status = 'running'`);
+  const r = rows[0] as { total: number; counted: number } | undefined;
+  if (!r || r.counted < r.total) return false;
+  return finishRun(db, runId);
+}
+
+/** The finish transaction (P-10): `done` only if nothing of the run is `queued` or `sending`; then the campaign is `sent`. */
+export function finishRun(db: DbWriter, runId: number): Promise<boolean> {
+  return withTx(db, async (tx) => {
+    const { rows } = await tx.execute(sql`
+      UPDATE campaign_runs SET status = 'done', finished_at = now() WHERE id = ${runId} AND status = 'running'
+        AND NOT EXISTS (SELECT 1 FROM deliveries WHERE active_run_id = ${runId} AND status IN ('queued', 'sending'))
+      RETURNING campaign_id`);
+    const done = rows[0] as { campaign_id: string } | undefined;
+    if (!done) return false;
+    await tx.execute(sql`UPDATE campaigns SET status = 'sent', updated_at = now() WHERE id = ${done.campaign_id} AND status = 'sending'`);
+    return true;
+  });
+}
