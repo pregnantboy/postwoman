@@ -980,19 +980,9 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
 **Max DB connections at full scale.** api 6 × 10, plus worker-send 6 × 10, plus worker-jobs 3 × 15,
 plus migrate 5, gives about 170.
 
-**Load test before launch** (staging temporarily at prod Aurora + ElastiCache classes, with a reader):
-- Acceptance (backlog S-052b): a **500k-recipient** campaign at the D-028 campaign rate. That is
-  350/s on a 500/s quota (D-103), about 24 min, against S-052b's "≤ 25 min" with zero duplicates. An
-  optional 1M run checks headroom.
-- Send it to the SES mailbox simulator, mostly `success@`, with a few % `bounce@` and
-  `complaint@` to exercise auto-halt.
-- Simulator sends **are limited by the account's max send rate**, so the test exercises the global
-  limiter and throttle alarms. They don't count toward the daily quota or reputation. They are
-  **billed** normally, about $50 per 500k
-  (`docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html`).
-- Requires staging SES production access at ≥ 500/s (§2).
-- Also run an ElastiCache `TestFailover` and an Aurora cluster failover (`FailoverDBCluster`) mid-send. Confirm that no
-  delivery was sent twice, none was lost, and the reconciler re-enqueued any lost chunks.
+**Load test before launch:** a 500k-recipient campaign in staging at 350/s (D-103), ≤ 25 min, zero duplicates
+(backlog S-052b), then a run with a worker kill, a Redis failover and an Aurora failover mid-send. Steps, what to
+watch and pass criteria are in the runbook, §9.2. An optional 1M run checks headroom.
 
 ### 9.1 Send-path configuration (Sprint 6, IE-25)
 
@@ -1019,6 +1009,122 @@ staging and prod alike.
 
 `DB_POOL_MAX` 10 stays enough for worker-send: 8 concurrent jobs, each holding a connection only for its claim and
 its result transaction.
+
+### 9.2 Runbook: 500k staging load test (IE-29, DRAFT)
+
+**Status: draft.** Gaps marked **[FE-51]** are filled from `docs/rewrite/notes/fullstack-engineer-s052b-load.md`
+when it lands. The human runs this after Pulumi staging exists. Nobody on the team runs it or calls AWS.
+
+**Goal (backlog S-052b, D-103):** a 500,000-recipient campaign sent at 350/s on a 500/s quota, from Send to Sent in
+**≤ 25 min**, with **zero duplicate sends** and **zero rows left `failed` because of throttling**. Run B adds failures
+mid-send.
+
+#### A. Before the day
+
+| # | Step | Check |
+|---|---|---|
+| A1 | Pulumi staging at prod data classes for the day: Aurora writer + reader `db.r7g.large` (§2), ElastiCache `cache.m7g.large`, worker-send max 6 tasks, worker-jobs max 3 | Stack outputs show the classes |
+| A2 | SES staging account has production access with max send rate ≥ 500/s | SES console, Account dashboard: "Maximum send rate" ≥ 500 |
+| A3 | Identity `mail.postman.gov.sg` verified in the staging account: DKIM "Successful", MAIL FROM `pw-bounce.mail.postman.gov.sg` "Success" (Q-030 records in place) | SES console, Identities |
+| A4 | Configuration sets `pw-staging-tracking` and `pw-staging-no-tracking` exist with their SNS destination; SNS → SQS raw delivery; account-level suppression on (§6, §6.2) | SES and SQS consoles |
+| A5 | Config (§9.1): `SES_MAX_SEND_RATE=500` (7 jobs/s = 350/s); `SEND_CHUNK_SIZE=50`; `SEND_JOB_CONCURRENCY=8`; `SEND_INFLIGHT_PER_JOB=10`; `SES_OTHER_RATE_PER_S=90`; `RECIPIENT_ALLOWLIST` includes `*@simulator.amazonses.com` and the officer's own domain (`*@open.gov.sg`); worker-jobs `DB_POOL_MAX=15` | ECS task definitions |
+| A6 | **One real send first** (a test send to your own inbox): it proves the `ses:FromAddress` IAM condition (§4.3), and in the received headers `dkim=pass header.d=mail.postman.gov.sg`, SPF pass for `pw-bounce.mail.postman.gov.sg`, `dmarc=pass`. Also send one quoted and one non-ASCII sender name (Sprint 5 to-do) | Message arrives; Authentication-Results headers as listed |
+| A7 | Alarms from §7 and §7.1 deployed; a CloudWatch dashboard with the metrics in section D | Dashboard open before Send |
+| A8 | **[FE-51]** Worker CPU at 350/s on one task. If FE-51 shows one task can't hold 350/s on 1 vCPU, set worker-send minimum to 2 tasks (or `SEND_JOB_CONCURRENCY=4` with 2 tasks) | FE-51 note |
+
+#### B. The recipients file
+
+500,000 unique simulator addresses (labels keep them unique, so dedupe removes nothing; §6.1). About 98.9% success,
+1% hard bounce, 0.1% complaint. No auto-halt this sprint (D-098 (3)), so bounces don't stop the run. Simulator mail
+doesn't touch the reputation metrics or daily quota, but it is billed. About 25 MB, under the 200 MiB cap:
+
+```sh
+node -e '
+const out = ["recipient,name"];
+for (let i = 1; i <= 500000; i++) {
+  const box = i % 1000 === 0 ? "complaint" : i % 100 === 0 ? "bounce" : "success";
+  out.push(`${box}+lt${i}@simulator.amazonses.com,Recipient ${i}`);
+}
+require("fs").writeFileSync("load-500k.csv", out.join("\n") + "\n");'
+```
+
+That gives 4,500 `bounce+…`, 500 `complaint+…` and 495,000 `success+…` rows. Use a new label prefix (`lt`, `lt2`, …)
+for each run: bounced and complained addresses are blacklisted (D-101 (3)), so a rerun with the same labels would
+lose them at review.
+
+#### C. Run A: clean run (the pass/fail run)
+
+1. Sign in to staging as a test officer. Create a campaign: sender name, subject and a short body that uses
+   `{{name}}`.
+2. Upload `load-500k.csv`, wait for the import, and check Review shows 500,000 will receive.
+3. Send a test to your own inbox (allowed by `*@open.gov.sg`).
+4. Note the time, press Send and confirm. Write down the run id from the status page URL or `campaign_runs`.
+5. Leave the run alone. Watch section D. The run ends when the status page shows Sent.
+6. Wait 15 minutes after Sent for late events, then run the checks in section E.
+
+**[FE-51]** Expected materialise time for 500k (local: 1M rows with 771k eligible took 11.1 s, b71f809), expected peak
+Redis memory (FE-51's 100k peak × 5) and the expected number of reconciler stalls.
+
+#### D. What to watch during the run
+
+| Signal | Expect at 350/s | Act if |
+|---|---|---|
+| `send_result{class=accepted}` (sum per minute) | about 21,000/min | Under 18,000/min for 3 min: check `send_waiting`, worker CPU, `throttled` |
+| `send_result{class=throttled}` | 0, or rare blips | Sustained for 5 min: the limiter is above the real SES rate; stop and check A2 |
+| `send_result{class=account_blocked}` | 0 | Any: the send queue is paused (§7.1); stop the test and read the SES account status |
+| `send_waiting` | Falls steadily from about 10,000 to 0 | Flat for 10 min: `runs_stalled` should fire; check workers and Redis |
+| `runs_stalled`, `job_failed`, `reconciler_reenqueued` | 0 in run A | Any non-zero in run A: record and investigate before signing off |
+| AWS/SES `Send` (1 min sum) | About 21,000/min | Mismatch with `accepted`: note it for the duplicate check |
+| worker-send CPU, task count | **[FE-51]** per task; 1-2 tasks | CPU > 70% for 5 min adds a task (§9) |
+| Aurora writer CPU, commit latency, connections | CPU < 60%; connections about 170 at most | CPU > 60% or rising commit latency: §9 load-test gate (`db.r7g.xlarge`) |
+| ElastiCache engine CPU, memory | CPU < 50%; memory **[FE-51]** | CPU ≥ 50%: keep `cache.m7g.large` in prod; well below: consider `t4g.medium` (§9) |
+| SQS `provider-events` oldest message age, DLQ depth | Age < 1 min, DLQ 0 | Age > 5 min: worker-jobs scaling; DLQ > 0: read a message (no raw bodies in tickets) |
+| `ses_event_unexpected_state` | 0 | Any: a call classed `not_sent_transient` was in fact sent |
+
+#### E. Pass criteria (run A)
+
+Run these as an operator through the SSM DB session (§3), with `$run` = the run id.
+
+1. **Duration ≤ 25 min:** `SELECT finished_at - created_at FROM campaign_runs WHERE id = $run;`
+2. **Every row accounted for:**
+   `SELECT status, error_class, count(*) FROM deliveries WHERE active_run_id = $run GROUP BY 1, 2;`
+   No `queued` or `sending` left; `unconfirmed` ≤ 0.1% (500 rows); **no `failed` row at all**. Throttling never fails
+   a row (SA-30 R23), and nothing else should fail on simulator mail.
+3. **Zero duplicate sends**, in two ways:
+   - no delivery with two different SES message ids:
+     `SELECT delivery_id FROM delivery_events WHERE type = 'Delivery' AND delivery_id IN (SELECT id FROM deliveries WHERE active_run_id = $run) GROUP BY delivery_id HAVING count(DISTINCT raw->'mail'->>'messageId') > 1;`
+     returns no rows;
+   - AWS/SES `Send` summed over the run window equals the run's rows with a `provider_message_id`, plus the few test and
+     OTP sends made in that window.
+4. **Events landed** (15 min after Sent): about 495,000 delivered (`delivered` or later, since complaint addresses
+   are delivered first), 4,500 `bounced`, 500 `complained`; 5,000 new `email_blacklist` entries on
+   `simulator.amazonses.com`; DLQ empty.
+5. **Status page** shows Sent with the same counts.
+6. No alarm fired except the expected SES bounce-rate warning, if any (simulator bounces don't count, so expect none).
+
+#### F. Run B: failures mid-send (resilience, after run A passes)
+
+New labels (`lt2`), same file size. At about minutes 5, 10 and 15 of the send:
+- stop one worker-send task (ECS `StopTask`); ECS replaces it;
+- ElastiCache `TestFailover` on the primary;
+- Aurora `FailoverDBCluster`.
+
+Pass: E2 and E3 hold. Any `unconfirmed` rows are explained (at most one chunk's worth per killed task). The run
+finishes Sent, possibly past 25 min. `reconciler_reenqueued` and `runs_stalled` may fire and must return to 0.
+
+#### G. Clean-up
+
+1. Revert the staging Pulumi config to its normal classes (§2): Aurora `db.t4g.medium` without a reader,
+   `cache.t4g.small`, worker maxima.
+2. Remove the test blacklist entries:
+   `DELETE FROM email_blacklist WHERE email LIKE '%@simulator.amazonses.com';`
+   This is an audited operator action; note it in the run log. The SES account-level list is untouched: simulator
+   addresses are never added to it.
+3. If the DLQ holds anything, read it, then purge it.
+4. The CSV is deleted by the import itself (§1.1). The campaign and its rows age out under the normal retention rules
+   (D-022).
+5. Record the results (durations, peaks, alarms, pass/fail per E item) in a note and send it to the PM. Cost is about
+   $50 of SES per 500k run, plus a day of staging at prod classes (§10).
 
 ## 10. Monthly cost estimate
 
