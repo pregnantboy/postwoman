@@ -8,6 +8,7 @@ import { AppError, type JobsQueue, type Uploads } from '@postwoman/core';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
 import { recipientRoutes } from './recipients.js';
+import { runRoutes } from './run.js';
 import { sendRoutes } from './send.js';
 import { serveSpa } from './spa.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
@@ -87,6 +88,7 @@ export function createApp({
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
     campaignRoutes(app, auth);
+    runRoutes(app, auth.db);
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
     if (jobs) sendRoutes(app, { db: auth.db, jobs });
   }

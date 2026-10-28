@@ -57,6 +57,13 @@
       "when": 1793188265253,
       "tag": "0007_send",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793188588751,
+      "tag": "0008_campaign_runs_index",
+      "breakpoints": true
     }
   ]
 }

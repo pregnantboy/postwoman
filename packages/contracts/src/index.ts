@@ -49,8 +49,11 @@ export interface CampaignListItem {
   kind: CampaignKind;
   status: CampaignStatus;
   createdAt: string;
+  /** When sending started. */
   sentAt: string | null;
   scheduledAt: string | null;
+  /** When the latest run finished: the Sent column once Sent (D-102). */
+  finishedAt: string | null;
 }
 export interface CampaignListPage {
   items: CampaignListItem[];
@@ -104,3 +107,4 @@ export * from './recipients.js';
 export * from './test-send.js';
 export * from './email.js';
 export * from './send.js';
+export * from './run.js';

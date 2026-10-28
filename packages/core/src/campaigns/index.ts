@@ -90,6 +90,8 @@ export async function listCampaigns(
       createdAt: campaigns.createdAt,
       sentAt: campaigns.sentAt,
       scheduledAt: campaigns.scheduledAt,
+      // The Sent column's finish time (D-102): one indexed lookup per row on the page.
+      finishedAt: sql<string | null>`(SELECT max(r.finished_at) FROM campaign_runs r WHERE r.campaign_id = "campaigns"."id")`,
       total: sql<number>`count(*) OVER ()`.mapWith(Number),
     })
     .from(campaigns)
@@ -108,6 +110,7 @@ export async function listCampaigns(
       createdAt: r.createdAt.toISOString(),
       sentAt: r.sentAt?.toISOString() ?? null,
       scheduledAt: r.scheduledAt?.toISOString() ?? null,
+      finishedAt: r.finishedAt ? new Date(r.finishedAt).toISOString() : null,
     })),
     total,
     page: opts.page,

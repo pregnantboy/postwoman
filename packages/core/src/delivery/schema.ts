@@ -37,6 +37,7 @@ export const campaignRuns = pgTable(
   (t) => [
     check('campaign_runs_kind_check', isIn(t.kind, ['initial', 'retry'])),
     check('campaign_runs_status_check', isIn(t.status, ['materialising', 'running', 'stopped', 'halted', 'done'])),
+    index('campaign_runs_campaign_idx').on(t.campaignId), // the status poll's latest-run lookup (FE-56)
   ],
 );
 
