@@ -391,3 +391,17 @@ Unit tests 9/9 pass (run by me).
 - P-9 helper at `d6db696`: pass. `applyStatusDeltas` (`delivery/stats.ts:44-54`) takes old/new from the caller's
   `RETURNING`, nets them, one upsert on a random shard; column names only from the fixed set (`:11-24`, `:47`). A
   shard can go negative; only sums are read. Used by R20/E6 when those land.
+
+### SA-33 part 2: allowlist at `de78cf6`, 2026-10-28
+
+- P-12 / D-101 **pass**. Parse and match: exact addresses and `*@domain` (that domain only), lower-cased, `*` alone is
+  everyone, a mixed `*,…` value is refused (`packages/core/src/allowlist.ts:10-30`). Production requires a non-empty
+  value for api and worker (`config.ts`, PRODUCTION list). The route's count uses the same rule in SQL
+  (`split_part(…, '@', 2)` = the JS `lastIndexOf('@')` domain, since `recipient_normalised` has one `@`) in the same
+  query as will-receive (`recipients/review.ts` `eligibleCount`); `not_allowlisted` with `count`
+  (`campaigns/send.ts`). Test send refuses per address, 400 with `body.to.N` (`campaigns/test-send.ts`). OTP not
+  checked, as ruled. R18 (worker backstop) waits for FE-49.
+- R14 note: `template()` has no compile step; rendering per row through the exported `themedFor` is accepted.
+- Also in this commit, for IE-27: `SEND_CHUNK_SIZE` must divide 10,000 (as SA-32 asked); `SEND_JOB_CONCURRENCY`
+  default 8; `SEND_INFLIGHT_PER_JOB` default 10 (infra §9.1 says 25: infra-expert to align); `APP_ORIGIN` required for
+  worker.
