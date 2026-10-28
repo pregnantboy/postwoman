@@ -3,7 +3,7 @@ import { createRedis } from '@postwoman/core';
 import { startRedis } from '@postwoman/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// FE-47 spike (throwaway; notes/fullstack-engineer-s052-spike.md). Run with
+// FE-47 spike (throwaway; docs/rewrite/notes/fullstack-engineer-s052-spike.md). Run with
 // `SPIKE=1 pnpm vitest run --project int apps/worker/src/spike-limiter.int.test.ts`.
 let container: Awaited<ReturnType<typeof startRedis>>['container'];
 let url: string;
