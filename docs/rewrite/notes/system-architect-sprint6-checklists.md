@@ -242,6 +242,9 @@ Send processor (FE-49)
   fake SES saw nothing.
 - R19 Every outcome classified per P-11 by one pure function with a table-driven unit test covering every row.
 - R20 One batched forward-only UPDATE per job (arch §6.2 step 4) plus shard deltas (P-9) in the same transaction.
+  If it fails on a connection or failover error, it retries with backoff for up to 120 s (arch §7.3 failover budget),
+  results held in memory, before the job gives up; same for the step 5 return to `queued` (IE-26 (4)). Int test with
+  the writer pool failing for a few seconds: no `unconfirmed` rows.
 - R21 Run status re-checked every 10 messages.
 - R22 **Duplicate-send proof:** int test runs the same job twice (and two workers at once on one chunk): each
   `delivery_id` reaches fake SES once.
@@ -252,8 +255,9 @@ Resilience (FE-50)
 - R24 Not-sent transient: rows `queued`, job throws; on the job's last attempt those rows `failed` (P-7).
 - R25 `account_blocked`: rows `queued`, `send` queue paused, alarm metric logged; how ops resumes it is written in
   the README (FE-52).
-- R26 Send job options per P-6, including `removeOnFail: true`.
-- R27 Reconciler and finish per P-10: progress probe, stalled-only sweep and re-add, materialise re-add, finish
+- R26 Send job options per P-6, including `removeOnFail: true`; with no failed jobs kept in Redis, the worker emits
+  `job_failed{queue,job}` from its `failed` event (infra §7.1, IE-26 (2)), on both queues.
+- R27 Reconciler and finish per P-10 (`runs_stalled` also counts runs `materialising` for more than 5 minutes, IE-26 (2)): progress probe, stalled-only sweep and re-add, materialise re-add, finish
   transaction idempotent; heartbeat metric per scheduler (IE-25 names them).
 - R28 Sweeper turns expired leases into `unconfirmed`, never `queued`; int test with a worker killed mid-chunk.
 - R29 Redis flushed mid-run: the run completes within a few minutes with no duplicates (int test).
@@ -301,9 +305,10 @@ Run status (FE-56)
   shows no `deliveries` access.
 - E16 Campaign `sending` with no run row visible yet can't happen (same transaction, P-2); `materialising` shows
   Starting.
-- E17 Polling stops at `done`; interval and hidden-tab behaviour per UX-34.
+- E17 Polling per D-102: while starting or sending as UX-34; after Sent every 60 s for 24 h (late bounces and
+  complaints), then stops; each poll is the 17-row read of E15.
 
-- E18 One metric (IE-25 names it, for an alarm): events for a `queued`/`failed`/`unsent` row (P-13 last row: non-zero means a
+- E18 One metric, `ses_event_unexpected_state` (infra §7.1): events for a `queued`/`failed`/`unsent` row (P-13 last row: non-zero means a
   `not_sent_transient` call was in fact sent, the accepted risk in arch §7.1's "5xx with a response").
 
 ## Questions for the PM
