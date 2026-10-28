@@ -1,32 +1,34 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-28, Sprint 6 in progress on `build/sprint-6`)
+## Resume here (2026-10-28, Sprint 6 built and reviewed; awaiting the human's review)
 
-- **Sprint 6 go-ahead given by the human 2026-10-28** (D-098 decided, D-099 sender). Team spawned the same day; tables below.
+- **State:** Sprint 6 "Sending for real" built and reviewed on `build/sprint-6` (off `build/sprint-5`), not pushed. Stories:
+  S-051 send confirmation, S-052a send pipeline, S-052b resilience (local; 500k staging run waits for Pulumi), S-060 SES events.
+  S-053's send-start half is covered by materialise. Decisions this sprint: D-098..D-104. Docs in step: `architecture.md` v4.11,
+  `infra.md` v0.15 (§13 has the Sprint 6 Pulumi checklist, §9.2 the 500k staging runbook), `ux/` (UX-37).
+- **Verified by the PM at sprint end:** lint and typecheck clean; unit 630/630; int 203 passed, 5 skipped (env-gated timings).
+  Load test (FE-51 note): 100k with throttle + worker kill: 0 duplicates, 0 failed, 7 unconfirmed (the killed chunk); clean 100k at
+  349/s, Sent at the last send.
+- **Runs locally:** `pnpm run setup` (`API_HOST_PORT=3001 pnpm run setup` if 3000 is taken), then `localhost:5173`; mail sink `:8005`.
+  Create a campaign, upload a CSV with simulator addresses (README "Send a campaign"), send a test, press Send, confirm, watch
+  Starting → Sending → Sent; `bounce@simulator.amazonses.com` and `complaint@…` update the counts and the blacklist. Load test:
+  `node scripts/load-test.mjs 100000` (README). Schedule stays unavailable (S-054).
+- **Not in Sprint 6 (D-098):** Schedule (S-054), Stop (S-055), Retry (S-056; also re-sends `unconfirmed` rows), auto-halt (S-057),
+  completion email (S-058), live progress beyond the status page (S-061), report (S-062, now must write `skipped_*` rows),
+  real unsubscribe link and List-Unsubscribe headers (S-070, required before any citizen send).
+- **Next sprint candidates:** S-070 unsubscribe (gate for citizens), S-054 schedule, S-055 stop, S-062 report, S-042/S-043 mailing lists,
+  S-033 allowed image hosts (Q-031).
+- **Human to-dos:** Pulumi per `infra.md` §13 "Sprint 6 checklist" (worker-jobs also needs `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`,
+  `SES_CONFIGURATION_SET_TRACKING`; deploy the api only after `pw-<env>-no-tracking` exists, or OTP sign-in breaks); then the 500k
+  staging run (`infra.md` §9.2); in staging confirm which SES v2 exception says "Daily message quota exceeded" (SA-31) and send one
+  quoted and one non-ASCII sender name through real SES (SA-26); check the citizen email in real clients; Q-030 DNS owner (now 9 DKIM
+  CNAMEs, `pw-bounce.mail.postman.gov.sg`, no DMARC change; ask legacy's MAIL FROM subdomain); Q-031; Q-032 (deferred).
+  Still open from Sprint 4: editor screen-reader pass (43 checks), Google Docs/Outlook paste samples, push branches.
+- **Watch:** home page JS 145.3 of 150 kB (D-075); stack e2e flakes when agents share the stack (load runs, rebuilds).
+- **Team:** spawned 2026-10-28 as system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2 (PM address
+  `team-lead`). Lesson: a hold on the shared compose stack must reach both engineers before anyone restarts it.
 
-- **State:** Sprint 5 built and reviewed on `build/sprint-5` (off `build/sprint-4`), not pushed. Stories done: S-014 (api serves the
-  SPA), S-040 (CSV upload + import), S-041 (recipient review), S-034 (citizen email theme), S-050 (test send). Mid-sprint the human
-  replaced the four-step wizard with a checklist campaign page (D-090, D-093..D-096) and renamed the product "Postman" everywhere
-  users see it (D-092). Decisions this sprint: D-078..D-096. Docs in step: `architecture.md` v4.9, `infra.md` v0.13, `ux/` (UX-28).
-- **Runs locally:** `pnpm run setup`, then `localhost:5173` (Vite) or `localhost:3000` (api-served build); mail sink `:8005`.
-  Sign in, create a campaign, upload `postman_sample.csv`, review recipients, write the message, send a test, see it in the sink.
-  Send/Schedule stay unavailable ("Sending arrives in a later release.") until S-052a.
-- **Sprint 6 (D-097, human 2026-10-28): "Sending for real"** = S-051, S-052a, S-052b (local parts; staging load test waits for Pulumi), S-060.
-  Carry into S-052a: import flip re-checks draft status; non-prod recipient allowlist (SA-23 D16). Send/Schedule lose "Sending arrives in a later release." (D-096).
-- **Later candidates:** S-042/S-043 mailing lists, S-070 unsubscribe, S-033 allowed image hosts (closes Q-031).
-- **Carried items:** import flip re-checks draft status and the non-prod recipient allowlist (S-052a); app `img-src` (S-033).
-- **Watch:** home page JS 145.0 of 150 kB (D-075); stack e2e is flaky only when several agents load the machine at once (one real
-  focus bug found and fixed, 565e319); confirm in CI once pushed.
-- **Human to-dos (Sprint 6):** in staging, confirm which SES v2 exception carries "Daily message quota exceeded" (code matches `/daily/i` on both candidates; SA-31).
-- **Human to-dos added in Sprint 5:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027 answered: `info@mail.postman.gov.sg` (D-099); Q-030: name the `postman.gov.sg` DNS owner for Postwoman's DKIM/MAIL FROM/DMARC records before the first staging send.
-- **Human Pulumi notes from Sprint 5 (infra.md v0.13):** worker-send and worker-jobs must set `MAIL_FROM` (production refuses to start without a bare `@postman.gov.sg` address); worker-jobs needs `s3:ListBucket` on the uploads bucket limited to `campaigns/`; the api role needs `kms:GenerateDataKey` on the files key; new env `APP_ORIGIN` (https) and `SES_OTHER_RATE_PER_S`; alarms `ses_busy` and worker-jobs memory; DNS records wait on Q-030.
-- **Team:** spawned 2026-10-20 as system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; stopped on
-  2026-10-28 at the human's request for a fresh PM window. The next session spawns a new team and briefs it from these docs.
-- **Still open from Sprint 4 (human):** editor screen-reader pass (43 checks), Google Docs/Outlook paste samples, push branches.
-- **Housekeeping:** stale worktree from an earlier session at `/private/tmp/claude-502/.../b9cd32ba-.../scratchpad/s001`;
-  teammates wrote two notes to the human's auto-memory (`route-inconsistencies-to-pm.md`, `one-edit-path-per-thing.md`).
-
-# Sprint 6 (build): Sending for real (in progress; go-ahead 2026-10-28)
+# Sprint 6 (build): Sending for real (done, 2026-10-28; awaiting human review)
 
 Stories: **S-051** (send confirmation), **S-052a** (send pipeline core), **S-052b** (resilience; local parts only, the
 500k staging load test waits for the human's Pulumi staging), **S-060** (SES delivery events). Branch `build/sprint-6`
@@ -89,7 +91,7 @@ committed in the same step. Nobody pushes or opens PRs.
 | SA-32 | Cross-review IE-25 | `infra.md` §6 (IE-25) | message to infra-expert + PM | Agree or disagree per point (event shape, queue settings, config keys, IAM, which worker runs ingest) with reasons; disagreements go to the PM | done (c03b323; P-8 revised: ingest applies events to `sending` rows) |
 | SA-33 | Review FE-48..FE-51 | commit ranges, SA-30 | messages; log in checklist file | Pass/fail per item with file:line; duplicate-send proof checked in tests and the load-test note | done (9ca2414) |
 | SA-34 | Review FE-53..FE-56 | commit ranges, SA-30 | same | Same; precedence and out-of-order tests, send route used as specified by the UI, read API cost | done (cab1752) |
-| SA-35 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | todo |
+| SA-35 | Keep architecture.md in step | sprint code | `architecture.md` | Matches the code at sprint end; deviations in the review log | done (7e4e022, ba0411d; architecture.md v4.11; ADR-0003 note on `skipped_*` rows) |
 
 ## infra-expert (specs and reviews)
 
