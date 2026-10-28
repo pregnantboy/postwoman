@@ -19,7 +19,8 @@ const { pool: db, end } = createDb({ DATABASE_URL: url, DATABASE_READ_URL: url, 
 const redis = createRedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
 const ses = process.env.SES_ENDPOINT ?? 'http://localhost:8005';
 const q = async (text, params = []) => (await db.query(text, params)).rows;
-const compose = (...args) => execFileSync('docker', ['compose', ...args], { encoding: 'utf8' });
+// The ingest logs every event batch, so worker logs run to tens of MB.
+const compose = (...args) => execFileSync('docker', ['compose', ...args], { encoding: 'utf8', maxBuffer: 1 << 30 });
 const log = (msg, extra = {}) => console.log(JSON.stringify({ t: Math.round((Date.now() - started) / 1000), msg, ...extra }));
 
 // The fake SES: clear it, no throttle.
@@ -53,21 +54,25 @@ log('started', { campaign: Number(campaign), run: Number(run), recipients: n, re
 const worker = () => compose('ps', '-q', 'worker').trim();
 let peakWorkerMiB = 0;
 let peakWorkerCpu = 0;
+const cpuSamples = [];
 let throttleAt = null;
 let restartedAt = null;
-let materialisedAt = null;
 for (;;) {
   const [r] = await q(`SELECT status, recipient_count, materialised_at FROM campaign_runs WHERE id = $1`, [run]);
   const counts = Object.fromEntries((await q(`SELECT status, count(*)::int n FROM deliveries WHERE first_run_id = $1 GROUP BY status`, [run])).map((x) => [x.status, x.n]));
-  const accepted = counts.accepted ?? 0;
-  if (r.materialised_at && !materialisedAt) materialisedAt = (Date.now() - started) / 1000;
+  // Sent = every row that left queued/sending: the ingest moves accepted rows to delivered within seconds.
+  const accepted = Object.entries(counts).reduce((a, [st, c]) => (st === 'queued' || st === 'sending' ? a : a + c), 0);
   peakRedis = Math.max(peakRedis, await redisUsed());
   const id = worker();
-  if (id) {
-    const [mem, cpu] = execFileSync('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}|{{.CPUPerc}}', id], { encoding: 'utf8' }).trim().split('|');
+  try {
+    // Best effort: `docker stats` sometimes fails mid-restart (or with EOF on OrbStack); that tick is skipped.
+    const [mem, cpu] = execFileSync('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}|{{.CPUPerc}}', id], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('|');
     const [v, unit] = /([\d.]+)\s*([KMG]i?B)/.exec(mem).slice(1);
     peakWorkerMiB = Math.max(peakWorkerMiB, Number(v) * ({ KiB: 1 / 1024, MiB: 1, GiB: 1024 }[unit] ?? 1));
     peakWorkerCpu = Math.max(peakWorkerCpu, parseFloat(cpu));
+    cpuSamples.push(parseFloat(cpu));
+  } catch {
+    // no sample this tick
   }
   // Injected throttling: SES allows 200/s for 15 s once a fifth is sent.
   if (!throttleAt && accepted >= n / 5) {
@@ -80,9 +85,13 @@ for (;;) {
   // stalls and their 180 s lease is over), or a graceful stop (in-flight chunks finish).
   if (restart !== 'none' && !restartedAt && accepted >= n / 2) {
     restartedAt = (Date.now() - started) / 1000;
-    log(`worker ${restart}`, counts);
-    if (restart === 'kill') compose('kill', '-s', 'SIGKILL', 'worker');
+    // `docker kill` on the container, not `docker compose kill`: compose takes a second or two, long
+    // enough for the chunks in flight to finish, and then nothing is left mid-chunk to strand.
+    const sendingBefore = (await q(`SELECT count(*)::int n FROM deliveries WHERE first_run_id = $1 AND status = 'sending'`, [run]))[0].n;
+    if (restart === 'kill') execFileSync('docker', ['kill', '--signal', 'KILL', id]);
     else compose('stop', 'worker');
+    const sendingAtKill = (await q(`SELECT count(*)::int n FROM deliveries WHERE first_run_id = $1 AND status = 'sending'`, [run]))[0].n;
+    log(`worker ${restart}`, { ...counts, sendingBefore, sendingAtKill });
     compose('start', 'worker');
   }
   if (r.status === 'done') break;
@@ -98,17 +107,26 @@ const stats = await (await fetch(`${ses}/stats`)).json();
 const logs = compose('logs', '--no-log-prefix', '--since', `${Math.ceil(seconds) + 30}s`, 'worker');
 const stalls = (logs.match(/reconciler found stalled runs/g) ?? []).length;
 const reenqueued = [...logs.matchAll(/"reconciler_reenqueued":(\d+)/g)].reduce((a, m) => a + Number(m[1]), 0);
+// From the rows themselves, not the 5 s poll.
+const [times] = await q(
+  `SELECT extract(epoch FROM r.materialised_at - r.created_at)::float AS materialise, extract(epoch FROM max(d.sent_at) - min(d.sent_at))::float AS sending,
+     count(d.sent_at)::int AS sent
+   FROM campaign_runs r LEFT JOIN deliveries d ON d.first_run_id = r.id WHERE r.id = $1 GROUP BY r.id`,
+  [run],
+);
 const result = {
   recipients: n,
   seconds,
-  ratePerSecond: Math.round(n / (seconds - (materialisedAt ?? 0))),
-  materialiseSeconds: materialisedAt,
+  materialiseSeconds: times.materialise,
+  sendingSeconds: times.sending,
+  sendRatePerSecond: Math.round(times.sent / times.sending),
   statuses: counts,
   failed,
   fakeSes: { accepted: stats.accepted, throttled: stats.throttled, duplicateDeliveryIds: stats.duplicateDeliveryIds.length },
   redisPeakMiB: Math.round(peakRedis / 1048576),
   workerPeakMiB: Math.round(peakWorkerMiB),
   workerPeakCpuPercent: peakWorkerCpu,
+  workerMedianCpuPercent: cpuSamples.sort((a, b) => a - b)[Math.floor(cpuSamples.length / 2)] ?? null,
   throttleAt,
   restart,
   restartedAt,
