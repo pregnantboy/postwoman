@@ -143,8 +143,26 @@ Send a campaign and see bounces and complaints (S-051, S-060):
    (the daily-quota error, which pauses sending), and `-d '{}'` to turn it off. `curl -X DELETE
    localhost:8005/messages` empties the sink and its counts.
 
+   After `dailyQuotaExceeded` the worker has paused the `send` queue (SES account blocked: daily quota,
+   suspension, MAIL FROM or IAM). Turn the hook off, then resume it as ops would once SES is cleared:
+   `pnpm exec tsc -b && node scripts/resume-send.mjs`. The run carries on from where it stopped.
+
 Outside production a recipient allowlist applies (`RECIPIENT_ALLOWLIST`, addresses and `*@domain`,
 or `*`); locally it's unset, so the sink takes everything.
+
+Send load test (S-052b, FE-51): 100,000 recipients through the stack at the configured 350/s, with SES
+throttled to 200/s for 15 s and the worker killed mid-run. It takes about 9 minutes and leaves its
+campaign and 100,000 messages in the sink; nobody else should use the stack meanwhile.
+
+```sh
+pnpm exec tsc -b
+node scripts/load-test.mjs 100000 --restart=kill   # or --restart=graceful | none; POSTGRES_HOST_PORT if .env sets it
+curl -X DELETE localhost:8005/messages              # afterwards, to empty the sink
+```
+
+It prints a JSON summary and exits 1 on any duplicate `delivery_id` or any row failed by throttling. A
+kill leaves the few rows that job had claimed but not sent `unconfirmed` (never sent twice), about 3.5
+minutes after the last send. Results: `docs/rewrite/notes/fullstack-engineer-s052b-load.md`.
 
 Import memory and time on a big file: `pnpm exec tsc -b && node scripts/import-bench.mjs 1000000 1`
 (rows, concurrency) against the running stack.
