@@ -1,4 +1,5 @@
 export { startPostgres, type TestPostgres } from './postgres.js';
-export { createFakeSes, type StoredMessage } from './fake-ses.js';
+export { createFakeSes, sesEvents, type FakeSesStats, type StoredMessage } from './fake-ses.js';
+export { startElasticMq } from './elasticmq.js';
 export { makeTestCerts, type TestCerts } from './tls.js';
 export { REDIS_TEST_USER, startRedis, startTlsRedis } from './redis.js';

@@ -108,7 +108,11 @@ services:
       context: .
       secrets: [npm_token]
     command: ['node', 'packages/testkit/dist/fake-ses-main.js']
-    environment: {}
+    # SES events (FE-53) go straight to ElasticMQ; locally there is no SNS (infra.md §12).
+    environment:
+      FAKE_SES_EVENTS_QUEUE_URL: http://sqs:9324/000000000000/provider-events
+    depends_on:
+      sqs: { condition: service_healthy }
     ports: ['127.0.0.1:8005:8005']
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:8005/messages').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
