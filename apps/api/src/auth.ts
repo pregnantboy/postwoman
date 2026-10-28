@@ -82,8 +82,8 @@ export function authRoutes(app: Express, deps: AuthDeps) {
         termsUrl: config.TERMS_URL,
         privacyUrl: config.PRIVACY_URL,
         feedbackUrl: config.FEEDBACK_URL,
-        // The send dialog's "Test environment" notice (D-102 (4)). ponytail: false until FE-48's allowlist key lands.
-        recipientAllowlist: false,
+        // The send dialog's "Test environment" notice (D-102 (4)): true unless the allowlist is unset or `*`.
+        recipientAllowlist: config.RECIPIENT_ALLOWLIST !== null,
       }),
   });
 

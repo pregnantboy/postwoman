@@ -73,6 +73,20 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
       announce(sentSentence(sent));
     } catch (err) {
       if (err instanceof ApiError && err.body.code === 'version_conflict') return onClose(); // the page's conflict banner takes over
+      // Per-address refusals (D-102 (10): outside the allowlist): the server indexes the de-duplicated list,
+      // so match by address and show its words under every field holding it.
+      const refused = err instanceof ApiError && err.status === 400 ? ((err.body as { fields?: { path: string; message: string }[] }).fields ?? []).filter((f) => /^body\.to\.\d+$/.test(f.path)) : [];
+      if (refused.length) {
+        const byAddress = new Map(refused.map((f) => [to[Number(f.path.split('.')[2])], f.message]));
+        const found: Record<number, string> = {};
+        addresses.forEach((a, i) => {
+          const message = byAddress.get(a.trim().toLowerCase());
+          if (message) found[i] = message;
+        });
+        setErrors(found);
+        const first = Object.keys(found)[0];
+        if (first !== undefined) return document.getElementById(`test-to-${first}`)?.focus();
+      }
       if (err instanceof ApiError && err.body.code === 'rate_limited') {
         const b = err.body as unknown as { used: number; retryAt: number };
         setResult({ kind: 'limit', used: b.used, needed: to.length, retryAt: b.retryAt });

@@ -1,0 +1,153 @@
+import { execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './signin.js';
+
+// FE-55 (S-051; J5, D-009, D-098, D-100..D-102; mockups/campaign-page.html 8a-8i): Send goes live, the
+// confirm dialog, every recipient in the sink once, then the status page as SES events come back.
+const dir = 'ux-review';
+mkdirSync(dir, { recursive: true });
+const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+const sql = (text: string) =>
+  execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
+const axe = async (page: Page) =>
+  expect(
+    (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('iframe[title="Email preview"]').analyze()).violations.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    ),
+  ).toEqual([]);
+
+/** A ready campaign: sender, message, a checked file of `rows` and a current test. Ends on the campaign page. */
+async function readyCampaign(page: Page, name: string, rows: string[]) {
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}}, ${name}`);
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Dear {{name}}, your jab is ready.');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Add recipients' }).click();
+  await page.locator('input[type=file]').setInputFiles(csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
+  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Done' }).first().click();
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  const test = page.getByRole('dialog', { name: 'Send a test email' });
+  await test.getByRole('button', { name: /^Send test to/ }).click();
+  await expect(test.getByText(/^Test sent/)).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+}
+
+test('send a ready campaign: confirm, Starting, every recipient once in the sink, then Sent with a bounce and a complaint', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const name = `Send ${Date.now()}`;
+  const tag = Date.now().toString(36);
+  const rows = [`ok+${tag}@example.com`, `bounce+${tag}@simulator.amazonses.com`, `complaint+${tag}@simulator.amazonses.com`];
+  await readyCampaign(page, name, rows);
+
+  // Ready (D-098): Send is live; Schedule stays unavailable with its own reason and does nothing.
+  const send = page.getByRole('button', { name: 'Send to 3 recipients' });
+  await expect(send).toHaveAccessibleDescription("You'll see a summary before anything is sent.");
+  const schedule = page.getByRole('button', { name: 'Schedule' });
+  await expect(schedule).toHaveAttribute('aria-disabled', 'true');
+  await expect(schedule).toHaveAccessibleDescription('Scheduling arrives in a later release.');
+  await expect(page.getByText('Sending arrives in a later release.')).toHaveCount(0);
+  await axe(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/fe55-ready-1280x720.png` });
+
+  // The confirm dialog (8a): Go back first and focused; the summary; Escape goes back to Send.
+  await send.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
+  await expect(dialog.getByRole('definition')).toHaveText([name, 'Ministry of Health via Postman', `Flu jab for {{name}}, ${name}`, '3 from flu-oct.csv', 'Now']);
+  await expect(dialog.getByText("Once sending starts, you can't stop it or take emails back.")).toBeVisible();
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe55-confirm-1280x720.png` });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(send).toBeFocused();
+
+  // Send: the dialog closes, the page becomes Starting/Sending with focus on its heading.
+  await send.click();
+  await dialog.getByRole('button', { name: 'Send to 3 recipients' }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 15_000 });
+  const heading = page.locator('#run-h');
+  await expect(heading).toBeFocused({ timeout: 10_000 });
+  await expect(heading).toHaveText(/^(Starting…|Sending: \d of 3 done|Sent to \d of 3)$/);
+
+  // Every recipient gets it exactly once (the sink's duplicate check, FE-53).
+  await expect
+    .poll(async () => {
+      const messages = (await (await fetch(`${SINK}/messages`)).json()) as { to: string[] }[];
+      return rows.map((r) => messages.filter((m) => m.to.includes(r)).length);
+    }, { timeout: 60_000 })
+    .toEqual([1, 1, 1]);
+  expect(((await (await fetch(`${SINK}/stats`)).json()) as { duplicateDeliveryIds: string[] }).duplicateDeliveryIds).toEqual([]);
+
+  // Events come back through ElasticMQ and the ingest (FE-54): Sent, one bounce, one complaint, both blacklisted.
+  await expect(heading).toHaveText('Sent to 2 of 3', { timeout: 60_000 });
+  await expect(page.getByText('1 bounced. What each means is below.')).toBeVisible({ timeout: 70_000 });
+  await expect(page.getByRole('row', { name: /^Reported as spam .* 1$/ })).toBeVisible({ timeout: 70_000 });
+  expect(sql(`SELECT string_agg(reason, ',' ORDER BY reason) FROM email_blacklist WHERE recipient_normalised LIKE '%+${tag}@simulator.amazonses.com'`)).toBe('complaint,hard_bounce');
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe55-sent-1280x720.png` });
+});
+
+test('every refusal shows in the dialog: changed in another tab, blocked, already sending (8f, 8g, 8h)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const name = `Refusals ${Date.now()}`;
+  await readyCampaign(page, name, [`r1+${Date.now()}@example.com`]);
+  const id = Number(new URL(page.url()).pathname.split('/')[2]);
+  const send = page.getByRole('button', { name: 'Send to 1 recipient' });
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  const confirm = () => dialog.getByRole('button', { name: /^(Send to 1 recipient|Try again)$/ });
+
+  // 8f: another tab saved meanwhile.
+  await send.click();
+  sql(`UPDATE campaigns SET version = version + 1, updated_at = now() WHERE id = ${id}`);
+  await confirm().click();
+  const changed = dialog.getByText('This campaign was changed in another tab or window. Nothing was sent.');
+  await expect(changed).toBeVisible();
+  await expect(dialog.locator('[tabindex="-1"]').first()).toBeFocused(); // the alert, so it's read
+  await expect(dialog.getByRole('button', { name: 'Go back' })).toHaveCount(0);
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe55-changed-1280x720.png` });
+  await dialog.getByRole('button', { name: 'Load the latest version' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
+
+  // 8g: a blocker appeared since the page loaded (the test went out of date).
+  await expect(send).toBeVisible();
+  await send.click();
+  sql(`UPDATE campaigns SET last_test_sent_hash = 'stale' WHERE id = ${id}`);
+  await confirm().click();
+  await expect(dialog.getByText('Something needs fixing before you can send. Nothing was sent.')).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveText(['You changed the message after your last test: send another test']);
+  await page.screenshot({ path: `${dir}/fe55-blocked-1280x720.png` });
+  await page.keyboard.press('Escape'); // same as its one button
+  await expect(page.getByRole('heading', { level: 2, name: /^Test / })).toBeFocused();
+
+  // 8h: sent from another tab after this one opened the summary. A fresh test first, so Send is live again.
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  const test2 = page.getByRole('dialog', { name: 'Send a test email' });
+  await test2.getByRole('button', { name: /^Send test to/ }).click();
+  await expect(test2.getByText(/^Test sent/)).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await send.click();
+  sql(`UPDATE campaigns SET status = 'sending', sent_at = now() WHERE id = ${id};
+       INSERT INTO campaign_runs (campaign_id, kind, status, import_id) SELECT ${id}, 'initial', 'materialising', id FROM imports WHERE campaign_id = ${id} AND status = 'ready';`);
+  await confirm().click();
+  await expect(dialog.getByText('This campaign has already started sending.')).toBeVisible();
+  await page.screenshot({ path: `${dir}/fe55-already-1280x720.png` });
+  await dialog.getByRole('button', { name: 'See sending status' }).click();
+  await expect(page.locator('#run-h')).toBeFocused({ timeout: 10_000 });
+  await expect(page.locator('#run-h')).toHaveText('Starting…');
+});

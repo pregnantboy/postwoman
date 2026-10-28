@@ -10,6 +10,7 @@ import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, textOf, type Blocke
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
 import { FromSection } from './FromSection.js';
 import { RunStatusPage } from './RunStatus.js';
+import { SendDialog } from './SendDialog.js';
 import { Preview } from './Preview.js';
 import { RenameDialog } from './RenameDialog.js';
 import { TestDialog } from './TestDialog.js';
@@ -42,12 +43,13 @@ export function CampaignPage() {
 }
 
 function DraftPage() {
-  const { draft, message, blockers, saveState, retrySave, fromDirty } = useDraft();
+  const { draft, message, blockers, saveState, retrySave, fromDirty, recipients } = useDraft();
   const navigate = useNavigate();
   const location = useLocation();
   const back = (location.state ?? {}) as ReturnState;
   const [renaming, setRenaming] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [sending, setSending] = useState(false);
   const [from, setFrom] = useState<{ open: boolean; focus?: 'fromName' | 'replyTo' }>({ open: !!back.openFrom });
   const status = (s: Section) => sectionStatus(blockers, s);
   const fixes = (s: Section) => blockers.filter((b) => b.section === s && b.kind === 'fix');
@@ -63,8 +65,9 @@ function DraftPage() {
   const all = `${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`;
   const fields = fieldsIn(all);
   const whyNoTest = testReason(blockers, fields.length > 0);
-  // Sending arrives with the send pipeline (D-096 (2)); until then only the reason changes.
-  const whyNoSend = sendReason(blockers, { fromDirty }) ?? 'Sending arrives in a later release.';
+  // Send is live once nothing blocks it (D-098 (1)); Schedule waits for S-054.
+  const whyNoSend = sendReason(blockers, { fromDirty });
+  const willReceive = recipients.review?.counts.willReceive ?? 0;
   const firstOpen = () => SECTIONS.find((s) => status(s) !== 'done');
   const goToFix = (b: Blocker) => {
     if (b.section === 'to') navigate('to');
@@ -94,18 +97,38 @@ function DraftPage() {
         </div>
         <div className="ml-auto text-right">
           <div className="flex justify-end gap-2">
-            {/* Unavailable, with the reason; activating moves focus to what's left (D-093 (3)). */}
-            <Button type="button" variant="outline" size="lg" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
+            {/* Unavailable, with the reason; activating moves focus to what's left (D-093 (3)). When ready,
+                Schedule says only why it waits and does nothing (D-098 (1)). */}
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              unavailable
+              aria-disabled="true"
+              aria-describedby={whyNoSend ? 'send-why' : 'why-sched'}
+              onClick={() => whyNoSend && focusOpen(firstOpen())}
+            >
               <ClockIcon aria-hidden="true" />
               Schedule
             </Button>
-            <Button type="button" size="lg" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
-              <SendIcon aria-hidden="true" />
-              Send
-            </Button>
+            {whyNoSend ? (
+              <Button type="button" size="lg" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
+                <SendIcon aria-hidden="true" />
+                Send
+              </Button>
+            ) : (
+              <Button type="button" size="lg" aria-describedby="why-send" onClick={() => setSending(true)}>
+                <SendIcon aria-hidden="true" />
+                Send to {willReceive.toLocaleString('en-SG')} {willReceive === 1 ? 'recipient' : 'recipients'}
+              </Button>
+            )}
           </div>
-          <p id="send-why" className="mt-1 ml-auto max-w-[24rem] text-sm text-muted-foreground">
-            {whyNoSend}
+          <p id={whyNoSend ? 'send-why' : undefined} className="mt-1 ml-auto max-w-[24rem] text-sm text-muted-foreground">
+            {whyNoSend ?? (
+              <>
+                <span id="why-send">You'll see a summary before anything is sent.</span> <span id="why-sched">Scheduling arrives in a later release.</span>
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -185,6 +208,7 @@ function DraftPage() {
       </div>
       <RenameDialog open={renaming} onClose={() => setRenaming(false)} />
       <TestDialog open={testing} onClose={() => setTesting(false)} fields={fields} />
+      <SendDialog open={sending} onClose={() => setSending(false)} />
     </>
   );
 

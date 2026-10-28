@@ -73,6 +73,8 @@ export interface DraftContext {
    * then calls with the version. Rejects with 'unsaved' if the edits couldn't be saved.
    */
   withSavedVersion: <T>(call: (version: number) => Promise<T>) => Promise<T>;
+  /** Loads the campaign again (after a send, or a send refused because it changed): a sent one becomes the status page. */
+  reload: () => Promise<void>;
 }
 export const useDraft = () => useOutletContext<DraftContext>();
 
@@ -189,6 +191,15 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     void save.flush().then(() => (Object.keys(save.unsaved()).length ? setAsking(true) : blocker.proceed?.()));
   }, [blocker.state]);
 
+  const loaded = (latest: CampaignDraft) => {
+    setDraft(latest);
+    setMessage(latest.message);
+    setStored(latest.message);
+    save.restart(latest.version);
+    setEditorKey((k) => k + 1);
+    setRevision((r) => r + 1);
+  };
+
   const view = VIEWS.find((v) => pathname.endsWith(`/${v.path}`));
   const context: DraftContext = {
     draft,
@@ -219,6 +230,12 @@ function Draft({ initial }: { initial: CampaignDraft }) {
       });
       return result!;
     },
+    reload: async () => {
+      const latest = await api<CampaignDraft>('GET', `/api/campaigns/${draft.id}`);
+      loaded(latest);
+      // A send refused as changed elsewhere had nothing unsaved (it saves first), so its banner has nothing to keep.
+      setConflict(null);
+    },
   };
   return (
     <Page title={view ? `${view.label} · ${draft.name}` : draft.name} heading={null}>
@@ -230,14 +247,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
           updatedAt={conflict.updatedAt}
           unsaved={conflict.unsaved}
           onClose={() => setConflict(null)}
-          onLoaded={(latest) => {
-            setDraft(latest);
-            setMessage(latest.message);
-            setStored(latest.message);
-            save.restart(latest.version);
-            setEditorKey((k) => k + 1);
-            setRevision((r) => r + 1);
-          }}
+          onLoaded={loaded}
         />
       )}
       {/* Once sent, the Message and To views are gone: everything is on the read-only status page. */}

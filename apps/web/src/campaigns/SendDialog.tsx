@@ -1,0 +1,223 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import type { SendBlocker, SendBlockedBody, SendStarted } from '@postwoman/contracts';
+import { CircleAlertIcon, InfoIcon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { api, ApiError } from '../api.js';
+import { useSiteLinks } from '../contact.js';
+import { SECTIONS, type Section } from './blockers.js';
+import { useDraft } from './CampaignLayout.js';
+import { focusSection } from './sections.js';
+
+// The send confirmation (S-051, J5, D-009, D-100, D-101, D-102; mockups/campaign-page.html 8a-8i,
+// components.md SendConfirmDialog, accessibility.md "Send and status"). Every answer of the send route
+// shows in the dialog; nothing closes silently. Legacy's confirm swallowed errors (email/EmailSend.tsx:58-78).
+
+const NO_REPLY_MS = 30_000;
+const n = (x: number) => x.toLocaleString('en-SG');
+
+type Failure =
+  | { kind: 'busy' | 'noreply' | 'changed' | 'already' }
+  | { kind: 'blocked'; blockers: SendBlocker[] }
+  | { kind: 'allowlist'; count: number };
+
+/** A server blocker in the section-flag wording (blockers.ts, one source of wording) and its section. */
+export function blockerLine(b: SendBlocker, filename: string | undefined): [string, Section | null] {
+  switch (b.code) {
+    case 'sender_name_missing': return ['Add a sender name', 'from'];
+    case 'sender_name_invalid': return ['Fix the sender name: use only letters, numbers, spaces, dashes and underscores', 'from'];
+    case 'reply_to_invalid': return ["Fix the reply-to address: it isn't a valid email address", 'from'];
+    case 'subject_missing': return ['Add a subject', 'message'];
+    case 'body_missing': return ['Write your message', 'message'];
+    case 'template_invalid': return ['Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}', 'message'];
+    case 'recipients_needed': return ['Add recipients', 'to'];
+    case 'recipients_checking': return ['Recipients are still being checked: wait for checking to finish', 'to'];
+    case 'field_missing': return [`Message uses {{${b.field}}}, which isn't in your recipients`, 'to'];
+    case 'no_receiving_rows': return [`Upload a different file: no one in ${filename ?? 'your file'} can receive this email`, 'to'];
+    case 'test_needed': return ['Send a test email', 'test'];
+    case 'test_changed': return ['You changed the message after your last test: send another test', 'test'];
+    default: return ['Something on the campaign changed. Check it and try again.', null];
+  }
+}
+
+/** What a send attempt's failure means for the officer (the route's answers, FE-48; mockup notes). */
+export function failureOf(err: unknown): Failure {
+  if (!(err instanceof ApiError)) return { kind: err === 'timeout' || err instanceof TypeError ? 'noreply' : 'busy' };
+  if (err.body.code === 'already_sent') return { kind: 'already' };
+  if (err.body.code === 'version_conflict') return { kind: 'changed' };
+  if (err.body.code === 'send_blocked') {
+    const blockers = (err.body as unknown as SendBlockedBody).blockers ?? [];
+    // Outside production, recipients off the allowlist come first and alone (D-102 (3)).
+    const off = blockers.find((b) => b.code === 'not_allowlisted');
+    return off ? { kind: 'allowlist', count: off.count ?? 0 } : { kind: 'blocked', blockers };
+  }
+  return { kind: 'busy' };
+}
+
+export function SendDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { draft, message, recipients, withSavedVersion, reload } = useDraft();
+  const { contactUrl, recipientAllowlist } = useSiteLinks();
+  const navigate = useNavigate();
+  const review = recipients.review;
+  const willReceive = review?.counts.willReceive ?? 0;
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const goBack = useRef<HTMLButtonElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+  // Where focus goes once the dialog has closed; null returns it to Send.
+  const after = useRef<(() => void) | null>(null);
+
+  const showFailure = (f: Failure) => {
+    setFailure(f);
+    requestAnimationFrame(() => alertRef.current?.focus()); // the focus move is the announcement
+  };
+
+  const send = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const call = withSavedVersion((version) => api<SendStarted>('POST', `/api/campaigns/${draft.id}/send`, { version }));
+      // No answer in time is "we don't know" (8e); a late answer is ignored, and Try again is safe (one-shot).
+      await Promise.race([call, new Promise((_, reject) => setTimeout(() => reject('timeout'), NO_REPLY_MS))]);
+      close(reloadThen(statusPage)); // the page becomes Starting; focus to its heading
+    } catch (err) {
+      showFailure(failureOf(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Closes, loads the campaign again, then runs `focus` (the page under the dialog has changed). */
+  function close(focus: (() => void) | null) {
+    after.current = focus;
+    setFailure(null);
+    onClose();
+  }
+  const statusPage = () => navigate('.', { replace: true, state: { focusRun: true } });
+  const reloadThen = (focus: () => void) => () => void reload().then(focus, focus);
+  const firstFlagged = () => {
+    const f = failure?.kind === 'blocked' ? failure.blockers.map((b) => blockerLine(b, review?.filename)[1]).find(Boolean) : null;
+    focusSection(f ?? SECTIONS[0]);
+  };
+
+  // What the dialog's one button does when it has no Go back, and so what Escape does (accessibility.md).
+  const only: Record<string, { label: string; run: () => void } | undefined> = {
+    changed: { label: 'Load the latest version', run: () => close(reloadThen(() => document.querySelector<HTMLElement>('main h1')?.focus())) },
+    blocked: { label: 'Go back to the campaign', run: () => close(reloadThen(() => requestAnimationFrame(firstFlagged))) },
+    already: { label: 'See sending status', run: () => close(reloadThen(statusPage)) },
+  };
+  const single = failure ? only[failure.kind] : undefined;
+  // After "no reply", Go back loads the campaign: if it did start, the officer lands on its status.
+  const back = () => close(failure?.kind === 'noreply' ? reloadThen(() => undefined) : null);
+
+  let error: ReactNode = null;
+  if (failure) {
+    const contact = contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us';
+    const box = (variant: 'danger' | 'warning' | 'info', title: string, body: ReactNode) => (
+      <Alert variant={variant} ref={alertRef} tabIndex={-1}>
+        {variant === 'info' ? <InfoIcon aria-hidden="true" /> : variant === 'warning' ? <TriangleAlertIcon aria-hidden="true" /> : <CircleAlertIcon aria-hidden="true" />}
+        <AlertTitle>{title}</AlertTitle>
+        <AlertDescription className="space-y-1">{body}</AlertDescription>
+      </Alert>
+    );
+    error = {
+      busy: () => box('danger', "We couldn't start sending. Nothing was sent.", <p>Postman is busy or had a problem. Try again in a minute. If it keeps happening, {contact}.</p>),
+      noreply: () =>
+        box('warning', "We didn't hear back, so we don't know if sending started.", (
+          <p>Check your internet connection, then try again. If sending already started, we'll show you its status instead. Nobody gets the email twice.</p>
+        )),
+      changed: () => box('danger', 'This campaign was changed in another tab or window. Nothing was sent.', <p>Load the latest version and check it before you send.</p>),
+      blocked: () =>
+        box('danger', 'Something needs fixing before you can send. Nothing was sent.', (
+          <>
+            <ul className="mt-1 list-disc pl-5">
+              {failure.kind === 'blocked' && failure.blockers.map((b, i) => <li key={i}>{blockerLine(b, review?.filename)[0]}</li>)}
+            </ul>
+            <p>This changed after you opened this summary, for example a new file uploaded in another tab.</p>
+          </>
+        )),
+      allowlist: () => {
+        const count = failure.kind === 'allowlist' ? failure.count : 0;
+        return box('danger', `${n(count)} ${count === 1 ? "recipient isn't" : "recipients aren't"} on this test environment's allowlist. Nothing was sent.`, (
+          <p>Upload a file with only test addresses, for example ones ending in @simulator.amazonses.com.</p>
+        ));
+      },
+      already: () =>
+        box('info', 'This campaign has already started sending.', <p>It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.</p>),
+    }[failure.kind]();
+  }
+
+  const label = `Send to ${n(willReceive)} ${willReceive === 1 ? 'recipient' : 'recipients'}`;
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => !o && !busy && (single ? single.run() : back())}>
+      <AlertDialogContent
+        className="data-[size=default]:sm:max-w-xl"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          goBack.current?.focus(); // the safe choice first (J5)
+        }}
+        // While starting, nothing dismisses it (J5); otherwise Escape does what the one button does.
+        onEscapeKeyDown={(e) => busy && e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          const next = after.current;
+          after.current = null;
+          if (!next) return; // back to Send
+          e.preventDefault();
+          next();
+        }}
+      >
+        <AlertDialogTitle className="text-[1.75rem] leading-tight">Send this campaign now?</AlertDialogTitle>
+        {error}
+        <AlertDialogDescription asChild>
+          <dl className="grid grid-cols-[8rem_1fr] gap-y-2 rounded-lg bg-muted p-4 text-base text-foreground max-[639px]:grid-cols-1">
+            <dt className="font-semibold">Campaign</dt>
+            <dd>{draft.name}</dd>
+            <dt className="font-semibold">From</dt>
+            <dd>
+              {message.fromName} {draft.sender.via}
+            </dd>
+            <dt className="font-semibold">Subject</dt>
+            <dd>{message.subject}</dd>
+            <dt className="font-semibold">Recipients</dt>
+            <dd>
+              <strong className="tabular-nums">{n(willReceive)}</strong> from {review?.filename}
+            </dd>
+            <dt className="font-semibold">Starts</dt>
+            <dd>Now</dd>
+          </dl>
+        </AlertDialogDescription>
+        {recipientAllowlist && (
+          <Alert variant="info">
+            <InfoIcon aria-hidden="true" />
+            <AlertTitle>Test environment</AlertTitle>
+            <AlertDescription>
+              <p>Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.</p>
+            </AlertDescription>
+          </Alert>
+        )}
+        <p className="text-sm">Once sending starts, you can't stop it or take emails back.</p>
+        <div className="flex flex-wrap justify-end gap-3">
+          {single ? (
+            <Button type="button" size="lg" onClick={single.run}>
+              {single.label}
+            </Button>
+          ) : (
+            <>
+              <Button ref={goBack} type="button" variant="outline" size="lg" unavailable={busy} aria-disabled={busy || undefined} onClick={() => !busy && back()}>
+                Go back
+              </Button>
+              {failure?.kind !== 'allowlist' && (
+                <Button type="button" size="lg" unavailable={busy} aria-disabled={busy || undefined} onClick={() => void send()}>
+                  {busy ? <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
+                  {busy ? 'Starting…' : failure ? 'Try again' : label}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

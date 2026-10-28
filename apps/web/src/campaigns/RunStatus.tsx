@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import type { CampaignRunStatus } from '@postwoman/contracts';
 import { ArrowLeftIcon, CircleCheckIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -145,6 +145,15 @@ export function RunStatusPage() {
   const phase = run ? phaseOf(run) : null;
   const look = phase === 'sent' || phase === 'none' ? { variant: 'success' as const, Icon: CircleCheckIcon, word: 'Sent' } : { variant: 'progress' as const, Icon: SendIcon, word: phase === 'starting' ? 'Starting' : 'Sending' };
   const r = run && rows(run);
+  // Arriving from the send dialog: focus the status heading once it's there (accessibility.md "Send and status").
+  const { state } = useLocation() as { state: { focusRun?: boolean } | null };
+  const focused = useRef(false);
+  useEffect(() => {
+    if (run && state?.focusRun && !focused.current) {
+      focused.current = true;
+      document.getElementById('run-h')?.focus();
+    }
+  }, [run, state]);
 
   return (
     <>
