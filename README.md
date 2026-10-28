@@ -114,6 +114,38 @@ Upload recipients and see the review (S-040, S-041):
 5. Put `{{clinic}}` in the message, then go to **4 Review and send**: it lists "Message uses
    {{clinic}}, which isn't in your recipients" until the file has a `clinic` column.
 
+Send a campaign and see bounces and complaints (S-051, S-060):
+1. Make a campaign ready: a sender name, a subject and message, a recipients file, and a test
+   (**Send a test**). Use addresses from the SES mailbox simulator to get events back; a `+label`
+   keeps each address unique:
+   ```csv
+   recipient,name
+   ok+1@example.com,Ann
+   bounce+1@simulator.amazonses.com,Bob
+   complaint+1@simulator.amazonses.com,Cat
+   ```
+   `bounce@` gives a hard bounce, `complaint@` a delivery then a complaint, `suppressionlist@` a
+   suppression-list bounce; `transientbounce@`, `complaintnotype@` and `reject@` exist only in the
+   fake. Anything else is delivered.
+2. **Send to 3 recipients** opens the summary; **Send to 3 recipients** in it starts the send. The
+   page becomes **Starting**, then **Sending**, then **Sent to 2 of 3** with "1 bounced" and one
+   **Reported as spam** a few seconds later, as the fake SES's events come back through ElasticMQ
+   (`provider-events`) to the worker's ingest.
+3. Each address reaches the mail sink once: `curl localhost:8005/stats` shows `accepted` and
+   `duplicateDeliveryIds` (always `[]`). The bounced and complaining addresses are now blacklisted,
+   so the next campaign leaves them out:
+   ```sh
+   docker compose exec postgres psql -U postgres -d postwoman \
+     -c "SELECT recipient_normalised, reason FROM email_blacklist ORDER BY created_at DESC LIMIT 5"
+   ```
+4. Make SES refuse sends to see the throttle handling: `curl -X PUT localhost:8005/hooks/throttle -d
+   '{"maxPerSecond": 0}'` (every send gets `TooManyRequestsException`), `-d '{"dailyQuotaExceeded": true}'`
+   (the daily-quota error, which pauses sending), and `-d '{}'` to turn it off. `curl -X DELETE
+   localhost:8005/messages` empties the sink and its counts.
+
+Outside production a recipient allowlist applies (`RECIPIENT_ALLOWLIST`, addresses and `*@domain`,
+or `*`); locally it's unset, so the sink takes everything.
+
 Import memory and time on a big file: `pnpm exec tsc -b && node scripts/import-bench.mjs 1000000 1`
 (rows, concurrency) against the running stack.
 
