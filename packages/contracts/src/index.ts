@@ -103,3 +103,4 @@ export const SENDER_NAME_PATTERN = /^[\w\d\s-_]*$/;
 export * from './recipients.js';
 export * from './test-send.js';
 export * from './email.js';
+export * from './send.js';
