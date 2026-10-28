@@ -530,3 +530,5 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
 - Minor: if the pre-send flush fails, `withSavedVersion` throws `Error('unsaved')` (`CampaignLayout.tsx:225`), which
   `failureOf` shows as 8d "service busy". The save's own error (conflict banner or save failure) is already on the
   page, so the officer isn't misled about the send, but the dialog's wording is off. Copy/state choice is the PM's.
+- Ruled D-102 (11): the dialog stays open with "We couldn't save your latest changes, so nothing was sent." and Try
+  again; fix in FE-57. Re-check when it lands.
