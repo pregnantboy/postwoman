@@ -578,3 +578,8 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
 - T6 UI (FE-59): the checkbox is required only when the page's test status isn't current; the flag is sent only then;
   a `test_needed`/`test_changed` 409 (an old tab, or the message changed under the dialog) shows the warning, never a
   silent send. Section flags: Test is "Recommended", not a blocker; nothing else in `blockersFor` changes.
+- FE-58 at `1b92f09`, `8f73eb9`: **pass** T1-T5. Strict body with `sendWithoutTest: z.boolean().optional()` (a
+  non-boolean is 400, `apps/api/src/send.ts`); only `test_needed`/`test_changed` are skipped and only when the flag is
+  true (`packages/core/src/campaigns/send.ts`); order unchanged; audit `test` from the server's `testStatus`
+  (`changed` → `outdated`); test send untouched. Int tests cover the flag with a subject blocker, stale version and a
+  sent campaign. architecture.md v4.12 updated (4.2, 5.1, 6.1, 8.3). T6 waits for FE-59.

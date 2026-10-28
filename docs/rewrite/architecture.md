@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.11 (2026-10-28, SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -232,7 +232,7 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   - `GET …/preview?rowNo=` (JSON: subject, preheader, html, row) and `GET …/preview.html?rowNo=&v=` (the same email as
     a document for the iframe, with its own CSP, 8.2); both `touch: false`, `no-store`; a non-receiving row 404s.
   - `POST …/test-send` (6.2 "Test send").
-  - `POST …/send { version }` (S-052a, `apps/api/src/send.ts`, `campaigns/send.ts`): 202 `{ runId, status, startedAt }`;
+  - `POST …/send { version, sendWithoutTest? }` (S-052a, D-106, `apps/api/src/send.ts`, `campaigns/send.ts`): 202 `{ runId, status, startedAt }`;
     404, then 409 `already_sent`, `version_conflict`, `send_blocked` (`blockers`, incl. `not_allowlisted` with `count`),
     in that order (6.1 step 3). `GET …/run` (run status and counts, 5.1; `touch: false`; 404 before a send).
   - `POST …/upload` (presigned PUT, 6.1), `POST …/imports` (completion: creates the import, enqueues the job),
@@ -372,7 +372,7 @@ Campaigns
   no cancelled state). `last_test_sent_hash` is `sha256(JSON.stringify(['v2', subject, previewText ?? '', fromName,
   replyTo || officer email, bodyHtml, sorted attachment sha256s]))` over the **stored template fields** (not the
   rendered email), computed only on the server by `campaigns.messageHash` (SA-23 P-7, D-090 adds preview text).
-  `testStatus` compares it with the current draft (`none` | `current` | `changed`); send is blocked unless `current`
+  `testStatus` compares it with the current draft (`none` | `current` | `changed`); send is blocked unless `current` or the officer confirms sending without a current test (D-106: `sendWithoutTest`, below)
   (D-022, D-034). `last_test_sent_at`, `last_test_to` (addresses SES accepted) and `last_test_row_no` are display only
   (P-15), written in the same transaction as the hash and the audit row. `keep_duplicates` is set by
   `PUT …/recipients/settings` as an absolute value, drafts only, without the version check or a version bump (a bump
@@ -600,8 +600,8 @@ too, where both URLs reach the same server.
      after the commit; rows of superseded and failed imports are deleted in 10k batches. Measured: 1M rows in about
      12 s, the import's own memory growth about 25 MB whatever the size (R9).
    - Carried to S-052a: the flip doesn't re-check that the campaign is still a draft.
-2. **Review (D-008)** with counts and samples. Dedupe defaults on. Test send. A re-test is required if
-   the message changed (D-022). The confirm dialog shows name, count and file (D-009).
+2. **Review (D-008)** with counts and samples. Dedupe defaults on. Test send, recommended: without a current test the
+   officer must tick an acknowledgement in the confirm dialog (D-106, amending D-022's "re-test required"). The confirm dialog shows name, count and file (D-009).
    **As built (S-041):** one classification query (`recipients.classifiedRows`, `review.ts`) over the ready import:
    `invalid` > `blacklisted` (live join on `email_blacklist`) > `unsubscribed` (live join on the officer-scope
    `suppressions` the `suppression_policy` enforces for imports, ADR 0003) > `duplicate` > `ok`. The review tiles,
@@ -621,7 +621,9 @@ too, where both URLs reach the same server.
      flip and a send are serialised, and the flip now refuses a campaign that isn't a draft), then the campaign row
      `FOR UPDATE`; then 404, `already_sent` (one-shot, as legacy `canSendCampaign`), `version_conflict`,
      `send_blocked`. The blockers are one server function shared with test send (`campaigns/blockers.ts`); send adds
-     "a file is always needed", nobody receives, `test_needed`/`test_changed`, and the allowlist count (8.2). Then the
+     "a file is always needed", nobody receives, `test_needed`/`test_changed` (dropped only when the body has
+     `sendWithoutTest: true`, the dialog's acknowledgement, D-106; every other blocker still blocks, and a body
+     without the flag, such as an old tab's, still gets them), and the allowlist count (8.2). Then the
      run (`materialising`, `import_id`), the campaign `sending` with `sent_at`, and `campaign.send_started` (8.3).
      The materialise job is added after commit; if that fails the route still answers 202 and the reconciler re-adds it.
    - `recipients.eligibleRecipients` is the Review classification (`ok`, plus `duplicate` with keep-duplicates), live
@@ -947,7 +949,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 ### 8.3 Audit logging
 
-Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). Sprints 3-5 wire `campaign.created`, `campaign.renamed` (`{ name }`), `campaign.recipients_imported` (at upload completion, with the officer's IP: `{ importId, filename }`; no size, since the api can't see the object) and `campaign.test_sent` (`{ hash, version, to, failed, rowNo, importId }`, never subject, body, sender name, params or rendered output, written only when SES accepted an address). Sprint 6 wires `campaign.send_started` (`{ runId, version, hash, importId, willReceive, keepDuplicates }`, in the send route's transaction, never subject, body, sender name, params, file name or addresses; SA-30 P-5); a run finishing writes no audit row (system event: a log line and metrics). A nightly `jobs:audit-export` writes NDJSON to an S3
+Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). Sprints 3-5 wire `campaign.created`, `campaign.renamed` (`{ name }`), `campaign.recipients_imported` (at upload completion, with the officer's IP: `{ importId, filename }`; no size, since the api can't see the object) and `campaign.test_sent` (`{ hash, version, to, failed, rowNo, importId }`, never subject, body, sender name, params or rendered output, written only when SES accepted an address). Sprint 6 wires `campaign.send_started` (`{ runId, version, hash, importId, willReceive, keepDuplicates, test }`, `test` = `current` | `none` | `outdated` computed on the server (D-106), in the send route's transaction, never subject, body, sender name, params, file name or addresses; SA-30 P-5); a run finishing writes no audit row (system event: a log line and metrics). A nightly `jobs:audit-export` writes NDJSON to an S3
 bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retention is a placeholder of
 2 years, pending IM8 (infra.md).
 
