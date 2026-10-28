@@ -516,3 +516,17 @@ Unit 84/84, `core/delivery/events.int` 5/5, `worker/events.int` 1/1 (run by me).
 - Still open (minor, from SA-34 part 3): `ORDER BY` in the result-write and sweep `FOR UPDATE` CTEs, not in `5579e7a`.
 - Lock order **pass** at `dc975b3`: `writeResults` locks every row it may touch in id order first, then the CTE also
   orders by id; the sweep CTE orders by id; matches the ingest's id-order lock. FE-49 and FE-50 have no open items.
+
+### SA-34 part 4: FE-55 at `b8490d1`, `611f77a`, `55e88d9`, `61c74ec`, 2026-10-28
+
+Reviewed for E13/E14 (route use); layout and copy are UX-36's.
+- E13 **pass**: the dialog sends `{ version }` through `withSavedVersion`, which flushes pending autosaves and runs the
+  send in the save queue, so the version is the one the officer's edits produced (`CampaignLayout.tsx:223-232`).
+  `failureOf` maps every route answer (`SendDialog.tsx:46-57`): `already_sent`, `version_conflict`, `send_blocked`
+  (with `not_allowlisted` alone, D-102 (3)), other errors and no reply. A 30 s no-reply leaves the request running and
+  shows 8e; Try again is safe because the route is one-shot, and a send that did start lands in `already_sent` → status
+  (`:80-90`). Stack e2e drives 8f, 8g, 8h through the real route.
+- E14 pass: count is the review's `willReceive`, file the ready import's name; real-send e2e sees each recipient once.
+- Minor: if the pre-send flush fails, `withSavedVersion` throws `Error('unsaved')` (`CampaignLayout.tsx:225`), which
+  `failureOf` shows as 8d "service busy". The save's own error (conflict banner or save failure) is already on the
+  page, so the officer isn't misled about the send, but the dialog's wording is off. Copy/state choice is the PM's.
