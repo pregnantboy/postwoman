@@ -123,6 +123,8 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const { pathname } = useLocation();
   const [draft, setDraft] = useState(initial);
   const key = draftKey(user.id, draft.id);
+  // Once sent, edits left from an earlier visit are moot: dropped, so nothing restores or asks to save them.
+  if (initial.status !== 'draft') sessionStorage.removeItem(key);
   // Edits made before a reload or a sign-in come back on top of the server's draft (SA I7).
   const [message, setMessage] = useState<CampaignMessage>(() => ({ ...initial.message, ...storedEdits(key)?.edits }));
   const [stored, setStored] = useState(initial.message);

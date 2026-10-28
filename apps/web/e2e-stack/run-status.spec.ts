@@ -52,6 +52,9 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   test.setTimeout(60_000);
   await signIn(page);
   const { id, runId } = await sentCampaign(page, 'Flu jab reminder, Oct 2026');
+  // An edit left unsaved in this tab from before the send: it must not show, restore or ask to be saved.
+  const user = (await (await page.request.get('/api/auth/session')).json()) as { user: { id: number } };
+  await page.evaluate(([key]) => sessionStorage.setItem(key!, JSON.stringify({ version: 1, edits: { subject: 'Stale local edit' } })), [`pw:draft:${user.user.id}:${id}`]);
   await page.goto(`/campaigns/${id}`);
 
   await expect(banner(page)).toHaveText('Starting…');
@@ -59,6 +62,8 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(page.getByText('3 from flu-oct.csv')).toBeVisible();
+  await expect(page.getByText('Your flu jab, {{name}}')).toBeVisible(); // the sent subject
+  await expect(page.getByText('Stale local edit')).toHaveCount(0);
   await axe(page);
   await shot(page, 'starting');
 

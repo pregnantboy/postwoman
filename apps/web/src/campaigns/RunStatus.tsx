@@ -136,7 +136,8 @@ const dateTime = (iso: string) =>
     .replace(/^(\w+),/, '$1'); // "Wed 28 Oct 2026, 10:56 am"
 
 export function RunStatusPage() {
-  const { draft, message, recipients, announce } = useDraft();
+  const { draft, recipients, announce } = useDraft();
+  const { message } = draft; // what was sent, never edits left in this browser
   const { user } = useSignedIn();
   const { feedbackUrl, contactUrl } = useSiteLinks();
   const { run, failedAt, refreshNow } = useRun(draft.id, announce);
