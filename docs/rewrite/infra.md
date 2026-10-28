@@ -764,7 +764,7 @@ put ids in the log line as plain properties.
 | `send_result` (count) | worker-send, once per chunk, one datapoint per class | `class` = the six classes in architecture §7.1 | `class=account_blocked` **> 0** → page: the `send` queue is paused and needs ops (FE-50); `class=throttled` > 0 in 5 consecutive minutes → warn (the limiter is above the real SES rate, Q-012); `class=rejected_permanent` > 1% of `accepted` over 15 min → warn |
 | `job_heartbeat` (count) | worker-jobs, after each successful run of a job scheduler | `job` = `reconciler` (its tick includes the sweep, SA-30 P-10), `partition_maintenance` | reconciler: sum < 1 over 3 min; partition maintenance: < 1 over 2 h. Missing data is breaching |
 | `reconciler_reenqueued` (count) | reconciler | — | > 0 → warn (jobs were lost: Redis flush or failover) |
-| `unconfirmed_marked` (count) | reconciler's sweep step | — | > 0 → warn (an ambiguous SES call; FE-50) |
+| `unconfirmed_marked` (count) | reconciler's sweep step: rows a dead worker left `sending` (since ae709f1 a live worker writes ambiguous results as `unconfirmed` itself and counts them as `send_result{class=ambiguous}`) | — | > 0 → warn (a worker died mid-chunk) |
 | `run_unconfirmed_pct` (0-100) | once, when a run becomes `done`: by worker-send when a chunk finishes it, by worker-jobs when the reconciler does | — | > 0.1 → alarm on **both** `service` values (metric math `MAX` over the two, or one alarm each) |
 | `runs_stalled` (gauge) | reconciler tick: runs it found stalled (SA-30 P-10) | — | **Stuck runs:** > 0 in 10 consecutive minutes → alarm (re-adding jobs didn't help: paused queue, `account_blocked`, a broken worker) |
 | `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
@@ -1018,7 +1018,8 @@ its result transaction.
 (`docs/rewrite/notes/fullstack-engineer-s052b-load.md`, 1eb0925): one worker (`--role=all`, 8 × 10, rate 500) sent
 100k at 334/s with a 15 s injected throttle and a mid-chunk kill. Results: 0 duplicates, 0 failed, 7 `unconfirmed` from
 the kill; worker CPU median 29% and peak 47% of one core, 286 MiB; Redis peak 4 MiB; materialise of 1M rows took
-11.1 s. The human runs this after Pulumi staging exists. Nobody on the team runs it or calls AWS.
+11.1 s. A clean 100k run at the D-104 setting (one worker, 12 × 10, no faults) sent at **349/s** with CPU median 36%
+and peak 50% of one core, 295 MiB, Redis 4 MiB. The human runs this after Pulumi staging exists. Nobody on the team runs it or calls AWS.
 
 **Goal (backlog S-052b, D-103):** a 500,000-recipient campaign sent at 350/s on a 500/s quota, from Send to Sent in
 **≤ 25 min**, with **zero duplicate sends** and **zero rows left `failed` because of throttling**. Run B adds failures
@@ -1035,7 +1036,7 @@ mid-send.
 | A5 | Config (§9.1): `SES_MAX_SEND_RATE=500` (7 jobs/s = 350/s); `SEND_CHUNK_SIZE=50`; `SEND_JOB_CONCURRENCY=12` (D-104); `SEND_INFLIGHT_PER_JOB=10`; `SES_OTHER_RATE_PER_S=90`; `RECIPIENT_ALLOWLIST` includes `*@simulator.amazonses.com` and the officer's own domain (`*@open.gov.sg`); worker-jobs `DB_POOL_MAX=15` | ECS task definitions |
 | A6 | **One real send first** (a test send to your own inbox): it proves the `ses:FromAddress` IAM condition (§4.3), and in the received headers `dkim=pass header.d=mail.postman.gov.sg`, SPF pass for `pw-bounce.mail.postman.gov.sg`, `dmarc=pass`. Also send one quoted and one non-ASCII sender name (Sprint 5 to-do) | Message arrives; Authentication-Results headers as listed |
 | A7 | Alarms from §7 and §7.1 deployed; a CloudWatch dashboard with the metrics in section D | Dashboard open before Send |
-| A8 | worker-send stays at 1 vCPU / 2 GB, `SEND_JOB_CONCURRENCY=12` (D-104), minimum 1 task: locally one worker carried 350/s at 29% median, 47% peak CPU at concurrency 8, while also ingesting the events (FE-51; the clean 100k run at 12 confirms CPU). Fargate confirms it in section D | FE-51 note |
+| A8 | worker-send stays at 1 vCPU / 2 GB, `SEND_JOB_CONCURRENCY=12` (D-104), minimum 1 task: locally one worker at concurrency 12 sent a clean 100k at 349/s with CPU median 36%, peak 50%, while also ingesting the events (FE-51 run 3). Fargate confirms it in section D | FE-51 note |
 
 #### B. The recipients file
 
@@ -1085,7 +1086,7 @@ told apart from that tail.
 | `send_waiting` | Falls steadily from about 10,000 to 0 | Flat for 10 min: `runs_stalled` should fire; check workers and Redis |
 | `runs_stalled`, `job_failed`, `reconciler_reenqueued` | 0 in run A | Any non-zero in run A: record and investigate before signing off |
 | AWS/SES `Send` (1 min sum) | About 21,000/min | Mismatch with `accepted`: note it for the duplicate check |
-| worker-send CPU, task count | About 30% median, under 50% peak (FE-51 local, with ingest in the same process); 1 task | CPU > 70% for 5 min adds a task (§9); sustained > 70% at 350/s means minimum 2 tasks or 4 × 2 |
+| worker-send CPU, task count | About 36% median, 50% peak (FE-51 run 3, with ingest in the same process); 1 task | CPU > 70% for 5 min adds a task (§9); sustained > 70% at 350/s means minimum 2 tasks or 4 × 2 |
 | Aurora writer CPU, commit latency, connections | CPU < 60%; connections about 170 at most | CPU > 60% or rising commit latency: §9 load-test gate (`db.r7g.xlarge`) |
 | ElastiCache engine CPU, memory | CPU < 50%; memory about 20 MiB above baseline (FE-51: 4 MiB per 100k) | CPU ≥ 50%: keep `cache.m7g.large` in prod; well below: consider `t4g.medium` (§9) |
 | SQS `provider-events` oldest message age, DLQ depth | Age < 1 min, DLQ 0 | Age > 5 min: worker-jobs scaling; DLQ > 0: read a message (no raw bodies in tickets) |
