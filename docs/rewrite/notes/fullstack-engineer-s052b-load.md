@@ -45,6 +45,28 @@ none.
 
 ## Results
 
+### Run 3 (clean), D-104: SEND_JOB_CONCURRENCY 12, no throttle, no kill
+
+`node scripts/load-test.mjs 100000 --restart=none --no-throttle` at 3488747 + ae709f1 (ambiguous → `unconfirmed`
+at once, D-104 (4a)).
+
+| | Run 3 (clean) |
+|---|---|
+| Materialise | 1.0 s |
+| Sending (first to last `sent_at`) | 286 s, **349/s** (limiter 350/s) |
+| Run `done` after | 292 s: the last chunk's finish check ended it at its last send (13:32:36), no reconciler |
+| Statuses | 100,000 `delivered` |
+| `failed` / duplicates / throttled | 0 / 0 / 0 |
+| Peak Redis `used_memory` | 4 MiB |
+| Worker peak memory | 295 MiB |
+| Worker CPU (% of one core) | median 36 %, peak 50 % |
+| Reconciler | the script counted 1 stall, but that tick (13:27:40) finished an e2e-seeded 3-row run before this run started (13:27:48); none for this run |
+
+So with 12 concurrent jobs one worker holds the full 350/s limiter rate (run 2 at 8 managed 334/s with a throttle
+window and a kill in it), at about a third of a core including the event ingest.
+
+### Runs 1 and 2: throttle and kill, SEND_JOB_CONCURRENCY 8
+
 | | Run 2 (the one that counts) | Run 1 |
 |---|---|---|
 | Kill landed | mid-chunk: 28 rows `sending` at the kill | between chunks (`docker compose kill` took 1-2 s, the chunks finished first) |
