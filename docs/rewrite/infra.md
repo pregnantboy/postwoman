@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.14, Sprint 6 spec before code (IE-25): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and event contract (§6.1, §6.2), send-path config keys and worker-send env (§9.1), send and ingest metrics and alarms (§7), compose needs (§12), planned Pulumi deltas (§13).** v0.13 was Sprint 5 as built (IE-24, code at 3d45b97). Checked against:
+Owner: infra-expert. Status: **v0.15, Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -767,11 +767,11 @@ put ids in the log line as plain properties.
 | `unconfirmed_marked` (count) | reconciler's sweep step: rows a dead worker left `sending` (since ae709f1 a live worker writes ambiguous results as `unconfirmed` itself and counts them as `send_result{class=ambiguous}`) | — | > 0 → warn (a worker died mid-chunk) |
 | `run_unconfirmed_pct` (0-100) | once, when a run becomes `done`: by worker-send when a chunk finishes it, by worker-jobs when the reconciler does | — | > 0.1 → alarm on **both** `service` values (metric math `MAX` over the two, or one alarm each) |
 | `runs_stalled` (gauge) | reconciler tick: runs it found stalled (SA-30 P-10) | — | **Stuck runs:** > 0 in 10 consecutive minutes → alarm (re-adding jobs didn't help: paused queue, `account_blocked`, a broken worker) |
-| `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
+| `runs_running`, `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
 | `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
-| `job_failed` (count) | worker, BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
+| `job_failed` (count) | worker-send and worker-jobs (alarm on both `service` values), BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
 the SES row above.
@@ -1003,9 +1003,9 @@ staging and prod alike.
 | `SEND_CHUNK_SIZE` (new) | worker | `50` (default) | 50 | 50 | 50 | C in architecture §6.2. A key only so a load test can try another size without a rebuild. It **must divide 10,000**, materialise's batch, so `chunk_no` stays continuous across batches (SA-30 P-4); the schema should refuse other values. Materialise and the limiter read the same value, so change it only with no run in flight |
 | `SEND_JOB_CONCURRENCY` (new) | worker-send | `12` (default) | 12 | 12 | 12 | BullMQ worker concurrency per task (D-104): one task keeps 7 starts/s with paced jobs of up to 1.7 s (§9). Each job holds a DB connection only for its claim and result write, so `DB_POOL_MAX` 10 fits; a brief peak waits in the pool queue rather than failing |
 | `SEND_INFLIGHT_PER_JOB` (new) | worker-send | `10` (default) | 10 | 10 | 10 | Cap on SES calls in flight per chunk job. The SES client's keep-alive agent needs `maxSockets` ≥ `SEND_JOB_CONCURRENCY × SEND_INFLIGHT_PER_JOB` (120) |
-| `SES_CONFIGURATION_SET_TRACKING` (new) | worker-send | `pw-local-tracking` (default) | `pw-dev-tracking` | `pw-staging-tracking` | `pw-prod-tracking` | Sent as `ConfigurationSetName` on campaign mail. Production refuses the local default |
+| `SES_CONFIGURATION_SET_TRACKING` (new) | worker (both roles: the production check is per service `worker`) | `pw-local-tracking` (default) | `pw-dev-tracking` | `pw-staging-tracking` | `pw-prod-tracking` | Sent as `ConfigurationSetName` on campaign mail. Production refuses the local default |
 | `SES_CONFIGURATION_SET_NO_TRACKING` (new) | api (OTP, test send), worker-jobs (later) | `pw-local-no-tracking` (default) | `pw-dev-no-tracking` | … | `pw-prod-no-tracking` | Same rule |
-| `SES_EVENTS_QUEUE_URL` (new) | worker-jobs | `http://sqs:9324/000000000000/provider-events` | `https://sqs.ap-southeast-1.amazonaws.com/<account>/provider-events` | same pattern | same pattern | The full URL. Don't call `GetQueueUrl`: ElasticMQ answers with `localhost`, which is wrong inside compose |
+| `SES_EVENTS_QUEUE_URL` (new) | worker-jobs (required in production for the jobs role, `apps/worker/src/main.ts`) | `http://sqs:9324/000000000000/provider-events` | `https://sqs.ap-southeast-1.amazonaws.com/<account>/provider-events` | same pattern | same pattern | The full URL. Don't call `GetQueueUrl`: ElasticMQ answers with `localhost`, which is wrong inside compose |
 | `SQS_ENDPOINT` (new) | worker-jobs | `http://sqs:9324` | unset | unset | unset | Local only; replaces the SDK's `AWS_ENDPOINT_URL_SQS` (D-082 pattern); production refuses it |
 | `SES_ENDPOINT` | api, **worker** | `http://ses:8005` | unset | unset | unset | Exists; compose must now set it on the worker too (§12) |
 
@@ -1327,38 +1327,65 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **ECS task definitions:** set `linuxParameters.initProcessEnabled = true` (compose uses `init: true`), so
   SIGTERM reaches Node and BullMQ workers drain on scale-in and deploys. The image runs as `node`
   (uid 1000); `readonlyRootFilesystem` can be enabled once the app is confirmed not to write outside `/tmp`.
-- **ECS task environment** (names from `packages/core/src/config.ts` at 3d45b97; the image sets `NODE_ENV=production`):
+- **ECS task environment** (names from `packages/core/src/config.ts` at 16a16a5; the image sets `NODE_ENV=production`):
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
-  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
-  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
+  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
-  Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 3d45b97): all three
-  need `DB_SSL_ROOT_CERT` and `DB_OPTIONS`; `api` and `worker-*` need a `rediss://` `REDIS_URL`, a `@postman.gov.sg` `MAIL_FROM`, and no
-  `S3_ENDPOINT`/`SES_ENDPOINT`; only `api` needs an `https://` `APP_ORIGIN`, no `S3_PRESIGN_ENDPOINT`,
-  `OTP_HMAC_KEY`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
+  Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 16a16a5). The
+  `worker` checks apply to **both** worker roles, because both run one image as service `worker`; that is why
+  worker-jobs carries `APP_ORIGIN`, `RECIPIENT_ALLOWLIST` and `SES_CONFIGURATION_SET_TRACKING` though it sends no
+  campaign mail.
+  - All three: `DB_SSL_ROOT_CERT`, `DB_OPTIONS`.
+  - `api` and `worker`: `rediss://` `REDIS_URL`; `MAIL_FROM` exactly `info@mail.postman.gov.sg`; `RECIPIENT_ALLOWLIST`
+    set (D-101); `https://` `APP_ORIGIN`; no `S3_ENDPOINT`/`SES_ENDPOINT`.
+  - `worker` only: `SES_CONFIGURATION_SET_TRACKING` not the local default; no `SQS_ENDPOINT`. The jobs role also
+    refuses to start without `SES_EVENTS_QUEUE_URL` (`apps/worker/src/main.ts`, not the config table).
+  - `api` only: `SES_CONFIGURATION_SET_NO_TRACKING` not the local default; no `S3_PRESIGN_ENDPOINT`; `OTP_HMAC_KEY`,
+    `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL` set; `TRUST_PROXY_HOPS >= 1`.
+  Each task gets only what this table lists.
 - **SES in IaC:** the one sender identity `mail.postman.gov.sg` in each account (Easy DKIM 2048, MAIL FROM
   `pw-bounce.mail.postman.gov.sg`, behaviour on MX failure "use default"), both configuration sets and their event
   destinations, account-level suppression (BOUNCE, COMPLAINT). The DKIM CNAMEs and the MAIL FROM MX and TXT go in the
   `postman.gov.sg` zone through its owner (Q-030, §6); Postwoman publishes no DMARC record. Nothing is created at
   runtime (D-052).
-- **Planned for Sprint 6 (IE-25; IE-30 confirms against the code at sprint end).** Values per environment in §9.1.
-  - Every app task (api, worker-send, worker-jobs): `RECIPIENT_ALLOWLIST` (required; prod gets `*` only after S-070,
-    D-101 (1)).
-  - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (**the configuration set must exist before this api
-    deploys**: OTP and test mail name it, and SES answers `NotFoundException` for a missing set, so sign-in breaks); optional `FEEDBACK_URL` (https prefix of the
-    "Tell us how this went" link, default legacy's FormSG form, D-100 (4); FE-56, 0cb4cfd).
-  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY` (12, D-104), `SEND_INFLIGHT_PER_JOB` (10).
-  - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`, `DB_POOL_MAX=15`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
-  - Both worker services: `stopTimeout` 120 s (§9, §6.2).
-  - IAM (§4.3): `ses:FromAddress` condition on every `ses:SendEmail` grant; `worker-jobs` gets `kms:Decrypt` on `data`
-    via SQS.
-  - Resources: SNS `ses-events`, SQS `provider-events` and `provider-events-dlq`, the subscription and both
-    configuration sets with their event destinations, as §6.2; the `data` key policy grants for SES and SNS; `provider-events` maxReceiveCount 10.
-  - Alarms: §7.1.
+- **Sprint 6 checklist for Pulumi (IE-30, as built).** Everything new this sprint, so nothing is missed:
+  1. **Environment:** the three task rows above. New this sprint: `RECIPIENT_ALLOWLIST` (api, both workers; dev and
+     staging `*@simulator.amazonses.com,*@open.gov.sg`, prod OGP test addresses until S-070, then `*`; D-101);
+     `SES_CONFIGURATION_SET_NO_TRACKING` (api); `SES_CONFIGURATION_SET_TRACKING`, `APP_ORIGIN` (both workers);
+     `SES_MAX_SEND_RATE` (worker-send); `SES_EVENTS_QUEUE_URL`, `DB_POOL_MAX=15` (worker-jobs); `MAIL_FROM` is now
+     exactly `info@mail.postman.gov.sg`; optional `FEEDBACK_URL` (api). Both worker services: `stopTimeout` 120 s.
+  2. **SES (each account):** domain identity `mail.postman.gov.sg` (Easy DKIM 2048; MAIL FROM
+     `pw-bounce.mail.postman.gov.sg`, MX failure "use default"); account-level suppression BOUNCE + COMPLAINT;
+     configuration sets `pw-<env>-tracking` (events DELIVERY, BOUNCE, COMPLAINT, REJECT, DELIVERY_DELAY, OPEN) and
+     `pw-<env>-no-tracking` (the same without OPEN), each with TLS `REQUIRE`, reputation metrics, and an SNS event
+     destination to `ses-events` (§6). DNS records through the zone owner (Q-030): 3 DKIM CNAMEs per account, one
+     MX + SPF TXT for all; no DMARC change.
+  3. **SNS/SQS/KMS (§6.2):** topic `ses-events` (SSE-KMS `data`; policy: `ses.amazonaws.com` Publish with
+     `aws:SourceAccount` and `aws:SourceArn` = both configuration sets); queue `provider-events` (SSE-KMS `data`,
+     visibility 60 s, retention 4 d, receive wait 20 s, redrive maxReceiveCount 10; policy: SendMessage only from the
+     topic, TLS only); `provider-events-dlq` (14 d, redrive-allow from `provider-events`); subscription with
+     `RawMessageDelivery=true`; `data` key policy grants `ses.amazonaws.com` and `sns.amazonaws.com`
+     `kms:GenerateDataKey*`/`kms:Decrypt`.
+  4. **IAM (§4.3):** `ses:SendEmail` for api and worker-send on the identity ARN and both configuration-set ARNs with
+     `ses:FromAddress = info@mail.postman.gov.sg` (confirm with one real staging send, §9.2 A6); worker-jobs
+     `sqs:ReceiveMessage` + `sqs:DeleteMessage` on `provider-events` and `kms:Decrypt` on `data` via SQS; nothing on
+     the DLQ for tasks (operators redrive).
+  5. **Alarms (§7, §7.1):** `send_result{class=account_blocked}` > 0 (page); `throttled` sustained;
+     `rejected_permanent` > 1%; `job_heartbeat` missing for `reconciler` (3 min) and `partition_maintenance` (2 h);
+     `reconciler_reenqueued`, `unconfirmed_marked`, `job_failed` (both services) > 0; `run_unconfirmed_pct` > 0.1 on
+     both services; `runs_stalled` > 0 for 10 min; `ses_event_unmatched`, `ses_event_unexpected_state`; SQS
+     `provider-events` age > 5 min and DLQ > 0. worker-send step scaling on `send_waiting` (§9).
+  6. **Deploy order:** (a) SES identity verified and both configuration sets with their destinations, the SNS topic,
+     queues, subscription and KMS grants exist; (b) `migrate` (0007, 0008); (c) worker-jobs, worker-send, then api.
+     The api must not deploy before `pw-<env>-no-tracking` exists: OTP mail names it, and SES answers
+     `NotFoundException`, so nobody can sign in. A missing tracking set makes worker-send pause the `send` queue
+     (`account_blocked`). worker-jobs won't start without `SES_EVENTS_QUEUE_URL`.
+  7. **Before the first send to citizens:** S-070 (unsubscribe), then prod `RECIPIENT_ALLOWLIST=*` (D-098 (5), D-101).
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -1427,3 +1454,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-20 | infra-expert (after SA-28) | §12 vs `architecture.md` §4.3 v4.9 and compose | Stale §12 rows | `s3` origins now listed as built; `api` serves the SPA and carries the S3/SES endpoints; `worker`/`worker-jobs` S3 env; intro cites Sprint 5 |
 | 2026-10-28 | infra-expert (IE-25) | Sprint 6 spec before code: SES events, send config, D-099 | Identity, event contract, consumer, config keys, metrics | v0.14: §6 identity `mail.postman.gov.sg` shared with legacy (9 DKIM CNAMEs across 3 accounts, MAIL FROM `pw-bounce.mail.postman.gov.sg`, no Postwoman DMARC record, shared-reputation notes), configuration-set use per mail kind; §6.1 event contract with samples, fields read, dedupe key proposal (no event id in SES events), simulator mapping; §6.2 SNS/SQS/KMS settings and the consumer; §7.1 metrics and alarms; §9 worker-send step scaling (not target tracking) and §9.1 config keys (allowlist per D-101 (1)); §4.3 `ses:FromAddress`, worker-jobs `kms:Decrypt` on `data`; §12 compose needs; §13 planned deltas; §14 Q-I16 rewritten, Q-I17. Aligned with SA-30 (d69608d) and D-101 after they landed: deferral of `sending`-row events and maxReceiveCount 10 (P-8), dedupe key and unknown-id deletion (P-13), suppression bounce is `bounced`, OTP/test blacklisting (D-101 (3)), sweep inside the reconciler (P-10) |
 | 2026-10-28 | system-architect → infra-expert (SA-32), IE-26 replies | IE-25 v0.14; SA-30 ops review | SA-32 agreed the event contract, queue settings, consumer, config sets, allowlist row, IAM, metrics; raised limiter floor (D-103), worker-send concurrency, chunk size dividing 10,000, the E18 metric. IE-26: all five points agreed by SA (4c71a99), P-8 revised so ingest applies events to `sending` rows | Applied: 7 jobs/s = 350/s with in-job pacing; `SEND_JOB_CONCURRENCY` 8 (one task reaches the full rate, FE-51 included) and `SEND_INFLIGHT_PER_JOB` 10; `SEND_CHUNK_SIZE` must divide 10,000; `ses_event_deferred` dropped, `ses_event_unexpected_state` kept; worker-jobs `DB_POOL_MAX` 15 settled; staging allowlist adds `*@open.gov.sg` (D-101 (6)). No open disagreements |
+| 2026-10-28 | infra-expert (IE-30) | Sprint 6 code at 16a16a5 | infra.md against config, compose, worker, ingest | v0.15: §13 task env rows as built (worker-jobs carries `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING` because the `worker` production checks cover both roles), production-check list, Sprint 6 Pulumi checklist (env, SES, SNS/SQS/KMS, IAM, alarms, deploy order); §9.1 service columns; §7.1 `job_failed` on both services, `runs_running`. Reviews IE-27, IE-28 complete (`notes/infra-expert-sprint6-checklist.md`); IE-29 runbook filled (FE-51, D-104) |
