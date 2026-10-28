@@ -5,6 +5,7 @@
   "type": "module",
   "main": "./dist/main.js",
   "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1157.0",
     "@postwoman/core": "workspace:*",
     "@taskforcesh/bullmq-pro": "^7.49.0",
     "pino": "^10.4.0"
