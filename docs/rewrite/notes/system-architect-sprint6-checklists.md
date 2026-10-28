@@ -547,3 +547,12 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
 - Known, by design (arch §7.1): a worker killed mid-chunk leaves its claimed-but-unsent rows `unconfirmed`, never
   re-sent automatically; they become retryable by the officer with S-056. Not a defect.
 - **SA-33 complete:** FE-48..FE-51 have no open items.
+
+### SA-33/34 follow-ups: `f92b401` (FE-57), `3488747` (D-104), 2026-10-28
+
+- D-102 (11) **pass**: `failureOf` maps `Error('unsaved')` to its own `unsaved` state (`SendDialog.tsx`), dialog stays
+  open with the ruled copy and Try again; unit test updated.
+- D-104 concurrency **pass**: `SEND_JOB_CONCURRENCY` default 12 (`config.ts`), config test; keep-alive `maxSockets`
+  follows (12 × 10 = 120). With `DB_POOL_MAX` 10, a job may wait briefly for a connection at its claim or result write;
+  each holds one only for those statements, so no change. Load script gains `--no-throttle` for the clean run.
+- Waiting: the D-104 (4a) worker commit and the clean run's numbers.
