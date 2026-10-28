@@ -473,3 +473,26 @@ Unit tests 9/9 pass (run by me).
 - R30, R31 pass.
 - Note for IE-27: `run_unconfirmed_pct` comes from `worker-send` when a chunk finishes the run and from
   `worker-jobs` when the reconciler does, so the alarm must not filter on one `service` value.
+
+### SA-34 part 3: FE-54 at `e49ffa1`, `488aeac`, `e9a5d22`, 2026-10-28
+
+Unit 84/84, `core/delivery/events.int` 5/5, `worker/events.int` 1/1 (run by me).
+- E5 pass: four long-poll loops, one transaction per receive, delete after commit, one-by-one retry, unreadable
+  bodies left for the DLQ (`apps/worker/src/events.ts:39-96`).
+- E6 pass: P-13 identity and `occurred_at` (`packages/core/src/delivery/events.ts:58-111`, `:104`); insert
+  `ON CONFLICT DO NOTHING RETURNING`, only fresh events apply (`:211-220`).
+- E7 pass: `nextStatus` (`:116-130`), every cell asserted in `events.test.ts`.
+- E8, E9 pass: `sending`/`unconfirmed` rank with `accepted`; message id and `sent_at` filled where null (`:228-230`).
+  Rows locked `FOR UPDATE` in id order (`:188-192`), so the worker's result write waits and then skips the row.
+- E10 pass: permanent bounces and complaints (from `complainedRecipients`, any type but `not-spam`), every kind,
+  `normaliseEmail`, `source_event_id`, first reason wins (`:76-94`, `:161-167`).
+- E11, E12, E18 pass.
+- Choices (a)-(e) accepted: (a) unexpected-state events stored (forensics), metric counted; (b) `other` types deleted
+  unstored; (c) `raw` keeps the event block (that recipient only) and drops headers, source and destination; it lives
+  in weekly partitions dropped after 30 days (arch §5.2), inside the D-022 window; (d) row lookup by the first run's
+  `created_at` as `queued_at` (P-4) with one-partition pruning, the right fix; (e) error name and pg code only in logs.
+- Minor, for fullstack-engineer (no rework of FE-54): the worker's result-write CTE (`delivery/send.ts:182-184`) and
+  the sweep (`reconcile.ts:85-87`) lock rows in no set order while ingest locks in id order, so a deadlock between
+  them is possible. Postgres aborts one (40P01), and both sides retry (result write: not a 22/23/42 code; ingest: the
+  one-by-one pass), so nothing is lost, but `ORDER BY d.id` in both `FOR UPDATE` CTEs avoids it.
+- Stale comment: `docker/elasticmq.conf:9` still says "deferred events"; P-8 no longer defers.
