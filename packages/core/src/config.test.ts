@@ -57,7 +57,7 @@ describe('loadConfig', () => {
   it('production worker and migrate boot without the api-only keys', () => {
     const db = { NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', DB_OPTIONS: '-c lock_timeout=10s' };
     expect(loadConfig(db, 'migrate')).toMatchObject({ DB_OPTIONS: '-c lock_timeout=10s' });
-    expect(loadConfig({ ...db, REDIS_URL: 'rediss://app:pw@r:6379', MAIL_FROM: 'donotreply@postman.gov.sg' }, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379' });
+    expect(loadConfig({ ...db, REDIS_URL: 'rediss://app:pw@r:6379', MAIL_FROM: 'info@mail.postman.gov.sg' }, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379' });
   });
 
   it('production api needs DB TLS, rediss:// and real sender/OTP key values', () => {
@@ -67,7 +67,7 @@ describe('loadConfig', () => {
       DB_SSL_ROOT_CERT: '/ca.pem',
       DB_OPTIONS: '-c statement_timeout=30s',
       REDIS_URL: 'rediss://app:pw@r:6379',
-      MAIL_FROM: 'donotreply@postman.gov.sg',
+      MAIL_FROM: 'info@mail.postman.gov.sg',
       CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
       TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
       PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
@@ -82,11 +82,15 @@ describe('loadConfig', () => {
     // The local S3 stand-in settings can't reach production (infra.md §1.1).
     const local = { S3_ENDPOINT: 'http://s3:8333', S3_PRESIGN_ENDPOINT: 'http://localhost:8333' };
     expect(() => loadConfig({ ...prod, ...local })).toThrow('Invalid config: S3_ENDPOINT, S3_PRESIGN_ENDPOINT');
-    // D-089: only a bare address on exactly postman.gov.sg, any case.
-    expect(loadConfig({ ...prod, MAIL_FROM: 'DoNotReply@Postman.Gov.SG' })).toMatchObject({ MAIL_FROM: 'DoNotReply@Postman.Gov.SG' });
+    // D-099: exactly info@mail.postman.gov.sg, bare.
+    expect(loadConfig(prod)).toMatchObject({ MAIL_FROM: 'info@mail.postman.gov.sg' });
     for (const MAIL_FROM of [
-      'Postman <donotreply@postman.gov.sg>',
+      'Postman <info@mail.postman.gov.sg>',
+      'Info@Mail.Postman.Gov.SG',
       'donotreply@mail.postman.gov.sg',
+      'info@mail.postman.gov.sg.evil.com',
+      'info@postman.gov.sg',
+      'donotreply@postman.gov.sg',
       'donotreply@postman.gov.sg.evil.com',
       'donotreply@postmangov.sg',
       'donotreply@postman.gov.sg ',

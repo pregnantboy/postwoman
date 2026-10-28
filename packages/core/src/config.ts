@@ -26,11 +26,14 @@ const schema = z.object({
   // Proxy hops in front of the api: 1 behind the ALB, 0 locally. Sets req.ip for per-IP limits (S-010).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   // The one Postwoman sender address, bare: the display name is set per email (D-052, D-066). Production
-  // sends only from @postman.gov.sg (D-089; the local part is Q-027); the default is local only.
+  // sends only from info@mail.postman.gov.sg, legacy's verified identity (D-099); the default is local only.
   MAIL_FROM: z.string().default('donotreply@postwoman.localhost'),
   // Sends per second for every non-campaign email (OTP, test sends, later transactional): the
   // rl:ses:other bucket, the 90/s left after campaigns at a 500/s SES quota (arch §6.2, D-028).
   SES_OTHER_RATE_PER_S: z.coerce.number().int().min(1).default(90),
+  // Rows per `send` job (C, arch §6.2; infra.md §9.1). Materialise and the limiter read the same value,
+  // so change it only with no run in flight.
+  SEND_CHUNK_SIZE: z.coerce.number().int().min(1).max(1000).default(50),
   // Postwoman's public origin, no trailing slash: email images (the crest under /email/) and the test
   // unsubscribe link point here (P-11, D-087). S-070 uses it for real unsubscribe links.
   APP_ORIGIN: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')).default('http://localhost:3000'),
@@ -60,8 +63,7 @@ const schema = z.object({
 
 export type Config = z.infer<typeof schema>;
 
-const ATOM = "[a-z0-9!#$%&'*+/=?^_`{|}~-]+";
-const POSTMAN_SENDER = new RegExp(`^${ATOM}(\\.${ATOM})*@postman\\.gov\\.sg$`, 'i');
+const POSTMAN_SENDER = 'info@mail.postman.gov.sg'; // D-099
 export type Service = 'api' | 'worker' | 'migrate';
 
 // TLS can be off only outside AWS (S-007); local-only defaults can't reach production. Each
@@ -71,8 +73,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // else no statement or transaction timeout (infra §3)
   { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_OPTIONS },
   { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
-  // D-089: a bare dot-atom address on exactly postman.gov.sg, so no display name and no look-alike domain.
-  { key: 'MAIL_FROM', services: ['api', 'worker'], ok: (c) => POSTMAN_SENDER.test(c.MAIL_FROM) },
+  // D-099: exactly this address, so no display name, no other local part and no look-alike domain.
+  { key: 'MAIL_FROM', services: ['api', 'worker'], ok: (c) => c.MAIL_FROM === POSTMAN_SENDER },
   // Citizens follow these links, so production must name its own https origin.
   { key: 'APP_ORIGIN', services: ['api'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
