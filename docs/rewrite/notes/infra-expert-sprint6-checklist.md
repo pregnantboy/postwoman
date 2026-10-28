@@ -1,0 +1,44 @@
+# infra-expert Sprint 6 checklist (IE-27, IE-28) and review log (IE-25..IE-30)
+
+Owner: infra-expert. Date: 2026-10-28. Branch `build/sprint-6`.
+
+Checked against `infra.md` v0.14 §6, §6.1, §6.2, §7.1, §9, §9.1, §12 (IE-25), SA-30 (`notes/system-architect-sprint6-checklists.md`)
+and D-099, D-101. Same protocol as Sprint 5 (`notes/infra-expert-sprint5-checklist.md`): **Blocking** fails the review
+until fixed or disputed to the PM; **Advisory** doesn't. Evidence marked **(self)** when I ran it.
+
+## A. FE-48..FE-51 pipeline, infra-facing (IE-27)
+
+| # | Check | Kind |
+|---|---|---|
+| A1 | `MAIL_FROM` production check is exactly `info@mail.postman.gov.sg` for api and worker (D-099); tests cover a look-alike (`info@mail.postman.gov.sg.evil`, display name, other local part) | Blocking |
+| A2 | `RECIPIENT_ALLOWLIST` in the schema; required for api and worker when `NODE_ENV=production`; `*` = everyone; unset locally = everyone; entries lower-cased exact addresses or `*@domain` (D-101 (1), §9.1) | Blocking |
+| A3 | `APP_ORIGIN` production check covers `worker`, not only `api` (§9.1) | Blocking |
+| A4 | `SES_MAX_SEND_RATE`, `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY`, `SEND_INFLIGHT_PER_JOB`, `SES_CONFIGURATION_SET_TRACKING` from the schema with the §9.1 defaults; production refuses the local config-set default; campaign rate = `0.72 × SES_MAX_SEND_RATE`, limiter jobs/s = that ÷ chunk size | Blocking |
+| A5 | SES client for campaigns: `maxAttempts: 1`, keep-alive agent with `maxSockets` ≥ concurrency × in-flight, `endpoint: config.SES_ENDPOINT`; `ConfigurationSetName` set; `EmailTags` `delivery_id`, `run_id`, `kind=campaign`, no address | Blocking |
+| A6 | Compose: `worker` and `worker-send` get `SES_ENDPOINT`, `AWS_REGION`, dummy credentials and `depends_on: ses`; `docker compose config -q` parses; `--profile split-workers` still starts | Blocking |
+| A7 | EMF metrics per §7.1 with the exact names and dimensions: `send_result{class}`, `job_heartbeat{job}`, `reconciler_reenqueued`, `unconfirmed_marked`, `run_unconfirmed_pct`, `runs_stalled`, `send_waiting`/`send_active`/`send_delayed`, `job_failed{queue,job}`; no id as a dimension | Blocking |
+| A8 | Every BullMQ queue and job sets `removeOnComplete` and a bounded or `true` `removeOnFail` (noeviction, §9; SA-30 P-4, P-6); `addBulk` in batches ≤ 1,000 | Blocking |
+| A9 | SIGTERM closes the send worker so a chunk in flight finishes within 120 s (ECS `stopTimeout`, §9) | Advisory |
+| A10 | FE-51 note records peak Redis memory, worker RSS, duration, deferred-event count; peak Redis memory well under 60% of `cache.t4g.small` (1.37 GB) scaled to 1M | Advisory (sizing input for IE-29) |
+
+## B. FE-53, FE-54 events, infra-facing (IE-28)
+
+| # | Check | Kind |
+|---|---|---|
+| B1 | Fake event body is the bare SES JSON (no SNS envelope) with `eventType`, `mail.messageId` (= the `MessageId` returned), `mail.timestamp`, `mail.destination`, `mail.tags` as **arrays** incl. `ses:configuration-set` and the request's `EmailTags`; type blocks shaped as §6.1 | Blocking |
+| B2 | No event when the request names no `ConfigurationSetName` (real SES behaviour) | Advisory |
+| B3 | Simulator mapping as §6.1: `complaint@` gives Delivery then Complaint; `suppressionlist@` gives Bounce `Permanent`/`Suppressed`; `+label` honoured; Reject only from the fake-only address | Blocking |
+| B4 | Fake writes by full queue URL `http://sqs:9324/000000000000/provider-events` from config, never `GetQueueUrl`; compose `ses` depends on `sqs` | Blocking |
+| B5 | `docker/elasticmq.conf` `maxReceiveCount = 10`, visibility 60 s (§6.2) | Blocking |
+| B6 | Consumer on the jobs role only; `MaxNumberOfMessages` 10, `WaitTimeSeconds` 20, 4 loops; delete only after commit; batch failure retried one by one; SIGTERM aborts the long poll and finishes the batch | Blocking |
+| B7 | `SES_EVENTS_QUEUE_URL`, `SQS_ENDPOINT` from the schema; production refuses `SQS_ENDPOINT`; no `AWS_ENDPOINT_URL_SQS` left in code or compose | Blocking |
+| B8 | No raw event body or address in logs; logged fields limited to `eventType`, `mail.messageId`, `delivery_id` | Blocking |
+| B9 | Metrics `ses_events{type,kind}`, `ses_event_unmatched`, `ses_event_deferred`, `ses_event_unexpected_state` (§7.1) | Blocking |
+| B10 | api sends OTP and test mail with `ConfigurationSetName` = `SES_CONFIGURATION_SET_NO_TRACKING` | Blocking |
+
+## Review log
+
+| Date | Range | Result | Notes |
+|---|---|---|---|
+| 2026-10-28 | IE-25 spec | `infra.md` v0.14 (8d51999, 85578ce, 85bfebb) | Sent to both engineers, system-architect (SA-32) and the PM. Aligned with SA-30 (d69608d) and D-101 after they landed |
+| 2026-10-28 | IE-26: SA-30 for ops | Sent to system-architect + PM | Agree: Redis memory for 20k jobs, `removeOnFail: true`, lease vs failover, P-10 reconciler cost. Disagree: worker-jobs DB pool 10 → 15 (applied in infra §9, §13); P-8 deferral with P-10's stalled-only sweep sends a dead worker's events to the DLQ on long runs (proposed: treat expired-lease `sending` as `unconfirmed` in ingest). Asked: `job_failed` metric, materialising runs in `runs_stalled`, result-write retry through a failover |
