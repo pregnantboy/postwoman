@@ -17,7 +17,7 @@ import { AppError } from '../errors.js';
 import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { campaigns, emailTemplates } from './schema.js';
 
-export { messageHash, previewEmail, sendTest, testStatus, type TestSendDeps } from './test-send.js';
+export { messageHash, previewEmail, sendTest, testStatus, themedFor, type TestSendDeps } from './test-send.js';
 export { startSend } from './send.js';
 import { testStatus } from './test-send.js';
 

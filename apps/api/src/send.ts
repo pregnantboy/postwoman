@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import { z } from 'zod';
 import type { SendStarted } from '@postwoman/contracts';
-import { campaigns, delivery, type DbWriter, type JobsQueue } from '@postwoman/core';
+import { campaigns, delivery, type Allowlist, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
 import { noQuery, route } from './route.js';
 
@@ -9,12 +9,12 @@ import { noQuery, route } from './route.js';
 // is added after (arch §6.5).
 const sendBody = z.strictObject({ version: z.number().int().positive() });
 
-export function sendRoutes(app: Express, { db, jobs }: { db: DbWriter; jobs: JobsQueue }) {
+export function sendRoutes(app: Express, { db, jobs, allowlist }: { db: DbWriter; jobs: JobsQueue; allowlist: Allowlist | null }) {
   route(app, {
     method: 'post', path: '/api/campaigns/:campaignId/send', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: sendBody,
     handler: async ({ params, body }, req, res) => {
-      const started: SendStarted = await campaigns.startSend(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, version: body.version });
+      const started: SendStarted = await campaigns.startSend(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, version: body.version, allowlist });
       // The send is committed, so a lost job is not a failed send: the reconciler re-adds it within a
       // minute (P-10). Telling the officer it failed would be false.
       await delivery.enqueueMaterialise(jobs, started.runId).catch((err: unknown) => req.log.error({ err, runId: started.runId }, 'could not enqueue jobs:materialise'));

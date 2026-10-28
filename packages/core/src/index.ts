@@ -1,5 +1,6 @@
 export { loadConfig, type Config, type Service } from './config.js';
 export { AppError } from './errors.js';
+export { allows, type Allowlist } from './allowlist.js';
 export { createRedis } from './redis.js';
 export { createJobsQueue, createSendQueue, JOBS_QUEUE, SEND_QUEUE, type JobsQueue, type SendQueue } from './queues.js';
 export type { Redis } from 'ioredis';

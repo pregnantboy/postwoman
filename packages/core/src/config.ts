@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseAllowlist, validAllowlist } from './allowlist.js';
 
 // No query string at all (D-053): node-postgres lets URL params override app config, so
 // `?sslmode=no-verify` would turn off certificate checks and `?options=` would beat DB_OPTIONS.
@@ -32,8 +33,18 @@ const schema = z.object({
   // rl:ses:other bucket, the 90/s left after campaigns at a 500/s SES quota (arch §6.2, D-028).
   SES_OTHER_RATE_PER_S: z.coerce.number().int().min(1).default(90),
   // Rows per `send` job (C, arch §6.2; infra.md §9.1). Materialise and the limiter read the same value,
-  // so change it only with no run in flight.
-  SEND_CHUNK_SIZE: z.coerce.number().int().min(1).max(1000).default(50),
+  // so change it only with no run in flight. A divisor of materialise's 10,000-row batch (IE-25).
+  SEND_CHUNK_SIZE: z.coerce.number().int().min(1).max(1000).refine((n) => 10_000 % n === 0, 'must divide 10000').default(50),
+  // The SES account's max send rate (infra.md §9.1). Campaigns get 0.8 × 0.9 of it (D-028, D-103).
+  SES_MAX_SEND_RATE: z.coerce.number().int().min(1).default(500),
+  // worker-send: chunk jobs at once per task, and SES calls in flight per job (infra.md §9.1).
+  SEND_JOB_CONCURRENCY: z.coerce.number().int().min(1).default(8),
+  SEND_INFLIGHT_PER_JOB: z.coerce.number().int().min(1).default(10),
+  // Sent as ConfigurationSetName on campaign mail, so SES publishes its events (infra.md §6).
+  SES_CONFIGURATION_SET_TRACKING: z.string().min(1).default('pw-local-tracking'),
+  // Who mail may go to outside production (arch §8.2, D-101): addresses and *@domain, or * for everyone.
+  // Parsed here; null is everyone. Unset locally (the mail sink takes everything).
+  RECIPIENT_ALLOWLIST: z.string().refine(validAllowlist, 'addresses, *@domain or *').optional().transform(parseAllowlist),
   // Postwoman's public origin, no trailing slash: email images (the crest under /email/) and the test
   // unsubscribe link point here (P-11, D-087). S-070 uses it for real unsubscribe links.
   APP_ORIGIN: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')).default('http://localhost:3000'),
@@ -78,8 +89,11 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   // D-099: exactly this address, so no display name, no other local part and no look-alike domain.
   { key: 'MAIL_FROM', services: ['api', 'worker'], ok: (c) => c.MAIL_FROM === POSTMAN_SENDER },
-  // Citizens follow these links, so production must name its own https origin.
-  { key: 'APP_ORIGIN', services: ['api'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
+  // Required in every AWS environment; production sets `*` only once S-070 has landed (D-101 (1)).
+  { key: 'RECIPIENT_ALLOWLIST', services: ['api', 'worker'], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
+  { key: 'SES_CONFIGURATION_SET_TRACKING', services: ['worker'], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
+  // Citizens follow these links, so production must name its own https origin. worker-send puts it in every email (IE-25).
+  { key: 'APP_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
   // The legacy defaults are real pages, but production must choose them on purpose (D-077).
   { key: 'TERMS_URL', services: ['api'], ok: (_c, env) => !!env.TERMS_URL },

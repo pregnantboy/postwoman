@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { SendStarted } from '@postwoman/contracts';
 import * as admin from '../admin/index.js';
+import type { Allowlist } from '../allowlist.js';
 import { type DbWriter, withTx } from '../db/index.js';
 import * as delivery from '../delivery/index.js';
 import { AppError } from '../errors.js';
@@ -19,7 +20,10 @@ import { messageHash, testStatus } from './test-send.js';
  * run (`materialising`), the campaign `sending` and the `campaign.send_started` audit row. The
  * caller adds jobs:materialise after it returns (arch §6.5). The caller has checked ownership.
  */
-export function startSend(db: DbWriter, input: { campaignId: number; owner: { id: number; email: string }; ip: string | null; version: number }): Promise<SendStarted> {
+export function startSend(
+  db: DbWriter,
+  input: { campaignId: number; owner: { id: number; email: string }; ip: string | null; version: number; allowlist: Allowlist | null },
+): Promise<SendStarted> {
   return withTx(db, async (tx) => {
     await recipients.lockCampaignImports(tx, input.campaignId);
     const { rows } = await tx.execute(sql`
@@ -42,8 +46,12 @@ export function startSend(db: DbWriter, input: { campaignId: number; owner: { id
     const ref = { ownerId: input.owner.id, keepDuplicates: campaign.keep_duplicates };
     // A newer file still being checked blocks (recipients_checking); a failed one leaves the ready one in use (D-087).
     const usable = state.pending?.status === 'processing' ? null : state.ready;
-    const willReceive = usable ? await recipients.eligibleCount(w, { importId: usable.id, ...ref }) : 0;
+    const { eligible: willReceive, notAllowlisted } = usable
+      ? await recipients.eligibleCount(w, { importId: usable.id, ...ref, allowlist: input.allowlist })
+      : { eligible: 0, notAllowlisted: 0 };
     if (usable && !willReceive) blockers.push({ code: 'no_receiving_rows' });
+    // Outside production, anyone outside the allowlist refuses the whole send (D-101 (2)).
+    if (notAllowlisted) blockers.push({ code: 'not_allowlisted', count: notAllowlisted });
     const test = testStatus(draft.lastTest.hash, draft.message, input.owner.email);
     if (test === 'none') blockers.push({ code: 'test_needed' });
     if (test === 'changed') blockers.push({ code: 'test_changed' });

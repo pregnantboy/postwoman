@@ -90,7 +90,7 @@ export function createApp({
     campaignRoutes(app, auth);
     runRoutes(app, auth.db);
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
-    if (jobs) sendRoutes(app, { db: auth.db, jobs });
+    if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST });
   }
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.

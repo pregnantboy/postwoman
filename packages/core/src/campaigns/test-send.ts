@@ -5,6 +5,7 @@ import { TEST_SEND_LIMIT, type CampaignMessage, type EmailPreview, type TestSend
 import { emailRenderer } from '@postwoman/templating/template';
 import { renderEmail } from '@postwoman/templating/theme';
 import * as admin from '../admin/index.js';
+import { allows, type Allowlist } from '../allowlist.js';
 import { type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
 import * as identity from '../identity/index.js';
@@ -90,8 +91,8 @@ async function rowFor(db: DbWriter, input: { campaignId: number; owner: { id: nu
   return found && { importId: found.importId, ...found.row };
 }
 
-/** The citizen email for one set of params: the same chain a test and (later) a send use (D12). */
-function themedFor(message: CampaignMessage, params: Record<string, string>, appOrigin: string) {
+/** The citizen email for one set of params: the same chain a test and a campaign send use (D12, SA-30 R14). */
+export function themedFor(message: CampaignMessage, params: Record<string, string>, appOrigin: string) {
   return renderEmail({
     subject: emailRenderer.template(message.subject ?? '', params),
     // Fields in the preview text are filled like the subject's (D-091); blank uses the body (P-16).
@@ -135,7 +136,11 @@ export interface TestSendDeps {
   mailer: Mailer;
   /** APP_ORIGIN: the crest image and the test unsubscribe link (P-11). */
   appOrigin: string;
+  /** RECIPIENT_ALLOWLIST, parsed; null is everyone (D-101 (3)). */
+  allowlist: Allowlist | null;
 }
+
+const NOT_ALLOWLISTED = "This test environment can't send to this address. Use an address on its allowlist."; // D-102 (10)
 
 /**
  * Sends the draft at `version` to up to 5 addresses, one SES message each (D12), filled from one
@@ -153,6 +158,9 @@ export async function sendTest(
   const bad = to.flatMap((a, i) => (a ? [] : [{ path: `body.to.${i}`, message: 'Enter an email address in the format name@example.com' }]));
   if (bad.length) throw new AppError(400, 'invalid_email', 'Enter an email address in the format name@example.com', bad);
   const addresses = [...new Set(to as string[])];
+  // Outside production, only allowlisted addresses (D-101 (3)); N indexes the de-duplicated list, as the client sends it.
+  const outside = addresses.flatMap((a, i) => (allows(deps.allowlist, a) ? [] : [{ path: `body.to.${i}`, message: NOT_ALLOWLISTED }]));
+  if (outside.length) throw new AppError(400, 'not_allowlisted', NOT_ALLOWLISTED, outside);
 
   const draft = await getDraft(db, input.campaignId, input.owner.id);
   if (!draft) throw new AppError(404, 'not_found', 'Not found');

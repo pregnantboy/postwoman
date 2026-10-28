@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientsReview, ReviewCounts, RowStatus } from '@postwoman/contracts';
+import type { Allowlist } from '../allowlist.js';
 import type { DbWriter } from '../db/index.js';
 
 // Recipient review (S-041, D-008, D-083, SA-23 P-3, R16-R21). One classification over the campaign's
@@ -37,10 +38,23 @@ const receives = (keepDuplicates: boolean) => (keepDuplicates ? sql`('ok', 'dupl
 export const eligibleRecipients = (importId: number, ownerId: number, keepDuplicates: boolean): SQL =>
   sql`SELECT row_no, recipient_normalised, params FROM (${classifiedRows(importId, ownerId)}) c WHERE status IN ${receives(keepDuplicates)}`;
 
-/** How many rows of the import get the email now (the send's will-receive, D-009). */
-export async function eligibleCount(db: DbWriter, input: { importId: number; ownerId: number; keepDuplicates: boolean }): Promise<number> {
-  const { rows } = await db.execute(sql`SELECT count(*)::int AS n FROM (${eligibleRecipients(input.importId, input.ownerId, input.keepDuplicates)}) e`);
-  return (rows[0] as { n: number }).n;
+/**
+ * How many rows of the import get the email now (the send's will-receive, D-009), and how many of
+ * those are outside the allowlist (D-101 (2); 0 when everyone is allowed).
+ */
+export async function eligibleCount(
+  db: DbWriter,
+  input: { importId: number; ownerId: number; keepDuplicates: boolean; allowlist?: Allowlist | null },
+): Promise<{ eligible: number; notAllowlisted: number }> {
+  const list = input.allowlist;
+  const arr = (values: string[]) => sql`ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
+  const outside = list
+    ? sql`count(*) FILTER (WHERE NOT (recipient_normalised = ANY(${arr(list.exact)}) OR split_part(recipient_normalised, '@', 2) = ANY(${arr(list.domains)})))::int`
+    : sql`0`;
+  const { rows } = await db.execute(sql`
+    SELECT count(*)::int AS eligible, ${outside} AS outside FROM (${eligibleRecipients(input.importId, input.ownerId, input.keepDuplicates)}) e`);
+  const r = rows[0] as { eligible: number; outside: number };
+  return { eligible: r.eligible, notAllowlisted: r.outside };
 }
 
 interface ReadyImport {

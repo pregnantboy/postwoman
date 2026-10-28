@@ -182,7 +182,7 @@ export function campaignRoutes(
       const busy = (failed: TestSendResult['failed'] = []) =>
         failed.filter((f) => f.code === 'ses_busy').forEach(() => metric(req, 'ses_busy', { limiter: 'ses_other' }));
       const result: TestSendResult = await campaigns
-        .sendTest({ db, redis, mailer, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...body })
+        .sendTest({ db, redis, mailer, appOrigin: config.APP_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST }, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...body })
         .catch((err: unknown) => {
           logRateLimit(req, err);
           if (err instanceof AppError) busy(err.extra?.failed as TestSendResult['failed'] | undefined);

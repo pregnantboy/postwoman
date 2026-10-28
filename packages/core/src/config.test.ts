@@ -47,8 +47,8 @@ describe('loadConfig', () => {
 
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
-    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
-    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM'],
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
+    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, APP_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
@@ -57,7 +57,15 @@ describe('loadConfig', () => {
   it('production worker and migrate boot without the api-only keys', () => {
     const db = { NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', DB_OPTIONS: '-c lock_timeout=10s' };
     expect(loadConfig(db, 'migrate')).toMatchObject({ DB_OPTIONS: '-c lock_timeout=10s' });
-    expect(loadConfig({ ...db, REDIS_URL: 'rediss://app:pw@r:6379', MAIL_FROM: 'info@mail.postman.gov.sg' }, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379' });
+    const worker = {
+      ...db,
+      REDIS_URL: 'rediss://app:pw@r:6379',
+      MAIL_FROM: 'info@mail.postman.gov.sg',
+      RECIPIENT_ALLOWLIST: '*@simulator.amazonses.com',
+      SES_CONFIGURATION_SET_TRACKING: 'pw-staging-tracking',
+      APP_ORIGIN: 'https://postwoman.postman.gov.sg',
+    };
+    expect(loadConfig(worker, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379', RECIPIENT_ALLOWLIST: { exact: [], domains: ['simulator.amazonses.com'] } });
   });
 
   it('production api needs DB TLS, rediss:// and real sender/OTP key values', () => {
@@ -68,6 +76,7 @@ describe('loadConfig', () => {
       DB_OPTIONS: '-c statement_timeout=30s',
       REDIS_URL: 'rediss://app:pw@r:6379',
       MAIL_FROM: 'info@mail.postman.gov.sg',
+      RECIPIENT_ALLOWLIST: '*',
       CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
       TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
       PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
@@ -101,5 +110,19 @@ describe('loadConfig', () => {
     }
     // Nor the fake SES (D-082).
     expect(() => loadConfig({ ...prod, SES_ENDPOINT: 'http://ses:8005' })).toThrow('Invalid config: SES_ENDPOINT');
+  });
+
+  // D-101 (1): required in every AWS environment, `*` is everyone (null), unset locally is everyone.
+  it('RECIPIENT_ALLOWLIST: parsed; * and unset are everyone; bad entries fail', () => {
+    expect(loadConfig({ DATABASE_URL }).RECIPIENT_ALLOWLIST).toBeNull();
+    expect(loadConfig({ DATABASE_URL, RECIPIENT_ALLOWLIST: '*' }).RECIPIENT_ALLOWLIST).toBeNull();
+    expect(loadConfig({ DATABASE_URL, RECIPIENT_ALLOWLIST: 'A@moh.gov.sg, *@open.gov.sg' }).RECIPIENT_ALLOWLIST).toEqual({ exact: ['a@moh.gov.sg'], domains: ['open.gov.sg'] });
+    expect(() => loadConfig({ DATABASE_URL, RECIPIENT_ALLOWLIST: 'moh.gov.sg' })).toThrow('Invalid config: RECIPIENT_ALLOWLIST');
+  });
+
+  it('SEND_CHUNK_SIZE divides materialise\'s 10,000-row batch (IE-25)', () => {
+    expect(loadConfig({ DATABASE_URL }).SEND_CHUNK_SIZE).toBe(50);
+    expect(loadConfig({ DATABASE_URL, SEND_CHUNK_SIZE: '100' }).SEND_CHUNK_SIZE).toBe(100);
+    expect(() => loadConfig({ DATABASE_URL, SEND_CHUNK_SIZE: '30' })).toThrow('Invalid config: SEND_CHUNK_SIZE');
   });
 });

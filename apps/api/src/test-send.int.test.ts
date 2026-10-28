@@ -33,7 +33,8 @@ beforeAll(async () => {
   db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
   redis = createRedis(r.url);
   [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), APP_ORIGIN: 'https://pw.example.gov.sg' });
+  // Every address these tests send to is on the allowlist, so the check runs throughout (D-101 (3)).
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), APP_ORIGIN: 'https://pw.example.gov.sg', RECIPIENT_ALLOWLIST: '*@moh.gov.sg, *@x.sg' });
   const mailer = {
     send: async (m: Mail) => {
       if (refuse.has(m.to)) throw new Error('MessageRejected');
@@ -152,6 +153,25 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     const restored = await api('PUT', `/api/campaigns/${id}/message`, { version: version + 1, subject: 'Hello {{name}}', replyTo: 'a@moh.gov.sg' });
     expect(((await restored.json()) as { testStatus: string }).testStatus).toBe('current');
     expect((await lastTest()).status).toBe('current');
+  });
+
+  it('outside production, an address off the allowlist is a 400 against its field, and nothing is sent (D-101 (3), D-102 (10))', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg', 'A@MOH.gov.sg', 'ian@gmail.com', 'x@moh.gov.sg.evil.com'] });
+    expect(res.status).toBe(400);
+    const message = "This test environment can't send to this address. Use an address on its allowlist.";
+    // Indexes are into the de-duplicated list the client sends (a@moh.gov.sg once).
+    expect(await res.json()).toEqual({
+      code: 'not_allowlisted',
+      message,
+      fields: [
+        { path: 'body.to.1', message },
+        { path: 'body.to.2', message },
+      ],
+    });
+    expect(mail).toHaveLength(0);
   });
 
   it('a chosen row fills the fields; a row that gets no email is 404 (P-13)', async () => {

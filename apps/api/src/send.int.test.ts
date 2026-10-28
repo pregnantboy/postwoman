@@ -33,7 +33,8 @@ beforeAll(async () => {
   redis = createRedis(r.url);
   jobs = createJobsQueue(redis);
   [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), APP_ORIGIN: 'https://pw.example.gov.sg' });
+  // Outside production: every recipient in these tests is allowed, except where a test adds one (D-101).
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), APP_ORIGIN: 'https://pw.example.gov.sg', RECIPIENT_ALLOWLIST: 'a@moh.gov.sg,*@example.com' });
   const mailer = { send: async (m: Mail) => void mail.push(m) };
   // A queue whose add can be made to fail, as when Redis is down after the commit.
   const flaky = new Proxy(jobs, {
@@ -187,6 +188,20 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     const empty = await ready(api);
     await api('PUT', `/api/campaigns/${empty.id}/message`, { version: empty.version, subject: ' ' });
     expect(await blockers(empty.id, empty.version + 1)).toEqual(['subject_missing', 'test_changed']);
+    expect(await q(`SELECT 1 FROM campaign_runs`)).toHaveLength(0);
+  });
+
+  it('409 send_blocked not_allowlisted with the count of eligible recipients outside the allowlist; invalid rows are not counted (D-101 (2))', async () => {
+    const api = await as(a);
+    const { id, version, importId } = await ready(api);
+    await q(
+      `INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason) VALUES
+        ($1, 5, 'ian@gmail.com', '{"name":"I"}', NULL, NULL), ($1, 6, 'x@sub.example.com', '{"name":"X"}', NULL, NULL),
+        ($1, 7, 'bad@gmail', '{"name":"B"}', 'invalid', 'invalid_email')`,
+      [importId],
+    );
+    const res = await send(api, id, version);
+    expect([res.status, await read(res)]).toEqual([409, expect.objectContaining({ code: 'send_blocked', blockers: [{ code: 'not_allowlisted', count: 2 }] })]);
     expect(await q(`SELECT 1 FROM campaign_runs`)).toHaveLength(0);
   });
 
