@@ -31,11 +31,14 @@ x-jobs-env: &jobs-env
   AWS_ACCESS_KEY_ID: local
   AWS_SECRET_ACCESS_KEY: localsecret
   S3_ENDPOINT: http://s3:8333
+  # --role=all also sends campaign mail (infra.md §12).
+  SES_ENDPOINT: http://ses:8005
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
   migrate: { condition: service_completed_successfully }
   s3-init: { condition: service_completed_successfully }
+  ses: { condition: service_healthy }
 
 services:
   postgres:
@@ -163,7 +166,13 @@ services:
     <<: *app
     profiles: [split-workers]
     command: ['node', 'apps/worker/dist/main.js', '--role=send']
-    environment: *server-env
+    environment:
+      <<: *server-env
+      # Campaign mail goes to the fake SES (infra.md §12); the fake doesn't check the keys.
+      AWS_REGION: ap-southeast-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: localsecret
+      SES_ENDPOINT: http://ses:8005
     depends_on: *worker-depends
 
   worker-jobs:
