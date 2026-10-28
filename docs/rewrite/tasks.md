@@ -6,7 +6,8 @@
   S-051 send confirmation, S-052a send pipeline, S-052b resilience (local; 500k staging run waits for Pulumi), S-060 SES events.
   S-053's send-start half is covered by materialise. Decisions this sprint: D-098..D-104. Docs in step: `architecture.md` v4.11,
   `infra.md` v0.15 (§13 has the Sprint 6 Pulumi checklist, §9.2 the 500k staging runbook), `ux/` (UX-37).
-- **Verified by the PM at sprint end:** lint and typecheck clean; unit 630/630; int 203 passed, 5 skipped (env-gated timings).
+- **Verified by the PM at sprint end:** lint and typecheck clean; unit 630/630; int 203 passed, 5 skipped (env-gated timings);
+  stack e2e 26 passed, 1 skipped (on-request screenshots). Decisions also D-105 (no Find in the send preview).
   Load test (FE-51 note): 100k with throttle + worker kill: 0 duplicates, 0 failed, 7 unconfirmed (the killed chunk); clean 100k at
   349/s, Sent at the last send.
 - **Runs locally:** `pnpm run setup` (`API_HOST_PORT=3001 pnpm run setup` if 3000 is taken), then `localhost:5173`; mail sink `:8005`.
