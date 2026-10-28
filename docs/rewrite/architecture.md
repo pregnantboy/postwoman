@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.10 (2026-10-28, SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.11 (2026-10-28, SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -232,6 +232,9 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   - `GET …/preview?rowNo=` (JSON: subject, preheader, html, row) and `GET …/preview.html?rowNo=&v=` (the same email as
     a document for the iframe, with its own CSP, 8.2); both `touch: false`, `no-store`; a non-receiving row 404s.
   - `POST …/test-send` (6.2 "Test send").
+  - `POST …/send { version }` (S-052a, `apps/api/src/send.ts`, `campaigns/send.ts`): 202 `{ runId, status, startedAt }`;
+    404, then 409 `already_sent`, `version_conflict`, `send_blocked` (`blockers`, incl. `not_allowlisted` with `count`),
+    in that order (6.1 step 3). `GET …/run` (run status and counts, 5.1; `touch: false`; 404 before a send).
   - `POST …/upload` (presigned PUT, 6.1), `POST …/imports` (completion: creates the import, enqueues the job),
     `POST …/imports/:importId/dismiss` (sets a failed replacement aside, checked against the campaign, D-087),
     `GET …/recipients` (import state, the "N checked so far" poll, `touch: false`), `GET …/recipients/review`,
@@ -282,7 +285,7 @@ infra.md §12 matches this list.
 
 Postgres 17. `snake_case`, `bigint` identity ids starting at 1, UUIDs for protected messages and
 attachments, `timestamptz`. The database starts empty: no legacy ids, offsets or mapping tables (D-045).
-Since S-008 the schema starts from one squashed migration, `packages/core/src/db/migrations/0000_init.sql` (D-054 (1)), and later changes are drizzle-kit migrations on top: `0001_campaign_version` (Sprint 3), `0002_imports_s3_key`, `0003_recipients`, `0004_malformed_csv`, `0005_test_send`, `0006_preview_text` (Sprint 5). Owner-scoped tables carry `owner_user_id`
+Since S-008 the schema starts from one squashed migration, `packages/core/src/db/migrations/0000_init.sql` (D-054 (1)), and later changes are drizzle-kit migrations on top: `0001_campaign_version` (Sprint 3), `0002_imports_s3_key`, `0003_recipients`, `0004_malformed_csv`, `0005_test_send`, `0006_preview_text` (Sprint 5), `0007_send` (run `import_id`, `recipient_count`, `progress`, `progress_at`), `0008_campaign_runs_index` (`campaign_runs(campaign_id)`) (Sprint 6). Owner-scoped tables carry `owner_user_id`
 plus a nullable `team_id` reserved for G-01 (D-014). All access checks go through `canAccess(user, resource)`.
 
 ```mermaid
@@ -413,7 +416,13 @@ Lists and suppression (ADR 0003; scopes per D-022)
 - `email_blacklist(recipient_normalised pk, reason 'hard_bounce'|'complaint'|'manual', source_event_id, created_at)`. Global; includes complaints (D-006).
 
 Sending
-- `campaign_runs(id, campaign_id, kind 'initial'|'retry', status 'materialising'|'running'|'stopped'|'halted'|'done', chunk_count, materialised_at, finished_at)`.
+- `campaign_runs(id, campaign_id, kind 'initial'|'retry', status 'materialising'|'running'|'stopped'|'halted'|'done', import_id, chunk_count, recipient_count, progress, progress_at, materialised_at, finished_at, created_at)`, indexed on `campaign_id`.
+  `import_id` is the import the run sends (picked by the send route, never "the newest ready" again); `recipient_count`
+  is the rows materialised (the denominator for counts); `progress`/`progress_at` are the reconciler's probe (6.5).
+  `created_at` is every delivery's `queued_at` (6.1 step 3). As built in Sprint 6 (D-098): campaigns go `draft` →
+  `sending` (send route) → `sent` (run `done`); runs go `materialising` → `running` → `done`, or `materialising` →
+  `done` when nobody is eligible at materialise (the campaign ends Sent with 0, D-101 (5)). No stop, halt, schedule
+  or retry yet.
 - `deliveries(id, campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, params jsonb, status, attempt,
   lease_until, provider_message_id, error_class, error_code, error_detail, queued_at, sent_at, delivered_at, opened_at)`,
   **partitioned monthly by `queued_at`** (pg_partman). `queued_at` is set once, when the initial run
@@ -434,7 +443,13 @@ Sending
   `(id, queued_at)`), events can outlive redacted rows, and weekly drops must not cascade.
 - `campaign_stats_shards(campaign_id, shard 0..15, counters...)`. Writers pick a random shard and
   batch their increments per chunk or SQS batch. Reads sum the shards. This removes the hot stats row
-  (IE-4 #3, FE-2 C3).
+  (IE-4 #3, FE-2 C3). **As built (SA-30 P-9, `packages/core/src/delivery/stats.ts`):** each column counts the
+  campaign's rows *now* in that status. Every statement that changes `deliveries.status` passes the old and new status
+  of the rows it actually changed (`RETURNING`) to `applyStatusDeltas`, which adds +1 new / −1 old on one random shard
+  in the same transaction, so a replay can't double count; a single shard may go negative, only sums are read.
+  `queued` and `sending` aren't counted: "not finished" = `campaign_runs.recipient_count` − the counted sum. The run
+  status read (`GET /api/campaigns/:id/run`, `delivery/run-status.ts`) is the latest run plus the 16 shard rows, on the
+  writer, never `deliveries`. Retry runs (S-056) will need a campaign-wide total instead of the run's.
 
 Transactional
 - `transactional_emails(...)` and `transactional_email_recipients(email_id, email, kind 'cc'|'bcc', error_code)`,
@@ -601,9 +616,24 @@ too, where both URLs reach the same server.
    that moment (ADR 0003), with duplicates removed unless the officer opted out. It assigns `chunk_no` (C = 50 rows per chunk),
    then `addBulk`s the `send` jobs and sets the run to `running`. Cancel or reschedule removes or
    replaces the delayed job (F-46).
+   **As built (S-052a, Sprint 6; `packages/core/src/campaigns/send.ts`, `delivery/materialise.ts`; SA-30 P-2..P-5):**
+   - The send route runs in one transaction: `pg_advisory_xact_lock(4002, campaign)` (the import flip's lock, so a
+     flip and a send are serialised, and the flip now refuses a campaign that isn't a draft), then the campaign row
+     `FOR UPDATE`; then 404, `already_sent` (one-shot, as legacy `canSendCampaign`), `version_conflict`,
+     `send_blocked`. The blockers are one server function shared with test send (`campaigns/blockers.ts`); send adds
+     "a file is always needed", nobody receives, `test_needed`/`test_changed`, and the allowlist count (8.2). Then the
+     run (`materialising`, `import_id`), the campaign `sending` with `sent_at`, and `campaign.send_started` (8.3).
+     The materialise job is added after commit; if that fails the route still answers 202 and the reconciler re-adds it.
+   - `recipients.eligibleRecipients` is the Review classification (`ok`, plus `duplicate` with keep-duplicates), live
+     at materialise. Batches of 10,000 rows, each its own transaction under the run row's lock (a redelivered job
+     waits its turn), keyset on `row_no`; `chunk_no = (recipient_count + row_number − 1) / C` with the running total
+     kept on the run, so chunks stay continuous across a restart; `queued_at` = the run's `created_at` for every row
+     (one partition; a repeated batch hits the unique key). Measured: 1M-row file in 11.1 s. Job options: 5 attempts,
+     backoff, `removeOnComplete` and `removeOnFail: true`. `SEND_CHUNK_SIZE` (C, default 50) must divide 10,000.
 4. **Send** (6.2). 5. **Events** (6.4).
-6. **Finish:** when no row of the run is `queued` or `sending`, the run is `done`, and the officer
-   **always** gets a completion email (D-022; legacy sent it only for scheduled or halted campaigns,
+6. **Finish:** when no row of the run is `queued` or `sending`, the run is `done` (as built: the send job checks the
+   16 shard rows after each chunk and runs the finish transaction once everything is counted; the reconciler also
+   can, 6.5), and the officer **always** gets a completion email (S-058, not built yet, D-098 (3)) (D-022; legacy sent it only for scheduled or halted campaigns,
    `legacy/worker/src/core/loaders/message-worker/index.ts#sendFinalizedNotification`).
 
 ### 6.2 Send queue (BullMQ Pro)
@@ -618,7 +648,7 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
 - **Group = campaign run** (`group: { id: runId }`). Pro groups are served round-robin, so a small
   campaign isn't stuck behind a 1M one. Legacy was FIFO (`legacy/backend/src/database/migrations/20221116075840-update-get-next-job.js`).
 - **SES account rate (D-028).** `usable = 0.9 × account quota`. The `send` queue's global limiter is
-  `0.8 × usable / C` jobs per second: at a 500/s quota, 360/s, which is 7 jobs/s of 50. Every other
+  `0.8 × usable / C` jobs per second: at a 500/s quota, 7 jobs/s of 50 after rounding down, 350/s (D-103). Every other
   SES call (transactional, test sends, OTP, digests, completion emails) shares the Redis bucket
   `rl:ses:other` at the remaining 90/s. **Built (Sprint 5, D-079, `packages/core/src/providers/mail.ts`):** a Lua
   token bucket in one hash `rl:ses:other` (`tokens`, `ts`), refilled at `SES_OTHER_RATE_PER_S` (default 90) on
@@ -638,7 +668,7 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
   that is a hidden double-send. All retry decisions go through our error classes (7.1). Keep-alive
   agent with `maxSockets` of about 100. Built for non-campaign mail (`new SESv2Client({ maxAttempts: 1 })`).
 - **One mail builder** (`providers.buildEmail`, Sprint 5): From is always the `MAIL_FROM` address (bare,
-  `@postman.gov.sg`, D-089) with the display name "<from_name> via Postman" (D-066), or "Postman" for OTP mail;
+  exactly `info@mail.postman.gov.sg`, D-099) with the display name "<from_name> via Postman" (D-066), or "Postman" for OTP mail;
   control characters become spaces, ASCII names are quoted with `"` and `\` escaped, others are RFC 2047 UTF-8
   B-words of at most 75 characters split between characters; reply-to, subject, HTML and text in UTF-8. The send
   pipeline reuses it.
@@ -655,6 +685,18 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
   P-15 display columns and the `campaign.test_sent` audit row are written in one transaction; if none were, nothing
   is written (503 `test_send_failed`, with `Retry-After: 1` when SES was busy). Legacy sent one address filled from
   the first row, with no limit (`legacy/backend/src/email/services/email.service.ts:46-73, 216-227`).
+- **As built (S-052a/b, Sprint 6; `apps/worker/src/send.ts`, `packages/core/src/delivery/send.ts`):** chunk jobs carry
+  `{ runId, chunkNo }`, `group: { id: runId }`, 3 attempts with exponential backoff, `removeOnComplete` and
+  **`removeOnFail: true`** (a kept failed job would stop the reconciler re-adding its id; failures are the `job_failed`
+  metric). Limiter `max = floor(72 × SES_MAX_SEND_RATE / (100 × C))` per 1,000 ms, at least 1: 7 jobs/s = 350/s at
+  500/s (D-103). `SEND_JOB_CONCURRENCY` 12 per task (D-104), `SEND_INFLIGHT_PER_JOB` 10, keep-alive `maxSockets` =
+  their product. SES client `maxAttempts: 1`, connect timeout 3 s, request timeout 15 s with `throwOnRequestTimeout`
+  (without it `@smithy/node-http-handler` 4.x only warns and a hung call never ends). Every message uses the test-send
+  chain (`campaigns.themedFor` → `buildEmail`), tags `delivery_id`, `run_id`, `kind=campaign`, `ConfigurationSetName`
+  = `SES_CONFIGURATION_SET_TRACKING`. Until S-070 the unsubscribe link is the `${APP_ORIGIN}/unsubscribe/test`
+  placeholder with no List-Unsubscribe headers (D-098 (5)); the allowlist (8.2) keeps those off citizens. Measured
+  locally (FE-51): 100k at 349/s clean; with a throttle and a `SIGKILL` mid-chunk, 0 duplicates, 0 failed, and only the
+  killed job's 7 claimed, unsent rows `unconfirmed`.
 - **Processing a job** (safe under BullMQ's at-least-once redelivery):
   1. If `campaign_runs.status <> 'running'`, complete the job without sending.
   2. Claim: `UPDATE deliveries SET status='sending', attempt=attempt+1, lease_until=now()+'180 s'
@@ -662,18 +704,26 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
      A redelivered job gets only rows still `queued`. The 180 s lease is longer than an Aurora failover (IE-4 #2).
   3. Send row by row with bounded concurrency, **paced**: send *i* of a chunk starts no earlier than
      `i × 1000 / C` ms after the job starts (20 ms at C = 50), so a chunk spans about a second (SA-31). Re-check the run status
-     every 10 messages. Render (templating, theme, opaque v2 unsubscribe link, RFC 8058 headers) and
+     every 10 messages. Check the allowlist (8.2; a refused row is `failed`, `error_class = 'not_allowlisted'`,
+     never sent). Render (templating, theme, opaque v2 unsubscribe link and RFC 8058 headers from S-070) and
      call `SendEmail` with `EmailTags` `delivery_id`, `run_id` (values `[A-Za-z0-9_-]`, FE-2).
   4. Classify each outcome (7.1) and write all results in **one batched, forward-only UPDATE**:
      `... FROM unnest(...) WHERE d.id = u.id AND d.status IN ('sending','unconfirmed') AND d.attempt = u.attempt`
      (FE-2 A8). A late or duplicate writer can't overwrite a newer state. Stats-shard increments go in
-     the same transaction.
+     the same transaction. As built: every row the write may touch is locked first in id order (as the event ingest
+     locks them, so they can't deadlock); an `ambiguous` call is written `unconfirmed` here at once (D-104 (4a));
+     the write retries through a database failover for up to 120 s with the results in memory (IE-26), except on
+     SQLSTATE classes 22, 23 and 42.
   5. **On a throttle, a stop, or a not-sent transient error mid-chunk:** in one transaction, set the
      rows that were **not attempted**, plus those that came back **throttled or not-sent**, back to
      `queued` (`WHERE status='sending' AND attempt=$n`). Rows already accepted keep their result. Then:
      - throttle: `worker.rateLimit(ms)`, then `throw Worker.RateLimitError()`, so the job is retried
        without counting as a failure (FE-2 A3);
-     - not-sent transient: throw a normal error; the job retries with backoff and claims only `queued` rows;
+     - account blocked (as built): pause the `send` queue (ops resume it), then the same `rateLimit` +
+       `RateLimitError`, so the job waits in the paused queue;
+     - not-sent transient: throw a normal error; the job retries with backoff and claims only `queued` rows. On the
+       job's last attempt (`job.attemptsMade + 1 >= attempts`; BullMQ counts finished attempts) those rows are
+       `failed` instead (SA-30 P-7); a throttle never counts as an attempt;
      - stop: complete.
      Re-claimed rows pass through the limiter again, so retries never bypass the SES rate (FE-2 2.3).
 - **Stop sending (G-03, D-022).** Run -> `stopped`, `pauseGroup(runId)`, then a stop job marks every
@@ -692,7 +742,7 @@ lose updates (FE-1 5.1; SA-1 section 6 on `log_job_email`).
 ### 6.3 Capacity
 
 - Assumptions (infra-expert, pending Q-012): SES 500/s, 5M/day; design target 1M recipients, which
-  takes about 46 min at 360/s. worker-send tasks: about 250 msg/s each, min 1, max 8.
+  takes about 48 min at 350/s (D-103). worker-send tasks: one task with 12 concurrent jobs carries the full 350/s (FE-51: about 0.3 of a core, under 300 MiB), min 1, max 8.
 - Per message: one insert, two batched updates and 1-3 event updates. That's about 1-1.5M event
   updates per 500k campaign, batched per SQS receive by the ingest.
 - Ceiling: the SES quota. Above about 5,000/s, raise C, add tasks, and sub-partition `deliveries` by hash.
@@ -707,9 +757,31 @@ lose updates (FE-1 5.1; SA-1 section 6 on `log_job_email`).
   the event id), applies legacy precedence (FE-1 6.2: out-of-order guard; Open never overrides an
   error), and adds hard bounces and complaints to `email_blacklist` (D-006). Any event for an
   `unconfirmed` row reconciles it.
-- Auto-halt check after bounce batches: hard bounces > 10 and > 10 % of processed
+- **As built (S-060, Sprint 6; `packages/core/src/delivery/events.ts`, `apps/worker/src/events.ts`; SA-30 P-8, P-13;
+  infra.md §6.1, §6.2):**
+  - Four long-poll loops on worker-jobs (`SES_EVENTS_QUEUE_URL`); one transaction per receive, then
+    `DeleteMessageBatch`; a failed batch is retried one event at a time; any failure of a batch is logged and the loop
+    carries on (the messages come back, dedupe absorbs them). Unreadable bodies stay and reach the DLQ after 10
+    receives; an unknown `delivery_id` or run is deleted with `ses_event_unmatched`; other event types are deleted.
+  - SES events have no id and raw delivery drops the SNS envelope, so `provider_event_id =
+    <eventType>:<mail.messageId>:<feedbackId, else the type's timestamp>` and `occurred_at` is the type's own timestamp
+    (`mail.timestamp` for Reject).
+  - Precedence by rank, an event only moves a row up: `sending` = `unconfirmed` = `accepted` < `delivered` < `opened`
+    < `bounced` = `rejected` < `complained`; a Reject after Delivery or Open changes nothing; events for `queued`,
+    `failed` or `unsent` rows change nothing and count `ses_event_unexpected_state` (a non-zero count means a call
+    classed as not sent was sent). An event for a row still `sending` applies (it proves SES accepted it) and fills
+    `provider_message_id` and `sent_at`; the worker's guarded result write then skips the row (P-8). Unlike legacy,
+    which guarded by timestamp (`legacy/backend/src/email/utils/callback/query.ts`).
+  - Rows are found through the run tag (its campaign's first run `created_at` is the rows' `queued_at`, so one
+    partition) and locked in id order. `raw` keeps the event block but drops `mail.headers`, `commonHeaders`, `source`
+    and `destination`. Logs carry ids, the error name and SQLSTATE, never a body.
+  - Blacklist: permanent bounces from `bounce.bouncedRecipients`; complaints from `complaint.complainedRecipients`
+    unless `not-spam`, including complaints with no feedback type (D-101 (4); legacy read `bouncedRecipients` for both,
+    `legacy/backend/src/email/utils/callback/parsers/ses.ts:221-229`); test and OTP mail too (D-101 (3)); a
+    suppression-list bounce is a `bounced` hard bounce. `normaliseEmail`, first reason wins, `source_event_id` kept.
+- Auto-halt check after bounce batches (S-057, not built): hard bounces > 10 and > 10 % of processed
   (`legacy/backend/src/email/utils/callback/query.ts`).
-- Unknown rows are retried with backoff, then go to the DLQ.
+- Unknown rows: deleted with a metric (as built); unreadable messages go to the DLQ.
 
 ### 6.5 Keeping BullMQ and Postgres consistent
 
@@ -722,6 +794,16 @@ lose updates (FE-1 5.1; SA-1 section 6 on `log_job_email`).
   safe because completed jobs are removed (`removeOnComplete`), and live jobs dedupe by `jobId`. Re-create missing `materialise` delayed jobs from
   `campaigns.scheduled_at`. Finish runs with no `queued`/`sending` rows.
 - **Sweeper** (every minute): `sending` rows past their lease become `unconfirmed`, never `queued`.
+- **As built (S-052b, `packages/core/src/delivery/reconcile.ts`; SA-30 P-10):** one `reconciler` job scheduler on
+  `jobs`, every 60 s, heartbeat after a successful tick. `status` isn't indexed (HOT), so a per-minute sweep would
+  read every row of every running run; instead: (1) runs `materialising` for over a minute get their job re-added
+  (over 5 minutes they count in `runs_stalled`); (2) each running run is probed through its 16 shard rows against
+  `campaign_runs.progress`; only a run with no progress for 2 minutes is **stalled**, and only then is it swept
+  (expired leases → `unconfirmed`, in id order, with deltas), its chunks with `queued` rows and no live job re-added
+  (`getJob` first, so `reconciler_reenqueued` counts real losses), and finished if nothing is `queued` or `sending`.
+  Since D-104 (4a) a live worker writes an ambiguous call `unconfirmed` itself, so the lease and the sweep only matter
+  for a worker that died; such a run ends 3-5 minutes after its last send. An hourly `partition-maintenance`
+  scheduler calls `ops.run_partition_maintenance()` (5.2).
 - **Redis loss** (no AOF on ElastiCache; a failover can lose recently acknowledged jobs): the
   reconciler rebuilds within about a minute, and officers log in again. Nothing is lost that matters.
 
@@ -729,7 +811,7 @@ lose updates (FE-1 5.1; SA-1 section 6 on `log_job_email`).
 
 ### 7.1 Delivery guarantee (FE-1 5.1) and error classes
 
-Confirmed by fullstack-engineer from `@aws-sdk/client-sesv2` types: `SendEmail` has no idempotency
+Classified by one pure function (`packages/core/src/delivery/classify.ts`, table-tested; SA-30 P-11 as amended at SA-33 and IE-27). Confirmed by fullstack-engineer from `@aws-sdk/client-sesv2` types: `SendEmail` has no idempotency
 token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`, 6.2). The guarantee:
 
 > **Each delivery row gets at most one accepted SES call**, unless an officer explicitly retries rows
@@ -738,11 +820,11 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 | Class | Examples | Row becomes | Retried automatically? |
 |---|---|---|---|
 | `accepted` | 200 with `MessageId` | `accepted` | — |
-| `rejected_permanent` | `MessageRejected`, invalid address/parameter, `MailFromDomainNotVerified` | `failed` (officer can retry) | No |
-| `throttled` | `TooManyRequestsException`, `Throttling`, `LimitExceeded` (sending rate) | `queued` | Yes, through the limiter (6.2 step 5) |
-| `not_sent_transient` | 5xx with a response from SES, connection refused / DNS failure before the request was written | `queued` (attempt counted) | Yes, job backoff; after 3 attempts -> `failed` |
-| `account_blocked` | `AccountSuspendedException`, `SendingPausedException`, daily quota exceeded | `queued`; the `send` queue is paused and an alarm raised | After ops clears it |
-| `ambiguous` | timeout after the request was written, `ECONNRESET` mid-response, unknown | stays `sending`; the sweeper sets `unconfirmed` after the lease | **No**. Reconciled by any later SES event for the `delivery_id`; after 24 h excluded from retry by default (D-022) |
+| `rejected_permanent` | `MessageRejected`, `BadRequestException` | `failed` (officer can retry) | No |
+| `throttled` | `TooManyRequestsException`, `LimitExceededException`, unless the message mentions the daily quota | `queued` | Yes, through the limiter (6.2 step 5) |
+| `not_sent_transient` | 5xx with a response from SES; `ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN`; the SDK's connect timeout ("did not establish a connection") | `queued` | Yes, job backoff; on the job's last of 3 attempts -> `failed` |
+| `account_blocked` | `AccountSuspendedException`, `SendingPausedException`, `MailFromDomainNotVerifiedException`, `NotFoundException` (config set missing), a throttle name whose message matches `/daily/` (which exception carries it is to confirm in staging), any other 4xx from SES (e.g. `AccessDeniedException`), `CredentialsProviderError` | `queued`; the `send` queue is paused and an alarm raised | After ops clears it and resumes the queue |
+| `ambiguous` | request or socket timeout after the request was written, `ECONNRESET` mid-response, anything else | `unconfirmed`, written by the worker at once (D-104 (4a)); a dead worker's rows by the sweep after the lease | **No**. Reconciled by any later SES event for the `delivery_id`; after 24 h excluded from retry by default (D-022) |
 
 ### 7.2 Other idempotency
 
@@ -750,10 +832,10 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 |---|---|
 | Transactional send (F-72) | Optional `Idempotency-Key`: Redis lock (SET NX) + 24 h stored response; same key with a different body returns 409; no key keeps legacy behaviour. Synchronous like legacy (returns after SES accepts). |
 | Send / schedule / stop | Status transitions in one transaction; a repeated click gets 409; one-shot rule (`legacy/backend/src/core/middlewares/campaign.middleware.ts#canSendCampaign`). |
-| Materialise | `jobId = materialise-<runId>`; insert guarded by run status `materialising`; unique `(first_run_id, import_row_no, queued_at)`. |
+| Materialise | `jobId = materialise-<runId>`; each batch under the run row's lock and guarded by run status `materialising`; unique `(first_run_id, import_row_no, queued_at)` with one `queued_at` per run. |
 | Send chunk | `jobId = send-<runId>-<chunkNo>` + `queued`-only claim + forward-only result write. |
 | Import | `jobId = import-<importId>` + whole-run session lock per import + chunked inserts under `import_id` + atomic status flip (newest wins). |
-| SES events | unique event id; forward-only transitions. |
+| SES events | `(provider_event_id, occurred_at)` built from the event (6.4), insert `ON CONFLICT DO NOTHING`, only fresh events apply; forward-only by rank. |
 | Scheduled work | **BullMQ job schedulers** (one per job type; settled with infra-expert, see review log). Digests mark `digest_sent_at` per row, as legacy did (`legacy/sst/packages/functions/src/cron-jobs/unsub-digest/helper.ts`). A per-job heartbeat metric + alarm replaces Cronitor. |
 
 ### 7.3 Failure modes
@@ -800,7 +882,14 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   an email. There is no CloudFront (D-027): the SPA and API are served from the ALB in ap-southeast-1, and
   the shared logger drops query strings and the Referer header anyway (infra.md §7, §11 item 2).
 - Non-prod SES: staging has SES production access for load tests, so `api` and `worker-*` enforce a
-  config `recipient_allowlist` (OGP test domains, `*@simulator.amazonses.com`) in dev and staging (infra.md §2). **Not built yet** (no code path sends to citizens until S-052a); test sends go to addresses the officer types, capped and audited (6.2).
+  config `recipient_allowlist` (OGP test domains, `*@simulator.amazonses.com`) in dev and staging (infra.md §2).
+  **As built (D-101, `packages/core/src/allowlist.ts`, `RECIPIENT_ALLOWLIST`):** exact addresses and `*@domain` (that
+  domain only), case-insensitive, or `*` alone for everyone. **Required by `api` and `worker` whenever
+  `NODE_ENV=production`** (staging runs production mode too, so this fails closed); unset locally means everyone (the
+  sink). Production sets `*` only once S-070 has landed, which is the D-098 (5) gate in config. Checked in three
+  places: the send route refuses the whole send with `not_allowlisted` and the count (computed in the same query as
+  will-receive); a test send refuses each address outside it (400, D-101 (6)); worker-send re-checks each row before
+  `SendEmail`. OTP mail is not checked. `/api/auth/config` tells the page whether an allowlist is on (D-102 (4)).
 - Templates: legacy XSS allowlist ported byte-for-byte (F-23), with two deliberate changes (D-048 `th` spans,
   D-068 no `url(` in styles), applied by the api on every save. The editor emits HTML already run through the
   same `filterXSS` (SA-20 J3), so the server's pass is a byte-for-byte no-op and opening a draft never looks
@@ -842,10 +931,10 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   uses the same `server_user`.
   With `NODE_ENV=production`, `loadConfig(env, service)` refuses to start unless each service has what it
   uses (one image runs all three; IE-16): `api`, `worker` and `migrate` need `DB_SSL_ROOT_CERT` and
-  `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL` and a `MAIL_FROM` that is a bare dot-atom address
-  on exactly `postman.gov.sg` (D-089: no display name, no subdomain or look-alike), and refuse the local-only
-  `S3_ENDPOINT` and `SES_ENDPOINT`; `api` alone needs `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, an
-  https `APP_ORIGIN` (crest and unsubscribe links), explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links,
+  `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL`, a `MAIL_FROM` that is exactly `info@mail.postman.gov.sg`
+  (D-099), `RECIPIENT_ALLOWLIST` (D-101) and an https `APP_ORIGIN`; `worker` needs a non-default
+  `SES_CONFIGURATION_SET_TRACKING`; both refuse the local-only
+  `S3_ENDPOINT` and `SES_ENDPOINT` (and `worker` `SQS_ENDPOINT`); `api` alone needs `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links,
   D-077; served by `GET /api/auth/config` with `CONTACT_URL`), refuses `S3_PRESIGN_ENDPOINT`, and refuses to start
   without the built web app (`packages/core/src/config.ts`, `apps/api/src/main.ts`). The default service is `api`,
   the strictest. S3 settings come only from the schema (D-082): `S3_BUCKET_UPLOADS`; locally `S3_ENDPOINT` (server
@@ -858,7 +947,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 ### 8.3 Audit logging
 
-Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). Sprints 3-5 wire `campaign.created`, `campaign.renamed` (`{ name }`), `campaign.recipients_imported` (at upload completion, with the officer's IP: `{ importId, filename }`; no size, since the api can't see the object) and `campaign.test_sent` (`{ hash, version, to, failed, rowNo, importId }`, never subject, body, sender name, params or rendered output, written only when SES accepted an address). A nightly `jobs:audit-export` writes NDJSON to an S3
+Written in the same transaction as the action: `admin.audit(tx, entry)` takes a `Tx`, so it can't run outside one, and `action` is a closed union of the table below (S-004, `packages/core/src/admin/index.ts`). `details` never holds an OTP, session id, API-key secret, password or body. Autosave writes no audit row (it would write one every few seconds); the message is captured when it matters, at test send and send (decided at SA-17). Sprint 2 wires `auth.login`, `auth.login_failed` (attempted email and reason), `auth.logout` (`auth.logout_everywhere` removed with D-076). Sprints 3-5 wire `campaign.created`, `campaign.renamed` (`{ name }`), `campaign.recipients_imported` (at upload completion, with the officer's IP: `{ importId, filename }`; no size, since the api can't see the object) and `campaign.test_sent` (`{ hash, version, to, failed, rowNo, importId }`, never subject, body, sender name, params or rendered output, written only when SES accepted an address). Sprint 6 wires `campaign.send_started` (`{ runId, version, hash, importId, willReceive, keepDuplicates }`, in the send route's transaction, never subject, body, sender name, params, file name or addresses; SA-30 P-5); a run finishing writes no audit row (system event: a log line and metrics). A nightly `jobs:audit-export` writes NDJSON to an S3
 bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retention is a placeholder of
 2 years, pending IM8 (infra.md).
 
@@ -866,16 +955,16 @@ bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retenti
 |---|---|
 | Auth | login success/failure (no OTP values), logout, one.gov.sg login |
 | API keys | created, contacts changed, deleted, first use from a new IP per day |
-| Campaigns | created, renamed, recipients imported, test sent, sent, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
+| Campaigns | created, renamed, recipients imported, test sent, send started, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
 | Lists | created, members imported, member removed, list deleted |
 | Citizen | unsubscribe / resubscribe (scope recorded), one-click |
 | Ops | user disabled, feature flag or `suppression_policy` changed (by audited migration or SQL) |
 
 ## 9. Legacy coexistence (D-045)
 
-Postwoman is a separate app. It shares no data, hostnames, secrets, SES identities or links with legacy,
+Postwoman is a separate app. It shares no data, hostnames, secrets or links with legacy (it does share the sending domain, verified separately in its own SES accounts, D-099),
 and legacy keeps its own hostnames until it is switched off (outside this plan). Officers start fresh,
-and all mail goes from one sender address on `@postman.gov.sg` (D-052, D-089; the local part is Q-027).
+and all mail goes from `info@mail.postman.gov.sg` (D-052, D-099), the address legacy sends from, with its own SES identity and DKIM records in Postwoman's accounts (infra.md §6).
 
 | Legacy artefact | Postwoman |
 |---|---|
@@ -1017,6 +1106,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 12 | §7 backups | Backups keep redacted data up to 14 days past 30-day redaction | Agree it is a human question (Q-I5); migration.md and the privacy notice will state it |
 | 13 | §7 Redis failover requirements (a) and (b) | Claim before send; re-derive jobs | Already designed: architecture §6.2 and §6.5, ADR 0001 decisions 5 and 8 |
 | 14 | §10 item 9 hostnames | All legacy hostnames point at the ALB | **Agreed** as the Q-009 default; detailed in migration.md |
+| 2026-10-28 | system-architect SA-30..SA-35, infra-expert IE-25/IE-26 (Sprint 6) | Send pipeline decisions before code (`notes/system-architect-sprint6-checklists.md` P-1..P-13), FE-47 spike, reviews of FE-48..FE-57 | Applied (v4.11): send route and materialise as built (4.2, 6.1); stats shards as current-status counters with deltas from `RETURNING` (5.1); limiter floor 7 jobs/s, pacing, concurrency 12 (6.2, D-103, D-104); reconciler probe instead of per-minute scans (6.5); ingest as built, events apply to `sending` rows (6.4, P-8 revised after IE-25); error classes amended (7.1: unverified MAIL FROM, missing config set, other 4xx and missing credentials pause the queue; connect timeout is not-sent; ambiguous written `unconfirmed` at once, D-104 (4a)); allowlist (8.2, D-101); `campaign.send_started` (8.3). IE-25 v0.13 mapped a suppression-list bounce to `skipped_blacklisted`; agreed `bounced` (6.4). Deviations: none open. |
 
 ## 13. Backlog mapping (backlog.md v1.0)
 
