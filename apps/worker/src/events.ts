@@ -1,0 +1,102 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { DeleteMessageBatchCommand, ReceiveMessageCommand, type Message, type SQSClient } from '@aws-sdk/client-sqs';
+import type { Logger } from 'pino';
+import { delivery, type DbWriter } from '@postwoman/core';
+import { metric } from './metrics.js';
+
+// The SES events consumer on worker-jobs (S-060; infra.md §6.2; SA-30 P-13, E5, E11, E18). Four long-poll
+// loops; each receive is applied in one transaction, then the handled messages are deleted. A message
+// left alone (malformed, or a database error) is received again after the 60 s visibility and reaches
+// the DLQ after 10 receives. Never logs a body: it holds the recipient's address and the subject.
+
+const LOOPS = 4;
+
+export interface EventsDeps {
+  db: DbWriter;
+  sqs: SQSClient;
+  queueUrl: string;
+  logger: Logger;
+}
+
+/** Starts the receive loops; `stop` aborts the long polls, lets batches in hand finish, and resolves. */
+export function startEventsConsumer(deps: EventsDeps, loops = LOOPS): { stop: () => Promise<void> } {
+  const abort = new AbortController();
+  const running = Array.from({ length: loops }, () => loop(deps, abort.signal));
+  return {
+    stop: async () => {
+      abort.abort();
+      await Promise.all(running);
+    },
+  };
+}
+
+async function loop(deps: EventsDeps, signal: AbortSignal) {
+  while (!signal.aborted) {
+    let messages: Message[];
+    try {
+      const out = await deps.sqs.send(new ReceiveMessageCommand({ QueueUrl: deps.queueUrl, MaxNumberOfMessages: 10, WaitTimeSeconds: 20 }), { abortSignal: signal });
+      messages = out.Messages ?? [];
+    } catch (err) {
+      if (signal.aborted) return;
+      deps.logger.error({ err: (err as Error).message }, 'ses events: receive failed');
+      await sleep(1000);
+      continue;
+    }
+    // Not aborted mid-batch: a batch in hand finishes, so its deletes go out (SIGTERM, infra.md §6.2).
+    if (messages.length) await handleBatch(deps, messages);
+  }
+}
+
+/** One receive: parse, apply in one transaction (or one by one if that fails), delete what was handled. */
+export async function handleBatch(deps: EventsDeps, messages: Message[]) {
+  const { db, logger } = deps;
+  const parsed: { message: Message; event: delivery.SesEvent }[] = [];
+  for (const message of messages) {
+    try {
+      parsed.push({ message, event: delivery.parseSesEvent(message.Body ?? '') });
+    } catch (err) {
+      // Left on the queue: after maxReceiveCount it's in the DLQ for a person to look at (P-13).
+      logger.error({ sqsMessageId: message.MessageId, err: (err as Error).message }, 'ses events: unreadable message left on the queue');
+    }
+  }
+
+  const handled: typeof parsed = [];
+  const totals = { unmatched: 0, unexpectedState: 0 };
+  const apply = async (batch: typeof parsed) => {
+    const r = await delivery.applyEvents(db, batch.map((p) => p.event));
+    handled.push(...batch);
+    totals.unmatched += r.unmatched;
+    totals.unexpectedState += r.unexpectedState;
+  };
+  if (parsed.length) {
+    try {
+      await apply(parsed);
+    } catch (err) {
+      logger.warn({ err: (err as Error).message, events: parsed.length }, 'ses events: batch failed, applying one by one');
+      for (const p of parsed) {
+        await apply([p]).catch((e: Error) =>
+          logger.error({ eventType: p.event.type, messageId: p.event.messageId, deliveryId: p.event.deliveryId, err: e.message }, 'ses events: event left on the queue'),
+        );
+      }
+    }
+  }
+
+  if (handled.length) {
+    const out = await deps.sqs.send(
+      new DeleteMessageBatchCommand({ QueueUrl: deps.queueUrl, Entries: handled.map((h, i) => ({ Id: String(i), ReceiptHandle: h.message.ReceiptHandle })) }),
+    );
+    // A failed delete is harmless: the message comes back and dedupe absorbs it.
+    if (out.Failed?.length) logger.warn({ failed: out.Failed.length }, 'ses events: some deletes failed');
+  }
+
+  // Metrics per batch (infra.md §7.1): counts by type and kind; never an id as a dimension.
+  const counts = new Map<string, number>();
+  for (const { event } of handled) counts.set(`${event.type}|${event.kind}`, (counts.get(`${event.type}|${event.kind}`) ?? 0) + 1);
+  for (const [k, n] of counts) {
+    const [type, kind] = k.split('|') as [string, string];
+    metric(logger, 'worker-jobs', 'ses_events', n, { type, kind });
+  }
+  if (totals.unmatched) metric(logger, 'worker-jobs', 'ses_event_unmatched', totals.unmatched);
+  if (totals.unexpectedState) metric(logger, 'worker-jobs', 'ses_event_unexpected_state', totals.unexpectedState);
+  for (const { event } of handled) logger.debug({ eventType: event.type, messageId: event.messageId, deliveryId: event.deliveryId }, 'ses event');
+}

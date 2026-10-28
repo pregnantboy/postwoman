@@ -54,7 +54,7 @@ describe('createSesMailer', () => {
     const endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
       const ses = new SESv2Client({ region: 'ap-southeast-1', endpoint, credentials: { accessKeyId: 'l', secretAccessKey: 'l' }, maxAttempts: 1 });
-      const mailer = createSesMailer({ MAIL_FROM: 'Postwoman <donotreply@postwoman.localhost>', SES_OTHER_RATE_PER_S: 90, SES_ENDPOINT: undefined }, a, ses);
+      const mailer = createSesMailer({ MAIL_FROM: 'Postwoman <donotreply@postwoman.localhost>', SES_OTHER_RATE_PER_S: 90, SES_ENDPOINT: undefined, SES_CONFIGURATION_SET_NO_TRACKING: 'pw-local-no-tracking' }, a, ses);
       await mailer.send({ to: 'tan@example.com', subject: 'Hi', html: '<p>Hi</p>', text: 'Hi', fromName: 'Agence de santé', replyTo: 'o@moh.gov.sg' });
       expect(messages[0]).toMatchObject({
         from: '=?UTF-8?B?QWdlbmNlIGRlIHNhbnTDqSB2aWEgUG9zdG1hbg==?= <donotreply@postwoman.localhost>',
@@ -62,6 +62,7 @@ describe('createSesMailer', () => {
         replyTo: ['o@moh.gov.sg'],
         html: '<p>Hi</p>',
         text: 'Hi',
+        configurationSet: 'pw-local-no-tracking', // so its bounces reach the ingest (D-101 (3))
       });
       expect(await a.hget(SES_OTHER_KEY, 'tokens')).not.toBeNull();
     } finally {

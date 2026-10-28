@@ -42,6 +42,11 @@ const schema = z.object({
   SEND_INFLIGHT_PER_JOB: z.coerce.number().int().min(1).default(10),
   // Sent as ConfigurationSetName on campaign mail, so SES publishes its events (infra.md §6).
   SES_CONFIGURATION_SET_TRACKING: z.string().min(1).default('pw-local-tracking'),
+  // OTP and test mail (api): their bounces and complaints reach the ingest and blacklist too (D-101 (3), IE-25).
+  SES_CONFIGURATION_SET_NO_TRACKING: z.string().min(1).default('pw-local-no-tracking'),
+  // The SES events queue the ingest reads (worker-jobs, infra.md §6.2). Unset locally = no ingest; a production
+  // jobs worker refuses to start without it (apps/worker/src/main.ts), or bounces would never blacklist.
+  SES_EVENTS_QUEUE_URL: z.url({ protocol: /^https?$/ }).optional(),
   // Who mail may go to outside production (arch §8.2, D-101): addresses and *@domain, or * for everyone.
   // Parsed here; null is everyone. Unset locally (the mail sink takes everything).
   RECIPIENT_ALLOWLIST: z.string().refine(validAllowlist, 'addresses, *@domain or *').optional().transform(parseAllowlist),
@@ -65,6 +70,8 @@ const schema = z.object({
   S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // The fake SES locally (compose: http://ses:8005); AWS leaves it unset (D-082).
   SES_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // ElasticMQ locally (compose: http://sqs:9324); AWS leaves it unset (D-082). Replaces AWS_ENDPOINT_URL_SQS.
+  SQS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
@@ -92,6 +99,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // Required in every AWS environment; production sets `*` only once S-070 has landed (D-101 (1)).
   { key: 'RECIPIENT_ALLOWLIST', services: ['api', 'worker'], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
   { key: 'SES_CONFIGURATION_SET_TRACKING', services: ['worker'], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
+  { key: 'SES_CONFIGURATION_SET_NO_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_NO_TRACKING !== 'pw-local-no-tracking' },
   // Citizens follow these links, so production must name its own https origin. worker-send puts it in every email (IE-25).
   { key: 'APP_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
@@ -105,6 +113,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'S3_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.S3_ENDPOINT },
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
   { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
+  { key: 'SQS_ENDPOINT', services: ['worker'], ok: (c) => !c.SQS_ENDPOINT },
 ];
 
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. */

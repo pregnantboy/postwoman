@@ -124,14 +124,15 @@ export async function acquireSesToken(redis: Redis, ratePerS: number): Promise<v
  * (arch §6.2, FE-2 A4); callers decide on retries.
  */
 export function createSesMailer(
-  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT'>,
+  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT' | 'SES_CONFIGURATION_SET_NO_TRACKING'>,
   redis: Redis,
   ses = new SESv2Client({ maxAttempts: 1, endpoint: config.SES_ENDPOINT }),
 ): Mailer {
   return {
     async send(mail) {
       await acquireSesToken(redis, config.SES_OTHER_RATE_PER_S);
-      await ses.send(new SendEmailCommand(buildEmail(config.MAIL_FROM, mail)));
+      // The no-tracking set: SES publishes events only for mail sent with one (infra.md §6).
+      await ses.send(new SendEmailCommand({ ...buildEmail(config.MAIL_FROM, mail), ConfigurationSetName: config.SES_CONFIGURATION_SET_NO_TRACKING }));
     },
   };
 }

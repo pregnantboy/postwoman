@@ -33,12 +33,16 @@ x-jobs-env: &jobs-env
   S3_ENDPOINT: http://s3:8333
   # --role=all also sends campaign mail (infra.md §12).
   SES_ENDPOINT: http://ses:8005
+  # SES events ingest (FE-54, infra.md §6.2): the fake SES's events on ElasticMQ.
+  SES_EVENTS_QUEUE_URL: http://sqs:9324/000000000000/provider-events
+  SQS_ENDPOINT: http://sqs:9324
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
   migrate: { condition: service_completed_successfully }
   s3-init: { condition: service_completed_successfully }
   ses: { condition: service_healthy }
+  sqs: { condition: service_healthy }
 
 services:
   postgres:
