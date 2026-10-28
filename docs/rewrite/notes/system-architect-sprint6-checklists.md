@@ -403,5 +403,5 @@ Unit tests 9/9 pass (run by me).
   checked, as ruled. R18 (worker backstop) waits for FE-49.
 - R14 note: `template()` has no compile step; rendering per row through the exported `themedFor` is accepted.
 - Also in this commit, for IE-27: `SEND_CHUNK_SIZE` must divide 10,000 (as SA-32 asked); `SEND_JOB_CONCURRENCY`
-  default 8; `SEND_INFLIGHT_PER_JOB` default 10 (infra §9.1 says 25: infra-expert to align); `APP_ORIGIN` required for
+  default 8; `SEND_INFLIGHT_PER_JOB` default 10 (matches infra §9.1 since `5b5901e`; my note of 25 read older text); `APP_ORIGIN` required for
   worker.
