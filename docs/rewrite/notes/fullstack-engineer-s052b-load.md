@@ -59,6 +59,7 @@ none.
 | Worker peak memory | 286 MiB | lost |
 | Worker CPU (`docker stats`, % of one core) | median 29 %, peak 47 % | lost |
 | Reconciler stalls / chunks re-added | 1 / 0 | 0 / 0 |
+| Counters (R30) at the end | shards = rows: 99,993 delivered, 7 unconfirmed | - |
 | Deferred events (SA-30 E18) | n/a: under P-8 as revised (c03b323) the ingest applies events to `sending` rows instead of deferring them | n/a |
 
 What the numbers say:
