@@ -5,7 +5,9 @@
      preview text, body) and To open full-width views; test send is a dialog; Send confirms in an alert
      dialog. Reuses recipients-step.html (upload, review, D-083, D-087, D-088, UX-27 fixes) and test-send.html
      (D-084, D-086). Rules kept: D-008 counts, D-009 confirm, D-022 test before send, D-066 "via Postman", D-067 autosave.
-     States by URL hash, e.g. #half. Copy final. Tailwind CDN is for layout only. -->
+     States by URL hash, e.g. #half. Copy final. Tailwind CDN is for layout only.
+     Sprint 6 (UX-32, UX-33; D-098): Send is live, Schedule stays unavailable, the confirm dialog's error states, and the
+     read-only status page after sending (Starting, Sending, Sent). See "Send live and after sending" at the end. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -99,7 +101,20 @@
       <option value="test">7a. Send a test (dialog)</option>
       <option value="test-sent">7b. Test sent</option>
       <option value="confirm">8a. Send confirmation</option>
-      <option value="sent">8b. After sending</option>
+      <option value="confirm-staging">8b. Send confirmation, test environment</option>
+      <option value="confirm-starting">8c. Starting… (in flight)</option>
+      <option value="confirm-busy">8d. Error: service busy</option>
+      <option value="confirm-noreply">8e. Error: no reply</option>
+      <option value="confirm-changed">8f. Error: changed in another tab</option>
+      <option value="confirm-blocked">8g. Error: something needs fixing</option>
+      <option value="confirm-already">8h. Already sending</option>
+    </optgroup>
+    <optgroup label="After sending (read-only)">
+      <option value="run-starting">9a. Starting</option>
+      <option value="run-sending">9b. Sending</option>
+      <option value="run-stale">9c. Sending, couldn't refresh</option>
+      <option value="run-sent">9d. Sent</option>
+      <option value="run-sent-problems">9e. Sent, some bounced or failed</option>
     </optgroup>
   </select>
 </div>
@@ -160,12 +175,14 @@
   </div>
   <p class="text-sm mt-1 max-w-[24rem] ml-auto" id="why" style="color:var(--muted-foreground)">{WHY}</p>
 </template>
+<!-- Ready (D-098): Send is live; Schedule stays unavailable until S-054 and is described only by its own sentence.
+     Activating the unavailable Schedule here does nothing (no section to focus); the reason is read from aria-describedby. -->
 <template id="actions-on">
   <div class="flex gap-2 justify-end">
-    <button class="btn btn-outline btn-lg" type="button"><svg aria-hidden="true"><use href="#clock"/></svg>Schedule</button>
-    <button class="btn btn-primary btn-lg" type="button"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button>
+    <button class="btn btn-outline btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="why-sched"><svg aria-hidden="true"><use href="#clock"/></svg>Schedule</button>
+    <button class="btn btn-primary btn-lg" type="button" aria-describedby="why-send"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button>
   </div>
-  <p class="text-sm mt-1" style="color:var(--muted-foreground)">You'll see a summary before anything is sent.</p>
+  <p class="text-sm mt-1 max-w-[24rem] ml-auto" style="color:var(--muted-foreground)"><span id="why-send">You'll see a summary before anything is sent.</span> <span id="why-sched">Scheduling arrives in a later release.</span></p>
 </template>
 
 <template id="mail-filled">
@@ -420,11 +437,15 @@
 </template>
 
 <!-- Send: alert dialog (D-009, P-5): names the campaign and the size; "Go back" first and focused; backdrop clicks
-     ignored. In flight the button reads "Starting…" and the dialog can't be closed; an error stays in the dialog. -->
+     ignored. Replaces legacy's "Are you absolutely sure?" confirm, whose errors were swallowed
+     (legacy/frontend/src/components/dashboard/create/email/EmailSend.tsx:58-78). In flight the button reads "Starting…"
+     and the dialog can't be closed; every error stays in the dialog, above the summary, and takes focus (UX-34).
+     {NOTICE} is the test-environment line (non-prod only); {ERROR} is one of the alerts in the script below. -->
 <template id="dlg-confirm">
   <div class="backdrop">
     <div class="dialog dlg space-y-5" role="alertdialog" aria-modal="true" aria-labelledby="c-h" aria-describedby="c-d">
       <h2 id="c-h" class="font-display text-[1.75rem] leading-tight">Send this campaign now?</h2>
+      {ERROR}
       <dl id="c-d" class="muted-box p-4 grid grid-cols-[8rem_1fr] gap-y-2">
         <dt class="font-semibold">Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
         <dt class="font-semibold">From</dt><dd>Ministry of Health via Postman</dd>
@@ -432,39 +453,44 @@
         <dt class="font-semibold">Recipients</dt><dd><strong class="tnum">4,812</strong> from flu-oct.csv</dd>
         <dt class="font-semibold">Starts</dt><dd>Now</dd>
       </dl>
-      <p class="text-sm">Once it starts, you can stop it but not take back emails already sent.</p>
-      <div class="flex justify-end gap-3">
-        <button class="btn btn-outline btn-lg" type="button">Go back</button>
-        <button class="btn btn-primary btn-lg" type="button"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button>
-      </div>
+      {NOTICE}
+      <p class="text-sm">Once sending starts, you can't stop it or take emails back.</p>
+      <div class="flex flex-wrap justify-end gap-3">{BUTTONS}</div>
     </div>
   </div>
 </template>
 
-<!-- After sending: the same page becomes the campaign's status page (J7, wireframe 03). The checklist is replaced by
-     a read-only summary; nothing can be edited once sending starts. -->
-<template id="sent">
+<!-- After sending: the same page becomes the campaign's read-only status page (D-093 (4), D-098 (2)). Minimal this
+     sprint: state, counts with plain meanings, "Updated" time; no Stop, no completion email, no retry, no report
+     (S-055, S-058, S-056, S-062; full live progress is S-061, wireframe 03). Replaces legacy's ProgressDetails
+     ("Sending completed", Error/Unsent/Sent/Invalid table, legacy/frontend/src/components/common/progress-details/
+     ProgressDetails.tsx:78-88, 156-230), which claimed "sent" before the first poll (J7 #13). -->
+<template id="run">
   <a class="inline-flex items-center gap-1.5 text-sm font-medium" href="#"><svg class="w-4 h-4" aria-hidden="true"><use href="#back"/></svg>Back to campaigns</a>
-  <div class="flex flex-wrap items-center gap-3 mt-3 mb-8">
+  <div class="flex flex-wrap items-center gap-3 mt-3 mb-6">
     <h1 class="font-display text-[2.25rem] leading-tight" tabindex="-1">Flu jab reminder, Oct 2026</h1>
-    <span class="badge badge-progress"><svg aria-hidden="true"><use href="#send"/></svg>Sending</span>
+    {BADGE}
   </div>
-  <div class="card p-6 mb-8 flex flex-wrap items-start gap-4" style="border-left:4px solid var(--primary)">
-    <div class="space-y-1">
-      <h2 class="font-display text-[1.75rem]" tabindex="-1">Sending: 1,250 of 4,812 sent</h2>
-      <p>Started at 10:56 am. We'll email you at ian@open.gov.sg when it finishes.</p>
-      <p class="text-sm" style="color:var(--muted-foreground)">Updated 10:58:05 am</p>
-    </div>
-    <button class="btn btn-outline btn-lg ml-auto" type="button"><svg aria-hidden="true"><use href="#square"/></svg>Stop sending</button>
-  </div>
+  <section class="card p-6 mb-8 space-y-2" style="border-left:4px solid var(--{BAR})" aria-labelledby="run-h">
+    <h2 id="run-h" class="font-display text-[1.75rem] leading-tight" tabindex="-1">{HEADING}</h2>
+    {SENTENCE}
+    {UPDATED}
+  </section>
   <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_26rem] items-start">
-    <dl class="card p-6 grid grid-cols-[8rem_1fr] gap-y-2">
-      <dt class="font-semibold">To</dt><dd>4,812 from flu-oct.csv</dd>
-      <dt class="font-semibold">From</dt><dd>Ministry of Health via Postman</dd>
-      <dt class="font-semibold">Subject</dt><dd>Your free flu jab is ready, {{name}}</dd>
-      <dt class="font-semibold">Last test</dt><dd>10:42 am to ian@open.gov.sg, using row 2</dd>
-    </dl>
-    <section class="space-y-3" aria-labelledby="pv-h2"><h2 id="pv-h2" class="text-lg font-semibold">What was sent</h2>{PREVIEW}</section>
+    <div class="space-y-8 min-w-0">
+      {COUNTS}
+      <section class="space-y-3" aria-labelledby="sum-h">
+        <h2 id="sum-h" class="text-lg font-semibold">What you sent</h2>
+        <dl class="card p-6 grid grid-cols-[8rem_1fr] gap-y-2 max-[639px]:grid-cols-1">
+          <dt class="font-semibold">To</dt><dd><span class="tnum">4,812</span> from flu-oct.csv <span style="color:var(--muted-foreground)">· 390 left out when you reviewed it</span></dd>
+          <dt class="font-semibold">From</dt><dd>Ministry of Health via Postman · replies to ian@open.gov.sg</dd>
+          <dt class="font-semibold">Subject</dt><dd>Your free flu jab is ready, {{name}}</dd>
+          <dt class="font-semibold">Started</dt><dd>Wed 28 Oct 2026, 10:56 am SGT</dd>
+          <dt class="font-semibold">Last test</dt><dd>10:42 am to ian@open.gov.sg, using row 2</dd>
+        </dl>
+      </section>
+    </div>
+    <section class="preview-col space-y-3" aria-labelledby="pv-h2"><h2 id="pv-h2" class="text-lg font-semibold">Preview</h2>{PREVIEW}</section>
   </div>
 </template>
 
@@ -583,15 +609,107 @@
     'to-upload': () => tpl('to-head') + tpl('to-upload'),
     'to-checking': () => tpl('to-head') + tpl('to-checking'),
     'to-review': () => tpl('to-head') + tpl('to-review'),
-    test: () => hub('ready'), 'test-sent': () => hub('ready'), confirm: () => hub('ready'),
-    sent: () => tpl('sent').replace('{PREVIEW}', tpl('mail-filled')),
+    test: () => hub('ready'), 'test-sent': () => hub('ready'),
   };
+
+  // ---- Send confirmation (UX-33). Buttons: Go back is first and gets focus on open; on an error, focus goes to the
+  // alert (tabindex -1). Error kinds map to the send route's answers; see the notes at the end.
+  const btnBack = (off) => `<button class="btn btn-outline btn-lg ${off ? 'is-unavailable' : ''}" type="button" ${off ? 'aria-disabled="true"' : ''}>Go back</button>`;
+  const btnMain = (label, icon) => `<button class="btn btn-primary btn-lg" type="button">${icon ? `<svg aria-hidden="true"><use href="#${icon}"/></svg>` : ''}${label}</button>`;
+  const BTNS = {
+    send: btnBack() + btnMain('Send to 4,812 recipients', 'send'),
+    starting: btnBack(true) + `<button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true"><svg class="motion-safe:animate-spin" aria-hidden="true"><use href="#loader"/></svg>Starting…</button>`,
+    retry: btnBack() + btnMain('Try again', 'send'),
+    reload: btnMain('Load the latest version'),
+    fix: btnMain('Go back to the campaign'),
+    status: btnMain('See sending status'),
+  };
+  const alertBox = (kind, icon, title, body) => `<div class="alert alert-${kind}" id="c-err" tabindex="-1"><svg aria-hidden="true"><use href="#${icon}"/></svg><div><p class="alert-title">${title}</p>${body}</div></div>`;
+  const CONFIRM = {
+    confirm: { b: 'send' },
+    'confirm-staging': { b: 'send', notice: true },
+    'confirm-starting': { b: 'starting' },
+    'confirm-busy': { b: 'retry', err: alertBox('danger', 'fix', "We couldn't start sending. Nothing was sent.",
+      '<p>Postman is busy or had a problem. Try again in a minute. If it keeps happening, <a href="https://go.gov.sg/postman-contact-us">contact us</a>.</p>') },
+    'confirm-noreply': { b: 'retry', err: alertBox('warning', 'warn', "We didn't hear back, so we don't know if sending started.",
+      "<p>Check your internet connection, then try again. If sending already started, we'll show you its status instead. Nobody gets the email twice.</p>") },
+    'confirm-changed': { b: 'reload', err: alertBox('danger', 'fix', 'This campaign was changed in another tab or window. Nothing was sent.',
+      '<p>Load the latest version and check it before you send.</p>') },
+    'confirm-blocked': { b: 'fix', err: alertBox('danger', 'fix', 'Something needs fixing before you can send. Nothing was sent.',
+      '<ul class="list-disc pl-5 mt-1"><li>Recipients are still being checked: wait for checking to finish</li></ul><p class="mt-1">This changed after you opened this summary, for example a new file uploaded in another tab.</p>') },
+    'confirm-already': { b: 'status', err: alertBox('info', 'info', 'This campaign has already started sending.',
+      '<p>It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.</p>') },
+  };
+  const NOTICE = `<div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg><div><p class="alert-title">Test environment</p><p>Only addresses on this environment's allowlist get this email. Everyone else is counted as "Not sent (test environment)".</p></div></div>`;
+  const confirmDlg = (k) => tpl('dlg-confirm')
+    .replace('{ERROR}', CONFIRM[k].err || '').replace('{NOTICE}', CONFIRM[k].notice ? NOTICE : '').replace('{BUTTONS}', BTNS[CONFIRM[k].b]);
+  Object.keys(CONFIRM).forEach((k) => { views[k] = () => hub('ready'); });
+
+  // ---- After sending (UX-32). Counts come from the run status API; arithmetic in the notes at the end.
+  const MEANING = [
+    ['delivered', 'Delivered', "The recipient's email provider accepted it."],
+    ['accepted', 'Waiting for a result', "Handed over for delivery. The recipient's email provider hasn't replied yet."],
+    ['queued', 'Not sent yet', 'Waiting its turn. Shown only while sending.'],
+    ['bounced', 'Bounced', "The address doesn't exist or the mailbox refused it. Postman won't email this address again."],
+    ['complained', 'Reported as spam', "Delivered, then the recipient marked it as spam. Postman won't email them again."],
+    ['failed', 'Failed', "Postman couldn't send it, even after trying again. It didn't reach the recipient."],
+    ['unconfirmed', 'Unconfirmed', "Handed over, but no result came back, so it may have arrived. Postman doesn't send these again, so nobody gets it twice."],
+  ];
+  const n = (x) => x.toLocaleString('en-SG');
+  function counts(c, done) {
+    const rows = MEANING.filter(([k]) => !(done && k === 'queued')).map(([k, label, means]) =>
+      `<tr${c[k] ? '' : ' style="color:var(--muted-foreground)"'}><th scope="row" class="font-semibold">${label}</th><td>${means}</td><td class="num tnum">${n(c[k])}</td></tr>`).join('');
+    const total = Object.values(c).reduce((a, b) => a + b, 0);
+    return `<section class="space-y-3" aria-labelledby="cnt-h">
+      <h2 id="cnt-h" class="text-lg font-semibold">What happened to each email</h2>
+      <div class="card overflow-x-auto"><table class="table">
+        <caption class="visually-hidden">What happened to each email, with the number of emails in each state</caption>
+        <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col" class="num">Emails</th></tr></thead>
+        <tbody>${rows}<tr><th scope="row" class="font-semibold">Total</th><td></td><td class="num tnum font-semibold">${n(total)}</td></tr></tbody>
+      </table></div>
+    </section>`;
+  }
+  const SENDING = { delivered: 1180, accepted: 62, queued: 3562, bounced: 6, complained: 0, failed: 0, unconfirmed: 2 };
+  const upd = (t) => `<p class="text-sm" style="color:var(--muted-foreground)">Updated ${t}</p>`;
+  const bar = `<progress class="w-full h-2" value="1250" max="4812" aria-label="Sending progress">1,250 of 4,812 done</progress>`;
+  const RUN = {
+    'run-starting': { badge: ['progress', 'send', 'Starting'], bar: 'primary', h: 'Starting…',
+      s: '<p>Postman has your campaign and is getting 4,812 emails ready. Sending begins in a few seconds.</p><p>You can leave this page. Sending carries on.</p>',
+      u: upd('10:56:04 am'), c: '' },
+    'run-sending': { badge: ['progress', 'send', 'Sending'], bar: 'primary', h: 'Sending: 1,250 of 4,812 done',
+      s: `<p>Started at 10:56 am SGT. You can leave this page. Sending carries on.</p>${bar}`, u: upd('10:58:05 am'), c: counts(SENDING) },
+    'run-stale': { badge: ['progress', 'send', 'Sending'], bar: 'primary', h: 'Sending: 1,250 of 4,812 done',
+      s: `<p>Started at 10:56 am SGT. You can leave this page. Sending carries on.</p>${bar}`,
+      u: `<p class="text-sm flex flex-wrap items-center gap-2" style="color:var(--warning)"><svg class="w-4 h-4" aria-hidden="true"><use href="#warn"/></svg>Couldn't refresh at 10:58:35 am. Showing numbers from 10:58:05 am. Retrying… <button class="btn btn-outline btn-sm" type="button">Refresh now</button></p>`,
+      c: counts(SENDING) },
+    'run-sent': { badge: ['success', 'ok', 'Sent'], bar: 'success', h: 'Sent to 4,812 of 4,812',
+      s: '<p>Finished at 11:04 am SGT. Results from email providers can keep arriving for a few hours, so the numbers below may still change.</p>',
+      u: upd('11:20:12 am'), feedback: true,
+      c: counts({ delivered: 4790, accepted: 22, queued: 0, bounced: 0, complained: 0, failed: 0, unconfirmed: 0 }, true) },
+    'run-sent-problems': { badge: ['success', 'ok', 'Sent'], bar: 'success', h: 'Sent to 4,795 of 4,812',
+      s: '<p>12 bounced, 3 failed and 2 are unconfirmed. What each means is below.</p><p>Finished at 11:04 am SGT. Results from email providers can keep arriving for a few hours, so these numbers may still change.</p>',
+      u: upd('11:20:12 am'), feedback: true,
+      c: counts({ delivered: 4770, accepted: 24, queued: 0, bounced: 12, complained: 1, failed: 3, unconfirmed: 2 }, true) },
+  };
+  // Legacy prefills the officer's address in the FormSG feedback form (legacy/frontend/src/components/dashboard/create/util.ts:47-49).
+  const FEEDBACK = '<p><a href="https://form.gov.sg/6465cefc1e7d8b0012576d6a?6357af36c23cd700125f9d7c=ian@open.gov.sg" target="_blank" rel="noopener">Tell us how this went</a> <span class="text-sm" style="color:var(--muted-foreground)">(opens a form in a new tab)</span></p>';
+  Object.entries(RUN).forEach(([k, r]) => {
+    views[k] = () => tpl('run')
+      .replace('{BADGE}', `<span class="badge badge-${r.badge[0]}"><svg aria-hidden="true"><use href="#${r.badge[1]}"/></svg>${r.badge[2]}</span>`)
+      .replace('{BAR}', r.bar).replace('{HEADING}', r.h)
+      .replace('{SENTENCE}', r.s + (r.feedback ? FEEDBACK : ''))
+      .replace('{UPDATED}', r.u).replace('{COUNTS}', r.c).replace('{PREVIEW}', tpl('mail-filled'));
+  });
+
   const overlays = {
     test: () => tpl('dlg-test').replace('{BODY}', tpl('test-form').replace('{RESULT}', '').replace('{CLOSE}', 'Cancel')),
     'test-sent': () => tpl('dlg-test').replace('{BODY}', tpl('test-form').replace('{RESULT}', tpl('test-ok')).replace('{CLOSE}', 'Close')),
-    confirm: () => tpl('dlg-confirm'),
   };
-  const statusText = { 'to-checking': 'Still checking. 7,100 rows checked so far.', 'test-sent': 'Test sent to ian@open.gov.sg at 10:42 am, using row 2.', stale: '' };
+  Object.keys(CONFIRM).forEach((k) => { overlays[k] = () => confirmDlg(k); });
+  // What the page's status region says at that moment (UX-34): state changes only, never per-poll counts.
+  const statusText = { 'to-checking': 'Still checking. 7,100 rows checked so far.', 'test-sent': 'Test sent to ian@open.gov.sg at 10:42 am, using row 2.', stale: '',
+    'run-sending': 'Sending started.', 'run-stale': "Couldn't refresh. Retrying.", 'run-sent': 'Sending finished. Sent to 4,812 of 4,812.',
+    'run-sent-problems': 'Sending finished. Sent to 4,795 of 4,812.' };
   const sel = document.getElementById('state');
   const show = () => {
     const id = location.hash.slice(1) in views ? location.hash.slice(1) : 'new';
@@ -658,6 +776,66 @@ button moves onto its own line under the detail, left-aligned with the text, so 
 (UX-31 M4). Section views are
 single column at every width. Autosave: the indicator sits under the campaign name on the page and next to the title in the Message view;
 Done waits for a save in progress, as step changes do today (J2).
+
+======================= Send live and after sending (Sprint 6: UX-32, UX-33; D-098) =======================
+Ready (#ready): Send is live, "Send to 4,812 recipients" (the will-receive count, P-8), described by "You'll see a summary
+before anything is sent."; Schedule stays aria-disabled, described only by "Scheduling arrives in a later release."
+(D-098 (1)). Activating Schedule then does nothing. Not ready: unchanged (one reason for both, naming what's left).
+"Sending arrives in a later release." is gone.
+
+Confirm dialog (#confirm). The send route's answers (FE-48 contract) map to these states:
+  in flight             -> 8c "Starting…": both buttons aria-disabled, Escape ignored, focus stays on the primary.
+  201/accepted          -> dialog closes; the page becomes Starting (9a); focus to the status heading (#run-h).
+  5xx, 503, 429         -> 8d busy (danger): "We couldn't start sending. Nothing was sent." + Try again.
+  no response / timeout -> 8e no reply (warning): we don't know; Try again is safe because the route is one-shot. On Go
+                           back the page refetches the campaign, so if it did start, the officer sees the status page.
+  409 version_conflict  -> 8f changed: one button "Load the latest version" (closes, refetches, focus to h1). Escape
+                           does the same, so the officer never stays on a stale page.
+  409 send_blocked      -> 8g: list each code's blocker using the section-flag wording above (one source of wording);
+                           one button "Go back to the campaign" (closes, refetches, focus to the first flagged section
+                           heading). An unknown code shows "Something on the campaign changed. Check it and try again."
+  409 already sending   -> 8h (info): one button "See sending status" (closes, shows the status page). Escape same.
+  Anything else         -> 8d copy. Never a raw server message, never a silent close (D-009).
+Errors sit above the summary so they're seen without scrolling, and the summary stays for context.
+Test environment (8b): in non-production the dialog always shows the "Test environment" notice; refused addresses are
+counted as "Not sent (test environment)" on the status page (an extra row, non-prod only, "Not on this environment's
+allowlist, so Postman didn't send it."), and the Sent sentence adds "N weren't sent because this is a test
+environment." If SA-30 rules that the route refuses the whole send instead, its error is 8d's layout with "None of
+your recipients are on this environment's allowlist. Nothing was sent." / "Use test addresses, for example
+@simulator.amazonses.com." and Go back only.
+
+Status page (#run-*): read-only. No Rename, no Edit, no saved line, no Stop (D-098 (3)). Header badge and run status:
+  campaign_runs.status materialising -> Starting (9a); running -> Sending (9b); done -> Sent (9d/9e).
+  Starting shows no table (nothing to count yet). If it's still Starting after 2 minutes, the sentence becomes "This is
+  taking longer than usual. You don't need to do anything, and nobody gets the email twice. If it's still starting at
+  11:11 am, contact us." (start time + 15 min, linked to Contact us).
+Counts (run status API: queued, accepted, delivered, bounced, complained, failed, unconfirmed; "queued" here includes
+rows being sent right now; proposed: opened counts as delivered and rejected as failed, so the seven cover every
+delivery row and Total matches; FE-56 to confirm):
+  total   = sum of all seven (equals the run's deliveries; can be a little under the reviewed count, P-8)
+  Sending heading: "Sending: D of total done", D = total - queued (handed over, bounced, failed or unconfirmed). A
+                   native progress bar shows the same D/total. Not "sent": D includes bounces and failures, and the
+                   Sent heading's T below excludes them, so "sent" would drop at the switch to Sent.
+  Sent heading:    "Sent to T of total", T = accepted + delivered + complained (handed over and not bounced).
+  Sent sentence:   when bounced + failed + unconfirmed > 0, "B bounced, F failed and U are unconfirmed." naming only the
+                   non-zero ones ("12 bounced.", "12 bounced and 2 are unconfirmed."); otherwise nothing extra.
+  Table rows in this order with these meanings (as in the mockup); zero rows stay, in muted text; "Not sent yet" only
+  while Sending; a Total row last. If total differs from the reviewed will-receive count, the "To" line reads "4,809
+  from flu-oct.csv · 3 fewer than when you reviewed it: they unsubscribed or bounced since".
+Sent stays the success badge whatever the counts: "Sent with failures" waits for Retry (S-056). The page keeps
+polling after Sent because bounces and complaints arrive later.
+Polling: every 5 s while Starting or Sending, every 60 s after Sent for 24 hours, then stop; pause while the tab is
+hidden, poll at once when it's visible again. "Updated" is the server's time (P-4). On a failed poll, keep the numbers,
+show 9c's line with Refresh now, and keep retrying; the line goes back to "Updated …" on the next success.
+Feedback: "Tell us how this went" only once Sent (F-93, D-009), never in the dialog; the legacy FormSG form with the
+officer's address prefilled (legacy/frontend/src/components/dashboard/create/util.ts:47-49).
+Campaign list: Starting and Sending both show the "Sending" chip (badge-progress, send icon), Sent shows "Sent"
+(badge-success), as campaign-list.html rows 3 and 6; its Sent column reads "Started <date, time>" while sending and the
+finish time once Sent. No "Sent with failures" or "Needs attention" chips this sprint.
+Widths: at 1280×720 the banner sits above the fold with the table starting under it; under 1024 px the preview stacks
+below "What you sent"; under 640 px the "What you sent" list stacks label over value and the table scrolls sideways
+inside its card (the "What it means" column wraps).
+Focus and announcements: see accessibility.md "Send and status" (UX-34).
 -->
 </body>
 </html>

@@ -425,7 +425,8 @@ element styled with the tokens, because it already meets the behaviour in `compo
 | FallbackPopover | `popover` | P1 |
 | TestSendPanel, CountTiles, ReviewChecklist, ListSummary, StatusBanner, RecipientPreview | `card` | |
 | SourceChooser, ListPicker | `radio-group` as cards; `table` with radios | |
-| ConfirmSummaryDialog | `alert-dialog` | |
+| SendConfirmDialog (was ConfirmSummaryDialog) | `alert-dialog` | |
+| RunStatus | `card`, `badge`, `table`, native `progress` | Banner uses StatusBanner's look (§7) |
 | SchedulePicker | Native date and time inputs in `dialog` | |
 | ReportDownload | `button` + text state | |
 | SecretOnceField | `input` (read-only) + `button` + `checkbox` | |

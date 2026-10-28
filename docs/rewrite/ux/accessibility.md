@@ -176,6 +176,64 @@ summary and updates the status region: "Using row 3, lim.mei@example.com."
 - Leaving the To view mid-upload asks "Leave and cancel the upload?" with "Stay on this page" first
   and focused (P-5).
 
+### Send and status (UX-34, Sprint 6)
+
+Applies to `mockups/campaign-page.html` states 8a-8h and 9a-9e; components SendActions,
+SendConfirmDialog and RunStatus in `components.md`.
+
+**Send and Schedule (4.1.2, 1.3.1).** Ready: Send is a normal button. Schedule stays focusable with
+`aria-disabled="true"`, `aria-describedby` pointing only at "Scheduling arrives in a later release.",
+and does nothing when activated, so the reason is the only thing it says.
+
+**Confirm dialog focus (2.4.3, 3.3.1, 4.1.3).**
+- Open: `role="alertdialog"`, `aria-modal`, labelled by the title, described by the summary list.
+  Focus on "Go back". Focus is trapped; backdrop clicks are ignored.
+- In flight: the primary reads "Starting…" with `aria-disabled` (not `disabled`), so the focus that
+  pressed it stays put; "Go back" is `aria-disabled` and Escape is ignored. The label change is read
+  because focus is on it; nothing else is announced.
+- Error: the alert above the summary has `tabindex="-1"` and receives focus, which reads it. It has
+  no `role="alert"` (the focus move is the announcement; both would read it twice). This one rule
+  covers every error, including those where the primary button changes ("Try again") or goes away
+  ("Load the latest version", "Go back to the campaign", "See sending status"). Tab then reaches the
+  buttons in order. Error text says what did and didn't happen ("Nothing was sent", "we don't know if
+  sending started").
+- Close by "Go back" or Escape: focus returns to Send. When the dialog has no "Go back" (changed,
+  blocked, already sending), Escape does what its one button does. Close by any other button: Send no longer
+  exists or the page reloads, so focus goes to the new state's heading: RunStatus `h2` after a send
+  or "See sending status", the `h1` after "Load the latest version", the first flagged section
+  heading after "Go back to the campaign". Focus never drops to `body`.
+
+**Status page live region (4.1.3, 2.2.2).** The page's one hidden `role="status"` region (the same
+one the checklist uses) announces **state changes only**, never counts as they change:
+
+| Moment | Announced (polite) |
+|---|---|
+| Dialog closes after a successful send | Nothing: focus moves to the "Starting…" heading, which is read. |
+| Starting → Sending | "Sending started." |
+| Sending → Sent | "Sending finished. Sent to 4,795 of 4,812." |
+| First failed poll | "Couldn't refresh. Retrying." (once, not on every retry) |
+| Refreshing works again | Nothing; the visible line returns to "Updated …". |
+| Counts change while sending, or after Sent | Nothing. The banner, `progress` and table are not live regions. |
+| Page opened on a campaign already sending or sent | Nothing. |
+
+The heading, sentence and table update in place; focus is never moved by a poll. The `progress`
+has `aria-label="Sending progress"` and its value; it isn't announced as it changes.
+
+**Reading the counts (1.3.1, 1.4.1).** The table has a visually hidden caption, column headers and the
+status name as a row header, so each count is read with its status and meaning. Zero rows stay in the
+table in muted text (contrast still 4.5:1; muted foreground on card is in `visual-design.md` §4), so a
+screen reader hears "Failed … 0" rather than a missing row. Badges are icon + word ("Starting",
+"Sending", "Sent"). The banner's coloured left bar is decoration; the heading says the state.
+
+**Timing (2.2.1).** Nothing on the status page expires or needs a response; leaving and coming back
+restores the same state from the server. Polling pauses while the tab is hidden.
+
+**Reduced motion (2.3.3).** The "Starting…" spinner in the dialog runs only under
+`prefers-reduced-motion: no-preference`; the label carries the meaning.
+
+**Link to a new tab (3.2.5).** "Tell us how this went" opens the FormSG form in a new tab and says so
+in visible text next to the link.
+
 **Progress bar (1.1.1, 4.1.2).** `role="progressbar"` with `aria-valuenow` and the label
 "Uploading flu-oct.csv", plus the visible "60% uploaded" next to it. Checking has no bar, because
 the total isn't known. The spinner is decorative and runs only under
