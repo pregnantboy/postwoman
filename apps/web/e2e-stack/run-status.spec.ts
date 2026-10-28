@@ -23,7 +23,9 @@ async function sentCampaign(page: Page, name: string) {
                VALUES (${id}, 'campaigns/${id}/${crypto.randomUUID()}.csv', 'flu-oct.csv', 'ready', '{recipient,name}', 3) RETURNING id),
          r AS (INSERT INTO import_rows (import_id, row_no, recipient_normalised, params)
                SELECT i.id, g, 'p' || g || '@example.com', jsonb_build_object('name', 'P' || g) FROM i, generate_series(2, 4) g),
-         c AS (UPDATE campaigns SET status = 'sending', sent_at = now() WHERE id = ${id})
+         bad AS (INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason)
+               SELECT i.id, 5, 'not-an-email', '{"name":"Bad"}', 'invalid', 'invalid_email' FROM i),
+         c AS (UPDATE campaigns SET status = 'sending', sent_at = now(), last_test_sent_at = now(), last_test_to = '{officer@open.gov.sg}', last_test_row_no = 2 WHERE id = ${id})
     INSERT INTO campaign_runs (campaign_id, kind, status, import_id) SELECT ${id}, 'initial', 'materialising', i.id FROM i RETURNING id;`);
   return { id, runId: Number(runId) };
 }
@@ -43,6 +45,8 @@ async function shot(page: Page, name: string) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe56-${name}-1280x720.png` });
   await page.setViewportSize({ width: 320, height: 900 });
+  // The preview is its own document: wait until it has drawn before the shot (UX-36 M2).
+  await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} reflows at 320 px`).toBe(320);
   await page.screenshot({ path: `${dir}/fe56-${name}-320.png`, fullPage: true });
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -61,7 +65,8 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await expect(page.getByText('Starting', { exact: true })).toBeVisible(); // the badge
   await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
   await expect(page.getByRole('table')).toHaveCount(0);
-  await expect(page.getByText('3 from flu-oct.csv')).toBeVisible();
+  await expect(page.getByText('3 from flu-oct.csv · 1 left out when you reviewed it')).toBeVisible(); // UX-36 L2
+  await expect(page.getByText(/^\d{1,2}:\d{2} [ap]m to officer@open\.gov\.sg, using row 2$/)).toBeVisible(); // Last test (UX-36 L2)
   await expect(page.getByText('Your flu jab, {{name}}')).toBeVisible(); // the sent subject
   await expect(page.getByText('Stale local edit')).toHaveCount(0);
   await axe(page);
@@ -121,4 +126,23 @@ test('a sending campaign shows "Started …" in the list, and its Message view l
   await page.goto(`/campaigns/${id}/message`);
   await expect(page).toHaveURL(new RegExp(`/campaigns/${id}$`));
   await expect(banner(page)).toHaveText('Starting…');
+});
+
+test('a failed poll keeps the numbers and offers Refresh now (9c)', async ({ page }) => {
+  await signIn(page);
+  const { id, runId } = await sentCampaign(page, 'Refresh failed');
+  sql(`UPDATE campaign_runs SET status = 'running', recipient_count = 3 WHERE id = ${runId};
+       INSERT INTO campaign_stats_shards (campaign_id, shard, accepted) VALUES (${id}, 1, 1);`);
+  await page.goto(`/campaigns/${id}`);
+  await expect(banner(page)).toHaveText('Sending: 1 of 3 done');
+  await page.route('**/api/campaigns/*/run', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":""}' }));
+  await expect(page.getByText(/^Couldn't refresh at .* Showing numbers from .* Retrying…/)).toBeVisible({ timeout: 10_000 });
+  await expect(live(page)).toHaveText("Couldn't refresh. Retrying.");
+  await expect(banner(page)).toHaveText('Sending: 1 of 3 done'); // the numbers stay
+  await axe(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/fe56-refresh-failed-1280x720.png` });
+  await page.unroute('**/api/campaigns/*/run');
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.getByText(/^Updated /)).toBeVisible();
 });
