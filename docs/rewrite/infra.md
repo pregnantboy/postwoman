@@ -1225,7 +1225,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **Planned for Sprint 6 (IE-25; IE-30 confirms against the code at sprint end).** Values per environment in §9.1.
   - Every app task (api, worker-send, worker-jobs): `RECIPIENT_ALLOWLIST` (required; prod gets `*` only after S-070,
     D-101 (1)).
-  - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`.
+  - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`; optional `FEEDBACK_URL` (https prefix of the
+    "Tell us how this went" link, default legacy's FormSG form, D-100 (4); FE-56, 0cb4cfd).
   - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY` (8), `SEND_INFLIGHT_PER_JOB` (10).
   - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`, `DB_POOL_MAX=15`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
   - Both worker services: `stopTimeout` 120 s (§9, §6.2).
