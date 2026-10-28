@@ -18,6 +18,8 @@ until fixed or disputed to the PM; **Advisory** doesn't. Evidence marked **(self
 | A6 | Compose: `worker` and `worker-send` get `SES_ENDPOINT`, `AWS_REGION`, dummy credentials and `depends_on: ses`; `docker compose config -q` parses; `--profile split-workers` still starts | Blocking |
 | A7 | EMF metrics per §7.1 with the exact names and dimensions: `send_result{class}`, `job_heartbeat{job}`, `reconciler_reenqueued`, `unconfirmed_marked`, `run_unconfirmed_pct`, `runs_stalled`, `send_waiting`/`send_active`/`send_delayed`, `job_failed{queue,job}`; no id as a dimension | Blocking |
 | A8 | Every BullMQ queue and job sets `removeOnComplete` and a bounded or `true` `removeOnFail` (noeviction, §9; SA-30 P-4, P-6); `addBulk` in batches ≤ 1,000 | Blocking |
+| A11 | Partition maintenance (FE-50 add-on, tasks.md 0fd80e9): hourly job scheduler on `jobs` calling `ops.run_partition_maintenance()` as `server_user`; `job_heartbeat{job=partition_maintenance}` only after success; removes true | Blocking |
+| A12 | SES client `throwOnRequestTimeout: true`; connect timeout classed `not_sent_transient`, request/socket timeouts `ambiguous` (P-11, 89cc59f), each with a unit case | Blocking |
 | A9 | SIGTERM closes the send worker so a chunk in flight finishes within 120 s (ECS `stopTimeout`, §9) | Advisory |
 | A10 | FE-51 note records peak Redis memory, worker RSS, duration, deferred-event count; peak Redis memory well under 60% of `cache.t4g.small` (1.37 GB) scaled to 1M | Advisory (sizing input for IE-29) |
 
