@@ -1,8 +1,8 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-28, Sprint 6 planned on `build/sprint-6`; awaiting the human's go-ahead)
+## Resume here (2026-10-28, Sprint 6 in progress on `build/sprint-6`)
 
-- **Sprint 6 plan written** (tables below, rulings D-098). Next: human go-ahead, then spawn the team and brief it.
+- **Sprint 6 go-ahead given by the human 2026-10-28** (D-098 decided, D-099 sender). Team spawned the same day; tables below.
 
 - **State:** Sprint 5 built and reviewed on `build/sprint-5` (off `build/sprint-4`), not pushed. Stories done: S-014 (api serves the
   SPA), S-040 (CSV upload + import), S-041 (recipient review), S-034 (citizen email theme), S-050 (test send). Mid-sprint the human
@@ -25,7 +25,7 @@
 - **Housekeeping:** stale worktree from an earlier session at `/private/tmp/claude-502/.../b9cd32ba-.../scratchpad/s001`;
   teammates wrote two notes to the human's auto-memory (`route-inconsistencies-to-pm.md`, `one-edit-path-per-thing.md`).
 
-# Sprint 6 (build): Sending for real (planned, awaiting go-ahead)
+# Sprint 6 (build): Sending for real (in progress; go-ahead 2026-10-28)
 
 Stories: **S-051** (send confirmation), **S-052a** (send pipeline core), **S-052b** (resilience; local parts only, the
 500k staging load test waits for the human's Pulumi staging), **S-060** (SES delivery events). Branch `build/sprint-6`
