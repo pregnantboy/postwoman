@@ -305,8 +305,9 @@ Run status (FE-56)
   shows no `deliveries` access.
 - E16 Campaign `sending` with no run row visible yet can't happen (same transaction, P-2); `materialising` shows
   Starting.
-- E17 Polling per D-102: while starting or sending as UX-34; after Sent every 60 s for 24 h (late bounces and
-  complaints), then stops; each poll is the 17-row read of E15.
+- E17 Polling per D-102 (6): every 5 s while `materialising` or `running`; after `done` every 60 s for 24 h (late
+  bounces and complaints), then stops; paused while the tab is hidden, one poll on return; each poll is the E15 read
+  and doesn't extend the session.
 
 - E18 One metric, `ses_event_unexpected_state` (infra §7.1): events for a `queued`/`failed`/`unsent` row (P-13 last row: non-zero means a
   `not_sent_transient` call was in fact sent, the accepted risk in arch §7.1's "5xx with a response").
@@ -405,3 +406,20 @@ Unit tests 9/9 pass (run by me).
 - Also in this commit, for IE-27: `SEND_CHUNK_SIZE` must divide 10,000 (as SA-32 asked); `SEND_JOB_CONCURRENCY`
   default 8; `SEND_INFLIGHT_PER_JOB` default 10 (matches infra §9.1 since `5b5901e`; my note of 25 read older text); `APP_ORIGIN` required for
   worker.
+
+### SA-34 part 2: FE-56 at `620f0f2`, `0cb4cfd`, `9fe435b`, 2026-10-28
+
+- E15 **pass**: one statement, latest run plus a lateral sum of the 16 shard rows, on the writer
+  (`packages/core/src/delivery/run-status.ts:12-34`); `notFinished = recipient_count − counted`; the int test checks
+  that `deliveries` partitions see no scans across reads (`apps/api/src/run.int.test.ts`). Owner-only, 404 without a run
+  (`apps/api/src/run.ts:8-19`). Migration `0008` indexes `campaign_runs(campaign_id)`: right, the poll and the list's
+  `max(finished_at)` both use it.
+- E16 pass: `materialising` shows Starting; send and run are written in one transaction, so a `sending` campaign always
+  has a run.
+- E17 pass (D-102 (6)): 5 s, then 60 s for 24 h, paused while hidden (`apps/web/src/campaigns/RunStatus.tsx:19-21`,
+  `:88-125`); `touch: false` on the route.
+- **Fix:** `/api/auth/config` hard-codes `recipientAllowlist: false` (`apps/api/src/auth.ts`, "until FE-48's key
+  lands"). The key landed in `de78cf6`: it should be `config.RECIPIENT_ALLOWLIST !== null`, else staging never shows
+  the D-102 (4) notice.
+- Later, not this sprint: shards are per campaign but `recipient_count` is per run. When S-056 retry runs land,
+  `notFinished` needs the campaign's rows, not the latest run's (note for SA-35 / S-056).
