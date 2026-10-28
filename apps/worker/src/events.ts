@@ -11,6 +11,12 @@ import { metric } from './metrics.js';
 
 const LOOPS = 4;
 
+/**
+ * What an error may put in a log: its name and Postgres code. Never its message: Drizzle's carries the
+ * query parameters (the events, so addresses), and JSON.parse's quotes the body around the fault.
+ */
+const safe = (err: unknown) => ({ err: (err as Error).name, code: ((err as { cause?: { code?: string } }).cause ?? (err as { code?: string })).code });
+
 export interface EventsDeps {
   db: DbWriter;
   sqs: SQSClient;
@@ -38,7 +44,7 @@ async function loop(deps: EventsDeps, signal: AbortSignal) {
       messages = out.Messages ?? [];
     } catch (err) {
       if (signal.aborted) return;
-      deps.logger.error({ err: (err as Error).message }, 'ses events: receive failed');
+      deps.logger.error(safe(err), 'ses events: receive failed');
       await sleep(1000);
       continue;
     }
@@ -54,9 +60,9 @@ export async function handleBatch(deps: EventsDeps, messages: Message[]) {
   for (const message of messages) {
     try {
       parsed.push({ message, event: delivery.parseSesEvent(message.Body ?? '') });
-    } catch (err) {
+    } catch {
       // Left on the queue: after maxReceiveCount it's in the DLQ for a person to look at (P-13).
-      logger.error({ sqsMessageId: message.MessageId, err: (err as Error).message }, 'ses events: unreadable message left on the queue');
+      logger.error({ sqsMessageId: message.MessageId }, 'ses events: unreadable message left on the queue');
     }
   }
 
@@ -72,10 +78,10 @@ export async function handleBatch(deps: EventsDeps, messages: Message[]) {
     try {
       await apply(parsed);
     } catch (err) {
-      logger.warn({ err: (err as Error).message, events: parsed.length }, 'ses events: batch failed, applying one by one');
+      logger.warn({ ...safe(err), events: parsed.length }, 'ses events: batch failed, applying one by one');
       for (const p of parsed) {
-        await apply([p]).catch((e: Error) =>
-          logger.error({ eventType: p.event.type, messageId: p.event.messageId, deliveryId: p.event.deliveryId, err: e.message }, 'ses events: event left on the queue'),
+        await apply([p]).catch((e: unknown) =>
+          logger.error({ eventType: p.event.type, messageId: p.event.messageId, deliveryId: p.event.deliveryId, ...safe(e) }, 'ses events: event left on the queue'),
         );
       }
     }

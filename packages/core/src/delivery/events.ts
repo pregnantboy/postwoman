@@ -169,25 +169,37 @@ async function applyInTx(tx: Tx, events: SesEvent[]): Promise<ApplyResult> {
   const campaign = events.filter((e) => e.deliveryId !== null && e.type !== 'other');
   if (!campaign.length) return result;
 
-  // Lock the rows in id order (four receive loops run at once). queued_at is the campaign's first
-  // run's created_at (P-4), so each lookup prunes to one partition of deliveries.
+  // Each run tag names its campaign, whose first run's created_at is every delivery's queued_at (P-4).
+  // Resolved first, so the row lookup carries queued_at as a value and prunes to its partition at plan time.
   const key = (id: number, run: number | null) => `${id}:${run ?? 0}`;
-  const pairs = [...new Map(campaign.map((e) => [key(e.deliveryId!, e.runId), { id: e.deliveryId, run: e.runId ?? 0 }])).values()];
-  const { rows } = await tx.execute(sql`
-    SELECT e.run, d.id, d.queued_at, d.campaign_id, d.status, d.provider_message_id, d.sent_at
-    FROM jsonb_to_recordset(${JSON.stringify(pairs)}::jsonb) AS e(id bigint, run bigint)
-    JOIN campaign_runs r ON r.id = e.run
-    JOIN deliveries d ON d.id = e.id AND d.campaign_id = r.campaign_id
-      AND d.queued_at = (SELECT min(created_at) FROM campaign_runs f WHERE f.campaign_id = r.campaign_id)
-    ORDER BY d.id
-    FOR UPDATE OF d`);
-  // A row is one object however many (id, run) pairs found it, so its in-memory status stays current.
-  const rowById = new Map<number, Row>();
+  const runIds = [...new Set(campaign.map((e) => e.runId ?? 0))];
+  const runs = new Map(
+    (
+      (
+        await tx.execute(sql`
+          SELECT r.id, r.campaign_id, (SELECT min(created_at) FROM campaign_runs f WHERE f.campaign_id = r.campaign_id) AS queued_at
+          FROM campaign_runs r WHERE r.id IN (${sql.join(runIds.map((id) => sql`${id}`), sql`, `)})`)
+      ).rows as { id: number; campaign_id: number; queued_at: string }[]
+    ).map((r) => [Number(r.id), { campaignId: Number(r.campaign_id), queuedAt: r.queued_at }]),
+  );
+  const ids = [...new Set(campaign.filter((e) => runs.has(e.runId ?? 0)).map((e) => e.deliveryId!))];
+  const queuedAts = [...new Set([...runs.values()].map((r) => r.queuedAt))];
+  // Locked in id order: four receive loops run at once.
+  const { rows } = ids.length
+    ? await tx.execute(sql`
+        SELECT id, queued_at, campaign_id, status, provider_message_id, sent_at FROM deliveries
+        WHERE queued_at IN (${sql.join(queuedAts.map((q) => sql`${q}::timestamptz`), sql`, `)}) AND id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
+        ORDER BY id FOR UPDATE`)
+    : { rows: [] };
+  // A row is one object however many events name it, so its in-memory status stays current. An event
+  // matches only through its own run's campaign and queued_at.
+  const rowById = new Map<string, Row>();
+  for (const r of rows as unknown as Row[]) rowById.set(`${r.id}:${r.campaign_id}`, { ...r, id: Number(r.id), campaign_id: Number(r.campaign_id) });
   const byKey = new Map<string, Row>();
-  for (const r of rows as unknown as (Row & { run: number })[]) {
-    const row = rowById.get(Number(r.id)) ?? { ...r, id: Number(r.id), campaign_id: Number(r.campaign_id) };
-    rowById.set(row.id, row);
-    byKey.set(key(row.id, Number(r.run)), row);
+  for (const e of campaign) {
+    const run = runs.get(e.runId ?? 0);
+    const row = run && rowById.get(`${e.deliveryId}:${run.campaignId}`);
+    if (row && new Date(row.queued_at).getTime() === new Date(run.queuedAt).getTime()) byKey.set(key(e.deliveryId!, e.runId), row);
   }
 
   const known = campaign.filter((e) => byKey.has(key(e.deliveryId!, e.runId)));
