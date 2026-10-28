@@ -15,11 +15,14 @@ export interface SendBody {
 export type SendBlockerCode =
   | TestBlockerCode
   | 'test_needed' // no test sent for this message (D-022)
-  | 'test_changed'; // the message changed after the last test (D-022)
+  | 'test_changed' // the message changed after the last test (D-022)
+  | 'not_allowlisted'; // outside production, recipients outside the allowlist (arch §8.2; rule pending PM)
 export interface SendBlocker {
   code: SendBlockerCode;
   /** For field_missing. */
   field?: string;
+  /** For not_allowlisted: how many recipients are outside the allowlist. */
+  count?: number;
 }
 /** 409 when a blocker appeared since the page loaded. */
 export interface SendBlockedBody {
