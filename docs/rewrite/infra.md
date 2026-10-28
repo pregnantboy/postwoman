@@ -364,7 +364,9 @@ Each ECS service has its own task role; the execution role is separate.
   `…:configuration-set/pw-<env>-tracking` and `…/pw-<env>-no-tracking` (SES v2 checks both resources when a
   configuration set is named). The app sends from exactly one address (D-099), so add the condition
   **`ses:FromAddress` = `info@mail.postman.gov.sg`**: stolen task credentials can't send as any other
-  address on a domain legacy also uses.
+  address on a domain legacy also uses. The app sends `FromEmailAddress` with a display name; `ses:FromAddress` should
+  compare the address only (SES has a separate `ses:FromDisplayName` key), but **confirm with one real staging send
+  before the load test**: if wrong, the condition denies every send.
 - Add `aws:SourceVpce` = the `email` endpoint, so stolen task credentials can't send from outside the
   VPC.
 
@@ -578,6 +580,7 @@ A full campaign `Delivery` event:
       "ses:from-domain": ["mail.postman.gov.sg"],
       "ses:caller-identity": ["worker-send"],
       "ses:outgoing-ip": ["192.0.2.10"],
+      "kind": ["campaign"],
       "delivery_id": ["1234567"],
       "run_id": ["89"]
     }
@@ -593,8 +596,8 @@ A full campaign `Delivery` event:
 }
 ```
 
-**`mail.tags` maps each tag name to an array of strings**, and SES adds its own `ses:*` tags. OTP and test mail carry
-`kind` (and `campaign`) instead of `delivery_id`/`run_id`. The other types carry the same `mail` object (Open and
+**`mail.tags` maps each tag name to an array of strings**, and SES adds its own `ses:*` tags. Every message carries
+`kind` (`campaign`, `otp`, `test`); campaign mail adds `delivery_id` and `run_id`, test mail adds `campaign`. The other types carry the same `mail` object (Open and
 DeliveryDelay may omit `headers`, `commonHeaders` or `sourceArn`, so nothing may depend on them) plus one block:
 
 ```json
@@ -633,7 +636,7 @@ to an address on SES's suppression list has sub-type `Suppressed` (global) or `O
 | Field | Use |
 |---|---|
 | `eventType` | `Delivery`, `Bounce`, `Complaint`, `Reject`, `Open`, `DeliveryDelay`. Any other type (say `Send`, if someone adds it to a set) is deleted from the queue and counted as `ses_events{type=other}` |
-| `mail.tags.delivery_id[0]`, `mail.tags.run_id[0]` | The delivery row. Without them, `mail.tags.kind[0]` says it's OTP or test mail |
+| `mail.tags.kind[0]`, `mail.tags.delivery_id[0]`, `mail.tags.run_id[0]` | `kind=campaign` with `delivery_id`: the delivery row. `kind=otp` or `test`: no row (D-101 (3) still blacklists) |
 | `mail.messageId` | SES message id, the same as `SendEmail`'s `MessageId`; reconciles an `unconfirmed` row |
 | `<block>.timestamp` | When it happened. `Reject` has none: use `mail.timestamp` |
 | `bounce.bounceType`, `bounceSubType` | `Permanent` = hard bounce (blacklist); `Transient`/`Undetermined` = soft |
@@ -1139,7 +1142,7 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 
 **Configuration.** One config schema in `packages/core`; compose uses only its names. `APP_ORIGIN` (api; public origin for email images and links, production requires `https://`). `SES_OTHER_RATE_PER_S` (90). S3 (§1.1, D-082): `S3_BUCKET_UPLOADS`, and locally `S3_ENDPOINT=http://s3:8333` (api, worker) and `S3_PRESIGN_ENDPOINT=http://localhost:8333` (api); production refuses both endpoints; path-style is on whenever `S3_ENDPOINT` is set. AWS endpoint
 overrides are schema keys too (D-082): `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SES_ENDPOINT` (FE-37; replaces the SDK's
-`AWS_ENDPOINT_URL_SESV2`); `AWS_ENDPOINT_URL_SQS` stays until S-060 adds an SQS client. Prod leaves them unset (and refuses the S3 and SES ones), so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
+`AWS_ENDPOINT_URL_SESV2`); `AWS_ENDPOINT_URL_SQS` is replaced by `SQS_ENDPOINT` when S-060 adds an SQS client (§9.1; production refuses it). Prod leaves them unset (and refuses the S3 and SES ones), so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
 `DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5); `MAIL_FROM` (api and worker;
 plain bare address, production requires exactly `info@mail.postman.gov.sg` from FE-48, D-099), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
