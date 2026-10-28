@@ -1,6 +1,6 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-20, Sprint 5 done, awaiting human review)
+## Resume here (2026-10-28, Sprint 5 accepted; Sprint 6 chosen, not planned yet)
 
 - **State:** Sprint 5 built and reviewed on `build/sprint-5` (off `build/sprint-4`), not pushed. Stories done: S-014 (api serves the
   SPA), S-040 (CSV upload + import), S-041 (recipient review), S-034 (citizen email theme), S-050 (test send). Mid-sprint the human
@@ -9,15 +9,17 @@
 - **Runs locally:** `pnpm run setup`, then `localhost:5173` (Vite) or `localhost:3000` (api-served build); mail sink `:8005`.
   Sign in, create a campaign, upload `postman_sample.csv`, review recipients, write the message, send a test, see it in the sink.
   Send/Schedule stay unavailable ("Sending arrives in a later release.") until S-052a.
-- **Next sprint candidates:** S-052a/S-052b send pipeline + S-051 confirmation (Send button becomes real), S-042/S-043 mailing lists,
-  S-033 allowed image hosts (also opens the app CSP img-src and closes the preview's image privacy gap), S-060 SES events, S-070 unsubscribe.
+- **Sprint 6 (D-097, human 2026-10-28): "Sending for real"** = S-051, S-052a, S-052b (local parts; staging load test waits for Pulumi), S-060.
+  Not planned yet: a fresh PM session writes the Sprint 6 tables, shows the plan, and waits for the go-ahead before code.
+  Carry into S-052a: import flip re-checks draft status; non-prod recipient allowlist (SA-23 D16). Send/Schedule lose "Sending arrives in a later release." (D-096).
+- **Later candidates:** S-042/S-043 mailing lists, S-070 unsubscribe, S-033 allowed image hosts (closes Q-031).
 - **Carried items:** import flip re-checks draft status and the non-prod recipient allowlist (S-052a); app `img-src` (S-033).
 - **Watch:** home page JS 145.0 of 150 kB (D-075); stack e2e is flaky only when several agents load the machine at once (one real
   focus bug found and fixed, 565e319); confirm in CI once pushed.
 - **Human to-dos added this sprint:** in staging, send one quoted sender name and one non-ASCII sender name through real SES (fake SES doesn't check headers; SA-26); check the citizen email in real clients with `ux/mockups/email-preview.html`'s checklist; Q-027: pick the local part of the `@postman.gov.sg` sender (domain decided, D-089); Q-030: name the `postman.gov.sg` DNS owner for Postwoman's DKIM/MAIL FROM/DMARC records before the first staging send.
 - **Human Pulumi notes from Sprint 5 (infra.md v0.13):** worker-send and worker-jobs must set `MAIL_FROM` (production refuses to start without a bare `@postman.gov.sg` address); worker-jobs needs `s3:ListBucket` on the uploads bucket limited to `campaigns/`; the api role needs `kms:GenerateDataKey` on the files key; new env `APP_ORIGIN` (https) and `SES_OTHER_RATE_PER_S`; alarms `ses_busy` and worker-jobs memory; DNS records wait on Q-030.
-- **Team:** spawned 2026-10-20 as system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; left idle
-  (not stopped) at sprint end so the human can ask follow-ups. A fresh session should spawn a new team and brief it from these docs.
+- **Team:** spawned 2026-10-20 as system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; stopped on
+  2026-10-28 at the human's request for a fresh PM window. The next session spawns a new team and briefs it from these docs.
 - **Still open from Sprint 4 (human):** editor screen-reader pass (43 checks), Google Docs/Outlook paste samples, push branches.
 - **Housekeeping:** stale worktree from an earlier session at `/private/tmp/claude-502/.../b9cd32ba-.../scratchpad/s001`;
   teammates wrote two notes to the human's auto-memory (`route-inconsistencies-to-pm.md`, `one-edit-path-per-thing.md`).
