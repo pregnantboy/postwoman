@@ -820,6 +820,7 @@ Status page (#run-*): read-only. No Rename, no Edit, no saved line, no Stop (D-0
   campaign_runs.status materialising -> Starting (9a); running -> Sending (9b); done -> Sent (9d/9e).
   done with recipient_count 0 (D-101 (5): everyone left unsubscribed or was blacklisted between Send and the start)
   -> 9f: Sent badge, heading "Nobody was left to send to", no table, the feedback link; goes straight from Starting.
+  Its To line reads "flu-oct.csv · nobody left to send to", not "0 from flu-oct.csv" (UX-36 M3).
   Starting shows no table (nothing to count yet). If it's still Starting after 2 minutes, the sentence becomes "This is
   taking longer than usual. You don't need to do anything, and nobody gets the email twice. If it's still starting at
   11:11 am, contact us." (start time + 15 min, linked to Contact us).
@@ -848,8 +849,9 @@ Campaign list: Starting and Sending both show the "Sending" chip (badge-progress
 (badge-success), as campaign-list.html rows 3 and 6; its Sent column reads "Started <date, time>" while sending and the
 finish time once Sent. No "Sent with failures" or "Needs attention" chips this sprint.
 Widths: at 1280×720 the banner sits above the fold with the table starting under it; under 1024 px the preview stacks
-below "What you sent"; under 640 px the "What you sent" list stacks label over value and the table scrolls sideways
-inside its card (the "What it means" column wraps).
+below "What you sent"; under 640 px the "What you sent" list stacks label over value and the counts table becomes
+stacked rows: status and count on one line (count right-aligned), the meaning under them in muted text, Total last;
+the status stays a row header (UX-36 M1, as accepted). No sideways scroll: the counts are the point of the page.
 Focus and announcements: see accessibility.md "Send and status" (UX-34).
 -->
 </body>
