@@ -101,13 +101,14 @@ attempt (`job.attemptsMade + 1 >= job.opts.attempts`), when it becomes `failed` 
 processor runs) differs between BullMQ versions: fullstack-engineer confirms it for the installed
 `@taskforcesh/bullmq-pro` in FE-47 and writes the last-attempt check to match.
 
-**P-8. Events for a row still `sending` are deferred.** SES can report Delivery before the worker's batched
-result write commits. The ingest neither applies nor stores such an event: it leaves that SQS message (visibility
-timeout, then redelivery) and deletes the rest of the batch. Within the 180 s lease the row becomes `accepted` (or
-`unconfirmed`), and the redelivered event then applies. So the result write's `WHERE status IN
-('sending','unconfirmed') AND attempt = u.attempt` (arch §6.2 step 4) stays as designed and always lands
-`provider_message_id` and `sent_at`. Needs `maxReceiveCount × visibility timeout` well above 180 s (IE-25: e.g.
-60 s × 10).
+**P-8. Events apply to a row still `sending` (revised after SA-32; first version deferred them).** SES can report
+Delivery before the worker's batched result write commits. The ingest applies it like any event (P-13 table, `sending`
+ranks with `accepted`) and also sets `provider_message_id = mail.messageId` and `sent_at = mail.timestamp` where they
+are null. The worker's result write keeps its guard (`status IN ('sending','unconfirmed') AND attempt = u.attempt`,
+arch §6.2 step 4), so it skips that row and nothing is counted twice (P-9: `sending` is uncounted, the ingest adds
+the new status). An event is proof SES accepted the message, so it also stops the worker's throttle or not-sent step
+from putting that row back to `queued`. Deferring was dropped because a row left `sending` by a dead worker stays so
+until its run stalls (P-10), and its events would have reached the DLQ meanwhile (infra-expert, IE-25 §6.2).
 
 **P-9. Counts are current-status counters in `campaign_stats_shards`.** Each column counts rows of the campaign
 now in that status. Every statement that changes `deliveries.status` returns old and new status of the rows it
@@ -177,8 +178,7 @@ SES event has no single id. So:
 
 | Row now ↓ / event → | Delivery | Open | Bounce (any) | Complaint | Reject | DeliveryDelay, other |
 |---|---|---|---|---|---|---|
-| `sending` | defer (P-8) | defer | defer | defer | defer | defer |
-| `unconfirmed`, `accepted` | `delivered` | `opened` | `bounced` | `complained` | `rejected` | record only |
+| `sending` (P-8), `unconfirmed`, `accepted` | `delivered` | `opened` | `bounced` | `complained` | `rejected` | record only |
 | `delivered` | no-op | `opened` | `bounced` | `complained` | no-op | record only |
 | `opened` | no-op | no-op | `bounced` | `complained` | no-op | record only |
 | `bounced`, `rejected` | no-op | no-op (never overrides an error) | no-op | `complained` | no-op | record only |
@@ -265,7 +265,7 @@ Load test (FE-51)
 - R32 100k through compose at the configured rate with injected throttling and one worker restart: zero duplicate
   `delivery_id`s in the sink, zero throttle-caused `failed`, every row `accepted` or explained; R30 holds at the end.
 - R33 Note records duration, peak Redis memory (`used_memory_peak`), worker RSS, how many reconciler stalls fired, and
-  the count of deferred events (E18).
+  how many events arrived before their row's result write (log count).
 
 ## Events and UI track (fullstack-engineer-2: FE-53..FE-56; review SA-34)
 
@@ -282,8 +282,8 @@ Ingest (FE-54)
   nothing (rows, counters, blacklist).
 - E7 Precedence table P-13 implemented as one pure function with a table-driven test covering every cell, plus an int
   test that replays every event twice and in reverse order and ends in the same state.
-- E8 Events for `sending` rows deferred (P-8); int test: Delivery before the result write ends `delivered` with
-  `provider_message_id` set.
+- E8 Events for `sending` rows apply (P-8); int test: Delivery before the result write ends `delivered` with
+  `provider_message_id` and `sent_at` set, the late result write changes nothing, counters match (R30).
 - E9 `unconfirmed` row reconciled by any applying event; counters move (P-9).
 - E10 Blacklist writes per P-13, including complaints from `complainedRecipients` and test/OTP mail (PM Q-3).
 - E11 Unknown `delivery_id`: deleted with a metric; malformed or failing: left, reaches the DLQ after
@@ -303,8 +303,7 @@ Run status (FE-56)
   Starting.
 - E17 Polling stops at `done`; interval and hidden-tab behaviour per UX-34.
 
-- E18 Two metrics (IE-25 names them, for alarms): events deferred because the row was `sending` (P-8; sizes the SQS
-  visibility and `maxReceiveCount`), and events for a `queued`/`failed`/`unsent` row (P-13 last row: non-zero means a
+- E18 One metric (IE-25 names it, for an alarm): events for a `queued`/`failed`/`unsent` row (P-13 last row: non-zero means a
   `not_sent_transient` call was in fact sent, the accepted risk in arch §7.1's "5xx with a response").
 
 ## Questions for the PM
@@ -326,4 +325,33 @@ Run status (FE-56)
 
 ## Review log
 
-(Empty until engineers send commit ranges.)
+### SA-31: FE-47 spike (`697fc69`, note `6f57bae`), 2026-10-28
+
+The limiter design holds: the queue-level limiter counts grouped jobs across groups and workers. Rulings: one config
+value for `max = floor(0.8 × 0.9 × quota / C)` on every worker-send task (7 jobs/s, 350 msg/s at 500/s); in-job pacing
+is required (R17), because the window is fixed and all jobs start at its edge; throttle uses global `worker.rateLimit`.
+`attemptsMade` on a normal thrown error still to be shown in the FE-50 test (P-7). Arch v4.10 (`5f299e3`).
+
+### SA-32: IE-25 (`infra.md` v0.14, `8d51999`), 2026-10-28
+
+Agreed: event contract and samples (§6.1), dedupe key, Reject uses `mail.timestamp`, the read-fields table, SNS raw
+delivery and queue settings (60 s, 20 s wait, maxReceiveCount 10, DLQ 14 days), ingest on worker-jobs with 4 receive
+loops, one-by-one retry after a failed batch transaction, no raw body in logs, configuration sets (tracking for
+campaigns, as legacy `email.class.ts:28`), allowlist row per D-101, `APP_ORIGIN` required on worker, `SQS_ENDPOINT`,
+metrics in §7.1. Changed on my side: P-8 (IE-25's open ops point is right; events now apply to `sending` rows).
+Raised: limiter max is `floor`, 7 jobs/s (SA-31), not 7.2 with even spreading; `SEND_JOB_CONCURRENCY` 4 caps one task
+at about 200 msg/s with paced 1 s jobs, below 350; `SEND_CHUNK_SIZE` must divide materialise's 10,000-row batch;
+add E18's metric to §7.1.
+
+### SA-34 part 1: FE-53 at `d246ba3`, `64a13b1`, 2026-10-28
+
+Unit tests 9/9 pass (run by me).
+- E1 **pass with two fixes**: shapes match infra §6.1 (`packages/testkit/src/fake-ses.ts:194-264`, tags as arrays
+  `:197-198`). (a) `suppressionlist@` gives sub-type `OnAccountSuppressionList` (`:240`); the real simulator gives
+  `Suppressed` (§6.1 table). Both are Permanent, so ingest is unaffected, but the fake should match. (b) `mail.sourceArn`
+  is missing (`:201-209`); §6.1's fake specifics list it. Nothing reads it, so minor.
+- E2 pass: daily quota 400 `LimitExceededException` "Daily message quota exceeded." (`:88-92`); rate 429
+  `TooManyRequestsException` (`:93-97`).
+- E3 pass: Permanent, Transient, complaint with and without a feedback type, Reject (`:233-262`).
+- E4 pass: 1,000 messages kept (`:61`, `:170-171`), delivery-id set about 10 MB at 100k (`:77-78`).
+- Note for FE-54, not this range: `docker/elasticmq.conf` has `maxReceiveCount = 5`; IE-25 §6.2 says 10.
