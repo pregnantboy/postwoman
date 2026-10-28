@@ -77,14 +77,16 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const send = async () => {
     if (busy) return;
     setBusy(true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const call = withSavedVersion((version) => api<SendStarted>('POST', `/api/campaigns/${draft.id}/send`, { version }));
       // No answer in time is "we don't know" (8e); a late answer is ignored, and Try again is safe (one-shot).
-      await Promise.race([call, new Promise((_, reject) => setTimeout(() => reject('timeout'), NO_REPLY_MS))]);
+      await Promise.race([call, new Promise((_, reject) => (timer = setTimeout(() => reject('timeout'), NO_REPLY_MS)))]);
       close(reloadThen(statusPage)); // the page becomes Starting; focus to its heading
     } catch (err) {
       showFailure(failureOf(err));
     } finally {
+      clearTimeout(timer);
       setBusy(false);
     }
   };
@@ -109,8 +111,12 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
     already: { label: 'See sending status', run: () => close(reloadThen(statusPage)) },
   };
   const single = failure ? only[failure.kind] : undefined;
-  // After "no reply", Go back loads the campaign: if it did start, the officer lands on its status.
-  const back = () => close(failure?.kind === 'noreply' ? reloadThen(() => undefined) : null);
+  // Go back returns focus to Send. After "no reply" it also loads the campaign: if it did start, the
+  // officer lands on its status, with focus on the heading.
+  const back = () => {
+    if (failure?.kind === 'noreply') void reload().then((d) => d.status !== 'draft' && statusPage(), () => undefined);
+    close(null);
+  };
 
   let error: ReactNode = null;
   if (failure) {

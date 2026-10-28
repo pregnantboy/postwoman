@@ -74,7 +74,7 @@ export interface DraftContext {
    */
   withSavedVersion: <T>(call: (version: number) => Promise<T>) => Promise<T>;
   /** Loads the campaign again (after a send, or a send refused because it changed): a sent one becomes the status page. */
-  reload: () => Promise<void>;
+  reload: () => Promise<CampaignDraft>;
 }
 export const useDraft = () => useOutletContext<DraftContext>();
 
@@ -235,6 +235,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
       loaded(latest);
       // A send refused as changed elsewhere had nothing unsaved (it saves first), so its banner has nothing to keep.
       setConflict(null);
+      return latest;
     },
   };
   return (

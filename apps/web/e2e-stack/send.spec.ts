@@ -151,3 +151,49 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await expect(page.locator('#run-h')).toBeFocused({ timeout: 10_000 });
   await expect(page.locator('#run-h')).toHaveText('Starting…');
 });
+
+test('busy, no reply and the allowlist refusal show in the dialog; Go back returns to Send (8d, 8e, 8i)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await readyCampaign(page, `Failures ${Date.now()}`, [`f1+${Date.now()}@example.com`]);
+  const send = page.getByRole('button', { name: 'Send to 1 recipient' });
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  const route = '**/api/campaigns/*/send';
+  const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+  // 8d: the service is busy.
+  await page.route(route, (r) => r.fulfill(json(503, { code: 'ses_busy', message: 'busy' })));
+  await send.click();
+  await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await expect(dialog.getByText("We couldn't start sending. Nothing was sent.")).toBeVisible();
+  await expect(dialog.locator('[tabindex="-1"]').first()).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe55-busy-1280x720.png` });
+  await page.unroute(route);
+
+  // 8e: no answer at all. Go back returns focus to Send (the campaign didn't start).
+  await page.route(route, (r) => r.abort());
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await expect(dialog.getByText("We didn't hear back, so we don't know if sending started.")).toBeVisible();
+  await page.screenshot({ path: `${dir}/fe55-noreply-1280x720.png` });
+  await dialog.getByRole('button', { name: 'Go back' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(send).toBeFocused();
+  await page.unroute(route);
+
+  // 8i: outside the allowlist, shown alone even with another blocker (D-102 (3)); Go back only.
+  await page.route(route, (r) =>
+    r.fulfill(json(409, { code: 'send_blocked', message: '', blockers: [{ code: 'test_changed' }, { code: 'not_allowlisted', count: 2 }] })),
+  );
+  await send.click();
+  await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await expect(dialog.getByText("2 recipients aren't on this test environment's allowlist. Nothing was sent.")).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(0);
+  await expect(dialog.getByRole('button')).toHaveText(['Go back']);
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe55-allowlist-1280x720.png` });
+  await page.keyboard.press('Escape');
+  await expect(send).toBeFocused();
+  await page.unroute(route);
+});
