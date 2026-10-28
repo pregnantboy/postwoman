@@ -9,13 +9,18 @@ import type { TestBlockerCode } from './test-send.js';
  */
 export interface SendBody {
   version: number;
+  /**
+   * The officer chose to send without a current test (D-106: a test is recommended, not required).
+   * Absent, `test_needed` and `test_changed` still block, so an old tab can't skip the test silently.
+   */
+  sendWithoutTest?: boolean;
 }
 
 /** What stops a send, checked on the server (J5 wording on the client, apps/web/src/campaigns/blockers.ts). */
 export type SendBlockerCode =
   | TestBlockerCode
-  | 'test_needed' // no test sent for this message (D-022)
-  | 'test_changed' // the message changed after the last test (D-022)
+  | 'test_needed' // no test sent for this message (D-022); only without sendWithoutTest (D-106)
+  | 'test_changed' // the message changed after the last test (D-022); only without sendWithoutTest (D-106)
   | 'not_allowlisted'; // outside production, recipients outside the allowlist (arch §8.2; rule pending PM)
 export interface SendBlocker {
   code: SendBlockerCode;
