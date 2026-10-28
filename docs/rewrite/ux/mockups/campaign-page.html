@@ -639,7 +639,7 @@
     'confirm-changed': { b: 'reload', err: alertBox('danger', 'fix', 'This campaign was changed in another tab or window. Nothing was sent.',
       '<p>Load the latest version and check it before you send.</p>') },
     'confirm-blocked': { b: 'fix', err: alertBox('danger', 'fix', 'Something needs fixing before you can send. Nothing was sent.',
-      '<ul class="list-disc pl-5 mt-1"><li>Recipients are still being checked: wait for checking to finish</li></ul><p class="mt-1">This changed after you opened this summary, for example a new file uploaded in another tab.</p>') },
+      '<ul class="list-disc pl-5 mt-1"><li>Recipients are still being checked: wait for checking to finish</li></ul><p class="mt-1">This changed after you opened this summary, for example in another tab.</p>') },
     'confirm-allowlist': { b: 'back', err: alertBox('danger', 'fix', "312 recipients aren't on this test environment's allowlist. Nothing was sent.",
       '<p>Upload a file with only test addresses, for example ones ending in @simulator.amazonses.com.</p>') },
     'confirm-already': { b: 'status', err: alertBox('info', 'info', 'This campaign has already started sending.',
@@ -810,6 +810,8 @@ Confirm dialog (#confirm). The send route's answers (FE-48 contract) map to thes
                            environment's allowlist. Nothing was sent." / "Upload a file with only test addresses, for
                            example ones ending in @simulator.amazonses.com." Go back only. "1 recipient isn't" for one.
                            Shown on its own even when other blocker codes come with it, since fixing the file is first.
+  saving pending edits fails before the send request (D-102 (11)) -> 8d's layout with the title "We couldn't save your
+                           latest changes, so nothing was sent." and Try again (FE-57).
   Anything else         -> 8d copy. Never a raw server message, never a silent close (D-009).
 Errors sit above the summary so they're seen without scrolling, and the summary stays for context.
 Test environment (8b): in non-production the dialog always shows the "Test environment" notice. The route refuses the
