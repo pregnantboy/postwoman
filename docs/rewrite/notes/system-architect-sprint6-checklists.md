@@ -55,7 +55,10 @@ Codes go in `packages/contracts/src/send.ts` as `SendBlockerCode` (a superset of
 changes" stays client-only (D-095).
 
 **P-4. Materialise** (`jobs:materialise`, data `{ runId }`):
-- Does nothing unless the run is `materialising`.
+- Does nothing unless the run is `materialising`. Job options: `attempts: 5`, exponential backoff, `removeOnComplete:
+  true`, **`removeOnFail: true`** (else a retained failed job makes P-10's re-add a no-op and the run can't heal).
+- Each batch transaction first takes `pg_advisory_xact_lock(<namespace const>, runId)`, so a stalled-job redelivery
+  running beside the original serialises its read of the restart point with the insert (same reason as IE-21).
 - Batches of 10,000 eligible rows, each its own transaction, keyset on `row_no` over the import's PK
   `(import_id, row_no)`:
   ```sql
@@ -75,7 +78,8 @@ changes" stays client-only (D-095).
   stats delta `+recipient_count` is not needed (queued is derived, P-9). Then `addBulk` the `send` jobs in batches of
   1,000. A crash mid-`addBulk` is healed by the reconciler (P-10).
 - Zero eligible rows (a blacklist or unsubscribe landed after Review): the run goes straight to `done` and the
-  campaign to `sent` with all counts 0. The status page shows Sent with 0 (UX-32 should cover it; flagged as PM Q-5).
+  campaign to `sent` with all counts 0, in materialise's own transaction (`WHERE status = 'materialising'`; the P-10
+  finish requires `running`). The status page shows Sent with 0 (UX-32 should cover it; flagged as PM Q-5).
 
 **P-5. Audit `campaign.send_started`** added to the closed union (`packages/core/src/admin/index.ts`), written in
 the P-2 transaction with the officer's IP. `details` exactly: `{ runId, version, hash, importId, willReceive,
@@ -93,7 +97,9 @@ SA-31; this file doesn't redesign §6.2.
 claim (arch §6.2 step 2), so a row throttled twice already has `attempt = 3`. `attempt` stays only the fence for
 forward-only writes. A row that comes back `not_sent_transient` returns to `queued`, unless this is the job's last
 attempt (`job.attemptsMade + 1 >= job.opts.attempts`), when it becomes `failed` with its error. Throttling uses
-`RateLimitError`, which BullMQ doesn't count as an attempt.
+`RateLimitError`, which BullMQ doesn't count as an attempt. When `attemptsMade` is incremented (before or after the
+processor runs) differs between BullMQ versions: fullstack-engineer confirms it for the installed
+`@taskforcesh/bullmq-pro` in FE-47 and writes the last-attempt check to match.
 
 **P-8. Events for a row still `sending` are deferred.** SES can report Delivery before the worker's batched
 result write commits. The ingest neither applies nor stores such an event: it leaves that SQS message (visibility
@@ -225,7 +231,8 @@ Send processor (FE-49)
   `attempt + 1`, 180 s lease).
 - R14 Rendering uses the test-send chain (`themedFor` in `campaigns/test-send.ts`, exported, not copied):
   `template()` → `renderEmail` → `buildEmail`; From "<name> via Postman" encoded (D-066/D-067); template compiled
-  once per job; `{{recipient}}` = the row's address.
+  once per job; `{{recipient}}` = the row's address. If the boundary lint (ADR-0002, `postwoman/module-boundaries`)
+  forbids `delivery` importing it from `campaigns`, it moves to a shared place; never a copy.
 - R15 Unsubscribe link is `${APP_ORIGIN}/unsubscribe/test`; no `List-Unsubscribe` headers; a code comment points at
   S-070 (D-098 (5)). Test asserts both.
 - R16 SES client `maxAttempts: 1`; `EmailTags` `delivery_id`, `run_id`, `kind=campaign`; `ConfigurationSetName` from
@@ -257,7 +264,8 @@ Resilience (FE-50)
 Load test (FE-51)
 - R32 100k through compose at the configured rate with injected throttling and one worker restart: zero duplicate
   `delivery_id`s in the sink, zero throttle-caused `failed`, every row `accepted` or explained; R30 holds at the end.
-- R33 Note records duration, peak Redis memory (`used_memory_peak`), worker RSS, and how many reconciler stalls fired.
+- R33 Note records duration, peak Redis memory (`used_memory_peak`), worker RSS, how many reconciler stalls fired, and
+  the count of deferred events (E18).
 
 ## Events and UI track (fullstack-engineer-2: FE-53..FE-56; review SA-34)
 
@@ -294,6 +302,10 @@ Run status (FE-56)
 - E16 Campaign `sending` with no run row visible yet can't happen (same transaction, P-2); `materialising` shows
   Starting.
 - E17 Polling stops at `done`; interval and hidden-tab behaviour per UX-34.
+
+- E18 Two metrics (IE-25 names them, for alarms): events deferred because the row was `sending` (P-8; sizes the SQS
+  visibility and `maxReceiveCount`), and events for a `queued`/`failed`/`unsent` row (P-13 last row: non-zero means a
+  `not_sent_transient` call was in fact sent, the accepted risk in arch §7.1's "5xx with a response").
 
 ## Questions for the PM
 
