@@ -1,7 +1,7 @@
 export { loadConfig, type Config, type Service } from './config.js';
 export { AppError } from './errors.js';
 export { createRedis } from './redis.js';
-export { createJobsQueue, JOBS_QUEUE, type JobsQueue } from './queues.js';
+export { createJobsQueue, createSendQueue, JOBS_QUEUE, SEND_QUEUE, type JobsQueue, type SendQueue } from './queues.js';
 export type { Redis } from 'ioredis';
 export * as admin from './admin/index.js';
 export * as identity from './identity/index.js';
@@ -11,3 +11,4 @@ export { createDb, createWriterDb, withTx, type Db, type DbWriter } from './db/i
 export { runMigrations } from './db/migrate.js';
 export * as campaigns from './campaigns/index.js';
 export * as recipients from './recipients/index.js';
+export * as delivery from './delivery/index.js';
