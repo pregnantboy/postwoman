@@ -51,7 +51,12 @@ it.each(['{"Content":{"Raw":{}}}', '{not json'])('rejects %s with the SES error 
   expect((await fetch(`${base}/messages`)).ok).toBe(true);
 });
 
-type Ev = { eventType: string; mail: { messageId: string; tags: Record<string, string[]> }; bounce?: { bounceSubType: string } };
+type Ev = {
+  eventType: string;
+  mail: { messageId: string; tags: Record<string, string[]> };
+  bounce?: { bounceType: string; bounceSubType: string };
+  complaint?: object;
+};
 
 describe('events, throttle and stats (FE-53)', () => {
   const published: { target: string; body: { QueueUrl: string; Entries: { Id: string; MessageBody: string }[] } }[] = [];
@@ -95,12 +100,14 @@ describe('events, throttle and stats (FE-53)', () => {
     await send('complaint@simulator.amazonses.com', '3');
     await send('SuppressionList+x@simulator.amazonses.com', '4');
     await send('reject@simulator.amazonses.com', '5');
+    await send('transientbounce+1@simulator.amazonses.com', '6');
+    await send('complaintnotype@simulator.amazonses.com', '8');
     await fake.flushEvents();
 
     expect(published.every((p) => p.target === 'AmazonSQS.SendMessageBatch' && p.body.QueueUrl === queueUrl)).toBe(true);
     const all = events();
     expect(all.map((e) => `${e.mail.tags.delivery_id?.[0]}:${e.eventType}`).sort()).toEqual(
-      ['1:Delivery', '2:Bounce', '3:Complaint', '3:Delivery', '4:Bounce', '5:Reject'],
+      ['1:Delivery', '2:Bounce', '3:Complaint', '3:Delivery', '4:Bounce', '5:Reject', '6:Bounce', '8:Complaint', '8:Delivery'],
     );
     const delivery = all.find((e) => e.mail.messageId === ok.MessageId)!;
     expect(delivery).toMatchObject({
@@ -118,6 +125,10 @@ describe('events, throttle and stats (FE-53)', () => {
       complaint: { complainedRecipients: [{ emailAddress: 'complaint@simulator.amazonses.com' }], complaintFeedbackType: 'abuse' },
     });
     expect(all.find((e) => e.mail.tags.delivery_id?.[0] === '4')?.bounce?.bounceSubType).toBe('OnAccountSuppressionList');
+    expect(all.find((e) => e.mail.tags.delivery_id?.[0] === '6')?.bounce?.bounceType).toBe('Transient');
+    const noType = all.find((e) => e.mail.tags.delivery_id?.[0] === '8' && e.eventType === 'Complaint')!;
+    expect(noType.complaint).toBeDefined();
+    expect(noType.complaint).not.toHaveProperty('complaintFeedbackType');
   });
 
   it('publishes nothing without a configuration set, like real SES', async () => {
@@ -133,6 +144,14 @@ describe('events, throttle and stats (FE-53)', () => {
     await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{}' });
     await send('citizen@example.com', '1');
     expect(await (await fetch(`${sesBase}/stats`)).json()).toMatchObject({ accepted: 1, throttled: 1 });
+  });
+
+  it('daily-quota variant fails every send with LimitExceededException "Daily message quota exceeded."', async () => {
+    await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{"dailyQuotaExceeded":true}' });
+    await expect(send('citizen@example.com', '1')).rejects.toMatchObject({ name: 'LimitExceededException', message: 'Daily message quota exceeded.' });
+    expect((await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{"dailyQuotaExceeded":"yes"}' })).status).toBe(400);
+    await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{}' });
+    await send('citizen@example.com', '1');
   });
 
   it('caps a rate per second', async () => {

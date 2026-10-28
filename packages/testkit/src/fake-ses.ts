@@ -52,11 +52,18 @@ export interface FakeSesOptions {
   maxPerSecond?: number;
 }
 
+interface ThrottleHook {
+  maxPerSecond?: number;
+  /** Every SendEmail fails with the daily-quota error (SA-30 P-11 classifies it `account_blocked`). */
+  dailyQuotaExceeded?: boolean;
+}
+
 const MAX_MESSAGES = 1000; // ponytail: in-memory, oldest dropped; enough for local dev
 
 // Mailbox-simulator recipients (docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html#send-email-simulator),
-// `+label` allowed like the real simulator. `reject` is fake-only: SES has no Reject simulator address.
-const SIMULATOR = /^(bounce|complaint|suppressionlist|reject)(\+[^@]*)?@simulator\.amazonses\.com$/i;
+// `+label` allowed like the real simulator. `transientbounce`, `complaintnotype` and `reject` are fake-only: the
+// simulator has no address for a Transient bounce, a complaint without a feedback type, or a Reject (SA-30 E3).
+const SIMULATOR = /^(bounce|transientbounce|complaint|complaintnotype|suppressionlist|reject)(\+[^@]*)?@simulator\.amazonses\.com$/i;
 
 export function createFakeSes(options: FakeSesOptions = {}): {
   server: Server;
@@ -69,7 +76,7 @@ export function createFakeSes(options: FakeSesOptions = {}): {
   const stats: FakeSesStats = { accepted: 0, throttled: 0, duplicateDeliveryIds: [], eventsPublished: 0 };
   // ponytail: grows with distinct delivery ids (~100 bytes each, ~10 MB at 100k); fine for local load tests.
   const seenDeliveryIds = new Set<string>();
-  let maxPerSecond = options.maxPerSecond;
+  let throttle: ThrottleHook = { maxPerSecond: options.maxPerSecond };
   let window = { second: 0, count: 0 };
   const events = createEventPublisher(options.eventsQueueUrl, stats);
 
@@ -78,7 +85,12 @@ export function createFakeSes(options: FakeSesOptions = {}): {
     if (req.method === 'POST' && url.pathname === '/v2/email/outbound-emails') {
       const second = Math.floor(Date.now() / 1000);
       if (window.second !== second) window = { second, count: 0 };
-      if (maxPerSecond !== undefined && window.count++ >= maxPerSecond) {
+      if (throttle.dailyQuotaExceeded) {
+        stats.throttled++;
+        res.setHeader('x-amzn-ErrorType', 'LimitExceededException');
+        return json(res, 400, { message: 'Daily message quota exceeded.' });
+      }
+      if (throttle.maxPerSecond !== undefined && window.count++ >= throttle.maxPerSecond) {
         stats.throttled++;
         res.setHeader('x-amzn-ErrorType', 'TooManyRequestsException');
         return json(res, 429, { message: 'Maximum sending rate exceeded.' });
@@ -102,19 +114,22 @@ export function createFakeSes(options: FakeSesOptions = {}): {
     }
     if (req.method === 'GET' && url.pathname === '/stats') return json(res, 200, stats);
     if (req.method === 'PUT' && url.pathname === '/hooks/throttle') {
-      let body: { maxPerSecond?: unknown };
+      let body: Record<string, unknown>;
       try {
-        body = JSON.parse((await readBody(req)) || '{}') as { maxPerSecond?: unknown };
+        body = JSON.parse((await readBody(req)) || '{}') as Record<string, unknown>;
       } catch {
         return json(res, 400, { message: 'invalid JSON' });
       }
-      const value = body.maxPerSecond;
-      if (value !== undefined && !(Number.isInteger(value) && (value as number) >= 0)) {
+      const { maxPerSecond, dailyQuotaExceeded } = body;
+      if (maxPerSecond !== undefined && !(Number.isInteger(maxPerSecond) && (maxPerSecond as number) >= 0)) {
         return json(res, 400, { message: 'maxPerSecond must be a non-negative integer or absent' });
       }
-      maxPerSecond = value as number | undefined;
+      if (dailyQuotaExceeded !== undefined && typeof dailyQuotaExceeded !== 'boolean') {
+        return json(res, 400, { message: 'dailyQuotaExceeded must be a boolean or absent' });
+      }
+      throttle = { maxPerSecond: maxPerSecond as number | undefined, dailyQuotaExceeded };
       window = { second: 0, count: 0 };
-      return json(res, 200, { maxPerSecond: maxPerSecond ?? null });
+      return json(res, 200, throttle);
     }
     const html = /^\/messages\/([\w-]+)\/html$/.exec(url.pathname);
     if (req.method === 'GET' && html) {
@@ -203,14 +218,14 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
       reportingMTA: 'a8-1.smtp-out.ap-southeast-1.amazonses.com',
     },
   });
-  const bounce = (to: string, bounceSubType: string, diagnosticCode: string): SesEvent => ({
+  const bounce = (to: string, bounceType: string, bounceSubType: string, status: string, diagnosticCode: string): SesEvent => ({
     eventType: 'Bounce',
     mail,
     bounce: {
       feedbackId: `${randomUUID()}-000000`,
-      bounceType: 'Permanent',
+      bounceType,
       bounceSubType,
-      bouncedRecipients: [{ emailAddress: to, action: 'failed', status: '5.1.1', diagnosticCode }],
+      bouncedRecipients: [{ emailAddress: to, action: 'failed', status, diagnosticCode }],
       timestamp: now,
       reportingMTA: 'dns; amazonses.com',
     },
@@ -218,10 +233,13 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
   return recipients.flatMap((to): SesEvent[] => {
     switch (SIMULATOR.exec(to)?.[1]?.toLowerCase()) {
       case 'bounce':
-        return [bounce(to, 'General', 'smtp; 550 5.1.1 user unknown')];
+        return [bounce(to, 'Permanent', 'General', '5.1.1', 'smtp; 550 5.1.1 user unknown')];
+      case 'transientbounce':
+        return [bounce(to, 'Transient', 'MailboxFull', '4.2.2', 'smtp; 452 4.2.2 mailbox full')];
       case 'suppressionlist':
-        return [bounce(to, 'OnAccountSuppressionList', 'Amazon SES did not send the message to this address because it is on the suppression list for your account.')];
+        return [bounce(to, 'Permanent', 'OnAccountSuppressionList', '5.1.1', 'Amazon SES did not send the message to this address because it is on the suppression list for your account.')];
       case 'complaint':
+      case 'complaintnotype':
         return [
           delivery(to),
           {
@@ -230,7 +248,7 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
             complaint: {
               feedbackId: `${randomUUID()}-000000`,
               complainedRecipients: [{ emailAddress: to }],
-              complaintFeedbackType: 'abuse',
+              ...(to.toLowerCase().startsWith('complaintnotype') ? {} : { complaintFeedbackType: 'abuse' }),
               userAgent: 'Amazon SES Mailbox Simulator',
               arrivalDate: now,
               timestamp: now,
@@ -323,9 +341,10 @@ function indexPage(messages: StoredMessage[], stats: FakeSesStats): string {
 <body><main><h1>Fake SES: ${messages.length} message(s)</h1>
 <p>Since start: ${stats.accepted} accepted, ${stats.throttled} throttled, ${stats.duplicateDeliveryIds.length} duplicate delivery id(s),
 ${stats.eventsPublished} event(s) published (<a href="/stats">/stats</a>). Showing the latest ${MAX_MESSAGES} at most.</p>
-<p>Events need a configuration set. Send to <code>bounce@</code>, <code>complaint@</code>, <code>suppressionlist@</code> or
-<code>reject@simulator.amazonses.com</code> (a <code>+label</code> is allowed) for Bounce, Complaint or Reject; anything else is
-delivered. Throttle: <code>PUT /hooks/throttle {"maxPerSecond": 0}</code>; <code>{}</code> turns it off.</p>
+<p>Events need a configuration set. Send to <code>bounce@</code>, <code>transientbounce@</code>, <code>complaint@</code>,
+<code>complaintnotype@</code>, <code>suppressionlist@</code> or <code>reject@simulator.amazonses.com</code> (a <code>+label</code> is
+allowed) for Bounce, Complaint or Reject; anything else is delivered. Throttle: <code>PUT /hooks/throttle {"maxPerSecond": 0}</code>
+or <code>{"dailyQuotaExceeded": true}</code>; <code>{}</code> turns it off.</p>
 <table><thead><tr><th>Received</th><th>From</th><th>To</th><th>Subject</th></tr></thead><tbody>${rows}</tbody></table>
 <p>JSON: <a href="/messages">/messages</a></p></main></body></html>`;
 }
