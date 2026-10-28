@@ -1091,7 +1091,8 @@ Run these as an operator through the SSM DB session (§3), with `$run` = the run
    No `queued` or `sending` left; `unconfirmed` ≤ 0.1% (500 rows); **no `failed` row at all**. Throttling never fails
    a row (SA-30 R23), and nothing else should fail on simulator mail.
 3. **Zero duplicate sends**, in two ways:
-   - no delivery with two different SES message ids:
+   - no delivery with two different SES message ids (the `type` value and `raw` layout follow FE-54; IE-30 checks
+     this query against the code):
      `SELECT delivery_id FROM delivery_events WHERE type = 'Delivery' AND delivery_id IN (SELECT id FROM deliveries WHERE active_run_id = $run) GROUP BY delivery_id HAVING count(DISTINCT raw->'mail'->>'messageId') > 1;`
      returns no rows;
    - AWS/SES `Send` summed over the run window equals the run's rows with a `provider_message_id`, plus the few test and
@@ -1117,7 +1118,7 @@ finishes Sent, possibly past 25 min. `reconciler_reenqueued` and `runs_stalled` 
 1. Revert the staging Pulumi config to its normal classes (§2): Aurora `db.t4g.medium` without a reader,
    `cache.t4g.small`, worker maxima.
 2. Remove the test blacklist entries:
-   `DELETE FROM email_blacklist WHERE email LIKE '%@simulator.amazonses.com';`
+   `DELETE FROM email_blacklist WHERE recipient_normalised LIKE '%@simulator.amazonses.com';`
    This is an audited operator action; note it in the run log. The SES account-level list is untouched: simulator
    addresses are never added to it.
 3. If the DLQ holds anything, read it, then purge it.
