@@ -71,7 +71,7 @@ const testBody = z.strictObject({
 const previewCsp = (appOrigin: string) =>
   `default-src 'none'; img-src https: data: ${appOrigin}; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`;
 
-/** "Postwoman <donotreply@…>" → the address, shown fixed on the Message step (D-052; Q-027 open). */
+/** MAIL_FROM → the bare address, shown fixed on the Message step (D-052; info@mail.postman.gov.sg in production, D-099). */
 const senderAddress = (mailFrom: string) => /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom;
 const VIA = 'via Postman'; // D-066, as legacy mailVia (email-template.service.ts:186-207)
 
