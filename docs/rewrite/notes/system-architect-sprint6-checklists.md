@@ -148,6 +148,7 @@ so `WHERE status = 'sending' AND lease_until < now()` heap-reads every row of a 
 | `TooManyRequestsException`, `LimitExceededException` whose message is **not** about the daily quota | `throttled` | `queued` |
 | `TooManyRequestsException` / `LimitExceededException` whose message mentions the daily quota (match `/daily/i`), `AccountSuspendedException`, `SendingPausedException`, **`MailFromDomainNotVerifiedException`**, **`NotFoundException`** (config set missing) | `account_blocked` | `queued`, `send` queue paused, alarm metric |
 | HTTP 5xx with an SES response; `ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN` (request never written) | `not_sent_transient` | `queued` (P-7) |
+| Any other 4xx from SES with a response (e.g. `AccessDeniedException` when IAM is wrong); `CredentialsProviderError` (no credentials, request never sent) | `account_blocked` (added at SA-33: SES answered or nothing was sent, and the cause is account-wide) | `queued`, queue paused, alarm |
 | Timeout after the request was written, `ECONNRESET`, `EPIPE`, `TimeoutError`, `AbortError`, anything else | `ambiguous` | stays `sending` (sweeper → `unconfirmed`) |
 
 Changes from §7.1: `MailFromDomainNotVerified` moves from `rejected_permanent` to `account_blocked` (an account-wide
@@ -423,3 +424,28 @@ Unit tests 9/9 pass (run by me).
   the D-102 (4) notice.
 - Later, not this sprint: shards are per campaign but `recipient_count` is per run. When S-056 retry runs land,
   `notFinished` needs the campaign's rows, not the latest run's (note for SA-35 / S-056).
+
+### SA-33 part 3: FE-49 at `3013ed5`, `d6db696`, `450f15e`, `e2d76a6`, `4989127`, 2026-10-28
+
+`core/delivery/send.int` and `worker/send.int` 14/14 pass (run by me).
+- R13 pass: run read with the message in one query, nothing sent unless `running`, claim as §6.2 step 2
+  (`packages/core/src/delivery/send.ts:78-94`).
+- R14 pass: `campaigns.themedFor` per row (`send.ts:147`). R15 pass: placeholder link, no List-Unsubscribe, S-070
+  comment (`:145-146`), asserted on the captured message.
+- R16 pass: `maxAttempts: 1`, keep-alive sockets = concurrency × inflight, 3 s connect / 15 s request timeout so a
+  hung call ends `ambiguous` (`:28-35`); tags and `ConfigurationSetName` (`:155-158`).
+- R17 pass: send i at `t0 + i × 1000/C` across lanes (`:102-112`); test shows ≥ 900 ms span.
+- R18 pass: `allows()` before SendEmail, row `failed`/`not_allowlisted` (`:144`).
+- R19 **pass with one addition (my table's gap, P-11 amended)**: `classify.ts:18-29` matches P-11 as written, but an
+  unknown 4xx from SES (an `AccessDeniedException` after an IAM mistake) and `CredentialsProviderError` fall through
+  to `ambiguous`, so a wrong IAM policy would leave a whole campaign `unconfirmed` without sending anything. Both
+  become `account_blocked` (queue paused, alarm). Add two rows to the table test.
+- R20 pass: CTE locks rows still `sending`/`unconfirmed` at the claim's attempt, `RETURNING old, new` into
+  `applyStatusDeltas`, requeue in the same transaction (`:171-201`); 120 s retry except SQLSTATE 22/23/42
+  (`:204-218`); event-moved row skipped with no counter change (test).
+- R21 pass (`:110`). R22 pass: sequential and concurrent re-runs, zero duplicate `delivery_id`s in the fake's stats.
+- R30 pass: invariant in `afterEach` of `send.int.test.ts`.
+- Worker (`apps/worker/src/send.ts`): limiter `floor(72 × rate / (100 × C))` in integers (`:7`, D-103); throttle and
+  blocked use global `rateLimit` + `RateLimitError` (`:47-55`, SA-31); queue paused on `account_blocked`; P-7
+  last-attempt (`:36`); `send_result{class}` and `job_failed` (`:43`, `:61-64`). Pass.
+- Finish after a chunk reads 16 shard rows, then the finish transaction (`send.ts:226-247`): pass (P-10).
