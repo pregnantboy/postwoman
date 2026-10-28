@@ -150,4 +150,13 @@ describe('jobs:materialise', () => {
     expect(added.flat()).toHaveLength(before);
     expect((await q(`SELECT count(*)::int AS n FROM deliveries WHERE first_run_id = $1`, [run]))[0].n).toBe((await layoutOk(run)).n);
   });
+
+  // IE-27: the cost at the design target. `MATERIALISE_1M=1 pnpm vitest run --project int packages/core/src/delivery/materialise.int.test.ts`
+  it.skipIf(!process.env.MATERIALISE_1M)('1M rows: timed', { timeout: 600_000 }, async () => {
+    const { run, eligible } = await sendingRun(1_000_000);
+    const t0 = Date.now();
+    await materialise(deps(), run);
+    console.log('materialise 1M', { eligible, seconds: (Date.now() - t0) / 1000 });
+    expect((await layoutOk(run)).n).toBe(eligible);
+  });
 });

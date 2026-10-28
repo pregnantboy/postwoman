@@ -53,14 +53,14 @@ export async function enqueueChunks(queue: SendQueue, runId: number, chunkNos: n
   }
 }
 
-type Run = { status: string; campaign_id: string; import_id: string; owner_user_id: string; keep_duplicates: boolean };
+type Run = { status: string; campaign_id: string; import_id: string; recipient_count: number; owner_user_id: string; keep_duplicates: boolean };
 /** The run's created_at, read in SQL: a JS Date would drop its microseconds. */
 const runCreatedAt = (runId: number) => sql`(SELECT created_at FROM campaign_runs WHERE id = ${runId})`;
 
 /** The run, locked, so two materialise executions of one run take turns (a redelivered stalled job). */
 async function lockRun(tx: Tx, runId: number): Promise<Run | undefined> {
   const { rows } = await tx.execute(sql`
-    SELECT r.status, r.campaign_id, r.import_id, c.owner_user_id, c.keep_duplicates
+    SELECT r.status, r.campaign_id, r.import_id, r.recipient_count, c.owner_user_id, c.keep_duplicates
     FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ${runId} FOR UPDATE OF r`);
   return rows[0] as Run | undefined;
 }
@@ -73,8 +73,9 @@ export interface MaterialiseDeps {
 
 /**
  * jobs:materialise (P-4). Does nothing unless the run is `materialising`. Each batch reads where the
- * last one stopped (max row and count for the run), so a crash resumes exactly and `chunk_no` stays
- * continuous. `queued_at` is the run's `created_at` for every row: one partition, and a repeated
+ * last one stopped (the run's highest row, an index lookup) and the running count kept on the run in
+ * the batch's own transaction (IE-27: no count(*) per batch), so a crash resumes exactly and `chunk_no`
+ * stays continuous. `queued_at` is the run's `created_at` for every row: one partition, and a repeated
  * batch would hit the unique key rather than duplicate. The eligible set is recipients'
  * (`eligibleRecipients`), live at this moment: blacklist and unsubscribes since Review are left out.
  * No eligible rows: the run is `done` and the campaign `sent`.
@@ -86,16 +87,18 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
       const run = await lockRun(tx, runId);
       if (run?.status !== 'materialising') return 0;
       const { rows } = await tx.execute(sql`
-        SELECT coalesce(max(import_row_no), 0)::int AS last, count(*)::int AS done
-        FROM deliveries WHERE first_run_id = ${runId} AND queued_at = ${runCreatedAt(runId)}`);
-      const { last, done } = rows[0] as { last: number; done: number };
+        SELECT coalesce(max(import_row_no), 0)::int AS last FROM deliveries WHERE first_run_id = ${runId} AND queued_at = ${runCreatedAt(runId)}`);
+      const { last } = rows[0] as { last: number };
+      const done = run.recipient_count;
       const eligible = recipients.eligibleRecipients(Number(run.import_id), Number(run.owner_user_id), run.keep_duplicates);
       const result = await tx.execute(sql`
         INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, params, queued_at)
         SELECT ${run.campaign_id}, ${runId}, ${runId}, (${done} + row_number() OVER (ORDER BY row_no) - 1) / ${chunkSize},
           row_no, recipient_normalised, params, ${runCreatedAt(runId)}
         FROM (SELECT * FROM (${eligible}) e WHERE row_no > ${last} ORDER BY row_no LIMIT ${BATCH_ROWS}) b`);
-      return result.rowCount ?? 0;
+      const inserted = result.rowCount ?? 0;
+      await tx.execute(sql`UPDATE campaign_runs SET recipient_count = recipient_count + ${inserted} WHERE id = ${runId}`);
+      return inserted;
     });
     if (!inserted) break;
   }
@@ -103,9 +106,7 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
   const chunks = await withTx(db, async (tx) => {
     const run = await lockRun(tx, runId);
     if (run?.status !== 'materialising') return 0;
-    const { rows } = await tx.execute(sql`
-      SELECT count(*)::int AS n FROM deliveries WHERE first_run_id = ${runId} AND queued_at = ${runCreatedAt(runId)}`);
-    const n = (rows[0] as { n: number }).n;
+    const n = run.recipient_count;
     const chunkCount = Math.ceil(n / chunkSize);
     if (!n) {
       await tx.execute(sql`UPDATE campaign_runs SET status = 'done', materialised_at = now(), finished_at = now() WHERE id = ${runId}`);
@@ -113,7 +114,7 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
       return 0;
     }
     await tx.execute(sql`
-      UPDATE campaign_runs SET status = 'running', chunk_count = ${chunkCount}, recipient_count = ${n}, materialised_at = now(), progress_at = now()
+      UPDATE campaign_runs SET status = 'running', chunk_count = ${chunkCount}, materialised_at = now(), progress_at = now()
       WHERE id = ${runId}`);
     return chunkCount;
   });
