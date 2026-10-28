@@ -657,7 +657,7 @@
     ['queued', 'Not sent yet', 'Waiting its turn. Shown only while sending.'],
     ['bounced', 'Bounced', "The address doesn't exist or the mailbox refused it. Postman won't email this address again."],
     ['complained', 'Reported as spam', "Delivered, then the recipient marked it as spam. Postman won't email them again."],
-    ['failed', 'Failed', "Postman couldn't send it, even after trying again. It didn't reach the recipient."],
+    ['failed', 'Failed', "Postman couldn't send it, or the email service refused it. It didn't reach the recipient."],
     ['unconfirmed', 'Unconfirmed', "Handed over, but no result came back, so it may have arrived. Postman doesn't send these again, so nobody gets it twice."],
   ];
   const n = (x) => x.toLocaleString('en-SG');
@@ -787,6 +787,7 @@ single column at every width. Autosave: the indicator sits under the campaign na
 Done waits for a save in progress, as step changes do today (J2).
 
 ======================= Send live and after sending (Sprint 6: UX-32, UX-33; D-098) =======================
+States 8a-8i (confirm dialog) and 9a-9f (status page).
 Ready (#ready): Send is live, "Send to 4,812 recipients" (the will-receive count, P-8), described by "You'll see a summary
 before anything is sent."; Schedule stays aria-disabled, described only by "Scheduling arrives in a later release."
 (D-098 (1)). Activating Schedule then does nothing. Not ready: unchanged (one reason for both, naming what's left).
@@ -794,7 +795,7 @@ before anything is sent."; Schedule stays aria-disabled, described only by "Sche
 
 Confirm dialog (#confirm). The send route's answers (FE-48 contract) map to these states:
   in flight             -> 8c "Starting…": both buttons aria-disabled, Escape ignored, focus stays on the primary.
-  201/accepted          -> dialog closes; the page becomes Starting (9a); focus to the status heading (#run-h).
+  202 accepted          -> dialog closes; the page becomes Starting (9a); focus to the status heading (#run-h).
   5xx, 503, 429         -> 8d busy (danger): "We couldn't start sending. Nothing was sent." + Try again.
   no response / timeout -> 8e no reply (warning): we don't know; Try again is safe because the route is one-shot. On Go
                            back the page refetches the campaign, so if it did start, the officer sees the status page.
@@ -824,8 +825,8 @@ Status page (#run-*): read-only. No Rename, no Edit, no saved line, no Stop (D-0
   11:11 am, contact us." (start time + 15 min, linked to Contact us).
 Counts (run status API: queued, accepted, delivered, bounced, complained, failed, unconfirmed; "queued" here includes
 rows being sent right now. Per SA P-9 (notes/system-architect-sprint6-checklists.md) the counters are current-status
-counts and "not finished" = recipient_count − counted, which is the Not sent yet row; the row mapping is being checked
-in UX-35):
+counts and "not finished" = recipient_count − counted, which is the Not sent yet row. Delivered includes opened;
+Failed includes rejected (D-102)):
   total   = campaign_runs.recipient_count (can be a little under the reviewed count, P-8)
   Sending heading: "Sending: D of total done", D = total - queued (handed over, bounced, failed or unconfirmed). A
                    native progress bar shows the same D/total. Not "sent": D includes bounces and failures, and the
@@ -834,8 +835,8 @@ in UX-35):
   Sent sentence:   when bounced + failed + unconfirmed > 0, "B bounced, F failed and U are unconfirmed." naming only the
                    non-zero ones ("12 bounced.", "12 bounced and 2 are unconfirmed."); otherwise nothing extra.
   Table rows in this order with these meanings (as in the mockup); zero rows stay, in muted text; "Not sent yet" only
-  while Sending; a Total row last. If total differs from the reviewed will-receive count, the "To" line reads "4,809
-  from flu-oct.csv · 3 fewer than when you reviewed it: they unsubscribed or bounced since".
+  while Sending; a Total row last. The "To" line reads "<total> from flu-oct.csv · N left out when you reviewed it"
+  (no "fewer than when you reviewed it" line this sprint: the reviewed count isn't stored, D-102).
 Sent stays the success badge whatever the counts: "Sent with failures" waits for Retry (S-056). The page keeps
 polling after Sent because bounces and complaints arrive later.
 Polling: every 5 s while Starting or Sending, every 60 s after Sent for 24 hours, then stop; pause while the tab is

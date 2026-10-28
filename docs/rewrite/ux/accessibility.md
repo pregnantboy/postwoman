@@ -178,7 +178,7 @@ summary and updates the status region: "Using row 3, lim.mei@example.com."
 
 ### Send and status (UX-34, Sprint 6)
 
-Applies to `mockups/campaign-page.html` states 8a-8h and 9a-9e; components SendActions,
+Applies to `mockups/campaign-page.html` states 8a-8i and 9a-9f; components SendActions,
 SendConfirmDialog and RunStatus in `components.md`.
 
 **Send and Schedule (4.1.2, 1.3.1).** Ready: Send is a normal button. Schedule stays focusable with
