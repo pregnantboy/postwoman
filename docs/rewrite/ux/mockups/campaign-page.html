@@ -108,6 +108,7 @@
       <option value="confirm-changed">8f. Error: changed in another tab</option>
       <option value="confirm-blocked">8g. Error: something needs fixing</option>
       <option value="confirm-already">8h. Already sending</option>
+      <option value="confirm-allowlist">8i. Test environment: not on the allowlist</option>
     </optgroup>
     <optgroup label="After sending (read-only)">
       <option value="run-starting">9a. Starting</option>
@@ -115,6 +116,7 @@
       <option value="run-stale">9c. Sending, couldn't refresh</option>
       <option value="run-sent">9d. Sent</option>
       <option value="run-sent-problems">9e. Sent, some bounced or failed</option>
+      <option value="run-sent-none">9f. Sent, nobody left to send to</option>
     </optgroup>
   </select>
 </div>
@@ -622,6 +624,7 @@
     retry: btnBack() + btnMain('Try again', 'send'),
     reload: btnMain('Load the latest version'),
     fix: btnMain('Go back to the campaign'),
+    back: btnBack(),
     status: btnMain('See sending status'),
   };
   const alertBox = (kind, icon, title, body) => `<div class="alert alert-${kind}" id="c-err" tabindex="-1"><svg aria-hidden="true"><use href="#${icon}"/></svg><div><p class="alert-title">${title}</p>${body}</div></div>`;
@@ -637,10 +640,12 @@
       '<p>Load the latest version and check it before you send.</p>') },
     'confirm-blocked': { b: 'fix', err: alertBox('danger', 'fix', 'Something needs fixing before you can send. Nothing was sent.',
       '<ul class="list-disc pl-5 mt-1"><li>Recipients are still being checked: wait for checking to finish</li></ul><p class="mt-1">This changed after you opened this summary, for example a new file uploaded in another tab.</p>') },
+    'confirm-allowlist': { b: 'back', err: alertBox('danger', 'fix', "312 recipients aren't on this test environment's allowlist. Nothing was sent.",
+      '<p>Upload a file with only test addresses, for example ones ending in @simulator.amazonses.com.</p>') },
     'confirm-already': { b: 'status', err: alertBox('info', 'info', 'This campaign has already started sending.',
       '<p>It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.</p>') },
   };
-  const NOTICE = `<div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg><div><p class="alert-title">Test environment</p><p>Only addresses on this environment's allowlist get this email. Everyone else is counted as "Not sent (test environment)".</p></div></div>`;
+  const NOTICE = `<div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg><div><p class="alert-title">Test environment</p><p>Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.</p></div></div>`;
   const confirmDlg = (k) => tpl('dlg-confirm')
     .replace('{ERROR}', CONFIRM[k].err || '').replace('{NOTICE}', CONFIRM[k].notice ? NOTICE : '').replace('{BUTTONS}', BTNS[CONFIRM[k].b]);
   Object.keys(CONFIRM).forEach((k) => { views[k] = () => hub('ready'); });
@@ -690,6 +695,10 @@
       s: '<p>12 bounced, 3 failed and 2 are unconfirmed. What each means is below.</p><p>Finished at 11:04 am SGT. Results from email providers can keep arriving for a few hours, so these numbers may still change.</p>',
       u: upd('11:20:12 am'), feedback: true,
       c: counts({ delivered: 4770, accepted: 24, queued: 0, bounced: 12, complained: 1, failed: 3, unconfirmed: 2 }, true) },
+    // D-101 (5): everyone left unsubscribed or joined the blacklist between Send and the start; the run ends with 0.
+    'run-sent-none': { badge: ['success', 'ok', 'Sent'], bar: 'success', h: 'Nobody was left to send to',
+      s: "<p>Between your review and the start of sending, everyone who was going to get this email either unsubscribed or had an earlier email bounce or get reported as spam. Postman didn't send any emails.</p><p>Finished at 10:56 am SGT. To send this message to other people, create a new campaign.</p>",
+      u: upd('10:56:09 am'), feedback: true, c: '' },
   };
   // Legacy prefills the officer's address in the FormSG feedback form (legacy/frontend/src/components/dashboard/create/util.ts:47-49).
   const FEEDBACK = '<p><a href="https://form.gov.sg/6465cefc1e7d8b0012576d6a?6357af36c23cd700125f9d7c=ian@open.gov.sg" target="_blank" rel="noopener">Tell us how this went</a> <span class="text-sm" style="color:var(--muted-foreground)">(opens a form in a new tab)</span></p>';
@@ -709,7 +718,7 @@
   // What the page's status region says at that moment (UX-34): state changes only, never per-poll counts.
   const statusText = { 'to-checking': 'Still checking. 7,100 rows checked so far.', 'test-sent': 'Test sent to ian@open.gov.sg at 10:42 am, using row 2.', stale: '',
     'run-sending': 'Sending started.', 'run-stale': "Couldn't refresh. Retrying.", 'run-sent': 'Sending finished. Sent to 4,812 of 4,812.',
-    'run-sent-problems': 'Sending finished. Sent to 4,795 of 4,812.' };
+    'run-sent-problems': 'Sending finished. Sent to 4,795 of 4,812.', 'run-sent-none': "Finished. Nobody was left to send to, so no emails were sent." };
   const sel = document.getElementById('state');
   const show = () => {
     const id = location.hash.slice(1) in views ? location.hash.slice(1) : 'new';
@@ -794,25 +803,30 @@ Confirm dialog (#confirm). The send route's answers (FE-48 contract) map to thes
   409 send_blocked      -> 8g: list each code's blocker using the section-flag wording above (one source of wording);
                            one button "Go back to the campaign" (closes, refetches, focus to the first flagged section
                            heading). An unknown code shows "Something on the campaign changed. Check it and try again."
-  409 already sending   -> 8h (info): one button "See sending status" (closes, shows the status page). Escape same.
+  409 already_sent      -> 8h (info): one button "See sending status" (closes, shows the status page). Escape same.
+                           Also what a retry after 8e gets when the first request did start the run (D-100).
+  409 send_blocked with not_allowlisted (non-prod only, D-101) -> 8i (danger): "<count> recipients aren't on this test
+                           environment's allowlist. Nothing was sent." / "Upload a file with only test addresses, for
+                           example ones ending in @simulator.amazonses.com." Go back only. "1 recipient isn't" for one.
+                           Shown on its own even when other blocker codes come with it, since fixing the file is first.
   Anything else         -> 8d copy. Never a raw server message, never a silent close (D-009).
 Errors sit above the summary so they're seen without scrolling, and the summary stays for context.
-Test environment (8b): in non-production the dialog always shows the "Test environment" notice; refused addresses are
-counted as "Not sent (test environment)" on the status page (an extra row, non-prod only, "Not on this environment's
-allowlist, so Postman didn't send it."), and the Sent sentence adds "N weren't sent because this is a test
-environment." If SA-30 rules that the route refuses the whole send instead, its error is 8d's layout with "None of
-your recipients are on this environment's allowlist. Nothing was sent." / "Use test addresses, for example
-@simulator.amazonses.com." and Go back only.
+Test environment (8b): in non-production the dialog always shows the "Test environment" notice. The route refuses the
+whole send when any recipient is outside the allowlist (D-101), so 8i is the refusal and the status page has no
+allowlist row. (The worker's backstop records a stray row as Failed, which the Failed meaning already covers.)
 
 Status page (#run-*): read-only. No Rename, no Edit, no saved line, no Stop (D-098 (3)). Header badge and run status:
   campaign_runs.status materialising -> Starting (9a); running -> Sending (9b); done -> Sent (9d/9e).
+  done with recipient_count 0 (D-101 (5): everyone left unsubscribed or was blacklisted between Send and the start)
+  -> 9f: Sent badge, heading "Nobody was left to send to", no table, the feedback link; goes straight from Starting.
   Starting shows no table (nothing to count yet). If it's still Starting after 2 minutes, the sentence becomes "This is
   taking longer than usual. You don't need to do anything, and nobody gets the email twice. If it's still starting at
   11:11 am, contact us." (start time + 15 min, linked to Contact us).
 Counts (run status API: queued, accepted, delivered, bounced, complained, failed, unconfirmed; "queued" here includes
-rows being sent right now; proposed: opened counts as delivered and rejected as failed, so the seven cover every
-delivery row and Total matches; FE-56 to confirm):
-  total   = sum of all seven (equals the run's deliveries; can be a little under the reviewed count, P-8)
+rows being sent right now. Per SA P-9 (notes/system-architect-sprint6-checklists.md) the counters are current-status
+counts and "not finished" = recipient_count − counted, which is the Not sent yet row; the row mapping is being checked
+in UX-35):
+  total   = campaign_runs.recipient_count (can be a little under the reviewed count, P-8)
   Sending heading: "Sending: D of total done", D = total - queued (handed over, bounced, failed or unconfirmed). A
                    native progress bar shows the same D/total. Not "sent": D includes bounces and failures, and the
                    Sent heading's T below excludes them, so "sent" would drop at the switch to Sent.

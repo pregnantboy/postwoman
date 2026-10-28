@@ -211,6 +211,7 @@ one the checklist uses) announces **state changes only**, never counts as they c
 | Dialog closes after a successful send | Nothing: focus moves to the "Starting…" heading, which is read. |
 | Starting → Sending | "Sending started." |
 | Sending → Sent | "Sending finished. Sent to 4,795 of 4,812." |
+| Starting → Sent with nobody left (9f) | "Finished. Nobody was left to send to, so no emails were sent." |
 | First failed poll | "Couldn't refresh. Retrying." (once, not on every retry) |
 | Refreshing works again | Nothing; the visible line returns to "Updated …". |
 | Counts change while sending, or after Sent | Nothing. The banner, `progress` and table are not live regions. |
