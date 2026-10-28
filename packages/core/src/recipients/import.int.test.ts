@@ -69,6 +69,18 @@ const imp = async (id: number) =>
 const rows = (id: number) => q(`SELECT row_no, recipient_normalised, params, problem, reason FROM import_rows WHERE import_id = $1 ORDER BY row_no`, [id]);
 
 describe('jobs:import', () => {
+  it('a campaign sent while its file was checked keeps the file it was sent with: the new import is superseded, never ready (SA-30 R3)', async () => {
+    const sentWith = await upload('recipient\na@example.com\n');
+    await runImport(deps, sentWith.id);
+    await q(`UPDATE campaigns SET status = 'sending' WHERE id = $1`, [campaign]);
+    const late = await upload('recipient\nb@example.com\n');
+    await runImport(deps, late.id);
+    expect((await imp(sentWith.id)).status).toBe('ready');
+    expect((await imp(late.id)).status).toBe('superseded');
+    expect(await rows(late.id)).toEqual([]); // its rows go, like any superseded import's
+    expect(deleted).toContain(late.key);
+  });
+
   it('flags row problems, keeps spreadsheet row numbers, then flips to ready and deletes the file', async () => {
     const csv = [
       '﻿Recipient,Na​me,Clinic', // row 1: BOM, zero-width space, capitals (legacy header rule)
