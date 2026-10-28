@@ -1068,10 +1068,12 @@ lose them at review.
 6. Wait 15 minutes after Sent for late events, then run the checks in section E.
 
 Expected, scaled from FE-51: materialise a few seconds (1M rows in 11.1 s locally); sending about 24 min at 350/s;
-peak Redis memory about 20 MiB (4 MiB per 100k); **0 reconciler stalls** in a clean run. **Send to Sent includes a tail:**
-any row left `sending` (an `ambiguous` SES call or a killed task) is swept only when the run has made no progress for
-2 minutes and its 180 s lease is over, which adds about 3-4 minutes after the last send (FE-51: 211 s). So run A meets
-25 min only if no row ends `unconfirmed`. Also record the last `sent_at`, so a miss can be told apart from the tail.
+peak Redis memory about 20 MiB (4 MiB per 100k); **0 reconciler stalls** in a clean run. **Tail (D-104 (4a)):** a live worker writes
+an `ambiguous` result as `unconfirmed` itself, so a clean run, or one with late ambiguous calls, goes from its last
+chunk to Sent with **no tail**. Only rows left `sending` by a dead worker wait for the reconciler: 2 minutes without
+progress plus up to a minute for the next tick (and the 180 s lease for rows claimed in the last 3 minutes), so a run
+with a fault near its end can take 3-5 minutes longer (FE-51: 211 s). Record the last `sent_at` too, so a miss can be
+told apart from that tail.
 
 #### D. What to watch during the run
 
@@ -1097,7 +1099,8 @@ Run these as an operator through the SSM DB session (§3), with `$run` = the run
    `SELECT finished_at - created_at FROM campaign_runs WHERE id = $run;` (Send to Sent) and
    `SELECT max(sent_at) - (SELECT created_at FROM campaign_runs WHERE id = $run) FROM deliveries WHERE active_run_id = $run;`
    (Send to last send). **Pass** if Send to Sent ≤ 25 min, **or** if Send to last send ≤ 25 min and the only reason
-   Sent came later is the sweep tail of `unconfirmed` rows that E2 explains (section C).
+   Sent came later is the dead-worker tail of `unconfirmed` rows that E2 explains (section C). A clean run A should
+   show no tail at all.
 2. **Every row accounted for:**
    `SELECT status, error_class, count(*) FROM deliveries WHERE active_run_id = $run GROUP BY 1, 2;`
    No `queued` or `sending` left; `unconfirmed` ≤ 0.1% (500 rows); **no `failed` row at all**. Throttling never fails
