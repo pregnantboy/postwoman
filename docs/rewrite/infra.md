@@ -740,7 +740,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Area | Alarm |
 |---|---|
 | API | ALB 5xx > 1% for 5 min; p95 > 2 s |
-| Queues | SQS `provider-events` oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; **stuck runs**, reconciler re-enqueues > 0 (signals lost jobs) and **reconciler heartbeat missing**, as defined in §7.1 |
+| Queues | SQS `provider-events` oldest > 5 min; DLQ > 0; `job_failed` > 0 per 5 min (§7.1); **stuck runs**, reconciler re-enqueues > 0 (signals lost jobs) and **reconciler heartbeat missing**, as defined in §7.1 |
 | Delivery health | `unconfirmed` deliveries > 0.1% of a run; `account_blocked` > 0 (§7.1) |
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
 | Aurora | CPU > 70% (writer and reader); connections > 80%; oldest transaction > 10 min; **`AuroraReplicaLag` > 2 s for 5 min** (normally milliseconds); `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
@@ -768,6 +768,9 @@ put ids in the log line as plain properties.
 | `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
+| `ses_event_deferred` (count) | ingest, an event left on the queue because its row is `sending` (SA-30 P-8, E18) | — | None; sizes visibility and `maxReceiveCount`; FE-51 records it |
+| `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
+| `job_failed` (count) | worker, BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
 the SES row above.
@@ -854,7 +857,9 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
   216 MB and each import adds about 25 MB, flat in the row count. **No `--max-old-space-size` cap**: a 160 MB heap
   would keep a pure import under 300 MB but risks out-of-memory kills for later jobs (exports); the memory alarm in §7 covers it.
 - Each import holds a session advisory lock on its own pool client for the whole run (IE-21), so one import uses
-  2 of the task's `DB_POOL_MAX` 10 connections.
+  2 of the task's connections. From Sprint 6 worker-jobs also runs 4 ingest loops (one connection each per batch),
+  materialise and the reconciler, so **worker-jobs sets `DB_POOL_MAX=15`** (two imports 4 + ingest 4 + materialise 1 +
+  reconciler 1 + partition maintenance 1 = 11, with room; IE-26).
 - Event ingest of about 1-1.5 M events per 500k campaign (architecture §6.3) arrives over hours and
   is batched per SQS receive (10 messages).
 
@@ -967,8 +972,8 @@ updates (no `SEND` events), so about 2,000-3,500 row writes/s at 360 emails/s, p
 
 **API.** Min 2, max 6 tasks (1 vCPU / 2 GB), scaling on ALB requests per target and CPU at 60%.
 
-**Max DB connections at full scale.** api 6 × 10, plus worker-send 6 × 10, plus worker-jobs 3 × 10,
-plus migrate 5, gives about 155.
+**Max DB connections at full scale.** api 6 × 10, plus worker-send 6 × 10, plus worker-jobs 3 × 15,
+plus migrate 5, gives about 170.
 
 **Load test before launch** (staging temporarily at prod Aurora + ElastiCache classes, with a reader):
 - Acceptance (backlog S-052b): a **500k-recipient** campaign at the D-028 campaign rate. That is
@@ -1217,7 +1222,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
     D-101 (1)).
   - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`.
   - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY`, `SEND_INFLIGHT_PER_JOB`.
-  - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
+  - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`, `DB_POOL_MAX=15`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
   - Both worker services: `stopTimeout` 120 s (§9, §6.2).
   - IAM (§4.3): `ses:FromAddress` condition on every `ses:SendEmail` grant; `worker-jobs` gets `kms:Decrypt` on `data`
     via SQS.
