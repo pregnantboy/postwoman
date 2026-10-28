@@ -100,7 +100,7 @@ committed in the same step. Nobody pushes or opens PRs.
 | IE-27 | Review FE-48..FE-51 infra-facing changes | commit ranges | messages; `docs/rewrite/notes/infra-expert-sprint6-checklist.md` | Config keys, compose, worker roles, metrics match IE-25; `docker compose config` parses; pass/fail with file:line | done (04750e8, d029611) |
 | IE-28 | Review FE-53, FE-54 | commit ranges | same | Fake event shape matches real SES; SQS consumer settings and DLQ match IE-25 | done (FE-53 b9872dd; FE-54 failed on unguarded SQS delete, fixed d0c9509, pass) |
 | IE-29 | 500k staging load-test runbook | backlog S-052b; FE-51 note; infra.md §9 | `infra.md` (new section) | Steps the human runs after Pulumi staging: SES mailbox-simulator recipients, quota and limiter values, what to watch, pass criteria (500k at 360/s in ≤ 25 min, zero duplicates, zero throttling failures left `failed`), how to clean up | done (76da0e2, 22278fb, 496304a) |
-| IE-30 | Keep infra.md in step + Pulumi notes | sprint code | `infra.md` | Matches the code at sprint end; new env, IAM, alarms listed for the human's Pulumi | todo |
+| IE-30 | Keep infra.md in step + Pulumi notes | sprint code | `infra.md` | Matches the code at sprint end; new env, IAM, alarms listed for the human's Pulumi | done (bc841f7, infra.md v0.15; §13 Sprint 6 Pulumi checklist) |
 
 ## ux-designer (designs and reviews; no shell, PM commits `ux/`)
 
