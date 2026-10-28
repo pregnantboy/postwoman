@@ -42,7 +42,10 @@ export function createSendWorker({
       }
       for (const [cls, n] of Object.entries(classes)) metric(logger, 'worker-send', 'send_result', n, { class: cls }, { runId, chunkNo });
       if (result.stop) logger.warn({ runId, chunkNo, stop: result.stop, classes: result.classes }, 'chunk stopped early');
-      if (result.finished) logger.info({ runId }, 'run done');
+      if (result.finished) {
+        logger.info({ runId }, 'run done');
+        metric(logger, 'worker-send', 'run_unconfirmed_pct', await delivery.unconfirmedPct(send.db, runId), {}, { runId });
+      }
 
       if (result.stop === 'account_blocked') {
         // Ops clear the cause, then resume the `send` queue (README, FE-52). The alarm reads send_result{class=account_blocked}.

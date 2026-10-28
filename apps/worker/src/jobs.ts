@@ -1,21 +1,24 @@
 import { WorkerPro, type JobPro } from '@taskforcesh/bullmq-pro';
 import type { Logger } from 'pino';
-import { delivery, JOBS_QUEUE, recipients, type Redis } from '@postwoman/core';
+import { delivery, JOBS_QUEUE, recipients, type JobsQueue, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 /**
- * The `jobs` queue worker (worker-jobs, arch §4.3): imports and materialise for now; exports and the
- * rest join as they land. Job data carries ids only; logs name the job, never rows or file names (IE-21).
+ * The `jobs` queue worker (worker-jobs, arch §4.3): imports, materialise and the reconciler for now;
+ * exports and the rest join as they land. Job data carries ids only; logs name the job, never rows or
+ * file names (IE-21).
  */
 export function createJobsWorker({
   connection,
   imports,
   materialise,
+  reconcile,
   logger,
 }: {
   connection: Redis;
   imports: recipients.ImportDeps;
   materialise: delivery.MaterialiseDeps;
+  reconcile: delivery.ReconcileDeps;
   logger: Logger;
 }) {
   const worker = new WorkerPro(
@@ -23,6 +26,7 @@ export function createJobsWorker({
     async (job: JobPro) => {
       if (job.name === recipients.IMPORT_JOB) return recipients.runImport(imports, (job.data as { importId: number }).importId);
       if (job.name === delivery.MATERIALISE_JOB) return delivery.materialise(materialise, (job.data as { runId: number }).runId);
+      if (job.name === delivery.RECONCILE_JOB) return reconcileTick(reconcile, logger);
       logger.warn({ job: job.name }, 'no processor yet');
     },
     { connection },
@@ -38,4 +42,23 @@ export function createJobsWorker({
     }
   });
   return worker;
+}
+
+/** The reconciler runs every minute as a BullMQ job scheduler (arch §7.2): one per type, upserted at start. */
+export const scheduleReconciler = (jobs: JobsQueue) =>
+  jobs.upsertJobScheduler('reconciler', { every: 60_000 }, { name: delivery.RECONCILE_JOB, opts: { removeOnComplete: true, removeOnFail: true } });
+
+/** One tick plus its metrics (infra.md §7.1); the heartbeat only after it succeeded, so a missing one alarms. */
+async function reconcileTick(deps: delivery.ReconcileDeps, logger: Logger) {
+  const r = await delivery.reconcile(deps);
+  const m = (name: string, value: number, dims: Record<string, string> = {}, props: object = {}) => metric(logger, 'worker-jobs', name, value, dims, props);
+  if (r.reenqueued) m('reconciler_reenqueued', r.reenqueued);
+  if (r.unconfirmed) m('unconfirmed_marked', r.unconfirmed);
+  for (const runId of r.finished) m('run_unconfirmed_pct', await delivery.unconfirmedPct(deps.db, runId), {}, { runId });
+  const counts = await deps.send.getJobCounts('waiting', 'active', 'delayed');
+  m('runs_running', r.running);
+  m('runs_stalled', r.stalled);
+  for (const state of ['waiting', 'active', 'delayed'] as const) m(`send_${state}`, counts[state] ?? 0);
+  m('job_heartbeat', 1, { job: 'reconciler' });
+  if (r.stalled) logger.warn({ ...r }, 'reconciler found stalled runs');
 }

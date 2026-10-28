@@ -58,6 +58,7 @@ describe('jobs worker', () => {
       connection,
       logger: pino({ level: 'silent' }),
       materialise: { db: app.db, send: createSendQueue(producer), chunkSize: 50 },
+      reconcile: { db: app.db, jobs, send: createSendQueue(producer) },
       imports: {
         db: app.db,
         pool: app.pool,

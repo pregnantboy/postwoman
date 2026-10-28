@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, delivery, runMigrations } from '@postwoman/core';
 import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createJobsWorker } from './jobs.js';
 import { createSendWorker, limiterMax } from './send.js';
 
@@ -50,16 +50,31 @@ beforeEach(async () => {
   await hook({});
 });
 
+// R30 after every test: per campaign, the counters equal the rows, and recipient_count − counted = queued + sending.
+afterEach(async () => {
+  const rows = await q(`
+    SELECT c.id,
+      (SELECT coalesce(jsonb_object_agg(status, n), '{}') FROM (SELECT status, count(*)::int n FROM deliveries WHERE campaign_id = c.id AND status NOT IN ('queued', 'sending') GROUP BY status) x) AS rows,
+      (SELECT jsonb_strip_nulls(jsonb_build_object('accepted', nullif(sum(accepted), 0), 'failed', nullif(sum(failed), 0), 'unconfirmed', nullif(sum(unconfirmed), 0))) FROM campaign_stats_shards WHERE campaign_id = c.id) AS counted,
+      (SELECT coalesce(sum(recipient_count), 0)::int FROM campaign_runs WHERE campaign_id = c.id) - (SELECT count(*)::int FROM deliveries WHERE campaign_id = c.id AND status IN ('queued', 'sending'))
+        - (SELECT coalesce(sum(accepted + failed + unconfirmed), 0)::int FROM campaign_stats_shards WHERE campaign_id = c.id) AS gap
+    FROM campaigns c`);
+  for (const r of rows) {
+    expect(r.counted ?? {}, `campaign ${r.id}`).toEqual(r.rows);
+    expect(r.gap, `campaign ${r.id}`).toBe(0);
+  }
+});
+
 /** Both workers as main.ts wires them (role=all), on their own connections. */
-async function stack(rate = 500) {
+async function stack(rate = 500, sesEndpoint = endpoint) {
   const connection = createRedis(redisUrl, { blocking: true });
   const producer = createRedis(redisUrl);
   const send = createSendQueue(producer);
   await send.resume();
   const jobs = createJobsQueue(producer);
-  const config = { SES_MAX_SEND_RATE: rate, SEND_CHUNK_SIZE: 50, SEND_JOB_CONCURRENCY: 8, SES_ENDPOINT: endpoint, SEND_INFLIGHT_PER_JOB: 10 };
+  const config = { SES_MAX_SEND_RATE: rate, SEND_CHUNK_SIZE: 50, SEND_JOB_CONCURRENCY: 8, SES_ENDPOINT: sesEndpoint, SEND_INFLIGHT_PER_JOB: 10 };
   const workers = [
-    createJobsWorker({ connection, logger, materialise: { db: app.db, send, chunkSize: 50 }, imports: { db: app.db, pool: app.pool, uploads: { get: async () => null, delete: async () => undefined } } }),
+    createJobsWorker({ connection, logger, materialise: { db: app.db, send, chunkSize: 50 }, reconcile: { db: app.db, jobs, send }, imports: { db: app.db, pool: app.pool, uploads: { get: async () => null, delete: async () => undefined } } }),
     createSendWorker({
       connection,
       queue: send,
@@ -71,6 +86,7 @@ async function stack(rate = 500) {
   return {
     send,
     jobs,
+    producer,
     async close() {
       await Promise.all(workers.map((w) => w.close()));
       await jobs.close();
@@ -162,6 +178,42 @@ describe('worker-send', () => {
       await until(async () => (await runState(run)) === 'done');
       expect(await statuses(run)).toEqual({ accepted: 60 });
       expect((await stats()).duplicateDeliveryIds).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('Redis flushed mid-run: the reconciler re-adds the lost chunks and the run completes with no duplicates (R29)', async () => {
+    const s = await stack();
+    try {
+      const { run } = await sent(1500); // 30 chunks, about five limiter windows
+      await delivery.enqueueMaterialise(s.jobs, run);
+      await until(async () => ((await statuses(run)).accepted ?? 0) >= 300);
+      await s.producer.flushall(); // every job, the limiter and the groups are gone (ElastiCache failover without AOF)
+      await until(async () => {
+        await delivery.reconcile({ db: app.db, jobs: s.jobs, send: s.send, stallMs: 1_500 });
+        return (await runState(run)) === 'done';
+      }, 120_000);
+      expect(await statuses(run)).toEqual({ accepted: 1500 });
+      expect(await stats()).toMatchObject({ accepted: 1500, duplicateDeliveryIds: [] });
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('not sent: rows go back to queued and the job retries; on its last attempt they fail (P-7: attemptsMade counts finished attempts)', async () => {
+    const s = await stack(500, 'http://127.0.0.1:1'); // nothing listens: ECONNREFUSED, the request never went out
+    try {
+      const { run } = await sent(3);
+      const recorder = { addBulk: async () => undefined } as unknown as typeof s.send;
+      await delivery.materialise({ db: app.db, send: recorder, chunkSize: 50 }, run);
+      await s.send.add('send', { runId: run, chunkNo: 0 }, { jobId: `send-${run}-0`, group: { id: String(run) }, attempts: 2, backoff: { type: 'fixed', delay: 50 }, removeOnComplete: true, removeOnFail: true });
+      await until(async () => ((await statuses(run)).failed ?? 0) > 0);
+      // Attempt 1 (attemptsMade 0) threw with its rows back to queued; attempt 2 (attemptsMade 1 = attempts - 1) failed
+      // the row it tried and completed. The rows it never reached stay queued for the reconciler.
+      expect(logs.filter((l) => l.msg === 'job failed').map((l) => l.attempt)).toEqual([1]);
+      expect(await statuses(run)).toEqual({ failed: 1, queued: 2 });
+      expect(await q(`SELECT attempt, error_class FROM deliveries WHERE first_run_id = $1 AND status = 'failed'`, [run])).toEqual([{ attempt: 2, error_class: 'not_sent_transient' }]);
     } finally {
       await s.close();
     }

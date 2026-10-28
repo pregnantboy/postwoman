@@ -1,9 +1,9 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, createRedis, createSendQueue, createUploadSource, delivery, loadConfig } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSendQueue, createUploadSource, delivery, loadConfig } from '@postwoman/core';
 import { startEventsConsumer } from './events.js';
-import { createJobsWorker } from './jobs.js';
+import { createJobsWorker, scheduleReconciler } from './jobs.js';
 import { createSendWorker } from './send.js';
 
 // `all` locally; `send` and `jobs` are the two ECS services (architecture.md §4.3).
@@ -14,17 +14,23 @@ const role = values.role as keyof typeof ROLES;
 if (!Object.hasOwn(ROLES, role)) throw new Error(`--role must be one of ${Object.keys(ROLES).join(', ')}`);
 
 const config = loadConfig(process.env, 'worker');
+// SES events ingest on the jobs role (infra.md §6.2). Locally an unset queue means no ingest; in AWS
+// worker-jobs must have it, or bounces and complaints would never reach the blacklist.
+const jobsRole = (ROLES[role] as readonly string[]).includes('jobs');
+if (jobsRole && config.NODE_ENV === 'production' && !config.SES_EVENTS_QUEUE_URL) throw new Error('Invalid config: SES_EVENTS_QUEUE_URL');
 const logger = pino({ level: config.LOG_LEVEL });
 const connection = createRedis(config.REDIS_URL, { blocking: true });
 const { db, pool, end } = createDb(config, logger);
 
 const sendQueue = createSendQueue(connection);
+const jobsQueue = createJobsQueue(connection);
 const workers = ROLES[role].map((queue) =>
   queue === 'jobs'
     ? createJobsWorker({
         connection,
         imports: { db, pool, uploads: createUploadSource(config) },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
+        reconcile: { db, jobs: jobsQueue, send: sendQueue },
         logger,
       })
     : createSendWorker({
@@ -44,14 +50,11 @@ const workers = ROLES[role].map((queue) =>
         },
       }),
 );
-// SES events ingest on the jobs role (infra.md §6.2). Locally an unset queue means no ingest; in AWS
-// worker-jobs must have it, or bounces and complaints would never reach the blacklist.
-const jobsRole = (ROLES[role] as readonly string[]).includes('jobs');
-if (jobsRole && config.NODE_ENV === 'production' && !config.SES_EVENTS_QUEUE_URL) throw new Error('Invalid config: SES_EVENTS_QUEUE_URL');
 const events =
   jobsRole && config.SES_EVENTS_QUEUE_URL
     ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger })
     : null;
+if (jobsRole) await scheduleReconciler(jobsQueue); // every minute (SA-30 P-10)
 logger.info({ role, queues: ROLES[role], sesEvents: !!events }, 'worker started');
 
 process.on('SIGTERM', async () => {
