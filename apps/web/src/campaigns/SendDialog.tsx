@@ -141,10 +141,10 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
       blocked: () =>
         box('danger', 'Something needs fixing before you can send. Nothing was sent.', (
           <>
-            <ul className="mt-1 list-disc pl-5">
+            <ul className="mt-1 mb-2 list-disc pl-5">
               {failure.kind === 'blocked' && failure.blockers.map((b, i) => <li key={i}>{blockerLine(b, review?.filename)[0]}</li>)}
             </ul>
-            <p className="mt-1">This changed after you opened this summary, for example in another tab.</p>
+            <p>This changed after you opened this summary, for example in another tab.</p>
           </>
         )),
       allowlist: () => {
