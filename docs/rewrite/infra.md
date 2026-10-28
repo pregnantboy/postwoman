@@ -847,8 +847,9 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
   calls in flight (pacing keeps the real number near 5).
 - Use an SES client with a keep-alive HTTPS agent and `maxSockets` of about 100 (≥ 8 × 10). The SDK default of
   50 caps concurrency.
-- CPU is the open question: rendering at 350/s on 1 vCPU is unmeasured (legacy measured about 200/s per process,
-  `legacy/docs/sending.md:126`). FE-51 records worker CPU; if a task runs hot, the CPU step below adds a second one.
+- CPU: FE-51 measured one worker at 350/s using 29% median, 47% peak of one core and 286 MiB, with event ingest in the
+  same process (legacy measured about 200/s per process, `legacy/docs/sending.md:126`). Staging confirms on Fargate;
+  if a task runs hot, the CPU step below adds a second one.
 - One task covers 350/s; a second comes from scaling. Autoscaling: min 1, max 6. **Not target tracking on waiting jobs:** the global limiter keeps
   thousands of chunk jobs waiting for the whole of a large run by design, so that target would always ask for the
   maximum. Instead, step scaling on `send_waiting` (§7.1): > 0 → 2 tasks; plus one task when CPU > 70% for 5 min, up
@@ -1010,10 +1011,13 @@ staging and prod alike.
 `DB_POOL_MAX` 10 stays enough for worker-send: 8 concurrent jobs, each holding a connection only for its claim and
 its result transaction.
 
-### 9.2 Runbook: 500k staging load test (IE-29, DRAFT)
+### 9.2 Runbook: 500k staging load test (IE-29)
 
-**Status: draft.** Gaps marked **[FE-51]** are filled from `docs/rewrite/notes/fullstack-engineer-s052b-load.md`
-when it lands. The human runs this after Pulumi staging exists. Nobody on the team runs it or calls AWS.
+**Status: ready for the human.** Local reference numbers come from FE-51
+(`docs/rewrite/notes/fullstack-engineer-s052b-load.md`, 1eb0925): one worker (`--role=all`, 8 × 10, rate 500) sent
+100k at 334/s with a 15 s injected throttle and a mid-chunk kill. Results: 0 duplicates, 0 failed, 7 `unconfirmed` from
+the kill; worker CPU median 29% and peak 47% of one core, 286 MiB; Redis peak 4 MiB; materialise of 1M rows took
+11.1 s. The human runs this after Pulumi staging exists. Nobody on the team runs it or calls AWS.
 
 **Goal (backlog S-052b, D-103):** a 500,000-recipient campaign sent at 350/s on a 500/s quota, from Send to Sent in
 **≤ 25 min**, with **zero duplicate sends** and **zero rows left `failed` because of throttling**. Run B adds failures
@@ -1030,7 +1034,7 @@ mid-send.
 | A5 | Config (§9.1): `SES_MAX_SEND_RATE=500` (7 jobs/s = 350/s); `SEND_CHUNK_SIZE=50`; `SEND_JOB_CONCURRENCY=8`; `SEND_INFLIGHT_PER_JOB=10`; `SES_OTHER_RATE_PER_S=90`; `RECIPIENT_ALLOWLIST` includes `*@simulator.amazonses.com` and the officer's own domain (`*@open.gov.sg`); worker-jobs `DB_POOL_MAX=15` | ECS task definitions |
 | A6 | **One real send first** (a test send to your own inbox): it proves the `ses:FromAddress` IAM condition (§4.3), and in the received headers `dkim=pass header.d=mail.postman.gov.sg`, SPF pass for `pw-bounce.mail.postman.gov.sg`, `dmarc=pass`. Also send one quoted and one non-ASCII sender name (Sprint 5 to-do) | Message arrives; Authentication-Results headers as listed |
 | A7 | Alarms from §7 and §7.1 deployed; a CloudWatch dashboard with the metrics in section D | Dashboard open before Send |
-| A8 | **[FE-51]** Worker CPU at 350/s on one task. If FE-51 shows one task can't hold 350/s on 1 vCPU, set worker-send minimum to 2 tasks (or `SEND_JOB_CONCURRENCY=4` with 2 tasks) | FE-51 note |
+| A8 | worker-send stays at 1 vCPU / 2 GB, `SEND_JOB_CONCURRENCY=8`, minimum 1 task: locally one worker carried 350/s at 29% median, 47% peak CPU, while also ingesting the events (FE-51). Fargate confirms it in section D | FE-51 note |
 
 #### B. The recipients file
 
@@ -1062,8 +1066,11 @@ lose them at review.
 5. Leave the run alone. Watch section D. The run ends when the status page shows Sent.
 6. Wait 15 minutes after Sent for late events, then run the checks in section E.
 
-**[FE-51]** Expected materialise time for 500k (local: 1M rows with 771k eligible took 11.1 s, b71f809), expected peak
-Redis memory (FE-51's 100k peak × 5) and the expected number of reconciler stalls.
+Expected, scaled from FE-51: materialise a few seconds (1M rows in 11.1 s locally); sending about 24 min at 350/s;
+peak Redis memory about 20 MiB (4 MiB per 100k); **0 reconciler stalls** in a clean run. **Send to Sent includes a tail:**
+any row left `sending` (an `ambiguous` SES call or a killed task) is swept only when the run has made no progress for
+2 minutes and its 180 s lease is over, which adds about 3-4 minutes after the last send (FE-51: 211 s). So run A meets
+25 min only if no row ends `unconfirmed`. Also record the last `sent_at`, so a miss can be told apart from the tail.
 
 #### D. What to watch during the run
 
@@ -1075,9 +1082,9 @@ Redis memory (FE-51's 100k peak × 5) and the expected number of reconciler stal
 | `send_waiting` | Falls steadily from about 10,000 to 0 | Flat for 10 min: `runs_stalled` should fire; check workers and Redis |
 | `runs_stalled`, `job_failed`, `reconciler_reenqueued` | 0 in run A | Any non-zero in run A: record and investigate before signing off |
 | AWS/SES `Send` (1 min sum) | About 21,000/min | Mismatch with `accepted`: note it for the duplicate check |
-| worker-send CPU, task count | **[FE-51]** per task; 1-2 tasks | CPU > 70% for 5 min adds a task (§9) |
+| worker-send CPU, task count | About 30% median, under 50% peak (FE-51 local, with ingest in the same process); 1 task | CPU > 70% for 5 min adds a task (§9); sustained > 70% at 350/s means minimum 2 tasks or 4 × 2 |
 | Aurora writer CPU, commit latency, connections | CPU < 60%; connections about 170 at most | CPU > 60% or rising commit latency: §9 load-test gate (`db.r7g.xlarge`) |
-| ElastiCache engine CPU, memory | CPU < 50%; memory **[FE-51]** | CPU ≥ 50%: keep `cache.m7g.large` in prod; well below: consider `t4g.medium` (§9) |
+| ElastiCache engine CPU, memory | CPU < 50%; memory about 20 MiB above baseline (FE-51: 4 MiB per 100k) | CPU ≥ 50%: keep `cache.m7g.large` in prod; well below: consider `t4g.medium` (§9) |
 | SQS `provider-events` oldest message age, DLQ depth | Age < 1 min, DLQ 0 | Age > 5 min: worker-jobs scaling; DLQ > 0: read a message (no raw bodies in tickets) |
 | `ses_event_unexpected_state` | 0 | Any: a call classed `not_sent_transient` was in fact sent |
 
@@ -1085,7 +1092,9 @@ Redis memory (FE-51's 100k peak × 5) and the expected number of reconciler stal
 
 Run these as an operator through the SSM DB session (§3), with `$run` = the run id.
 
-1. **Duration ≤ 25 min:** `SELECT finished_at - created_at FROM campaign_runs WHERE id = $run;`
+1. **Duration ≤ 25 min:** `SELECT finished_at - created_at FROM campaign_runs WHERE id = $run;` and the last send,
+   `SELECT max(sent_at) - (SELECT created_at FROM campaign_runs WHERE id = $run) FROM deliveries WHERE active_run_id = $run;`.
+   If `finished_at` misses 25 min only because of the sweep tail (section C), report both numbers to the PM.
 2. **Every row accounted for:**
    `SELECT status, error_class, count(*) FROM deliveries WHERE active_run_id = $run GROUP BY 1, 2;`
    No `queued` or `sending` left; `unconfirmed` ≤ 0.1% (500 rows); **no `failed` row at all**. Throttling never fails
@@ -1110,8 +1119,8 @@ New labels (`lt2`), same file size. At about minutes 5, 10 and 15 of the send:
 - ElastiCache `TestFailover` on the primary;
 - Aurora `FailoverDBCluster`.
 
-Pass: E2 and E3 hold. Any `unconfirmed` rows are explained (at most one chunk's worth per killed task). The run
-finishes Sent, possibly past 25 min. `reconciler_reenqueued` and `runs_stalled` may fire and must return to 0.
+Pass: E2 and E3 hold. Any `unconfirmed` rows are explained (at most 8 × 50 per killed task; FE-51 saw 7). The run
+finishes Sent, possibly past 25 min (sweep tail). `reconciler_reenqueued` and `runs_stalled` may fire and must return to 0.
 
 #### G. Clean-up
 
