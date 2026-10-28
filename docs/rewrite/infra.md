@@ -354,7 +354,7 @@ Each ECS service has its own task role; the execution role is separate.
 |---|---|---|
 | `api` | `s3:PutObject` on `uploads/campaigns/*` and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
 | `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events` (not the DLQ), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs) | SES identity management, the DLQ (operators redrive it, §6.2) |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage` on `provider-events` (not the DLQ; the consumer calls nothing else, `apps/worker/src/events.ts`), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs) | SES identity management, the DLQ (operators redrive it, §6.2) |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
@@ -765,7 +765,7 @@ put ids in the log line as plain properties.
 | `job_heartbeat` (count) | worker-jobs, after each successful run of a job scheduler | `job` = `reconciler` (its tick includes the sweep, SA-30 P-10), `partition_maintenance` | reconciler: sum < 1 over 3 min; partition maintenance: < 1 over 2 h. Missing data is breaching |
 | `reconciler_reenqueued` (count) | reconciler | — | > 0 → warn (jobs were lost: Redis flush or failover) |
 | `unconfirmed_marked` (count) | reconciler's sweep step | — | > 0 → warn (an ambiguous SES call; FE-50) |
-| `run_unconfirmed_pct` | once, when a run becomes `done` | — | > 0.1 → alarm (the §7 delivery-health rule, computed per run where the run id is known) |
+| `run_unconfirmed_pct` (0-100) | once, when a run becomes `done`: by worker-send when a chunk finishes it, by worker-jobs when the reconciler does | — | > 0.1 → alarm on **both** `service` values (metric math `MAX` over the two, or one alarm each) |
 | `runs_stalled` (gauge) | reconciler tick: runs it found stalled (SA-30 P-10) | — | **Stuck runs:** > 0 in 10 consecutive minutes → alarm (re-adding jobs didn't help: paused queue, `account_blocked`, a broken worker) |
 | `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler tick (BullMQ `getJobCounts` on `send`) | — | None; `send_waiting` drives worker-send scaling (§9) |
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
@@ -1332,7 +1332,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **Planned for Sprint 6 (IE-25; IE-30 confirms against the code at sprint end).** Values per environment in §9.1.
   - Every app task (api, worker-send, worker-jobs): `RECIPIENT_ALLOWLIST` (required; prod gets `*` only after S-070,
     D-101 (1)).
-  - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`; optional `FEEDBACK_URL` (https prefix of the
+  - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (**the configuration set must exist before this api
+    deploys**: OTP and test mail name it, and SES answers `NotFoundException` for a missing set, so sign-in breaks); optional `FEEDBACK_URL` (https prefix of the
     "Tell us how this went" link, default legacy's FormSG form, D-100 (4); FE-56, 0cb4cfd).
   - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY` (8), `SEND_INFLIGHT_PER_JOB` (10).
   - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`, `DB_POOL_MAX=15`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
