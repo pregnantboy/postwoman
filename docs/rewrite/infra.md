@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.13, Sprint 5 as built (IE-24, code at 3d45b97): CSV upload path (§1.1, D-082), SPA served by `api` (S-014), test send and `rl:ses:other` (§6, §7, §9), sender domain `postman.gov.sg` (D-089).** Checked against:
+Owner: infra-expert. Status: **v0.14, Sprint 6 spec before code (IE-25): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and event contract (§6.1, §6.2), send-path config keys and worker-send env (§9.1), send and ingest metrics and alarms (§7), compose needs (§12), planned Pulumi deltas (§13).** v0.13 was Sprint 5 as built (IE-24, code at 3d45b97). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -72,7 +72,7 @@ the static `web` SPA.
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
 | PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Aurora PostgreSQL 17 (existing; D-050, D-051)**, engine **17.10 or later** (ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11), with the `pg_partman` extension installed by the human once per environment (§9). Prod: writer + 1 Aurora Replica in the other AZ, both `db.r7g.large`; the app uses the **cluster (writer) endpoint** and the **reader endpoint**. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Password auth** with the credentials in the DB URLs, held in Secrets Manager; **TLS required** (`rds.force_ssl = 1`; the app verifies the full chain and hostname with the bundled ap-southeast-1 RDS CA from `DB_SSL_ROOT_CERT`, D-053). No IAM DB auth for now (D-051). **No RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora's shared storage gives readers sub-second lag and failover in under a minute |
-| SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
+| SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 5). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days. Full settings in §6.2 | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
 | S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; deleted after import, 7-day backstop, §1.1), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`, S3 Bucket Key on), Block Public Access, TLS-only bucket policy; versioning on all **except `uploads`** (§1.1). **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, max age 3000 s; `attachments` also exposes `ETag` (browser multipart, S-044), `uploads` exposes nothing (§1.1). App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
 | Attachment malware scan (D-006) | None | GuardDuty Malware Protection for S3 on `attachments` only. EventBridge scan-result event → `worker` updates `scan_status`. Bucket policy **denies `GetObject` unless the tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND`**, except for the GuardDuty malware-protection role. That role (trusted by `malware-protection-plan.guardduty.amazonaws.com`) needs S3 read/tag permissions and `kms:Decrypt`/`GenerateDataKey` on `files` via S3 (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`). The bucket policy also **denies tagging `GuardDutyMalwareScanStatus` by any other principal**, so nobody can forge a clean tag. Copies, including the legacy migration copy, must not carry source tags | CSVs are not scanned: they are parsed as text and never served. SES virus-scans every outbound message, which covers transactional attachments |
@@ -354,14 +354,17 @@ Each ECS service has its own task role; the execution role is separate.
 |---|---|---|
 | `api` | `s3:PutObject` on `uploads/campaigns/*` and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
 | `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events`; `ses:SendEmail` from the system sender (digests, notifications) | SES identity management |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage`/`ChangeMessageVisibility` on `provider-events` (not the DLQ), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs) | SES identity management, the DLQ (operators redrive it, §6.2) |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
 **SES conditions.**
-- There is one sender identity (D-052), so `ses:SendEmail` is scoped to its single identity ARN plus the
-  configuration-set ARNs. Add a `ses:FromAddress` condition too if the app sends from a fixed list of
-  addresses on that domain.
+- There is one sender identity (D-052), so `ses:SendEmail` is scoped to its single identity ARN
+  `arn:aws:ses:ap-southeast-1:<account>:identity/mail.postman.gov.sg` plus the two configuration-set ARNs
+  `…:configuration-set/pw-<env>-tracking` and `…/pw-<env>-no-tracking` (SES v2 checks both resources when a
+  configuration set is named). The app sends from exactly one address (D-099), so add the condition
+  **`ses:FromAddress` = `info@mail.postman.gov.sg`**: stolen task credentials can't send as any other
+  address on a domain legacy also uses.
 - Add `aws:SourceVpce` = the `email` endpoint, so stolen task credentials can't send from outside the
   VPC.
 
@@ -441,32 +444,92 @@ There is **no session signing key**: the session cookie `__Host-pw_sess` is an o
 
 **KMS customer-managed keys per environment.** Each has annual rotation and key policies naming
 specific roles, never `*` in the account:
-- `data`: Aurora, snapshots, Backup vault, ElastiCache, SQS.
+- `data`: Aurora, snapshots, Backup vault, ElastiCache, SNS `ses-events`, SQS (§6.2 lists the service grants).
+  `worker-jobs` gets `kms:Decrypt` via SQS.
 - `files`: S3 (Bucket Key on). Used via S3 by `api` (`GenerateDataKey`, presigned PUTs) and `worker-jobs` (`Decrypt`), §1.1. Also granted to the GuardDuty malware-protection role via S3 (§1); without it, scans
   fail and the tag gate blocks every attachment.
 - `logs`: CloudWatch Logs, CloudTrail.
 
 ## 6. SES setup
 
-**Account settings (prod, `ap-southeast-1`):**
-- Production access.
-- Quota request: **max send rate ≥ 500/s, ≥ 5 M per 24 h** (§9; the real legacy quota is open, Q-012).
+**Account settings (`ap-southeast-1`, each environment's account):**
+- prod: production access; quota request **max send rate ≥ 500/s, ≥ 5 M per 24 h** (§9; the real legacy quota is open, Q-012).
+  staging: production access at ≥ 500/s for the load test (§2, §9). dev: sandbox.
 - **Account-level suppression list enabled for BOUNCE and COMPLAINT.** This backs up the app's
-  `email_blacklist` (architecture §5). A send to a suppressed address returns a bounce event, which
-  ingest maps to `skipped_blacklisted`.
+  `email_blacklist` (architecture §5). SES accepts a send to a suppressed address but doesn't deliver it, and counts it
+  under the `Bounce` metric, not `Reputation.BounceRate`
+  (`docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html`). Ingest maps that bounce to
+  `skipped_blacklisted`; its sub-type (`OnAccountSuppressionList`) is not stated in that page, so confirm it in staging.
+  The list is per account: Postwoman's starts empty, and legacy's stays in legacy's account (Q-I17).
+
+**Sender identity (D-099): `info@mail.postman.gov.sg`, the domain shared with legacy.**
+Every Postwoman email (campaign, test, OTP) comes from `info@mail.postman.gov.sg`, the address legacy sends from today
+(`legacy/backend/src/core/config.ts:842`). The domain identity **`mail.postman.gov.sg`** is verified in Postwoman's
+accounts as well as legacy's. SES allows one domain in several accounts, each with its own Easy DKIM keys, so legacy's
+records are not touched. The identity, its DKIM and MAIL FROM settings are created by IaC; the DNS records are added by
+the `postman.gov.sg` zone owner (Cloudflare, legacy's operators, `legacy/docs/downtime-procedure/index.md:20`; Q-030).
+
+| Record | Name | Value | One per | Notes |
+|---|---|---|---|---|
+| DKIM (Easy DKIM, RSA 2048) | `<token>._domainkey.mail.postman.gov.sg`, 3 names | CNAME `<token>.dkim.amazonses.com` | **account** (tokens differ per account) | dev, staging and prod all run the production image (`NODE_ENV=production`), so all three must send from exactly `info@mail.postman.gov.sg` (FE-48) and verify the identity: **9 CNAMEs in total**. dev needs it even in the sandbox, where the sender must be verified |
+| MAIL FROM MX | `pw-bounce.mail.postman.gov.sg` | `10 feedback-smtp.ap-southeast-1.amazonses.com` | region (one record serves all three Postwoman accounts) | Exactly one MX on the name. It must be a subdomain of the identity and not be used to send or receive mail (`docs.aws.amazon.com/ses/latest/dg/mail-from.html`). It must differ from legacy's MAIL FROM, which is not in the repo (Q-030 asks), so neither app's records depend on the other's lifecycle |
+| MAIL FROM SPF | `pw-bounce.mail.postman.gov.sg` | TXT `"v=spf1 include:amazonses.com ~all"` | region | AWS's published value. Behaviour on MX failure: **use default MAIL FROM**, so a DNS slip costs SPF alignment, not mail (DKIM still aligns) |
+| DMARC | none from Postwoman | — | — | See below |
+
+`bounce.postman.gov.sg` (v0.13) is withdrawn: it isn't under the new identity.
+
+**DMARC.** v0.13's plan for Postwoman to publish `_dmarc.postman.gov.sg` and move it from `p=none` to `p=reject` is
+withdrawn. The From domain carries live legacy mail, so the policy belongs to the zone owner, and any change affects
+both apps. Receivers look up `_dmarc.mail.postman.gov.sg`, then fall back to `_dmarc.postman.gov.sg`. Postwoman passes
+DMARC through:
+- **DKIM:** Easy DKIM signs with `d=mail.postman.gov.sg`, the From domain, so it aligns even under `adkim=s`;
+- **SPF:** `pw-bounce.mail.postman.gov.sg` aligns only under relaxed `aspf` (the default). Under `aspf=s`, DMARC still
+  passes on DKIM.
+
+So Postwoman's mail passes whatever policy exists, `p=reject` included, once its DKIM verifies. Before the first
+staging send: read the current record (Q-030) and get OGP access to its `rua` reports, so Postwoman's mail can be seen
+in them.
+
+**What sharing the domain means.**
+- Mailbox-provider reputation (Gmail, Outlook) is per domain, so Postwoman and legacy share it while both send. A bad
+  Postwoman campaign hurts legacy's inbox placement, and the reverse.
+- SES reputation (bounce and complaint rates, review, pause) is per account. An SES pause on one app doesn't stop the
+  other.
+- Events don't cross: each app names its own account's configuration set, so legacy's events never reach Postwoman's
+  queue, and Postwoman's never reach legacy's callback.
+- The Gmail and Yahoo bulk-sender rules (SPF or DKIM, DMARC, one-click unsubscribe) apply to the domain. One-click
+  unsubscribe comes with S-070, which D-098 (5) already puts before any send to citizens.
+
+**Alternative for dev and staging (PM call, only if the zone owner refuses 9 CNAMEs).** dev and staging could verify a
+non-prod subdomain such as `nonprod.mail.postman.gov.sg`. The `MAIL_FROM` check would then need the deployment
+environment (`APP_ENV`, §9.1), which the allowlist needs anyway. Recommendation: verify `mail.postman.gov.sg` in all
+three accounts. Staging is only a real rehearsal if it sends exactly as prod does, and dev stays in the sandbox.
+
+**App side.** `MAIL_FROM=info@mail.postman.gov.sg` in every AWS environment; production refuses anything else (D-099;
+FE-48 replaces the D-089 domain check at `packages/core/src/config.ts:64,75`). The display name is set per email:
+`"<from name> via Postman"` for campaigns and tests (D-066), `Postman` for OTP (D-089), RFC 5322/2047-encoded
+(`packages/core/src/providers/mail.ts`). SES tags (values `[A-Za-z0-9_-]`, never an address):
+- campaign mail: `delivery_id`, `run_id` (FE-49);
+- OTP: `kind=otp` (`packages/core/src/identity/otp.ts:117`);
+- test send: `kind=test`, `campaign=<id>` (`packages/core/src/campaigns/test-send.ts:227`).
 
 **Configuration sets: static, defined in IaC, not created at runtime.**
 - Legacy has two: `postman-email-open` (open tracking) and `postman-email-no-tracking`
   (`legacy/backend/src/core/config.ts:490-498`). Tracking can only be toggled per configuration set
   (`legacy/shared/src/clients/mail-client.class/index.ts:20-27`).
-- Postwoman keeps the same two: `pw-<env>-tracking` and `pw-<env>-no-tracking`.
+- Postwoman keeps the same two:
+  - **`pw-<env>-tracking`** for campaign mail. Legacy's worker always sends campaigns with the open-tracking set
+    (`legacy/worker/src/core/loaders/message-worker/email.class.ts:28`).
+  - **`pw-<env>-no-tracking`** for OTP and test sends now, and transactional mail with `disable_tracking` later (as
+    `legacy/backend/src/core/services/mail.service.ts:7-9`).
 - Each has:
-  - an SNS event destination to `ses-events`;
+  - an SNS event destination to `ses-events` (§6.2);
   - TLS policy `REQUIRE`;
   - reputation metrics enabled;
-  - a custom tracking domain for opens, if the human wants branded open links (optional).
+  - a custom tracking domain for opens, if the human wants branded open links (optional; without one the open pixel
+    loads from an AWS tracking host).
 - Event types: `DELIVERY`, `BOUNCE`, `COMPLAINT`, `REJECT`, `DELIVERY_DELAY`, plus `OPEN` on the
-  tracking set (architecture v3 §6.4).
+  tracking set (architecture §6.4).
   - `SEND` is omitted: the API already returns the message ID, and `unconfirmed` rows reconcile from
     any later event.
   - `RENDERING_FAILURE` is omitted because no SES templates are used.
@@ -474,31 +537,168 @@ specific roles, never `*` in the account:
   - Legacy subscribes to Sends (`legacy/README.md:180`).
 - useSend makes the same per-tracking-mode split, with four sets
   (`reference/usesend/apps/web/src/server/service/ses-settings-service.ts`).
-
-**Identities:**
-- **One Postwoman sender identity (D-052)** for every email, campaign and transactional: the **domain identity
-  `postman.gov.sg`** (D-089; the local part of the address is Q-027). Legacy sends from `mail.postman.gov.sg`
-  (`legacy/backend/src/core/config.ts:842-843`), a different name, so the two don't clash; SES lets the same
-  domain be verified in several accounts, each with its own DKIM selectors, so legacy's records stay untouched.
-  Created by IaC (Pulumi), DNS records added by the zone owner (Q-030: the zone sits in Cloudflare with legacy's
-  operators, `legacy/docs/downtime-procedure/index.md:20`):
-  - **Easy DKIM, 2048-bit:** three CNAMEs `<token>._domainkey.postman.gov.sg`;
-  - **custom MAIL FROM** `bounce.postman.gov.sg`: MX `10 feedback-smtp.ap-southeast-1.amazonses.com` and TXT
-    `v=spf1 include:amazonses.com -all`, so SPF aligns for DMARC; behaviour on MX failure "use default"
-    (`amazonses.com`) so a DNS slip delays alignment rather than sending;
-  - **DMARC** `_dmarc.postman.gov.sg`, one record shared by everything that sends as `postman.gov.sg`: start at
-    `p=none` with aggregate reports (`rua`) to a mailbox OGP reads; move to `p=quarantine` once a few weeks of
-    reports show only aligned mail from SES (and any other known senders); then `p=reject`. The zone owner sets
-    it; staging sends start at `p=none`.
-- **App side (as built, `packages/core/src/config.ts`):** `MAIL_FROM` is a bare address; production refuses one
-  outside `@postman.gov.sg` (api and worker). The display name is per email: `"<from name> via Postman"` for
-  campaigns and tests (D-066), `Postman` for OTP (D-089), RFC 5322/2047-encoded (`packages/core/src/providers/mail.ts`).
-  SES tags `kind=otp` / `kind=test` mark non-campaign mail. `ConfigurationSetName` is not sent yet: it comes with
-  S-060 (event ingest), as `pw-<env>-no-tracking` for non-campaign mail; until then account-level suppression
-  still applies.
 - **No agency custom From domains in MVP** (D-052; S-113 is below the cut line). Agencies publish no
   DNS records, the app creates no SES identities at runtime, and there is no admin console. If custom
   From domains return, they come back with the runtime identity flow and the IAM above.
+
+### 6.1 Event contract (FE-53's fake and FE-54's ingest both match this)
+
+With raw message delivery, the SQS message body **is** the SES event JSON: no SNS envelope, no SNS `MessageId`, no
+signature (`docs.aws.amazon.com/sns/latest/dg/sns-large-payload-raw-message-delivery.html`). Shapes are from
+`docs.aws.amazon.com/ses/latest/dg/event-publishing-retrieving-sns-examples.html`, with Postwoman's values filled in.
+
+A full campaign `Delivery` event:
+
+```json
+{
+  "eventType": "Delivery",
+  "mail": {
+    "timestamp": "2026-11-02T03:00:00.120Z",
+    "source": "\"Ministry of Health via Postman\" <info@mail.postman.gov.sg>",
+    "sourceArn": "arn:aws:ses:ap-southeast-1:111122223333:identity/mail.postman.gov.sg",
+    "sendingAccountId": "111122223333",
+    "messageId": "0107019a2b3c4d5e-6f708192-a3b4-c5d6-e7f8-091a2b3c4d5e-000000",
+    "destination": ["success+42@simulator.amazonses.com"],
+    "headersTruncated": false,
+    "headers": [
+      { "name": "From", "value": "\"Ministry of Health via Postman\" <info@mail.postman.gov.sg>" },
+      { "name": "To", "value": "success+42@simulator.amazonses.com" },
+      { "name": "Subject", "value": "Your flu jab reminder" }
+    ],
+    "commonHeaders": {
+      "from": ["\"Ministry of Health via Postman\" <info@mail.postman.gov.sg>"],
+      "to": ["success+42@simulator.amazonses.com"],
+      "messageId": "0107019a2b3c4d5e-6f708192-a3b4-c5d6-e7f8-091a2b3c4d5e-000000",
+      "subject": "Your flu jab reminder"
+    },
+    "tags": {
+      "ses:configuration-set": ["pw-prod-tracking"],
+      "ses:source-ip": ["10.30.16.25"],
+      "ses:from-domain": ["mail.postman.gov.sg"],
+      "ses:caller-identity": ["worker-send"],
+      "ses:outgoing-ip": ["192.0.2.10"],
+      "delivery_id": ["1234567"],
+      "run_id": ["89"]
+    }
+  },
+  "delivery": {
+    "timestamp": "2026-11-02T03:00:01.480Z",
+    "processingTimeMillis": 1360,
+    "recipients": ["success+42@simulator.amazonses.com"],
+    "smtpResponse": "250 2.6.0 Message received",
+    "remoteMtaIp": "192.0.2.20",
+    "reportingMTA": "a8-1.smtp-out.ap-southeast-1.amazonses.com"
+  }
+}
+```
+
+**`mail.tags` maps each tag name to an array of strings**, and SES adds its own `ses:*` tags. OTP and test mail carry
+`kind` (and `campaign`) instead of `delivery_id`/`run_id`. The other types carry the same `mail` object (Open and
+DeliveryDelay may omit `headers`, `commonHeaders` or `sourceArn`, so nothing may depend on them) plus one block:
+
+```json
+{ "eventType": "Bounce", "bounce": {
+    "bounceType": "Permanent", "bounceSubType": "General",
+    "bouncedRecipients": [{ "emailAddress": "bounce+7@simulator.amazonses.com", "action": "failed",
+                            "status": "5.1.1", "diagnosticCode": "smtp; 550 5.1.1 user unknown" }],
+    "timestamp": "2026-11-02T03:00:01.900Z",
+    "feedbackId": "0107019a2b3c4d60-1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d-000000",
+    "reportingMTA": "dsn; a8-1.smtp-out.ap-southeast-1.amazonses.com" } }
+
+{ "eventType": "Complaint", "complaint": {
+    "complainedRecipients": [{ "emailAddress": "complaint+3@simulator.amazonses.com" }],
+    "timestamp": "2026-11-02T03:00:05.000Z",
+    "feedbackId": "0107019a2b3c4d61-2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e-000000",
+    "complaintFeedbackType": "abuse", "arrivalDate": "2026-11-02T03:00:04.800Z" } }
+
+{ "eventType": "Reject", "reject": { "reason": "Bad content" } }
+
+{ "eventType": "Open", "open": {
+    "ipAddress": "192.0.2.1", "timestamp": "2026-11-02T04:12:00.000Z",
+    "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", "isBotEvent": "Unlikely" } }
+
+{ "eventType": "DeliveryDelay", "deliveryDelay": {
+    "timestamp": "2026-11-02T03:10:00.000Z", "delayType": "TransientCommunicationFailure",
+    "expirationTime": "2026-11-02T15:00:00.000Z",
+    "delayedRecipients": [{ "emailAddress": "someone@example.com", "status": "4.4.1",
+                            "diagnosticCode": "smtp; 421 4.4.1 Unable to connect to remote host" }] } }
+```
+
+`bounceType` is `Permanent`, `Transient` or `Undetermined`; `complaintFeedbackType` may be absent. A Permanent bounce
+to an address on SES's suppression list has sub-type `Suppressed` (global) or `OnAccountSuppressionList` (account).
+
+**Fields the ingest reads** (nothing else):
+
+| Field | Use |
+|---|---|
+| `eventType` | `Delivery`, `Bounce`, `Complaint`, `Reject`, `Open`, `DeliveryDelay`. Any other type (say `Send`, if someone adds it to a set) is deleted from the queue and counted as `ses_events{type=other}` |
+| `mail.tags.delivery_id[0]`, `mail.tags.run_id[0]` | The delivery row. Without them, `mail.tags.kind[0]` says it's OTP or test mail |
+| `mail.messageId` | SES message id, the same as `SendEmail`'s `MessageId`; reconciles an `unconfirmed` row |
+| `<block>.timestamp` | When it happened. `Reject` has none: use `mail.timestamp` |
+| `bounce.bounceType`, `bounceSubType` | `Permanent` = hard bounce (blacklist); `Transient`/`Undetermined` = soft |
+| `bounce.feedbackId`, `complaint.feedbackId` | Part of the dedupe key |
+
+The address to blacklist is the **delivery row's** recipient, already normalised, not the event's copy.
+
+**Dedupe key: SES events have no event id**, raw delivery removes the SNS `MessageId`, and the SQS `MessageId` differs
+when SNS delivers twice. Proposed key (SA-30 rules on it):
+`<eventType>:<mail.messageId>:<feedbackId, else the block's timestamp, else mail.timestamp>`.
+
+**Mailbox simulator** (`docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html`). Labels work
+(`success+42@simulator.amazonses.com`), which is how a load test gets unique addresses. Simulator sends count against
+the max send rate but not the daily quota or reputation, and are billed.
+
+| Recipient (any `+label`) | Real SES | Fake SES (FE-53) |
+|---|---|---|
+| `success@simulator.amazonses.com` | Delivery | Delivery |
+| `bounce@simulator.amazonses.com` | Bounce `Permanent`/`General`, `5.1.1` | Same |
+| `complaint@simulator.amazonses.com` | Delivery, **then** Complaint | Same, in that order |
+| `suppressionlist@simulator.amazonses.com` | Bounce `Permanent`/`Suppressed` | Same |
+| `ooto@simulator.amazonses.com` | Delivery (the auto-reply goes to MAIL FROM, no event) | Delivery |
+| `reject@simulator.amazonses.com` | **Not a real simulator address.** Real SES has none for Reject (it uses an EICAR attachment); never use it in staging | Reject (fake only) |
+| Any other address | Delivery (or whatever the real mailbox does) | Delivery |
+
+Fake SES specifics: `sendingAccountId` `000000000000`; `sourceArn`
+`arn:aws:ses:ap-southeast-1:000000000000:identity/mail.postman.gov.sg`; `ses:configuration-set` = the request's
+`ConfigurationSetName` (no event if none was named, as real SES); the request's `EmailTags` as one-element arrays;
+headers may be just From, To and Subject. Events go out after the `200` response, with **no ordering promise against the
+worker's own writes**: real SES can report a Delivery within a second, before the chunk's results are written (§6.2).
+
+### 6.2 Event path settings and the ingest consumer
+
+| Resource | Settings |
+|---|---|
+| SNS topic `ses-events` (standard) | SSE-KMS with `data`. Topic policy: `ses.amazonaws.com` may `sns:Publish` with `aws:SourceAccount` = this account and `aws:SourceArn` = the two configuration-set ARNs. The `data` key policy grants `ses.amazonaws.com` `kms:GenerateDataKey*` and `kms:Decrypt` (SES publishing to an encrypted topic) |
+| Subscription | `sqs` → `provider-events`, `RawMessageDelivery=true`, no filter policy |
+| SQS `provider-events` (standard) | SSE-KMS with `data`; the key policy grants `sns.amazonaws.com` `kms:GenerateDataKey*`/`kms:Decrypt` with `aws:SourceArn` = the topic. Queue policy: `sqs:SendMessage` only from `sns.amazonaws.com` with `aws:SourceArn` = the topic; deny without `aws:SecureTransport`. Visibility timeout **60 s**, retention **4 days**, `ReceiveMessageWaitTimeSeconds` **20**, redrive to the DLQ at **maxReceiveCount 5** |
+| SQS `provider-events-dlq` | SSE-KMS with `data`; retention **14 days**; redrive-allow from `provider-events` only. Operators inspect it and redrive after a fix (`StartMessageMoveTask`, `Operator` permission set) |
+
+**Consumer (FE-54).** Runs in `worker-jobs` (and in `--role=all` locally).
+- `ReceiveMessage` with `MaxNumberOfMessages` 10, `WaitTimeSeconds` 20, the queue's 60 s visibility. **4 receive loops
+  per task** (a constant): about 800 events/s per task at about 50 ms per batch, against about 360/s of Delivery events
+  at full send rate; opens trickle in over hours.
+- Per receive: parse all, apply them in one transaction (dedupe insert, forward-only updates, blacklist), then
+  `DeleteMessageBatch` for the ones handled. A batch must finish well inside 60 s; a late one is redelivered and dedupe
+  absorbs it. If the transaction fails, retry the messages one by one, so one bad message doesn't hold back nine.
+- A message that can't be applied (DB error, an unknown `delivery_id` per architecture §6.4) is **not deleted**: it
+  returns after 60 s, and after 5 receives SQS moves it to the DLQ. Malformed JSON or a missing `eventType` goes the same
+  way, so a person sees it. OTP and test events (`kind` tag) are deleted without touching `deliveries`; whether their
+  hard bounces and complaints also go to `email_blacklist` is SA-30's call (SES's account-level list covers them
+  either way).
+- SQS calls keep the SDK's default retries (receive and delete are idempotent), unlike SES (`maxAttempts: 1`).
+- On SIGTERM: stop receiving (abort the long poll), finish the batch in hand, exit. Worker tasks get ECS
+  `stopTimeout` 120 s (§13).
+- **Never log the raw body:** `mail.destination`, `headers` and `commonHeaders` hold the recipient's address and the
+  subject. Log `eventType`, `mail.messageId` and `delivery_id`. The queue keeps that personal data for up to 4 days and
+  the DLQ for 14, both encrypted with `data`.
+
+**Ordering race (for system-architect, SA-30).** A Delivery can arrive while its row is still `sending`, because the
+chunk writes its results in one UPDATE after all 50 sends (architecture §6.2 step 4). If ingest moves that row on first,
+the step 4 guard `status IN ('sending','unconfirmed')` skips it, and the SES message id and the `accepted` count are lost.
+Either ingest leaves `sending` rows alone (the message returns after 60 s), or the result UPDATE also accepts rows an
+event has already moved. FE-54's tests must cover it whichever is chosen.
+
+### 6.3 SES tenants (optional)
 
 **Optional, recommended for evaluation: SES tenants per agency.**
 - SES tenant management isolates reputation per tenant. SES can automatically pause only the
@@ -538,8 +738,8 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Area | Alarm |
 |---|---|
 | API | ALB 5xx > 1% for 5 min; p95 > 2 s |
-| Queues | SQS oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; `send` waiting > 0 while the limiter is idle, or not decreasing for 10 min while a run is `running` (stuck or paused group); reconciler re-enqueues > 0 (signals lost jobs); **reconciler or sweeper heartbeat missing** |
-| Delivery health | `unconfirmed` deliveries > 0.1% of a run |
+| Queues | SQS `provider-events` oldest > 5 min; DLQ > 0; BullMQ failed > 0 per 5 min; **stuck runs**, reconciler re-enqueues > 0 (signals lost jobs) and **reconciler or sweeper heartbeat missing**, as defined in §7.1 |
+| Delivery health | `unconfirmed` deliveries > 0.1% of a run; `account_blocked` > 0 (§7.1) |
 | SES | Bounce rate > 4%, complaint rate > 0.08% (below AWS's 5% / 0.1% review levels); throttling sustained; 24 h quota usage > 80% |
 | Aurora | CPU > 70% (writer and reader); connections > 80%; oldest transaction > 10 min; **`AuroraReplicaLag` > 2 s for 5 min** (normally milliseconds); `deliveries` dead tuples > 20%; **furthest-ahead partition fewer than 2 intervals away** for `deliveries` or `delivery_events`, and **any row in a default partition** (`partman.check_default()`), both published by the maintenance job (catch a silent pg_partman maintenance failure) |
 | ElastiCache | Memory > 60% (with `noeviction`, full means writes fail and sending stops); replication lag; failover event; CPU > 70% (Redis is single-threaded) |
@@ -548,6 +748,26 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | ECS | Task restarts > 3 per 10 min; **worker-jobs memory utilisation > 70% for 5 min** (no Node heap cap, so this is the early warning before an out-of-memory kill) |
 | Synthetics | Failing 2 runs in a row |
 | Security | `BreakGlass` sign-in; GuardDuty high findings |
+
+### 7.1 Send and event-ingest metrics (Sprint 6, IE-25)
+
+EMF from the worker's logs, namespace `Postwoman`, dimension `service` (`worker-send` or `worker-jobs`) plus the ones
+listed. **Never a run, campaign or delivery id as a dimension:** each distinct dimension set is a billed custom metric;
+put ids in the log line as plain properties.
+
+| Metric | Emitted by | Extra dimensions | Alarm |
+|---|---|---|---|
+| `send_result` (count) | worker-send, once per chunk, one datapoint per class | `class` = the six classes in architecture §7.1 | `class=account_blocked` **> 0** → page: the `send` queue is paused and needs ops (FE-50); `class=throttled` > 0 in 5 consecutive minutes → warn (the limiter is above the real SES rate, Q-012); `class=rejected_permanent` > 1% of `accepted` over 15 min → warn |
+| `job_heartbeat` (count) | worker-jobs, after each successful run of the reconciler, the sweeper and partition maintenance | `job` | reconciler or sweeper: sum < 1 over 3 min; partition maintenance: < 1 over 2 h. Missing data is breaching |
+| `reconciler_reenqueued` (count) | reconciler | — | > 0 → warn (jobs were lost: Redis flush or failover) |
+| `unconfirmed_marked` (count) | sweeper | — | > 0 → warn (an ambiguous SES call; FE-50) |
+| `run_unconfirmed_pct` | once, when a run becomes `done` | — | > 0.1 → alarm (the §7 delivery-health rule, computed per run where the run id is known) |
+| `runs_running`, `send_waiting`, `send_active`, `send_delayed` (gauges) | reconciler, each minute (Postgres count; BullMQ `getJobCounts` on `send`) | — | **Stuck runs:** `runs_running > 0` and the sum of `send_result{class=accepted}` = 0 for 10 min (metric math). `send_waiting` also drives worker-send scaling (§9) |
+| `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
+| `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (the message is retried) | — | > 0 for 15 min → warn; the same messages then reach the DLQ alarm |
+
+SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
+the SES row above.
 
 ## 8. Backup and disaster recovery
 
@@ -618,8 +838,11 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
   50 caps concurrency.
 - That is about 250 emails/s per task. Legacy measured about 200/s per process
   (`legacy/docs/sending.md:126`).
-- 2 tasks cover 360/s. Autoscaling: min 1, max 6, target tracking on `send` waiting jobs per task,
-  published as an EMF metric.
+- 2 tasks cover 360/s. Autoscaling: min 1, max 6. **Not target tracking on waiting jobs:** the global limiter keeps
+  thousands of chunk jobs waiting for the whole of a large run by design, so that target would always ask for the
+  maximum. Instead, step scaling on `send_waiting` (§7.1): > 0 → 2 tasks; plus one task when CPU > 70% for 5 min, up
+  to 6. Back to 1 when `send_waiting` = 0 for 15 min.
+- ECS `stopTimeout` 120 s, so a chunk in flight finishes on deploy or scale-in; the 180 s lease covers a kill.
 
 **`worker-jobs`.**
 - **1 vCPU / 2 GB** per task. Min 1, max 3, scaling on SQS oldest-message age and the `jobs` backlog.
@@ -758,6 +981,31 @@ plus migrate 5, gives about 155.
 - Also run an ElastiCache `TestFailover` and an Aurora cluster failover (`FailoverDBCluster`) mid-send. Confirm that no
   delivery was sent twice, none was lost, and the reconciler re-enqueued any lost chunks.
 
+### 9.1 Send-path configuration (Sprint 6, IE-25)
+
+Every key goes through the schema in `packages/core/src/config.ts` (D-082); no code reads an SDK environment variable.
+"worker" means both roles unless a role is named.
+
+| Key | Services | Local compose | dev | staging | prod | Rule |
+|---|---|---|---|---|---|---|
+| `APP_ENV` (new) | api, worker | `local` (default) | `dev` | `staging` | `prod` | **Required when `NODE_ENV=production`**, which every AWS environment runs (the image sets it, §13). `NODE_ENV` can't tell staging from prod, and the allowlist rule needs that. Name and location settle with SA-30 |
+| `RECIPIENT_ALLOWLIST` (new) | worker (materialise; worker-send as a second check if SA-30 wants one) | unset (fake SES receives everything) | `*@simulator.amazonses.com` plus OGP test addresses | same | **must be unset** | Comma-separated exact addresses and `*@domain` entries, case-insensitive. `APP_ENV=prod` refuses it set; `dev` and `staging` **refuse it unset** (fail closed: staging has production SES access). Refused rows are recorded, never sent (arch §8.2) |
+| `MAIL_FROM` | api, worker | `donotreply@postwoman.localhost` (default) | `info@mail.postman.gov.sg` | same | same | Production refuses anything else (D-099, FE-48) |
+| `APP_ORIGIN` | api, **worker** | `http://localhost:3000` (default) | `https://<app host>` | same | same | worker-send renders the crest URL and the placeholder unsubscribe link `${APP_ORIGIN}/unsubscribe/test` into every campaign email, so production must require an `https://` value for `worker` too, not only `api` (`config.ts:77` today) |
+| `SES_MAX_SEND_RATE` (new) | worker-send | `500` (default) | `1` (sandbox) | granted rate (≥ 500) | granted rate (500 assumed, Q-012) | The account's max send rate. Campaign rate = `0.8 × 0.9 × SES_MAX_SEND_RATE` (D-028) = 360/s at 500; the global limiter allows that ÷ `SEND_CHUNK_SIZE` jobs/s (7.2 at 500). Spread the jobs evenly over each second rather than in bursts, if FE-47 shows the limiter can (an SES rate limit is per second) |
+| `SES_OTHER_RATE_PER_S` | api, worker-jobs | `90` (default) | `1` | `0.18 × granted` | `90` | Exists (Sprint 5). Set it to `0.2 × 0.9 × SES_MAX_SEND_RATE` whenever the quota changes |
+| `SEND_CHUNK_SIZE` (new) | worker | `50` (default) | 50 | 50 | 50 | C in architecture §6.2. A key only so a load test can try another size without a rebuild; materialise and the limiter must read the same value, so change it only with no run in flight |
+| `SEND_JOB_CONCURRENCY` (new) | worker-send | `4` (default) | 4 | 4 | 4 | BullMQ worker concurrency per task (§9) |
+| `SEND_INFLIGHT_PER_JOB` (new) | worker-send | `25` (default) | 25 | 25 | 25 | SES calls in flight per chunk job. The SES client's keep-alive agent needs `maxSockets` ≥ `SEND_JOB_CONCURRENCY × SEND_INFLIGHT_PER_JOB` (100) |
+| `SES_CONFIGURATION_SET_TRACKING` (new) | worker-send | `pw-local-tracking` (default) | `pw-dev-tracking` | `pw-staging-tracking` | `pw-prod-tracking` | Sent as `ConfigurationSetName` on campaign mail. Production refuses the local default |
+| `SES_CONFIGURATION_SET_NO_TRACKING` (new) | api (OTP, test send), worker-jobs (later) | `pw-local-no-tracking` (default) | `pw-dev-no-tracking` | … | `pw-prod-no-tracking` | Same rule |
+| `SES_EVENTS_QUEUE_URL` (new) | worker-jobs | `http://sqs:9324/000000000000/provider-events` | `https://sqs.ap-southeast-1.amazonaws.com/<account>/provider-events` | same pattern | same pattern | The full URL. Don't call `GetQueueUrl`: ElasticMQ answers with `localhost`, which is wrong inside compose |
+| `SQS_ENDPOINT` (new) | worker-jobs | `http://sqs:9324` | unset | unset | unset | Local only; replaces the SDK's `AWS_ENDPOINT_URL_SQS` (D-082 pattern); production refuses it |
+| `SES_ENDPOINT` | api, **worker** | `http://ses:8005` | unset | unset | unset | Exists; compose must now set it on the worker too (§12) |
+
+`DB_POOL_MAX` 10 stays enough for worker-send: 4 concurrent jobs, each holding a connection only for its claim and
+its result transaction.
+
 ## 10. Monthly cost estimate
 
 **Rough order of magnitude.**
@@ -820,7 +1068,7 @@ Optional add-ons not included:
      The human would have to accept that.
    - Route 53: hostnames only. IAM/STS: identities only.
 3. **SES region and identities** (§6). Postwoman sends only from `ap-southeast-1`, from one sender
-   identity on its own domain (D-052).
+   address, `info@mail.postman.gov.sg`, on a domain legacy also sends from (D-099).
 4. *Withdrawn:* Tokyo upload buckets (Q-001), moot after D-045.
 5. **Third parties.**
    - Datadog/Sentry (Q-010).
@@ -848,8 +1096,9 @@ Optional add-ons not included:
    legacy hostnames (`legacy.postman.gov.sg`, `api.postman.gov.sg`, `postman.gov.sg`) stay with legacy
    and are not touched. Proposal: a subdomain delegated to a Route 53 hosted zone in the prod account,
    an ACM certificate in `ap-southeast-1` (DNS validation in that zone), and an ALIAS record to the
-   ALB. Integrators move to the new base URL and a new API key (S-082). The system sender domain and
-   its MAIL FROM subdomain live in the same zone (§6).
+   ALB. Integrators move to the new base URL and a new API key (S-082). The sender domain
+   `mail.postman.gov.sg` and its MAIL FROM subdomain are **not** in that zone: they sit in `postman.gov.sg` with its
+   current owner (§6, Q-030).
 
 ## 12. Local development
 
@@ -863,12 +1112,12 @@ source of truth. This section records what infra needs from it, as built and rev
 |---|---|---|
 | `postgres` | `docker/postgres/Dockerfile`: `postgres:17.11-trixie` + `postgresql-17-partman` (5.x) | Prod PostgreSQL 17.11 (§1). Locally `docker/postgres/local-users.sql` creates `migrator_user` and `server_user` (they already exist in AWS, D-050), then `packages/core/src/db/pg-partman.sql`, the same script the human runs in AWS (§9), runs from `/docker-entrypoint-initdb.d`. Both only run on an empty volume: after the Sprint 2 migration squash, run `docker compose down -v` once; passwords are local-only, and both DB URLs point at the one local server. Healthcheck uses TCP (`pg_isready -h 127.0.0.1`), because the init server answers on the socket while the bootstrap is still running |
 | `redis` | `redis:7.2`, `--maxmemory-policy noeviction` | ElastiCache Redis OSS 7.1 (Valkey after Q-017). Plain TCP locally. TLS + RBAC come from the `rediss://` URL (S-007); int tests run a TLS-only Redis with the `default` user off and the `app` ACL user (`packages/testkit/src/redis.ts`) |
-| `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1). Nothing writes to it until S-060 |
+| `sqs` | `softwaremill/elasticmq-native:1.6.14`, `docker/elasticmq.conf` | SQS `provider-events` + `provider-events-dlq`, visibility 60 s, maxReceiveCount 5 (§1, §6.2). From S-060 the fake SES writes events to it and the worker reads them, both by the full queue URL `http://sqs:9324/000000000000/provider-events` (§9.1). No SNS locally: the fake writes the raw event body, which is what SNS raw delivery hands SQS |
 | `s3` + `s3-init` | `chrislusf/seaweedfs:4.48` (D-041; MinIO images are no longer published) | S3 buckets `uploads`, `attachments`, `exports`, `audit`, created by `s3-init`. Path-style and a static key locally; CORS is server-wide locally (`-s3.allowedOrigins=http://localhost:5173,http://localhost:3000`: Vite and the api-served SPA), per bucket in prod (§1.1). Presigned URLs are signed for `localhost:8333` via `S3_PRESIGN_ENDPOINT` (§1.1). `pnpm smoke:s3` proves presigned PUT/GET (content-disposition override), multipart and CORS |
-| `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. Event emission (prod event set only, SNS raw format, no `Send`) and force-bounce hooks come with S-060 |
+| `ses` | app image, `packages/testkit` fake SES v2 | SES v2 `SendEmail` (`Content.Simple`), stores messages, web UI on :8005. `pnpm smoke:email` sends through the AWS SDK. From S-060 (FE-53): events per §6.1 (prod event set only, no `Send`, the simulator-address mapping), a throttle hook, and a counting mode for load tests. Needs `SES_EVENTS_QUEUE_URL`, `SQS_ENDPOINT`, `AWS_REGION`, the dummy credentials and `depends_on: sqs` (healthy) |
 | `migrate` | app image, as `migrator_user` | One-off ECS task, same image (§4.2). Locally it also runs the dev seed, which refuses to run in prod |
 | `api` | app image, as `server_user` | ECS service `api`. Serves the built SPA on `:3000` (S-014). Locally it sends OTP and test mail to the fake SES (`SES_ENDPOINT=http://ses:8005`) and signs uploads with `S3_ENDPOINT=http://s3:8333` + `S3_PRESIGN_ENDPOINT=http://localhost:8333`; dummy credentials `local` / `localsecret` (SeaweedFS checks them, the fake SES doesn't) |
-| `worker` | app image, `--role=all`, as `server_user` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split. `worker` and `worker-jobs` get `S3_ENDPOINT=http://s3:8333`, `AWS_REGION` and the dummy credentials for `jobs:import` (`x-jobs-env`), and wait for `s3-init` |
+| `worker` | app image, `--role=all`, as `server_user` | Prod runs `worker-send` (`--role=send`) and `worker-jobs` (`--role=jobs`); locally `docker compose --profile split-workers up --scale worker=0` runs that split. `worker` and `worker-jobs` get `S3_ENDPOINT=http://s3:8333`, `AWS_REGION` and the dummy credentials for `jobs:import` (`x-jobs-env`), and wait for `s3-init`. **From Sprint 6:** `worker` and `worker-send` send mail, so they need `SES_ENDPOINT=http://ses:8005`, `AWS_REGION`, the dummy credentials and `depends_on: ses` (today `worker-send` uses `x-server-env`, which has none of them); `worker` and `worker-jobs` need `SES_EVENTS_QUEUE_URL`, `SQS_ENDPOINT` and `depends_on: sqs` (§9.1) |
 | `web` | Dockerfile `build` stage, Vite dev server :5173 | In prod the SPA is served by `api` (D-027) |
 
 All ports are bound to `127.0.0.1`. `migrate` connects as `migrator_user`, every app service as `server_user`, each with its own `DB_OPTIONS` (§3).
@@ -883,7 +1132,7 @@ Compose sets `init: true`; ECS needs `initProcessEnabled` (§13).
 overrides are schema keys too (D-082): `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SES_ENDPOINT` (FE-37; replaces the SDK's
 `AWS_ENDPOINT_URL_SESV2`); `AWS_ENDPOINT_URL_SQS` stays until S-060 adds an SQS client. Prod leaves them unset (and refuses the S3 and SES ones), so code has no endpoint branch. Database settings are `DATABASE_URL`, `DATABASE_READ_URL`, `DB_OPTIONS`, `DB_POOL_MAX` (10),
 `DB_READ_POOL_MAX` (5) and `DB_SSL_ROOT_CERT` (§3, §5). Login (api only): `OTP_HMAC_KEY` (secret, §5); `MAIL_FROM` (api and worker;
-plain bare address, production requires `@postman.gov.sg`, D-089; the local part waits on Q-027), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
+plain bare address, production requires exactly `info@mail.postman.gov.sg` from FE-48, D-099), `CONTACT_URL` (plain URL, `mailto:` allowed, required in production, D-058), `TERMS_URL` and `PRIVACY_URL` (plain URLs, footer links; production requires both to be set explicitly, D-077), `TRUST_PROXY_HOPS` (`1` in AWS for the ALB, `0` locally; production requires ≥ 1), and the
 OTP limits `OTP_EMAIL_SENDS_PER_HOUR` (5), `OTP_EMAIL_FAILS_PER_HOUR` (10), `OTP_IP_SENDS_PER_15_MIN` (100),
 `OTP_IP_VERIFIES_PER_15_MIN` (200), `OTP_GLOBAL_SENDS_PER_10_MIN` (3000) (D-054, D-056; PROPOSED until Q-012). SES uses the SDK's
 `AWS_REGION` and the task role. Build-time, test only: `VITE_EDITOR_HARNESS=1` compiles the `/editor` test harness into the SPA. Only
@@ -945,7 +1194,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=<local part>@postman.gov.sg` (D-089, Q-027), `APP_ORIGIN=https://<app hostname>` (Q-009), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional overrides `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `AWS_REGION`, `LOG_LEVEL`; command `node apps/worker/dist/main.js --role=send` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; command `... --role=jobs` | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
@@ -954,9 +1203,24 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   need `DB_SSL_ROOT_CERT` and `DB_OPTIONS`; `api` and `worker-*` need a `rediss://` `REDIS_URL`, a `@postman.gov.sg` `MAIL_FROM`, and no
   `S3_ENDPOINT`/`SES_ENDPOINT`; only `api` needs an `https://` `APP_ORIGIN`, no `S3_PRESIGN_ENDPOINT`,
   `OTP_HMAC_KEY`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL` and `TRUST_PROXY_HOPS >= 1`. Each task gets only what this table lists.
-- **SES in IaC:** the one sender identity (`postman.gov.sg`, Easy DKIM, MAIL FROM `bounce.postman.gov.sg`; the DKIM/MX/SPF/DMARC records go in the
-  `postman.gov.sg` zone, whose owner is Q-030, §6), both configuration sets and their event destinations. Nothing is created at runtime
-  (D-052).
+- **SES in IaC:** the one sender identity `mail.postman.gov.sg` in each account (Easy DKIM 2048, MAIL FROM
+  `pw-bounce.mail.postman.gov.sg`, behaviour on MX failure "use default"), both configuration sets and their event
+  destinations, account-level suppression (BOUNCE, COMPLAINT). The DKIM CNAMEs and the MAIL FROM MX and TXT go in the
+  `postman.gov.sg` zone through its owner (Q-030, §6); Postwoman publishes no DMARC record. Nothing is created at
+  runtime (D-052).
+- **Planned for Sprint 6 (IE-25; IE-30 confirms against the code at sprint end).** Values per environment in §9.1.
+  - Every app task (api, worker-send, worker-jobs): `APP_ENV` = `dev` / `staging` / `prod`.
+  - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`.
+  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; in dev and
+    staging `RECIPIENT_ALLOWLIST`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY`, `SEND_INFLIGHT_PER_JOB`.
+  - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`; in dev and staging `RECIPIENT_ALLOWLIST`
+    (materialise runs here); optional `SEND_CHUNK_SIZE` (must match worker-send's).
+  - Both worker services: `stopTimeout` 120 s (§9, §6.2).
+  - IAM (§4.3): `ses:FromAddress` condition on every `ses:SendEmail` grant; `worker-jobs` gets `kms:Decrypt` on `data`
+    via SQS.
+  - Resources: SNS `ses-events`, SQS `provider-events` and `provider-events-dlq`, the subscription and both
+    configuration sets with their event destinations, as §6.2; the `data` key policy grants for SES and SNS.
+  - Alarms: §7.1.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -973,8 +1237,9 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 |---|---|---|
 | Q-I1, Q-I3 | *Withdrawn:* Twilio/SMS (D-015) | — |
 | Q-I2 [Q-010] | Observability outside Singapore (Datadog US1, Sentry) acceptable, or AWS-native in-region only? | Residency |
-| Q-I4 [Q-009] | Postwoman's own hostname, and who owns the parent zone (delegation to Route 53)? MOM part withdrawn (Q-014 moot, D-045) | ACM, ALB (the sender domain is now `postman.gov.sg`, D-089) |
-| Q-I16 [Q-030] | Who owns the `postman.gov.sg` DNS zone (Cloudflare, legacy's operators), and can they add Postwoman's 3 DKIM CNAMEs, the `bounce.postman.gov.sg` MX + SPF and the shared `_dmarc` record before the first staging send? | SES identity verification and DMARC alignment (§6) |
+| Q-I4 [Q-009] | Postwoman's own hostname, and who owns the parent zone (delegation to Route 53)? MOM part withdrawn (Q-014 moot, D-045) | ACM, ALB (the sender domain is `mail.postman.gov.sg`, D-099, in a different zone) |
+| Q-I16 [Q-030] | The `postman.gov.sg` zone owner (Cloudflare, legacy's operators) is asked, before the first staging send, to: (1) add **9 DKIM CNAMEs** `<token>._domainkey.mail.postman.gov.sg`, 3 per Postwoman account (dev, staging, prod; tokens come from IaC); (2) add MX `10 feedback-smtp.ap-southeast-1.amazonses.com` and TXT `"v=spf1 include:amazonses.com ~all"` on **`pw-bounce.mail.postman.gov.sg`**, and confirm legacy doesn't use that name (which MAIL FROM subdomain does legacy use?); (3) tell us what `_dmarc.mail.postman.gov.sg` and `_dmarc.postman.gov.sg` say today and give OGP access to the `rua` reports. Postwoman asks for **no** DMARC change (D-099). v0.13's request (DKIM on `postman.gov.sg`, `bounce.postman.gov.sg`, a new `_dmarc.postman.gov.sg`) is withdrawn | SES identity verification and DMARC alignment (§6) |
+| Q-I17 | Postwoman's SES account-level suppression list and `email_blacklist` start empty (D-045), while legacy's accounts know which addresses hard-bounce or complained, on the same From domain. Import legacy's account-level suppression list into Postwoman's (SES `CreateImportJob`, addresses and reason only), or start empty and accept a higher bounce rate on the first campaigns? | Shared domain reputation (§6); SES review at 5% bounces |
 | Q-I5 [Q-016] | Accept in-region-only DR, and backups that keep data up to 14 days past redaction? | Residency vs resilience; privacy notice |
 | Q-I6 [Q-016] | *Answered:* Aurora PostgreSQL (D-051) | — |
 | Q-I7 [Q-016] | GCC 2.0 accounts (which guardrails?) or an OGP-managed organization? | §3-§4 |
@@ -1022,3 +1287,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-20 | team-lead (D-082 final, 40117b0) | S3/SES config names | Final names | `S3_ENDPOINT` + `S3_PRESIGN_ENDPOINT`, path-style whenever `S3_ENDPOINT` is set, `SES_ENDPOINT` replaces `AWS_ENDPOINT_URL_SESV2`; no SDK env endpoint reads |
 | 2026-10-20 | infra-expert (IE-24) | Sprint 5 code at 3d45b97 | infra.md against config, compose, SPA, upload and SES code | v0.13: §1 SPA as built, `/email/*` CORP, preview.html CSP (image-host IP leak until S-033); §6 `postman.gov.sg` identity, DKIM, MAIL FROM `bounce.`, DMARC none → quarantine → reject (D-089, Q-030), `MAIL_FROM` domain check; §7 `ses_busy` and worker-jobs memory alarms; §9 worker-jobs 1 vCPU / 2 GB without heap cap, Sprint 5 Redis keys; §12 `APP_ORIGIN`, `SES_OTHER_RATE_PER_S`. §1.1 upload bucket, CORS, lifecycle and D-082 keys checked: match |
 | 2026-10-20 | infra-expert (after SA-28) | §12 vs `architecture.md` §4.3 v4.9 and compose | Stale §12 rows | `s3` origins now listed as built; `api` serves the SPA and carries the S3/SES endpoints; `worker`/`worker-jobs` S3 env; intro cites Sprint 5 |
+| 2026-10-28 | infra-expert (IE-25) | Sprint 6 spec before code: SES events, send config, D-099 | Identity, event contract, consumer, config keys, metrics | v0.14: §6 identity `mail.postman.gov.sg` shared with legacy (9 DKIM CNAMEs across 3 accounts, MAIL FROM `pw-bounce.mail.postman.gov.sg`, no Postwoman DMARC record, shared-reputation notes), configuration-set use per mail kind; §6.1 event contract with samples, fields read, dedupe key proposal (no event id in SES events), simulator mapping; §6.2 SNS/SQS/KMS settings and the consumer; §7.1 metrics and alarms; §9 worker-send step scaling (not target tracking) and §9.1 config keys incl. `APP_ENV`; §4.3 `ses:FromAddress`, worker-jobs `kms:Decrypt` on `data`; §12 compose needs; §13 planned deltas; §14 Q-I16 rewritten, Q-I17. Sent to SA-30 owner: the ordering race (§6.2), `APP_ENV` for the allowlist rule, dedupe key |
