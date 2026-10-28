@@ -18,6 +18,7 @@ import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { campaigns, emailTemplates } from './schema.js';
 
 export { messageHash, previewEmail, sendTest, testStatus, type TestSendDeps } from './test-send.js';
+export { startSend } from './send.js';
 import { testStatus } from './test-send.js';
 
 /** True if the officer owns this campaign and it isn't deleted. Pass the writer (arch §5.4). */

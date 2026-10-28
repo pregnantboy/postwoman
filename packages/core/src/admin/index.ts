@@ -16,7 +16,7 @@ export const AUDIT_ACTIONS = [
   'campaign.renamed', // autosave writes no audit row (arch §8.3)
   'campaign.recipients_imported',
   'campaign.test_sent',
-  'campaign.sent',
+  'campaign.send_started', // the run's end is a system event, logged, not audited (SA-30 P-5)
   'campaign.scheduled',
   'campaign.rescheduled',
   'campaign.schedule_cancelled',

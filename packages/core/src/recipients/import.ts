@@ -3,7 +3,7 @@ import { CsvError, parse } from 'csv-parse';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { IMPORT_MAX_ROWS, UPLOAD_MAX_BYTES, type ImportError, type InvalidReason } from '@postwoman/contracts';
-import { type DbWriter, withTx } from '../db/index.js';
+import { type DbWriter, type Tx, withTx } from '../db/index.js';
 import * as identity from '../identity/index.js';
 import type { UploadSource } from '../providers/index.js';
 import type { JobsQueue } from '../queues.js';
@@ -16,7 +16,12 @@ import type { JobsQueue } from '../queues.js';
 export const IMPORT_CHUNK_ROWS = 10_000; // IE-21
 // Two-int advisory lock namespaces (pg_advisory_lock(ns, id)), so ids of different things can't clash.
 const LOCK_IMPORT = 4001; // one run per import, held for the whole job (IE-21)
-const LOCK_CAMPAIGN_FLIP = 4002; // serialises the ready/superseded flip per campaign (P-4)
+const LOCK_CAMPAIGN_FLIP = 4002; // serialises the ready/superseded flip per campaign (P-4), and the flip with a send
+
+/** Takes the campaign's flip lock in `tx`: the send route holds it so no import becomes ready mid-send (SA-30 P-2). */
+export async function lockCampaignImports(tx: Tx, campaignId: number): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_CAMPAIGN_FLIP}, ${campaignId})`);
+}
 
 // A record (one row) this long is not a recipient row: usually an unclosed quote swallowing the rest
 // of the file. Stops the parser buffering up to 200 MB.
@@ -307,7 +312,9 @@ function markDuplicates(db: DbWriter, importId: number): Promise<number> {
 /**
  * The flip (P-4): under a per-campaign lock, this import becomes `ready` and older ready/failed ones
  * `superseded`, unless a newer import exists, in which case this one is `superseded` itself. So an
- * older upload finishing late never replaces a newer one. Returns the imports whose rows can go.
+ * older upload finishing late never replaces a newer one. A campaign no longer a draft (sent while
+ * this ran) keeps the import it was sent with; this one is `superseded` (SA-23, SA-30 R3). Returns
+ * the imports whose rows can go.
  */
 async function flip(
   db: DbWriter,
@@ -316,12 +323,13 @@ async function flip(
   r: { columns: string[]; dataRows: number; invalid: number; duplicates: number; emptyCounts: Record<string, number>; etag: string | null },
 ): Promise<number[]> {
   return withTx(db, async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${LOCK_CAMPAIGN_FLIP}, ${campaignId})`);
+    await lockCampaignImports(tx, campaignId);
     const [me] = (await tx.execute(sql`SELECT status FROM imports WHERE id = ${importId}`)).rows as { status: string }[];
     if (me?.status !== 'processing') return [];
+    const [campaign] = (await tx.execute(sql`SELECT status FROM campaigns WHERE id = ${campaignId}`)).rows as { status: string }[];
     const newer = await tx.execute(sql`
       SELECT 1 FROM imports WHERE campaign_id = ${campaignId} AND id > ${importId} AND status IN ('processing', 'ready', 'failed') LIMIT 1`);
-    if (newer.rows.length) {
+    if (newer.rows.length || campaign?.status !== 'draft') {
       await tx.execute(sql`UPDATE imports SET status = 'superseded' WHERE id = ${importId}`);
       return [importId];
     }

@@ -1,0 +1,58 @@
+import { SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type SendBlocker } from '@postwoman/contracts';
+import { emailRenderer } from '@postwoman/templating/template';
+import { plainText } from '@postwoman/templating/theme';
+import type { DbWriter } from '../db/index.js';
+import * as identity from '../identity/index.js';
+import * as recipients from '../recipients/index.js';
+import { messageFields } from './index.js';
+
+// What stops a test or a send, on the server (SA-30 P-3): one list for both, the same as the campaign
+// page's (apps/web/src/campaigns/blockers.ts, J5). Legacy checked only that a template and recipients
+// existed (legacy/backend/src/core/middlewares/campaign.middleware.ts#canSendCampaign).
+
+/** Whether the subject, preview text and body parse (a template error is a blocker, not a 500). */
+export function parses(message: CampaignMessage): boolean {
+  try {
+    emailRenderer.parseTemplate(`${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function messageBlockers(message: CampaignMessage): SendBlocker[] {
+  const out: SendBlocker[] = [];
+  const fromName = message.fromName?.trim() ?? '';
+  if (!fromName) out.push({ code: 'sender_name_missing' });
+  else if (!SENDER_NAME_PATTERN.test(fromName)) out.push({ code: 'sender_name_invalid' });
+  if (!plainText(message.subject ?? '')) out.push({ code: 'subject_missing' });
+  if (!plainText(message.bodyHtml ?? '')) out.push({ code: 'body_missing' });
+  if (message.replyTo && !identity.normaliseEmail(message.replyTo)) out.push({ code: 'reply_to_invalid' });
+  if (!parses(message)) out.push({ code: 'template_invalid' });
+  return out;
+}
+
+export interface Blocked {
+  blockers: SendBlocker[];
+  /** The campaign's imports, as read for the check. */
+  state: Omit<RecipientsState, 'fields'>;
+  /** The fields the message uses. */
+  fields: string[];
+}
+
+/**
+ * The message and recipients blockers. A test needs a checked file only when the message has fields
+ * (D-086); a send always does. Send-only checks (receiving rows, the test, the allowlist) are the
+ * caller's, since they need the counts it reads anyway. Pass the writer, or a transaction on it.
+ */
+export async function draftBlockers(db: DbWriter, campaignId: number, message: CampaignMessage, mode: 'test' | 'send'): Promise<Blocked> {
+  const blockers = messageBlockers(message);
+  const fields = await messageFields(db, campaignId);
+  const state = await recipients.importState(db, campaignId);
+  if (state.pending?.status === 'processing') blockers.push({ code: 'recipients_checking' });
+  else if ((mode === 'send' || fields.length) && !state.ready) blockers.push({ code: 'recipients_needed' });
+  for (const field of fields) {
+    if (state.ready && field !== 'recipient' && !state.ready.columns.includes(field)) blockers.push({ code: 'field_missing', field });
+  }
+  return { blockers, state, fields };
+}

@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { QueuePro } from '@taskforcesh/bullmq-pro';
-import { createDb, createJobsQueue, createRedis, createWriterDb, JOBS_QUEUE, recipients, runMigrations } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, JOBS_QUEUE, recipients, runMigrations } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -57,6 +57,7 @@ describe('jobs worker', () => {
     const worker = createJobsWorker({
       connection,
       logger: pino({ level: 'silent' }),
+      materialise: { db: app.db, send: createSendQueue(producer), chunkSize: 50 },
       imports: {
         db: app.db,
         pool: app.pool,

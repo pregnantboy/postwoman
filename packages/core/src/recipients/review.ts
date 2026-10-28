@@ -29,6 +29,20 @@ export const classifiedRows = (importId: number, ownerId: number): SQL => sql`
 /** Statuses that get the email. */
 const receives = (keepDuplicates: boolean) => (keepDuplicates ? sql`('ok', 'duplicate')` : sql`('ok')`);
 
+/**
+ * eligible_recipients() (arch §6.1 step 3): the rows of the import that get the email, by the same
+ * classification as Review, so the send matches the tiles. Columns `row_no`, `recipient_normalised`,
+ * `params`. Materialise selects from it; `delivery` never names import_rows (FE-2 C6).
+ */
+export const eligibleRecipients = (importId: number, ownerId: number, keepDuplicates: boolean): SQL =>
+  sql`SELECT row_no, recipient_normalised, params FROM (${classifiedRows(importId, ownerId)}) c WHERE status IN ${receives(keepDuplicates)}`;
+
+/** How many rows of the import get the email now (the send's will-receive, D-009). */
+export async function eligibleCount(db: DbWriter, input: { importId: number; ownerId: number; keepDuplicates: boolean }): Promise<number> {
+  const { rows } = await db.execute(sql`SELECT count(*)::int AS n FROM (${eligibleRecipients(input.importId, input.ownerId, input.keepDuplicates)}) e`);
+  return (rows[0] as { n: number }).n;
+}
+
 interface ReadyImport {
   id: number;
   filename: string;

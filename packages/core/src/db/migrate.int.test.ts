@@ -183,7 +183,8 @@ describe('partitioning (pg_partman v5)', () => {
   it('routes a delivery into the current month partition', async () => {
     await q(`INSERT INTO campaigns (owner_user_id, name) VALUES (1, 'c')`);
     const [{ id: campaignId }] = await q(`SELECT id FROM campaigns WHERE name = 'c'`);
-    const [{ id: runId }] = await q(`INSERT INTO campaign_runs (campaign_id, kind) VALUES ($1, 'initial') RETURNING id`, [campaignId]);
+    const [{ id: importId }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename) VALUES ($1, 'k', 'f.csv') RETURNING id`, [campaignId]);
+    const [{ id: runId }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id) VALUES ($1, 'initial', $2) RETURNING id`, [campaignId, importId]);
     await q(
       `INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, queued_at)
        VALUES ($1, $2, $2, 0, 1, 'a@b.sg', now())`,

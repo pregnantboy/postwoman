@@ -8,6 +8,7 @@ import { AppError, type JobsQueue, type Uploads } from '@postwoman/core';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
 import { recipientRoutes } from './recipients.js';
+import { sendRoutes } from './send.js';
 import { serveSpa } from './spa.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
@@ -17,7 +18,8 @@ const BODY_LIMIT = '10mb';
 
 /**
  * `auth` wires sessions and the login routes (left out by tests that don't need Redis or the DB).
- * `uploads` (the S3 uploads bucket) and `jobs` (the BullMQ jobs queue) wire the CSV upload routes; they need `auth`.
+ * `uploads` (the S3 uploads bucket) and `jobs` (the BullMQ jobs queue) wire the CSV upload routes, and `jobs` the
+ * send route; they need `auth`.
  * `spa` serves the built web app from `dir` (S-014); `uploadsOrigin` is the S3 host the browser PUTs
  * CSVs to, allowed in connect-src (infra.md §1.1).
  * `routes` registers extra routes before the 404 and error handlers (used by tests).
@@ -86,6 +88,7 @@ export function createApp({
     authRoutes(app, auth);
     campaignRoutes(app, auth);
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
+    if (jobs) sendRoutes(app, { db: auth.db, jobs });
   }
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.

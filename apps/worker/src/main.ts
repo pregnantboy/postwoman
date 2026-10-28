@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { WorkerPro } from '@taskforcesh/bullmq-pro';
 import { pino } from 'pino';
-import { createDb, createRedis, createUploadSource, loadConfig } from '@postwoman/core';
+import { createDb, createRedis, createSendQueue, createUploadSource, loadConfig } from '@postwoman/core';
 import { createJobsWorker } from './jobs.js';
 
 // `all` locally; `send` and `jobs` are the two ECS services (architecture.md §4.3).
@@ -19,7 +19,12 @@ const { db, pool, end } = createDb(config, logger);
 // The send processor lands with S-052a.
 const workers = ROLES[role].map((queue) =>
   queue === 'jobs'
-    ? createJobsWorker({ connection, imports: { db, pool, uploads: createUploadSource(config) }, logger })
+    ? createJobsWorker({
+        connection,
+        imports: { db, pool, uploads: createUploadSource(config) },
+        materialise: { db, send: createSendQueue(connection), chunkSize: config.SEND_CHUNK_SIZE },
+        logger,
+      })
     : new WorkerPro(queue, async (job) => logger.warn({ queue, job: job.name }, 'no processor yet'), { connection }),
 );
 logger.info({ role, queues: ROLES[role] }, 'worker started');

@@ -19,6 +19,8 @@ export class AppError extends Error {
       limit?: number;
       blockers?: unknown[];
       failed?: unknown[];
+      /** already_sent: the campaign's status now. */
+      status?: string;
     },
   ) {
     super(message);

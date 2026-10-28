@@ -1,17 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import {
-  SENDER_NAME_PATTERN,
-  TEST_SEND_LIMIT,
-  type CampaignMessage,
-  type EmailPreview,
-  type TestBlocker,
-  type TestSendResult,
-  type TestStatus,
-} from '@postwoman/contracts';
+import { TEST_SEND_LIMIT, type CampaignMessage, type EmailPreview, type TestSendResult, type TestStatus } from '@postwoman/contracts';
 import { emailRenderer } from '@postwoman/templating/template';
-import { plainText, renderEmail } from '@postwoman/templating/theme';
+import { renderEmail } from '@postwoman/templating/theme';
 import * as admin from '../admin/index.js';
 import { type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
@@ -19,6 +11,7 @@ import * as identity from '../identity/index.js';
 import type { Mailer } from '../providers/index.js';
 import * as recipients from '../recipients/index.js';
 import { campaigns } from './schema.js';
+import { draftBlockers, parses } from './blockers.js';
 import { getDraft, keepsDuplicates, messageFields } from './index.js';
 
 // Test send (S-050, J4; SA-23 P-7..P-9, P-13, P-14, D10-D16). Legacy sent one address, filled from
@@ -78,29 +71,6 @@ async function takeTestSends(redis: Redis, userId: number, n: number): Promise<v
     }),
     { limiter: 'test_send' },
   );
-}
-
-/** The fields the message uses and whether it parses (a template error is a blocker, not a 500). */
-function parses(message: CampaignMessage): boolean {
-  try {
-    emailRenderer.parseTemplate(`${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Message problems, the same list as Review (apps/web/src/campaigns/blockers.ts, J5). */
-function messageBlockers(message: CampaignMessage): TestBlocker[] {
-  const out: TestBlocker[] = [];
-  const fromName = message.fromName?.trim() ?? '';
-  if (!fromName) out.push({ code: 'sender_name_missing' });
-  else if (!SENDER_NAME_PATTERN.test(fromName)) out.push({ code: 'sender_name_invalid' });
-  if (!plainText(message.subject ?? '')) out.push({ code: 'subject_missing' });
-  if (!plainText(message.bodyHtml ?? '')) out.push({ code: 'body_missing' });
-  if (message.replyTo && !identity.normaliseEmail(message.replyTo)) out.push({ code: 'reply_to_invalid' });
-  if (!parses(message)) out.push({ code: 'template_invalid' });
-  return out;
 }
 
 type Row = { importId: number; rowNo: number; recipient: string; params: Record<string, string> };
@@ -194,14 +164,7 @@ export async function sendTest(
     });
   }
 
-  const blockers = messageBlockers(draft.message);
-  const fields = await messageFields(db, input.campaignId);
-  const state = await recipients.importState(db, input.campaignId);
-  if (state.pending?.status === 'processing') blockers.push({ code: 'recipients_checking' });
-  else if (fields.length && !state.ready) blockers.push({ code: 'recipients_needed' });
-  for (const field of fields) {
-    if (state.ready && field !== 'recipient' && !state.ready.columns.includes(field)) blockers.push({ code: 'field_missing', field });
-  }
+  const { blockers, fields, state } = await draftBlockers(db, input.campaignId, draft.message, 'test');
   let row: Row | null = null;
   if (state.ready && !blockers.length) {
     row = await rowFor(db, input);
