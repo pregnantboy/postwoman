@@ -841,11 +841,12 @@ for it: `legacy/backend/src/core/utils/find-or-create.ts:21`).
   (`reference/usesend/apps/web/src/server/service/email-queue-service.ts:51-64`).
 
 **`worker-send`.**
-- Tasks are 1 vCPU / 2 GB, BullMQ worker concurrency **8** chunk jobs per task (IE-25 after SA-32). A paced job takes
-  about 1 s, so one task carries at most about 8 × 50 = 400 messages/s: one task reaches the full 350/s, and so does
-  the single local worker in FE-51's load test. With 4, one task would top out near 200/s. Each job has at most 10 SES
+- Tasks are 1 vCPU / 2 GB, BullMQ worker concurrency **12** chunk jobs per task (D-104). A paced job takes about
+  1 s against the fake and may take 1.1-1.2 s against real SES (claim, result write, latency); keeping 7 job starts/s
+  needs 7 × that many slots, and 8 holds only up to 1.14 s per job, while 12 holds up to 1.7 s. One task reaches the
+  full 350/s; CPU follows throughput, not slots. Each job has at most 10 SES
   calls in flight (pacing keeps the real number near 5).
-- Use an SES client with a keep-alive HTTPS agent and `maxSockets` of about 100 (≥ 8 × 10). The SDK default of
+- Use an SES client with a keep-alive HTTPS agent and `maxSockets` of about 120 (= 12 × 10). The SDK default of
   50 caps concurrency.
 - CPU: FE-51 measured one worker at 350/s using 29% median, 47% peak of one core and 286 MiB, with event ingest in the
   same process (legacy measured about 200/s per process, `legacy/docs/sending.md:126`). Staging confirms on Fargate;
@@ -1000,15 +1001,15 @@ staging and prod alike.
 | `SES_MAX_SEND_RATE` (new) | worker-send | `500` (default) | `1` (sandbox) | granted rate (≥ 500) | granted rate (500 assumed, Q-012) | The account's max send rate. Limiter max = `floor(0.8 × 0.9 × SES_MAX_SEND_RATE / SEND_CHUNK_SIZE)` jobs per 1 s (D-103: 7 at 500, so 350 messages/s); each job paces its sends across about 1 s. In the dev sandbox this floors to 0: the code must use at least 1 job per window there, or dev never sends |
 | `SES_OTHER_RATE_PER_S` | api, worker-jobs | `90` (default) | `1` | `0.18 × granted` | `90` | Exists (Sprint 5). Set it to `0.2 × 0.9 × SES_MAX_SEND_RATE` whenever the quota changes |
 | `SEND_CHUNK_SIZE` (new) | worker | `50` (default) | 50 | 50 | 50 | C in architecture §6.2. A key only so a load test can try another size without a rebuild. It **must divide 10,000**, materialise's batch, so `chunk_no` stays continuous across batches (SA-30 P-4); the schema should refuse other values. Materialise and the limiter read the same value, so change it only with no run in flight |
-| `SEND_JOB_CONCURRENCY` (new) | worker-send | `8` (default) | 8 | 8 | 8 | BullMQ worker concurrency per task: one task reaches 350/s with ~1 s paced jobs (§9). Each job holds a DB connection only for its claim and result write, so `DB_POOL_MAX` 10 fits |
-| `SEND_INFLIGHT_PER_JOB` (new) | worker-send | `10` (default) | 10 | 10 | 10 | Cap on SES calls in flight per chunk job. The SES client's keep-alive agent needs `maxSockets` ≥ `SEND_JOB_CONCURRENCY × SEND_INFLIGHT_PER_JOB` (80; use 100) |
+| `SEND_JOB_CONCURRENCY` (new) | worker-send | `12` (default) | 12 | 12 | 12 | BullMQ worker concurrency per task (D-104): one task keeps 7 starts/s with paced jobs of up to 1.7 s (§9). Each job holds a DB connection only for its claim and result write, so `DB_POOL_MAX` 10 fits; a brief peak waits in the pool queue rather than failing |
+| `SEND_INFLIGHT_PER_JOB` (new) | worker-send | `10` (default) | 10 | 10 | 10 | Cap on SES calls in flight per chunk job. The SES client's keep-alive agent needs `maxSockets` ≥ `SEND_JOB_CONCURRENCY × SEND_INFLIGHT_PER_JOB` (120) |
 | `SES_CONFIGURATION_SET_TRACKING` (new) | worker-send | `pw-local-tracking` (default) | `pw-dev-tracking` | `pw-staging-tracking` | `pw-prod-tracking` | Sent as `ConfigurationSetName` on campaign mail. Production refuses the local default |
 | `SES_CONFIGURATION_SET_NO_TRACKING` (new) | api (OTP, test send), worker-jobs (later) | `pw-local-no-tracking` (default) | `pw-dev-no-tracking` | … | `pw-prod-no-tracking` | Same rule |
 | `SES_EVENTS_QUEUE_URL` (new) | worker-jobs | `http://sqs:9324/000000000000/provider-events` | `https://sqs.ap-southeast-1.amazonaws.com/<account>/provider-events` | same pattern | same pattern | The full URL. Don't call `GetQueueUrl`: ElasticMQ answers with `localhost`, which is wrong inside compose |
 | `SQS_ENDPOINT` (new) | worker-jobs | `http://sqs:9324` | unset | unset | unset | Local only; replaces the SDK's `AWS_ENDPOINT_URL_SQS` (D-082 pattern); production refuses it |
 | `SES_ENDPOINT` | api, **worker** | `http://ses:8005` | unset | unset | unset | Exists; compose must now set it on the worker too (§12) |
 
-`DB_POOL_MAX` 10 stays enough for worker-send: 8 concurrent jobs, each holding a connection only for its claim and
+`DB_POOL_MAX` 10 stays enough for worker-send: 12 concurrent jobs, each holding a connection only for its claim and
 its result transaction.
 
 ### 9.2 Runbook: 500k staging load test (IE-29)
@@ -1031,10 +1032,10 @@ mid-send.
 | A2 | SES staging account has production access with max send rate ≥ 500/s | SES console, Account dashboard: "Maximum send rate" ≥ 500 |
 | A3 | Identity `mail.postman.gov.sg` verified in the staging account: DKIM "Successful", MAIL FROM `pw-bounce.mail.postman.gov.sg` "Success" (Q-030 records in place) | SES console, Identities |
 | A4 | Configuration sets `pw-staging-tracking` and `pw-staging-no-tracking` exist with their SNS destination; SNS → SQS raw delivery; account-level suppression on (§6, §6.2) | SES and SQS consoles |
-| A5 | Config (§9.1): `SES_MAX_SEND_RATE=500` (7 jobs/s = 350/s); `SEND_CHUNK_SIZE=50`; `SEND_JOB_CONCURRENCY=8`; `SEND_INFLIGHT_PER_JOB=10`; `SES_OTHER_RATE_PER_S=90`; `RECIPIENT_ALLOWLIST` includes `*@simulator.amazonses.com` and the officer's own domain (`*@open.gov.sg`); worker-jobs `DB_POOL_MAX=15` | ECS task definitions |
+| A5 | Config (§9.1): `SES_MAX_SEND_RATE=500` (7 jobs/s = 350/s); `SEND_CHUNK_SIZE=50`; `SEND_JOB_CONCURRENCY=12` (D-104); `SEND_INFLIGHT_PER_JOB=10`; `SES_OTHER_RATE_PER_S=90`; `RECIPIENT_ALLOWLIST` includes `*@simulator.amazonses.com` and the officer's own domain (`*@open.gov.sg`); worker-jobs `DB_POOL_MAX=15` | ECS task definitions |
 | A6 | **One real send first** (a test send to your own inbox): it proves the `ses:FromAddress` IAM condition (§4.3), and in the received headers `dkim=pass header.d=mail.postman.gov.sg`, SPF pass for `pw-bounce.mail.postman.gov.sg`, `dmarc=pass`. Also send one quoted and one non-ASCII sender name (Sprint 5 to-do) | Message arrives; Authentication-Results headers as listed |
 | A7 | Alarms from §7 and §7.1 deployed; a CloudWatch dashboard with the metrics in section D | Dashboard open before Send |
-| A8 | worker-send stays at 1 vCPU / 2 GB, `SEND_JOB_CONCURRENCY=8`, minimum 1 task: locally one worker carried 350/s at 29% median, 47% peak CPU, while also ingesting the events (FE-51). Fargate confirms it in section D | FE-51 note |
+| A8 | worker-send stays at 1 vCPU / 2 GB, `SEND_JOB_CONCURRENCY=12` (D-104), minimum 1 task: locally one worker carried 350/s at 29% median, 47% peak CPU at concurrency 8, while also ingesting the events (FE-51; the clean 100k run at 12 confirms CPU). Fargate confirms it in section D | FE-51 note |
 
 #### B. The recipients file
 
@@ -1092,9 +1093,11 @@ any row left `sending` (an `ambiguous` SES call or a killed task) is swept only 
 
 Run these as an operator through the SSM DB session (§3), with `$run` = the run id.
 
-1. **Duration ≤ 25 min:** `SELECT finished_at - created_at FROM campaign_runs WHERE id = $run;` and the last send,
-   `SELECT max(sent_at) - (SELECT created_at FROM campaign_runs WHERE id = $run) FROM deliveries WHERE active_run_id = $run;`.
-   If `finished_at` misses 25 min only because of the sweep tail (section C), report both numbers to the PM.
+1. **Duration ≤ 25 min (D-104 (3)):** record both
+   `SELECT finished_at - created_at FROM campaign_runs WHERE id = $run;` (Send to Sent) and
+   `SELECT max(sent_at) - (SELECT created_at FROM campaign_runs WHERE id = $run) FROM deliveries WHERE active_run_id = $run;`
+   (Send to last send). **Pass** if Send to Sent ≤ 25 min, **or** if Send to last send ≤ 25 min and the only reason
+   Sent came later is the sweep tail of `unconfirmed` rows that E2 explains (section C).
 2. **Every row accounted for:**
    `SELECT status, error_class, count(*) FROM deliveries WHERE active_run_id = $run GROUP BY 1, 2;`
    No `queued` or `sending` left; `unconfirmed` ≤ 0.1% (500 rows); **no `failed` row at all**. Throttling never fails
@@ -1119,7 +1122,7 @@ New labels (`lt2`), same file size. At about minutes 5, 10 and 15 of the send:
 - ElastiCache `TestFailover` on the primary;
 - Aurora `FailoverDBCluster`.
 
-Pass: E2 and E3 hold. Any `unconfirmed` rows are explained (at most 8 × 50 per killed task; FE-51 saw 7). The run
+Pass: E2 and E3 hold. Any `unconfirmed` rows are explained (at most 12 × 50 per killed task; FE-51 saw 7). The run
 finishes Sent, possibly past 25 min (sweep tail). `reconciler_reenqueued` and `runs_stalled` may fire and must return to 0.
 
 #### G. Clean-up
@@ -1344,7 +1347,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   - `api`: `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (**the configuration set must exist before this api
     deploys**: OTP and test mail name it, and SES answers `NotFoundException` for a missing set, so sign-in breaks); optional `FEEDBACK_URL` (https prefix of the
     "Tell us how this went" link, default legacy's FormSG form, D-100 (4); FE-56, 0cb4cfd).
-  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY` (8), `SEND_INFLIGHT_PER_JOB` (10).
+  - `worker-send`: `APP_ORIGIN`, `SES_MAX_SEND_RATE`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`; optional `SEND_CHUNK_SIZE`, `SEND_JOB_CONCURRENCY` (12, D-104), `SEND_INFLIGHT_PER_JOB` (10).
   - `worker-jobs`: `SES_EVENTS_QUEUE_URL`, `SES_OTHER_RATE_PER_S`, `DB_POOL_MAX=15`; optional `SEND_CHUNK_SIZE` (must match worker-send's).
   - Both worker services: `stopTimeout` 120 s (§9, §6.2).
   - IAM (§4.3): `ses:FromAddress` condition on every `ses:SendEmail` grant; `worker-jobs` gets `kms:Decrypt` on `data`
