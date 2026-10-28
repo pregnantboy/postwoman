@@ -147,7 +147,7 @@ so `WHERE status = 'sending' AND lease_until < now()` heap-reads every row of a 
 | `MessageRejected`, `BadRequestException` | `rejected_permanent` | `failed` |
 | `TooManyRequestsException`, `LimitExceededException` whose message is **not** about the daily quota | `throttled` | `queued` |
 | `TooManyRequestsException` / `LimitExceededException` whose message mentions the daily quota (match `/daily/i`), `AccountSuspendedException`, `SendingPausedException`, **`MailFromDomainNotVerifiedException`**, **`NotFoundException`** (config set missing) | `account_blocked` | `queued`, `send` queue paused, alarm metric |
-| HTTP 5xx with an SES response; `ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN` (request never written) | `not_sent_transient` | `queued` (P-7) |
+| HTTP 5xx with an SES response; `ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN`; the SDK's connect timeout (`TimeoutError` whose message says the socket "did not establish a connection", `@smithy/node-http-handler` `setConnectionTimeout`; added at IE-27) (request never written) | `not_sent_transient` | `queued` (P-7) |
 | Any other 4xx from SES with a response (e.g. `AccessDeniedException` when IAM is wrong); `CredentialsProviderError` (no credentials, request never sent) | `account_blocked` (added at SA-33: SES answered or nothing was sent, and the cause is account-wide) | `queued`, queue paused, alarm |
 | Timeout after the request was written, `ECONNRESET`, `EPIPE`, `TimeoutError`, `AbortError`, anything else | `ambiguous` | stays `sending` (sweeper → `unconfirmed`) |
 
@@ -449,3 +449,9 @@ Unit tests 9/9 pass (run by me).
   blocked use global `rateLimit` + `RateLimitError` (`:47-55`, SA-31); queue paused on `account_blocked`; P-7
   last-attempt (`:36`); `send_result{class}` and `job_failed` (`:43`, `:61-64`). Pass.
 - Finish after a chunk reads 16 shard rows, then the finish transaction (`send.ts:226-247`): pass (P-10).
+- P-11 amended again (IE-27, infra-expert): a connect timeout is `not_sent_transient`, not `ambiguous`; the request
+  timeout stays `ambiguous`. **Fix found while checking it:** in the installed `@smithy/node-http-handler` 4.12.1
+  (what `@aws-sdk/client-sesv2` resolves to), `requestTimeout` only logs a warning unless `throwOnRequestTimeout:
+  true` is set (`dist-cjs/index.js:83-98`), so R16's "a hung call ends ambiguous after 15 s" doesn't hold today:
+  `createCampaignSes` (`send.ts:33`) must set `throwOnRequestTimeout: true`, with a test that a stalled fake ends the
+  call as `ambiguous`.
