@@ -556,3 +556,9 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
   follows (12 × 10 = 120). With `DB_POOL_MAX` 10, a job may wait briefly for a connection at its claim or result write;
   each holds one only for those statements, so no change. Load script gains `--no-throttle` for the clean run.
 - Waiting: the D-104 (4a) worker commit and the clean run's numbers.
+- D-104 (4a) **pass** at `ae709f1`: an `ambiguous` outcome joins the forward-only finals as `unconfirmed` with
+  `error_class = 'ambiguous'`, code and detail, `sent_at` null (`delivery/send.ts` sendChunk, writeResults); same CTE
+  guard and RETURNING deltas, so an event that already advanced the row wins. The never-answering-server test ends the
+  row `unconfirmed` and the run `done` without the reconciler. Ingest unchanged (P-13 ranks `unconfirmed` with `accepted`).
+- Clean run 3 (D-104, FE-51 note): 349/s, `done` at 292 s, 0 duplicates, 0 failed. Above the ~345/s threshold, so
+  the 25-minute AC stands (500k ≈ 23.9 min).
