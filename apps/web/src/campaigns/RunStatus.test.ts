@@ -1,0 +1,35 @@
+import type { CampaignRunStatus, RunCounts } from '@postwoman/contracts';
+import { describe, expect, it } from 'vitest';
+import { problemSentence, rows } from './RunStatus.js';
+
+const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
+const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
+  const c = { ...zero, ...counts };
+  const counted = Object.values(c).reduce((a, b) => a + b, 0);
+  return { runId: 1, status, recipientCount, counts: c, notFinished: recipientCount - counted, startedAt: '', finishedAt: null, asOf: '' };
+};
+
+describe('status rows (D-102 (7))', () => {
+  it('fold opened into Delivered and every not-sent status into Failed, so the rows add up to Total', () => {
+    const r = rows(run('running', 100, { accepted: 10, delivered: 20, opened: 5, bounced: 3, complained: 1, rejected: 2, failed: 1, invalid: 1, unconfirmed: 2 }));
+    const byLabel = Object.fromEntries(r.table.map(([label, , count]) => [label, count]));
+    expect(byLabel).toEqual({ Delivered: 25, 'Waiting for a result': 10, 'Not sent yet': 55, Bounced: 3, 'Reported as spam': 1, Failed: 4, Unconfirmed: 2 });
+    expect(r.table.reduce((sum, [, , count]) => sum + count, 0)).toBe(100);
+    expect(r.done).toBe(45); // Sending: 45 of 100 done
+    expect(r.sentTo).toBe(36); // accepted + delivered + opened + complained
+  });
+
+  it('drop "Not sent yet" once Sent', () => {
+    expect(rows(run('done', 2, { delivered: 2 })).table.map(([label]) => label)).not.toContain('Not sent yet');
+  });
+});
+
+describe('problemSentence', () => {
+  it.each([
+    [{ bounced: 0, failed: 0, unconfirmed: 0 }, ''],
+    [{ bounced: 12, failed: 0, unconfirmed: 0 }, '12 bounced.'],
+    [{ bounced: 12, failed: 0, unconfirmed: 2 }, '12 bounced and 2 are unconfirmed.'],
+    [{ bounced: 12, failed: 3, unconfirmed: 1 }, '12 bounced, 3 failed and 1 is unconfirmed.'],
+    [{ bounced: 0, failed: 1_250, unconfirmed: 0 }, '1,250 failed.'],
+  ])('%o → %s', (counts, sentence) => expect(problemSentence(counts)).toBe(sentence));
+});

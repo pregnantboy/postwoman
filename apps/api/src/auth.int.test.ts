@@ -228,6 +228,8 @@ describe('OTP login (S-010)', () => {
       contactUrl: 'https://go.gov.sg/postman-contact-us',
       termsUrl: 'https://go.gov.sg/postman-legal-tnc',
       privacyUrl: 'https://go.gov.sg/postman-privacy',
+      feedbackUrl: 'https://form.gov.sg/6465cefc1e7d8b0012576d6a?6357af36c23cd700125f9d7c=',
+      recipientAllowlist: false,
     });
   });
 

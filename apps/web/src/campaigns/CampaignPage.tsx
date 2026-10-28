@@ -9,6 +9,7 @@ import { ToSectionSummary, toButtonLabel } from '../recipients/ToSection.js';
 import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, textOf, type Blocker, type Section } from './blockers.js';
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
 import { FromSection } from './FromSection.js';
+import { RunStatusPage } from './RunStatus.js';
 import { Preview } from './Preview.js';
 import { RenameDialog } from './RenameDialog.js';
 import { TestDialog } from './TestDialog.js';
@@ -35,7 +36,12 @@ export function testReason(blockers: Blocker[], usesFields: boolean): string | n
   return null;
 }
 
+/** A draft is the checklist; once sent, the page is the read-only status (D-093 (4), D-098 (2)). */
 export function CampaignPage() {
+  return useDraft().draft.status === 'draft' ? <DraftPage /> : <RunStatusPage />;
+}
+
+function DraftPage() {
   const { draft, message, blockers, saveState, retrySave, fromDirty } = useDraft();
   const navigate = useNavigate();
   const location = useLocation();

@@ -1,0 +1,114 @@
+import { execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './signin.js';
+
+// FE-56: the read-only status page after Send (UX-32, 9a-9f) and the list chips, against the stack.
+// The run's progress is written straight into Postgres, as materialise, the send processor and the
+// event ingest would, so this needs no send pipeline.
+const dir = 'ux-review';
+mkdirSync(dir, { recursive: true });
+
+const sql = (text: string) =>
+  execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
+
+/** A draft with a message and a checked 3-row file, sent: campaign `sending`, run `materialising`. */
+async function sentCampaign(page: Page, name: string) {
+  const call = (method: 'POST' | 'PUT', path: string, data: unknown) => page.request.fetch(path, { method, data, headers: { 'x-postwoman-csrf': '1' } });
+  const { id } = (await (await call('POST', '/api/campaigns', { name, kind: 'standard' })).json()) as { id: number };
+  await call('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Your flu jab, {{name}}', bodyHtml: '<p>Dear {{name}}</p>' });
+  const runId = sql(`
+    WITH i AS (INSERT INTO imports (campaign_id, s3_key, filename, status, columns, row_count)
+               VALUES (${id}, 'campaigns/${id}/${crypto.randomUUID()}.csv', 'flu-oct.csv', 'ready', '{recipient,name}', 3) RETURNING id),
+         r AS (INSERT INTO import_rows (import_id, row_no, recipient_normalised, params)
+               SELECT i.id, g, 'p' || g || '@example.com', jsonb_build_object('name', 'P' || g) FROM i, generate_series(2, 4) g),
+         c AS (UPDATE campaigns SET status = 'sending', sent_at = now() WHERE id = ${id})
+    INSERT INTO campaign_runs (campaign_id, kind, status, import_id) SELECT ${id}, 'initial', 'materialising', i.id FROM i RETURNING id;`);
+  return { id, runId: Number(runId) };
+}
+
+const banner = (page: Page) => page.getByRole('heading', { level: 2, name: /Starting|Sending|Sent|Nobody/ });
+const live = (page: Page) => page.locator('p[role="status"]').first();
+
+async function axe(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .exclude('iframe[title="Email preview"]') // axe can't run inside the preview's script-less sandbox (draft.spec.ts)
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+}
+
+async function shot(page: Page, name: string) {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/fe56-${name}-1280x720.png` });
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} reflows at 320 px`).toBe(320);
+  await page.screenshot({ path: `${dir}/fe56-${name}-320.png`, fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+test('Starting, then Sending with counts, then Sent with a bounce; the list follows (9a, 9b, 9e)', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signIn(page);
+  const { id, runId } = await sentCampaign(page, 'Flu jab reminder, Oct 2026');
+  await page.goto(`/campaigns/${id}`);
+
+  await expect(banner(page)).toHaveText('Starting…');
+  await expect(page.getByText('Starting', { exact: true })).toBeVisible(); // the badge
+  await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByText('3 from flu-oct.csv')).toBeVisible();
+  await axe(page);
+  await shot(page, 'starting');
+
+  sql(`UPDATE campaign_runs SET status = 'running', recipient_count = 3 WHERE id = ${runId};
+       INSERT INTO campaign_stats_shards (campaign_id, shard, accepted) VALUES (${id}, 3, 1);`);
+  await expect(banner(page)).toHaveText('Sending: 1 of 3 done', { timeout: 10_000 });
+  await expect(live(page)).toHaveText('Sending started.');
+  await expect(page.getByRole('row', { name: /Not sent yet .* 2$/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Total .*3$/ })).toBeVisible();
+  await expect(page.getByLabel('Sending progress')).toHaveAttribute('value', '1');
+  await axe(page);
+  await shot(page, 'sending');
+
+  sql(`UPDATE campaign_runs SET status = 'done', finished_at = now() WHERE id = ${runId};
+       UPDATE campaign_stats_shards SET accepted = 0, delivered = 1, opened = 1, bounced = 1 WHERE campaign_id = ${id};
+       UPDATE campaigns SET status = 'sent' WHERE id = ${id};`);
+  await expect(banner(page)).toHaveText('Sent to 2 of 3', { timeout: 10_000 });
+  await expect(live(page)).toHaveText('Sending finished. Sent to 2 of 3.');
+  await expect(page.getByText('1 bounced. What each means is below.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Not sent yet/ })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /^Delivered .* 2$/ })).toBeVisible(); // opened counts as delivered
+  await expect(page.getByRole('link', { name: 'Tell us how this went' })).toHaveAttribute('href', /^https:\/\/form\.gov\.sg\/.*=e2e-/);
+  await axe(page);
+  await shot(page, 'sent');
+
+  await page.getByRole('link', { name: 'Back to campaigns' }).click();
+  const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ }).first();
+  await expect(row.getByText('Sent', { exact: true })).toBeVisible();
+});
+
+test('a run that ends with nobody left says so, with no table (9f)', async ({ page }) => {
+  await signIn(page);
+  const { id, runId } = await sentCampaign(page, 'Nobody left');
+  sql(`UPDATE campaign_runs SET status = 'done', finished_at = now() WHERE id = ${runId}; UPDATE campaigns SET status = 'sent' WHERE id = ${id};`);
+  await page.goto(`/campaigns/${id}`);
+  await expect(banner(page)).toHaveText('Nobody was left to send to');
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Tell us how this went' })).toBeVisible();
+  await axe(page);
+  await shot(page, 'nobody-left');
+});
+
+test('a sending campaign shows "Started …" in the list, and its Message view leads back to the status', async ({ page }) => {
+  await signIn(page);
+  const { id } = await sentCampaign(page, 'Still sending');
+  await page.goto('/campaigns');
+  const row = page.getByRole('row', { name: /Still sending/ });
+  await expect(row.getByText('Sending', { exact: true })).toBeVisible();
+  await expect(row.getByText(/^Started /)).toBeVisible();
+  await page.goto(`/campaigns/${id}/message`);
+  await expect(page).toHaveURL(new RegExp(`/campaigns/${id}$`));
+  await expect(banner(page)).toHaveText('Starting…');
+});

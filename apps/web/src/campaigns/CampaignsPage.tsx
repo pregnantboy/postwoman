@@ -118,6 +118,9 @@ const sgt = (iso: string, withYear = true) =>
 
 function SentCell({ c }: { c: CampaignListItem }) {
   if (c.status === 'scheduled' && c.scheduledAt) return <>Scheduled for {sgt(c.scheduledAt, false)}</>;
+  // While sending, when it started; once Sent, when it finished (campaign-list.html rows 3 and 6, D-102).
+  if (c.status === 'sending' && c.sentAt) return <>Started {sgt(c.sentAt, false)}</>;
+  if (c.status === 'sent' && c.finishedAt) return <>{sgt(c.finishedAt)}</>;
   if (c.sentAt) return <>{sgt(c.sentAt)}</>;
   return (
     <>

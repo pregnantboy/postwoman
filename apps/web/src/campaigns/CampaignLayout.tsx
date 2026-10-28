@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Outlet, useBlocker, useLocation, useOutletContext, useParams } from 'react-router';
+import { Link, Navigate, Outlet, useBlocker, useLocation, useOutletContext, useParams } from 'react-router';
 import type { CampaignDraft, CampaignMessage, LastTest, RenamedCampaign } from '@postwoman/contracts';
 import { CircleAlertIcon, CircleCheckIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -238,7 +238,8 @@ function Draft({ initial }: { initial: CampaignDraft }) {
           }}
         />
       )}
-      <Outlet context={context} />
+      {/* Once sent, the Message and To views are gone: everything is on the read-only status page. */}
+      {view && draft.status !== 'draft' ? <Navigate to={`/campaigns/${draft.id}`} replace /> : <Outlet context={context} />}
       {asking && (
         <LeaveDialog
           stay={() => {

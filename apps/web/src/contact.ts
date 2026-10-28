@@ -7,8 +7,12 @@ export interface SiteLinks {
   contactUrl: string;
   termsUrl: string;
   privacyUrl: string;
+  /** "Tell us how this went" (F-93): append the officer's address, URL-encoded. */
+  feedbackUrl: string;
+  /** Sends are limited to an allowlist here (not production): the send dialog says so (D-102 (4)). */
+  recipientAllowlist: boolean;
 }
-const NONE: SiteLinks = { contactUrl: '', termsUrl: '', privacyUrl: '' };
+const NONE: SiteLinks = { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', recipientAllowlist: false };
 let links: Promise<SiteLinks> | undefined;
 
 export function useSiteLinks(): SiteLinks {

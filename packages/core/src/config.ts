@@ -43,6 +43,9 @@ const schema = z.object({
   // Footer legal pages (D-077): legacy's until Postwoman has its own (legacy/frontend/src/locales/en/messages.po:259-268).
   TERMS_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-legal-tnc'),
   PRIVACY_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-privacy'),
+  // "Tell us how this went" after a send (F-93, D-100 (4)): a prefix the page appends the officer's address to.
+  // Legacy's FormSG form and its email field (legacy/frontend/src/components/dashboard/create/util.ts:47-49).
+  FEEDBACK_URL: z.url({ protocol: /^https$/ }).default('https://form.gov.sg/6465cefc1e7d8b0012576d6a?6357af36c23cd700125f9d7c='),
   // S3 (S-040, infra.md §1.1, D-082). Every S3 setting comes through here. The endpoints are local
   // only: the server-side one (compose: http://s3:8333) and the host presigned URLs are signed for,
   // the one the browser reaches (http://localhost:8333). AWS leaves both unset.

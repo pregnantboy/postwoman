@@ -77,7 +77,14 @@ export function authRoutes(app: Express, deps: AuthDeps) {
   route(app, {
     method: 'get', path: '/api/auth/config', auth: 'public', access: publicAccess,
     params: noParams, query: noQuery, body: noBody,
-    handler: (_i, _req, res) => res.json({ contactUrl: config.CONTACT_URL, termsUrl: config.TERMS_URL, privacyUrl: config.PRIVACY_URL }),
+    handler: (_i, _req, res) => res.json({
+        contactUrl: config.CONTACT_URL,
+        termsUrl: config.TERMS_URL,
+        privacyUrl: config.PRIVACY_URL,
+        feedbackUrl: config.FEEDBACK_URL,
+        // The send dialog's "Test environment" notice (D-102 (4)). ponytail: false until FE-48's allowlist key lands.
+        recipientAllowlist: false,
+      }),
   });
 
   route(app, {
