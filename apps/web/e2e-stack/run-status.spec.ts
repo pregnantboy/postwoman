@@ -49,6 +49,9 @@ async function shot(page: Page, name: string) {
   await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} reflows at 320 px`).toBe(320);
   await page.screenshot({ path: `${dir}/fe56-${name}-320.png`, fullPage: true });
+  // The preview scrolled into the viewport: Chromium's full-page capture can leave an out-of-view frame unpainted.
+  await page.locator('iframe[title="Email preview"]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${dir}/fe56-${name}-320-preview.png` });
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
