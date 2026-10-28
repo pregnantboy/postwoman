@@ -163,7 +163,7 @@ summary and updates the status region: "Using row 3, lim.mei@example.com."
 **Campaign page (D-090, D-093..D-096; `mockups/campaign-page.html`, as built in Sprint 5).**
 - One status region per page, under `main`; the To view and the test dialog use the same page region.
 - Section headings (`h2`, `tabindex="-1"`) carry the status as a word ("Done", "To do", "Fix this",
-  "Checking…"), never colour alone (1.4.1). Activating the unavailable Send (`aria-disabled`, described
+  "Checking…", and "Recommended" for Test without a current test, D-106), never colour alone (1.4.1). Activating the unavailable Send (`aria-disabled`, described
   by the reason) moves focus to the first flagged or To-do section heading and opens nothing.
 - Returning from the Message or To view (Done or Back) puts focus on that section's heading.
 - From accordion: Edit has `aria-expanded`/`aria-controls`; opening moves focus to Sender name; a
@@ -178,7 +178,7 @@ summary and updates the status region: "Using row 3, lim.mei@example.com."
 
 ### Send and status (UX-34, Sprint 6)
 
-Applies to `mockups/campaign-page.html` states 8a-8i and 9a-9f; components SendActions,
+Applies to `mockups/campaign-page.html` states 8a-8m and 9a-9f; components SendActions,
 SendConfirmDialog and RunStatus in `components.md`.
 
 **Send and Schedule (4.1.2, 1.3.1).** Ready: Send is a normal button. Schedule stays focusable with
@@ -202,6 +202,18 @@ and does nothing when activated, so the reason is the only thing it says.
   exists or the page reloads, so focus goes to the new state's heading: RunStatus `h2` after a send
   or "See sending status", the `h1` after "Load the latest version", the first flagged section
   heading after "Go back to the campaign". Focus never drops to `body`.
+
+**Sending without a test (D-106; 8j-8m; 1.3.1, 3.3.1, 3.3.2, 4.1.2).** The warning is in the dialog
+from the start, so it is not `role="alert"`; the dialog's `aria-describedby` adds its title and body,
+so it's heard on open, while focus is on "Go back". The acknowledgement is a native checkbox with a
+visible `label`, unticked on every open. Send stays focusable with `aria-disabled="true"` and
+`aria-describedby` to "Tick the box above to send without a test." until ticked. Pressed unticked:
+no request, the error "Tick the box to send without a test, or send a test first." appears above the
+box, the box gets `aria-invalid="true"` and `aria-describedby` to it, and focus moves to the box,
+which reads label, state and error. Ticking removes the error and announces nothing extra. A server
+backstop (409 `test_needed`/`test_changed`) shows the warning with "Nothing was sent." and focuses
+it (`tabindex="-1"`), as every dialog error. "Send a test first" closes this dialog and opens the
+test dialog with focus in Address 1; closing that returns focus to Send.
 
 **Status page live region (4.1.3, 2.2.2).** The page's one hidden `role="status"` region (the same
 one the checklist uses) announces **state changes only**, never counts as they change:

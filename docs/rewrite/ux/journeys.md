@@ -71,9 +71,10 @@ Rules that hold whatever order the officer works in:
   <campaign>", and its own URL. Legacy locks steps ahead of `progress`
   (`components/common/progress-pane/ProgressPane.tsx:55`). Drafts save themselves, so nothing is lost.
 - **The sections are the gate.** Each section shows Done, To do (grey dashed circle) or Fix this
-  (red bar, with the problem as a link). Red is only for something wrong (D-093). Send and Schedule
-  stay unavailable, with a reason naming what's left ("Fix the 2 flagged sections first: To, From.
-  Then send a test."), until every section is Done. Activating the unavailable Send moves focus to
+  (red bar, with the problem as a link). Red is only for something wrong (D-093). Test is the
+  exception: without a current test it shows "Recommended" and never blocks (D-106). Send and
+  Schedule stay unavailable, with a reason naming what's left ("Fix the 2 flagged sections first:
+  To, From."), until To, From and Message are Done. Activating the unavailable Send moves focus to
   the first flagged or To-do section heading and opens nothing (D-093, D-095).
 - **One explicit Save.** Only the From accordion has Save and Cancel (D-095). Save validates (errors
   above each field, focus to the first), then saves, collapses, returns focus to Edit and announces
@@ -327,12 +328,17 @@ the test.
   test that would go over sends nothing. Copy: "You've reached the limit of 20 test emails an
   hour. Each address counts as one test email. Nothing was sent this time. You can send this test
   at 11:05 am."
-- A test is **required once per campaign, and again after the message changes** (D-022): any
-  change to subject, sender name, reply-to, body or attachments (`architecture.md` §5.1). The Test
-  section is flagged "You changed the message after your last test: send another test", and the
-  server blocks send too.
+- A test is **recommended, not required** (D-106, amending D-022; legacy required one). A test is
+  current until the subject, sender name, reply-to, body or attachments change (`architecture.md`
+  §5.1). Without a current test the Test section shows "Recommended" (navy info icon, not red):
+  "Not sent" / "See exactly what recipients will get before you send. You can send without a test,
+  but you'll be asked to confirm." with "Send a test", or "Last test 10:42 am, before your change at
+  10:51 am" / "Send another to check your changes. You can send without one, but you'll be asked to
+  confirm." with "Send another test". Sending without one needs the acknowledgement in the confirm
+  dialog (J5); the server refuses a send without it, and the audit row records whether the test was
+  current, missing or out of date.
 
-**Fixes:** #8. **Implements:** F-40, D-022.
+**Fixes:** #8. **Implements:** F-40, D-022, D-106.
 
 ### J5. Review, send now or schedule (wireframed in 01)
 
@@ -344,7 +350,8 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
 - **Checklist:** the four sections (To, From, Message, Test; D-095) with their status and key
   facts: file, will-receive count, left-out counts, sender, subject, test status. Problems flag
   their section in red with the fix as a link (D-093); see §2.
-- **Send and Schedule** top right: unavailable with the reason until every section is Done; then
+- **Send and Schedule** top right: unavailable with the reason until To, From and Message are Done
+  (Test may be "Recommended", D-106); then
   Send is live as "Send to 4,812 recipients", with "You'll see a summary before anything is sent."
   under it. Schedule stays unavailable with "Scheduling arrives in a later release." until S-054
   (D-098 (1); built in Sprint 6, replacing D-096's "Sending arrives in a later release.").
@@ -355,7 +362,7 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
   repeats the action and size: "Send to 4,812 recipients". The cancel button says "Go back" and
   gets initial focus. Under the summary: "Once sending starts, you can't stop it or take emails
   back." (no Stop this sprint, D-098 (3)). Built in Sprint 6 (FE-55) as `mockups/campaign-page.html`
-  states 8a-8i:
+  states 8a-8m (8j-8m added for D-106):
   - **Test environment** (8b): wherever a recipient allowlist is set (every non-production
     environment, D-101 (1), D-102 (4)), a notice: "Postman only sends to addresses on this
     environment's allowlist. If any recipient isn't on it, sending won't start."
@@ -384,6 +391,16 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
     - Already sending (8h): "This campaign has already started sending." / "It was started from
       another tab or window, or your earlier click went through. Nobody gets the email twice."
       with only "See sending status".
+  - **No current test** (8j-8m, D-106): after the summary, a warning: "You haven't sent a test." /
+    "A test shows you exactly what recipients will get, with their own details filled in. Mistakes
+    can't be taken back once sending starts." (outdated: "You haven't sent a test of this version." /
+    "You changed the message at 10:51 am, after your last test at 10:42 am. …"), a "Send a test
+    first" link that switches to the test dialog, and a required checkbox "I understand the risk and
+    want to send without a test", unticked on every open. Send stays focusable but unavailable until
+    it's ticked. Pressed unticked, nothing is sent: "Tick the box to send without a test, or send a
+    test first." appears above the box and focus moves to it. If the server finds the test out of
+    date after the dialog opened (409 `test_changed`), the warning appears with "Nothing was sent."
+    and takes focus.
   - On success: the dialog closes and the page becomes the **Starting** status (J7), with focus on
     its heading. Feedback is a "Tell us how this went" link on that page once it's Sent, never a
     modal and never in the dialog (F-93).
@@ -419,7 +436,8 @@ error summary on a Review page; the summary-specific rules (heading, focus on th
     "Recipients are still being checked: wait for checking to finish", "Fix your recipients file:
     flu-oct.csv couldn't be used", "Upload a different file: no one in flu-oct.csv can receive
     this email", "Message uses {{clinic}}, which isn't in your recipients", "Send a test email",
-    "You changed the message after your last test: send another test". Review also gets the
+    "You changed the message after your last test: send another test" (the last two stopped being
+    blockers with D-106: the Test section shows "Recommended" instead). Review also gets the
     Recipients card (file, will receive, left out) and the Test card (last test, "Out of date" badge).
 - "Send now" and "Schedule" stay focusable with `aria-disabled="true"` and
   `aria-describedby` "Fix the 3 items above first."

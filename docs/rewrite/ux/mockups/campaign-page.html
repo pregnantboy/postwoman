@@ -4,7 +4,7 @@
      (To, From, Message, Test) and a live preview; From expands in place with Save/Cancel (D-095), Message (subject,
      preview text, body) and To open full-width views; test send is a dialog; Send confirms in an alert
      dialog. Reuses recipients-step.html (upload, review, D-083, D-087, D-088, UX-27 fixes) and test-send.html
-     (D-084, D-086). Rules kept: D-008 counts, D-009 confirm, D-022 test before send, D-066 "via Postman", D-067 autosave.
+     (D-084, D-086). Rules kept: D-008 counts, D-009 confirm, D-106 test recommended (was D-022 required), D-066 "via Postman", D-067 autosave.
      States by URL hash, e.g. #half. Copy final. Tailwind CDN is for layout only.
      Sprint 6 (UX-32, UX-33; D-098): Send is live, Schedule stays unavailable, the confirm dialog's error states, and the
      read-only status page after sending (Starting, Sending, Sent). See "Send live and after sending" at the end. -->
@@ -28,7 +28,7 @@
   .sec-fix { background:var(--danger-muted); box-shadow: inset 4px 0 0 var(--danger); }
   .sec h2 { font-size:1.125rem; font-weight:600; display:flex; align-items:baseline; gap:.5rem; }
   .st { font-size:.8125rem; font-weight:600; }
-  .st-done { color:var(--success); } .st-todo { color:var(--muted-foreground); } .st-fix { color:var(--danger); } .st-busy { color:var(--primary); }
+  .st-done { color:var(--success); } .st-todo { color:var(--muted-foreground); } .st-fix { color:var(--danger); } .st-busy { color:var(--primary); } .st-rec { color:var(--primary); }
   .hl { display:grid; grid-template-columns:9rem 1fr; gap:.25rem 1.25rem; padding:1rem 0; border-bottom:1px solid var(--border); align-items:start; }
   .hl > label, .hl > .lbl { font-weight:600; padding-top:.5rem; }
   .token { display:inline-flex; padding:0 .375rem; border-radius:5px; background:var(--accent); color:var(--primary); font-weight:600; font-size:.9375em; border:1px solid #c9d3ea; }
@@ -88,7 +88,8 @@
       <option value="half">2. Half done</option>
       <option value="flagged">2b. To flagged, From Save failed</option>
       <option value="ready">3. All ready</option>
-      <option value="stale">4. Message changed after the last test</option>
+      <option value="ready-notest">3b. Ready, no test (Recommended)</option>
+      <option value="stale">4. Ready, message changed after the last test (Recommended)</option>
       <option value="from-edit">4b. From: editing (accordion open)</option>
     </optgroup>
     <optgroup label="Sections">
@@ -109,6 +110,10 @@
       <option value="confirm-blocked">8g. Error: something needs fixing</option>
       <option value="confirm-already">8h. Already sending</option>
       <option value="confirm-allowlist">8i. Test environment: not on the allowlist</option>
+      <option value="confirm-notest">8j. No test: warning, box unticked</option>
+      <option value="confirm-old-ticked">8k. Test out of date: warning, box ticked</option>
+      <option value="confirm-unticked-error">8l. Send pressed with the box unticked</option>
+      <option value="confirm-test-409">8m. Test went out of date after opening (server)</option>
     </optgroup>
     <optgroup label="After sending (read-only)">
       <option value="run-starting">9a. Starting</option>
@@ -445,7 +450,7 @@
      {NOTICE} is the test-environment line (non-prod only); {ERROR} is one of the alerts in the script below. -->
 <template id="dlg-confirm">
   <div class="backdrop">
-    <div class="dialog dlg space-y-5" role="alertdialog" aria-modal="true" aria-labelledby="c-h" aria-describedby="c-d">
+    <div class="dialog dlg space-y-5" role="alertdialog" aria-modal="true" aria-labelledby="c-h" aria-describedby="c-d{DESC}">
       <h2 id="c-h" class="font-display text-[1.75rem] leading-tight">Send this campaign now?</h2>
       {ERROR}
       <dl id="c-d" class="muted-box p-4 grid grid-cols-[8rem_1fr] gap-y-2">
@@ -455,6 +460,7 @@
         <dt class="font-semibold">Recipients</dt><dd><strong class="tnum">4,812</strong> from flu-oct.csv</dd>
         <dt class="font-semibold">Starts</dt><dd>Now</dd>
       </dl>
+      {WARN}
       {NOTICE}
       <p class="text-sm">Once sending starts, you can't stop it or take emails back.</p>
       <div class="flex flex-wrap justify-end gap-3">{BUTTONS}</div>
@@ -499,9 +505,10 @@
 <script>
   // Mockup only. Each section: [status, summary, detail, button label, fix links].
   // status: done | todo | fix | busy. Blocker to section map: see the notes at the end of this file.
-  const ico = { done: 'ok', todo: 'todo', fix: 'fix', busy: 'loader' };
-  const word = { done: 'Done', todo: 'To do', fix: 'Fix this', busy: 'Checking…' };
-  const col = { done: 'var(--success)', todo: 'var(--muted-foreground)', fix: 'var(--danger)', busy: 'var(--primary)' };
+  // rec: "Recommended" (D-106), only the Test section: not wrong, not blocking, so navy info, never red.
+  const ico = { done: 'ok', todo: 'todo', fix: 'fix', busy: 'loader', rec: 'info' };
+  const word = { done: 'Done', todo: 'To do', fix: 'Fix this', busy: 'Checking…', rec: 'Recommended' };
+  const col = { done: 'var(--success)', todo: 'var(--muted-foreground)', fix: 'var(--danger)', busy: 'var(--primary)', rec: 'var(--primary)' };
   const NAMES = { to: 'To', from: 'From', message: 'Message', test: 'Test' };
   const EDIT = { to: 'recipients', from: 'sender', message: 'message', test: 'test' };
   const T = {
@@ -522,20 +529,23 @@
       todo: ['todo', 'Not written', 'A subject and the email. Type {{ to add a field from your recipients file.', 'Write message'],
       done: ['done', '<strong>Your free flu jab is ready, <span class="token">{{name}}</span></strong>', 'Dear {{name}}, Your free flu jab is ready… · uses 3 fields: name, clinic, date', 'Edit message'],
     },
+    // Test is recommended, not required (D-106): no current test shows "Recommended", never "Fix this" or "To do",
+    // and doesn't stop Send. The confirm dialog asks for an acknowledgement instead (8j-8m).
     test: {
-      todo: ['todo', 'Not sent', 'Send yourself a test before sending. You need another after any change to the message.', 'Send a test'],
+      rec: ['rec', 'Not sent', "See exactly what recipients will get before you send. You can send without a test, but you'll be asked to confirm.", 'Send a test'],
       done: ['done', 'Last test 10:42 am to ian@open.gov.sg, using row 2', 'It matches the message as it is now.', 'Send another'],
-      fix: ['fix', 'Last test 10:42 am, before your change at 10:51 am', '', 'Send a test', ['You changed the message after your last test: send another test']],
+      old: ['rec', 'Last test 10:42 am, before your change at 10:51 am', "Send another to check your changes. You can send without one, but you'll be asked to confirm.", 'Send another test'],
     },
   };
   const CFG = {
-    new: { s: { to: 'todo', from: 'todo', message: 'todo', test: 'todo' }, why: 'To send: add recipients, a sender name and a message, then send a test.', pv: 'empty', test: ['off', 'Write a subject and message first.'] },
-    half: { s: { to: 'todo', from: 'done', message: 'done', test: 'todo' }, why: 'To send: add recipients, then send a test.', pv: 'tokens', test: ['off', 'Add recipients first. Your message uses fields, so the test fills them from a recipient.'] },
+    new: { s: { to: 'todo', from: 'todo', message: 'todo', test: 'rec' }, why: 'To send: add recipients, a sender name and a message.', pv: 'empty', test: ['off', 'Write a subject and message first.'] },
+    half: { s: { to: 'todo', from: 'done', message: 'done', test: 'rec' }, why: 'To send: add recipients.', pv: 'tokens', test: ['off', 'Add recipients first. Your message uses fields, so the test fills them from a recipient.'] },
     // A failed From Save doesn't change From's status: nothing invalid was saved; the field error carries it (UX-31 L2).
-    flagged: { s: { to: 'fix', from: 'done', message: 'done', test: 'todo' }, open: 'error', why: 'Save or cancel your changes to From first.', pv: 'filled', test: ['off', 'Fix the To section first.'] },
+    flagged: { s: { to: 'fix', from: 'done', message: 'done', test: 'rec' }, open: 'error', why: 'Save or cancel your changes to From first.', pv: 'filled', test: ['off', 'Fix the To section first.'] },
     ready: { s: { to: 'done', from: 'done', message: 'done', test: 'done' }, on: true, pv: 'filled', test: ['on'] },
+    'ready-notest': { s: { to: 'done', from: 'done', message: 'done', test: 'rec' }, on: true, pv: 'filled', test: ['on'] },
     'from-edit': { s: { to: 'done', from: 'done', message: 'done', test: 'done' }, open: 'edit', why: 'Save or cancel your changes to From first.', pv: 'filled', test: ['on'] },
-    stale: { s: { to: 'done', from: 'done', message: 'done', test: 'fix' }, why: 'Send another test first: you changed the message after your last test.', pv: 'filled', test: ['on'] },
+    stale: { s: { to: 'done', from: 'done', message: 'done', test: 'old' }, on: true, pv: 'filled', test: ['on'] },
   };
   const tpl = (id) => document.getElementById(id).innerHTML;
 
@@ -606,6 +616,7 @@
 
   const views = {
     new: () => hub('new'), half: () => hub('half'), flagged: () => hub('flagged'), ready: () => hub('ready'), stale: () => hub('stale'),
+    'ready-notest': () => hub('ready-notest'),
     'from-edit': () => hub('from-edit'),
     compose: () => tpl('compose'),
     'to-upload': () => tpl('to-head') + tpl('to-upload'),
@@ -646,9 +657,43 @@
       '<p>It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.</p>') },
   };
   const NOTICE = `<div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg><div><p class="alert-title">Test environment</p><p>Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.</p></div></div>`;
+  // ---- No current test (D-106, UX-38): a warning with a required acknowledgement, after the summary and before
+  // the buttons. Send is aria-disabled (still focusable) until the box is ticked.
+  // server (8m): the client thought the test was current, so it has no times to quote; no time-based sentence.
+  const WARN_T = { none: "You haven't sent a test.", old: "You haven't sent a test of this version.", server: "You haven't sent a test of this version." };
+  const WARN_B = {
+    server: "Mistakes can't be taken back once sending starts.",
+    none: 'A test shows you exactly what recipients will get, with their own details filled in. Mistakes can\'t be taken back once sending starts.',
+    old: 'You changed the message at 10:51 am, after your last test at 10:42 am. Mistakes can\'t be taken back once sending starts.',
+  };
+  function warn(kind, ticked, err, server) {
+    return `<div class="alert alert-warning" id="c-warn" tabindex="-1"><svg aria-hidden="true"><use href="#warn"/></svg>
+      <div class="space-y-3">
+        <p class="alert-title" id="c-warn-t">${server ? 'Nothing was sent. ' : ''}${WARN_T[kind]}</p>
+        <p id="c-warn-b">${server ? 'Your last test no longer matches this campaign. ' : ''}${WARN_B[kind]} <button class="linkish" type="button">Send a test first</button></p>
+        ${err ? '<p class="field-error" id="c-ack-err"><svg class="w-4 h-4" aria-hidden="true"><use href="#fix"/></svg>Tick the box to send without a test, or send a test first.</p>' : ''}
+        <div class="flex gap-3 items-start">
+          <input type="checkbox" id="c-ack" class="mt-1" ${ticked ? 'checked' : ''} ${err ? 'aria-invalid="true" aria-describedby="c-ack-err"' : ''}>
+          <label for="c-ack" class="font-semibold">I understand the risk and want to send without a test</label>
+        </div>
+      </div>
+    </div>`;
+  }
+  const btnGated = btnBack() + `<button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="c-gate"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button><span id="c-gate" class="visually-hidden">Tick the box above to send without a test.</span>`;
+  Object.assign(BTNS, { gated: btnGated });
+  Object.assign(CONFIRM, {
+    'confirm-notest': { b: 'gated', w: warn('none') },
+    'confirm-old-ticked': { b: 'send', w: warn('old', true) },
+    'confirm-unticked-error': { b: 'gated', w: warn('none', false, true) },
+    'confirm-test-409': { b: 'gated', w: warn('server', false, false, true) },
+  });
   const confirmDlg = (k) => tpl('dlg-confirm')
-    .replace('{ERROR}', CONFIRM[k].err || '').replace('{NOTICE}', CONFIRM[k].notice ? NOTICE : '').replace('{BUTTONS}', BTNS[CONFIRM[k].b]);
+    .replace('{DESC}', CONFIRM[k].w ? ' c-warn-t c-warn-b' : '')
+    .replace('{ERROR}', CONFIRM[k].err || '').replace('{WARN}', CONFIRM[k].w || '')
+    .replace('{NOTICE}', CONFIRM[k].notice ? NOTICE : '').replace('{BUTTONS}', BTNS[CONFIRM[k].b]);
   Object.keys(CONFIRM).forEach((k) => { views[k] = () => hub('ready'); });
+  views['confirm-notest'] = views['confirm-unticked-error'] = () => hub('ready-notest');
+  views['confirm-old-ticked'] = () => hub('stale');
 
   // ---- After sending (UX-32). Counts come from the run status API; arithmetic in the notes at the end.
   const MEANING = [
@@ -743,7 +788,8 @@ link that opens the section with focus in the field), and the Send reason names 
   From:    Add a sender name (To do) · Fix the sender name: use only letters, numbers, spaces, dashes and underscores ·
            Fix the reply-to address: it isn't a valid email address
   Message: Write your message (To do) · Add a subject (To do; subject is in the Message view, D-095)
-  Test:    Send a test email (To do) · You changed the message after your last test: send another test
+  Test:    no blockers since D-106. No test, or a test older than the message, shows "Recommended" (navy info icon,
+           no red bar) and doesn't stop Send; see "Test recommended" at the end.
 Red is only for something wrong; work not yet done is "To do" (grey dashed circle), so a new draft isn't all red (D-093).
 
 From accordion (D-095), the only explicit Save on the page:
@@ -773,9 +819,9 @@ stay unavailable with "Sending arrives in a later release." once everything is D
 saved line reads "Draft created at …" before the first save; uploading in the To view and leaving asks "Leave and
 cancel the upload?" ("Stay on this page" first); the preview's row switcher sits above a fixed 24 rem frame; the test
 dialog has a fixed footer and puts the result at the top. The Send reason is one sentence that never drops To-do
-sections (UX-31 M5): "Fix the flagged section first: To. Then add a sender name and a message, and send a test." /
-"Wait for your recipients to be checked, add a sender name and a message, then send a test." / "To send: add
-recipients, a sender name and a message, then send a test."
+sections (UX-31 M5): "Fix the flagged section first: To. Then add a sender name and a message." /
+"Wait for your recipients to be checked, then add a sender name and a message." / "To send: add recipients, a
+sender name and a message." (D-106 removed "send a test" from these.)
 
 Widths: four collapsed sections fit at 1280×720 with room to spare (confirmed in fe-42-new-1280x720.png).
 With From open the checklist grows by about 200 px and may scroll; that's fine while editing. The preview
@@ -787,7 +833,7 @@ single column at every width. Autosave: the indicator sits under the campaign na
 Done waits for a save in progress, as step changes do today (J2).
 
 ======================= Send live and after sending (Sprint 6: UX-32, UX-33; D-098) =======================
-States 8a-8i (confirm dialog) and 9a-9f (status page).
+States 8a-8m (confirm dialog; 8j-8m are D-106's, notes under "Test recommended") and 9a-9f (status page).
 Ready (#ready): Send is live, "Send to 4,812 recipients" (the will-receive count, P-8), described by "You'll see a summary
 before anything is sent."; Schedule stays aria-disabled, described only by "Scheduling arrives in a later release."
 (D-098 (1)). Activating Schedule then does nothing. Not ready: unchanged (one reason for both, naming what's left).
@@ -855,6 +901,45 @@ below "What you sent"; under 640 px the "What you sent" list stacks label over v
 stacked rows: status and count on one line (count right-aligned), the meaning under them in muted text, Total last;
 the status stays a row header (UX-36 M1, as accepted). No sideways scroll: the counts are the point of the page.
 Focus and announcements: see accessibility.md "Send and status" (UX-34).
+
+======================= Test recommended (D-106, UX-38) =======================
+Legacy required a test (legacy/frontend/src/components/dashboard/create/email/EmailCredentials.tsx); Postman
+recommends one. To, From and Message being Done makes the campaign Ready; Test never blocks.
+Test section (states 3b, 4):
+  no test:       "Test Recommended" (navy info icon), "Not sent", "See exactly what recipients will get before you
+                 send. You can send without a test, but you'll be asked to confirm.", button "Send a test".
+  outdated test: "Test Recommended", "Last test 10:42 am, before your change at 10:51 am", "Send another to check your
+                 changes. You can send without one, but you'll be asked to confirm.", button "Send another test".
+  current test:  "Done" as before. The new draft (#new) shows Test as Recommended too, among the To-do sections.
+Header: Send live ("Send to 4,812 recipients") with the usual "You'll see a summary before anything is sent."; no
+test hint in the header (the Test section and the dialog carry it).
+Confirm dialog with no current test (8j-8m): the summary, then a warning alert, then the usual line and buttons.
+  Title: "You haven't sent a test." (none) / "You haven't sent a test of this version." (outdated).
+  Body: none "A test shows you exactly what recipients will get, with their own details filled in. Mistakes can't be
+  taken back once sending starts." / outdated "You changed the message at <time>, after your last test at <time>.
+  Mistakes can't be taken back once sending starts." Then a link-style button "Send a test first": closes this dialog
+  and opens the test dialog (focus in Address 1); closing the test dialog returns focus to Send on the page.
+  Checkbox (native, unticked on every open): "I understand the risk and want to send without a test".
+  Send ("Send to 4,812 recipients") is aria-disabled until ticked, described by the visually hidden "Tick the box
+  above to send without a test." Ticking makes it a normal button; nothing is announced (the checkbox's own state is).
+  Pressed while unticked (8l): nothing is sent and no request is made; the error "Tick the box to send without a test,
+  or send a test first." appears above the checkbox, the checkbox gets aria-invalid and aria-describedby to it, and
+  focus moves to the checkbox (which reads its label, state and the error). Ticking removes the error.
+  Ticked Send posts { version, sendWithoutTest: true }; the in-flight state (8c) and every other error are unchanged
+  (the warning stays above the buttons while Starting…; the box and Send a test first are aria-disabled then).
+  Server backstop (8m): if the dialog opened with a current test but the server answers 409 send_blocked with
+  test_needed / test_changed only (FE-58), the dialog shows "Nothing was sent. You haven't sent a test of this
+  version." / "Your last test no longer matches this campaign. Mistakes can't be taken back once sending starts."
+  (no times: the client doesn't have them), the box unticked and Send gated;
+  focus moves to the warning (tabindex -1), which reads it. test_needed (no test at all) reads "Nothing was sent. You haven't sent a test." / "Mistakes can't
+  be taken back once sending starts."
+  If those codes come with other blockers, 8g lists only the other blockers (they must be fixed first; the test
+  warning returns on the next open).
+Focus on open stays on "Go back" (P-5); the dialog's aria-describedby adds the warning's title and body, so screen
+readers hear the warning on open, before reaching the checkbox. The warning is not role="alert" (it's present from
+the start; the focus moves in 8l and 8m do the announcing).
+Status page "What you sent": "Last test" reads "None sent" when there was none, and "10:42 am to ian@open.gov.sg, using row 2 · before the last
+change" when it was out of date.
 -->
 </body>
 </html>
