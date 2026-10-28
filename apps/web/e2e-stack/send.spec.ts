@@ -220,7 +220,10 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
 test('outside production the dialog shows the Test environment notice (8b)', async ({ page }) => {
   test.setTimeout(120_000);
   // As staging answers: an allowlist is set (D-102 (4)).
-  await page.route('**/api/auth/config', async (r) => r.fulfill({ response: await r.fetch(), json: { ...(await (await r.fetch()).json()), recipientAllowlist: true } }));
+  await page.route('**/api/auth/config', async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), recipientAllowlist: true } });
+  });
   await signIn(page);
   await readyCampaign(page, `Staging ${Date.now()}`, [`s1+${Date.now()}@example.com`]);
   await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
