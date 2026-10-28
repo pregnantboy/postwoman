@@ -144,7 +144,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
             <ul className="mt-1 list-disc pl-5">
               {failure.kind === 'blocked' && failure.blockers.map((b, i) => <li key={i}>{blockerLine(b, review?.filename)[0]}</li>)}
             </ul>
-            <p>This changed after you opened this summary, for example a new file uploaded in another tab.</p>
+            <p className="mt-1">This changed after you opened this summary, for example in another tab.</p>
           </>
         )),
       allowlist: () => {

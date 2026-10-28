@@ -161,6 +161,25 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
   const route = '**/api/campaigns/*/send';
   const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+  // 8c: in flight. The answer is held back so the state can be seen: both buttons unavailable, the spinner.
+  let release = () => {};
+  await page.route(route, async (r) => {
+    await new Promise<void>((done) => (release = done));
+    await r.fulfill(json(503, { code: 'ses_busy', message: 'busy' }));
+  });
+  await send.click();
+  await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  const starting = dialog.getByRole('button', { name: 'Starting…' });
+  await expect(starting).toHaveAttribute('aria-disabled', 'true');
+  await expect(dialog.getByRole('button', { name: 'Go back' })).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape'); // ignored while starting
+  await expect(dialog).toBeVisible();
+  await page.screenshot({ path: `${dir}/fe55-starting-1280x720.png` });
+  release();
+  await expect(dialog.getByText("We couldn't start sending. Nothing was sent.")).toBeVisible();
+  await page.unroute(route);
+  await dialog.getByRole('button', { name: 'Go back' }).click();
+
   // 8d: the service is busy.
   await page.route(route, (r) => r.fulfill(json(503, { code: 'ses_busy', message: 'busy' })));
   await send.click();
@@ -184,11 +203,11 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
 
   // 8i: outside the allowlist, shown alone even with another blocker (D-102 (3)); Go back only.
   await page.route(route, (r) =>
-    r.fulfill(json(409, { code: 'send_blocked', message: '', blockers: [{ code: 'test_changed' }, { code: 'not_allowlisted', count: 2 }] })),
+    r.fulfill(json(409, { code: 'send_blocked', message: '', blockers: [{ code: 'test_changed' }, { code: 'not_allowlisted', count: 1 }] })), // count ≤ the 1 recipient
   );
   await send.click();
   await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
-  await expect(dialog.getByText("2 recipients aren't on this test environment's allowlist. Nothing was sent.")).toBeVisible();
+  await expect(dialog.getByText("1 recipient isn't on this test environment's allowlist. Nothing was sent.")).toBeVisible();
   await expect(dialog.getByRole('listitem')).toHaveCount(0);
   await expect(dialog.getByRole('button')).toHaveText(['Go back']);
   await axe(page);
@@ -196,4 +215,18 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
   await page.keyboard.press('Escape');
   await expect(send).toBeFocused();
   await page.unroute(route);
+});
+
+test('outside production the dialog shows the Test environment notice (8b)', async ({ page }) => {
+  test.setTimeout(120_000);
+  // As staging answers: an allowlist is set (D-102 (4)).
+  await page.route('**/api/auth/config', async (r) => r.fulfill({ response: await r.fetch(), json: { ...(await (await r.fetch()).json()), recipientAllowlist: true } }));
+  await signIn(page);
+  await readyCampaign(page, `Staging ${Date.now()}`, [`s1+${Date.now()}@example.com`]);
+  await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  await expect(dialog.getByText("Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.")).toBeVisible();
+  await axe(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/fe55-staging-notice-1280x720.png` });
 });
