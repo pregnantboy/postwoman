@@ -1,7 +1,7 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, createWriterDb, runMigrations, type DbWriter, type SendQueue } from '../index.js';
-import { materialise } from './index.js';
+import { createDb, createWriterDb, runMigrations, withTx, type DbWriter, type SendQueue } from '../index.js';
+import { applyStatusDeltas, materialise } from './index.js';
 
 // jobs:materialise as server_user (SA-30 P-4, P-6; R9-R12). The send queue is a recorder.
 let pgc: TestPostgres;
@@ -30,7 +30,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   added = [];
-  for (const t of ['deliveries', 'campaign_runs', 'import_rows', 'imports', 'email_blacklist', 'suppressions', 'campaigns']) await q(`DELETE FROM ${t}`);
+  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'email_blacklist', 'suppressions', 'campaigns']) await q(`DELETE FROM ${t}`);
 });
 
 /**
@@ -158,5 +158,22 @@ describe('jobs:materialise', () => {
     await materialise(deps(), run);
     console.log('materialise 1M', { eligible, seconds: (Date.now() - t0) / 1000 });
     expect((await layoutOk(run)).n).toBe(eligible);
+  });
+
+});
+
+describe('applyStatusDeltas (P-9)', () => {
+  it('adds deltas to random shards; the sums are the counts, and a no-op writes nothing', async () => {
+    const { campaign } = await sendingRun(1);
+    for (let i = 0; i < 40; i++) await withTx(app.db, (tx) => applyStatusDeltas(tx, campaign, [{ old: 'sending', new: 'accepted' }]));
+    await withTx(app.db, (tx) => applyStatusDeltas(tx, campaign, [{ old: 'accepted', new: 'bounced' }, { old: 'sending', new: 'queued' }]));
+    await withTx(app.db, (tx) => applyStatusDeltas(tx, campaign, []));
+    const [sums] = await q(
+      `SELECT sum(accepted)::int AS accepted, sum(bounced)::int AS bounced, sum(delivered)::int AS delivered, count(*)::int AS shards, max(shard) < 16 AS ok
+       FROM campaign_stats_shards WHERE campaign_id = $1`,
+      [campaign],
+    );
+    expect(sums).toMatchObject({ accepted: 39, bounced: 1, delivered: 0, ok: true });
+    expect(sums.shards).toBeGreaterThan(1);
   });
 });
