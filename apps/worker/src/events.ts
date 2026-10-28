@@ -49,7 +49,14 @@ async function loop(deps: EventsDeps, signal: AbortSignal) {
       continue;
     }
     // Not aborted mid-batch: a batch in hand finishes, so its deletes go out (SIGTERM, infra.md §6.2).
-    if (messages.length) await handleBatch(deps, messages);
+    // A failure here (say DeleteMessageBatch after the SDK's retries) must not end the loop or the
+    // process: the messages come back after the visibility timeout and dedupe absorbs them (IE-28 B6).
+    if (messages.length) {
+      await handleBatch(deps, messages).catch(async (err: unknown) => {
+        deps.logger.error(safe(err), 'ses events: batch failed, messages will come back');
+        await sleep(1000);
+      });
+    }
   }
 }
 

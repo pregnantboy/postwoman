@@ -35,3 +35,24 @@ it('a failing database or an unreadable body logs no address, subject or paramet
   expect(log).toContain('unreadable message left on the queue');
   expect(log).not.toMatch(/secret\.person|Private subject|INSERT/);
 });
+
+it('a failing DeleteMessageBatch neither stops the loop nor rejects (IE-28 B6)', async () => {
+  const { startEventsConsumer } = await import('./events.js');
+  let receives = 0;
+  const sqs = {
+    send: async (cmd: { constructor: { name: string } }) => {
+      if (cmd.constructor.name === 'ReceiveMessageCommand') {
+        receives++;
+        return { Messages: [{ MessageId: 'x', ReceiptHandle: 'r', Body: JSON.stringify({ eventType: 'Send', mail: { messageId: 'm', timestamp: new Date().toISOString() } }) }] };
+      }
+      throw Object.assign(new Error('Throttling'), { name: 'ThrottlingException' });
+    },
+  } as unknown as SQSClient;
+  const db = { $client: { options: { max: 1 } }, transaction: async (fn: (tx: unknown) => unknown) => fn({ execute: async () => ({ rows: [] }) }) } as unknown as DbWriter;
+  const lines: string[] = [];
+  const consumer = startEventsConsumer({ db, sqs, queueUrl: 'q', logger: pino({}, { write: (l: string) => void lines.push(l) }) }, 1);
+  await new Promise((r) => setTimeout(r, 1500));
+  await consumer.stop();
+  expect(receives).toBeGreaterThanOrEqual(2); // kept receiving after the failed delete
+  expect(lines.join('')).toContain('"err":"ThrottlingException"');
+});

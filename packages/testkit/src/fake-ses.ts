@@ -235,7 +235,7 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
       bounceSubType,
       bouncedRecipients: [{ emailAddress: to, action: 'failed', status, diagnosticCode }],
       timestamp: now,
-      reportingMTA: 'dns; amazonses.com',
+      reportingMTA: 'dsn; a8-1.smtp-out.ap-southeast-1.amazonses.com',
     },
   });
   return recipients.flatMap((to): SesEvent[] => {
@@ -245,7 +245,7 @@ export function sesEvents(message: StoredMessage): SesEvent[] {
       case 'transientbounce':
         return [bounce(to, 'Transient', 'MailboxFull', '4.2.2', 'smtp; 452 4.2.2 mailbox full')];
       case 'suppressionlist':
-        return [bounce(to, 'Permanent', 'Suppressed', '5.1.1', 'Amazon SES did not send the message to this address because it is on the suppression list for your account.')];
+        return [bounce(to, 'Permanent', 'Suppressed', '5.1.1', 'Amazon SES has suppressed sending to this address because it has a recent history of bouncing as an invalid address.')];
       case 'complaint':
       case 'complaintnotype':
         return [
