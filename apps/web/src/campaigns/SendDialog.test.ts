@@ -15,7 +15,8 @@ describe('failureOf: every send route answer has a dialog state (mockup notes 8d
     ['500 → 8d', api(500, { code: 'internal_server' }), { kind: 'busy' }],
     ['no response → 8e', new TypeError('Failed to fetch'), { kind: 'noreply' }],
     ['timeout → 8e', 'timeout', { kind: 'noreply' }],
-    ['anything else → 8d', new Error('unsaved'), { kind: 'busy' }],
+    ['the save before sending failed → its own 8d text (D-102 (11))', new Error('unsaved'), { kind: 'unsaved' }],
+    ['anything else → 8d', new Error('boom'), { kind: 'busy' }],
   ])('%s', (_, err, state) => expect(failureOf(err)).toEqual(state));
 });
 

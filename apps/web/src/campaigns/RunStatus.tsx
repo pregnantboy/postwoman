@@ -36,7 +36,7 @@ export function rows(r: CampaignRunStatus) {
     table: [
       ['Delivered', "The recipient's email provider accepted it.", delivered],
       ['Waiting for a result', "Handed over for delivery. The recipient's email provider hasn't replied yet.", c.accepted],
-      ...(phaseOf(r) === 'sent' ? [] : [['Not sent yet', 'Waiting its turn. Shown only while sending.', r.notFinished] as const]),
+      ...(phaseOf(r) === 'sent' ? [] : [['Not sent yet', 'Waiting its turn.', r.notFinished] as const]),
       ['Bounced', "The address doesn't exist or the mailbox refused it. Postman won't email this address again.", c.bounced],
       ['Reported as spam', "Delivered, then the recipient marked it as spam. Postman won't email them again.", c.complained],
       ['Failed', "Postman couldn't send it, or the email service refused it. It didn't reach the recipient.", failed],
@@ -63,7 +63,7 @@ const heading = (r: CampaignRunStatus) => {
 };
 
 /** What the page's status region says when the state changes (UX-34): never counts as they tick. */
-function changeSaid(from: Phase, r: CampaignRunStatus): string | null {
+export function changeSaid(from: Phase, r: CampaignRunStatus): string | null {
   const to = phaseOf(r);
   if (from === to) return null;
   if (to === 'sending') return 'Sending started.';
@@ -196,7 +196,8 @@ export function RunStatusPage() {
           {phase === 'sending' && (
             <>
               <p>Started at {clock(Date.parse(run.startedAt))} SGT. You can leave this page. Sending carries on.</p>
-              <progress className="h-2 w-full accent-primary" value={r.done} max={Math.max(run.recipientCount, 1)} aria-label="Sending progress">
+              <progress
+                className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" value={r.done} max={Math.max(run.recipientCount, 1)} aria-label="Sending progress">
                 {n(r.done)} of {n(run.recipientCount)} done
               </progress>
             </>
@@ -241,24 +242,29 @@ export function RunStatusPage() {
               <div className="overflow-x-auto rounded-[calc(var(--radius)*1.4)] border border-border bg-card">
                 <table className="w-full text-left">
                   <caption className="sr-only">What happened to each email, with the number of emails in each state</caption>
+                  {/* Under 640 px each row is the status and its count on one line, the meaning under the
+                      status (UX-36 M1); no sideways scroll. */}
                   <thead>
                     <tr className="border-b border-border">
                       <th scope="col" className="px-4 py-2">Status</th>
-                      <th scope="col" className="px-4 py-2">What it means</th>
+                      <th scope="col" className="px-4 py-2 max-sm:hidden">What it means</th>
                       <th scope="col" className="px-4 py-2 text-right">Emails</th>
                     </tr>
                   </thead>
                   <tbody>
                     {r.table.map(([label, means, count]) => (
                       <tr key={label} className={`border-b border-border ${count ? '' : 'text-muted-foreground'}`}>
-                        <th scope="row" className="px-4 py-2 font-semibold">{label}</th>
-                        <td className="px-4 py-2">{means}</td>
-                        <td className="px-4 py-2 text-right tabular-nums">{n(count)}</td>
+                        <th scope="row" className="px-4 py-2 align-top font-semibold">
+                          {label}
+                          <span className="block text-sm font-normal text-muted-foreground sm:hidden">{means}</span>
+                        </th>
+                        <td className="px-4 py-2 max-sm:hidden">{means}</td>
+                        <td className="px-4 py-2 text-right align-top tabular-nums">{n(count)}</td>
                       </tr>
                     ))}
                     <tr>
                       <th scope="row" className="px-4 py-2 font-semibold">Total</th>
-                      <td />
+                      <td className="max-sm:hidden" />
                       <td className="px-4 py-2 text-right font-semibold tabular-nums">{n(run.recipientCount)}</td>
                     </tr>
                   </tbody>
@@ -273,7 +279,7 @@ export function RunStatusPage() {
             <dl className="grid grid-cols-1 gap-y-2 rounded-[calc(var(--radius)*1.4)] border border-border bg-card p-6 sm:grid-cols-[8rem_1fr]">
               <dt className="font-semibold">To</dt>
               <dd>
-                <ToLine total={run && run.status !== 'materialising' ? run.recipientCount : review?.counts.willReceive} />
+                <ToLine total={run && run.status !== 'materialising' ? run.recipientCount : review?.counts.willReceive} nobody={phase === 'none'} />
               </dd>
               <dt className="font-semibold">From</dt>
               <dd>
@@ -311,9 +317,10 @@ export function RunStatusPage() {
 }
 
 /** "4,812 from flu-oct.csv · 390 left out when you reviewed it" (D-102 (5): no "fewer than" this sprint). */
-function ToLine({ total }: { total: number | undefined }) {
+function ToLine({ total, nobody }: { total: number | undefined; nobody: boolean }) {
   const { review } = useDraft().recipients;
   if (!review) return null;
+  if (nobody) return <>{review.filename} · nobody left to send to</>; // 9f (UX-36 M3)
   const c = review.counts;
   const leftOut = c.invalid + (review.keepDuplicates ? 0 : c.duplicate) + c.unsubscribed + c.blacklisted;
   return (

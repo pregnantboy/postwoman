@@ -19,7 +19,7 @@ const NO_REPLY_MS = 30_000;
 const n = (x: number) => x.toLocaleString('en-SG');
 
 type Failure =
-  | { kind: 'busy' | 'noreply' | 'changed' | 'already' }
+  | { kind: 'busy' | 'noreply' | 'changed' | 'already' | 'unsaved' }
   | { kind: 'blocked'; blockers: SendBlocker[] }
   | { kind: 'allowlist'; count: number };
 
@@ -44,6 +44,8 @@ export function blockerLine(b: SendBlocker, filename: string | undefined): [stri
 
 /** What a send attempt's failure means for the officer (the route's answers, FE-48; mockup notes). */
 export function failureOf(err: unknown): Failure {
+  // The autosave flush before sending failed (withSavedVersion): nothing was sent (D-102 (11)).
+  if (err instanceof Error && err.message === 'unsaved') return { kind: 'unsaved' };
   if (!(err instanceof ApiError)) return { kind: err === 'timeout' || err instanceof TypeError ? 'noreply' : 'busy' };
   if (err.body.code === 'already_sent') return { kind: 'already' };
   if (err.body.code === 'version_conflict') return { kind: 'changed' };
@@ -129,6 +131,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
       </Alert>
     );
     error = {
+      unsaved: () => box('danger', "We couldn't save your latest changes, so nothing was sent.", <p>Check your connection, then try again.</p>),
       busy: () => box('danger', "We couldn't start sending. Nothing was sent.", <p>Postman is busy or had a problem. Try again in a minute. If it keeps happening, {contact}.</p>),
       noreply: () =>
         box('warning', "We didn't hear back, so we don't know if sending started.", (

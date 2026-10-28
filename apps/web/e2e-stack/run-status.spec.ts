@@ -71,6 +71,11 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
        INSERT INTO campaign_stats_shards (campaign_id, shard, accepted) VALUES (${id}, 3, 1);`);
   await expect(banner(page)).toHaveText('Sending: 1 of 3 done', { timeout: 10_000 });
   await expect(live(page)).toHaveText('Sending started.');
+  // A poll in the same state announces nothing: the region's spoken node isn't replaced (UX-34).
+  const spoken = await live(page).evaluateHandle((el) => el.firstElementChild);
+  sql(`UPDATE campaign_stats_shards SET accepted = 1 WHERE campaign_id = ${id}`);
+  await page.waitForTimeout(6_000); // past one 5 s poll
+  expect(await spoken.evaluate((node) => node?.isConnected)).toBe(true);
   await expect(page.getByRole('row', { name: /Not sent yet .* 2$/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Total .*3$/ })).toBeVisible();
   await expect(page.getByLabel('Sending progress')).toHaveAttribute('value', '1');

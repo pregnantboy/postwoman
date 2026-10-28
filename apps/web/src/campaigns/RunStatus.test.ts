@@ -1,6 +1,6 @@
 import type { CampaignRunStatus, RunCounts } from '@postwoman/contracts';
 import { describe, expect, it } from 'vitest';
-import { problemSentence, rows } from './RunStatus.js';
+import { changeSaid, problemSentence, rows } from './RunStatus.js';
 
 const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
 const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
@@ -32,4 +32,14 @@ describe('problemSentence', () => {
     [{ bounced: 12, failed: 3, unconfirmed: 1 }, '12 bounced, 3 failed and 1 is unconfirmed.'],
     [{ bounced: 0, failed: 1_250, unconfirmed: 0 }, '1,250 failed.'],
   ])('%o → %s', (counts, sentence) => expect(problemSentence(counts)).toBe(sentence));
+});
+
+describe('changeSaid: the status region speaks on state changes only (UX-34)', () => {
+  it('announces Starting → Sending and Sending → Sent, and nothing for a poll in the same state', () => {
+    expect(changeSaid('starting', run('running', 10, { accepted: 1 }))).toBe('Sending started.');
+    expect(changeSaid('sending', run('running', 10, { accepted: 5 }))).toBeNull(); // counts moved, no announcement
+    expect(changeSaid('sending', run('done', 10, { delivered: 9, bounced: 1 }))).toBe('Sending finished. Sent to 9 of 10.');
+    expect(changeSaid('sent', run('done', 10, { delivered: 8, bounced: 2 }))).toBeNull(); // late bounces after Sent
+    expect(changeSaid('starting', run('done', 0, {}))).toBe('Finished. Nobody was left to send to, so no emails were sent.');
+  });
 });
