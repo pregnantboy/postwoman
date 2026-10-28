@@ -233,7 +233,7 @@ describe('OTP login (S-010)', () => {
     });
     // An allowlist other than `*` turns on the send dialog's Test environment notice (D-102 (4)).
     for (const [RECIPIENT_ALLOWLIST, recipientAllowlist] of [['*@simulator.amazonses.com', true], ['*', false]] as const) {
-      server.close();
+      server?.close();
       const { call: env } = start({ RECIPIENT_ALLOWLIST });
       expect(await (await env('GET', '/api/auth/config')).json()).toMatchObject({ recipientAllowlist });
     }
