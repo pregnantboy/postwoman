@@ -535,3 +535,15 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
 - E5 **pass** at `d0c9509`: the loop catches any `handleBatch` failure, logs name and code, waits 1 s, carries on
   (`apps/worker/src/events.ts`); unit test. `elasticmq.conf:9` comment reworded. FE-56 `recipientAllowlist` fix
   confirmed at `b8490d1` (`apps/api/src/auth.ts:86`, int test for set, `*` and unset). FE-54 and FE-56 have no open items.
+
+### SA-33 part 6: FE-51 note (`docs/rewrite/notes/fullstack-engineer-s052b-load.md`, `1eb0925` +1), 2026-10-28
+
+- R32 **pass**: 100k through compose at 350/s, 15 s throttle at 200/s, `SIGKILL` mid-chunk: 0 duplicate
+  `delivery_id`s, 0 `failed`, 99,993 `delivered` + 7 `unconfirmed`, and the 7 are exactly the killed job's claimed,
+  unsent rows (fake accepted 100,000 − 7). Rows SES accepted before the kill reached `delivered` from their events
+  with no result write: P-8 as revised, shown end to end. R30 holds at the end.
+- R33 pass: 299 s sending (334/s), `done` at 511 s (the stall + lease tail after a kill, expected under P-10), Redis
+  peak 4 MiB, worker 286 MiB, CPU median 29 % / peak 47 % of a core, 1 stall, 0 re-adds; 1M materialise 11.1 s.
+- Known, by design (arch §7.1): a worker killed mid-chunk leaves its claimed-but-unsent rows `unconfirmed`, never
+  re-sent automatically; they become retryable by the officer with S-056. Not a defect.
+- **SA-33 complete:** FE-48..FE-51 have no open items.
