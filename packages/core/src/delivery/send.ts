@@ -120,8 +120,9 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
   await Promise.all(Array.from({ length: Math.max(1, deps.inflight) }, lane));
 
   // Step 4/5: final results forward-only; unattempted, throttled, blocked and (unless last attempt)
-  // not-sent rows back to `queued`; ambiguous rows stay `sending` for the sweeper. One transaction.
-  const finals: (Outcome & { id: string; attempt: number; status: 'accepted' | 'failed' })[] = [];
+  // not-sent rows back to `queued`. An ambiguous call is `unconfirmed` at once (D-104 (4a)): never re-sent,
+  // reconciled by any later event (P-13); the lease and sweep are left for dead workers. One transaction.
+  const finals: (Outcome & { id: string; attempt: number; status: 'accepted' | 'failed' | 'unconfirmed' })[] = [];
   const requeue: { id: string; attempt: number }[] = [];
   const classes: ChunkResult['classes'] = {};
   for (const row of rows) {
@@ -132,7 +133,8 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
     else if (o.cls === 'accepted') finals.push({ ...o, id: row.id, attempt: row.attempt, status: 'accepted' });
     else if (o.cls === 'rejected_permanent' || o.cls === 'not_allowlisted' || (o.cls === 'not_sent_transient' && job.lastAttempt)) {
       finals.push({ ...o, id: row.id, attempt: row.attempt, status: 'failed' });
-    } else if (o.cls !== 'ambiguous') requeue.push(row);
+    } else if (o.cls === 'ambiguous') finals.push({ ...o, id: row.id, attempt: row.attempt, status: 'unconfirmed' });
+    else requeue.push(row);
   }
   const campaignId = Number(run.campaign_id);
   await retryWrite(() => withTx(db, (tx) => writeResults(tx, { runId, chunkNo, campaignId, finals, requeue })));
@@ -181,7 +183,7 @@ async function writeResults(
       AND id IN (SELECT jsonb_array_elements_text(${ids}::jsonb)::bigint) ORDER BY id FOR UPDATE`);
   if (input.finals.length) {
     const data = JSON.stringify(
-      input.finals.map((f) => ({ id: f.id, attempt: f.attempt, status: f.status, mid: f.messageId ?? null, cls: f.status === 'failed' ? f.cls : null, code: f.status === 'failed' ? f.code : null, detail: f.detail ?? null })),
+      input.finals.map((f) => ({ id: f.id, attempt: f.attempt, status: f.status, mid: f.messageId ?? null, cls: f.status === 'accepted' ? null : f.cls, code: f.status === 'accepted' ? null : f.code, detail: f.detail ?? null })),
     );
     const { rows } = await tx.execute(sql`
       WITH u AS (SELECT * FROM jsonb_to_recordset(${data}::jsonb) AS x(id bigint, attempt int, status text, mid text, cls text, code text, detail text)),

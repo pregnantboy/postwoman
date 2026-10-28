@@ -242,16 +242,20 @@ describe('send processor', () => {
     expect(await statuses(run)).toEqual({ accepted: 5 });
   });
 
-  it('a SendEmail that never gets an answer times out as ambiguous: the row stays sending for the sweeper, the chunk ends (R16)', async () => {
+  it('a SendEmail that never gets an answer times out as ambiguous: the row is unconfirmed at once and the run finishes, no reconciler (R16, D-104 (4a))', async () => {
     const { run } = await running(1);
     const silent = createServer(() => undefined).listen(0); // accepts, reads, never answers
     try {
       const ses = createCampaignSes({ SES_ENDPOINT: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`, SEND_JOB_CONCURRENCY: 1, SEND_INFLIGHT_PER_JOB: 1 }, 300);
       const t0 = Date.now();
       const result = await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: true });
-      expect(result.classes).toEqual({ ambiguous: 1 });
+      expect(result).toEqual({ classes: { ambiguous: 1 }, stop: null, finished: true });
       expect(Date.now() - t0).toBeLessThan(5_000);
-      expect(await statuses(run)).toEqual({ sending: 1 });
+      expect(await statuses(run)).toEqual({ unconfirmed: 1 });
+      expect(await q(`SELECT error_class, error_code, lease_until, sent_at FROM deliveries WHERE first_run_id = $1`, [run])).toEqual([
+        { error_class: 'ambiguous', error_code: 'TimeoutError', lease_until: null, sent_at: null },
+      ]);
+      expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: 'done' }]);
     } finally {
       silent.closeAllConnections();
       silent.close();
