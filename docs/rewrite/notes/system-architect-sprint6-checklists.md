@@ -385,3 +385,9 @@ Unit tests 9/9 pass (run by me).
 - R10, R11, R12 pass: crash/resume and redelivery tests; zero eligible ends `done`/`sent` (`materialise.ts:110-113`);
   `addBulk` of 1,000 with P-6 options (`:37-54`), materialise job options per P-4 (`:24-30`).
 - Allowlist (P-12): ruled (D-101, `9cfb838`); review when built.
+- R9 re-check at `b71f809`: **pass**. Running `recipient_count` updated under the run row lock in each batch
+  (`delivery/materialise.ts`), `last` from the unique index; 1M-row file (771,427 eligible) materialised in 11.1 s
+  (engineer's machine, env-gated test).
+- P-9 helper at `d6db696`: pass. `applyStatusDeltas` (`delivery/stats.ts:44-54`) takes old/new from the caller's
+  `RETURNING`, nets them, one upsert on a random shard; column names only from the fixed set (`:11-24`, `:47`). A
+  shard can go negative; only sums are read. Used by R20/E6 when those land.
