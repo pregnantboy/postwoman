@@ -25,12 +25,13 @@ const WRITE_RETRY_MS = 120_000; // IE-26: hold results through a failover rather
  * twice, FE-2 A4), keep-alive sockets for every call in flight, and a timeout so a hung call becomes
  * `ambiguous` rather than holding its chunk forever.
  */
-export function createCampaignSes(config: Pick<Config, 'SES_ENDPOINT' | 'SEND_JOB_CONCURRENCY' | 'SEND_INFLIGHT_PER_JOB'>): SESv2Client {
+export function createCampaignSes(config: Pick<Config, 'SES_ENDPOINT' | 'SEND_JOB_CONCURRENCY' | 'SEND_INFLIGHT_PER_JOB'>, requestTimeout = 15_000): SESv2Client {
   const agent = { keepAlive: true, maxSockets: config.SEND_JOB_CONCURRENCY * config.SEND_INFLIGHT_PER_JOB };
   return new SESv2Client({
     maxAttempts: 1,
     endpoint: config.SES_ENDPOINT,
-    requestHandler: { connectionTimeout: 3_000, requestTimeout: 15_000, httpAgent: new http.Agent(agent), httpsAgent: new https.Agent(agent) },
+    // throwOnRequestTimeout: without it @smithy/node-http-handler 4.x only logs a warning and the call never ends (SA-33 R16).
+    requestHandler: { connectionTimeout: 3_000, requestTimeout, throwOnRequestTimeout: true, httpAgent: new http.Agent(agent), httpsAgent: new https.Agent(agent) },
   });
 }
 

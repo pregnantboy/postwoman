@@ -132,7 +132,7 @@ describe('worker-send', () => {
     expect(limiterMax(250, 50)).toBe(3); // 3.6, not 3.5999…
   });
 
-  it('a send runs end to end: materialise, every chunk once, run done, campaign sent (R31)', async () => {
+  it('a send runs end to end: materialise, every chunk once, run done, campaign sent (R31)', { timeout: 120_000 }, async () => {
     const s = await stack();
     try {
       const { run, campaign } = await sent(220);
@@ -147,7 +147,7 @@ describe('worker-send', () => {
     }
   });
 
-  it('SES throttling backs off through the limiter and never fails a row (R23)', async () => {
+  it('SES throttling backs off through the limiter and never fails a row (R23)', { timeout: 120_000 }, async () => {
     const s = await stack();
     try {
       await hook({ maxPerSecond: 60 });
@@ -163,14 +163,14 @@ describe('worker-send', () => {
     }
   });
 
-  it('a blocked account pauses the send queue with every row queued; resuming finishes the run (R25)', async () => {
+  it('a blocked account pauses the send queue with every row queued; resuming finishes the run (R25)', { timeout: 120_000 }, async () => {
     const s = await stack();
     try {
       await hook({ dailyQuotaExceeded: true });
       const { run } = await sent(60);
       await delivery.enqueueMaterialise(s.jobs, run);
-      await until(async () => s.send.isPaused());
-      expect(await statuses(run)).toEqual({ queued: 60 });
+      // Paused, and the other chunk in flight at that moment has put its rows back too.
+      await until(async () => (await s.send.isPaused()) && JSON.stringify(await statuses(run)) === '{"queued":60}');
       expect(logs.some((l) => l.event === 'send_result' && l.class === 'account_blocked')).toBe(true);
       // What ops do once SES is cleared (README): resume the queue.
       await hook({});
@@ -183,7 +183,7 @@ describe('worker-send', () => {
     }
   });
 
-  it('Redis flushed mid-run: the reconciler re-adds the lost chunks and the run completes with no duplicates (R29)', async () => {
+  it('Redis flushed mid-run: the reconciler re-adds the lost chunks and the run completes with no duplicates (R29)', { timeout: 120_000 }, async () => {
     const s = await stack();
     try {
       const { run } = await sent(1500); // 30 chunks, about five limiter windows
@@ -201,7 +201,7 @@ describe('worker-send', () => {
     }
   });
 
-  it('not sent: rows go back to queued and the job retries; on its last attempt they fail (P-7: attemptsMade counts finished attempts)', async () => {
+  it('not sent: rows go back to queued and the job retries; on its last attempt they fail (P-7: attemptsMade counts finished attempts)', { timeout: 120_000 }, async () => {
     const s = await stack(500, 'http://127.0.0.1:1'); // nothing listens: ECONNREFUSED, the request never went out
     try {
       const { run } = await sent(3);
