@@ -203,17 +203,17 @@ and does nothing when activated, so the reason is the only thing it says.
   or "See sending status", the `h1` after "Load the latest version", the first flagged section
   heading after "Go back to the campaign". Focus never drops to `body`.
 
-**Sending without a test (D-106; 8j-8m; 1.3.1, 3.3.1, 3.3.2, 4.1.2).** The warning is in the dialog
-from the start, so it is not `role="alert"`; the dialog's `aria-describedby` adds its title and body,
-so it's heard on open, while focus is on "Go back". The acknowledgement is a native checkbox with a
-visible `label`, unticked on every open. Send stays focusable with `aria-disabled="true"` and
-`aria-describedby` to "Tick the box above to send without a test." until ticked. Pressed unticked:
-no request, the error "Tick the box to send without a test, or send a test first." appears above the
-box, the box gets `aria-invalid="true"` and `aria-describedby` to it, and focus moves to the box,
-which reads label, state and error. Ticking removes the error and announces nothing extra. A server
-backstop (409 `test_needed`/`test_changed`) shows the warning with "Nothing was sent." and focuses
-it (`tabindex="-1"`), as every dialog error. "Send a test first" closes this dialog and opens the
-test dialog with focus in Address 1; closing that returns focus to Send.
+**Sending without a test (D-106; 8j-8m; 1.3.1, 3.3.1, 3.3.2, 4.1.2).** The navy info note ("No test
+sent yet." / "Message changed since your last test.") is in the dialog from the start, so it is not
+`role="alert"`; the dialog's `aria-describedby` adds its line, so it's heard on open, while focus is
+on "Go back". The acknowledgement is a native checkbox with the visible label "Send without a test",
+unticked on every open. Send stays focusable with `aria-disabled="true"` and `aria-describedby` to
+'Tick "Send without a test" to continue.' until ticked. Pressed unticked (8l): no request, "Tick the
+box to continue." appears above the box, the box gets `aria-invalid="true"` and `aria-describedby`
+to it, and focus moves to the box, which reads label, state and error. Ticking removes the error and
+announces nothing extra. A server backstop (8m, 409 `test_needed`/`test_changed`) adds "Nothing was
+sent." to the note and focuses it (`tabindex="-1"`), as every dialog error. There's no link to the test dialog from here (D-106
+(5)); Go back returns focus to Send, and "Send a test" is on the page.
 
 **Status page live region (4.1.3, 2.2.2).** The page's one hidden `role="status"` region (the same
 one the checklist uses) announces **state changes only**, never counts as they change:

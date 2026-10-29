@@ -331,10 +331,8 @@ the test.
 - A test is **recommended, not required** (D-106, amending D-022; legacy required one). A test is
   current until the subject, sender name, reply-to, body or attachments change (`architecture.md`
   §5.1). Without a current test the Test section shows "Recommended" (navy info icon, not red):
-  "Not sent" / "See exactly what recipients will get before you send. You can send without a test,
-  but you'll be asked to confirm." with "Send a test", or "Last test 10:42 am, before your change at
-  10:51 am" / "Send another to check your changes. You can send without one, but you'll be asked to
-  confirm." with "Send another test". Sending without one needs the acknowledgement in the confirm
+  "No test sent" with "Send a test", or "Changed since your last test (10:42 am)" with "Send another
+  test"; no explanatory sentence. Sending without one needs the acknowledgement in the confirm
   dialog (J5); the server refuses a send without it, and the audit row records whether the test was
   current, missing or out of date.
 
@@ -391,16 +389,14 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
     - Already sending (8h): "This campaign has already started sending." / "It was started from
       another tab or window, or your earlier click went through. Nobody gets the email twice."
       with only "See sending status".
-  - **No current test** (8j-8m, D-106): after the summary, a warning: "You haven't sent a test." /
-    "A test shows you exactly what recipients will get, with their own details filled in. Mistakes
-    can't be taken back once sending starts." (outdated: "You haven't sent a test of this version." /
-    "You changed the message at 10:51 am, after your last test at 10:42 am. …"), a "Send a test
-    first" link that switches to the test dialog, and a required checkbox "I understand the risk and
-    want to send without a test", unticked on every open. Send stays focusable but unavailable until
-    it's ticked. Pressed unticked, nothing is sent: "Tick the box to send without a test, or send a
-    test first." appears above the box and focus moves to it. If the server finds the test out of
-    date after the dialog opened (409 `test_changed`), the warning appears with "Nothing was sent."
-    and takes focus.
+  - **No current test** (8j-8m, D-106; short and calm per the human): after the summary, a navy
+    info note, "No test sent yet." or "Message changed since your last test.", with a required
+    checkbox "Send without a test", unticked on every open. No link to the test dialog: Go back, then
+    "Send a test" on the page. Send stays focusable but unavailable until it's ticked; pressed
+    unticked, nothing is sent, "Tick the box to continue." appears above the box and focus moves to
+    it (8l). If the server finds the message changed after the dialog opened (409 `test_changed`),
+    the note reads "Message changed since your last test. Nothing was sent.", the box is unticked and
+    the note takes focus (8m). With a current test the dialog is unchanged.
   - On success: the dialog closes and the page becomes the **Starting** status (J7), with focus on
     its heading. Feedback is a "Tell us how this went" link on that page once it's Sent, never a
     modal and never in the dialog (F-93).

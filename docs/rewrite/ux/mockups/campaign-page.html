@@ -113,7 +113,7 @@
       <option value="confirm-notest">8j. No test: warning, box unticked</option>
       <option value="confirm-old-ticked">8k. Test out of date: warning, box ticked</option>
       <option value="confirm-unticked-error">8l. Send pressed with the box unticked</option>
-      <option value="confirm-test-409">8m. Test went out of date after opening (server)</option>
+      <option value="confirm-test-409">8m. Message changed after opening (server)</option>
     </optgroup>
     <optgroup label="After sending (read-only)">
       <option value="run-starting">9a. Starting</option>
@@ -532,9 +532,9 @@
     // Test is recommended, not required (D-106): no current test shows "Recommended", never "Fix this" or "To do",
     // and doesn't stop Send. The confirm dialog asks for an acknowledgement instead (8j-8m).
     test: {
-      rec: ['rec', 'Not sent', "See exactly what recipients will get before you send. You can send without a test, but you'll be asked to confirm.", 'Send a test'],
+      rec: ['rec', 'No test sent', '', 'Send a test'],
       done: ['done', 'Last test 10:42 am to ian@open.gov.sg, using row 2', 'It matches the message as it is now.', 'Send another'],
-      old: ['rec', 'Last test 10:42 am, before your change at 10:51 am', "Send another to check your changes. You can send without one, but you'll be asked to confirm.", 'Send another test'],
+      old: ['rec', 'Changed since your last test (10:42 am)', '', 'Send another test'],
     },
   };
   const CFG = {
@@ -657,38 +657,31 @@
       '<p>It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.</p>') },
   };
   const NOTICE = `<div class="alert alert-info"><svg aria-hidden="true"><use href="#info"/></svg><div><p class="alert-title">Test environment</p><p>Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.</p></div></div>`;
-  // ---- No current test (D-106, UX-38): a warning with a required acknowledgement, after the summary and before
-  // the buttons. Send is aria-disabled (still focusable) until the box is ticked.
-  // server (8m): the client thought the test was current, so it has no times to quote; no time-based sentence.
-  const WARN_T = { none: "You haven't sent a test.", old: "You haven't sent a test of this version.", server: "You haven't sent a test of this version." };
-  const WARN_B = {
-    server: "Mistakes can't be taken back once sending starts.",
-    none: 'A test shows you exactly what recipients will get, with their own details filled in. Mistakes can\'t be taken back once sending starts.',
-    old: 'You changed the message at 10:51 am, after your last test at 10:42 am. Mistakes can\'t be taken back once sending starts.',
-  };
-  function warn(kind, ticked, err, server) {
-    return `<div class="alert alert-warning" id="c-warn" tabindex="-1"><svg aria-hidden="true"><use href="#warn"/></svg>
+  // ---- No current test (D-106, UX-38, human: short and calm): a one-line navy note and a required checkbox, after
+  // the summary and before the buttons. Send is aria-disabled (still focusable) until the box is ticked.
+  const NOTE = { none: 'No test sent yet.', old: 'Message changed since your last test.' };
+  function testNote(kind, ticked, err, server) {
+    return `<div class="alert alert-info" id="c-warn" tabindex="-1"><svg aria-hidden="true"><use href="#info"/></svg>
       <div class="space-y-3">
-        <p class="alert-title" id="c-warn-t">${server ? 'Nothing was sent. ' : ''}${WARN_T[kind]}</p>
-        <p id="c-warn-b">${server ? 'Your last test no longer matches this campaign. ' : ''}${WARN_B[kind]} <button class="linkish" type="button">Send a test first</button></p>
-        ${err ? '<p class="field-error" id="c-ack-err"><svg class="w-4 h-4" aria-hidden="true"><use href="#fix"/></svg>Tick the box to send without a test, or send a test first.</p>' : ''}
+        <p id="c-warn-t">${NOTE[kind]}${server ? ' Nothing was sent.' : ''}</p>
+        ${err ? '<p class="field-error" id="c-ack-err"><svg class="w-4 h-4" aria-hidden="true"><use href="#fix"/></svg>Tick the box to continue.</p>' : ''}
         <div class="flex gap-3 items-start">
           <input type="checkbox" id="c-ack" class="mt-1" ${ticked ? 'checked' : ''} ${err ? 'aria-invalid="true" aria-describedby="c-ack-err"' : ''}>
-          <label for="c-ack" class="font-semibold">I understand the risk and want to send without a test</label>
+          <label for="c-ack" class="font-semibold">Send without a test</label>
         </div>
       </div>
     </div>`;
   }
-  const btnGated = btnBack() + `<button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="c-gate"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button><span id="c-gate" class="visually-hidden">Tick the box above to send without a test.</span>`;
+  const btnGated = btnBack() + `<button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="c-gate"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button><span id="c-gate" class="visually-hidden">Tick "Send without a test" to continue.</span>`;
   Object.assign(BTNS, { gated: btnGated });
   Object.assign(CONFIRM, {
-    'confirm-notest': { b: 'gated', w: warn('none') },
-    'confirm-old-ticked': { b: 'send', w: warn('old', true) },
-    'confirm-unticked-error': { b: 'gated', w: warn('none', false, true) },
-    'confirm-test-409': { b: 'gated', w: warn('server', false, false, true) },
+    'confirm-notest': { b: 'gated', w: testNote('none') },
+    'confirm-old-ticked': { b: 'send', w: testNote('old', true) },
+    'confirm-unticked-error': { b: 'gated', w: testNote('none', false, true) },
+    'confirm-test-409': { b: 'gated', w: testNote('old', false, false, true) },
   });
   const confirmDlg = (k) => tpl('dlg-confirm')
-    .replace('{DESC}', CONFIRM[k].w ? ' c-warn-t c-warn-b' : '')
+    .replace('{DESC}', CONFIRM[k].w ? ' c-warn-t' : '')
     .replace('{ERROR}', CONFIRM[k].err || '').replace('{WARN}', CONFIRM[k].w || '')
     .replace('{NOTICE}', CONFIRM[k].notice ? NOTICE : '').replace('{BUTTONS}', BTNS[CONFIRM[k].b]);
   Object.keys(CONFIRM).forEach((k) => { views[k] = () => hub('ready'); });
@@ -905,41 +898,33 @@ Focus and announcements: see accessibility.md "Send and status" (UX-34).
 ======================= Test recommended (D-106, UX-38) =======================
 Legacy required a test (legacy/frontend/src/components/dashboard/create/email/EmailCredentials.tsx); Postman
 recommends one. To, From and Message being Done makes the campaign Ready; Test never blocks.
-Test section (states 3b, 4):
-  no test:       "Test Recommended" (navy info icon), "Not sent", "See exactly what recipients will get before you
-                 send. You can send without a test, but you'll be asked to confirm.", button "Send a test".
-  outdated test: "Test Recommended", "Last test 10:42 am, before your change at 10:51 am", "Send another to check your
-                 changes. You can send without one, but you'll be asked to confirm.", button "Send another test".
+Short and calm (human, 2026-10-29): no explanatory sentences, no amber, no "mistakes can't be taken back".
+Test section (states 3b, 4): status word "Recommended" (navy info icon), summary line only, no detail line.
+  no test:       "No test sent", button "Send a test".
+  outdated test: "Changed since your last test (10:42 am)", button "Send another test".
   current test:  "Done" as before. The new draft (#new) shows Test as Recommended too, among the To-do sections.
-Header: Send live ("Send to 4,812 recipients") with the usual "You'll see a summary before anything is sent."; no
-test hint in the header (the Test section and the dialog carry it).
-Confirm dialog with no current test (8j-8m): the summary, then a warning alert, then the usual line and buttons.
-  Title: "You haven't sent a test." (none) / "You haven't sent a test of this version." (outdated).
-  Body: none "A test shows you exactly what recipients will get, with their own details filled in. Mistakes can't be
-  taken back once sending starts." / outdated "You changed the message at <time>, after your last test at <time>.
-  Mistakes can't be taken back once sending starts." Then a link-style button "Send a test first": closes this dialog
-  and opens the test dialog (focus in Address 1); closing the test dialog returns focus to Send on the page.
-  Checkbox (native, unticked on every open): "I understand the risk and want to send without a test".
-  Send ("Send to 4,812 recipients") is aria-disabled until ticked, described by the visually hidden "Tick the box
-  above to send without a test." Ticking makes it a normal button; nothing is announced (the checkbox's own state is).
-  Pressed while unticked (8l): nothing is sent and no request is made; the error "Tick the box to send without a test,
-  or send a test first." appears above the checkbox, the checkbox gets aria-invalid and aria-describedby to it, and
-  focus moves to the checkbox (which reads its label, state and the error). Ticking removes the error.
+Header: Send live ("Send to 4,812 recipients") with the usual "You'll see a summary before anything is sent."
+Confirm dialog with no current test (8j-8m): after the summary, a navy info note (alert-info) holding one line and
+the checkbox; then the usual "Once sending starts…" line and buttons. No link to the test dialog (D-106 (5)): to
+test first, Go back, then "Send a test" on the page.
+  Note: "No test sent yet." / "Message changed since your last test."
+  Checkbox (native, unticked on every open): "Send without a test".
+  Send ("Send to 4,812 recipients") is aria-disabled until ticked, described by the visually hidden 'Tick "Send
+  without a test" to continue.' Ticking makes it a normal button; nothing extra is announced.
+  8l, pressed while unticked: no request; "Tick the box to continue." appears above the checkbox (aria-invalid,
+  aria-describedby), and focus moves to the checkbox. Ticking removes the error.
   Ticked Send posts { version, sendWithoutTest: true }; the in-flight state (8c) and every other error are unchanged
-  (the warning stays above the buttons while Starting…; the box and Send a test first are aria-disabled then).
-  Server backstop (8m): if the dialog opened with a current test but the server answers 409 send_blocked with
-  test_needed / test_changed only (FE-58), the dialog shows "Nothing was sent. You haven't sent a test of this
-  version." / "Your last test no longer matches this campaign. Mistakes can't be taken back once sending starts."
-  (no times: the client doesn't have them), the box unticked and Send gated;
-  focus moves to the warning (tabindex -1), which reads it. test_needed (no test at all) reads "Nothing was sent. You haven't sent a test." / "Mistakes can't
-  be taken back once sending starts."
-  If those codes come with other blockers, 8g lists only the other blockers (they must be fixed first; the test
-  warning returns on the next open).
-Focus on open stays on "Go back" (P-5); the dialog's aria-describedby adds the warning's title and body, so screen
-readers hear the warning on open, before reaching the checkbox. The warning is not role="alert" (it's present from
-the start; the focus moves in 8l and 8m do the announcing).
-Status page "What you sent": "Last test" reads "None sent" when there was none, and "10:42 am to ian@open.gov.sg, using row 2 · before the last
-change" when it was out of date.
+  (the box is aria-disabled while Starting…).
+  8m, server backstop: the dialog opened with a current test but the server answers 409 send_blocked with only
+  test_changed (FE-58): the note reads "Message changed since your last test. Nothing was sent.", box unticked, Send
+  gated, focus to the note (tabindex -1). test_needed alone: "No test sent yet. Nothing was sent." If those codes
+  come with other blockers, 8g lists only the other blockers (the note returns on the next open).
+Focus on open stays on "Go back" (P-5); the dialog's aria-describedby adds the note's line, so it's heard on open.
+The note is not role="alert" (present from the start; in 8l and 8m the focus move does the announcing). With a
+current test the dialog is unchanged: no note, no checkbox (8a).
+Page: activating the unavailable Send moves focus to the first flagged or To-do section heading among To, From and
+Message; Test is never a target.
+Status page "What you sent": "Last test" reads "None", or "10:42 am · before the last change" when out of date.
 -->
 </body>
 </html>
