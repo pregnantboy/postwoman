@@ -1,24 +1,27 @@
 import type { ReactNode } from 'react';
-import { CircleAlertIcon, CircleCheckIcon, LoaderCircleIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, LoaderCircleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SECTION_NAMES, type Blocker, type Section, type SectionStatus } from './blockers.js';
 
 // One checklist row on the campaign page (mockups/campaign-page.html `.sec`): the flag, the heading
 // with its status word, the summary, the red fix links, and the section's one action (D-094). Red is
-// only for something wrong; work not done yet is a grey dashed "To do" (D-093 (1)).
+// only for something wrong; work not done yet is a grey dashed "To do" (D-093 (1)); a test not sent is a navy
+// "Recommended" (D-106).
 
-const WORD: Record<SectionStatus, string> = { done: 'Done', todo: 'To do', fix: 'Fix this', busy: 'Checking…' };
+const WORD: Record<SectionStatus, string> = { done: 'Done', todo: 'To do', fix: 'Fix this', busy: 'Checking…', rec: 'Recommended' };
 const WORD_CLASS: Record<SectionStatus, string> = {
   done: 'text-success',
   todo: 'text-muted-foreground',
   fix: 'text-danger',
   busy: 'text-primary',
+  rec: 'text-primary',
 };
 
 export function StatusIcon({ status }: { status: SectionStatus }) {
   const cls = 'mt-0.5 size-6 shrink-0';
   if (status === 'done') return <CircleCheckIcon aria-hidden="true" className={cn(cls, 'text-success')} />;
   if (status === 'fix') return <CircleAlertIcon aria-hidden="true" className={cn(cls, 'text-danger')} />;
+  if (status === 'rec') return <InfoIcon aria-hidden="true" className={cn(cls, 'text-primary')} />;
   if (status === 'busy') return <LoaderCircleIcon aria-hidden="true" className={cn(cls, 'text-primary motion-safe:animate-spin')} />;
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className={cn(cls, 'text-muted-foreground')} fill="none" stroke="currentColor" strokeWidth="2">

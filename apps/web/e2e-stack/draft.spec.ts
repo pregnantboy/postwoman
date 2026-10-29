@@ -37,11 +37,12 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await expect(page).toHaveTitle('Steps · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Steps' })).toBeFocused();
   await expect(page.getByText(/^Draft created at \d{1,2}:\d{2} [ap]m$/)).toBeVisible(); // the save line is always there (UX-31 L1)
-  // A new draft is "To do" everywhere, not red (D-093 (1)).
-  for (const name of ['To', 'From', 'Message', 'Test']) await expect(section(page, name)).toHaveText(`${name} To do`);
+  // A new draft is "To do" everywhere, not red (D-093 (1)); a test is only recommended (D-106).
+  for (const name of ['To', 'From', 'Message']) await expect(section(page, name)).toHaveText(`${name} To do`);
+  await expect(section(page, 'Test')).toHaveText('Test Recommended');
   const send = page.getByRole('button', { name: 'Send', exact: true });
   await expect(send).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByText('To send: add recipients, a sender name and a message, then send a test.')).toBeVisible();
+  await expect(page.getByText('To send: add recipients, a sender name and a message.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send a test' }).first()).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByText('Write a subject and message first.')).toBeVisible();
   await expect(page.getByText(/Your email will appear here/)).toBeVisible();
@@ -97,7 +98,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await page.getByRole('link', { name: 'Done' }).click();
   await expect(section(page, 'Message')).toBeFocused();
   await expect(section(page, 'Message')).toHaveText('Message Done');
-  await expect(page.getByText('To send: add recipients, then send a test.')).toBeVisible();
+  await expect(page.getByText('To send: add recipients.')).toBeVisible();
   // With fields and no file, the test waits for recipients (D-086), and the preview shows the fields.
   await expect(page.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
   await expect(page.getByText('Fields show as {{name}} until you add recipients.', { exact: false })).toBeVisible();

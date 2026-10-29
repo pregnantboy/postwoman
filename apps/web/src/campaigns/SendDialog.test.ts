@@ -8,7 +8,11 @@ describe('failureOf: every send route answer has a dialog state (mockup notes 8d
   it.each([
     ['already_sent → 8h', api(409, { code: 'already_sent', status: 'sending' }), { kind: 'already' }],
     ['version_conflict → 8f', api(409, { code: 'version_conflict' }), { kind: 'changed' }],
-    ['send_blocked → 8g', api(409, { code: 'send_blocked', blockers: [{ code: 'test_changed' }] }), { kind: 'blocked', blockers: [{ code: 'test_changed' }] }],
+    ['send_blocked → 8g', api(409, { code: 'send_blocked', blockers: [{ code: 'subject_missing' }] }), { kind: 'blocked', blockers: [{ code: 'subject_missing' }] }],
+    // D-106 backstop: a test code alone asks for the acknowledgement (8m); with others, 8g lists only the others.
+    ['test_changed alone → 8m', api(409, { code: 'send_blocked', blockers: [{ code: 'test_changed' }] }), { kind: 'test', code: 'test_changed' }],
+    ['test_needed alone → 8m', api(409, { code: 'send_blocked', blockers: [{ code: 'test_needed' }] }), { kind: 'test', code: 'test_needed' }],
+    ['test code with others → 8g without it', api(409, { code: 'send_blocked', blockers: [{ code: 'test_needed' }, { code: 'recipients_checking' }] }), { kind: 'blocked', blockers: [{ code: 'recipients_checking' }] }],
     // D-102 (3): the allowlist refusal shows alone even with other blockers.
     ['not_allowlisted with others → 8i alone', api(409, { code: 'send_blocked', blockers: [{ code: 'test_changed' }, { code: 'not_allowlisted', count: 312 }] }), { kind: 'allowlist', count: 312 }],
     ['503 → 8d', api(503, { code: 'ses_busy' }), { kind: 'busy' }],

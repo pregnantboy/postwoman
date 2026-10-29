@@ -68,7 +68,8 @@ function DraftPage() {
   // Send is live once nothing blocks it (D-098 (1)); Schedule waits for S-054.
   const whyNoSend = sendReason(blockers, { fromDirty });
   const willReceive = recipients.review?.counts.willReceive ?? 0;
-  const firstOpen = () => SECTIONS.find((s) => status(s) !== 'done');
+  // Test never blocks Send (D-106), so it's never where an unavailable Send sends focus.
+  const firstOpen = () => SECTIONS.find((s) => s !== 'test' && status(s) !== 'done');
   const goToFix = (b: Blocker) => {
     if (b.section === 'to') navigate('to');
     else if (b.section === 'message') navigate('message', { state: { focus: b.field } });
@@ -168,8 +169,8 @@ function DraftPage() {
             // When a test can't be sent yet, the reason sits by "Send a test" above the preview.
             action={
               !whyNoTest && (
-                <Button type="button" size="sm" variant={status('test') === 'fix' ? 'default' : 'outline'} onClick={() => setTesting(true)}>
-                  {status('test') === 'done' ? 'Send another' : 'Send a test'}
+                <Button type="button" size="sm" variant="outline" onClick={() => setTesting(true)}>
+                  {status('test') === 'done' ? 'Send another' : draft.lastTest.status === 'changed' ? 'Send another test' : 'Send a test'}
                 </Button>
               )
             }
@@ -275,16 +276,10 @@ function MessageSummary({ fields }: { fields: string[] }) {
 function TestSummary() {
   const { draft } = useDraft();
   const t = draft.lastTest;
-  if (t.status === 'none' || !t.sentAt) {
-    return (
-      <>
-        <p>Not sent</p>
-        <p className="text-sm text-muted-foreground">Send yourself a test before sending. You need another after any change to the message.</p>
-      </>
-    );
-  }
+  // Recommended, not required (D-106, UX-38): one short line, no explanation.
+  if (t.status === 'none' || !t.sentAt) return <p>No test sent yet</p>;
   const at = clock(new Date(t.sentAt).getTime());
-  if (t.status === 'changed') return <p>Last test {at}, before your latest change</p>;
+  if (t.status === 'changed') return <p>Changed since your last test ({at})</p>;
   return (
     <>
       <p>

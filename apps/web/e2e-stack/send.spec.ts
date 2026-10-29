@@ -19,8 +19,8 @@ const axe = async (page: Page) =>
     ),
   ).toEqual([]);
 
-/** A ready campaign: sender, message, a checked file of `rows` and a current test. Ends on the campaign page. */
-async function readyCampaign(page: Page, name: string, rows: string[]) {
+/** A ready campaign: sender, message, a checked file of `rows` and (unless `test` is false) a current test. Ends on the campaign page. */
+async function readyCampaign(page: Page, name: string, rows: string[], { test: withTest = true } = {}) {
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
@@ -37,6 +37,7 @@ async function readyCampaign(page: Page, name: string, rows: string[]) {
   await page.locator('input[type=file]').setInputFiles(csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
   await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('link', { name: 'Done' }).first().click();
+  if (!withTest) return;
   await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
   const test = page.getByRole('dialog', { name: 'Send a test email' });
   await test.getByRole('button', { name: /^Send test to/ }).click();
@@ -124,16 +125,39 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await dialog.getByRole('button', { name: 'Load the latest version' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
 
-  // 8g: a blocker appeared since the page loaded (the test went out of date).
+  // 8m: the message changed under the dialog (D-106 backstop): the note and the box, not an error, nothing sent.
   await expect(send).toBeVisible();
   await send.click();
   sql(`UPDATE campaigns SET last_test_sent_hash = 'stale' WHERE id = ${id}`);
   await confirm().click();
+  const note = dialog.getByText('Message changed since your last test. Nothing was sent.');
+  await expect(note).toBeVisible();
+  await expect(dialog.locator('[tabindex="-1"]').first()).toBeFocused(); // the note, so it's read
+  const box = dialog.getByRole('checkbox', { name: 'Send without a test' });
+  await expect(box).not.toBeChecked();
+  await expect(confirm()).toHaveAttribute('aria-disabled', 'true');
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe59-8m-1280x720.png` });
+  await dialog.getByRole('button', { name: 'Go back' }).click();
+
+  // 8g: a test code with another blocker lists only the other (a newer file still being checked).
+  await page.reload();
+  await send.click();
+  sql(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES (${id}, 'campaigns/${id}/${Date.now()}.csv', 'new.csv', 'processing', '{recipient}')`);
+  await dialog.getByRole('checkbox', { name: 'Send without a test' }).check();
+  // The box is ticked, so the flag goes; the server still refuses for the file. Fake the mix the backstop would give.
+  await page.route('**/api/campaigns/*/send', (r) =>
+    r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'send_blocked', message: '', blockers: [{ code: 'test_changed' }, { code: 'recipients_checking' }] }) }),
+  );
+  await confirm().click();
   await expect(dialog.getByText('Something needs fixing before you can send. Nothing was sent.')).toBeVisible();
-  await expect(dialog.getByRole('listitem')).toHaveText(['You changed the message after your last test: send another test']);
+  await expect(dialog.getByRole('listitem')).toHaveText(['Recipients are still being checked: wait for checking to finish']);
   await page.screenshot({ path: `${dir}/fe55-blocked-1280x720.png` });
+  await page.unroute('**/api/campaigns/*/send');
   await page.keyboard.press('Escape'); // same as its one button
-  await expect(page.getByRole('heading', { level: 2, name: /^Test / })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: /^To / })).toBeFocused();
+  sql(`DELETE FROM imports WHERE campaign_id = ${id} AND status = 'processing'`);
+  await page.reload();
 
   // 8h: sent from another tab after this one opened the summary. A fresh test first, so Send is live again.
   await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
@@ -232,4 +256,86 @@ test('outside production the dialog shows the Test environment notice (8b)', asy
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe55-staging-notice-1280x720.png` });
+});
+
+test('send without a test: Recommended, the note, the box gates Send, then every recipient gets it (D-106, 3b, 4, 8j-8l)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  const name = `No test ${Date.now()}`;
+  const tag = Date.now().toString(36);
+  await readyCampaign(page, name, [`nt1+${tag}@example.com`, `nt2+${tag}@example.com`], { test: false });
+  const section = (s: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^${s} `) });
+
+  // 3b: ready without a test. Test is Recommended (not red), and Send is live.
+  await expect(section('Test')).toHaveText('Test Recommended');
+  await expect(page.getByText('No test sent yet', { exact: true })).toBeVisible();
+  const send = page.getByRole('button', { name: 'Send to 2 recipients' });
+  await expect(send).not.toHaveAttribute('aria-disabled');
+  await axe(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/fe59-3b-1280x720.png` });
+
+  // 8j: the note and the unticked box; focus on Go back; Send gated and described.
+  await send.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
+  await expect(dialog).toHaveAccessibleDescription(/No test sent yet\.$/);
+  const box = dialog.getByRole('checkbox', { name: 'Send without a test' });
+  await expect(box).not.toBeChecked();
+  const confirm = dialog.getByRole('button', { name: 'Send to 2 recipients' });
+  await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+  await expect(confirm).toHaveAccessibleDescription('Tick the box to continue.');
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe59-8j-1280x720.png` });
+
+  // 8l: pressed unticked: no request, the reason above the box, focus to the box.
+  let posted = 0;
+  page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/send') && posted++);
+  await confirm.click();
+  await expect(dialog.getByText('Tick the box to continue.', { exact: true }).first()).toBeVisible();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute('aria-invalid', 'true');
+  expect(posted).toBe(0);
+  await axe(page);
+  await page.screenshot({ path: `${dir}/fe59-8l-1280x720.png` });
+
+  // 8k: ticked, Send is a normal button; unticked again on the next open.
+  await box.check();
+  await expect(dialog.getByText('Tick the box to continue.', { exact: true })).toHaveCount(1); // only the hidden description
+  await expect(confirm).not.toHaveAttribute('aria-disabled');
+  await page.screenshot({ path: `${dir}/fe59-8k-1280x720.png` });
+  await page.keyboard.press('Escape');
+  await send.click();
+  await expect(box).not.toBeChecked();
+
+  // Ticked and sent: the request says so, and every recipient gets it once.
+  await box.check();
+  const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/send'));
+  await confirm.click();
+  expect((await request).postDataJSON()).toMatchObject({ sendWithoutTest: true });
+  await expect(page.locator('#run-h')).toBeFocused({ timeout: 15_000 });
+  await expect
+    .poll(async () => ((await (await fetch(`${SINK}/messages`)).json()) as { to: string[] }[]).filter((m) => m.to.some((t) => t.includes(`+${tag}@`))).length, { timeout: 60_000 })
+    .toBe(2);
+  await expect(page.getByText('None', { exact: true })).toBeVisible(); // "What you sent": Last test
+});
+
+test('a changed message after a test reads "Changed since your last test" and the dialog says so (4, 8k)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await readyCampaign(page, `Changed ${Date.now()}`, [`c1+${Date.now()}@example.com`]);
+  await page.getByRole('link', { name: 'Edit message' }).click();
+  await page.getByRole('textbox', { name: 'Subject' }).fill('A new subject');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await expect(page.getByText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m\)$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send another test' })).toBeVisible();
+  await axe(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/fe59-4-1280x720.png` });
+  await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  await expect(dialog.getByText('Message changed since your last test.', { exact: true })).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'Send without a test' }).check();
+  await page.screenshot({ path: `${dir}/fe59-8k-changed-1280x720.png` });
 });

@@ -10,8 +10,11 @@ export const SECTIONS = ['to', 'from', 'message', 'test'] as const;
 export type Section = (typeof SECTIONS)[number];
 export const SECTION_NAMES: Record<Section, string> = { to: 'To', from: 'From', message: 'Message', test: 'Test' };
 
-/** todo: not done yet (grey "To do"); busy: in progress ("Checking…"); fix: something is wrong (red "Fix this", D-093 (1)). */
-export type BlockerKind = 'todo' | 'busy' | 'fix';
+/**
+ * todo: not done yet (grey "To do"); busy: in progress ("Checking…"); fix: something is wrong (red "Fix this", D-093 (1));
+ * rec: recommended, never blocks Send (navy "Recommended": only Test, D-106).
+ */
+export type BlockerKind = 'todo' | 'busy' | 'fix' | 'rec';
 export type SectionStatus = 'done' | BlockerKind;
 
 export interface Blocker {
@@ -64,8 +67,9 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
       ...(templateProblem !== 'unknown' && { field: templateProblem }),
     });
   }
-  if (lastTest?.status === 'changed') out.push({ text: 'You changed the message after your last test: send another test', section: 'test', kind: 'fix' });
-  else if (lastTest?.status !== 'current') out.push({ text: 'Send a test email', section: 'test', kind: 'todo' });
+  // A test is recommended, not required (D-106): the confirm dialog asks for an acknowledgement instead.
+  if (lastTest?.status === 'changed') out.push({ text: 'Send another test', section: 'test', kind: 'rec' });
+  else if (lastTest?.status !== 'current') out.push({ text: 'Send a test', section: 'test', kind: 'rec' });
   return out;
 }
 
@@ -89,9 +93,9 @@ export function recipientBlockers({ state, review }: BlockerInput['recipients'],
   return out;
 }
 
-const RANK: Record<SectionStatus, number> = { done: 0, todo: 1, busy: 2, fix: 3 };
+const RANK: Record<SectionStatus, number> = { done: 0, rec: 1, todo: 1, busy: 2, fix: 3 };
 
-/** A section's flag: the worst of its blockers (fix > busy > todo), or done. */
+/** A section's flag: the worst of its blockers (fix > busy > todo, rec), or done. */
 export function sectionStatus(blockers: Blocker[], section: Section): SectionStatus {
   return blockers.filter((b) => b.section === section).reduce<SectionStatus>((worst, b) => (RANK[b.kind] > RANK[worst] ? b.kind : worst), 'done');
 }
@@ -102,27 +106,24 @@ const TODO_NOUN: Partial<Record<Section, string>> = { to: 'recipients', from: 'a
 /**
  * Why Send and Schedule are unavailable, from the same blockers as the flags (mockups/campaign-page.html
  * CFG, UX-31 M5): unsaved From changes alone (D-095); otherwise one sentence with everything left, in
- * order: flagged sections, waiting for the file, what's to do, the test. A stale test alone has its
- * own sentence. Null when nothing blocks sending.
+ * order: flagged sections, waiting for the file, what's to do. Test never blocks (D-106). Null when
+ * nothing blocks sending.
  */
 export function sendReason(blockers: Blocker[], { fromDirty = false }: { fromDirty?: boolean } = {}): string | null {
   if (fromDirty) return 'Save or cancel your changes to From first.';
   const status = Object.fromEntries(SECTIONS.map((s) => [s, sectionStatus(blockers, s)])) as Record<Section, SectionStatus>;
-  const testLeft = status.test !== 'done';
   const flagged = SECTIONS.filter((s) => s !== 'test' && status[s] === 'fix');
   const todo = SECTIONS.filter((s) => s !== 'test' && status[s] === 'todo').map((s) => TODO_NOUN[s]!);
   const steps = [status.to === 'busy' && 'wait for your recipients to be checked', todo.length && `add ${join(todo)}`].filter((x): x is string => !!x);
-  // "a, b, and send a test" after "Then"; "a, b, then send a test" when it's the whole sentence.
-  const rest = (last: string) => steps.join(', ') + (testLeft ? `${steps.length ? last : ''}send a test` : '');
+  // "a, and b" after "Then"; "a, then b" when it's the whole sentence.
+  const rest = (last: string) => (steps.length > 1 ? `${steps.slice(0, -1).join(', ')}${last}${steps.at(-1)}` : (steps[0] ?? ''));
   if (flagged.length) {
     const n = flagged.length;
     const fix = `Fix the ${n === 1 ? 'flagged section' : `${n} flagged sections`} first: ${flagged.map((s) => SECTION_NAMES[s]).join(', ')}.`;
-    return steps.length || testLeft ? `${fix} Then ${rest(', and ')}.` : fix;
+    return steps.length ? `${fix} Then ${rest(', and ')}.` : fix;
   }
   if (status.to === 'busy') return `${capitalise(rest(', then '))}.`;
   if (todo.length) return `To send: ${rest(', then ')}.`;
-  if (status.test === 'fix') return 'Send another test first: you changed the message after your last test.';
-  if (status.test === 'todo') return 'To send: send a test.';
   return null;
 }
 

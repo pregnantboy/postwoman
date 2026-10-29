@@ -45,7 +45,7 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole('link', { name: 'Done' }).first().click();
   await expect(section(page, 'To')).toBeFocused();
-  await expect(section(page, 'Test')).toHaveText('Test To do');
+  await expect(section(page, 'Test')).toHaveText('Test Recommended');
   // The preview is the real email for the first recipient, in its sandboxed frame (S4).
   await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toHaveText('Dear Tan Ah Kow, your jab is ready.');
   await expect(page.locator('iframe[title="Email preview"]')).toHaveAttribute('sandbox', '');
@@ -98,18 +98,19 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   expect(sent.map((m) => m.subject)).toEqual([`Flu jab for Lim Mei ${name}`, `Flu jab for Lim Mei ${name}`]);
   expect(JSON.stringify(sent.map((m) => [m.to, m.cc, m.bcc]))).not.toContain('lim.mei@example.com');
 
-  // A change to the message makes the test out of date (D-022).
+  // A change to the message makes the test out of date: Recommended again, never blocking (D-106).
   await page.getByRole('link', { name: 'Edit message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Changed');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
   await expect(section(page, 'Message')).toBeFocused();
-  // Flagged as soon as the edit saves (the save says so), and still after a reload.
-  await expect(section(page, 'Test')).toHaveText('Test Fix this');
+  // As soon as the edit saves (the save says so), and still after a reload.
+  await expect(section(page, 'Test')).toHaveText('Test Recommended');
   await page.reload();
-  await expect(section(page, 'Test')).toHaveText('Test Fix this');
-  await expect(page.getByRole('link', { name: 'You changed the message after your last test: send another test' })).toBeVisible();
-  await expect(page.getByText('Send another test first: you changed the message after your last test.')).toBeVisible();
+  await expect(section(page, 'Test')).toHaveText('Test Recommended');
+  await expect(page.getByText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m\)$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send another test' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Send to \d+ recipients?$/ })).toBeVisible(); // Send stays live
 });
 
 test('removing a field the file lacks clears the To flag and allows a test, without a reload (3c31a6d)', async ({ page }) => {

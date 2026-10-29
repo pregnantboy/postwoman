@@ -293,15 +293,20 @@ export function RunStatusPage() {
                   <dd>{dateTime(run.startedAt)} SGT</dd>
                 </>
               )}
-              {draft.lastTest.sentAt && (
-                <>
-                  <dt className="font-semibold">Last test</dt>
-                  <dd>
+              <dt className="font-semibold">Last test</dt>
+              <dd>
+                {/* A test was recommended, not required (D-106, UX-38): say when there was none or it was out of date. */}
+                {!draft.lastTest.sentAt || draft.lastTest.status === 'none' ? (
+                  'None'
+                ) : draft.lastTest.status === 'changed' ? (
+                  `${clock(Date.parse(draft.lastTest.sentAt))} · before the last change`
+                ) : (
+                  <>
                     {clock(Date.parse(draft.lastTest.sentAt))} to {join(draft.lastTest.to)}
                     {draft.lastTest.rowNo !== null && `, using row ${draft.lastTest.rowNo.toLocaleString('en')}`}
-                  </dd>
-                </>
-              )}
+                  </>
+                )}
+              </dd>
             </dl>
           </section>
         </div>

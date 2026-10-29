@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { SendBlocker, SendBlockedBody, SendStarted } from '@postwoman/contracts';
 import { CircleAlertIcon, InfoIcon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
@@ -21,7 +21,9 @@ const n = (x: number) => x.toLocaleString('en-SG');
 type Failure =
   | { kind: 'busy' | 'noreply' | 'changed' | 'already' | 'unsaved' }
   | { kind: 'blocked'; blockers: SendBlocker[] }
-  | { kind: 'allowlist'; count: number };
+  | { kind: 'allowlist'; count: number }
+  /** The server says the test isn't current (D-106 backstop, 8m): the dialog asks for the acknowledgement. */
+  | { kind: 'test'; code: 'test_needed' | 'test_changed' };
 
 /** A server blocker in the section-flag wording (blockers.ts, one source of wording) and its section. */
 export function blockerLine(b: SendBlocker, filename: string | undefined): [string, Section | null] {
@@ -53,7 +55,11 @@ export function failureOf(err: unknown): Failure {
     const blockers = (err.body as unknown as SendBlockedBody).blockers ?? [];
     // Outside production, recipients off the allowlist come first and alone (D-102 (3)).
     const off = blockers.find((b) => b.code === 'not_allowlisted');
-    return off ? { kind: 'allowlist', count: off.count ?? 0 } : { kind: 'blocked', blockers };
+    if (off) return { kind: 'allowlist', count: off.count ?? 0 };
+    // A test code alone is the D-106 backstop (8m); with other blockers, 8g lists only the others.
+    const others = blockers.filter((b) => b.code !== 'test_needed' && b.code !== 'test_changed');
+    if (!others.length && blockers.length) return { kind: 'test', code: blockers.some((b) => b.code === 'test_needed') ? 'test_needed' : 'test_changed' };
+    return { kind: 'blocked', blockers: others };
   }
   return { kind: 'busy' };
 }
@@ -66,6 +72,22 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const willReceive = review?.counts.willReceive ?? 0;
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  // No current test (D-106, UX-38 8j-8m): a note and a box the officer ticks to send without one.
+  const [serverTest, setServerTest] = useState<'test_needed' | 'test_changed' | null>(null);
+  const [ack, setAck] = useState(false);
+  const [ackError, setAckError] = useState(false);
+  const noTest = serverTest ? serverTest === 'test_needed' : draft.lastTest.status === 'none';
+  const needsAck = serverTest !== null || draft.lastTest.status !== 'current';
+  const gated = needsAck && !ack;
+  const ackBox = useRef<HTMLInputElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
+  // Unticked on every open (UX-38).
+  useEffect(() => {
+    if (!open) return;
+    setAck(false);
+    setAckError(false);
+    setServerTest(null);
+  }, [open]);
   const goBack = useRef<HTMLButtonElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   // Where focus goes once the dialog has closed; null returns it to Send.
@@ -78,15 +100,29 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
 
   const send = async () => {
     if (busy) return;
+    if (gated) {
+      // 8l: no request; the reason sits above the box, which takes focus.
+      setAckError(true);
+      requestAnimationFrame(() => ackBox.current?.focus());
+      return;
+    }
     setBusy(true);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const call = withSavedVersion((version) => api<SendStarted>('POST', `/api/campaigns/${draft.id}/send`, { version }));
+      // The flag only when the officer ticked the box; otherwise the server's test check stands (D-106 (3)).
+      const call = withSavedVersion((version) => api<SendStarted>('POST', `/api/campaigns/${draft.id}/send`, { version, ...(needsAck && { sendWithoutTest: true }) }));
       // No answer in time is "we don't know" (8e); a late answer is ignored, and Try again is safe (one-shot).
       await Promise.race([call, new Promise((_, reject) => (timer = setTimeout(() => reject('timeout'), NO_REPLY_MS)))]);
       close(reloadThen(statusPage)); // the page becomes Starting; focus to its heading
     } catch (err) {
-      showFailure(failureOf(err));
+      const f = failureOf(err);
+      if (f.kind === 'test') {
+        // 8m: the message changed under the dialog. Ask, rather than show an error; focus reads the note.
+        setFailure(null);
+        setServerTest(f.code);
+        setAck(false);
+        requestAnimationFrame(() => noteRef.current?.focus());
+      } else showFailure(f);
     } finally {
       clearTimeout(timer);
       setBusy(false);
@@ -153,6 +189,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <p>Upload a file with only test addresses, for example ones ending in @simulator.amazonses.com.</p>
         ));
       },
+      test: () => null, // shown as the note, not an error (8m)
       already: () =>
         box('info', 'This campaign has already started sending.', <p>It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.</p>),
     }[failure.kind]();
@@ -163,6 +200,8 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
     <AlertDialog open={open} onOpenChange={(o) => !o && !busy && (single ? single.run() : back())}>
       <AlertDialogContent
         className="data-[size=default]:sm:max-w-xl"
+        // The summary, and the note when there's no current test, so it's heard on open (UX-38).
+        aria-describedby={needsAck ? 'send-summary send-note' : 'send-summary'}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           goBack.current?.focus(); // the safe choice first (J5)
@@ -180,7 +219,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <AlertDialogTitle className="text-[1.75rem] leading-tight">Send this campaign now?</AlertDialogTitle>
         {error}
         <AlertDialogDescription asChild>
-          <dl className="grid grid-cols-[8rem_1fr] gap-y-2 rounded-lg bg-muted p-4 text-base text-foreground max-[639px]:grid-cols-1">
+          <dl id="send-summary" className="grid grid-cols-[8rem_1fr] gap-y-2 rounded-lg bg-muted p-4 text-base text-foreground max-[639px]:grid-cols-1">
             <dt className="font-semibold">Campaign</dt>
             <dd>{draft.name}</dd>
             <dt className="font-semibold">From</dt>
@@ -206,6 +245,44 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </AlertDescription>
           </Alert>
         )}
+        {needsAck && (
+          <Alert variant="info" ref={noteRef} tabIndex={-1}>
+            <InfoIcon aria-hidden="true" />
+            <AlertDescription className="space-y-3">
+              <p id="send-note">
+                {noTest ? 'No test sent yet.' : 'Message changed since your last test.'}
+                {serverTest && ' Nothing was sent.'}
+              </p>
+              {ackError && (
+                <p id="send-ack-error" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+                  <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  Tick the box to continue.
+                </p>
+              )}
+              <div className="flex items-start gap-3">
+                <input
+                  ref={ackBox}
+                  id="send-ack"
+                  type="checkbox"
+                  className="mt-1 size-[18px] accent-primary"
+                  checked={ack}
+                  // Locked while starting (8c), still announced.
+                  aria-disabled={busy || undefined}
+                  aria-invalid={ackError || undefined}
+                  aria-describedby={ackError ? 'send-ack-error' : undefined}
+                  onChange={(e) => {
+                    if (busy) return;
+                    setAck(e.target.checked);
+                    if (e.target.checked) setAckError(false);
+                  }}
+                />
+                <label htmlFor="send-ack" className="font-semibold">
+                  Send without a test
+                </label>
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
         <p className="text-sm">Once sending starts, you can't stop it or take emails back.</p>
         <div className="flex flex-wrap justify-end gap-3">
           {single ? (
@@ -218,7 +295,14 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 Go back
               </Button>
               {failure?.kind !== 'allowlist' && (
-                <Button type="button" size="lg" unavailable={busy} aria-disabled={busy || undefined} onClick={() => void send()}>
+                <Button
+                  type="button"
+                  size="lg"
+                  unavailable={busy || gated}
+                  aria-disabled={busy || gated || undefined}
+                  aria-describedby={gated ? 'send-gate' : undefined}
+                  onClick={() => void send()}
+                >
                   {busy ? <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
                   {busy ? 'Starting…' : failure ? 'Try again' : label}
                 </Button>
@@ -226,6 +310,9 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </>
           )}
         </div>
+        <span id="send-gate" className="sr-only">
+          Tick the box to continue.
+        </span>
       </AlertDialogContent>
     </AlertDialog>
   );

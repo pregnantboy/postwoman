@@ -63,8 +63,8 @@ describe('missing fields follow the message as edited (no review refetch)', () =
 });
 
 describe('section flags', () => {
-  it('a new draft is all To do, nothing red', () => {
-    expect(flags({ message: blank, recipients: none, lastTest: test('none') })).toEqual({ to: 'todo', from: 'todo', message: 'todo', test: 'todo' });
+  it('a new draft is all To do, Test Recommended, nothing red', () => {
+    expect(flags({ message: blank, recipients: none, lastTest: test('none') })).toEqual({ to: 'todo', from: 'todo', message: 'todo', test: 'rec' });
   });
   it('subject belongs to Message, sender name and reply-to to From (D-095)', () => {
     const b = blockersFor({ message: { ...written, subject: ' ', replyTo: 'flu-team@moh', fromName: 'MOH!' }, recipients: checked, lastTest: test('current') });
@@ -102,47 +102,48 @@ describe('section flags', () => {
     expect(texts({ message: written, recipients: checked, lastTest: test('current') })).toEqual([]);
   });
 
-  it('test: none is To do, changed is red, current is done', () => {
-    expect(flags({ message: written, recipients: checked, lastTest: test('none') }).test).toBe('todo');
-    expect(flags({ message: written, recipients: checked, lastTest: test('changed') }).test).toBe('fix');
+  it('test: none and changed are Recommended (never red, D-106), current is done', () => {
+    expect(flags({ message: written, recipients: checked, lastTest: test('none') }).test).toBe('rec');
+    expect(flags({ message: written, recipients: checked, lastTest: test('changed') }).test).toBe('rec');
     expect(flags({ message: written, recipients: checked, lastTest: test('current') }).test).toBe('done');
   });
 });
 
 describe('Send reason (mockups/campaign-page.html states)', () => {
   it.each<[string, BlockerInput, boolean, string | null]>([
-    ['new', { message: blank, recipients: none, lastTest: test('none') }, false, 'To send: add recipients, a sender name and a message, then send a test.'],
-    ['half', { message: written, recipients: none, lastTest: test('none') }, false, 'To send: add recipients, then send a test.'],
+    ['new', { message: blank, recipients: none, lastTest: test('none') }, false, 'To send: add recipients, a sender name and a message.'],
+    ['half', { message: written, recipients: none, lastTest: test('none') }, false, 'To send: add recipients.'],
     [
       'flagged',
       { message: { ...written, replyTo: 'flu-team@moh' }, recipients: { state: state(imp('ready')), review: review(3, [{ field: 'clinic', found: false, empty: 0 }]) }, lastTest: test('none') },
       false,
-      'Fix the 2 flagged sections first: To, From. Then send a test.',
+      'Fix the 2 flagged sections first: To, From.',
     ],
     ['from-edit', { message: written, recipients: checked, lastTest: test('current') }, true, 'Save or cancel your changes to From first.'],
-    ['stale', { message: written, recipients: checked, lastTest: test('changed') }, false, 'Send another test first: you changed the message after your last test.'],
-    ['checking', { message: written, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') }, false, 'Wait for your recipients to be checked, then send a test.'],
+    // D-106: a missing or old test never holds Send back.
+    ['stale', { message: written, recipients: checked, lastTest: test('changed') }, false, null],
+    ['checking', { message: written, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') }, false, 'Wait for your recipients to be checked.'],
     // Everything left stays in one sentence (UX-31 M5).
     [
       'flagged with to-dos',
       { message: blank, recipients: { state: state(imp('ready')), review: review(0) }, lastTest: test('none') },
       false,
-      'Fix the flagged section first: To. Then add a sender name and a message, and send a test.',
+      'Fix the flagged section first: To. Then add a sender name and a message.',
     ],
     [
       'checking with to-dos',
       { message: blank, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') },
       false,
-      'Wait for your recipients to be checked, add a sender name and a message, then send a test.',
+      'Wait for your recipients to be checked, then add a sender name and a message.',
     ],
     [
       'flagged while checking',
       { message: { ...written, replyTo: 'x@y' }, recipients: { state: state(null, imp('processing')), review: null }, lastTest: test('none') },
       false,
-      'Fix the flagged section first: From. Then wait for your recipients to be checked, and send a test.',
+      'Fix the flagged section first: From. Then wait for your recipients to be checked.',
     ],
     ['flagged, test done', { message: { ...written, replyTo: 'x@y' }, recipients: checked, lastTest: test('current') }, false, 'Fix the flagged section first: From.'],
-    ['test only', { message: written, recipients: checked, lastTest: test('none') }, false, 'To send: send a test.'],
+    ['no test', { message: written, recipients: checked, lastTest: test('none') }, false, null],
     ['ready', { message: written, recipients: checked, lastTest: test('current') }, false, null],
   ])('%s', (_state, input, fromDirty, expected) => {
     expect(reason(input, fromDirty)).toBe(expected);
@@ -169,11 +170,11 @@ describe('flags and the Send reason agree (SA-29 S1)', () => {
     const b = blockersFor(input);
     const status = Object.fromEntries(SECTIONS.map((s) => [s, sectionStatus(b, s)]));
     const why = sendReason(b);
-    // Send is available exactly when every section is done.
-    expect(why === null).toBe(SECTIONS.every((s) => status[s] === 'done'));
-    // Every red section other than Test is named in the reason; a red Test alone gets its own reason.
-    for (const s of SECTIONS.filter((x) => x !== 'test' && status[x] === 'fix')) expect(why).toContain(SECTION_NAMES[s]);
-    if (status.test !== 'done') expect(why).toMatch(/test/);
+    // Send is available exactly when To, From and Message are done; Test never blocks (D-106).
+    expect(why === null).toBe((['to', 'from', 'message'] as const).every((s) => status[s] === 'done'));
+    expect(status.test).not.toMatch(/fix|todo/);
+    for (const s of SECTIONS.filter((x) => status[x] === 'fix')) expect(why).toContain(SECTION_NAMES[s]);
+    expect(why ?? '').not.toMatch(/test/);
     // Nothing left to do is dropped from the reason (UX-31 M5).
     if (status.to === 'todo') expect(why).toContain('recipients');
     if (status.from === 'todo') expect(why).toContain('a sender name');
