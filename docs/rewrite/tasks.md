@@ -1,10 +1,11 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-28, Sprint 6 built and reviewed; follow-up D-106 test-send-optional in progress)
+## Resume here (2026-10-29, Sprint 6 and the D-106 follow-up built and reviewed; awaiting the human's review)
 
 - **State:** Sprint 6 "Sending for real" built and reviewed on `build/sprint-6` (off `build/sprint-5`), not pushed. Stories:
-  S-051 send confirmation, S-052a send pipeline, S-052b resilience (local; 500k staging run waits for Pulumi), S-060 SES events.
-  S-053's send-start half is covered by materialise. Decisions this sprint: D-098..D-104. Docs in step: `architecture.md` v4.11,
+  S-051 send confirmation, S-052a send pipeline, S-052b resilience (local; 500k staging run waits for Pulumi), S-060 SES events;
+  follow-up D-106 (human): a test send is recommended, not required (officer ticks "Send without a test").
+  S-053's send-start half is covered by materialise. Decisions this sprint: D-098..D-106. Docs in step: `architecture.md` v4.11,
   `infra.md` v0.15 (§13 has the Sprint 6 Pulumi checklist, §9.2 the 500k staging runbook), `ux/` (UX-37).
 - **Verified by the PM at sprint end:** lint and typecheck clean; unit 630/630; int 203 passed, 5 skipped (env-gated timings);
   stack e2e 26 passed, 1 skipped (on-request screenshots). Decisions also D-105 (no Find in the send preview).
@@ -37,9 +38,9 @@ Order: UX-38 first (copy and states), then FE-58 (server) and FE-59 (UI) in para
 |---|---|---|---|---|---|---|
 | UX-38 | ux-designer | Test-optional states | D-106; `ux/mockups/campaign-page.html` (Test section, `#dlg-confirm`, 8a-8i); J4, J5 | `ux/mockups/campaign-page.html`, `ux/journeys.md` J4/J5, `ux/components.md` | Test section "Recommended" state (no test; outdated test); Ready header with Send live; confirm dialog with the warning and the acknowledge checkbox (unticked, ticked, error if Send pressed unticked), focus and screen-reader rules; final copy; sent to the PM | done (UX-38 commit; rulings D-106 (5)) |
 | FE-58 | fullstack-engineer | Server: send without a current test | D-106; `packages/core/src/campaigns/send.ts`, `blockers.ts`; `packages/contracts/src/send.ts` | core, api, contracts, int tests | `sendWithoutTest?: boolean` on `POST …/send`; `test_needed`/`test_changed` block only when it is absent; every other blocker unchanged; audit details `test: current/none/outdated`; contract announced to fullstack-engineer-2; int tests for all three cases plus the 409 backstop; SA-36 pass | done (1b92f09, 8f73eb9; send.int 12/12; SA-36 pass; architecture.md v4.12) |
-| FE-59 | fullstack-engineer-2 | UI: Test section and confirm dialog | UX-38; FE-58 contract; `apps/web/src/campaigns/` | web, unit, stack e2e | Test section and Send per UX-38; dialog warning and checkbox gate Send and send `sendWithoutTest: true`; the 409 `test_needed`/`test_changed` maps to the warning state; e2e: send with no test after ticking; axe; screenshots incl. 1280×720; UX-39, SA-36 pass | built (061abaa, 1ce8e5e; e2e 28 passed; SA-36 pass); UX-39 pending |
+| FE-59 | fullstack-engineer-2 | UI: Test section and confirm dialog | UX-38; FE-58 contract; `apps/web/src/campaigns/` | web, unit, stack e2e | Test section and Send per UX-38; dialog warning and checkbox gate Send and send `sendWithoutTest: true`; the 409 `test_needed`/`test_changed` maps to the warning state; e2e: send with no test after ticking; axe; screenshots incl. 1280×720; UX-39, SA-36 pass | done (061abaa, 1ce8e5e, fc6bd32; e2e 28 passed; SA-36, UX-39 pass) |
 | SA-36 | system-architect | Review FE-58, FE-59 | ranges; D-106 | checklist file | Backstop holds (no skip without the flag); audit detail correct; nothing else loosened | done (3401183 FE-58; FE-59 pass) |
-| UX-39 | ux-designer | Review FE-59 | screenshots | findings to PM | Matches UX-38; focus, labels, contrast | todo |
+| UX-39 | ux-designer | Review FE-59 | screenshots | findings to PM | Matches UX-38; focus, labels, contrast | done (L1 refetch fixed fc6bd32) |
 
 # Sprint 6 (build): Sending for real (done, 2026-10-28; awaiting human review)
 
