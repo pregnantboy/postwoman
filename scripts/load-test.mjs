@@ -17,7 +17,7 @@ const throttle = !process.argv.includes('--no-throttle');
 const port = process.env.POSTGRES_HOST_PORT ?? '5432';
 const url = process.env.DATABASE_URL ?? `postgres://server_user:server_user@localhost:${port}/postwoman`;
 const { pool: db, end } = createDb({ DATABASE_URL: url, DATABASE_READ_URL: url, DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
-const redis = createRedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
+const redis = createRedis(process.env.REDIS_URL ?? `redis://localhost:${process.env.REDIS_HOST_PORT ?? '6379'}`);
 const ses = process.env.SES_ENDPOINT ?? 'http://localhost:8005';
 const q = async (text, params = []) => (await db.query(text, params)).rows;
 // The ingest logs every event batch, so worker logs run to tens of MB.

@@ -156,7 +156,7 @@ campaign and 100,000 messages in the sink; nobody else should use the stack mean
 
 ```sh
 pnpm exec tsc -b
-node scripts/load-test.mjs 100000 --restart=kill   # or --restart=graceful | none; POSTGRES_HOST_PORT if .env sets it
+node scripts/load-test.mjs 100000 --restart=kill   # or --restart=graceful | none; POSTGRES_HOST_PORT / REDIS_HOST_PORT if .env sets them
 curl -X DELETE localhost:8005/messages              # afterwards, to empty the sink
 ```
 
