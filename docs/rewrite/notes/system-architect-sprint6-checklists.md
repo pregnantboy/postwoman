@@ -583,3 +583,10 @@ Reviewed for E13/E14 (route use); layout and copy are UX-36's.
   true (`packages/core/src/campaigns/send.ts`); order unchanged; audit `test` from the server's `testStatus`
   (`changed` → `outdated`); test send untouched. Int tests cover the flag with a subject blocker, stale version and a
   sent campaign. architecture.md v4.12 updated (4.2, 5.1, 6.1, 8.3). T6 waits for FE-59.
+- FE-59 at `061abaa`, `1ce8e5e`: **pass** T6. `needsAck` when the page's test isn't current or the server said so;
+  `sendWithoutTest: true` only then; Send gated until ticked, and an unticked press makes no request (e2e counts 0
+  POSTs) (`apps/web/src/campaigns/SendDialog.tsx`). A 409 with only `test_needed`/`test_changed` shows the warning with
+  the box unticked and "Nothing was sent."; mixed with other codes, the other blockers are listed and the next attempt
+  gets the warning if still needed, so nothing sends silently. `blockersFor` changes only the Test entries (kind
+  `rec`); the all-combinations test shows Send is available exactly when To, From and Message are done
+  (`blockers.ts`, `blockers.test.ts`). **SA-36 complete.**
