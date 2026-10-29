@@ -291,7 +291,9 @@ test('send without a test: Recommended, the note, the box gates Send, then every
   // 8l: pressed unticked: no request, the reason above the box, focus to the box.
   let posted = 0;
   page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/send') && posted++);
-  await confirm.click();
+  // Playwright won't click an aria-disabled button; a keyboard user can still press it.
+  await confirm.focus();
+  await page.keyboard.press('Enter');
   await expect(dialog.getByText('Tick the box to continue.', { exact: true }).first()).toBeVisible();
   await expect(box).toBeFocused();
   await expect(box).toHaveAttribute('aria-invalid', 'true');

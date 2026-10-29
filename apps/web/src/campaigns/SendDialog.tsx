@@ -248,7 +248,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
         {needsAck && (
           <Alert variant="info" ref={noteRef} tabIndex={-1}>
             <InfoIcon aria-hidden="true" />
-            <AlertDescription className="space-y-3">
+            <AlertDescription className="flex flex-col gap-3">
               <p id="send-note">
                 {noTest ? 'No test sent yet.' : 'Message changed since your last test.'}
                 {serverTest && ' Nothing was sent.'}

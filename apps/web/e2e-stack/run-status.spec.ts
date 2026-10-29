@@ -25,7 +25,7 @@ async function sentCampaign(page: Page, name: string) {
                SELECT i.id, g, 'p' || g || '@example.com', jsonb_build_object('name', 'P' || g) FROM i, generate_series(2, 4) g),
          bad AS (INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason)
                SELECT i.id, 5, 'not-an-email', '{"name":"Bad"}', 'invalid', 'invalid_email' FROM i),
-         c AS (UPDATE campaigns SET status = 'sending', sent_at = now(), last_test_sent_at = now(), last_test_to = '{officer@open.gov.sg}', last_test_row_no = 2 WHERE id = ${id})
+         c AS (UPDATE campaigns SET status = 'sending', sent_at = now(), last_test_sent_at = now(), last_test_sent_hash = 'older', last_test_to = '{officer@open.gov.sg}', last_test_row_no = 2 WHERE id = ${id})
     INSERT INTO campaign_runs (campaign_id, kind, status, import_id) SELECT ${id}, 'initial', 'materialising', i.id FROM i RETURNING id;`);
   return { id, runId: Number(runId) };
 }
@@ -69,7 +69,8 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(page.getByText('3 from flu-oct.csv · 1 left out when you reviewed it')).toBeVisible(); // UX-36 L2
-  await expect(page.getByText(/^\d{1,2}:\d{2} [ap]m to officer@open\.gov\.sg, using row 2$/)).toBeVisible(); // Last test (UX-36 L2)
+  // Last test (UX-36 L2), here from before the message's last change (D-106, UX-38).
+  await expect(page.getByText(/^\d{1,2}:\d{2} [ap]m · before the last change$/)).toBeVisible();
   await expect(page.getByText('Your flu jab, {{name}}')).toBeVisible(); // the sent subject
   await expect(page.getByText('Stale local edit')).toHaveCount(0);
   await axe(page);
