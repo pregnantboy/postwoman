@@ -63,7 +63,7 @@ pnpm secrets:scan      # gitleaks over the git history
 Run the whole stack. The first build takes a few minutes; the token reaches the image build as a
 BuildKit secret and is not stored in any layer. If port 5432 or 3000 is taken on your machine, first
 put the override in a `.env` file at the repo root (compose reads it; it's gitignored), e.g.
-`POSTGRES_HOST_PORT=5433` or `API_HOST_PORT=3001`.
+`POSTGRES_HOST_PORT=5433`, `API_HOST_PORT=3001` or `REDIS_HOST_PORT=6381`.
 
 ```sh
 pnpm run setup         # docker compose up -d --build --wait (not `pnpm setup`, a built-in pnpm command)
