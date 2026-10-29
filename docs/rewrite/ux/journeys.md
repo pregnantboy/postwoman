@@ -331,7 +331,7 @@ the test.
 - A test is **recommended, not required** (D-106, amending D-022; legacy required one). A test is
   current until the subject, sender name, reply-to, body or attachments change (`architecture.md`
   §5.1). Without a current test the Test section shows "Recommended" (navy info icon, not red):
-  "No test sent" with "Send a test", or "Changed since your last test (10:42 am)" with "Send another
+  "No test sent yet" with "Send a test", or "Changed since your last test (10:42 am)" with "Send another
   test"; no explanatory sentence. Sending without one needs the acknowledgement in the confirm
   dialog (J5); the server refuses a send without it, and the audit row records whether the test was
   current, missing or out of date.
@@ -394,9 +394,9 @@ iframe takes over the modal (#15). Scheduling has no timezone and reloads the pa
     checkbox "Send without a test", unticked on every open. No link to the test dialog: Go back, then
     "Send a test" on the page. Send stays focusable but unavailable until it's ticked; pressed
     unticked, nothing is sent, "Tick the box to continue." appears above the box and focus moves to
-    it (8l). If the server finds the message changed after the dialog opened (409 `test_changed`),
-    the note reads "Message changed since your last test. Nothing was sent.", the box is unticked and
-    the note takes focus (8m). With a current test the dialog is unchanged.
+    it (8l). If the server refuses for the test after the dialog opened (8m), the note reads "Message
+    changed since your last test. Nothing was sent." (`test_changed`) or "No test sent yet. Nothing
+    was sent." (`test_needed`), the box is unticked and the note takes focus. With a current test the dialog is unchanged.
   - On success: the dialog closes and the page becomes the **Starting** status (J7), with focus on
     its heading. Feedback is a "Tell us how this went" link on that page once it's Sent, never a
     modal and never in the dialog (F-93).

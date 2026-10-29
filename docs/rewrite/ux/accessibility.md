@@ -208,7 +208,7 @@ sent yet." / "Message changed since your last test.") is in the dialog from the 
 `role="alert"`; the dialog's `aria-describedby` adds its line, so it's heard on open, while focus is
 on "Go back". The acknowledgement is a native checkbox with the visible label "Send without a test",
 unticked on every open. Send stays focusable with `aria-disabled="true"` and `aria-describedby` to
-'Tick "Send without a test" to continue.' until ticked. Pressed unticked (8l): no request, "Tick the
+"Tick the box to continue." until ticked. Pressed unticked (8l): no request, "Tick the
 box to continue." appears above the box, the box gets `aria-invalid="true"` and `aria-describedby`
 to it, and focus moves to the box, which reads label, state and error. Ticking removes the error and
 announces nothing extra. A server backstop (8m, 409 `test_needed`/`test_changed`) adds "Nothing was

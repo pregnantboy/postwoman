@@ -532,7 +532,7 @@
     // Test is recommended, not required (D-106): no current test shows "Recommended", never "Fix this" or "To do",
     // and doesn't stop Send. The confirm dialog asks for an acknowledgement instead (8j-8m).
     test: {
-      rec: ['rec', 'No test sent', '', 'Send a test'],
+      rec: ['rec', 'No test sent yet', '', 'Send a test'],
       done: ['done', 'Last test 10:42 am to ian@open.gov.sg, using row 2', 'It matches the message as it is now.', 'Send another'],
       old: ['rec', 'Changed since your last test (10:42 am)', '', 'Send another test'],
     },
@@ -672,7 +672,7 @@
       </div>
     </div>`;
   }
-  const btnGated = btnBack() + `<button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="c-gate"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button><span id="c-gate" class="visually-hidden">Tick "Send without a test" to continue.</span>`;
+  const btnGated = btnBack() + `<button class="btn btn-primary btn-lg is-unavailable" type="button" aria-disabled="true" aria-describedby="c-gate"><svg aria-hidden="true"><use href="#send"/></svg>Send to 4,812 recipients</button><span id="c-gate" class="visually-hidden">Tick the box to continue.</span>`;
   Object.assign(BTNS, { gated: btnGated });
   Object.assign(CONFIRM, {
     'confirm-notest': { b: 'gated', w: testNote('none') },
@@ -900,8 +900,9 @@ Legacy required a test (legacy/frontend/src/components/dashboard/create/email/Em
 recommends one. To, From and Message being Done makes the campaign Ready; Test never blocks.
 Short and calm (human, 2026-10-29): no explanatory sentences, no amber, no "mistakes can't be taken back".
 Test section (states 3b, 4): status word "Recommended" (navy info icon), summary line only, no detail line.
-  no test:       "No test sent", button "Send a test".
-  outdated test: "Changed since your last test (10:42 am)", button "Send another test".
+  no test:       "No test sent yet", button "Send a test".
+  outdated test: "Changed since your last test (10:42 am)" (the last test's time; the client has no message-change
+                 time), button "Send another test".
   current test:  "Done" as before. The new draft (#new) shows Test as Recommended too, among the To-do sections.
 Header: Send live ("Send to 4,812 recipients") with the usual "You'll see a summary before anything is sent."
 Confirm dialog with no current test (8j-8m): after the summary, a navy info note (alert-info) holding one line and
@@ -909,15 +910,15 @@ the checkbox; then the usual "Once sending starts…" line and buttons. No link 
 test first, Go back, then "Send a test" on the page.
   Note: "No test sent yet." / "Message changed since your last test."
   Checkbox (native, unticked on every open): "Send without a test".
-  Send ("Send to 4,812 recipients") is aria-disabled until ticked, described by the visually hidden 'Tick "Send
-  without a test" to continue.' Ticking makes it a normal button; nothing extra is announced.
+  Send ("Send to 4,812 recipients") is aria-disabled until ticked, described by the visually hidden "Tick the box
+  to continue." (the same sentence as 8l's error). Ticking makes it a normal button; nothing extra is announced.
   8l, pressed while unticked: no request; "Tick the box to continue." appears above the checkbox (aria-invalid,
   aria-describedby), and focus moves to the checkbox. Ticking removes the error.
   Ticked Send posts { version, sendWithoutTest: true }; the in-flight state (8c) and every other error are unchanged
   (the box is aria-disabled while Starting…).
-  8m, server backstop: the dialog opened with a current test but the server answers 409 send_blocked with only
-  test_changed (FE-58): the note reads "Message changed since your last test. Nothing was sent.", box unticked, Send
-  gated, focus to the note (tabindex -1). test_needed alone: "No test sent yet. Nothing was sent." If those codes
+  8m, server backstop: the dialog opened with a current test but the server answers 409 send_blocked with only a test
+  code (FE-58): test_changed -> "Message changed since your last test. Nothing was sent."; test_needed -> "No test
+  sent yet. Nothing was sent." Box unticked, Send gated, focus to the note (tabindex -1). If those codes
   come with other blockers, 8g lists only the other blockers (the note returns on the next open).
 Focus on open stays on "Go back" (P-5); the dialog's aria-describedby adds the note's line, so it's heard on open.
 The note is not role="alert" (present from the start; in 8l and 8m the focus move does the announcing). With a
