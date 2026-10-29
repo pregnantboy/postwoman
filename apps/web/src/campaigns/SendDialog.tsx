@@ -121,6 +121,8 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
         setFailure(null);
         setServerTest(f.code);
         setAck(false);
+        // The page under the dialog still thinks the test is current: load the campaign, so Test shows Recommended.
+        void reload().catch(() => undefined);
         requestAnimationFrame(() => noteRef.current?.focus());
       } else showFailure(f);
     } finally {

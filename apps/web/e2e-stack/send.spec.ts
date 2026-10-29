@@ -137,8 +137,11 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await expect(box).not.toBeChecked();
   await expect(confirm()).toHaveAttribute('aria-disabled', 'true');
   await axe(page);
+  // The page behind (aria-hidden under the modal, so by id) has been reloaded: Test is no longer Done (UX-39 L1).
+  await expect(page.locator('#sec-test')).toHaveText('Test Recommended');
   await page.screenshot({ path: `${dir}/fe59-8m-1280x720.png` });
   await dialog.getByRole('button', { name: 'Go back' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: /^Test / })).toHaveText('Test Recommended');
 
   // 8g: a test code with another blocker lists only the other (a newer file still being checked).
   await page.reload();
