@@ -438,6 +438,24 @@ strings stand as proposals until UX-43; the PM updates `PRODUCT.md` Brand Commit
 3. **D's dark theme** is the only theme in that direction; if the human wants a light option too, that is a second
    token set to build and test (scope, not just colour).
 
-## 7. UX-41 notes
+## 7. UX-41b notes
 
-(Empty until PM-1's images land.)
+Images: `directions-2/{D1-ink-campaign-page,D2-ink-send-dialog,D3-ink-status-page,E1-headline-campaign-page,
+E2-headline-send-dialog,E3-headline-status-page,F1-blackout-campaign-page,F2-blackout-send-dialog,
+F3-blackout-status-page}.png`. Checked for: Send primary and the only Send, copy and product truth, count loudest in
+the dialog, "Sent with problems" in warning tone, contrast, nothing invented, buildability. **No regenerations
+needed.** Notes below go to UX-42/UX-43, not back to the images.
+
+| Image | Verdict | Notes |
+|---|---|---|
+| D1 | Pass | Sidebar with one item, white Send, outcome bar with legend in To, one "Send a test", pager names the row. |
+| D2 | Pass with notes | Count dominant, bar and legend under it, "Esc" keycap, irreversibility line beside the buttons. The dimmed background is simplified to skeleton rows (accepted). The checkbox sits under the note rather than inside it; UX-43 puts it inside, as the D-106 mockup does. |
+| D3 | Pass with notes | Headline, ruled sentence, segmented bar with a six-item legend, table. The current-nav item shows a red left stripe: the build uses the raised fill only (no side stripe, and red is reserved for errors). |
+| E1 | Pass | Plan sentence reads as intended; blue Send is the only filled button. |
+| E2 | Pass | Centred 96 px count, hairline `dl`, note with the checkbox inside, "Esc" keycap. Background simplified (accepted). |
+| E3 | Pass with notes | Headline scale is the point. "Tell us how this went" is blue without an underline: in the build, links in running text are underlined (WCAG 1.4.1). |
+| F1 | Pass | Black band with the yellow Send as the only yellow; four cards; preview below. |
+| F2 | Pass with notes | Black sheet, count dominant, yellow Send and checkbox, "Esc" keycap. The dimmed background shows a different card layout from F1 (Recipients, From, Subject, Replies go to): nothing invented, but not the real page; accepted as dimmed. |
+| F3 | Pass with notes | Band with chip, headline and sentence; stage rows; table; no yellow. The warning triangles on white are a bright amber that would be under 3:1; the build uses `#B26A00` on light (4.24). |
+
+Contrast in all nine is consistent with the computed pairs in §1-3.
