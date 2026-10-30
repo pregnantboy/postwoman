@@ -28,7 +28,7 @@ Paths below are under `apps/web/`.
 | A3 | D-009, J5 | Live Send says a summary comes first (accessible description "You'll see a summary before anything is sent.") | `send.spec.ts:58` | covered |
 | A4 | D-108 | Send is the primary (filled) button on the page even with no test; "Send a test" is never styled primary | no test | no test: add an e2e/visual hook, or SA-40 and UX-45 check it by screenshot |
 | A5 | FE-64 DoD | Send never shows unavailable while the campaign is still loading (no flash) | no test | no test |
-| A6 | D-086 (1) | With no file, "Send a test" is available only when the message has no fields; otherwise its reason says recipients come first | `src/campaigns/CampaignPage.test.ts:15-18`; `draft.spec.ts:100` | covered |
+| A6 | D-086 (1) | With no file, "Send a test" is available only when the message has no fields; otherwise its reason says recipients come first | `src/campaigns/CampaignPage.test.ts:18-21`; `draft.spec.ts:100` | covered |
 | A7 | D-086 (2), D-083 (1) | A message field missing from the file flags To with "Message uses {{clinic}}, which isn't in your recipients" and blocks test and send; removing the field clears it without a reload | `test-send.spec.ts:116-146`; `e2e-stack/recipients.spec.ts:218-226` | covered |
 | A8 | D-086 (3) | A file with nobody sendable flags To: "Upload a different file: no one in <file> can receive this email" | `recipients.spec.ts:228-235`; `blockers.test.ts:42` | covered |
 | A9 | D-093 | A file still checking or failed blocks Send with its reason | `recipients.spec.ts:236-254` | covered |
