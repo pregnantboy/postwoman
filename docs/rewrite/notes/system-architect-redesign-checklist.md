@@ -227,6 +227,17 @@ states where the test is blocked (A7) and while checking (the row isn't known ye
    (`packages/contracts/src/recipients.ts`), and the built page shows "flu-oct.csv, uploaded"
    (`apps/web/src/recipients/RecipientsPanel.tsx:183`). Drop the size or add it to the import.
 
+**Ruled:** every fail and both API gaps in D-117 (d4ce2c1). The 320 footer order is the mockup's (irreversibility line,
+Send, Go back), D-117 (6).
+
+**Added SA-40 checks (D-117 (1), (2)):**
+- **P1 cost:** the list query's `problemsSql` over the 16 stats shards. Check with `EXPLAIN ANALYZE` on a seeded page of 10
+  rows that it uses the shard index (one aggregate per listed run, never a scan of all runs), that it is only evaluated for
+  done runs (null otherwise), and that "Needs attention" (`problems = true`) still pages correctly.
+- **P2 parity:** `problemsSql` and `runHasProblems()`/`failedCount()` in `packages/core` share their constants (2%, the
+  D-102 (7) fold), and one unit test runs both on the same edge cases: 0 problems, bounced just under and at 2%, 1
+  complaint, 1 unconfirmed, 1 rejected, not done. List chip and status postmark agree on each.
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
