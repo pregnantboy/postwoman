@@ -96,8 +96,9 @@ function DraftPage() {
           </div>
           <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
         </div>
-        <div className="ml-auto text-right">
-          <div className="flex justify-end gap-2">
+        <div className="ml-auto max-w-full text-right">
+          {/* Wraps at 320 px: "Send to 4,812 recipients" and Schedule don't fit side by side. */}
+          <div className="flex flex-wrap justify-end gap-2">
             {/* Unavailable, with the reason; activating moves focus to what's left (D-093 (3)). When ready,
                 Schedule says only why it waits and does nothing (D-098 (1)). */}
             <Button

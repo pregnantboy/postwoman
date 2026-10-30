@@ -59,12 +59,12 @@ export function SectionRow({
     <div
       role="listitem"
       className={cn(
-        'grid grid-cols-[24px_1fr] items-start gap-x-4 gap-y-1 border-b sm:grid-cols-[24px_1fr_auto] border-border px-5 py-3.5 last:border-b-0',
+        'grid grid-cols-[24px_minmax(0,1fr)] items-start gap-x-4 gap-y-1 border-b sm:grid-cols-[24px_minmax(0,1fr)_auto] border-border px-5 py-3.5 last:border-b-0',
         status === 'fix' && 'bg-danger-muted shadow-[inset_4px_0_0_var(--danger)]',
       )}
     >
       <StatusIcon status={status} />
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <SectionHeading section={section} status={status} />
         {children}
         {fixes.length > 0 && (

@@ -144,3 +144,55 @@ test('removing a field the file lacks clears the To flag and allows a test, with
   await expect(section(page, 'To')).toHaveText('To Done');
   await expect(sendTest).not.toHaveAttribute('aria-disabled');
 });
+
+test('the row picker fits long column names without overlap, in the order the message uses them', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill(`Long names ${Date.now()}`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Your appointment, {{name}}');
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('At {{clinic}}, {{clinic_address}} on {{appointment_date}} at {{appointment_time}}. Ref {{a_very_long_reference_number_column}}.');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Add recipients' }).click();
+  await page.locator('input[type=file]').setInputFiles(
+    csv(
+      'long.csv',
+      'recipient,reference_no,a_very_long_reference_number_column,appointment_time,appointment_date,clinic_address,clinic,name\n' +
+        'tan@example.com,R1,FLU26-000001-XYZ,8:30 am,Fri 20 Nov 2026,"21 Ang Mo Kio Central 2, #01-01, Singapore 569666",Ang Mo Kio Polyclinic,Tan Ah Kow\n',
+    ),
+  );
+  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Done' }).first().click();
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
+  const list = dialog.locator('dl[aria-labelledby="row-now"]');
+  // The message's order (subject, then body), not the file's.
+  await expect(list.locator('dt')).toHaveText(['name', 'clinic', 'clinic_address', 'appointment_date', 'appointment_time', 'a_very_long_reference_number_column']);
+
+  for (const [width, height] of [[1280, 720], [1231, 751], [320, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    const dts = await list.locator('dt').all();
+    const dds = await list.locator('dd').all();
+    for (const [i, dt] of dts.entries()) {
+      const a = (await dt.boundingBox())!;
+      const b = (await dds[i]!.boundingBox())!;
+      // Side by side from 640 px; stacked (name over value) below.
+      if (width >= 640) expect(a.x + a.width, `${await dt.textContent()} at ${width}px`).toBeLessThanOrEqual(b.x);
+      else expect(a.y + a.height, `${await dt.textContent()} at ${width}px`).toBeLessThanOrEqual(b.y);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}px`).toBe(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await list.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'ux-review/fix-rowpicker-1280x720.png' });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await list.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'ux-review/fix-rowpicker-320.png' });
+});

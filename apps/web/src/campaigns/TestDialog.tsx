@@ -349,11 +349,13 @@ function RowPicker({ picker, fields, announce }: { picker: Picker; fields: strin
               Row {n(row.rowNo)} · {row.recipient}
             </p>
             {fields.length > 0 && (
-              <dl aria-labelledby="row-now" className="grid grid-cols-[6rem_1fr] gap-y-1 text-[0.9375rem]">
+              // Names are CSV column names of any length: the column fits the longest up to 12rem, then wraps.
+              // Under 640 px each name sits over its value, so values keep the width.
+              <dl aria-labelledby="row-now" className="grid grid-cols-1 gap-x-4 text-[0.9375rem] sm:grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] sm:gap-y-1">
                 {fields.map((f) => (
                   <div key={f} className="contents">
-                    <dt className="text-muted-foreground">{f}</dt>
-                    <dd>{row.params[f] || <span className="text-muted-foreground">(empty)</span>}</dd>
+                    <dt className="max-w-[12rem] break-words text-muted-foreground">{f}</dt>
+                    <dd className="mb-1.5 min-w-0 break-words sm:mb-0">{row.params[f] || <span className="text-muted-foreground">(empty)</span>}</dd>
                   </div>
                 ))}
               </dl>
