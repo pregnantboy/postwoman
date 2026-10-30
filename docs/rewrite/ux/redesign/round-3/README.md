@@ -208,6 +208,11 @@ and Last test, the no-test note and box, and Go back, the irreversible line and 
 the sentence, and the counts on card paper with problem rows tinted. Subject, Last test and the times sit to the
 right.
 
+**UX-41c intuitiveness pass (after D-114).** Envelope gained `campaign.html#new` (a draft with nothing filled in) and
+`#stale` (message changed since the last test), a read-only perforated stamp, one button style for each part of the
+envelope, a labelled Subject on the letter, and a Test part that names its address and row. The critique scores it
+34/40, up from the 26/40 baseline: `apps/web/.impeccable/critique/2026-10-30T07-28-40Z__envelope.md`.
+
 **Risk.** An envelope can tip into costume; here every mark on it is a send fact, and the stamp and postmark are the
 status badge. The texture costs no requests, but check it on low-end laptops (a fixed full-screen layer). Bricolage
 Grotesque replaces Inter and Fraunces (one variable family, OFL, with Latin Extended), which changes the type even

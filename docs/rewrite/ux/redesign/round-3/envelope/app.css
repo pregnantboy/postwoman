@@ -62,18 +62,26 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--color-focus); ou
 .envelope__from { font-size: var(--text-sm); line-height: 1.45; }
 .envelope__from dt { color: var(--color-muted); }
 .envelope__from dd { margin: 0 0 var(--space-2xs); color: var(--color-ink); font-weight: 600; }
-.envelope__to { grid-column: 1 / -1; justify-self: center; min-width: min(100%, 26rem); padding-top: var(--space-md); }
+.envelope__to { grid-column: 1 / -1; justify-self: center; min-width: min(100%, 26rem); max-width: 30rem; }
 .envelope__to .lbl { color: var(--color-muted); font-size: var(--text-sm); }
 .envelope__to .count { display: block; font-size: var(--text-6xl); font-weight: 700; letter-spacing: -0.04em; line-height: 1; color: var(--color-ink); }
 .envelope__to .count small { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.02em; }
 .envelope__to p { border-top: var(--rule-hair) solid var(--color-kraft-2); margin-top: var(--space-xs); padding-top: var(--space-xs); color: var(--color-ink-2); }
 .envelope__to p + p { border-top: var(--rule-hair) solid var(--color-kraft-2); margin-top: 0; }
 
-/* The stamp is the status badge */
-.stamp { align-self: start; display: grid; place-items: center; text-align: center; width: 92px; min-height: 108px; padding: var(--space-xs); background: var(--color-paper-2); border: 2px dashed var(--color-stamp); outline: 4px solid var(--color-paper-2); color: var(--color-stamp); font-weight: 700; font-size: var(--text-sm); line-height: 1.15; transform: rotate(2deg); }
-.stamp .mark { width: 34px; height: 26px; margin-bottom: var(--space-2xs); }
-.stamp--warn { border-color: var(--color-warn); color: var(--color-warn); background: var(--color-warn-soft); outline-color: var(--color-warn-soft); }
-.stamp--live { border-color: var(--color-accent); color: var(--color-accent); background: var(--color-accent-soft); outline-color: var(--color-accent-soft); }
+/* The stamp is the status badge: a perforated postage stamp, read-only, never a control */
+.stamp { align-self: start; display: grid; place-items: center; align-content: center; text-align: center; width: 96px; min-height: 112px; padding: var(--space-sm) var(--space-xs); background: var(--color-paper-2); background-clip: padding-box; border: 6px dotted var(--color-paper-2); outline: var(--rule-hair) solid var(--color-rule-2); outline-offset: -12px; color: var(--color-ink); font-weight: 700; font-size: var(--text-md); line-height: 1.1; transform: rotate(2deg); cursor: default; user-select: none; }
+.stamp small { display: block; margin-top: var(--space-2xs); font-size: var(--text-xs); font-weight: 400; color: var(--color-muted); }
+.stamp--warn { background-color: var(--color-warn-soft); border-color: var(--color-warn-soft); color: var(--color-warn); }
+.stamp--live { background-color: var(--color-accent-soft); border-color: var(--color-accent-soft); color: var(--color-accent); }
+
+/* One control style for every part of the envelope: what it changes is in its name */
+.part-act { display: inline-flex; margin-top: var(--space-sm); }
+a.btn { text-decoration: none; }
+.btn--sm { min-height: 32px; padding-inline: var(--space-sm); font-size: var(--text-sm); }
+.btn[aria-disabled="true"]:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.field { display: inline-block; font-weight: 600; color: var(--color-accent); background: var(--color-accent-soft); border-radius: 4px; padding: 0 var(--space-2xs); line-height: 1.4; }
+.todo, .envelope__from dd.todo { color: var(--color-ink-2); font-weight: 400; max-width: 36ch; }
 
 /* The letter: card paper */
 .letter { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: 0 2px 6px -3px var(--color-shadow); }

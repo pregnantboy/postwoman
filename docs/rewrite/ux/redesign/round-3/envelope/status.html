@@ -38,7 +38,7 @@
   .counts tr.warn > * { background: var(--color-warn-soft); }
   .counts tr.zero th, .counts tr.zero .n { color: var(--color-muted); font-weight: 600; }
   .counts tr.total > * { border-bottom: 0; }
-  .side { display: grid; gap: var(--space-md); }
+  .side { display: grid; gap: var(--space-md); justify-items: start; }
   .side dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs) var(--space-md); }
   .side dt { color: var(--color-muted); }
   .side dd { margin: 0; }
@@ -75,8 +75,8 @@
           <strong class="count">4,812 <small>recipients</small></strong>
           <p>from flu-oct.csv</p><p>390 left out when you reviewed it</p>
         </div>
-        <p class="postmark s-sent"><svg class="waves" viewBox="0 0 64 44" aria-hidden="true"><path d="M0 8c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 22c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 36c8-6 16 6 24 0s16 6 24 0 12 4 16 2" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong>Sent with problems</strong>30 Oct 2026<br>11:04 am SGT</span></p>
-        <p class="postmark postmark--live s-sending"><svg class="waves" viewBox="0 0 64 44" aria-hidden="true"><path d="M0 8c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 22c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 36c8-6 16 6 24 0s16 6 24 0 12 4 16 2" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong>Sending</strong>30 Oct 2026<br>from 10:56 am SGT</span></p>
+        <p class="postmark s-sent"><span class="visually-hidden">Status: </span><svg class="waves" viewBox="0 0 64 44" aria-hidden="true"><path d="M0 8c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 22c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 36c8-6 16 6 24 0s16 6 24 0 12 4 16 2" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong>Sent with problems</strong>30 Oct 2026<br>11:04 am SGT</span></p>
+        <p class="postmark postmark--live s-sending"><span class="visually-hidden">Status: </span><svg class="waves" viewBox="0 0 64 44" aria-hidden="true"><path d="M0 8c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 22c8-6 16 6 24 0s16 6 24 0 12 4 16 2M0 36c8-6 16 6 24 0s16 6 24 0 12 4 16 2" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span><strong>Sending</strong>30 Oct 2026<br>from 10:56 am SGT</span></p>
       </section>
 
       <div class="result s-sent">
@@ -118,14 +118,14 @@
 
     <aside class="side" aria-label="Details">
       <dl>
-        <dt>Subject</dt><dd>Your free flu jab is ready, {{name}}</dd>
+        <dt>Subject</dt><dd>Your free flu jab is ready, <span class="field">{{name}}</span></dd>
         <dt>Last test</dt><dd>None</dd>
         <dt>Started</dt><dd>10:56 am SGT</dd>
         <dt class="s-sent">Finished</dt><dd class="s-sent">11:04 am SGT</dd>
         <dt class="s-sent">Updated</dt><dd class="s-sent">11:20:12 am SGT</dd>
         <dt class="s-sending">Updated</dt><dd class="s-sending">10:58:05 am SGT</dd>
       </dl>
-      <a class="link s-sent" href="#">Tell us how this went</a>
+      <a class="btn btn--sm s-sent" href="#" target="_blank" rel="noopener">Tell us how this went<span class="visually-hidden"> (opens a form in a new tab)</span></a>
     </aside>
   </div>
 </main>
