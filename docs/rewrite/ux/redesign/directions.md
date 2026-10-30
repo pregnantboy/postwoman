@@ -95,8 +95,12 @@ real officer address for the signed-in user and reply-to; every prompt uses the 
 (nav) and `flu-team@example.gov.sg` (reply-to) instead.
 
 **States shown.** Campaign page: 3b "Ready, no test" (Test is "Recommended"). Send dialog: 8j with the box **ticked**
-(note "No test sent yet.", Send live), so the D-106 checkbox shows without a dimmed Send. Status page: 9e under
-D-110 (3a): 1 complaint, so "Sent with problems". Other states are described per direction in text.
+(note "No test sent yet.", Send live), so the D-106 checkbox shows without a dimmed Send. Status page: 9e at or over the
+D-110 (3a) threshold: 1 complaint, so "Sent with problems". 9e has a second version (PM ruling): under the threshold
+the badge is "Sent" and the sentence still names the bounces, failures and complaints (for example 12 bounced of
+4,812, nothing else: "Sent to 4,800 of 4,812" / "12 bounced. What each means is below."). Each direction draws it as its
+clean Sent look plus the sentence; UX-43 draws both. Other states (8a-8m, 9a-9f, and FE-66's extra states) are
+described per direction in text and drawn in UX-43.
 
 **Masthead (V-6, D-077).** The gov.sg masthead appears only on signed-out pages (sign-in) and citizen pages
 (unsubscribe, protected email). None of the three screens here has it. Each direction's signed-out pages put the
@@ -115,8 +119,18 @@ for 200% zoom; reflow at 320 px without sideways scroll; motion only under `pref
 forced colours keep borders on badges, cells and the board. Muted greys around 3.1-3.4:1 (`#8A8F94`, `#8A93A0`,
 `#868C94`) are **input borders only, never text**. Ratios below are WCAG 2.x relative luminance, computed.
 
-**Fonts, provisional pending IE-31.** Self-hosted from Fontsource (no CDN), one variable family per direction, at most
-three weights used. IE-31 (font hosting, CSP, budget) hasn't arrived; UX-42 folds it in.
+**Fonts and delivery (IE-31, `infra.md` §1.2; D-111).** Self-hosted from Fontsource, CSP `font-src 'self'`, no
+italics. Each direction uses **one** variable family for display and body, so a campaign name with extended-Latin
+letters never mixes faces: the family's basic Latin file is the budgeted one and its latin-ext file loads on demand
+(the gap IE-31 (3) names). Measured basic-Latin woff2 (Fontsource 5.3.0) against the 150 kB budget, which covers the
+campaign page and the send dialog: A Archivo with width and weight axes 90.1 kB (34.9 kB if A drops the width axis);
+B Atkinson Hyperlegible Next 34.0 kB; C Lexend 39.7 kB. All fit, replacing Inter and Fraunces (112.9 kB today). Icons
+stay lucide named imports; motion is CSS transform and opacity only, no library (JS headroom about 5 kB); counts are
+never delayed by animation and their space is reserved so polling doesn't shift layout.
+
+**Layout limits tests enforce (FE-60).** The header and the whole checklist fit in 1280×720 (D-095): A's band is
+capped at 152 px and its rows at about 108 px to keep this; dialog and header buttons stack full width under 640 px
+with the primary on top; no sideways scroll at 320. No "Email" channel line in the send dialog (D-111).
 
 ## 3. Direction A: Lightbox (assigned)
 
