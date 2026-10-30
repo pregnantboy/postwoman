@@ -111,3 +111,17 @@ New copy for the PM:
   sender name citizens will see." / "Next: test it. Send yourself a test to see it as citizens will. It's
   recommended, not required." / "Next: send it. You'll see a summary before anything is sent." and the markers
   "Addressed", "Signed", "Written" and "Tested".
+
+## UX-43d: campaign-v3, the safe layout
+
+Ian found the v2 call-to-actions in odd places and asked for something safer that keeps the theme.
+`campaign-v3.html` (states `new`, `nofile`, `partial`, `ready` and `tested`; renders `shots/campaign-v3-*`):
+- **Parts:** one column, To, From, Message, Test, on a cream card. Every row has the same anatomy: a marker (number,
+  navy for Next, tick for Done), the label and a status word, a one-line summary, and one button of the same size in
+  the same right-hand spot.
+- **Send:** fixed at the header's right, the one filled button, unavailable with its reason until ready.
+- **Theme:** carried by materials only (rough paper, palette, Bricolage, the perforated stamp as the status badge
+  beside the title, and the email preview as a folded sheet on the right, or below it at 320).
+- **Behaviour:** D-117 is kept (reason ids, `sec-*` landings, blocked test).
+
+Critique: `apps/web/.impeccable/critique/2026-10-30T08-51-11Z__campaign-v3.md`, 34/40.

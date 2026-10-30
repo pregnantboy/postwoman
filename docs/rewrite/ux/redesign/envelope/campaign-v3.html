@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flu jab reminder, Oct 2026 - Postman</title>
+<meta name="description" content="Campaign page, UX-43d: one column of parts in order, Send fixed in the header, the letter as the preview.">
+<meta name="states" content="new nofile partial ready tested">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+<style>
+  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif;
+    --color-crease: color-mix(in oklab, var(--color-paper-2) 92%, var(--color-ink)); }
+  .back { display: inline-block; color: var(--color-muted); margin-bottom: var(--space-xs); }
+  .phead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-md) var(--space-xl); margin-bottom: var(--space-xl); }
+  .phead__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); min-width: 0; }
+  .phead__send { display: grid; justify-items: end; gap: var(--space-2xs); max-width: 20rem; text-align: right; }
+  .phead__send .btn { min-width: 16rem; }
+  .why { font-weight: 600; color: var(--color-ink); }
+  /* The stamp is the status badge: small, perforated, read-only */
+  .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(-2deg); }
+
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: var(--space-2xl); align-items: start; }
+  /* The parts: one card, same anatomy on every row */
+  .parts { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: 0 2px 6px -3px var(--color-shadow); }
+  .part { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--space-md); padding: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .part:last-child { border-bottom: 0; }
+  .part:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: var(--radius-card); }
+  .mk { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--text-sm); color: var(--color-muted); border: var(--rule-hair) solid var(--color-rule-2); background: var(--color-paper); }
+  .mk--next { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+  .mk--done { background: var(--color-ok-soft); border-color: var(--color-ok-rule); color: var(--color-ok); }
+  .part__head { display: flex; align-items: center; gap: var(--space-xs); min-height: 2rem; }
+  .part__head h2 { font-size: var(--text-lg); }
+  .st { font-size: var(--text-sm); color: var(--color-muted); }
+  .st--done { color: var(--color-ok); font-weight: 600; }
+  .st--next { color: var(--color-accent); font-weight: 600; }
+  .tag { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.7; }
+  .part__body { display: grid; grid-template-columns: minmax(0, 1fr) 12rem; gap: var(--space-sm) var(--space-lg); align-items: start; margin-top: var(--space-2xs); }
+  .part__sum { color: var(--color-ink-2); max-width: 52ch; }
+  .part__sum.why { color: var(--color-ink); }
+  .part__act { display: flex; justify-content: flex-end; }
+  .btn--row { width: 100%; }
+  .btn--next { border: 2px solid var(--color-accent); color: var(--color-accent); font-weight: 600; }
+  .btn--next:hover { background: var(--color-accent-soft); }
+
+  /* The letter: the email preview on a sheet of paper, with one fold */
+  .aside-h { font-size: var(--text-md); color: var(--color-muted); font-weight: 400; margin-bottom: var(--space-sm); }
+  .paper { position: relative; border: var(--rule-hair) solid var(--color-rule); border-radius: 2px; box-shadow: 0 10px 24px -14px var(--color-shadow), 0 1px 2px var(--color-shadow);
+    background: linear-gradient(to bottom, var(--color-paper-2) 0 38%, var(--color-crease) 38% calc(38% + 1px), var(--color-paper-2) calc(38% + 1px)); }
+  .paper__head { padding: var(--space-md) var(--space-lg) 0; }
+  .paper .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .note-line { color: var(--color-muted); font-size: var(--text-sm); }
+  .pg { display: flex; gap: var(--space-2xs); }
+  .pg .btn { min-width: 32px; padding: 0; }
+  .mail { padding: var(--space-md) var(--space-lg) var(--space-lg); }
+  .mail__from { display: grid; font-size: var(--text-sm); margin-bottom: var(--space-sm); }
+  .mail__mast { background: var(--color-mail-band); color: var(--color-mail-ink); font: var(--text-xs)/1.6 var(--font-mail); padding: var(--space-2xs) var(--space-md); }
+  .mail__body { background: var(--color-mail-paper); color: var(--color-mail-ink); font-family: var(--font-mail); line-height: 1.55; padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule); }
+  .mail__body p, .mail__body ul { margin: 0 0 var(--space-sm); }
+  .paper--blank { min-height: 20rem; padding: var(--space-xl) var(--space-lg); background: repeating-linear-gradient(to bottom, transparent 0 31px, var(--color-rule) 31px 32px), var(--color-paper-2); }
+
+  @media (max-width: 60rem) { .split { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) {
+    .phead { grid-template-columns: minmax(0, 1fr); }
+    .phead__send { justify-items: stretch; text-align: left; max-width: none; width: 100%; }
+    .phead__send .btn { min-width: 0; width: 100%; }
+    .part { padding: var(--space-md); grid-template-columns: 2rem minmax(0, 1fr); gap: var(--space-sm); }
+    .part__body { grid-template-columns: minmax(0, 1fr); }
+    .mail { padding: var(--space-sm); }
+  }
+</style>
+</head>
+<body data-default="new">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main" class="container">
+  <a class="back link" href="list.html">Back to campaigns</a>
+  <div class="phead">
+    <div class="phead__title">
+      <h1>Flu jab reminder, Oct 2026</h1>
+      <p class="stamp stamp--badge"><span class="visually-hidden">Status: </span>Draft</p>
+      <span class="muted" data-hide="new">Saved at 10:51 am SGT</span><span class="muted" data-show="new">Draft created at 10:12 am SGT</span>
+      <button class="btn btn--quiet" type="button">Rename</button>
+    </div>
+    <div class="phead__send">
+      <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-show="ready tested">Send to 4,812 recipients</button>
+      <p class="muted" id="send-hint" data-show="ready tested">You’ll see a summary before anything is sent.</p>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="ready tested">Send</button>
+      <p class="why" id="send-why" data-hide="ready tested"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="nofile">To send: add recipients.</span><span data-show="partial">To send: add a sender name.</span></p>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="parts">
+        <section class="part" id="sec-to" tabindex="-1" aria-labelledby="h-to">
+          <span class="mk mk--done" data-show="partial ready tested" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="mk mk--next" data-show="new nofile" aria-hidden="true">1</span>
+          <div class="part__main">
+            <div class="part__head"><h2 id="h-to">To</h2><span class="st st--done" data-show="partial ready tested">Done</span><span class="st st--next" data-show="new nofile">Next</span></div>
+          <div class="part__body" data-show="partial ready tested"><p class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv. 390 rows left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.</p><div class="part__act"><a class="btn btn--row" href="recipients.html#review">Review recipients</a></div></div>
+          <div class="part__body" data-show="new nofile"><p class="part__sum">Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent.</p><div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload" data-show="new nofile">Upload recipients</a></div></div>
+          </div>
+        </section>
+        <section class="part" id="sec-from" tabindex="-1" aria-labelledby="h-from">
+          <span class="mk mk--done" data-show="nofile ready tested" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="mk mk--next" data-show="partial" aria-hidden="true">2</span><span class="mk" data-show="new" aria-hidden="true">2</span>
+          <div class="part__main">
+            <div class="part__head"><h2 id="h-from">From</h2><span class="st st--done" data-show="nofile ready tested">Done</span><span class="st st--next" data-show="partial">Next</span><span class="st" data-show="new">To do</span></div>
+          <div class="part__body" data-show="nofile ready tested"><p class="part__sum"><strong>Ministry of Health via Postman</strong>. Replies go to officer@example.gov.sg.</p><div class="part__act"><button class="btn btn--row" type="button">Edit sender</button></div></div>
+          <div class="part__body" data-show="new partial"><p class="part__sum">Add the sender name citizens will see, as “Name via Postman”.</p><div class="part__act"><button class="btn btn--row btn--next" type="button" data-show="partial">Add sender</button><button class="btn btn--row" type="button" data-show="new">Add sender</button></div></div>
+          </div>
+        </section>
+        <section class="part" id="sec-message" tabindex="-1" aria-labelledby="h-message">
+          <span class="mk mk--done" data-show="nofile partial ready tested" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="mk" data-show="new" aria-hidden="true">3</span>
+          <div class="part__main">
+            <div class="part__head"><h2 id="h-message">Message</h2><span class="st st--done" data-show="nofile partial ready tested">Done</span><span class="st" data-show="new">To do</span></div>
+          <div class="part__body" data-show="nofile partial ready tested"><p class="part__sum"><strong>Your free flu jab is ready, <span class="field">{{name}}</span></strong></p><div class="part__act"><button class="btn btn--row" type="button">Edit message</button></div></div>
+          <div class="part__body" data-show="new"><p class="part__sum">Write the subject and the email. Type {{ to add a field from your file, like <span class="field">{{name}}</span>.</p><div class="part__act"><button class="btn btn--row" type="button">Write message</button></div></div>
+          </div>
+        </section>
+        <section class="part" id="sec-test" tabindex="-1" aria-labelledby="h-test">
+          <span class="mk mk--done" data-show="tested" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="mk mk--next" data-show="ready" aria-hidden="true">4</span><span class="mk" data-show="new nofile partial" aria-hidden="true">4</span>
+          <div class="part__main">
+            <div class="part__head"><h2 id="h-test">Test</h2><span class="st st--done" data-show="tested">Done</span><span class="tag" data-hide="tested">Recommended</span></div>
+            <div class="part__body" data-show="ready"><p class="part__sum">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</p><div class="part__act"><button class="btn btn--row btn--next" type="button">Send a test</button></div></div>
+            <div class="part__body" data-show="new nofile partial"><p class="part__sum why" id="test-why"><span data-show="new">Write a subject and message first.</span><span data-show="nofile">Add recipients first. Your message uses fields, so the test fills them from a recipient.</span><span data-show="partial">Add a sender name first.</span></p><div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why">Send a test</button></div></div>
+            <div class="part__body" data-show="tested"><p class="part__sum">Sent at 10:53 am SGT to officer@example.gov.sg, using row 2. It matches the message as it is now.</p><div class="part__act"><button class="btn btn--row" type="button">Send another</button></div></div>
+          </div>
+        </section>
+    </div>
+    <aside class="sheet-wrap" aria-labelledby="letter-h">
+      <h2 id="letter-h" class="aside-h">What citizens will read</h2>
+      <div class="paper" data-hide="new">
+        <div class="paper__head">
+          <div class="row" data-show="partial ready tested">
+            <span>As row 2 of 4,812 will see it, tan.ah.kow@example.com</span>
+            <span class="pg"><button class="btn btn--sm" type="button" aria-label="Previous recipient" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button class="btn btn--sm" type="button" aria-label="Next recipient"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span>
+          </div>
+          <p class="note-line" data-show="nofile">Fields show as <span class="field">{{name}}</span> until you add recipients. Then you can preview each recipient’s email.</p>
+        </div>
+        <div class="mail">
+          <p class="mail__from"><strong>Ministry of Health via Postman</strong><span data-show="partial ready tested">Your free flu jab is ready, Tan Ah Kow</span><span data-show="nofile">Your free flu jab is ready, <span class="field">{{name}}</span></span></p>
+          <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
+          <div class="mail__body">
+            <p data-show="partial ready tested">Dear Tan Ah Kow,</p><p data-show="nofile">Dear <span class="field">{{name}}</span>,</p>
+            <p>Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p>
+            <p><strong>What to bring</strong></p>
+            <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          </div>
+        </div>
+      </div>
+      <div class="paper paper--blank" data-show="new"><p class="muted">Your email will appear here as citizens will see it, once you write a subject and message.</p></div>
+    </aside>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes('ready'); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes('ready')) e.hidden = true; });
+</script>
+</body>
+</html>
