@@ -82,3 +82,32 @@ FE-66.
   as today, so `send.spec.ts:348-351` geometry holds.
 - `#run-h` is the status headline in every run state. The mockup puts the id on one h2 only.
 - List chips are one shared component (FE-70): Draft, Sending, Sent, Sent with problems.
+
+## UX-43c: two variants of the campaign page (for the human's pick)
+
+Ian found the campaign page confusing and non-directed, and the envelope and letter hard to see as such. Both
+variants draw the states `new`, `nofile`, `partial`, `ready` and `tested` at 1280 and 320
+(`shots/campaign-v2a-*`, `shots/campaign-v2b-*`). Both share the same envelope cues, all CSS only:
+- a V flap;
+- ruled address lines, dashed while blank, so they invite filling;
+- an "Unsigned" return address while empty;
+- the letter as a sheet of paper tucked under the envelope's lip, tilted slightly, with a fold crease (a blank
+  letter is ruled writing paper).
+
+Behaviour and copy follow D-117: Send is the one primary, the reasons and focus landings are unchanged, and a
+blocked "Send a test" keeps its reason.
+
+- **`campaign-v2a.html`, the literal envelope.** The flap is a filled V, so the shape reads as an envelope before any
+  word does. Direction is quiet: the next part's own button gets a navy outline (Upload recipients, then Add sender,
+  then Send a test), and the Send reason gives the order.
+- **`campaign-v2b.html`, the sequence.** The flap is only a seam. A single "Next: …" line under the title says the one
+  next thing (address it, sign it, test it, send it). The leading part carries a navy "Next" tag and ring. Finished
+  parts are quietly marked "Addressed", "Signed", "Written" and "Tested".
+
+New copy for the PM:
+- v2a and v2b: "Unsigned. Citizens see the sender as "Name via Postman"." and "Blank. Write the subject and the
+  email. …".
+- v2b only: "Next: address it. Upload the file of people who should get this email." / "Next: sign it. Add the
+  sender name citizens will see." / "Next: test it. Send yourself a test to see it as citizens will. It's
+  recommended, not required." / "Next: send it. You'll see a summary before anything is sent." and the markers
+  "Addressed", "Signed", "Written" and "Tested".
