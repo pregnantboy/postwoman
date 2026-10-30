@@ -18,7 +18,7 @@
 - **Not in Sprint 6 (D-098):** Schedule (S-054), Stop (S-055), Retry (S-056; also re-sends `unconfirmed` rows), auto-halt (S-057),
   completion email (S-058), live progress beyond the status page (S-061), report (S-062, now must write `skipped_*` rows),
   real unsubscribe link and List-Unsubscribe headers (S-070, required before any citizen send).
-- **Next phase (D-108, human 2026-10-30): redesign the whole app with Impeccable** (E13, S-130..S-132). Inputs: `apps/web/PRODUCT.md`, `apps/web/DESIGN.md` (critique issues, 26/40). Not started; plan it and get the human's go-ahead first.
+- **Next phase (D-108, human 2026-10-30): redesign the whole app with Impeccable** (E13, S-130..S-132). Inputs: `apps/web/PRODUCT.md`, `apps/web/DESIGN.md` (critique issues, 26/40). Not started; runs in a fresh session with the prompt in `docs/rewrite/REDESIGN-KICKOFF.md` (D-109: ux-designer has a shell; Codex image generation via Orca orchestration).
 - **Other candidates:** S-070 unsubscribe (gate for citizens), S-054 schedule, S-055 stop, S-062 report, S-042/S-043 mailing lists,
   S-033 allowed image hosts (Q-031).
 - **Human to-dos:** Pulumi per `infra.md` §13 "Sprint 6 checklist" (worker-jobs also needs `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`,

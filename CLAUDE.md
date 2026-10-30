@@ -25,7 +25,7 @@ platform for public officers to send mass email, SMS and Telegram messages to ci
 | `docs/rewrite/architecture.md`, `docs/rewrite/adr/`, `docs/rewrite/migration.md` | system-architect |
 | `docs/rewrite/infra.md` | infra-expert |
 | `infra/` (Pulumi) | the human |
-| `docs/rewrite/ux/` | ux-designer |
+| `docs/rewrite/ux/`, `apps/web/DESIGN.md`, `apps/web/.impeccable/` | ux-designer |
 | `apps/`, `packages/`, root `package.json`, `docker-compose.yml`, CI config | fullstack-engineer |
 
 To change a file you don't own, message its owner instead of editing it.
