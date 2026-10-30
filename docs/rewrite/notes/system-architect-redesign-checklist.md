@@ -1,0 +1,136 @@
+# Redesign safety checklist (SA-37)
+
+system-architect, 2026-10-30, on `build/redesign` at b106de5. Input to UX-42/UX-43, FE-61/FE-67, SA-39 and the review log for
+SA-40/SA-41 (bottom of this file).
+
+The redesign (D-108) changes the look only. Every row below is a behaviour the officer can observe, from a safety decision
+(D-008, D-009, D-086, D-100, D-101, D-102, D-106, D-108), with the web test that pins it today. A restyle that turns a row red has
+changed behaviour, not just markup: fix the code, not the assertion. The only planned changes are D-110 (3a)-(3c) (section F).
+
+Why these matter: legacy's confirm was generic and swallowed send errors
+(`legacy/frontend/src/components/dashboard/create/email/EmailSend.tsx:58-78`), and its recipient check came after sending (D-008).
+
+**Status.** `covered`: a test fails if the behaviour breaks. `no test`: engineers add the test **before** restyling that surface
+(FE-62..FE-64 for fullstack-engineer, FE-68..FE-70 for fullstack-engineer-2). `unit only`: logic is pinned but the rendered state isn't;
+add an e2e before restyling. `D-110`: the test must change by that ruling, in the same commit as the behaviour.
+
+Server backstops (D-102 (1) route order, D-106 (3) `sendWithoutTest`, D-101 (2) allowlist refusal, D-101 (6) test-send allowlist)
+are pinned in `apps/api/src/send.int.test.ts` and `apps/api/src/test-send.int.test.ts`; the redesign doesn't touch them.
+
+Paths below are under `apps/web/`.
+
+## A. Campaign page (fullstack-engineer, FE-64)
+
+| # | Decision | Invariant (observable) | Test today | Status |
+|---|---|---|---|---|
+| A1 | D-090, D-093 | Send is unavailable (`aria-disabled`, still focusable) with a one-sentence reason until To, From and Message are done; pressing it moves focus to the first section left to do | `e2e-stack/draft.spec.ts:43-55`; reason wording and flag/reason agreement `src/campaigns/blockers.test.ts:112-186` | covered |
+| A2 | D-106 (1) | No test or an outdated test never blocks Send; Test shows "Recommended" (never "Fix this" or "To do") | `blockers.test.ts:105`, `:153-186`; `e2e-stack/send.spec.ts:272-276`; `e2e-stack/test-send.spec.ts:108-113` | covered |
+| A3 | D-009, J5 | Live Send says a summary comes first (accessible description "You'll see a summary before anything is sent.") | `send.spec.ts:58` | covered |
+| A4 | D-108 | Send is the primary (filled) button on the page even with no test; "Send a test" is never styled primary | no test | no test: add an e2e/visual hook, or SA-40 and UX-45 check it by screenshot |
+| A5 | FE-64 DoD | Send never shows unavailable while the campaign is still loading (no flash) | no test | no test |
+| A6 | D-086 (1) | With no file, "Send a test" is available only when the message has no fields; otherwise its reason says recipients come first | `src/campaigns/CampaignPage.test.ts:15-18`; `draft.spec.ts:100` | covered |
+| A7 | D-086 (2), D-083 (1) | A message field missing from the file flags To with "Message uses {{clinic}}, which isn't in your recipients" and blocks test and send; removing the field clears it without a reload | `test-send.spec.ts:116-146`; `e2e-stack/recipients.spec.ts:218-226` | covered |
+| A8 | D-086 (3) | A file with nobody sendable flags To: "Upload a different file: no one in <file> can receive this email" | `recipients.spec.ts:228-235`; `blockers.test.ts:42` | covered |
+| A9 | D-093 | A file still checking or failed blocks Send with its reason | `recipients.spec.ts:236-254` | covered |
+| A10 | arch §5.1 | Another tab saved first: banner, nothing overwritten, unsaved edits shown to copy, "Load the latest version" | `draft.spec.ts:130-181`; `e2e-stack/screenshots.spec.ts:137-146` | covered |
+| A11 | errors shown | A failed autosave says "We couldn't save your changes. Check your connection." and keeps the edit; 4xx waits for Try again | `draft.spec.ts:167`; `src/campaigns/useDraftSave.test.tsx:56` | covered |
+| A12 | D-102 (5) etc. | A sent campaign's page is read-only (no Rename, Send, Schedule) and never restores stale local edits | `e2e-stack/run-status.spec.ts:62-75` | covered |
+
+## B. Recipients review (fullstack-engineer, To view)
+
+| # | Decision | Invariant | Test today | Status |
+|---|---|---|---|---|
+| B1 | D-008 | Counts at upload: will receive, invalid, repeated removed, unsubscribed, each with its number | `recipients.spec.ts:166-172` | covered |
+| B2 | D-008 | Repeated addresses removed by default; "Keep repeated addresses" opt-out persists over a reload | `recipients.spec.ts:187-192` | covered |
+| B3 | D-008 | Invalid rows listed with the reason and downloadable (formula-escaped) | `recipients.spec.ts:175-184` | covered |
+
+## C. Send dialog (fullstack-engineer-2, FE-69)
+
+| # | Decision | Invariant | Test today | Status |
+|---|---|---|---|---|
+| C1 | D-009 | Confirm names campaign, From (with "via Postman"), subject, count **and** file ("3 from flu-oct.csv"), and Starts "Now" | `send.spec.ts:71` (asserts the `definition` list in order) | covered (see PM note P1 on "channel") |
+| C2 | J5 | Opens with focus on Go back (the safe choice); Escape returns to Send with focus on Send | `send.spec.ts:70`, `:75-77` | covered |
+| C3 | D-009 | "Once sending starts, you can't stop it or take emails back." is shown beside the buttons | `send.spec.ts:72` | covered |
+| C4 | D-106 (2), (5) | No current test: a note ("No test sent yet." / "Message changed since your last test.") and an unticked "Send without a test" box; the dialog's description includes the note | `send.spec.ts:281-290`, `:328-343` | covered |
+| C5 | D-106 (5) | Unticked, Send is `aria-disabled` and described "Tick the box to continue."; pressing it **makes no request**, shows the reason and focuses the box (`aria-invalid`) | `send.spec.ts:294-305` (counts POSTs = 0) | covered |
+| C6 | D-106 (3) | Ticked, the request carries `sendWithoutTest: true`; the box is unticked again on every open | `send.spec.ts:307-320` | covered |
+| C7 | D-106 backstop (8m) | Server says the test isn't current: the note with " Nothing was sent.", the box unticked, not an error; the page behind reloads to Recommended | `send.spec.ts:128-144` | covered |
+| C8 | J5 (8c) | While starting: both buttons unavailable, spinner, Escape ignored | `send.spec.ts:191-204` | covered |
+| C9 | D-009 (8d) | Busy/500: "We couldn't start sending. Nothing was sent." with Try again; focus moves to the alert | `send.spec.ts:210-219`; `src/campaigns/SendDialog.test.ts:18-19` | covered |
+| C10 | D-100 (1) (8e) | No reply/timeout: "We didn't hear back, so we don't know if sending started." and **never** "Nothing was sent"; Try again; Go back reloads and lands on status if it did start | text `send.spec.ts:221-229`, mapping `SendDialog.test.ts:20-21` | partly: add `expect(dialog.getByText(/Nothing was sent/)).toHaveCount(0)` in 8e, and a test that Try again after no reply lands on 8h through the real route (today 8h is set up by SQL, `send.spec.ts:165-180`) |
+| C11 | D-102 (11) | Save fails just before Send: dialog stays open in 8d's layout with "We couldn't save your latest changes, so nothing was sent." and Try again (not the busy text); no send request is made | `SendDialog.test.ts:22` (mapping only) | unit only: add an e2e that fails the message PUT, presses Send, asserts the text, Try again and zero POSTs to `/send` |
+| C12 | D-009 (8f) | Changed in another tab: "...Nothing was sent.", one button "Load the latest version", focus to the h1 after | `send.spec.ts:115-126` | covered |
+| C13 | D-009 (8g) | Blocked: every blocker listed in section-flag wording; Escape = the one button; focus to the first flagged section | `send.spec.ts:146-162`; `SendDialog.test.ts:15`, `:27-33` | covered |
+| C14 | D-009 (8h) | Already sending: info state, "See sending status", focus to the status heading | `send.spec.ts:165-180` | covered |
+| C15 | D-101 (2), D-102 (3) (8i) | Allowlist refusal shows alone (no list) with the count and "Nothing was sent."; only Go back | `send.spec.ts:231-245`; `SendDialog.test.ts:17` | covered |
+| C16 | D-102 (4) (8b) | Outside production, the Test environment notice is in the dialog | `send.spec.ts:247-262` | covered |
+| C17 | D-009 | Every send answer shows in the dialog; unknown errors fall to 8d, never a silent close | `SendDialog.test.ts:7-25` (`failureOf` is exhaustive) | covered |
+| C18 | UX-39 L2b | Under 640 px the buttons stack full width, Send on top | `send.spec.ts:346-352` | covered |
+
+## D. Test dialog (fullstack-engineer-2, FE-68)
+
+| # | Decision | Invariant | Test today | Status |
+|---|---|---|---|---|
+| D1 | D-086 (4) | Up to 5 address fields, first prefilled with the officer and focused; a bad address stops the send and takes focus with the format message | `test-send.spec.ts:57-71` | covered (5-field cap: no test) |
+| D2 | D-086 (4), D-088 | Row picker: Previous/Next, find by address or row number, only rows that receive the email | `test-send.spec.ts:60-80` | covered |
+| D3 | UX-27 | Only the test addresses get the test, never the row's own address | `test-send.spec.ts:92-101` | covered |
+| D4 | D-084 | Result names the addresses, time and row, in the dialog's own status region | `test-send.spec.ts:81-85` | covered |
+| D5 | D-086 (4), D-084 | Rate limit: all or nothing, "Nothing was sent this time." with the retry time (`TestDialog.tsx:258-276`) | no test | no test |
+| D6 | D-101 (6), D-102 (10) | Address outside the allowlist: server message under every field holding it (matched after de-duplication), focus on the first | `src/campaigns/TestDialog.test.ts:3-10` (`addressErrors` only) | unit only: add an e2e with a routed 400 `fields` answer |
+| D7 | errors shown | Any other failure: "We couldn't send the test" / "Nothing was sent. Try again in a few minutes." (`TestDialog.tsx:136-146`) | no test | no test |
+| D8 | arch §5.1 | `version_conflict` on test send closes the dialog and the page's conflict banner shows (`TestDialog.tsx:91`) | no test | no test: assert the banner appears, so the close is never silent |
+
+## E. Status page, badge, list (fullstack-engineer-2 FE-70; list fullstack-engineer FE-63)
+
+| # | Decision | Invariant | Test today | Status |
+|---|---|---|---|---|
+| E1 | D-100 (2) | "Sending: N of M done" then "Sent to N of M"; the number never drops at the switch | `run-status.spec.ts:77-97`; `src/campaigns/RunStatus.test.ts:13-20` | covered |
+| E2 | D-102 (7) | Rows fold as ruled and add up to Total; "Not sent yet" drops once Sent | `RunStatus.test.ts:13-25`; `run-status.spec.ts:88-100` | covered |
+| E3 | D-102 (8) | Failed row copy "Postman couldn't send it, or the email service refused it. It didn't reach the recipient." | no test (string at `RunStatus.tsx:42`) | no test |
+| E4 | UX-34 | Live region speaks on state changes only | `RunStatus.test.ts:38-45`; `run-status.spec.ts:82-86` | covered |
+| E5 | D-101 (5) (9f) | Nobody left: says so plainly, no table, no error state | `run-status.spec.ts:111-121`; `RunStatus.test.ts:44` | covered |
+| E6 | errors shown (9c) | A failed poll keeps the numbers and says "Couldn't refresh ... Retrying…", with Refresh now | `run-status.spec.ts:135-152` | covered |
+| E7 | D-102 (6) | Polls every 60 s for 24 h after Sent (constants `RunStatus.tsx:19-21`, `:92-93`) | no test | no test (low risk for a restyle; keep the hook untouched) |
+| E8 | D-009, D-100 (4) | "Tell us how this went" appears only after a confirmed send, with the configured URL | positive `run-status.spec.ts:102`, `:118` | partly: add the negative (absent on a draft page and in the send dialog) |
+| E9 | D-100 (3) | List shows Starting as "Sending" | `run-status.spec.ts:123-129` | covered |
+| E10 | D-100 (3) as amended by D-110 (3a) | Finished run: "Sent", or warning-toned "Sent with problems" when failed + unconfirmed > 0, bounced ≥ 2% of recipients, or any complaint; same badge in the list and on the page; headline names complaints | `run-status.spec.ts:108` asserts "Sent" for a run with 1 bounce in 3 (33%), which becomes "Sent with problems" | D-110: change `:108`; add unit tests for each threshold edge (0 problems, bounced just under and at 2%, 1 complaint, 1 unconfirmed) and an e2e for the list badge |
+
+## F. Changes by ruling (D-110 (3)) and create dialog
+
+| # | Ruling | Invariant after the change | Tests that assert the old behaviour | Status |
+|---|---|---|---|---|
+| F1 | D-110 (3b) | Schedule is absent on the campaign page (not unavailable) | `send.spec.ts:59-61`; `test-send.spec.ts:216-219` (stacking measured against Schedule); `screenshots.spec.ts:106` | D-110: assert `toHaveCount(0)`; re-anchor the 320 px stacking check |
+| F2 | D-110 (3b) | "Password-protected email" absent in the create dialog; existing protected campaigns still listed as such | `e2e-stack/campaigns.spec.ts:30-40`; `screenshots.spec.ts:99`, `:124` | D-110: assert the radio is absent; seed a protected row by SQL for the list label |
+| F3 | D-110 (3c) | The test dialog opens on the row the preview shows | `test-send.spec.ts:60` asserts Row 2, which is also the first row, so it can't tell | D-110: new test with the preview moved off row 2 |
+| F4 | D-110 (3c) | Test addresses remembered per browser for the signed-in officer, cleared on sign-out (and not shared between officers on one browser) | none | D-110: new test, incl. sign out then sign in as another officer |
+| F5 | D-110 (3d) | Stop, duplicate, help link, bounce guide stay out | n/a | review check only |
+
+## G. Tests coupled to markup (keep the behaviour if the selector changes)
+
+These pass or fail on structure, not role or text. If a restyle breaks them, replace the selector with one that asserts the
+same thing; never drop the assertion.
+
+| Selector | Where | What it actually pins |
+|---|---|---|
+| `dialog.locator('[tabindex="-1"]').first()` | `send.spec.ts:121`, `:135`, `:215` | Focus moves to the error alert / the 8m note, so screen readers read it (D-009: errors never silent). Better: give the alert a role or label and assert focus on that |
+| `#run-h` | `send.spec.ts:83`, `:178`, `:321` | Focus lands on the status heading after Send / See sending status |
+| `#sec-test`, `#sec-message` | `send.spec.ts:141`; `test-send.spec.ts:224` | The page behind the dialog reloaded to Recommended (D-106) |
+| `p[role="status"]` | `run-status.spec.ts:42` | The status page's live region (UX-34) |
+| `[data-slot="alert"]` | `test-send.spec.ts:85` | The test result is shown, not only announced |
+| `dl[aria-labelledby="row-now"]`, `form > div.overflow-y-auto` | `test-send.spec.ts:175`, `:207` | Row picker field order; dialog body starts at the top at 320 px |
+| `span.inline-flex.items-baseline`, `.field-token` | `test-send.spec.ts:222`; `draft.spec.ts:95-96` | Field tokens don't orphan punctuation; `{{name}}` reads as a field |
+| `td.pw-body` | several | The preview iframe's email body (email theme, not app markup; unaffected) |
+| `.notice` | `draft.spec.ts:141`; `screenshots.spec.ts:145` | Focus moves to the conflict banner (arch §5.1); keep it focused |
+| `#campaign-search`, `#campaign-status` | `screenshots.spec.ts:131-132` | Screenshot harness only; update freely |
+
+## Notes for the PM
+
+- **P1 (D-009 "channel").** D-009 says the confirm shows the channel. The dialog shows "From: Ministry of Health via Postman"
+  and no "Email" line (`src/campaigns/SendDialog.tsx:229-244`, pinned at `send.spec.ts:71`). The product is email-only and the
+  list's Type column is going (FE-63). Either rule that email-only satisfies it, or add a line. Pre-existing, not a redesign drift.
+- **P2.** Gaps C10, C11, D5-D8, E3, E8 are safety states with no rendered test. Recommend they land as test-only commits before
+  FE-64/FE-68..FE-70 restyle those files, so the restyle diff runs against them.
+
+## Review log (SA-40, SA-41)
+
+Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
