@@ -492,8 +492,12 @@ only. Product name "Postman". No gov.sg masthead bar. Fictional data only.
 
 ### A2. Lightbox · send dialog
 
-> 1280×720 desktop web app UI screenshot of "Postman", a confirmation dialog over a dimmed campaign page (the page
-> behind shows a blue #1438B8 band and a light grey #F3F4F0 ground, darkened by a 60% near-black overlay). Font:
+> 1280×720 desktop web app UI screenshot of "Postman", a confirmation dialog over a dimmed campaign page, darkened
+> by a 60% near-black overlay. Behind the dialog is exactly the Lightbox campaign page: a white top bar with a small
+> red stamp logo, "Postman", one nav link "Campaigns" and at right "officer@example.gov.sg" and "Sign out"; a
+> full-width blue #1438B8 band with the white heading "Flu jab reminder, Oct 2026", a "Draft" badge and a white
+> "Send to 4,812 recipients" button; a #F3F4F0 ground with a white checklist card (To, From, Message, Test) and a
+> preview at right. The background contains only what that campaign page shows: no sidebar, no Templates, Contacts, Reports or Settings links, no avatar or gear icon, no Edit campaign, Send test or Send now buttons, no Ready to send badge. Font:
 > Archivo. Centred white dialog 640 px wide, 10 px radius, soft shadow. Title in bold ink #16181A, 28 px: "Send this
 > campaign now?". Under it a full-width dark #16181A rectangular panel 120 px tall with 4 px corners: huge white bold
 > numerals "4,812" (72 px, the largest thing on screen) and beside them two white lines "recipients" / "from
@@ -501,8 +505,8 @@ only. Product name "Postman". No gov.sg masthead bar. Fictional data only.
 > reminder, Oct 2026"; "From" — "Ministry of Health via Postman"; "Subject" — "Your free flu jab is ready, {{name}}"
 > with {{name}} as a small pale-blue chip; "Replies go to" — "flu-team@example.gov.sg"; "Last test" — "None"; "Starts"
 > — "Now". Then a pale blue #E8EDFB box with a thin blue #1438B8 border and 6 px radius: blue info icon and "No test
-> sent yet."; below it a ticked checkbox with bold label "Send without a test". At the bottom a full-width light grey
-> #F3F4F0 strip with a thin top line: on the left a hand/stop icon and bold dark text "Once sending starts, you can't
+> sent yet."; inside the same box, below that line, a ticked checkbox with bold label "Send without a test". At the bottom a full-width light grey
+> #F3F4F0 strip with a thin top line: on the left a dark ink outline hand icon (not red, not an octagon) and bold dark text "Once sending starts, you can't
 > stop it or take emails back."; on the right an outline button "Go back" and a solid blue #1438B8 button with white
 > bold text and a paper-plane icon "Send to 4,812 recipients". All summary text in dark ink, not grey.
 
@@ -542,8 +546,9 @@ only. Product name "Postman". No gov.sg masthead bar. Fictional data only.
 > Postman · replies to flu-team@example.gov.sg"; "Edit". Row 3: filled station; "Message Done"; bold "Your free flu jab
 > is ready, {{name}}" with {{name}} as a pale purple chip; grey "Dear {{name}}, Your free flu jab is ready… · uses 3
 > fields: name, clinic, date"; "Edit message". Row 4: white station with purple ring and "i"; "Test" and purple word
-> "Recommended"; "No test sent yet"; outline button "Send a test". The line ends below in a solid purple pill with
-> white text "Ready to send" (a label, not a button). Right 40%: heading "Preview"; small outline buttons "Previous",
+> "Recommended"; "No test sent yet"; outline button "Send a test". The line ends below Test in a terminus: a 20 px solid
+> purple circle on the line with plain purple text "Ready to send" beside it, 16 px, no fill, no border, no button
+> shape (it must not look clickable; the only Send is the header button). Right 40%: heading "Preview"; small outline buttons "Previous",
 > text "Row 2 · tan.ah.kow@example.com", "Next"; a white email card: grey strip "Singapore Government emails are sent
 > from .gov.sg addresses", "Ministry of Health via Postman · Your free flu jab is ready, Tan Ah Kow", "Dear Tan Ah
 > Kow,", "Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am." No
@@ -551,17 +556,22 @@ only. Product name "Postman". No gov.sg masthead bar. Fictional data only.
 
 ### B2. Line · send dialog
 
-> 1280×720 desktop web app UI screenshot of "Postman", a confirmation dialog over a dimmed campaign page (behind: a
-> near-black top bar, light grey ground, a white card with a purple vertical line; darkened by a 55% black overlay).
+> 1280×720 desktop web app UI screenshot of "Postman", a confirmation dialog over a dimmed campaign page, darkened
+> by a 55% black overlay. Behind the dialog is exactly the Line campaign page: a near-black #121417 top bar with a red
+> stamp logo on a white tile, "Postman", one nav link "Campaigns", "officer@example.gov.sg" and "Sign out"; a light
+> grey #EEF1F4 ground with the heading "Flu jab reminder, Oct 2026", a "Draft" pill and a purple "Send to 4,812
+> recipients" button; a white checklist card with a purple vertical line (To, From, Message, Test) and a preview at
+> right. The background contains only what that campaign page shows: no sidebar, no Templates, Contacts, Reports or Settings links, no avatar or gear icon, no Edit campaign, Send test or Send now buttons, no Ready to send badge.
 > Font: Atkinson Hyperlegible. Centred white dialog 640 px wide, 12 px radius. Across its top, a near-black #121417
 > band: white bold title "Send this campaign now?", and under it huge white bold numerals "4,812" (64 px, the largest
 > thing on screen) followed by light grey #B8BEC8 text "recipients from flu-oct.csv". Below the band, a list in dark
 > ink with a thin 4 px purple #7B2A9C vertical line on its left and a small purple dot beside each row, labels bold:
 > "Campaign  Flu jab reminder, Oct 2026"; "From  Ministry of Health via Postman"; "Subject  Your free flu jab is
 > ready, {{name}}" ({{name}} as a pale purple chip); "Replies go to  flu-team@example.gov.sg"; "Last test  None"; and the
-> line ends at a solid purple pill reading "Starts · Now". Then a pale lilac #F3E9F8 box with thin purple border:
+> last row, at the end of the line, has the bold label "Starts" and as its value a small solid purple pill with white
+> text "Now" (the word "Starts" appears once only). Then a pale lilac #F3E9F8 box with thin purple border:
 > purple info icon "No test sent yet." and a ticked checkbox with bold label "Send without a test". Footer with a thin
-> top line: left, a stop-hand icon and bold dark text "Once sending starts, you can't stop it or take emails back.";
+> top line: left, a dark ink outline hand icon (not red, not an octagon) and bold dark text "Once sending starts, you can't stop it or take emails back.";
 > right, outline button "Go back" and solid purple #7B2A9C button with white bold text and paper-plane icon "Send to
 > 4,812 recipients".
 
@@ -606,15 +616,18 @@ only. Product name "Postman". No gov.sg masthead bar. Fictional data only.
 
 ### C2. Specimen · send dialog
 
-> 1280×720 desktop web app UI screenshot of "Postman", a confirmation dialog over a dimmed grid-style campaign page
-> (55% black overlay). Font: Lexend. Centred white dialog 640 px wide with square corners. Top: a full-width solid teal
+> 1280×720 desktop web app UI screenshot of "Postman", a confirmation dialog over a dimmed campaign page (55% black
+> overlay). Behind the dialog is exactly the Specimen campaign page: a white top bar with a red stamp logo (a postage
+> stamp, not a paper plane), "Postman", one nav link "Campaigns", "officer@example.gov.sg" and "Sign out"; the heading
+> "Flu jab reminder, Oct 2026" with a square "Draft" badge and a teal "Send to 4,812 recipients" button; a grid of four
+> white cells (To, From, Message, Test) and a tall Preview cell at right. The background contains only what that campaign page shows: no sidebar, no Templates, Contacts, Reports or Settings links, no avatar or gear icon, no Edit campaign, Send test or Send now buttons, no Ready to send badge. Font: Lexend. Centred white dialog 640 px wide with square corners. Top: a full-width solid teal
 > #00606B block: white title "Send this campaign now?" and enormous white numerals "4,812" (96 px, by far the largest
 > thing on screen) and pale teal #CFE6E8 text "recipients from flu-oct.csv". Below, a grid of square white cells with
 > 1 px #D5D9DE borders, each with a small bold grey label above dark ink value: "Campaign / Flu jab reminder, Oct 2026"
 > next to "From / Ministry of Health via Postman"; full-width "Subject / Your free flu jab is ready, {{name}}"
 > ({{name}} as a pale teal chip); "Replies go to / flu-team@example.gov.sg" next to "Last test / None"; "Starts / Now".
 > Then a full-width cell with pale teal #E6F1F2 fill and a thin teal border: teal info icon "No test sent yet." and a
-> ticked checkbox "Send without a test". Bottom row: left cell with a stop-hand icon and bold dark text "Once sending
+> ticked checkbox "Send without a test". Bottom row: left cell with a dark ink outline hand icon (not red, not an octagon) and bold dark text "Once sending
 > starts, you can't stop it or take emails back."; right cell with outline button "Go back" and solid teal button with
 > white text and paper-plane icon "Send to 4,812 recipients".
 
@@ -661,4 +674,24 @@ file sizes in §2 are what `/login` and the campaign page with the send dialog o
 
 ## 9. UX-41 notes
 
-(Empty until PM-1's images land.)
+Images: `directions/{A1-lightbox-campaign-page,A2-lightbox-send-dialog,A3-lightbox-status-page,B1-line-campaign-page,
+B2-line-send-dialog,B3-line-status-page,C1-specimen-campaign-page,C2-specimen-send-dialog,C3-specimen-status-page}.png`,
+1672×941 (the tool's nearest 16:9; read as 1280×720). Checked for: Send primary, copy and product truth, contrast,
+buildability. Verdict: **pass** (keep), **pass with notes** (keep; notes go to UX-43, not the image), **regenerate**
+(prompt changed in §7).
+
+| Image | Verdict | Notes |
+|---|---|---|
+| A1 | Pass | Brief met: band, inverted Send primary, mini board in To, one "Send a test", pager names the row, no Schedule, SGT. The logo is a generic red mark rather than the stamp (all images; the human is asked separately about the logo). |
+| A2 | **Regenerate** | Dialog itself is right (board is the loudest thing, body-colour summary, footer strip with the line beside the buttons). The dimmed background invents a product that doesn't exist: sidebar with Drafts/Scheduled/Sent/Archived, nav Templates/Contacts/Reports, gear and avatar, "Edit campaign". Also the checkbox sits outside the note box. Prompt now describes the background exactly and puts the checkbox in the box. |
+| A3 | Pass | Badge, amber-bordered outcome panel, board, complaint sentence as ruled, table with triangles, "Updated … SGT". No green. |
+| B1 | **Regenerate** | Everything else matches, but the "Ready to send" terminus is a big filled purple pill that reads as a second Send button (the image worker saw it too). Prompt now makes it a station dot with plain text, no button shape. |
+| B2 | **Regenerate** | Invented background (sidebar, Templates/Contacts/Reports/Settings, "Edit campaign", a second summary list). "Starts" appears twice (label and pill). The stop icon is a red octagon: red is reserved for errors and reads as alarm (principle 5). Prompt fixes all three. |
+| B3 | Pass with notes | Run line, amber terminus, ruled sentence, table correct. Notes: a stray underline under "3" in the sentence (an image artefact, not a link); "(opens a form in a new tab)" missing after the feedback link; the build keeps it. |
+| C1 | Pass with notes | Grid, 48 px count, teal Send primary, one "Send a test". Notes: "No test sent yet." has a full stop the copy doesn't; preview cell slightly wider than a third. Neither matters for the choice. |
+| C2 | **Regenerate** | Dialog is right, but the background invents a different product: sidebar with Templates/Contacts/Settings, "Campaign details", a "Ready to send" badge, and "Send test" and "Send now" header buttons, which contradicts one Send and one "Send a test"; logo is a paper plane. Red octagon stop icon as B2. Prompt fixes both. |
+| C3 | Pass | Warning headline cell, outcome cells with label, number and meaning, problem cells outlined, Total last, no green. Meanings shortened as the prompt said; the build keeps the full meanings (PM ruling 3). |
+
+Nothing shown is unbuildable: every element maps to standard controls (buttons, checkbox, `dl`, table or list,
+native `progress`) and CSS. Contrast looks plausible in all nine, consistent with the computed pairs in §3-5.
+
