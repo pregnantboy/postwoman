@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CircleAlertIcon, CircleCheckIcon, InfoIcon, LoaderCircleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Breakable } from './Breakable.js';
 import { SECTION_NAMES, type Blocker, type Section, type SectionStatus } from './blockers.js';
 
 // One checklist row on the campaign page (mockups/campaign-page.html `.sec`): the flag, the heading
@@ -79,7 +80,7 @@ export function SectionRow({
                     onFix(b);
                   }}
                 >
-                  {b.text}
+                  <Breakable text={b.text} />
                 </a>
               </li>
             ))}

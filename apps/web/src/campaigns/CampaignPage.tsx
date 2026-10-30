@@ -8,6 +8,7 @@ import { PageHeading } from '../shell.js';
 import { ToSectionSummary, toButtonLabel } from '../recipients/ToSection.js';
 import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, textOf, type Blocker, type Section } from './blockers.js';
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
+import { Breakable } from './Breakable.js';
 import { FromSection } from './FromSection.js';
 import { RunStatusPage } from './RunStatus.js';
 import { SendDialog } from './SendDialog.js';
@@ -238,8 +239,8 @@ function WithTokens({ text }: { text: string }) {
     <>
       {text.split(/(\{\{\s*\w+\s*\}\})/).map((part, i) =>
         i % 2 ? (
-          <span key={i} className="mx-px inline-flex rounded-[calc(var(--radius)*0.6)] border border-[#c9d3ea] bg-accent px-1.5 text-[0.9375em] font-semibold text-primary">
-            {part}
+          <span key={i} className="mx-px inline-flex flex-wrap rounded-[calc(var(--radius)*0.6)] border border-[#c9d3ea] bg-accent px-1.5 text-[0.9375em] font-semibold text-primary">
+            <Breakable text={part} />
           </span>
         ) : (
           part
@@ -268,7 +269,7 @@ function MessageSummary({ fields }: { fields: string[] }) {
       <p className="font-semibold">{subject ? <WithTokens text={subject} /> : 'No subject yet'}</p>
       <p className="text-sm text-muted-foreground">
         {line ? <WithTokens text={line} /> : 'No message yet'}
-        {shown.length > 0 && ` · uses ${shown.length} ${shown.length === 1 ? 'field' : 'fields'}: ${shown.join(', ')}`}
+        {shown.length > 0 && <Breakable text={` · uses ${shown.length} ${shown.length === 1 ? 'field' : 'fields'}: ${shown.join(', ')}`} />}
       </p>
     </>
   );

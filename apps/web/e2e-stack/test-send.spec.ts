@@ -211,5 +211,7 @@ test('the row picker fits long column names without overlap, in the order the me
   expect(Math.round(send.width)).toBe(Math.round(cancel.width));
   await page.screenshot({ path: 'ux-review/fix-testdialog-open-320.png' });
   await page.keyboard.press('Escape');
+  // The Message section's field tokens and "uses N fields" break at underscores too.
+  expect(await page.getByText(/uses 6 fields/).locator('wbr').count()).toBeGreaterThanOrEqual(5); // at least the long name's
   await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
 });

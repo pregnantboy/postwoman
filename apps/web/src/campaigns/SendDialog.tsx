@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError } from '../api.js';
 import { useSiteLinks } from '../contact.js';
 import { SECTIONS, type Section } from './blockers.js';
+import { Breakable } from './Breakable.js';
 import { useDraft } from './CampaignLayout.js';
 import { focusSection } from './sections.js';
 
@@ -180,7 +181,11 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
         box('danger', 'Something needs fixing before you can send. Nothing was sent.', (
           <>
             <ul className="mt-1 mb-2 list-disc pl-5">
-              {failure.kind === 'blocked' && failure.blockers.map((b, i) => <li key={i}>{blockerLine(b, review?.filename)[0]}</li>)}
+              {failure.kind === 'blocked' && failure.blockers.map((b, i) => (
+                  <li key={i}>
+                    <Breakable text={blockerLine(b, review?.filename)[0]} />
+                  </li>
+                ))}
             </ul>
             <p>This changed after you opened this summary, for example in another tab.</p>
           </>

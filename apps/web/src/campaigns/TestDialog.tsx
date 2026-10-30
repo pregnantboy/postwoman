@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, PlusIcon, SearchIcon, SendIcon } from 'lucide-react';
 import { TEST_SEND_LIMIT, TEST_SEND_MAX_ADDRESSES, type RecipientRow, type RecipientRowsPage, type TestSendResult } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { api, ApiError, clock } from '../api.js';
 import { useContactUrl } from '../contact.js';
 import { isEmail } from './blockers.js';
+import { Breakable } from './Breakable.js';
 import { useDraft } from './CampaignLayout.js';
 
 // Send a test (S-050, J4, FE-44; mockups/campaign-page.html #test, test-send.html for every state;
@@ -357,18 +358,8 @@ function RowPicker({ picker, fields, announce }: { picker: Picker; fields: strin
               <dl aria-labelledby="row-now" className="grid grid-cols-1 gap-x-4 text-[0.9375rem] sm:grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] sm:gap-y-1">
                 {fields.map((f) => (
                   <div key={f} className="contents">
-                    {/* Breaks after underscores before mid-word (UX-39 L1). */}
                     <dt className="max-w-[12rem] break-words text-muted-foreground">
-                      {f.split('_').map((part, i, all) => (
-                        <Fragment key={i}>
-                          {part}
-                          {i < all.length - 1 && (
-                            <>
-                              _<wbr />
-                            </>
-                          )}
-                        </Fragment>
-                      ))}
+                      <Breakable text={f} />
                     </dt>
                     <dd className="mb-1.5 min-w-0 break-words sm:mb-0">{row.params[f] || <span className="text-muted-foreground">(empty)</span>}</dd>
                   </div>

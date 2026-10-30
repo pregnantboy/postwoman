@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Breakable } from '../campaigns/Breakable.js';
 import { api } from '../api.js';
 import { useDraft } from '../campaigns/CampaignLayout.js';
 import { useTemplateCheck } from '../campaigns/templateCheck.js';
@@ -232,7 +233,12 @@ function RowsTable({
 }
 
 function FieldChecks({ fields, otherColumns, download }: { fields: FieldCheck[]; otherColumns: string[]; download: (kind: DownloadKind, field?: string) => string }) {
-  const code = (s: string) => <code className="rounded bg-muted px-1">{s}</code>;
+  // Column names break after underscores, not mid-word (UX-39 L1).
+  const code = (s: string) => (
+    <code className="rounded bg-muted px-1">
+      <Breakable text={s} />
+    </code>
+  );
   return (
     <section aria-labelledby="fields" className="space-y-2">
       <h2 id="fields" className="font-sans text-xl font-semibold">
@@ -260,8 +266,8 @@ function FieldChecks({ fields, otherColumns, download }: { fields: FieldCheck[];
                     <TriangleAlertIcon className="mt-0.5 size-5 text-warning" aria-hidden="true" />
                     <div>
                       {code(field)} found, but <strong>{plural(empty, 'row is', 'rows are')} empty</strong>. Their email will show nothing where {code(`{{${field}}}`)} is.{' '}
-                      <a href={download('empty', field)} className="whitespace-nowrap text-primary underline underline-offset-3">
-                        Download {plural(empty, 'row', 'rows')} with an empty {field} (CSV)
+                      <a href={download('empty', field)} className="text-primary underline underline-offset-3">
+                        Download {plural(empty, 'row', 'rows')} with an empty <Breakable text={field} /> (CSV)
                       </a>
                     </div>
                   </>
