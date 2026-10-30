@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.16: §1.2 front-end delivery constraints for the redesign (IE-31, D-108).** v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.17: §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111).** v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -199,9 +199,9 @@ dummy credentials `local` / `localsecret` (`docker/seaweedfs/s3.json`); in AWS t
 size gets 403 and the exact size gets 200; Playwright upload from `http://localhost:5173` to local SeaweedFS
 (CORS preflight passes; the origin must match exactly, so run it in the stack suite on `http://localhost:5173`, not a `127.0.0.1` origin); header test asserts `connect-src` on `/`; `pnpm smoke:s3` keeps passing.
 
-### 1.2 Front-end delivery constraints for the redesign (IE-31, D-108)
+### 1.2 Front-end delivery constraints for the redesign (IE-31, D-108, D-111)
 
-What any redesign direction (UX-40..UX-43) and the foundation (FE-62) must fit. Nothing here adds AWS resources:
+Ruled in D-111 (after SA-38). What any redesign direction (UX-40..UX-43) and the foundation (FE-62) must fit. Nothing here adds AWS resources:
 the `api` still serves the SPA from its image behind the ALB (§1 `web` row, D-027), so the levers are the CSP,
 cache headers and bytes.
 
@@ -214,11 +214,11 @@ cache headers and bytes.
 | Fonts | `@fontsource-variable/inter` (wght) and `@fontsource-variable/fraunces/opsz.css` from npm, imported in `globals.css`, so Vite hashes them into `/assets/` | `apps/web/src/styles/globals.css:5-7` |
 | Fonts loaded on `/` | 112.9 kB = `inter-latin` 47.1 kB + `fraunces-latin` 65.7 kB (raw woff2, KiB) | bundle test `apps/web/e2e/editor.spec.ts:276-285` |
 | Font subsets that load on demand | Fontsource splits each family by `unicode-range`; a subset downloads only when a glyph on the page needs it. `inter-latin-ext` 83.1 kB, `fraunces-latin-ext` 57.9 kB, `*-vietnamese` 10.0 / 19.2 kB, Inter cyrillic and greek 11-25 kB each | `apps/web/dist/assets/*.woff2` |
-| Budgets (D-075) | home JS < 150 kB gzip (about 11 kB headroom when set); home CSS < 15 kB gzip; home fonts < 150 kB raw | `editor.spec.ts:282-285` |
+| Budgets (D-075) | home JS < 150 kB gzip (about 5 kB headroom now, because `CampaignLayout` is preloaded on `/`; D-111 (7) lets FE-62 lazy-load it); home CSS < 15 kB gzip; home fonts < 150 kB raw | `editor.spec.ts:282-285`; `apps/web/src/routes.tsx:5` |
 | Icons | `lucide-react` (tree-shaken, each icon is JS in the bundle); inline SVG in TSX for the OGP logo (about 4 kB, D-077) and a few marks | `apps/web/package.json`, `apps/web/src/OgpLogo.tsx` |
 | Legacy, for contrast | Google Fonts (`fonts.googleapis.com` CSS, `fonts.gstatic.com` files) for Noto Sans JP, Roboto Mono, Lato, with the CSP opened to both hosts | `legacy/frontend/src/styles/base/_typography.scss:2-4`, `legacy/customHttp.yml` |
 
-**1. Font hosting: self-host from our origin (recommendation; keeps FE-25).**
+**1. Font hosting: self-hosted from our origin (D-111 (1); keeps FE-25).**
 
 | | Self-hosted (`@fontsource*` from npm, as today) | Font CDN (Google Fonts) |
 |---|---|---|
@@ -236,9 +236,11 @@ not `immutable`). Keep the OFL licence files in `public/assets/` as today. No `@
 the `--font-*` stack. If a direction wants a font Fontsource does not package, the engineer self-hosts the woff2
 under `src/` so Vite hashes it; ask before adding a new font source.
 
-**2. Font budget (150 kB, D-075): what fits.**
+**2. Font budget (150 kB, D-075, D-111 (2)): what fits.**
 
-Headroom on `/` is 150 − 112.9 = **37 kB**. That is enough for no extra variable family. Practical shapes:
+The budget is measured on `/login` and on `/campaigns/:id` with the send dialog open, using a fixture with
+Latin-only data (D-111 (2)). Extra subsets that load only because recipient data holds extended-Latin or other
+letters are outside it. Headroom on the home page today is 150 − 112.9 = **37 kB**. That is enough for no extra variable family. Practical shapes:
 
 | Shape | Latin bytes on `/` (approx.) | Fits? |
 |---|---|---|
@@ -255,19 +257,17 @@ Headroom on `/` is 150 − 112.9 = **37 kB**. That is enough for no extra variab
   stack (`ui-monospace, SFMono-Regular, Menlo, monospace`), which costs nothing.
 - **No italics** unless the direction needs them as a feature; the browser's synthetic oblique is acceptable for the
   rare `<em>` in officer-written content.
-- **Measurement gap (to the PM, not a rule I'm setting).** The bundle test measures fonts on `/` only. A campaign page
-  or status page that shows recipient names or message text with characters outside Latin-1 (for example Vietnamese
-  diacritics or extended-Latin letters in names) also loads the `latin-ext` and
-  `vietnamese` subsets: today up to about 170 kB more for the two families, so 280 kB in total. That is correct
-  behaviour (the glyphs must render) and the files are cached for a year, but it is outside the budget as measured.
-  Options: (a) accept, the budget means "first-paint fonts on `/`"; (b) also measure a campaign page with a
-  latin-ext fixture; (c) self-host only the `latin` subset of the display family (headings are product copy, not
-  recipient data) and let recipient text in the display face fall back. I recommend (a) + (c): the display family
-  rarely renders recipient data, so cutting its extra subsets is free.
+- **Subsets (D-111 (2)).** The display family ships only its basic Latin subset. Fontsource has no
+  per-subset CSS (`@fontsource-variable/fraunces` ships only `opsz.css`, `index.css` etc., all subsets), so
+  `globals.css` replaces the package CSS import with one `@font-face` whose `src` is the package's latin woff2
+  (e.g. `@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2`, which Vite hashes into `/assets/`) and
+  whose `unicode-range` is copied from the package's latin block. The body family keeps its extended subsets so recipient names render. A
+  campaign name (the h1, officer-entered) with extended-Latin letters then renders those letters in the fallback face;
+  accepted (SA-38), and UX-42 should know.
 
 **3. Images, icons and illustrations.**
 
-The tighter limit here is the JS budget, not the font budget: anything imported into TSX as a component becomes
+The tighter limit here is the JS budget (about 5 kB headroom, D-111 (7)), not the font budget: anything imported into TSX as a component becomes
 bundle bytes.
 
 | Asset | Format | Where it lives and how it is served | Budget it counts against |
@@ -298,6 +298,8 @@ bundle bytes.
 - Nothing animates the send count or progress numbers in a way that delays the true value appearing (the send
   dialog's count must be readable at once, D-108 signature moment); the status page's polling (D-102) must not trigger
   layout shift: reserve space for counts.
+- Enter and exit animations must not delay or steal the focus moves the tests pin (Go back on open, the alert or
+  note on failure, `#run-h` after Send; SA-37 C2, C7, C9, A3, C14). A transform-only enter keeps them working.
 - Keep the pages working without web fonts: test the campaign page and send dialog with fonts blocked (the system
   fallback must not clip the send dialog title or buttons).
 
@@ -316,18 +318,24 @@ app's fonts, tokens or assets:
   `spa.ts:22-24`), PNG (not SVG, not WebP: Outlook and some webmail don't render them), explicit `width`/`height`
   attributes, `alt=""` when decorative. Many clients block images until the reader allows them, so no text or meaning
   lives only in an image. The masthead line stays text (D-085).
-- **Caching (recommendation, code owner fullstack-engineer via the PM):** `/email/*` currently gets `no-cache`, so every
-  open revalidates against our origin (Gmail's image proxy caches regardless). These URLs sit in inboxes for years and
-  are unhashed, so: (1) never change a file in `public/email/` in place; add a new name (`sg-crest-red-32-v2.png`)
-  and keep the old one served; (2) send `public, max-age=86400` for `/email/*`. Not `immutable`, because the name is
-  not a content hash.
+- **Caching (D-111 (3), built in FE-62):** `/email/*` is served `public, max-age=86400` (today `no-cache`,
+  `spa.ts:10`), with a unit test in `spa.test.ts` so it neither regresses to `no-cache` nor becomes `immutable` (the
+  name is not a content hash). These URLs sit in inboxes for years, so files in `public/email/` are only ever added
+  under new names (`sg-crest-red-32-v2.png`), never changed or removed; `sg-crest-red-32.png` stays served for good.
 - Any redesign asset meant for the email (a new logo, a header image) is a new file under `apps/web/public/email/`
   with a new name, under about 20 kB, and goes through the same rules.
 
-**6. What to check when the build lands (IE-33, IE-34).** `Content-Security-Policy` on `/` unchanged
-(`font-src 'self'`, `img-src 'self' data:`); no request in the HAR to a host other than our origin and the S3
-upload origin; bundle test green on all three D-075 budgets; no new files in `apps/web/public/` outside `email/`;
-`/email/*` files only added, never changed.
+**6. What to check when the build lands (IE-33, IE-34; SA-37 section H, D-111 (5)).**
+- Bundle test green on all three D-075 budgets, with fonts measured on `/login` and on `/campaigns/:id` with the
+  send dialog open (Latin-only fixture); no display-family non-latin woff2 in `dist/assets/`.
+- `Content-Security-Policy` on `/` unchanged (`font-src 'self'`, `img-src 'self' data:`, `style-src` not widened).
+- The HAR for `/login` and a campaign page has no request to a host other than our origin and the S3 upload origin,
+  and in particular no external stylesheet: `style-src` still allows `https:`, so a remote `<link>` or `@import` would
+  load even though its fonts are blocked (SA-38).
+- Fonts-blocked stack e2e (abort `*.woff2`): the send dialog title, count and buttons don't clip at 1280 and 320.
+- Reduced-motion e2e: the send dialog opens and closes with `reducedMotion: 'reduce'`.
+- No new files in `apps/web/public/` outside `email/`; `git diff --diff-filter=MD <range> -- apps/web/public/email/`
+  is empty; `/email/*` cache header per D-111 (3) with its unit test.
 
 ## 2. Accounts and environments
 
@@ -1586,3 +1594,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-28 | system-architect → infra-expert (SA-32), IE-26 replies | IE-25 v0.14; SA-30 ops review | SA-32 agreed the event contract, queue settings, consumer, config sets, allowlist row, IAM, metrics; raised limiter floor (D-103), worker-send concurrency, chunk size dividing 10,000, the E18 metric. IE-26: all five points agreed by SA (4c71a99), P-8 revised so ingest applies events to `sending` rows | Applied: 7 jobs/s = 350/s with in-job pacing; `SEND_JOB_CONCURRENCY` 8 (one task reaches the full rate, FE-51 included) and `SEND_INFLIGHT_PER_JOB` 10; `SEND_CHUNK_SIZE` must divide 10,000; `ses_event_deferred` dropped, `ses_event_unexpected_state` kept; worker-jobs `DB_POOL_MAX` 15 settled; staging allowlist adds `*@open.gov.sg` (D-101 (6)). No open disagreements |
 | 2026-10-28 | infra-expert (IE-30) | Sprint 6 code at 16a16a5 | infra.md against config, compose, worker, ingest | v0.15: §13 task env rows as built (worker-jobs carries `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING` because the `worker` production checks cover both roles), production-check list, Sprint 6 Pulumi checklist (env, SES, SNS/SQS/KMS, IAM, alarms, deploy order); §9.1 service columns; §7.1 `job_failed` on both services, `runs_running`. Reviews IE-27, IE-28 complete (`notes/infra-expert-sprint6-checklist.md`); IE-29 runbook filled (FE-51, D-104) |
 | 2026-10-30 | infra-expert (IE-31) | Redesign phase (D-108, D-110) | Fonts, CSP, budgets, assets, motion, email assets | v0.16: new §1.2. Self-hosted fonts kept (CSP unchanged; legacy's Google Fonts CSP cited for contrast); font budget headroom 37 kB measured, fit table for families/axes/italics; measurement gap for `latin-ext`/`vietnamese` subsets on campaign pages sent to the PM; image/icon/illustration rules (nothing new in `public/` except `email/`); CSS-only motion, reduced motion at the token level; email assets: no web fonts, PNG from `/email/*`, files never changed in place, `max-age=86400` recommended |
+| 2026-10-30 | system-architect → infra-expert (SA-38); PM D-111 | IE-31 §1.2 | Six points | All agreed; font budget also measured on `/campaigns/:id` with the send dialog open (D-111 (2)). §1.2 now cites D-111: display family latin-only, `/email/*` 86400 with a unit test and add-only files, focus moves not delayed by animation, IE-34 adds the HAR external-stylesheet check and the fonts-blocked stack e2e, JS headroom about 5 kB (D-111 (7)) |
