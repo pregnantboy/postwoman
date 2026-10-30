@@ -125,7 +125,7 @@ above the counter, the number board that states one number before it's your turn
 
 | | |
 |---|---|
-| Type | **Archivo Variable** (OFL, Fontsource; width axis 62-125, weight 100-900). One file does the wide signboard voice and the normal-width UI voice. Campaign name: wdth 115, 700, 36/40. H2: wdth 100, 700, 24/32. Body 16/24 400, labels 600, small 14/20. Board numerals: wdth 112, 800, tabular, 72/72 in the dialog, 56/56 on the status page, 28/32 in the To section. No caps-tracked labels. |
+| Type | **Archivo Variable** (OFL, `@fontsource-variable/archivo`; width axis 62-125 needs its full-axes file, weight 100-900; size checked at UX-42). One file does the wide signboard voice and the normal-width UI voice. Campaign name: wdth 115, 700, 36/40. H2: wdth 100, 700, 24/32. Body 16/24 400, labels 600, small 14/20. Board numerals: wdth 112, 800, tabular, 72/72 in the dialog, 56/56 on the status page, 28/32 in the To section. No caps-tracked labels. |
 | Colour (Committed) | Signboard blue `#1438B8` owns the campaign band (full width) and is the primary action, links and focus; reserved, never a status (raise from Orienteering). Ground "tile" `#F3F4F0` (cool, not cream). Lightbox white `#FFFFFF` cards and dialog. Ink `#16181A`, muted ink `#565B60`, band text muted `#C9D3F5`. Board: ink `#16181A` panel, white numerals. Status: success `#146C3A` on `#E3F3E8`; warning `#8A4B00` on `#FFF1D6`, border `#B26A00`; danger `#B3261E` on `#FDE8E6`; info uses signboard blue on `#E8EDFB`. Input border `#8A8F94`. |
 | Density | Comfortable: 16 px body, 40 px controls, 48 px Send and dialog actions, 56 px table rows. |
 | Radius, depth | Controls 6 px; cards 10 px; board 4 px (a hard-edged object); badges are 6 px rounded rectangles, not pills. Flat: 1 px `#DCDED8` borders do the work; only the dialog has a shadow (`0 24px 48px rgb(22 24 26 / 0.24)`). |
@@ -437,7 +437,7 @@ Every row is fixed the same way in all three directions unless §3-5 says otherw
 | H8 | Dead Schedule; "Type: Email" column | Schedule hidden; Type column dropped (FE-63) |
 | H9 | "What each means is below" leads nowhere | Meanings stay in the table rows; a fuller bounce guide is ruled out |
 | H10 | No help link | Ruled out (S-103) |
-| P1 | Send summary in hint colour; no reply-to or test; weightless irreversibility line | Body-colour `dl` via `aria-describedby`; count is the loudest element; "Replies go to" and "Last test" rows; the line at 16 px 600-700 beside the buttons |
+| P1 | Send summary in hint colour; no reply-to or test; weightless irreversibility line | Body-colour `dl`; the dialog's `aria-describedby` names the headline count element and the `dl`, so the size is heard (D-009); count is the loudest element; "Replies go to" and "Last test" rows; the line at 16 px 600-700 beside the buttons |
 | P2 | Green "Sent" for problem runs | D-110 (3a) "Sent with problems" on page and list; complaints in the sentence |
 | P3 | Protected email selectable | Hidden in the create dialog (D-110 (3b)) |
 | P4 | Duplicate and dead header controls | As H3/H4; Send stays primary (D-108) |
@@ -632,6 +632,11 @@ Note for UX-41: C3's cell meanings are shortened to fit the image; the build kee
 3. **C's outcome cells** replace the counts table with a list of cells; needs SA-39's view before C could be chosen
    (or C keeps a table styled as cells).
 4. **Logo**: the stamp mark is kept in all three; say if the human wants a new mark with the new world.
+5. **New strings not in the mockups** (need a ruling before they ship; images may show them): A's board captions
+   "will receive", "of 4,812 sent", "of 4,812 done", "getting ready"; B's terminus labels "Ready to send", "Not ready
+   yet", "Starts · Now" and station labels "Started · 10:56 am SGT", "Sending", "Sent with problems · 11:04 am SGT".
+   All three dialogs fold the mockup's "Recipients: 4,812 from flu-oct.csv" row into the headline count ("4,812
+   recipients from flu-oct.csv"), so the count is the loudest thing; the row's facts are all kept.
 
 ## 9. UX-41 notes
 
