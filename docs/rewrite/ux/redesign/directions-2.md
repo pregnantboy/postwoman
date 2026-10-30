@@ -428,6 +428,9 @@ the email preview."
 
 ## 6. For the PM
 
+**Ruled (PM, UX-40b accepted):** the only keycap is "Esc" on "Go back", no ⌘K or other shortcuts this phase; the new
+strings stand as proposals until UX-43; the PM updates `PRODUCT.md` Brand Commitments after the human picks.
+
 1. **New strings to rule at UX-43 if chosen:** D's bar legend ("4,812 will receive · 390 left out"); E's plan
    sentence; F's stage rows ("Started · 10:56 am SGT", "Sending", "Finished · 11:04 am SGT"); the "Esc" keycap.
 2. **PRODUCT.md:** "Visual direction Postmark is approved and binding" is out of date after D-108/D-112; suggested
