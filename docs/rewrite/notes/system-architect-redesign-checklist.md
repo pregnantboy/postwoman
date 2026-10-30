@@ -150,6 +150,83 @@ test-only commits in FE-62 before any surface is restyled; H5, H7 and H10 are re
 - **P2. Ruled (D-111 (5)):** gap tests (C10, C11, D5-D8, E3, E8, E10, F3 for fullstack-engineer-2; A4, A5 for fullstack-engineer) land as
   test-only commits before any restyle commit to those files.
 
+## SA-39 Envelope (behaviour drift, 2026-10-30, mockups at d002299)
+
+Reviewed `docs/rewrite/ux/redesign/envelope/*.html` (every hash state; 8j at 320 by shot) against the rows above, the old
+`ux/mockups/campaign-page.html` and the README's new copy. **pass**: the mockup shows the behaviour. **fail**: it shows
+something contrary or drops a required thing. **not drawn**: a static mockup can't show it (focus, polling, requests) or the
+state isn't drawn; the build keeps today's behaviour and SA-40/SA-41 check it there. Envelope paths below are under
+`envelope/`.
+
+| # | Result | Where | Fix (fails) / note |
+|---|---|---|---|
+| A1 | fail | `campaign.html#partial` `#checking` `#flagged` `#from-edit` | Only `#new`'s reason has an id (`send-why`); the other reasons aren't the unavailable Send's description. Give each state's reason the `aria-describedby` target. Only To has a `tabindex="-1"` landing (`#to-flag`), so pressing Send in `#partial` has no From part to focus: add one per envelope part |
+| A2 | pass | `campaign.html#ready` `#stale` | "Recommended" tag, navy, never Fix this |
+| A3 | pass | `campaign.html#ready` | |
+| A4 | pass | `campaign.html` | Send `btn--primary`, Send a test secondary |
+| A5 | not drawn | | No campaign-page loading state; check the build |
+| A6 | fail | `campaign.html` (no state) | Old `half` (message with fields, no file) is gone: "Add recipients first. Your message uses fields, so the test fills them from a recipient." and "Fields show as {{name}} until you add recipients." (both pinned at `e2e-stack/draft.spec.ts:100-104`) have no home. Add `#nofile`: Test part unavailable with that reason, Send reason "To send: add recipients." |
+| A7 | fail | `campaign.html#flagged` (also `#checking`, `#partial`, `#from-edit`, `#from-error`) | The Test part's live "Send a test" and "It goes to …, filled in with row 2." show in states the server refuses (`field_missing`, `recipients_checking`, `sender_name_missing`, `packages/contracts/src/test-send.ts`). Old flagged said "Fix the To section first." with the button unavailable. Make it `aria-disabled`, described by the reason, as Send is |
+| A8 | not drawn | | "Upload a different file: no one in <file> can receive this email" on the To part |
+| A9 | partly drawn | `campaign.html#checking` | Checking blocks Send (pass); a failed file on the To part isn't drawn |
+| A10, A11 | not drawn | | Conflict banner and autosave failure: app copy carries over (README) |
+| A12 | pass | `status.html` | No Rename, Send or Schedule |
+| B1 | pass | `recipients.html#review` | All four left-out counts and Will receive |
+| B2 | fail | `recipients.html#review` | "Keep repeated addresses" (D-008 opt-out) and its hint are gone; no ruling drops them. Restore under Left out |
+| B3 | partly drawn | `recipients.html#review` | "View 312 invalid addresses" present; the expanded list with reasons and "Download 312 invalid rows (CSV)" isn't drawn |
+| B4 (new) | fail | `recipients.html#review` | "Check a few recipients" (first five rows, "Find a recipient", "Searches every row in your file.") is gone. D-105 dropped Find from the preview *because* this view has it (D-087 (7), D-088). Also gone: "Other columns in your file, not used in the message", the bottom Done (UX-31 L7). Restore, or PM rules the removal |
+| C1 | pass | `confirm.html#8a` | Campaign, From "via Postman", Replies go to, Subject, "4,812 recipients from flu-oct.csv", Last test, Starts "Now". Order changed: `send.spec.ts:71` (definition list in order) needs role/name queries, and the count is no longer a `dd` |
+| C2 | pass (spec) | `apps/web/DESIGN.md` Send sheet | Go back gets focus on open; Escape not drawable |
+| C3 | pass | `confirm.html` all | |
+| C4 | pass | `confirm.html#8j` `#8k` | `aria-describedby="send-summary send-note"` |
+| C5 | fail (a11y) | `confirm.html` all states | The sr-only `#tick` "Tick the box to continue." has no `data-show`, so it's read in every state (8a, 8d, 8e…). Scope it to `8j 8l 8m`. 8l itself passes |
+| C6 | pass | `confirm.html#8k` | Re-unticking on open not drawable |
+| C7 | pass | `confirm.html#8m` | Only the `test_changed` variant drawn; `test_needed` ("No test sent yet. Nothing was sent.") not drawn |
+| C8 | pass | `confirm.html#8c` | |
+| C9 | pass | `confirm.html#8d` | Alert `role="alert"`, `tabindex="-1"` |
+| C10 | pass | `confirm.html#8e` | No "Nothing was sent" anywhere in 8e |
+| C11 | pass | `confirm.html#8d-save` | D-102 (11) copy exact |
+| C12-C16 | pass | `confirm.html#8f` `#8g` `#8h` `#8i` `#8b` | 8i alone with count, only Go back |
+| C17 | not drawn | | Mapping is code |
+| C18 | pass, docs disagree | `confirm.html` 320 shots | Send is the top button. But `app.css` and README put the irreversibility line above Send; `apps/web/DESIGN.md:297-298` puts Send first, then the line. Sent to the PM |
+| D1-D5, D7 | pass | `test.html#idle` `#max` `#invalid` `#find` `#success` `#rate` `#server` | Result names addresses, SGT time, row |
+| D6 | pass, copy | `test.html#refused` | Placeholder "This address isn't allowed to receive test emails." differs from D-102 (10)'s text; use the ruled text so stories and tests don't copy the placeholder |
+| D8 | not drawn | | `version_conflict` on test send |
+| E1, E2 | pass | `status.html#9b` `#9d` `#9e` `#9e-problems` | Every tbody sums to 4,812; headlines = accepted + delivered + complained |
+| E3 | pass | `status.html` | |
+| E4 | fail | `status.html` all run states | The only `role="status"` is the loading line, hidden after load; the UX-34 live region ("Sending started.", "Sending finished. Sent to N of M.") has no home. Keep one sr-only status paragraph in every state |
+| E5 | pass, one slip | `status.html#9f` | No table, no error. But the postmark shows "11:04 am SGT" (shared with 9d/9e) while Finished says 10:56 am SGT: give 9f its own postmark time |
+| E6 | pass | `status.html#9c` `#firstfail` | |
+| E7 | not drawn | | |
+| E8 | pass | `status.html#9d` `#9e` `#9e-problems` `#9f` only | Absent from `campaign.html` and `confirm.html` |
+| E9 | pass | `list.html#full` | |
+| E10 | pass (mockup), API gap | `status.html#9e` `#9e-problems`, `list.html#full` | 12 of 4,812 (0.25%) stays Sent with the sentence; 9e-problems names the complaint. The list chip needs data the list API lacks (below) |
+| F1 | pass | `campaign.html` | No Schedule |
+| F2 | pass | `list.html#create` | No protected option; protected label in the list not drawn |
+| F3 | pass | `test.html#idle` | Row 2 = preview row 2 |
+| F4 | not drawn | | |
+| F5 | pass | all | No Stop, duplicate, help link or bounce guide |
+| G | note | | `#sec-test`, `#sec-message` don't exist in Envelope; `send.spec.ts:141` and `test-send.spec.ts:224` re-anchor on the Test part (its Recommended tag) and the letter |
+| H1-H12 | not drawn | | Build checks (H10: counts never animate is in DESIGN.md Motion) |
+| SGT | pass | all | Every officer-facing time says SGT; the only bare times are the citizen email body and recipient data |
+
+**Old copy removed without a decision** (besides B2, B4): the status page's email preview (`status.html`; built today,
+`apps/web/src/campaigns/RunStatus.tsx:313-317`). Restore it or PM rules it out.
+
+**New copy (README list):** keeps the old meaning, with two notes. "Starts now, when you send." replaces nothing (Schedule is
+hidden by D-110 (3b)) and is fine. The Test part's "It goes to officer@example.gov.sg, filled in with row 2." is wrong in
+states where the test is blocked (A7) and while checking (the row isn't known yet).
+
+**What the API can't support:**
+1. List chip "Sent with problems" (`list.html#full`, E10): list items are `{id, name, kind, status, createdAt, sentAt,
+   scheduledAt, finishedAt}` (`apps/api/src/campaigns.int.test.ts:133`), with no run counts, so the D-110 (3a) threshold can't be
+   computed client-side. Needs a server-computed flag on each list item (from the run's stats shards), and a PM call on
+   whether the Status filter gets "Sent with problems" (today "Needs attention" means halted + stopped,
+   `packages/contracts/src/index.ts:23`).
+2. "flu-oct.csv, 2.1 MB, uploaded" (`campaign.html#checking`, `recipients.html#checking`): `ImportSummary` has no size
+   (`packages/contracts/src/recipients.ts`), and the built page shows "flu-oct.csv, uploaded"
+   (`apps/web/src/recipients/RecipientsPanel.tsx:183`). Drop the size or add it to the import.
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
