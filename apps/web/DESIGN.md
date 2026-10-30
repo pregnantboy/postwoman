@@ -144,16 +144,19 @@ Reference screens: `docs/rewrite/ux/redesign/round-3/envelope/` (the round-3 rec
 
 ## Overview
 
-**North star: the campaign is an envelope.** An officer addresses it, puts the letter in, checks the stamp and posts
-it. Each part of the envelope is a send fact, never decoration:
+**North star: a letter you post with care, laid out like a form you already know** (D-118). The campaign page is a
+plain, predictable column of parts in order: To, From, Message and Test. Each part has the same anatomy and one
+button in the same place, and Send sits top right. The Envelope theme lives in materials, never in the layout:
 
-| On the envelope | Is | Edited with |
-|---|---|---|
-| Return address, top left | From ("Ministry of Health via Postman") and Replies go to | Edit sender (Add sender when empty) |
-| Address block, centre | To: the receiving count, set largest, with its file and the rows left out | Review recipients (Upload recipients when empty) |
-| Stamp, top right | The campaign's status (Draft); read-only | nothing, it is a status |
-| Letter, tucked under | The subject and the email as one recipient will see it | Edit message (Write message when empty) |
-| Postmark, after sending | The outcome: Sending, Sent, Sent with problems, with date and SGT time | nothing |
+| Material | Is |
+|---|---|
+| Rough warm paper, the Postmark palette, Bricolage | the ground and voice of every screen |
+| The perforated stamp beside the title | the campaign's status (Draft); read-only |
+| The email preview as a folded sheet of paper | what citizens will read, for a named row |
+| The envelope in the send sheet | the summary of who it's from and who it goes to, with the count set largest |
+| The postmark, after sending | the outcome (Sending, Sent, Sent with problems) with date and SGT time |
+
+Nothing interactive lives inside an illustration (D-118).
 
 It is an Operate surface: the world lends palette, type, density and one signature object (the envelope). The
 navigation, controls, dialogs and tables are standard ones. Warm, rough paper is the ground. The type is one friendly
@@ -290,10 +293,14 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
 ## Layout
 
 - **Container:** max 1440 px, gutter 48 px (24 px under 60rem, 16 px under 40rem).
-- **Campaign page:** two columns, `minmax(0, 1fr) 320px`, gap 64 px. Left: the envelope, with the letter tucked under
-  it (overlapping its foot by 16 px, inset 40 px each side). Right: Test, then Send. Under 60rem the right column
-  stacks below the envelope and letter, with Send last. Under 40rem the envelope is one column with the stamp at the
-  top right.
+- **Campaign page (D-118):** a header row: back link; the title, stamp badge, saved time and Rename on the left; Send and
+  its reason or hint on the right (the only fixed place for Send). Below it, two columns, `minmax(0, 1fr)
+  minmax(0, 26rem)`, gap 64 px: the parts card on the left, "What citizens will read" (the preview sheet) on the
+  right. Under 60rem the preview moves below the parts. Under 40rem the header stacks and Send goes full width under
+  the title, with its reason under it.
+- **Upload dialog:** max 34rem, centred, with a max height, a scrolling body and a pinned footer.
+- **Review panel:** a right-hand drawer, max 50rem wide and full height at 1280, full screen under 40rem, with a
+  scrolling body and a pinned footer holding Done.
 - **Send sheet:** max 50rem, centred, with internal scroll. The footer stacks under 40rem: the irreversibility line, then
   Send (full width), then Go back (D-117 (6)). Send is the top button. The title wraps rather than clips. The test
   dialog keeps its max height at every width: its body scrolls and its footer stays pinned.
@@ -362,34 +369,64 @@ instant), active (1 px down), unavailable, loading, error and success where they
   ring on `:focus` (not only `:focus-visible`), described by its reason ("To send: add recipients, a sender name and a
   message." or "Tick the box to continue."). **Loading:** a spinner plus "Starting…" or "Sending test…", both buttons
   `aria-disabled`.
-- **Secondary** (card, 1 px rule strong, 40 px): Send a test, Go back, Refresh now.
-- **Small** (32 px with a 44 px hit area): the envelope's part actions (Edit sender, Review recipients, Edit
-  message, Add sender, Upload recipients, Write message), Send another, the pager arrows, and "Tell us how this
-  went".
+- **Secondary** (card, 1 px rule strong, 40 px): Go back, Refresh now, Choose file.
+- **Row** (secondary, 40 px, 12 rem wide, full width under 40rem): every part's one action (Upload recipients,
+  Review recipients, Upload a different file, Cancel upload, Add sender, Edit sender, Write message, Edit message, Send
+  a test, Send another test, Send another). **Next:** the leading part's row button gets a 2 px navy outline and navy
+  text, never a fill.
+- **Small** (32 px with a 44 px hit area): the pager arrows, Close on the review panel, Copy subject, and "Tell us how
+  this went".
 - **Quiet** (text only, muted): Rename.
 - An `<a>` styled as a button never shows an underline.
 
-### The envelope (signature)
-Kraft, `--shadow-envelope`, padding 24/40/40 px, laid out as the Overview table. **Empty draft:** each part says what
-goes there and offers its own button:
-- From: "No sender name yet. Citizens see it as "Name via Postman"." with Add sender.
-- To: "Nobody yet" at the title size, then "Upload a CSV file with a column named recipient. We check every address
-  before anything is sent." with Upload recipients.
-- The letter: "No subject or message yet. Type {{ in either to add a field from your file, like {{name}}." with
-  Write message.
+### Campaign parts (D-118)
+One card on card paper, one row per part, in this order: **To, From, Message, Test**. Every row has the same
+anatomy:
+- a 2 rem **marker**: the number in a muted circle (To do); the number on navy (Next); a tick on success soft (Done);
+  "!" on danger soft (Fix this); or the number on navy soft (Uploading, Checking, Editing);
+- the **label** (h2) and a **status word**: Done, Next, To do, Fix this, Uploading…, Checking… or Editing. Test shows
+  the Recommended tag instead;
+- a one-line **summary** under the label;
+- **one button** of the same size (12 rem, 40 px) in the same right-hand spot. Under 40rem it goes full width under
+  the summary.
 
-Upload recipients is the visually first action on a fresh draft: a secondary button at full size (40 px) with an
-upload icon, while Add sender and Write message stay small. There is no "Start here" marker (PM default after
-UX-41c). The empty parts and their buttons already give the order.
+The **next part** gets the navy marker, "Next" and a 2 px navy-outlined button. Only one part leads at a time: To,
+then From, then Test (Message is drawn To do while To leads). Done parts get the tick. Send is never in a row.
 
-**Checking or uploading:** the To block shows the progress line ("Checking rows… 7,100 checked so far") in place of
-the count. **Flagged:** the part gets a danger note above its button with the fix wording from the To and From
-views. **On the send sheet** the envelope repeats, with no part buttons. Its "Starts now" stamp is decorative
-(`aria-hidden`, hidden under 40rem) because Starts is a row in the facts. The sheet never shows the email itself: it
-stays the D-009 facts list (PM default).
+| Part | Empty | Done | Other states |
+|---|---|---|---|
+| To | "Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent." with Upload recipients (opens the upload dialog) | "4,812 recipients from flu-oct.csv. 390 rows left out: …" with Review recipients (opens the review panel) | Uploading (file, size, 60%, progress bar, the keep-open hint, Cancel upload); Checking ("Checking rows… N checked so far. You can keep working.", no button); Fix this (the file error or blocker, with Upload a different file or Review recipients); a newer file checking or failed while the old one is kept (D-087) |
+| From | "Add the sender name citizens will see, as "Name via Postman"." with Add sender | "Ministry of Health via Postman. Replies go to …" with Edit sender | Editing: the row grows into Sender name (live "Recipients see: …") and Replies go to, with Save (filled, the only explicit Save, D-095) and Cancel; errors above the field; leaving with unsaved changes asks "Leave without saving?" |
+| Message | "Write the subject and the email. Type {{ to add a field…" with Write message | the subject, with fields as chips, with Edit message | Write and Edit message open the full-width editor view (unchanged, D-118 (4)) |
+| Test | "No test sent yet. It goes to officer@example.gov.sg, filled in with row 2." with Send a test | "Sent at 10:53 am SGT to …, using row 2. It matches the message as it is now." with Send another | Stale: "Changed since your last test (10:42 am SGT)." with Send another test. **Blocked** (D-117, A7): Send a test is `aria-disabled`, described by its reason in `testReason()`'s wording, and the "It goes to …" line is hidden |
+
+**Send** (header, right): the primary button, "Send to 4,812 recipients" with "You'll see a summary before anything is
+sent." under it. When unavailable, it is described by `#send-why`, one paragraph holding the current reason.
+
+**Focus landings (D-117, A1):** each part (`#sec-to`, `#sec-from`, `#sec-message`, `#sec-test`) is `tabindex="-1"`
+with a 2 px navy ring on focus. Pressing an unavailable Send moves focus to the first part that needs work.
+
+### Upload dialog (`/campaigns/:id#upload`)
+Opened by Upload recipients or Upload a different file. A `role="dialog"` sheet titled "Upload recipients" (or
+"Upload a different file", with the note that the current file stays until the new one is checked). It holds the
+columns line, the drag-and-drop zone with Choose file, the limits line, the sample-file link, "Choosing a file starts the upload and closes this. The To row shows its progress." and Cancel. Every file error (Excel, not CSV, over 200 MB, no
+recipient column, too many rows, unreadable, not UTF-8, no rows, upload stopped, our side) shows as a danger note at
+the top of the body and takes focus. Errors the server finds after the dialog closed show on the To row, whose
+"Upload a different file" reopens the dialog with that error shown. **Focus:** opens on Choose file; Escape and Cancel
+close it and return focus to the button that opened it; choosing a file starts the upload, closes the dialog and moves
+focus to the To row (`#sec-to`), whose status line announces the progress.
+
+### Review panel (`/campaigns/:id#review`)
+Opened by Review recipients. A `role="dialog"` right-hand drawer titled "Recipients", with Close at the top and Done
+pinned at the bottom. Its body holds the whole review: the count block (with Upload a different file), Left out with
+the four counts and the opened invalid-rows table (Row, recipient, Why we can't send), zero categories ("None in your
+file."), Keep repeated addresses with its save error, Fields in your message (found, empty rows, missing), "Other
+columns in your file, not used in the message", and "Check a few recipients" with Find a recipient and the first 5.
+**Focus:** opens on the panel's heading; Tab stays inside; Escape, Close and Done close it and return focus to Review
+recipients; Back in the browser closes it (the hash is history).
 
 ### Stamp (status)
-Draft ("Draft, not sent"). It never takes focus or hover, and has `cursor: default`. Screen readers get a "Status: "
+A small perforated badge beside the title: Draft. It never takes focus or hover, and has `cursor: default`. Screen readers get a "Status: "
 prefix. In the campaign list the same statuses are **chips**: Draft (paper deep, ink), Sending (navy soft, navy),
 Sent (success soft, success, check icon), Sent with problems (warning soft, warning, warning icon). The chip is one
 shared component (FE-70).
@@ -399,25 +436,13 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
 2026, 11:04 am SGT". Sent (success) for 9d and for 9e below the D-110 (3a) threshold (D-111 (6)). Starting (navy)
 "Starting". Nobody left (9f) uses Sent.
 
-### Letter
-Card, `--shadow-letter`. The head holds the labelled Subject (fields as chips) and Edit message, then "As row 2 of
-4,812 will see it, tan.ah.kow@example.com" with Previous and Next (unavailable at the ends, with an sr-only "This is
-the first recipient."). Below is the email preview (the sandboxed frame, titled "Email preview for row 2").
-
-### Test part and Send part
-- **Test:** heading "Test" plus a **Recommended** tag (navy soft pill, never red, D-106) while there is no current
-  test. The body says where it goes ("It goes to officer@example.gov.sg, filled in with row 2."), then Send a test.
-  Stale: "Changed since your last test (10:42 am SGT)." with Send another test. Done: "Sent at 10:53 am SGT to …,
-  using row 2. It matches the message as it is now." with Send another. **Blocked** (D-117, A7): wherever the server would refuse a
-  test, "Send a test" is `aria-disabled`, described by `#test-why`, and the "It goes to …" line is hidden. The reason
-  is `testReason()`'s wording, e.g. "Fix the To section first.", "Add a sender name first.", "Wait for your
-  recipients to be checked first.", "Write a subject and message first.", "Add recipients first. Your message uses
-  fields, so the test fills them from a recipient.", or, while From has unsaved edits, "Save or cancel your changes to
-  From first."
-- **Send:** "Starts now, when you send.", the primary button, then "You'll see a summary before anything is sent."
-  When unavailable, it is described by `#send-why`, one paragraph holding the current reason.
-- **Focus landings (D-117, A1):** each part (`#sec-to`, `#sec-from`, `#sec-message`, `#sec-test`) is `tabindex="-1"`
-  with a 2 px navy ring on focus. Pressing an unavailable Send moves focus to the first part that needs work.
+### Preview sheet ("What citizens will read")
+The email preview drawn as a sheet of paper: card paper, a 1 px rule, a slight shadow, one fold crease at 38%. Its
+head says "As row 2 of 4,812 will see it, tan.ah.kow@example.com" with Previous and Next (unavailable at the ends, with
+an sr-only "This is the first recipient."). Below are the sender, the subject and the email (the sandboxed frame,
+titled "Email preview for row 2"). With no recipients, fields show as chips with "Fields show as {{name}} until you add
+recipients…". With no message, it is a blank ruled sheet saying "Your email will appear here as citizens will see it,
+once you write a subject and message."
 
 ### Send sheet (dialog)
 An alert dialog, `role="alertdialog"`, focus on Go back when it opens, backdrop clicks ignored. Order: title, error
@@ -486,8 +511,8 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 ## Do's and Don'ts
 
 ### Do:
-- **Do** set the receiving count as the largest type on the envelope, in the sheet and on the status page.
-- **Do** keep each envelope part's button directly under the part it changes, in the small button style.
+- **Do** set the receiving count as the largest type in the send sheet and on the status page, and in bold in the To row.
+- **Do** give every part row the same anatomy and its one button in the same right-hand spot.
 - **Do** show the stamp and postmark as text with a "Status: " prefix for screen readers.
 - **Do** keep running text on smooth card paper. The rough texture is for the page ground only.
 - **Do** say "SGT" after every time and name the file with every count.
@@ -495,7 +520,7 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 ### Don't:
 - **Don't** fill any button but the one primary with navy, and never make Test look like a warning (D-106 (5)).
 - **Don't** make the stamp or postmark interactive, dashed or hoverable. They are statuses.
-- **Don't** use kraft outside the envelope, or stamp red outside the logo mark.
+- **Don't** put controls inside an illustration, and don't use kraft outside the envelope (send sheet, status page) or stamp red outside the logo mark.
 - **Don't** add a second font family or any mono font file. Use system mono if code ever needs one.
 - **Don't** animate counts or the texture. Animate only `transform` and `opacity`, plus colour on controls.
 - **Don't** show the gov.sg masthead on signed-in officer screens.

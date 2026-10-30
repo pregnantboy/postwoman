@@ -32,12 +32,13 @@ SWITCH = '''<script>
   document.body.dataset.state = s;
   document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
   document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
-  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes('ready'); });
-  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes('ready')) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
 </script>'''
 
 
-def page(name, title, desc, states, default, body, css='', inert_shell=False, skip=True):
+def page(name, title, desc, states, default, body, css='', inert_shell=False, skip=True, body_attrs=''):
     inert = ' inert' if inert_shell else ''
     html = f'''<!doctype html>
 <html lang="en-SG">
@@ -53,7 +54,7 @@ def page(name, title, desc, states, default, body, css='', inert_shell=False, sk
 {css}
 </style>
 </head>
-<body data-default="{default}">
+<body data-default="{default}"{body_attrs}>
 {'<a class="skip" href="#main">Skip to main content</a>' if skip and not inert_shell else ''}
 {BAR.replace('{inert}', inert)}
 {body}

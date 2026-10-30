@@ -11,46 +11,83 @@
 <link rel="stylesheet" href="./app.css">
 <style>
 
-  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
-  .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-2xl); align-items: start; }
-  .letter { margin: calc(-1 * var(--space-md)) var(--space-xl) 0; position: relative; z-index: var(--z-base); }
-  .letter__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-md); align-items: center; padding: var(--space-md) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
-  .letter__head .subj { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.02em; line-height: 1.25; }
-  .letter__head .row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
-  .letter__head .row .btn { min-width: 32px; min-height: 32px; padding: 0; }
-  .subjline { margin: 0; } .subjline dt { color: var(--color-muted); font-size: var(--text-sm); } .subjline dd { margin: 0; }
+  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif;
+    --color-crease: color-mix(in oklab, var(--color-paper-2) 92%, var(--color-ink)); }
+  .back { display: inline-block; color: var(--color-muted); margin-bottom: var(--space-xs); }
+  .phead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: var(--space-md) var(--space-xl); margin-bottom: var(--space-xl); }
+  .phead__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); min-width: 0; }
+  .phead__send { display: grid; justify-items: end; gap: var(--space-2xs); max-width: 20rem; text-align: right; }
+  .phead__send .btn { min-width: 16rem; }
+  .why { font-weight: 600; color: var(--color-ink); }
+  .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(-2deg); }
+  .banner { margin-bottom: var(--space-lg); } .banner h2 { margin-bottom: var(--space-2xs); } .banner p { margin-bottom: var(--space-sm); }
+  .unsaved { margin: 0 0 var(--space-lg); padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
+  .unsaved .kept { padding: var(--space-xs) var(--space-sm); background: var(--color-paper-3); border-radius: 4px; }
+
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: var(--space-2xl); align-items: start; }
+  .parts { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: 0 2px 6px -3px var(--color-shadow); }
+  .part { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .part:last-child { border-bottom: 0; }
+  .part:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: var(--radius-card); }
+  .part__row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 12rem; grid-template-areas: "mk head act" ". sum act"; gap: var(--space-2xs) var(--space-md); padding: var(--space-lg); align-items: start; }
+  .parts > .part__row { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .mk { grid-area: mk; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--text-sm); color: var(--color-muted); border: var(--rule-hair) solid var(--color-rule-2); background: var(--color-paper); }
+  .mk--next { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+  .mk--done { background: var(--color-ok-soft); border-color: var(--color-ok-rule); color: var(--color-ok); }
+  .mk--fix { background: var(--color-bad-soft); border-color: var(--color-bad-rule); color: var(--color-bad); }
+  .mk--busy { background: var(--color-accent-soft); border-color: var(--color-accent-soft); color: var(--color-accent); }
+  .part__head { grid-area: head; display: flex; align-items: center; gap: var(--space-xs); min-height: 2rem; }
+  .part__head h2 { font-size: var(--text-lg); }
+  .part__sum { grid-area: sum; color: var(--color-ink-2); max-width: 54ch; }
+  .part__sum > span:not(.field), .part__sum > progress, .part__sum > form { display: block; margin-top: var(--space-2xs); }
+  .part__sum > span.row-err { display: grid; }
+  .part__sum .hint { color: var(--color-muted); font-size: var(--text-sm); }
+  .part__act { grid-area: act; display: flex; justify-content: flex-end; align-self: center; }
+  .st { font-size: var(--text-sm); color: var(--color-muted); }
+  .st--done { color: var(--color-ok); font-weight: 600; }
+  .st--next, .st--busy { color: var(--color-accent); font-weight: 600; }
+  .st--fix { color: var(--color-bad); font-weight: 600; }
+  .tag { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.7; }
+  .row-err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); color: var(--color-bad); font-weight: 600; }
+  .row-err .icon { margin-top: var(--space-2xs); }
+  .note-in { color: var(--color-ink); }
+  .btn--row { width: 100%; }
+  .btn--next { border: 2px solid var(--color-accent); color: var(--color-accent); font-weight: 600; }
+  .btn--next:hover { background: var(--color-accent-soft); }
+  progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
+  /* From in place: the row grows into its form */
+  .from-edit { display: grid; gap: var(--space-md); max-width: 28rem; margin-top: var(--space-xs); }
+  .from-acts { display: flex; gap: var(--space-sm); }
+  .part__row:has(.from-edit) { grid-template-areas: "mk head head" ". sum sum"; }
+
+  .aside-h { font-size: var(--text-md); color: var(--color-muted); font-weight: 400; margin-bottom: var(--space-sm); }
+  .paper { position: relative; border: var(--rule-hair) solid var(--color-rule); border-radius: 2px; box-shadow: 0 10px 24px -14px var(--color-shadow), 0 1px 2px var(--color-shadow);
+    background: linear-gradient(to bottom, var(--color-paper-2) 0 38%, var(--color-crease) 38% calc(38% + 1px), var(--color-paper-2) calc(38% + 1px)); }
+  .paper__head { padding: var(--space-md) var(--space-lg) 0; }
+  .paper .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .note-line { color: var(--color-muted); font-size: var(--text-sm); }
+  .pg { display: flex; gap: var(--space-2xs); } .pg .btn { min-width: 32px; padding: 0; }
   .mail { padding: var(--space-md) var(--space-lg) var(--space-lg); }
+  .mail__from { display: grid; font-size: var(--text-sm); margin-bottom: var(--space-sm); }
   .mail__mast { background: var(--color-mail-band); color: var(--color-mail-ink); font: var(--text-xs)/1.6 var(--font-mail); padding: var(--space-2xs) var(--space-md); }
   .mail__body { background: var(--color-mail-paper); color: var(--color-mail-ink); font-family: var(--font-mail); line-height: 1.55; padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule); }
   .mail__body p, .mail__body ul { margin: 0 0 var(--space-sm); }
-  .letter--empty { display: grid; gap: var(--space-xs); justify-items: start; padding: var(--space-xl) var(--space-lg) var(--space-lg); }
-  .count--empty { font-size: var(--text-3xl) !important; color: var(--color-ink-2) !important; }
-  .part-note { margin-top: var(--space-xs); }
-  .envelope__to .note p { border: 0; margin: 0; padding: 0; }
-  .from-edit { display: grid; gap: var(--space-md); max-width: 26rem; padding: var(--space-md); background: var(--color-paper-2); border-radius: var(--radius-card); border: var(--rule-hair) solid var(--color-kraft-2); }
-  .from-acts { display: flex; gap: var(--space-sm); }
-  .banner { margin-bottom: var(--space-lg); }
-  .banner h2 { margin-bottom: var(--space-2xs); }
-  .banner p { margin-bottom: var(--space-sm); }
-  .unsaved { margin: 0 0 var(--space-lg); padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; }
-  .unsaved .kept { padding: var(--space-xs) var(--space-sm); background: var(--color-paper-3); border-radius: 4px; }
-  .sk { display: block; height: 1em; border-radius: 4px; background: var(--color-kraft-2); }
-  .side .sk { background: var(--color-rule); }
-  .sk-env { min-height: 22rem; align-content: start; }
-  .sk-stamp { width: 96px; height: 112px; grid-column: 2; grid-row: 1 / span 2; }
-  .sk-count { width: 18rem; height: 3.5rem; grid-column: 1 / -1; justify-self: center; }
-  .sk-btn { width: 100%; height: 48px; border-radius: var(--radius-pill); }
-  .side { display: grid; gap: var(--space-lg); padding-top: var(--space-xs); }
-  .side section { display: grid; gap: var(--space-xs); justify-items: start; padding-bottom: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
-  .side section:last-child { border-bottom: 0; }
-  .side .btn--primary { width: 100%; }
-  .why { font-weight: 600; color: var(--color-ink); }
-  .part:focus { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-card); }
-  .part--to { grid-column: 1 / -1; display: grid; justify-items: center; }
-  .side .part { display: grid; }
-  .sechead { display: flex; align-items: center; gap: var(--space-xs); }
-  .tag { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.7; }
-  @media (max-width: 40rem) { .letter { margin: var(--space-md) 0 0; } .letter__head { grid-template-columns: minmax(0, 1fr); } .mail { padding: var(--space-sm); } .envelope .count { font-size: var(--text-4xl); } }
+  .paper--blank { min-height: 20rem; padding: var(--space-xl) var(--space-lg); background: repeating-linear-gradient(to bottom, transparent 0 31px, var(--color-rule) 31px 32px), var(--color-paper-2); }
+  .sk { display: block; height: 1em; border-radius: 4px; background: var(--color-rule); }
+  .sk-title { width: 22rem; max-width: 70vw; height: 2.2rem; }
+  .sk-btn { width: 16rem; height: 48px; border-radius: var(--radius-pill); }
+  .parts .sk-btn { width: 100%; height: 40px; }
+
+  @media (max-width: 60rem) { .split { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) {
+    .phead { grid-template-columns: minmax(0, 1fr); }
+    .phead__send { justify-items: stretch; text-align: left; max-width: none; width: 100%; }
+    .phead__send .btn, .phead__send .sk-btn { min-width: 0; width: 100%; }
+    .part__row, .part__row:has(.from-edit) { grid-template-columns: 2rem minmax(0, 1fr); grid-template-areas: "mk head" ". sum" ". act"; padding: var(--space-md); gap: var(--space-xs) var(--space-sm); }
+    .part__act { justify-content: stretch; }
+    .mail { padding: var(--space-sm); }
+  }
 
   #send-summary { display: grid; gap: var(--space-sm); }
   dl.envelope__to { margin: 0; } dl.envelope__to dd { margin: 0; }
@@ -69,172 +106,268 @@
   </div>
 </header>
 <main class="container" inert>
-  <div class="head">
-    <a class="back link" href="list.html">Back to campaigns</a>
-    <h1>Flu jab reminder, Oct 2026</h1>
-    <span class="muted" data-bhide="new loading load-error">Saved at 10:51 am SGT</span>
-    <span class="muted" data-bshow="new">Draft created at 10:12 am SGT</span>
-    <button class="btn btn--quiet" type="button" data-bhide="loading load-error">Rename</button>
+  <a class="back link" href="list.html">Back to campaigns</a>
+  <div class="phead">
+    <div class="phead__title">
+      <h1 data-bhide="loading load-error">Flu jab reminder, Oct 2026</h1>
+      <span class="sk sk-title" aria-hidden="true" data-bshow="loading load-error"></span>
+      <p class="stamp stamp--badge" data-bhide="loading load-error"><span class="visually-hidden">Status: </span>Draft</p>
+      <span class="muted" data-bhide="new loading load-error">Saved at 10:51 am SGT</span><span class="muted" data-bshow="new">Draft created at 10:12 am SGT</span>
+      <button class="btn btn--quiet" type="button" data-bhide="loading load-error">Rename</button>
+    </div>
+    <div class="phead__send" data-bhide="load-error">
+      <span class="sk sk-btn" aria-hidden="true" data-bshow="loading"></span>
+      <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">Send to 4,812 recipients</button>
+      <p class="muted" id="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">You’ll see a summary before anything is sent.</p>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested stale newer-failed conflict timeout loading">Send</button>
+      <p class="why" id="send-why" data-bhide="ready tested stale newer-failed conflict timeout loading"><span data-bshow="new">To send: add recipients, a sender name and a message.</span><span data-bshow="nofile">To send: add recipients.</span><span data-bshow="uploading">To send: add recipients.</span><span data-bshow="partial">To send: add a sender name.</span><span data-bshow="checking">Wait for your recipients to be checked.</span><span data-bshow="newer-checking">Wait for your recipients to be checked.</span><span data-bshow="flagged">Fix the flagged section first: To.</span><span data-bshow="nobody">Fix the flagged section first: To.</span><span data-bshow="to-error">Fix the flagged section first: To.</span><span data-bshow="from-edit">Save or cancel your changes to From first.</span><span data-bshow="from-error">Save or cancel your changes to From first.</span><span data-bshow="leave">Save or cancel your changes to From first.</span></p>
+    </div>
   </div>
+
+  <p class="muted" role="status" data-bshow="loading">Loading campaign…</p>
+  <div class="note note--error" role="alert" data-bshow="load-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p>We couldn’t load this campaign. Check your connection and try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
   <div class="note note--warn banner" role="region" aria-labelledby="conflict-h" tabindex="-1" data-bshow="conflict"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div>
     <h2 id="conflict-h">This draft was changed somewhere else</h2>
     <p>A newer version was saved at 10:49 am SGT, in another tab, window or device. Your latest changes weren’t saved, so nothing was overwritten. Copy anything you want to keep, then load the latest version.</p>
     <button class="btn btn--primary" type="button">Load the latest version</button>
   </div></div>
-  <section class="letter unsaved" aria-labelledby="unsaved-h" data-bshow="conflict">
+  <section class="unsaved" aria-labelledby="unsaved-h" data-bshow="conflict">
     <h2 id="unsaved-h">Your unsaved changes</h2>
     <h3>Subject</h3>
     <p class="kept">Your free flu jab is ready, {{name}}: bring your NRIC</p>
     <button class="btn btn--sm" type="button">Copy subject</button>
   </section>
-  <p class="muted" role="status" data-bshow="loading">Loading campaign…</p>
-  <div class="note note--error" role="alert" data-bshow="load-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p>We couldn’t load this campaign. Check your connection and try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
-  <div class="split" data-bshow="loading" aria-hidden="true">
-    <div class="envelope sk-env"><span class="sk" style="width: 14rem"></span><span class="sk sk-stamp"></span><span class="sk sk-count"></span></div>
-    <aside class="side"><section><span class="sk" style="width: 6rem"></span><span class="sk" style="width: 100%"></span></section><section><span class="sk" style="width: 5rem"></span><span class="sk sk-btn"></span></section></aside>
-  </div>
-  <div class="split" data-bhide="loading load-error">
-    <div>
-      <section class="envelope" aria-labelledby="env-h">
-        <h2 id="env-h" class="visually-hidden">Who it goes to and who it’s from</h2>
-        <div class="part" id="sec-from" tabindex="-1">
-        <div data-bshow="checking flagged ready tested stale newer-checking newer-failed nobody conflict timeout nofile">
-          <dl class="envelope__from">
-            <dt>From</dt><dd>Ministry of Health via Postman</dd>
-            <dt>Replies go to</dt><dd>officer@example.gov.sg</dd>
-          </dl>
-          <button class="btn btn--sm part-act" type="button">Edit sender</button>
-        </div>
-        <div data-bshow="new partial">
-          <dl class="envelope__from">
-            <dt>From</dt><dd class="todo">No sender name yet. Citizens see it as “Name via Postman”.</dd>
-          </dl>
-          <button class="btn btn--sm part-act" type="button">Add sender</button>
-        </div>
-        <form class="from-edit" data-bshow="from-edit from-error leave" aria-label="Edit sender" action="#" novalidate>
-          <div class="field-row">
-            <label for="fname">Sender name</label>
-            <p class="hint" id="fname-hint" aria-live="polite">Recipients see: Ministry of Health via Postman</p>
-            <input class="input" id="fname" aria-describedby="fname-hint" value="Ministry of Health" data-bhide="leave"><input class="input" aria-label="Sender name" value="Ministry of Health, Flu Team" data-bshow="leave">
+
+  <div class="split" data-bhide="load-error">
+    <div class="parts" data-bhide="loading">
+        <section class="part" id="sec-to" tabindex="-1" aria-label="To">
+          <div class="part__row" data-bshow="new nofile">
+            <span class="mk mk--next" aria-hidden="true">1</span>
+            <div class="part__head"><h2 id="h-to-new">To</h2><span class="st st--next">Next</span></div>
+            <div class="part__sum">Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent.</div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a></div>
           </div>
-          <div class="field-row">
-            <label for="freply">Replies go to</label>
-            <p class="hint" id="freply-hint">Leave blank to get replies at officer@example.gov.sg.</p>
-            <p class="err" id="freply-err" data-bshow="from-error">Enter an email address in the format name@example.com.</p>
-            <input class="input" id="freply" aria-describedby="freply-hint" data-bhide="from-error" value="">
-            <input class="input" aria-label="Replies go to" aria-invalid="true" aria-describedby="freply-err freply-hint" data-bshow="from-error" value="flu-team@moh">
+          <div class="part__row" data-bshow="uploading">
+            <span class="mk mk--busy" aria-hidden="true">1</span>
+            <div class="part__head"><h2 id="h-to-uploading">To</h2><span class="st st--busy">Uploading…</span></div>
+            <div class="part__sum"><span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button">Cancel upload</button></div>
           </div>
-          <div class="from-acts"><button class="btn btn--primary" type="submit">Save</button><button class="btn" type="button">Cancel</button></div>
-        </form>
-        </div>
-        <p class="stamp "><span class="visually-hidden">Status: </span>Draft<small>not sent</small></p>
-        <div class="part part--to" id="sec-to" tabindex="-1">
-        <div class="envelope__to" data-bshow="partial ready tested stale from-edit from-error leave conflict timeout">
-          <span class="lbl">To</span>
-          <strong class="count">4,812 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p>
-          <p>390 rows left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.</p>
-          <a class="btn btn--sm part-act" href="recipients.html#review">Review recipients</a>
-        </div>
-        <div class="envelope__to" data-bshow="flagged">
-          <span class="lbl">To</span>
-          <strong class="count">4,812 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p>
-          <div class="note note--error part-note" id="to-flag" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.</p></div>
-          <a class="btn btn--sm part-act" href="recipients.html#review">Review recipients</a>
-        </div>
-        <div class="envelope__to" data-bshow="checking">
-          <span class="lbl">To</span>
-          <strong class="count count--empty">Checking…</strong>
-          <p>flu-oct.csv, uploaded</p>
-          <p role="status">Checking rows… 7,100 checked so far</p>
-          <p class="todo">You can keep working. We’ll show the count when it’s done.</p>
-          <a class="btn btn--sm part-act" href="recipients.html#checking">See progress</a>
-        </div>
-        <div class="envelope__to" data-bshow="new nofile">
-          <span class="lbl">To</span>
-          <strong class="count count--empty">Nobody yet</strong>
-          <p class="todo">Upload a CSV file with a column named recipient. We check every address before anything is sent.</p>
-          <a class="btn part-act" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a>
-        </div>
-        <div class="envelope__to" data-bshow="newer-checking newer-failed">
-          <span class="lbl">To</span>
-          <strong class="count">4,812 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p>
-          <div class="note part-note" data-bshow="newer-checking"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><p role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</p></div>
-          <div class="note note--error part-note" data-bshow="newer-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>flu-oct-v2.csv couldn’t be used, so this campaign keeps using flu-oct.csv (4,812 recipients).</p></div>
-          <a class="btn btn--sm part-act" href="recipients.html#review">Review recipients</a>
-        </div>
-        <div class="envelope__to" data-bshow="nobody">
-          <span class="lbl">To</span>
-          <strong class="count">0 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p>
-          <div class="note note--error part-note" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>Upload a different file: no one in flu-oct.csv can receive this email.</p></div>
-          <a class="btn btn--sm part-act" href="recipients.html#review">Review recipients</a>
-        </div>
-        </div>
-      </section>
-      <div class="part" id="sec-message" tabindex="-1">
-      <section class="letter" aria-label="The email" data-bhide="new loading load-error">
-        <div class="letter__head">
-          <dl class="subjline"><dt>Subject</dt><dd class="subj">Your free flu jab is ready, <span class="field">{{name}}</span></dd></dl>
-          <button class="btn btn--sm" type="button">Edit message</button>
-          <div class="row" data-bhide="checking nofile">
+          <div class="part__row" data-bshow="checking">
+            <span class="mk mk--busy" aria-hidden="true">1</span>
+            <div class="part__head"><h2 id="h-to-checking">To</h2><span class="st st--busy">Checking…</span></div>
+            <div class="part__sum"><span>flu-oct.csv, uploaded.</span><span role="status">Checking rows… 7,100 checked so far. You can keep working.</span></div>
+            <div class="part__act"></div>
+          </div>
+          <div class="part__row" data-bshow="to-error">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-to-error">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>We couldn’t find a recipient column in flu-oct.csv. Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to recipient, save the file, and upload it again.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#err-column"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="partial from-edit from-error leave ready tested stale conflict timeout">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-to-partial">To</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv. 390 rows left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.</div>
+            <div class="part__act"><a class="btn btn--row" href="recipients.html#review">Review recipients</a></div>
+          </div>
+          <div class="part__row" data-bshow="flagged">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-flagged">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.</span></span></div>
+            <div class="part__act"><a class="btn btn--row" href="recipients.html#review-missing">Review recipients</a></div>
+          </div>
+          <div class="part__row" data-bshow="nobody">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-nobody">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Upload a different file: no one in flu-oct.csv can receive this email.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload-replace"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="newer-checking">
+            <span class="mk mk--busy" aria-hidden="true">1</span>
+            <div class="part__head"><h2 id="h-to-newer-checking">To</h2><span class="st st--busy">Checking…</span></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="note-in" role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</span></div>
+            <div class="part__act"><a class="btn btn--row" href="recipients.html#review">Review recipients</a></div>
+          </div>
+          <div class="part__row" data-bshow="newer-failed">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-to-newer-failed">To</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct-v2.csv couldn’t be used, so this campaign keeps using flu-oct.csv (4,812 recipients).</span></span></div>
+            <div class="part__act"><a class="btn btn--row" href="recipients.html#review">Review recipients</a></div>
+          </div>
+        </section>
+        <section class="part" id="sec-from" tabindex="-1" aria-label="From">
+          <div class="part__row" data-bshow="new">
+            <span class="mk mk--todo" aria-hidden="true">2</span>
+            <div class="part__head"><h2 id="h-from-new">From</h2><span class="st st--todo">To do</span></div>
+            <div class="part__sum">Add the sender name citizens will see, as “Name via Postman”.</div>
+            <div class="part__act"><button class="btn btn--row" type="button">Add sender</button></div>
+          </div>
+          <div class="part__row" data-bshow="nofile uploading checking to-error flagged nobody ready tested stale newer-checking newer-failed conflict timeout">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-from-nofile">From</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>Ministry of Health via Postman</strong>. Replies go to officer@example.gov.sg.</div>
+            <div class="part__act"><button class="btn btn--row" type="button">Edit sender</button></div>
+          </div>
+          <div class="part__row" data-bshow="partial">
+            <span class="mk mk--next" aria-hidden="true">2</span>
+            <div class="part__head"><h2 id="h-from-partial">From</h2><span class="st st--next">Next</span></div>
+            <div class="part__sum">Add the sender name citizens will see, as “Name via Postman”.</div>
+            <div class="part__act"><button class="btn btn--row btn--next" type="button">Add sender</button></div>
+          </div>
+          <div class="part__row" data-bshow="from-edit from-error leave">
+            <span class="mk mk--busy" aria-hidden="true">2</span>
+            <div class="part__head"><h2 id="h-from-from-edit">From</h2><span class="st st--busy">Editing</span></div>
+            <div class="part__sum"><form class="from-edit" aria-label="Edit sender" action="#" novalidate>
+              <div class="field-row"><label for="fname">Sender name</label><p class="hint" id="fname-hint" aria-live="polite">Recipients see: Ministry of Health via Postman</p>
+                <input class="input" id="fname" aria-describedby="fname-hint" value="Ministry of Health"></div>
+              <div class="field-row"><label for="freply">Replies go to</label><p class="hint" id="freply-hint">Leave blank to get replies at officer@example.gov.sg.</p>
+                <p class="err" id="freply-err" data-bshow="from-error">Enter an email address in the format name@example.com.</p>
+                <input class="input" id="freply" aria-describedby="freply-hint" data-bhide="from-error leave" value="">
+                <input class="input" aria-label="Replies go to" aria-invalid="true" aria-describedby="freply-err freply-hint" data-bshow="from-error" value="flu-team@moh">
+                <input class="input" aria-label="Replies go to" aria-describedby="freply-hint" data-bshow="leave" value="flu-team@example.gov.sg"></div>
+              <div class="from-acts"><button class="btn btn--primary" type="submit">Save</button><button class="btn" type="button">Cancel</button></div>
+            </form></div>
+            <div class="part__act"></div>
+          </div>
+        </section>
+        <section class="part" id="sec-message" tabindex="-1" aria-label="Message">
+          <div class="part__row" data-bshow="new">
+            <span class="mk mk--todo" aria-hidden="true">3</span>
+            <div class="part__head"><h2 id="h-message-new">Message</h2><span class="st st--todo">To do</span></div>
+            <div class="part__sum">Write the subject and the email. Type {{ to add a field from your file, like <span class="field">{{name}}</span>.</div>
+            <div class="part__act"><button class="btn btn--row" type="button">Write message</button></div>
+          </div>
+          <div class="part__row" data-bshow="nofile uploading checking to-error partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-message-nofile">Message</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>Your free flu jab is ready, <span class="field">{{name}}</span></strong></div>
+            <div class="part__act"><button class="btn btn--row" type="button">Edit message</button></div>
+          </div>
+        </section>
+        <section class="part" id="sec-test" tabindex="-1" aria-label="Test">
+          <div class="part__row" data-bshow="new">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-new">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-new">Write a subject and message first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-new">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="nofile">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-nofile">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-nofile">Add recipients first. Your message uses fields, so the test fills them from a recipient.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-nofile">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="uploading">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-uploading">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-uploading">Add recipients first. Your message uses fields, so the test fills them from a recipient.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-uploading">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="checking">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-checking">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-checking">Wait for your recipients to be checked first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-checking">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="to-error">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-to-error">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="partial">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-partial">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-partial">Add a sender name first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-partial">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="from-edit">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-from-edit">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-from-edit">Save or cancel your changes to From first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-from-edit">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="from-error">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-from-error">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-from-error">Save or cancel your changes to From first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-from-error">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="leave">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-leave">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-leave">Save or cancel your changes to From first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-leave">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="flagged">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-flagged">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-flagged">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-flagged">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="nobody">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-nobody">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-nobody">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-nobody">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="ready">
+            <span class="mk mk--next" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-ready">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</div>
+            <div class="part__act"><button class="btn btn--row btn--next" type="button">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="tested">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-test-tested">Test</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum">Sent at 10:53 am SGT to officer@example.gov.sg, using row 2. It matches the message as it is now.</div>
+            <div class="part__act"><button class="btn btn--row" type="button">Send another</button></div>
+          </div>
+          <div class="part__row" data-bshow="stale">
+            <span class="mk mk--next" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-stale">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum">Changed since your last test (10:42 am SGT).</div>
+            <div class="part__act"><button class="btn btn--row btn--next" type="button">Send another test</button></div>
+          </div>
+          <div class="part__row" data-bshow="newer-checking">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-newer-checking">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-newer-checking">Wait for your recipients to be checked first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-newer-checking">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="newer-failed conflict timeout">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-newer-failed">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</div>
+            <div class="part__act"><button class="btn btn--row" type="button">Send a test</button></div>
+          </div>
+        </section>
+    </div>
+    <div class="parts" data-bshow="loading"><div class="part__row" aria-hidden="true"><span class="mk"></span><span class="sk" style="width: 6rem"></span><span class="sk part__sum" style="width: 80%"></span><span class="sk sk-btn part__act"></span></div><div class="part__row" aria-hidden="true"><span class="mk"></span><span class="sk" style="width: 6rem"></span><span class="sk part__sum" style="width: 80%"></span><span class="sk sk-btn part__act"></span></div><div class="part__row" aria-hidden="true"><span class="mk"></span><span class="sk" style="width: 6rem"></span><span class="sk part__sum" style="width: 80%"></span><span class="sk sk-btn part__act"></span></div><div class="part__row" aria-hidden="true"><span class="mk"></span><span class="sk" style="width: 6rem"></span><span class="sk part__sum" style="width: 80%"></span><span class="sk sk-btn part__act"></span></div></div>
+    <aside class="sheet-wrap" aria-labelledby="letter-h" data-bhide="loading load-error">
+      <h2 id="letter-h" class="aside-h">What citizens will read</h2>
+      <div class="paper" data-bhide="new">
+        <div class="paper__head">
+          <div class="row" data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">
             <span>As row 2 of 4,812 will see it, tan.ah.kow@example.com</span>
-            <button class="btn" type="button" aria-label="Previous recipient" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-            <button class="btn" type="button" aria-label="Next recipient"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+            <span class="pg"><button class="btn btn--sm" type="button" aria-label="Previous recipient" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button class="btn btn--sm" type="button" aria-label="Next recipient"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span>
           </div>
-          <p class="row" data-bshow="checking">Fields show as <span class="field">{{name}}</span> until your recipients are checked.</p>
-          <p class="row" data-bshow="nofile">Fields show as <span class="field">{{name}}</span> until you add recipients. Then you can preview each recipient’s email.</p>
+          <p class="note-line" data-bshow="nofile uploading to-error">Fields show as <span class="field">{{name}}</span> until you add recipients. Then you can preview each recipient’s email.</p>
+          <p class="note-line" data-bshow="checking">Fields show as <span class="field">{{name}}</span> until your recipients are checked.</p>
         </div>
         <div class="mail">
+          <p class="mail__from"><strong>Ministry of Health via Postman</strong><span data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Your free flu jab is ready, Tan Ah Kow</span><span data-bhide="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Your free flu jab is ready, <span class="field">{{name}}</span></span></p>
           <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
           <div class="mail__body">
-            <p>Dear Tan Ah Kow,</p>
+            <p data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Dear Tan Ah Kow,</p><p data-bhide="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Dear <span class="field">{{name}}</span>,</p>
             <p>Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p>
             <p><strong>What to bring</strong></p>
             <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
           </div>
         </div>
-      </section>
-      <section class="letter letter--empty" aria-labelledby="letter-h2" data-bshow="new">
-        <h2 id="letter-h2">The email</h2>
-        <p class="todo">No subject or message yet. Type {{ in either to add a field from your file, like <span class="field">{{name}}</span>.</p>
-        <button class="btn btn--sm" type="button">Write message</button>
-      </section>
       </div>
-    </div>
-    <aside class="side" aria-label="Test and send">
-      <div class="part" id="sec-test" tabindex="-1">
-      <section data-bshow="ready conflict timeout newer-failed">
-        <div class="sechead"><h2>Test</h2><span class="tag">Recommended</span></div>
-        <p class="muted">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</p>
-        <button class="btn" type="button">Send a test</button>
-      </section>
-      <section data-bshow="new nofile partial checking flagged from-edit from-error leave newer-checking nobody">
-        <div class="sechead"><h2>Test</h2><span class="tag">Recommended</span></div>
-        <button class="btn" type="button" aria-disabled="true" aria-describedby="test-why">Send a test</button>
-        <p class="why" id="test-why"><span data-bshow="new">Write a subject and message first.</span><span data-bshow="nofile">Add recipients first. Your message uses fields, so the test fills them from a recipient.</span><span data-bshow="partial">Add a sender name first.</span><span data-bshow="checking newer-checking">Wait for your recipients to be checked first.</span><span data-bshow="flagged nobody">Fix the To section first.</span><span data-bshow="from-edit from-error leave">Save or cancel your changes to From first.</span></p>
-      </section>
-      <section data-bshow="stale">
-        <div class="sechead"><h2>Test</h2><span class="tag">Recommended</span></div>
-        <p class="muted">Changed since your last test (10:42 am SGT).</p>
-        <button class="btn" type="button">Send another test</button>
-      </section>
-      <section data-bshow="tested">
-        <h2>Test</h2>
-        <p class="muted">Sent at 10:53 am SGT to officer@example.gov.sg, using row 2. It matches the message as it is now.</p>
-        <button class="btn btn--sm" type="button">Send another</button>
-      </section>
-      </div>
-      <section>
-        <h2>Send</h2>
-        <p class="muted">Starts now, when you send.</p>
-        <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">Send to 4,812 recipients</button>
-        <p class="muted" id="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">You’ll see a summary before anything is sent.</p>
-        <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested stale newer-failed conflict timeout">Send</button>
-        <p class="why" id="send-why" data-bhide="ready tested stale newer-failed conflict timeout"><span data-bshow="new">To send: add recipients, a sender name and a message.</span><span data-bshow="nofile">To send: add recipients.</span><span data-bshow="partial">To send: add a sender name.</span><span data-bshow="checking newer-checking">Wait for your recipients to be checked.</span><span data-bshow="flagged nobody">Fix the flagged section first: To.</span><span data-bshow="from-edit from-error leave">Save or cancel your changes to From first.</span></p>
-      </section>
+      <div class="paper paper--blank" data-bshow="new"><p class="muted">Your email will appear here as citizens will see it, once you write a subject and message.</p></div>
     </aside>
   </div>
 </main>
@@ -299,8 +432,9 @@
   document.body.dataset.state = s;
   document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
   document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
-  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes('ready'); });
-  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes('ready')) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
 </script>
 </body>
 </html>

@@ -12,7 +12,7 @@ ERRS = {
     'err-network': ('The upload stopped', 'Check your connection, then try again. flu-oct.csv is still selected.'),
     'err-server': ('We couldn’t check flu-oct.csv', 'Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.'),
 }
-STATES = ['upload', 'uploading', 'checking'] + list(ERRS) + ['review', 'review-invalid', 'review-zero', 'review-missing', 'review-keep-error']
+STATES = ['upload', 'upload-replace'] + list(ERRS) + ['review', 'review-invalid', 'review-zero', 'review-missing', 'review-keep-error']
 E = ' '.join(ERRS)
 
 errs = ''.join(f'''
@@ -29,45 +29,37 @@ invalid = ''.join(f'<tr role="row"><td role="cell" class="n"><span class="pfx">R
 FIRST = [('2', 'tan.ah.kow@example.com', 'Tan Ah Kow', 'Bukit Batok Polyclinic', '24 Oct 2026, 10:00 am'), ('3', 'lim.mei@example.com', 'Lim Mei', 'Bukit Batok Polyclinic', '24 Oct 2026, 10:30 am'), ('4', 'siti.n@example.com', 'Siti Nurhaliza', 'Jurong Polyclinic', '25 Oct 2026, 9:00 am'), ('5', 'raj.k@example.com', 'Raj Kumar', 'Jurong Polyclinic', '25 Oct 2026, 9:15 am'), ('6', 'wong.mh@example.com', 'Wong Mei Hua', 'Ang Mo Kio Polyclinic', '26 Oct 2026, 2:00 pm')]
 first = ''.join(f'<tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>{r}</td><th scope="row" role="rowheader">{e}</th><td role="cell"><span class="pfx">name </span>{a}</td><td role="cell"><span class="pfx">clinic </span>{b}</td><td role="cell"><span class="pfx">date </span>{c}</td></tr>' for r, e, a, b, c in FIRST)
 
-body = f'''<main id="main" class="container">
-  <div class="head">
-    <a class="back link" href="campaign.html">Back to Flu jab reminder, Oct 2026</a>
-    <h1>Recipients</h1>
-  </div>
 
-  <div class="split">
-    <div class="main-col">
-      <section class="drop" data-show="upload {E}" aria-labelledby="up-h">
-        <h2 id="up-h">Upload a CSV file with the people who should get this email</h2>
-        {errs}
-        <div class="zone">
-          <p>Drag a CSV file here, or</p>
-          <button class="btn" type="button">Choose file</button>
-          <p class="muted">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p>
-        </div>
-      </section>
-
-      <section class="drop" data-show="uploading" aria-labelledby="ul-h">
-        <h2 id="ul-h">Uploading your file</h2>
-        <div class="zone zone--busy">
-          <p><strong>flu-oct.csv</strong>, 2.1 MB</p>
-          <progress value="60" max="100" aria-label="Upload progress">60%</progress>
-          <p role="status">60% uploaded</p>
-          <button class="btn btn--sm" type="button">Cancel upload</button>
-        </div>
-        <p class="muted">Keep this page open until the upload finishes. After that you can leave while we check the rows.</p>
-      </section>
-
-      <section class="drop" data-show="checking" aria-labelledby="ck-h">
-        <h2 id="ck-h">Checking your file</h2>
-        <div class="zone zone--busy">
-          <p><strong>flu-oct.csv</strong>, 2.1 MB, uploaded</p>
-          <p role="status">{SPIN} Checking rows… 7,100 checked so far</p>
-        </div>
-        <p class="muted">You can leave this page or work on other steps. We’ll keep checking and show the results here. Large files can take a few minutes.</p>
-      </section>
-
-      <section data-show="{RV}" aria-labelledby="rv-h" class="review">
+main, bcss = behind()
+dialog = f'''<div class="scrim" data-show="upload upload-replace {E}">
+  <section class="sheet sheet--narrow sheet--upload" role="dialog" aria-modal="true" aria-labelledby="up-h" aria-describedby="up-d">
+    <header>
+      <h2 class="title" id="up-h"><span data-hide="upload-replace">Upload recipients</span><span data-show="upload-replace">Upload a different file</span></h2>
+      <p id="up-d">Upload a CSV file with the people who should get this email.</p>
+    </header>
+    <div class="sheet__body">
+      <div class="note" data-show="upload-replace">{INFO}<p>This campaign keeps using <strong>flu-oct.csv</strong> (4,812 recipients) until your new file is checked. If the new file has a problem, flu-oct.csv stays.</p></div>
+      {errs}
+      <p>Your file needs a column named <strong>recipient</strong> with email addresses, and a column for each field in your message: <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span>.</p>
+      <div class="zone">
+        <p>Drag a CSV file here, or</p>
+        <button class="btn" type="button">Choose file</button>
+        <p class="muted">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p>
+      </div>
+      <p><a class="link" href="#">Download a sample file with your columns (CSV)</a></p>
+      <p class="muted">Choosing a file starts the upload and closes this. The To row shows its progress.</p>
+    </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button></div></div>
+  </section>
+</div>
+<div class="scrim scrim--drawer" data-show="{RV}">
+  <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="rv-title" tabindex="-1">
+    <header class="drawer__head">
+      <h2 class="title" id="rv-title">Recipients</h2>
+      <button class="btn btn--sm" type="button">Close</button>
+    </header>
+    <div class="drawer__body">
+      <div class="review">
         <div class="envelope envelope--to">
           <div class="envelope__to">
             <span class="lbl" id="rv-h">Will receive this email</span>
@@ -113,30 +105,27 @@ body = f'''<main id="main" class="container">
           <tbody role="rowgroup">{first}</tbody></table></div>
         <p class="muted">Searches every row in your file. Before searching, this shows the first 5 recipients.</p>
 
-        <div class="foot-done"><button class="btn btn--primary btn--lg" type="button">Done</button></div>
-      </section>
+        
+      </div>
     </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--primary btn--lg" type="button">Done</button></div></div>
+  </section>
+</div>'''
 
-    <aside class="side" aria-labelledby="needs-h" data-hide="{RV}">
-      <h2 id="needs-h">What your file needs</h2>
-      <p>A column named <strong>recipient</strong> with email addresses, and a column for each field in your message: <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span>.</p>
-      <a class="link" href="#">Download a sample file with your columns (CSV)</a>
-    </aside>
-  </div>
-</main>'''
-
-CSS = '''  .head .done { margin-left: auto; }
-  .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-2xl); align-items: start; }
-  .main-col h2 { margin-bottom: var(--space-md); }
-  .drop { display: grid; gap: var(--space-md); }
-  .drop h2 { margin: 0; }
-  .zone { display: grid; justify-items: center; gap: var(--space-sm); padding: var(--space-2xl) var(--space-lg); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: center; }
-  .zone--busy { border-style: solid; border-color: var(--color-rule); }
-  .zone--busy [role="status"] { display: inline-flex; align-items: center; gap: var(--space-xs); }
-  progress { appearance: none; width: min(100%, 24rem); height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
-  progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
-  .side { display: grid; gap: var(--space-sm); justify-items: start; padding: var(--space-lg); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
-  .side .btn { white-space: normal; text-align: left; padding-block: var(--space-xs); line-height: 1.3; }
+body = main + dialog
+BEHIND = '{"upload": "new", "upload-replace": "ready"' + ''.join(f', "{k}": "new"' for k in ERRS) + '}'
+CSS = bcss + '''
+  .sheet--upload { max-height: calc(100dvh - 48px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .sheet--upload .sheet__body { gap: var(--space-sm); overflow: auto; }
+  .zone { display: grid; justify-items: center; gap: var(--space-sm); padding: var(--space-lg); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: center; }
+  .scrim--drawer { place-items: stretch end; padding: 0; }
+  .drawer { width: min(100%, 50rem); height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-paper); border: var(--rule-hair) solid transparent; box-shadow: -20px 0 50px -20px var(--color-shadow); }
+  .drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .drawer__body { overflow: auto; padding: var(--space-lg) var(--space-xl); }
+  .drawer:focus { outline: none; }
+  .review h2 { font-size: var(--text-lg); }
+  .envelope--to { grid-template-columns: minmax(0, 1fr); padding: var(--space-lg) var(--space-xl); }
+  .envelope--to .envelope__to { justify-self: start; }
   .review { display: grid; gap: var(--space-md); }
   .review h2 { margin: var(--space-md) 0 0; }
   .envelope--to { grid-template-columns: minmax(0, 1fr); padding: var(--space-lg) var(--space-xl); }
@@ -165,11 +154,11 @@ CSS = '''  .head .done { margin-left: auto; }
     .invalid .tbl td.n + td, .wide-table .tbl td.n + th { grid-column: 2; grid-row: 1; overflow-wrap: anywhere; }
     .wide-table caption { padding-inline: var(--space-md); }
   }
-  .foot-done { display: flex; justify-content: flex-end; padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
   .fields { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-xs); }
   .fields li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); align-items: baseline; }
   .fields li .icon { color: var(--color-ok); transform: translateY(2px); }
   .fields li.warn .icon { color: var(--color-warn); }
-  @media (max-width: 40rem) { .zone { padding: var(--space-xl) var(--space-md); } .envelope--to { padding: var(--space-md); } .envelope--to .count { font-size: var(--text-4xl); } .tbl .means { grid-row: 2; } .tbl th { white-space: normal; } }'''
+  @media (max-width: 40rem) { .zone { padding: var(--space-xl) var(--space-md); } .envelope--to { padding: var(--space-md); } .envelope--to .count { font-size: var(--text-4xl); } .tbl .means { grid-row: 2; } .tbl th { white-space: normal; } }
+  @media (max-width: 40rem) { .drawer { width: 100%; } .drawer__head, .drawer__body { padding-inline: var(--space-md); } .scrim--drawer { padding: 0; } }'''
 
-page('recipients.html', 'Recipients', 'The To view: upload a recipients file, its progress and every error, then the review of who will get the email.', STATES, 'upload', body, CSS)
+page('recipients.html', 'Recipients', 'Recipients on the campaign page (D-118): the upload dialog with every file error, and the review in a side panel.', STATES, 'upload', body, CSS, inert_shell=True, body_attrs=f" data-behind='{BEHIND}'")

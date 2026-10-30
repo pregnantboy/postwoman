@@ -18,8 +18,8 @@ were checked by eye.
 | Screen | File | States |
 |---|---|---|
 | Campaign list | `list.html` | `full` (10 rows, Draft, Sending, Sent with problems, Sent; search, status filter, sort), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a campaign name."), `create-busy`. Rename is on the campaign page only |
-| Campaign page | `campaign.html` | `loading` (title, envelope and Send part on skeletons; the name is unknown until the draft loads), `load-error`, `new` (nothing filled), `nofile` (a message with fields, no file; D-117, A6), `partial` (no sender), `checking`, `flagged` (To flagged), `from-edit`, `from-error`, `leave` ("Leave without saving?" with unsaved sender changes), `ready` (3b), `tested`, `stale`, `newer-checking` and `newer-failed` (a new file while the old one is kept, D-087), `nobody` (no one in the file can receive it), `conflict` (changed elsewhere, with the unsaved-changes panel, D-064), `timeout` ("You'll be signed out soon") |
-| Recipients (To view) | `recipients.html` | `upload`, `uploading`, `checking`, `err-excel`, `err-type`, `err-size`, `err-column`, `err-rows`, `err-malformed`, `err-utf8`, `err-empty`, `err-network`, `err-server`, `review` (left out, Keep repeated addresses, fields, unused columns, first 5 recipients, Done), `review-invalid` (Row, recipient, Why we can't send), `review-zero` ("None in your file."), `review-missing` (a field missing from the file), `review-keep-error` |
+| Campaign page (D-118) | `campaign.html` | `loading` (title, parts and Send on skeletons), `load-error`, `new`, `nofile`, `uploading`, `checking`, `to-error` (a file error found after upload), `partial`, `from-edit`, `from-error`, `leave`, `flagged`, `nobody`, `ready`, `tested`, `stale`, `newer-checking`, `newer-failed`, `conflict`, `timeout` |
+| Recipients (D-118) | `recipients.html` | Upload dialog (`#upload`): `upload` (fresh draft), `upload-replace` (Upload a different file), `err-excel`, `err-type`, `err-size`, `err-column`, `err-rows`, `err-malformed`, `err-utf8`, `err-empty`, `err-network`, `err-server`. Review panel (`#review`): `review`, `review-invalid`, `review-zero`, `review-missing`, `review-keep-error` |
 | Test dialog | `test.html` | `loading-row` ("Loading the first recipient…"), `idle`, `multi`, `max` (5 addresses), `invalid`, `refused` (server), `matches` ("2 recipients match" and the Use row buttons), `find` (row chosen), `nomatch`, `nofields`, `sending`, `success` (Done primary; editing an address brings Send back), `partial` (Send stays primary, Done secondary), `rate`, `rate-none`, `server`. At 320 the body scrolls under a pinned footer |
 | Send confirmation | `confirm.html` | `8a` to `8m` and `8d-save` (every row of FE-66 §2) |
 | Status | `status.html` | `loading`, `firstfail` (the envelope with no postmark, headline or Started row, and the error line), `9a`, `9a-slow`, `9b`, `9c`, `9d`, `9e` (below the D-110 (3a) threshold: Sent postmark, problem sentence), `9e-problems` ("Sent with problems"), `9f` |
@@ -125,3 +125,19 @@ Ian found the v2 call-to-actions in odd places and asked for something safer tha
 - **Behaviour:** D-117 is kept (reason ids, `sec-*` landings, blocked test).
 
 Critique: `apps/web/.impeccable/critique/2026-10-30T08-51-11Z__campaign-v3.md`, 34/40.
+
+
+## UX-43e: the journey on v3 (D-118)
+
+`campaign.html` and `recipients.html` are now the v3 design. `campaign-v2a.html`, `campaign-v2b.html` and
+`campaign-v3.html` stay as the record of the rounds.
+- **From** is edited in its row: Sender name and Replies go to, with Save and Cancel, plus the error and the
+  leave-without-saving dialog. There is no From view.
+- **To:** Upload recipients and Upload a different file open the upload dialog (URL `/campaigns/:id#upload`), which
+  holds every file error. Once a file is chosen the dialog closes and the To row shows Uploading, then Checking, then
+  the result or the error. Review recipients opens the review panel (URL `/campaigns/:id#review`), a right-hand
+  drawer at 1280 and full screen at 320, holding the whole review with Done at its foot.
+- **Message** keeps its full-width editor view.
+- The send confirmation and test dialog are unchanged, now drawn over the v3 page. The status page is unchanged.
+- Focus management for the dialog and the panel is in `apps/web/DESIGN.md` (Components, "Upload dialog" and "Review
+  panel").
