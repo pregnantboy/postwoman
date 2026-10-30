@@ -97,9 +97,9 @@ function DraftPage() {
           </div>
           <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
         </div>
-        <div className="ml-auto max-w-full text-right">
-          {/* Wraps at 320 px: "Send to 4,812 recipients" and Schedule don't fit side by side. */}
-          <div className="flex flex-wrap justify-end gap-2">
+        <div className="ml-auto max-w-full text-right max-sm:w-full">
+          {/* Under 640 px: full width, Send on top, as in the dialogs (UX-39). */}
+          <div className="flex flex-wrap justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
             {/* Unavailable, with the reason; activating moves focus to what's left (D-093 (3)). When ready,
                 Schedule says only why it waits and does nothing (D-098 (1)). */}
             <Button
@@ -235,17 +235,23 @@ function SectionLink({ to, label, name, primary }: { to: string; label: string; 
 
 /** Text with each {{field}} shown as the field token (components.md FieldToken; UX-31 L3). */
 function WithTokens({ text }: { text: string }) {
+  const parts = text.split(/(\{\{\s*\w+\s*\}\})/);
   return (
     <>
-      {text.split(/(\{\{\s*\w+\s*\}\})/).map((part, i) =>
-        i % 2 ? (
-          <span key={i} className="mx-px inline-flex flex-wrap rounded-[calc(var(--radius)*0.6)] border border-[#c9d3ea] bg-accent px-1.5 text-[0.9375em] font-semibold text-primary">
-            <Breakable text={part} />
+      {parts.map((part, i) => {
+        if (i % 2 === 0) return i > 0 ? part.replace(/^[,.;:!?)]+/, '') : part;
+        // Punctuation right after a token stays on its line (UX-39): token and punctuation share one
+        // non-wrapping box; the token itself still breaks at underscores.
+        const punct = /^[,.;:!?)]+/.exec(parts[i + 1] ?? '')?.[0] ?? '';
+        return (
+          <span key={i} className="inline-flex items-baseline">
+            <span className="mx-px inline-flex flex-wrap rounded-[calc(var(--radius)*0.6)] border border-[#c9d3ea] bg-accent px-1.5 text-[0.9375em] font-semibold text-primary">
+              <Breakable text={part} />
+            </span>
+            {punct}
           </span>
-        ) : (
-          part
-        ),
-      )}
+        );
+      })}
     </>
   );
 }

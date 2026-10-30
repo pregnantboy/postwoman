@@ -213,5 +213,13 @@ test('the row picker fits long column names without overlap, in the order the me
   await page.keyboard.press('Escape');
   // The Message section's field tokens and "uses N fields" break at underscores too.
   expect(await page.getByText(/uses 6 fields/).locator('wbr').count()).toBeGreaterThanOrEqual(5); // at least the long name's
+  // Send and Schedule stack full width under 640 px, Send on top (UX-39).
+  const sendB = (await page.getByRole('button', { name: 'Send to 1 recipient' }).boundingBox())!;
+  const schedB = (await page.getByRole('button', { name: 'Schedule' }).boundingBox())!;
+  expect(sendB.y + sendB.height).toBeLessThanOrEqual(schedB.y);
+  expect(Math.round(sendB.width)).toBe(Math.round(schedB.width));
+  // A comma after a field token never starts a line (it shares the token's box).
+  await expect(page.locator('span.inline-flex.items-baseline', { hasText: '{{clinic}},' })).toHaveCount(1);
   await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
+  await page.locator('#sec-message').locator('xpath=..').screenshot({ path: 'ux-review/fix-message-summary-320.png' });
 });
