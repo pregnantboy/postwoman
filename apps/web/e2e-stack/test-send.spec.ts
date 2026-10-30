@@ -189,10 +189,27 @@ test('the row picker fits long column names without overlap, in the order the me
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}px`).toBe(width);
   }
+  // The long name breaks after an underscore, not mid-word (UX-39 L1).
+  await expect(list.locator('dt').last().locator('wbr')).toHaveCount(5);
   await page.setViewportSize({ width: 1280, height: 720 });
   await list.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'ux-review/fix-rowpicker-1280x720.png' });
   await page.setViewportSize({ width: 320, height: 900 });
   await list.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'ux-review/fix-rowpicker-320.png' });
+
+  // Opened at 320: the body starts at the top, so the hint and label show above the focused field (UX-39 L2a),
+  // and the footer stacks full width with the primary on top (L2b).
+  await page.keyboard.press('Escape');
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Address 1' })).toBeFocused();
+  await expect(dialog.getByText('Up to 5 email addresses.')).toBeInViewport();
+  expect(await dialog.locator('form > div.overflow-y-auto').evaluate((el) => el.scrollTop)).toBe(0);
+  const send = (await dialog.getByRole('button', { name: /^Send test to/ }).boundingBox())!;
+  const cancel = (await dialog.getByRole('button', { name: 'Cancel' }).boundingBox())!;
+  expect(send.y + send.height).toBeLessThanOrEqual(cancel.y);
+  expect(Math.round(send.width)).toBe(Math.round(cancel.width));
+  await page.screenshot({ path: 'ux-review/fix-testdialog-open-320.png' });
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
 });

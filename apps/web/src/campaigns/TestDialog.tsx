@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, PlusIcon, SearchIcon, SendIcon } from 'lucide-react';
 import { TEST_SEND_LIMIT, TEST_SEND_MAX_ADDRESSES, type RecipientRow, type RecipientRowsPage, type TestSendResult } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -114,7 +114,9 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
         className="flex max-h-[calc(100dvh-3rem)] max-w-[36rem] flex-col gap-0 overflow-hidden p-0"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          document.getElementById('test-to-0')?.focus();
+          // Opened at the top, so the hint and label show above the focused field (UX-39 L2a).
+          document.getElementById('test-to-0')?.focus({ preventScroll: true });
+          if (body.current) body.current.scrollTop = 0;
         }}
       >
         <p className="sr-only" role="status">
@@ -212,7 +214,8 @@ export function TestDialog({ open, onClose, fields }: { open: boolean; onClose: 
 
 
           </div>
-          <DialogFooter className="border-t border-border px-6 py-4">
+          {/* Under 640 px: full width, the primary on top (UX-39 L2b). */}
+          <DialogFooter className="border-t border-border px-6 py-4 max-sm:flex-col-reverse max-sm:items-stretch">
             <Button type="button" variant="outline" size="lg" onClick={onClose}>
               {done ? 'Close' : 'Cancel'}
             </Button>
@@ -354,7 +357,19 @@ function RowPicker({ picker, fields, announce }: { picker: Picker; fields: strin
               <dl aria-labelledby="row-now" className="grid grid-cols-1 gap-x-4 text-[0.9375rem] sm:grid-cols-[minmax(6rem,max-content)_minmax(0,1fr)] sm:gap-y-1">
                 {fields.map((f) => (
                   <div key={f} className="contents">
-                    <dt className="max-w-[12rem] break-words text-muted-foreground">{f}</dt>
+                    {/* Breaks after underscores before mid-word (UX-39 L1). */}
+                    <dt className="max-w-[12rem] break-words text-muted-foreground">
+                      {f.split('_').map((part, i, all) => (
+                        <Fragment key={i}>
+                          {part}
+                          {i < all.length - 1 && (
+                            <>
+                              _<wbr />
+                            </>
+                          )}
+                        </Fragment>
+                      ))}
+                    </dt>
                     <dd className="mb-1.5 min-w-0 break-words sm:mb-0">{row.params[f] || <span className="text-muted-foreground">(empty)</span>}</dd>
                   </div>
                 ))}

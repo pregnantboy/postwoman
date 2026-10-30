@@ -343,4 +343,11 @@ test('a changed message after a test reads "Changed since your last test" and th
   await expect(dialog.getByText('Message changed since your last test.', { exact: true })).toBeVisible();
   await dialog.getByRole('checkbox', { name: 'Send without a test' }).check();
   await page.screenshot({ path: `${dir}/fe59-8k-changed-1280x720.png` });
+  // Under 640 px the buttons stack full width, Send on top (UX-39 L2b).
+  await page.setViewportSize({ width: 320, height: 900 });
+  const sendBox = (await dialog.getByRole('button', { name: 'Send to 1 recipient' }).boundingBox())!;
+  const backBox = (await dialog.getByRole('button', { name: 'Go back' }).boundingBox())!;
+  expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(backBox.y);
+  expect(Math.round(sendBox.width)).toBe(Math.round(backBox.width));
+  await page.screenshot({ path: `${dir}/fix-senddialog-320.png` });
 });

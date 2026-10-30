@@ -286,7 +286,8 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           </Alert>
         )}
         <p className="text-sm">Once sending starts, you can't stop it or take emails back.</p>
-        <div className="flex flex-wrap justify-end gap-3">
+        {/* Under 640 px: full width, the primary on top (UX-39 L2b). */}
+        <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
           {single ? (
             <Button type="button" size="lg" onClick={single.run}>
               {single.label}
