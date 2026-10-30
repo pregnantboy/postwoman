@@ -238,6 +238,34 @@ Send, Go back), D-117 (6).
   D-102 (7) fold), and one unit test runs both on the same edge cases: 0 problems, bounced just under and at 2%, 1
   complaint, 1 unconfirmed, 1 rejected, not done. List chip and status postmark agree on each.
 
+## SA-39b D-118 campaign page and recipients (2026-10-30, mockups at bde2c45)
+
+Only `envelope/campaign.html` (all 21 states) and `envelope/recipients.html` (upload dialog, review panel). Same result words
+as SA-39.
+
+| # | Result | Where | Fix (fails) / note |
+|---|---|---|---|
+| A1 | pass | `campaign.html` every unavailable state | One `#send-why` with a reason per state; `#sec-to`, `#sec-from`, `#sec-message`, `#sec-test` all `tabindex="-1"` |
+| A2 | pass | `#ready` `#stale` `#newer-failed` | Recommended, never Fix this; no test never blocks Send |
+| A3 | pass | `#ready` | |
+| A5 | pass | `#loading` | Send on a skeleton, never shown unavailable |
+| A6 | pass | `#nofile` `#uploading` | "Add recipients first. Your message uses fields, …" and "Fields show as {{name}} until you add recipients." |
+| A7 | pass | `#flagged`, `recipients.html#review-missing` | Flag on To; Send a test and Send both unavailable with "Fix the To section first." / "Fix the flagged section first: To."; the review says "You can't send until this is fixed." |
+| A7/A8 focus (D-117 (5)) | fail | `#flagged` `#nobody` `#to-error` | The flag note (`.row-err`) has no id or `tabindex="-1"`, so 8g can't focus "the flagged part's note" (the old `#to-flag`). Fix: give each flag note an id and `tabindex="-1"` |
+| A8 | pass | `#nobody` | "Upload a different file: no one in flu-oct.csv can receive this email." blocks test and Send |
+| A9 | pass | `#checking` `#newer-checking` `#to-error` | Checking and a failed file block test and Send with reasons |
+| A10 (D-064) | pass | `#conflict` | Banner focusable, says nothing was overwritten, shows the unsaved changes to copy, "Load the latest version". The parts' Edit buttons are drawn live; as built the page is read-only in a conflict (`apps/web/src/campaigns/CampaignLayout.tsx:147`), and the build must keep that |
+| A11 | not drawn | | Autosave failure |
+| B1 | pass | `recipients.html#review` | |
+| B2 | pass | `recipients.html#review` `#review-keep-error` | Checkbox, hint, and a failed save shown. The ticked state (D-087 (8) "Valid addresses. N repeated rows get their own email.") isn't drawn |
+| B3 | pass | `recipients.html#review-invalid` | Reasons as D-087 (6), first 5, "Download 312 invalid rows (CSV)" |
+| B4 | pass | `recipients.html#review` | "Check a few recipients", Find, first 5, unused columns, footer Done. A find result with each row's status (D-088, D-105) isn't drawn: SA-40 checks it |
+| D-087 keep old file | fail | `campaign.html#newer-failed` | The To row says "flu-oct-v2.csv couldn't be used, so this campaign keeps using flu-oct.csv" but gives neither the reason (the failed import's own copy, as `ServerFailure` shows today) nor "Keep flu-oct.csv". Without Keep, the dismiss call (D-087 (9), `apps/web/src/recipients/RecipientsPanel.tsx:101-104`) is never made, so the note comes back on every load. Fix: show the failure copy with "Keep flu-oct.csv" and "Upload a different file" in the row |
+| D-087 replace | pass | `recipients.html#upload-replace`, `campaign.html#newer-checking` | Old file stays in use while the new one is checked and if it fails |
+| Upload leave guard | not drawn | `campaign.html#uploading` | Leaving mid-upload still asks "Leave and cancel the upload?" (the PUT dies with the page) |
+| From in place | pass | `#from-edit` `#from-error` `#leave` | Errors above the field; Send and test reason "Save or cancel your changes to From first."; leave dialog |
+| SGT | pass | both files | Conflict 10:49 am, timeout 3:42 pm, all SGT |
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
