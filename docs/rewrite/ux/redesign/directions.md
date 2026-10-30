@@ -639,6 +639,13 @@ Note for UX-41: C3's cell meanings are shortened to fit the image; the build kee
 
 ## 8. Open questions for the PM
 
+**Ruled (PM, 2026-10-30):** (1) yes, "12 bounced, 1 was reported as spam, 3 failed and 2 are unconfirmed."; (2) yes,
+"Updated … SGT", every time shown is labelled; (3) C's cells may replace the table in the image; if C is picked each
+cell keeps label, number and meaning and the cells are a semantic list (SA-39 checks); (4) the stamp logo stays in
+all three images, the human is asked separately; (5) the new strings are allowed in the images as proposals, final
+copy is ruled at UX-43. Font check for D-111: each direction is one family, so at most two is met; the basic-Latin
+file sizes in §2 are what `/login` and the campaign page with the send dialog open load, and each is under 150 kB.
+
 1. **Complaint wording** (D-110 (3a) says the sentence names complaints, not how): proposed "12 bounced, 1 was reported
    as spam, 3 failed and 2 are unconfirmed." (order: bounced, spam, failed, unconfirmed; "were reported" for more than one).
 2. **"Updated … SGT"**: the SGT label is added to the status page's Updated time too, for consistency with the other
