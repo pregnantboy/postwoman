@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.17: §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111).** v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.18: §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture.** v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -251,13 +251,33 @@ letters are outside it. Headroom on the home page today is 150 − 112.9 = **37 
 | Three families, or adding a mono family on top of today | > 150 kB | no |
 | Any italic file (a separate file: Fraunces opsz italic is 79.6 kB, wght italic 44.6 kB) | + 45-80 kB | only if a family is dropped |
 
+**Envelope (D-114, IE-33): Bricolage Grotesque, one family** (`@fontsource-variable/bricolage-grotesque` 5.3.0,
+measured from the package's woff2, KiB):
+
+| Import | Axes | latin | + latin-ext + vietnamese (on demand) | Fits? |
+|---|---|---|---|---|
+| package root or `wght.css` | wght 200-800; optical size fixed at the text cut (opsz 14) | 40.4 | 67.0 | yes |
+| `opsz.css` (recommended) | opsz 12-96 + wght 200-800 | 75.1 | 117.8 | yes |
+| `standard.css` | opsz + wght + wdth | 128.5 | | no headroom; don't |
+
+- `opsz.css` **replaces** the wght file, it is not added to it: both declare `Bricolage Grotesque Variable` with the
+  same `unicode-range`. Import exactly one of them in `globals.css`.
+- Recommend `opsz.css`. The approved screens load `opsz,wght@12..96` (`ux/redesign/round-3/envelope/campaign.html:9`), and
+  with the wght file the display sizes render in the text cut, about 10% wider ("Send to 4,812 recipients" at
+  wght 400: 11,066 units in the wght file, 9,922 at opsz 96). That widens the count and title on 320 px screens. Both
+  fit the budget even with every subset loaded; the choice is the designer's.
+- Both files have tabular figures (`tnum`), so counts that update while the status page polls don't change width.
+- The OFL licence goes in `public/assets/` like the Inter and Fraunces ones.
+
 - **Variable vs static.** A variable latin file costs about two to three static weights. Use variable when a family
   needs three or more weights (or an optical-size axis); use static files when it needs one or two.
 - **At most two families** (text + display). Monospace, if a direction wants it for counts or IDs, uses the system
   stack (`ui-monospace, SFMono-Regular, Menlo, monospace`), which costs nothing.
 - **No italics** unless the direction needs them as a feature; the browser's synthetic oblique is acceptable for the
   rare `<em>` in officer-written content.
-- **Subsets (D-111 (2)).** The display family ships only its basic Latin subset. Fontsource has no
+- **Subsets (D-111 (2)).** With one family (Envelope) this rule has nothing to apply to: the family is the body
+  family, so it keeps its latin-ext and vietnamese subsets, and an extended-Latin campaign name renders in it. The
+  rest of this bullet applies only if a separate display family returns (D-114 allows Inter + Fraunces back). The display family ships only its basic Latin subset. Fontsource has no
   per-subset CSS (`@fontsource-variable/fraunces` ships only `opsz.css`, `index.css` etc., all subsets), so
   `globals.css` replaces the package CSS import with one `@font-face` whose `src` is the package's latin woff2
   (e.g. `@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2`, which Vite hashes into `/assets/`) and
@@ -290,8 +310,9 @@ bundle bytes.
 
 - CSS only: `transition`, `@keyframes`, `@starting-style` and Radix's `data-state` attributes for dialog enter/exit.
   No animation library (the full `framer-motion` bundle alone is larger than the JS headroom).
-- Animate `transform` and `opacity` only. Avoid animating `height`, `box-shadow` or `filter`, and avoid large
-  `backdrop-filter` (blur) surfaces. **Assumption, needs confirming:** many officers use managed, low-powered Windows
+- Animate `transform` and `opacity` only. Colour transitions on controls (a button's background or border on hover) are
+  fine; the rule is about big repaints. Avoid animating `height`, `box-shadow` or `filter`, and avoid large
+  `backdrop-filter` (blur) surfaces. Static shadows, however soft, cost one paint and are fine. **Assumption, needs confirming:** many officers use managed, low-powered Windows
   laptops, sometimes through virtual desktops, where blur and large repaints stutter.
 - Durations as tokens (UX-42), short (about 150-250 ms for UI state). `prefers-reduced-motion: reduce` turns
   transitions to none or to an opacity fade at the token level, so components need no per-component checks.
@@ -300,6 +321,14 @@ bundle bytes.
   layout shift: reserve space for counts.
 - Enter and exit animations must not delay or steal the focus moves the tests pin (Go back on open, the alert or
   note on failure, `#run-h` after Send; SA-37 C2, C7, C9, A3, C14). A transform-only enter keeps them working.
+- **Page texture (Envelope, IE-33).** Two `position: fixed` full-screen pseudo-elements on `body` with SVG
+  `feTurbulence` as `data:` URIs (`ux/redesign/round-3/envelope/app.css:17-25`). CSP: no change, `img-src 'self' data:` is
+  helmet's default (`apps/api/src/app.ts:70` overrides only `font-src` and `connect-src`); the `w3.org` inside the
+  SVG is a namespace, not a request. Each tile is rasterised once; fixed layers composite on scroll and are not
+  repainted. Never animate them, never use `background-attachment: fixed` instead, and hide them under
+  `forced-colors: active` (`app.css:99`). Same assumption as above: pixel-level noise (the speck layer) is the worst
+  case for virtual-desktop video encoding. If officers on virtual desktops report lag, the fix is one `display: none`
+  rule on both layers; don't build a switch before then.
 - Keep the pages working without web fonts: test the campaign page and send dialog with fonts blocked (the system
   fallback must not clip the send dialog title or buttons).
 
@@ -327,7 +356,12 @@ app's fonts, tokens or assets:
 
 **6. What to check when the build lands (IE-33, IE-34; SA-37 section H, D-111 (5)).**
 - Bundle test green on all three D-075 budgets, with fonts measured on `/login` and on `/campaigns/:id` with the
-  send dialog open (Latin-only fixture); no display-family non-latin woff2 in `dist/assets/`.
+  send dialog open (Latin-only fixture). Envelope: `dist/assets/` holds the three Bricolage woff2 of one axis set
+  (all `-opsz-` or all `-wght-`), and no Inter or Fraunces woff2.
+- Texture: Chrome performance trace at 4x CPU throttle, scroll `/campaigns/:id`: no Paint events from the
+  `body::before`/`::after` layers.
+- The round-3 mockup `<head>`s load Google Fonts (`campaign.html:8-9`, `confirm.html:8-9`, `status.html:8-9`). Only
+  `app.css` is reference code; the heads are not ported. The HAR check below catches it.
 - `Content-Security-Policy` on `/` unchanged (`font-src 'self'`, `img-src 'self' data:`, `style-src` not widened).
 - The HAR for `/login` and a campaign page has no request to a host other than our origin and the S3 upload origin,
   and in particular no external stylesheet: `style-src` still allows `https:`, so a remote `<link>` or `@import` would
@@ -1595,3 +1629,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-28 | infra-expert (IE-30) | Sprint 6 code at 16a16a5 | infra.md against config, compose, worker, ingest | v0.15: §13 task env rows as built (worker-jobs carries `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING` because the `worker` production checks cover both roles), production-check list, Sprint 6 Pulumi checklist (env, SES, SNS/SQS/KMS, IAM, alarms, deploy order); §9.1 service columns; §7.1 `job_failed` on both services, `runs_running`. Reviews IE-27, IE-28 complete (`notes/infra-expert-sprint6-checklist.md`); IE-29 runbook filled (FE-51, D-104) |
 | 2026-10-30 | infra-expert (IE-31) | Redesign phase (D-108, D-110) | Fonts, CSP, budgets, assets, motion, email assets | v0.16: new §1.2. Self-hosted fonts kept (CSP unchanged; legacy's Google Fonts CSP cited for contrast); font budget headroom 37 kB measured, fit table for families/axes/italics; measurement gap for `latin-ext`/`vietnamese` subsets on campaign pages sent to the PM; image/icon/illustration rules (nothing new in `public/` except `email/`); CSS-only motion, reduced motion at the token level; email assets: no web fonts, PNG from `/email/*`, files never changed in place, `max-age=86400` recommended |
 | 2026-10-30 | system-architect → infra-expert (SA-38); PM D-111 | IE-31 §1.2 | Six points | All agreed; font budget also measured on `/campaigns/:id` with the send dialog open (D-111 (2)). §1.2 now cites D-111: display family latin-only, `/email/*` 86400 with a unit test and add-only files, focus moves not delayed by animation, IE-34 adds the HAR external-stylesheet check and the fonts-blocked stack e2e, JS headroom about 5 kB (D-111 (7)) |
+| 2026-10-30 | infra-expert (IE-33) | `apps/web/DESIGN.md` at d37894a (Envelope, D-114) | Fonts, texture, shadows and motion, external requests, email | v0.18: §1.2 (2) Bricolage sizes (wght 40.4 / opsz 75.1 KiB latin, alternatives not additive), `opsz.css` recommended to match the approved screens; display latin-only rule dormant with one family. §1.2 (4) texture: CSP unchanged, composited, forced colours hidden, VDI assumption; colour transitions on controls allowed. §1.2 (6) checks updated. Email theme untouched |
