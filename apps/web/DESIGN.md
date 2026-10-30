@@ -294,10 +294,12 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   it (overlapping its foot by 16 px, inset 40 px each side). Right: Test, then Send. Under 60rem the right column
   stacks below the envelope and letter, with Send last. Under 40rem the envelope is one column with the stamp at the
   top right.
-- **Send sheet:** max 50rem, centred, with internal scroll. The footer stacks under 40rem (Send on top, full width,
-  then the irreversibility line, then Go back), and the title wraps rather than clips.
+- **Send sheet:** max 50rem, centred, with internal scroll. The footer stacks under 40rem: the irreversibility line, then
+  Send (full width), then Go back (D-117 (6)). Send is the top button. The title wraps rather than clips. The test
+  dialog keeps its max height at every width: its body scrolls and its footer stays pinned.
 - **Status page:** `minmax(0, 1fr) 300px`. Left: the postmarked envelope (from, to and postmark in one row), the
-  headline and the counts. Right: Subject, Last test and the times. Under 60rem the postmark moves under the address
+  headline, the counts and "What you sent" (the email for a named row). One sr-only `role="status"` paragraph carries
+  the live announcements. Right: Subject, Last test and the times. Under 60rem the postmark moves under the address
   block. Under 40rem the counts table stacks each row (status and count on one line, meaning below).
 - **320 px:** nothing scrolls sideways. Every button label stays on one line. The count may drop to 2.488rem.
 - **Rhythm:** more space above a heading than below it. Parts of the envelope are separated by 24 px.
@@ -406,9 +408,16 @@ the first recipient."). Below is the email preview (the sandboxed frame, titled 
 - **Test:** heading "Test" plus a **Recommended** tag (navy soft pill, never red, D-106) while there is no current
   test. The body says where it goes ("It goes to officer@example.gov.sg, filled in with row 2."), then Send a test.
   Stale: "Changed since your last test (10:42 am SGT)." with Send another test. Done: "Sent at 10:53 am SGT to …,
-  using row 2. It matches the message as it is now." with Send another. No message yet: "You can send a test once
-  there's a message."
+  using row 2. It matches the message as it is now." with Send another. **Blocked** (D-117, A7): wherever the server would refuse a
+  test, "Send a test" is `aria-disabled`, described by `#test-why`, and the "It goes to …" line is hidden. The reason
+  is `testReason()`'s wording, e.g. "Fix the To section first.", "Add a sender name first.", "Wait for your
+  recipients to be checked first.", "Write a subject and message first.", "Add recipients first. Your message uses
+  fields, so the test fills them from a recipient.", or, while From has unsaved edits, "Save or cancel your changes to
+  From first."
 - **Send:** "Starts now, when you send.", the primary button, then "You'll see a summary before anything is sent."
+  When unavailable, it is described by `#send-why`, one paragraph holding the current reason.
+- **Focus landings (D-117, A1):** each part (`#sec-to`, `#sec-from`, `#sec-message`, `#sec-test`) is `tabindex="-1"`
+  with a 2 px navy ring on focus. Pressing an unavailable Send moves focus to the first part that needs work.
 
 ### Send sheet (dialog)
 An alert dialog, `role="alertdialog"`, focus on Go back when it opens, backdrop clicks ignored. Order: title, error

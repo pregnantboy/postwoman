@@ -27,11 +27,10 @@ body = main + f'''
         <div class="envelope">
           {env_from()}
           <p class="stamp stamp--live" aria-hidden="true">Starts<small>now</small></p>
-          <div class="envelope__to">
-            <span class="lbl">To</span>
-            <strong class="count">4,812 <small>recipients</small></strong>
-            <p>from flu-oct.csv</p>
-          </div>
+          <dl class="envelope__to">
+            <dt class="lbl">To</dt>
+            <dd><strong class="count">4,812 <small>recipients</small></strong><p>from flu-oct.csv</p></dd>
+          </dl>
         </div>
         <dl class="facts">
           <dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
@@ -61,13 +60,14 @@ body = main + f'''
       <button class="btn btn--primary btn--lg" type="button" data-show="8f">Load the latest version</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="8g">Go back to the campaign</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="8h">See sending status</button>
-      <p class="visually-hidden" id="tick">Tick the box to continue.</p>
+      <p class="visually-hidden" id="tick" data-show="8j 8l 8m">Tick the box to continue.</p>
     </div>
   </section>
 </div>'''
 
 CSS = bcss + '''
   #send-summary { display: grid; gap: var(--space-sm); }
+  dl.envelope__to { margin: 0; } dl.envelope__to dd { margin: 0; }
   .sheet .stamp { width: 84px; min-height: 92px; }
   .check { font-weight: 600; }
   @media (max-width: 40rem) { .sheet .envelope .stamp { display: none; } .sheet__foot { flex-direction: column; } .sheet__foot .btn--primary { order: -2; } .sheet__foot .irrev { order: -3; } }'''

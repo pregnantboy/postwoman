@@ -17,12 +17,12 @@ were checked by eye.
 
 | Screen | File | States |
 |---|---|---|
-| Campaign list | `list.html` | `full` (Draft, Sending, Sent with problems, Sent), `loading`, `error`, `empty` (first use), `nomatch` (search and filter), `create`, `create-error` ("Enter a campaign name."), `create-busy`, `rename` |
-| Campaign page | `campaign.html` | `new` (nothing filled), `partial` (no sender), `checking` (file still being checked), `flagged` (To flagged), `from-edit`, `from-error` (Replies go to invalid), `ready` (3b, no test), `tested`, `stale` (changed since the last test) |
-| Recipients (To view) | `recipients.html` | `upload`, `uploading`, `checking`, `err-excel`, `err-type`, `err-size`, `err-column`, `err-rows`, `err-malformed`, `err-utf8`, `err-empty`, `err-network`, `err-server`, `review` |
-| Test dialog | `test.html` | `idle`, `multi`, `max` (5 addresses), `invalid`, `refused` (server), `find`, `nomatch`, `nofields`, `sending`, `success` (Done primary), `partial` (some failed), `rate`, `rate-none`, `server` |
+| Campaign list | `list.html` | `full` (10 rows, Draft, Sending, Sent with problems, Sent; search, status filter, sort), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a campaign name."), `create-busy`. Rename is on the campaign page only |
+| Campaign page | `campaign.html` | `loading` (envelope and Send part on skeletons), `load-error`, `new` (nothing filled), `nofile` (a message with fields, no file; D-117, A6), `partial` (no sender), `checking`, `flagged` (To flagged), `from-edit`, `from-error`, `leave` ("Leave without saving?" with unsaved sender changes), `ready` (3b), `tested`, `stale`, `newer-checking` and `newer-failed` (a new file while the old one is kept, D-087), `nobody` (no one in the file can receive it), `conflict` (changed elsewhere, with the unsaved-changes panel, D-064), `timeout` ("You'll be signed out soon") |
+| Recipients (To view) | `recipients.html` | `upload`, `uploading`, `checking`, `err-excel`, `err-type`, `err-size`, `err-column`, `err-rows`, `err-malformed`, `err-utf8`, `err-empty`, `err-network`, `err-server`, `review` (left out, Keep repeated addresses, fields, unused columns, first 5 recipients, Done), `review-invalid` (Row, recipient, Why we can't send), `review-zero` ("None in your file."), `review-missing` (a field missing from the file), `review-keep-error` |
+| Test dialog | `test.html` | `loading-row` ("Loading the first recipient…"), `idle`, `multi`, `max` (5 addresses), `invalid`, `refused` (server), `matches` ("2 recipients match" and the Use row buttons), `find` (row chosen), `nomatch`, `nofields`, `sending`, `success` (Done primary; editing an address brings Send back), `partial` (Send stays primary, Done secondary), `rate`, `rate-none`, `server`. At 320 the body scrolls under a pinned footer |
 | Send confirmation | `confirm.html` | `8a` to `8m` and `8d-save` (every row of FE-66 §2) |
-| Status | `status.html` | `loading`, `firstfail`, `9a`, `9a-slow`, `9b`, `9c`, `9d`, `9e` (below the D-110 (3a) threshold: Sent postmark, problem sentence), `9e-problems` ("Sent with problems"), `9f` |
+| Status | `status.html` | `loading`, `firstfail` (the envelope with no postmark, headline or Started row, and the error line), `9a`, `9a-slow`, `9b`, `9c`, `9d`, `9e` (below the D-110 (3a) threshold: Sent postmark, problem sentence), `9e-problems` ("Sent with problems"), `9f` |
 
 The Message view (the editor) is not redrawn. It keeps its layout from `../../mockups/campaign-page.html`, restyled
 with the DESIGN.md tokens.
@@ -43,16 +43,37 @@ FE-66.
   letter adds "Fields show as {{name}} until your recipients are checked."
 - **Test part:**
   - "No test sent yet. It goes to officer@example.gov.sg, filled in with row 2."
-  - "You can send a test once there's a message."
+  - The "It goes to …" line shows only when a test can be sent. Otherwise "Send a test" is unavailable, with the
+    app's existing `testReason()` wording (D-117, A7).
   - "Recommended" is now a tag beside the heading.
 - **Letter:** "As row 2 of 4,812 will see it, tan.ah.kow@example.com". The labelled "Subject" line.
 - **Recipients review:** "Will receive this email" as the count's label, and "Left out (390)" as a heading.
 - **Punctuation only:** "Row 2 · email" becomes "Row 2, email", and "flu-oct.csv · nobody left to send to" becomes
   "flu-oct.csv, nobody left to send to". The design system has no middot-joined strings.
-- **Placeholder:** the test dialog's `refused` line ("This address isn't allowed to receive test emails.") stands in
-  for the server's own message (D-102 (10)). The build shows whatever the server sends.
 
 ## Behaviour notes for the engineers
+
+- PM rulings applied (FE-61 part 2, FE-67):
+  - The list has Sort; the status filter offers All, Needs attention, Draft, Sending and Sent; 10 rows per page.
+  - At 320 the list and table rows stack but keep ARIA table roles and show "Created" and "Sent" prefixes.
+  - The file size shows only while the browser knows it (uploading, and checking in the same session); otherwise
+    "flu-oct.csv, uploaded".
+  - The back link is "Back to campaigns".
+  - The confirm sheet's To is a dt/dd styled as the address block.
+  - The status page keeps the "What you sent" preview for a named row.
+  - After 8g, "Go back to the campaign" focuses the flagged part's note (`tabindex="-1"`).
+- SA-39 rulings (D-117):
+  - Every unavailable Send and Send a test is described by one paragraph with an id (`#send-why`, `#test-why`).
+  - Each envelope part is a `tabindex="-1"` landing with its `sec-*` id.
+  - The sr-only "Tick the box to continue." exists only in 8j, 8l and 8m.
+  - The test dialog's `refused` line is D-102 (10)'s text.
+  - Status has one sr-only `role="status"` paragraph in every state.
+  - 9f's postmark time matches its Finished time.
+  - In the list filter, "Needs attention" means campaigns sent with problems, until Stopped and Halted exist (S-055,
+    S-057). The list's "Sent with problems" chip needs a server-computed flag (D-117 (1)).
+- New copy in UX-43b, for the PM: the newer-file failed note "flu-oct-v2.csv couldn't be used, so this campaign
+  keeps using flu-oct.csv (4,812 recipients)."; and the 9f announcement "Sending finished. Nobody was left to send
+  to." Everything else in UX-43b is the app's existing copy.
 
 - The stamp and postmark are text, never controls. Screen readers hear "Status: …".
 - The send sheet's "Starts now" stamp is decorative (`aria-hidden`). Starts is still a row in the facts list, which

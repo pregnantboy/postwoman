@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Send a test email - Postman</title>
 <meta name="description" content="The test dialog: addresses, the recipient row it fills fields from, and every result and error.">
-<meta name="states" content="idle multi max invalid refused find nomatch nofields sending success partial rate rate-none server">
+<meta name="states" content="loading-row idle multi max invalid refused matches find nomatch nofields sending success partial rate rate-none server">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -29,11 +29,25 @@
   .envelope__to .note p { border: 0; margin: 0; padding: 0; }
   .from-edit { display: grid; gap: var(--space-md); max-width: 26rem; padding: var(--space-md); background: var(--color-paper-2); border-radius: var(--radius-card); border: var(--rule-hair) solid var(--color-kraft-2); }
   .from-acts { display: flex; gap: var(--space-sm); }
+  .banner { margin-bottom: var(--space-lg); }
+  .banner h2 { margin-bottom: var(--space-2xs); }
+  .banner p { margin-bottom: var(--space-sm); }
+  .unsaved { margin: 0 0 var(--space-lg); padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; }
+  .unsaved .kept { padding: var(--space-xs) var(--space-sm); background: var(--color-paper-3); border-radius: 4px; }
+  .sk { display: block; height: 1em; border-radius: 4px; background: var(--color-kraft-2); }
+  .side .sk { background: var(--color-rule); }
+  .sk-env { min-height: 22rem; align-content: start; }
+  .sk-stamp { width: 96px; height: 112px; grid-column: 2; grid-row: 1 / span 2; }
+  .sk-count { width: 18rem; height: 3.5rem; grid-column: 1 / -1; justify-self: center; }
+  .sk-btn { width: 100%; height: 48px; border-radius: var(--radius-pill); }
   .side { display: grid; gap: var(--space-lg); padding-top: var(--space-xs); }
   .side section { display: grid; gap: var(--space-xs); justify-items: start; padding-bottom: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
   .side section:last-child { border-bottom: 0; }
   .side .btn--primary { width: 100%; }
   .why { font-weight: 600; color: var(--color-ink); }
+  .part:focus { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-card); }
+  .part--to { grid-column: 1 / -1; display: grid; justify-items: center; }
+  .side .part { display: grid; }
   .sechead { display: flex; align-items: center; gap: var(--space-xs); }
   .tag { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.7; }
   @media (max-width: 40rem) { .letter { margin: var(--space-md) 0 0; } .letter__head { grid-template-columns: minmax(0, 1fr); } .mail { padding: var(--space-sm); } .envelope .count { font-size: var(--text-4xl); } }
@@ -55,7 +69,9 @@
   .pick { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
   .find { margin-top: var(--space-xs); }
   .find label { font-weight: 400; font-size: var(--text-sm); }
-  @media (max-width: 40rem) { .sheet--test { max-height: none; } .vals { grid-template-columns: minmax(0, 1fr); } .vals dd { margin-bottom: var(--space-2xs); } }
+  .uses { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .uses .btn { white-space: normal; text-align: left; height: auto; padding-block: var(--space-2xs); }
+  @media (max-width: 40rem) { .vals { grid-template-columns: minmax(0, 1fr); } .vals dd { margin-bottom: var(--space-2xs); } }
 </style>
 </head>
 <body data-default="idle">
@@ -69,17 +85,35 @@
 </header>
 <main class="container" inert>
   <div class="head">
-    <a class="back link" href="list.html">All campaigns</a>
+    <a class="back link" href="list.html">Back to campaigns</a>
     <h1>Flu jab reminder, Oct 2026</h1>
-    <span class="muted" data-bhide="new">Saved at 10:51 am SGT</span>
+    <span class="muted" data-bhide="new loading load-error">Saved at 10:51 am SGT</span>
     <span class="muted" data-bshow="new">Draft created at 10:12 am SGT</span>
-    <button class="btn btn--quiet" type="button">Rename</button>
+    <button class="btn btn--quiet" type="button" data-bhide="loading load-error">Rename</button>
   </div>
-  <div class="split">
+  <div class="note note--warn banner" role="region" aria-labelledby="conflict-h" tabindex="-1" data-bshow="conflict"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div>
+    <h2 id="conflict-h">This draft was changed somewhere else</h2>
+    <p>A newer version was saved at 10:49 am SGT, in another tab, window or device. Your latest changes weren’t saved, so nothing was overwritten. Copy anything you want to keep, then load the latest version.</p>
+    <button class="btn btn--primary" type="button">Load the latest version</button>
+  </div></div>
+  <section class="letter unsaved" aria-labelledby="unsaved-h" data-bshow="conflict">
+    <h2 id="unsaved-h">Your unsaved changes</h2>
+    <h3>Subject</h3>
+    <p class="kept">Your free flu jab is ready, {{name}}: bring your NRIC</p>
+    <button class="btn btn--sm" type="button">Copy subject</button>
+  </section>
+  <p class="muted" role="status" data-bshow="loading">Loading campaign…</p>
+  <div class="note note--error" role="alert" data-bshow="load-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p>We couldn’t load this campaign. Check your connection and try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
+  <div class="split" data-bshow="loading" aria-hidden="true">
+    <div class="envelope sk-env"><span class="sk" style="width: 14rem"></span><span class="sk sk-stamp"></span><span class="sk sk-count"></span></div>
+    <aside class="side"><section><span class="sk" style="width: 6rem"></span><span class="sk" style="width: 100%"></span></section><section><span class="sk" style="width: 5rem"></span><span class="sk sk-btn"></span></section></aside>
+  </div>
+  <div class="split" data-bhide="loading load-error">
     <div>
       <section class="envelope" aria-labelledby="env-h">
         <h2 id="env-h" class="visually-hidden">Who it goes to and who it’s from</h2>
-        <div data-bshow="checking flagged ready tested stale">
+        <div class="part" id="sec-from" tabindex="-1">
+        <div data-bshow="checking flagged ready tested stale newer-checking newer-failed nobody conflict timeout nofile">
           <dl class="envelope__from">
             <dt>From</dt><dd>Ministry of Health via Postman</dd>
             <dt>Replies go to</dt><dd>officer@example.gov.sg</dd>
@@ -92,11 +126,11 @@
           </dl>
           <button class="btn btn--sm part-act" type="button">Add sender</button>
         </div>
-        <form class="from-edit" data-bshow="from-edit from-error" aria-label="Edit sender" action="#" novalidate>
+        <form class="from-edit" data-bshow="from-edit from-error leave" aria-label="Edit sender" action="#" novalidate>
           <div class="field-row">
             <label for="fname">Sender name</label>
             <p class="hint" id="fname-hint" aria-live="polite">Recipients see: Ministry of Health via Postman</p>
-            <input class="input" id="fname" aria-describedby="fname-hint" value="Ministry of Health">
+            <input class="input" id="fname" aria-describedby="fname-hint" value="Ministry of Health" data-bhide="leave"><input class="input" aria-label="Sender name" value="Ministry of Health, Flu Team" data-bshow="leave">
           </div>
           <div class="field-row">
             <label for="freply">Replies go to</label>
@@ -107,8 +141,10 @@
           </div>
           <div class="from-acts"><button class="btn btn--primary" type="submit">Save</button><button class="btn" type="button">Cancel</button></div>
         </form>
+        </div>
         <p class="stamp "><span class="visually-hidden">Status: </span>Draft<small>not sent</small></p>
-        <div class="envelope__to" data-bshow="partial ready tested stale from-edit from-error">
+        <div class="part part--to" id="sec-to" tabindex="-1">
+        <div class="envelope__to" data-bshow="partial ready tested stale from-edit from-error leave conflict timeout">
           <span class="lbl">To</span>
           <strong class="count">4,812 <small>recipients</small></strong>
           <p>from flu-oct.csv</p>
@@ -125,28 +161,46 @@
         <div class="envelope__to" data-bshow="checking">
           <span class="lbl">To</span>
           <strong class="count count--empty">Checking…</strong>
-          <p>flu-oct.csv, 2.1 MB, uploaded</p>
+          <p>flu-oct.csv, uploaded</p>
           <p role="status">Checking rows… 7,100 checked so far</p>
           <p class="todo">You can keep working. We’ll show the count when it’s done.</p>
           <a class="btn btn--sm part-act" href="recipients.html#checking">See progress</a>
         </div>
-        <div class="envelope__to" data-bshow="new">
+        <div class="envelope__to" data-bshow="new nofile">
           <span class="lbl">To</span>
           <strong class="count count--empty">Nobody yet</strong>
           <p class="todo">Upload a CSV file with a column named recipient. We check every address before anything is sent.</p>
           <a class="btn part-act" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a>
         </div>
+        <div class="envelope__to" data-bshow="newer-checking newer-failed">
+          <span class="lbl">To</span>
+          <strong class="count">4,812 <small>recipients</small></strong>
+          <p>from flu-oct.csv</p>
+          <div class="note part-note" data-bshow="newer-checking"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><p role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</p></div>
+          <div class="note note--error part-note" data-bshow="newer-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>flu-oct-v2.csv couldn’t be used, so this campaign keeps using flu-oct.csv (4,812 recipients).</p></div>
+          <a class="btn btn--sm part-act" href="recipients.html#review">Review recipients</a>
+        </div>
+        <div class="envelope__to" data-bshow="nobody">
+          <span class="lbl">To</span>
+          <strong class="count">0 <small>recipients</small></strong>
+          <p>from flu-oct.csv</p>
+          <div class="note note--error part-note" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>Upload a different file: no one in flu-oct.csv can receive this email.</p></div>
+          <a class="btn btn--sm part-act" href="recipients.html#review">Review recipients</a>
+        </div>
+        </div>
       </section>
-      <section class="letter" aria-label="The email" data-bhide="new">
+      <div class="part" id="sec-message" tabindex="-1">
+      <section class="letter" aria-label="The email" data-bhide="new loading load-error">
         <div class="letter__head">
           <dl class="subjline"><dt>Subject</dt><dd class="subj">Your free flu jab is ready, <span class="field">{{name}}</span></dd></dl>
           <button class="btn btn--sm" type="button">Edit message</button>
-          <div class="row" data-bhide="checking">
+          <div class="row" data-bhide="checking nofile">
             <span>As row 2 of 4,812 will see it, tan.ah.kow@example.com</span>
             <button class="btn" type="button" aria-label="Previous recipient" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
             <button class="btn" type="button" aria-label="Next recipient"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
           </div>
           <p class="row" data-bshow="checking">Fields show as <span class="field">{{name}}</span> until your recipients are checked.</p>
+          <p class="row" data-bshow="nofile">Fields show as <span class="field">{{name}}</span> until you add recipients. Then you can preview each recipient’s email.</p>
         </div>
         <div class="mail">
           <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
@@ -163,12 +217,19 @@
         <p class="todo">No subject or message yet. Type {{ in either to add a field from your file, like <span class="field">{{name}}</span>.</p>
         <button class="btn btn--sm" type="button">Write message</button>
       </section>
+      </div>
     </div>
     <aside class="side" aria-label="Test and send">
-      <section data-bshow="ready from-edit from-error flagged checking partial">
+      <div class="part" id="sec-test" tabindex="-1">
+      <section data-bshow="ready conflict timeout newer-failed">
         <div class="sechead"><h2>Test</h2><span class="tag">Recommended</span></div>
         <p class="muted">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</p>
         <button class="btn" type="button">Send a test</button>
+      </section>
+      <section data-bshow="new nofile partial checking flagged from-edit from-error leave newer-checking nobody">
+        <div class="sechead"><h2>Test</h2><span class="tag">Recommended</span></div>
+        <button class="btn" type="button" aria-disabled="true" aria-describedby="test-why">Send a test</button>
+        <p class="why" id="test-why"><span data-bshow="new">Write a subject and message first.</span><span data-bshow="nofile">Add recipients first. Your message uses fields, so the test fills them from a recipient.</span><span data-bshow="partial">Add a sender name first.</span><span data-bshow="checking newer-checking">Wait for your recipients to be checked first.</span><span data-bshow="flagged nobody">Fix the To section first.</span><span data-bshow="from-edit from-error leave">Save or cancel your changes to From first.</span></p>
       </section>
       <section data-bshow="stale">
         <div class="sechead"><h2>Test</h2><span class="tag">Recommended</span></div>
@@ -180,21 +241,14 @@
         <p class="muted">Sent at 10:53 am SGT to officer@example.gov.sg, using row 2. It matches the message as it is now.</p>
         <button class="btn btn--sm" type="button">Send another</button>
       </section>
-      <section data-bshow="new">
-        <h2>Test</h2>
-        <p class="muted">You can send a test once there’s a message.</p>
-      </section>
+      </div>
       <section>
         <h2>Send</h2>
         <p class="muted">Starts now, when you send.</p>
-        <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-bshow="ready tested stale">Send to 4,812 recipients</button>
-        <p class="muted" id="send-hint" data-bshow="ready tested stale">You’ll see a summary before anything is sent.</p>
-        <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested stale">Send</button>
-        <p class="why" id="send-why" data-bshow="new">To send: add recipients, a sender name and a message.</p>
-        <p class="why" data-bshow="partial">To send: add a sender name.</p>
-        <p class="why" data-bshow="checking">Wait for your recipients to be checked.</p>
-        <p class="why" data-bshow="flagged">Fix the flagged section first: To.</p>
-        <p class="why" data-bshow="from-edit from-error">Save or cancel your changes to From first.</p>
+        <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">Send to 4,812 recipients</button>
+        <p class="muted" id="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">You’ll see a summary before anything is sent.</p>
+        <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested stale newer-failed conflict timeout">Send</button>
+        <p class="why" id="send-why" data-bhide="ready tested stale newer-failed conflict timeout"><span data-bshow="new">To send: add recipients, a sender name and a message.</span><span data-bshow="nofile">To send: add recipients.</span><span data-bshow="partial">To send: add a sender name.</span><span data-bshow="checking newer-checking">Wait for your recipients to be checked.</span><span data-bshow="flagged nobody">Fix the flagged section first: To.</span><span data-bshow="from-edit from-error leave">Save or cancel your changes to From first.</span></p>
       </section>
     </aside>
   </div>
@@ -213,7 +267,7 @@
         <p class="hint" id="to-hint">Up to 5 email addresses.</p>
         <div data-hide="invalid refused"><div class="addr"><label for="a1">Address 1</label><div class="addr__row"><input class="input" id="a1" type="email" value="officer@example.gov.sg" ></div></div></div>
         <div data-show="invalid"><div class="addr"><label for="ai">Address 1</label><p class="err" id="ai-e">Enter an email address in the format name@example.com.</p><div class="addr__row"><input class="input" id="ai" type="email" value="officer@example" aria-invalid="true" aria-describedby="ai-e"></div></div></div>
-        <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">This address isn’t allowed to receive test emails.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
+        <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">This test environment can’t send to this address. Use an address on its allowlist.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
         <div data-show="multi max partial rate"><div class="addr"><label for="a2">Address 2</label><div class="addr__row"><input class="input" id="a2" type="email" value="lim.mei@example.gov.sg" ><button class="btn btn--sm" type="button" aria-label="Remove address 2">Remove</button></div></div><div class="addr"><label for="a3">Address 3</label><div class="addr__row"><input class="input" id="a3" type="email" value="ops-team@example.gov.sg" ><button class="btn btn--sm" type="button" aria-label="Remove address 3">Remove</button></div></div></div>
         <div data-show="max"><div class="addr"><label for="a4">Address 4</label><div class="addr__row"><input class="input" id="a4" type="email" value="tan.wei@example.gov.sg" ><button class="btn btn--sm" type="button" aria-label="Remove address 4">Remove</button></div></div><div class="addr"><label for="a5">Address 5</label><div class="addr__row"><input class="input" id="a5" type="email" value="comms@example.gov.sg" ><button class="btn btn--sm" type="button" aria-label="Remove address 5">Remove</button></div></div></div>
         <button class="btn btn--sm" type="button" data-hide="max success sending">Add another address</button>
@@ -222,21 +276,24 @@
 
       <section class="rowpick" aria-labelledby="row-h" data-hide="nofields">
         <h3 id="row-h">Fill fields using</h3>
-        <p class="row-now" data-hide="find" id="row-now">Row 2, tan.ah.kow@example.com</p>
+        <p class="row-now" data-show="loading-row" role="status">Loading the first recipient…</p>
+        <p class="row-now" data-hide="find loading-row" id="row-now">Row 2, tan.ah.kow@example.com</p>
         <p class="row-now" data-show="find" tabindex="-1">Row 3, lim.mei@example.com</p>
-        <dl class="vals" aria-labelledby="row-now">
+        <dl class="vals" aria-labelledby="row-now" data-hide="loading-row">
           <dt>name</dt><dd data-hide="find">Tan Ah Kow</dd><dd data-show="find">Lim Mei</dd>
           <dt>clinic</dt><dd>Bukit Batok Polyclinic</dd>
           <dt>date</dt><dd data-hide="find">24 Oct 2026, 10:00 am</dd><dd data-show="find">31 Oct 2026, 9:30 am</dd>
         </dl>
-        <div class="pick">
+        <div class="pick" data-hide="loading-row">
           <button class="btn btn--sm" type="button" aria-disabled="true" data-hide="find"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous recipient</button>
           <button class="btn btn--sm" type="button" data-show="find"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous recipient</button>
           <button class="btn btn--sm" type="button">Next recipient<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
         </div>
         <div class="field-row find">
           <label for="fq">Use a different recipient</label><p class="hint" id="fq-h">Email address or row number</p>
-          <div class="addr__row"><input class="input" id="fq" aria-describedby="fq-h" value="" data-hide="find nomatch"><input class="input" aria-label="Use a different recipient" value="lim.mei@example.com" data-show="find"><input class="input" aria-label="Use a different recipient" value="lim.mei@gmail.com" data-show="nomatch"><button class="btn btn--sm" type="button">Find</button></div>
+          <div class="addr__row"><input class="input" id="fq" aria-describedby="fq-h" value="" data-hide="find nomatch matches"><input class="input" aria-label="Use a different recipient" value="lim.mei@example.com" data-show="find matches"><input class="input" aria-label="Use a different recipient" value="lim.mei@gmail.com" data-show="nomatch"><button class="btn btn--sm" type="button">Find</button></div>
+          <p role="status" data-show="matches">2 recipients match “lim.mei@example.com”.</p>
+          <div class="uses" data-show="matches"><button class="btn btn--sm" type="button">Use row 3, lim.mei@example.com</button><button class="btn btn--sm" type="button">Use row 2,940, LIM.MEI@example.com</button></div>
           <p role="status" data-show="find">Using row 3, lim.mei@example.com.</p>
           <p role="status" data-show="nomatch">No recipient matches “lim.mei@gmail.com”. Check the spelling, or enter a row number.</p>
         </div>
@@ -245,11 +302,12 @@
     </div>
     <div class="sheet__foot"><div class="end">
       <button class="btn btn--lg" type="button" data-hide="success partial">Cancel</button>
-      <button class="btn btn--primary btn--lg" type="submit" data-show="idle invalid refused find nomatch nofields server rate-none">Send test to 1 address</button>
-      <button class="btn btn--primary btn--lg" type="submit" data-show="multi rate">Send test to 3 addresses</button>
+      <button class="btn btn--lg" type="button" data-show="partial">Done</button>
+      <button class="btn btn--primary btn--lg" type="submit" data-show="loading-row idle invalid refused matches find nomatch nofields server rate-none">Send test to 1 address</button>
+      <button class="btn btn--primary btn--lg" type="submit" data-show="multi rate partial">Send test to 3 addresses</button>
       <button class="btn btn--primary btn--lg" type="submit" data-show="max">Send test to 5 addresses</button>
       <button class="btn btn--primary btn--lg" type="submit" aria-disabled="true" data-show="sending"><span class="spinner" aria-hidden="true"></span>Sending test…</button>
-      <button class="btn btn--primary btn--lg" type="button" data-show="success partial">Done</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="success">Done</button>
     </div></div>
   </section>
 </div>

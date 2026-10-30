@@ -1,4 +1,4 @@
-// usage: node shoot2.mjs <file.html> [state ...]; renders each state (default: all in <meta name=states>) at 1280x720 and 320 full page into png/
+// usage: node shoot2.mjs <file.html> [state ...]; renders each state (default: all in <meta name=states>) at 1280x720 and 320 full page into shots/
 import { createRequire } from 'node:module';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname, basename, join } from 'node:path';
@@ -15,8 +15,16 @@ for (const [w, h, full] of [[1280, 720, false], [320, 640, true]]) {
     await page.goto(`file://${file}#${s}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     const p = join(out, `${basename(file, '.html')}-${s}-${w}.jpg`);
-    if (full) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; }' });
-    await page.screenshot({ path: p, fullPage: full, type: 'jpeg', quality: 78 });
+    // A dialog whose body scrolls (the test dialog) is shot as the phone sees it, scrolled to this state's own content.
+    const scrolls = await page.evaluate(() => {
+      const b = document.querySelector('.sheet--test .sheet__body');
+      if (!b || b.scrollHeight <= b.clientHeight) return false;
+      const t = [...b.querySelectorAll('[data-show]')].find((e) => !e.hidden && e.offsetParent);
+      if (t) t.scrollIntoView({ block: 'center' });
+      return true;
+    });
+    if (full && !scrolls) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; }' });
+    await page.screenshot({ path: p, fullPage: full && !scrolls, type: 'jpeg', quality: 78 });
   }
   await page.close();
 }

@@ -1,6 +1,6 @@
 from common import *
 
-STATES = ['idle', 'multi', 'max', 'invalid', 'refused', 'find', 'nomatch', 'nofields', 'sending', 'success', 'partial', 'rate', 'rate-none', 'server']
+STATES = ['loading-row', 'idle', 'multi', 'max', 'invalid', 'refused', 'matches', 'find', 'nomatch', 'nofields', 'sending', 'success', 'partial', 'rate', 'rate-none', 'server']
 main, bcss = behind()
 
 ERR = lambda show, t, d: f'<div class="note note--error" role="alert" tabindex="-1" data-show="{show}">{WARN}<div><p><strong>{t}</strong></p><p>{d}</p></div></div>'
@@ -23,7 +23,7 @@ body = main + f'''
         <p class="hint" id="to-hint">Up to 5 email addresses.</p>
         <div data-hide="invalid refused">{addr(1, 'officer@example.gov.sg')}</div>
         <div data-show="invalid"><div class="addr"><label for="ai">Address 1</label><p class="err" id="ai-e">Enter an email address in the format name@example.com.</p><div class="addr__row"><input class="input" id="ai" type="email" value="officer@example" aria-invalid="true" aria-describedby="ai-e"></div></div></div>
-        <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">This address isn’t allowed to receive test emails.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
+        <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">This test environment can’t send to this address. Use an address on its allowlist.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
         <div data-show="multi max partial rate">{addr(2, 'lim.mei@example.gov.sg')}{addr(3, 'ops-team@example.gov.sg')}</div>
         <div data-show="max">{addr(4, 'tan.wei@example.gov.sg')}{addr(5, 'comms@example.gov.sg')}</div>
         <button class="btn btn--sm" type="button" data-hide="max success sending">Add another address</button>
@@ -32,21 +32,24 @@ body = main + f'''
 
       <section class="rowpick" aria-labelledby="row-h" data-hide="nofields">
         <h3 id="row-h">Fill fields using</h3>
-        <p class="row-now" data-hide="find" id="row-now">Row 2, tan.ah.kow@example.com</p>
+        <p class="row-now" data-show="loading-row" role="status">Loading the first recipient…</p>
+        <p class="row-now" data-hide="find loading-row" id="row-now">Row 2, tan.ah.kow@example.com</p>
         <p class="row-now" data-show="find" tabindex="-1">Row 3, lim.mei@example.com</p>
-        <dl class="vals" aria-labelledby="row-now">
+        <dl class="vals" aria-labelledby="row-now" data-hide="loading-row">
           <dt>name</dt><dd data-hide="find">Tan Ah Kow</dd><dd data-show="find">Lim Mei</dd>
           <dt>clinic</dt><dd>Bukit Batok Polyclinic</dd>
           <dt>date</dt><dd data-hide="find">24 Oct 2026, 10:00 am</dd><dd data-show="find">31 Oct 2026, 9:30 am</dd>
         </dl>
-        <div class="pick">
+        <div class="pick" data-hide="loading-row">
           <button class="btn btn--sm" type="button" aria-disabled="true" data-hide="find">{PREV}Previous recipient</button>
           <button class="btn btn--sm" type="button" data-show="find">{PREV}Previous recipient</button>
           <button class="btn btn--sm" type="button">Next recipient{NEXT}</button>
         </div>
         <div class="field-row find">
           <label for="fq">Use a different recipient</label><p class="hint" id="fq-h">Email address or row number</p>
-          <div class="addr__row"><input class="input" id="fq" aria-describedby="fq-h" value="" data-hide="find nomatch"><input class="input" aria-label="Use a different recipient" value="lim.mei@example.com" data-show="find"><input class="input" aria-label="Use a different recipient" value="lim.mei@gmail.com" data-show="nomatch"><button class="btn btn--sm" type="button">Find</button></div>
+          <div class="addr__row"><input class="input" id="fq" aria-describedby="fq-h" value="" data-hide="find nomatch matches"><input class="input" aria-label="Use a different recipient" value="lim.mei@example.com" data-show="find matches"><input class="input" aria-label="Use a different recipient" value="lim.mei@gmail.com" data-show="nomatch"><button class="btn btn--sm" type="button">Find</button></div>
+          <p role="status" data-show="matches">2 recipients match “lim.mei@example.com”.</p>
+          <div class="uses" data-show="matches"><button class="btn btn--sm" type="button">Use row 3, lim.mei@example.com</button><button class="btn btn--sm" type="button">Use row 2,940, LIM.MEI@example.com</button></div>
           <p role="status" data-show="find">Using row 3, lim.mei@example.com.</p>
           <p role="status" data-show="nomatch">No recipient matches “lim.mei@gmail.com”. Check the spelling, or enter a row number.</p>
         </div>
@@ -55,11 +58,12 @@ body = main + f'''
     </div>
     <div class="sheet__foot"><div class="end">
       <button class="btn btn--lg" type="button" data-hide="success partial">Cancel</button>
-      <button class="btn btn--primary btn--lg" type="submit" data-show="idle invalid refused find nomatch nofields server rate-none">Send test to 1 address</button>
-      <button class="btn btn--primary btn--lg" type="submit" data-show="multi rate">Send test to 3 addresses</button>
+      <button class="btn btn--lg" type="button" data-show="partial">Done</button>
+      <button class="btn btn--primary btn--lg" type="submit" data-show="loading-row idle invalid refused matches find nomatch nofields server rate-none">Send test to 1 address</button>
+      <button class="btn btn--primary btn--lg" type="submit" data-show="multi rate partial">Send test to 3 addresses</button>
       <button class="btn btn--primary btn--lg" type="submit" data-show="max">Send test to 5 addresses</button>
       <button class="btn btn--primary btn--lg" type="submit" aria-disabled="true" data-show="sending">{SPIN}Sending test…</button>
-      <button class="btn btn--primary btn--lg" type="button" data-show="success partial">Done</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="success">Done</button>
     </div></div>
   </section>
 </div>'''
@@ -82,6 +86,8 @@ CSS = bcss + '''
   .pick { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
   .find { margin-top: var(--space-xs); }
   .find label { font-weight: 400; font-size: var(--text-sm); }
-  @media (max-width: 40rem) { .sheet--test { max-height: none; } .vals { grid-template-columns: minmax(0, 1fr); } .vals dd { margin-bottom: var(--space-2xs); } }'''
+  .uses { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .uses .btn { white-space: normal; text-align: left; height: auto; padding-block: var(--space-2xs); }
+  @media (max-width: 40rem) { .vals { grid-template-columns: minmax(0, 1fr); } .vals dd { margin-bottom: var(--space-2xs); } }'''
 
 page('test.html', 'Send a test email', 'The test dialog: addresses, the recipient row it fills fields from, and every result and error.', STATES, 'idle', body, CSS, inert_shell=True)

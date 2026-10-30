@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Campaigns - Postman</title>
-<meta name="description" content="Campaign list: every campaign with its status, plus first use, loading, error and the create and rename dialogs.">
-<meta name="states" content="full loading error empty nomatch create create-error create-busy rename">
+<meta name="description" content="Campaign list: every campaign with its status, plus first use, loading, error and the create dialog.">
+<meta name="states" content="full loading error empty nomatch create create-error create-busy">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
 <style>
-  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 14rem); gap: var(--space-md); margin-bottom: var(--space-md); }
+  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 14rem) minmax(0, 16rem); gap: var(--space-md); margin-bottom: var(--space-md); }
   .tools label { font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); }
   .cap { margin-bottom: var(--space-xs); font-size: var(--text-sm); }
   .tbl tbody th { font-weight: 600; }
@@ -18,6 +18,7 @@
   .tbl tbody th .link { color: var(--color-ink); text-decoration-color: var(--color-rule-2); }
   .tbl tbody th .link:hover { color: var(--color-accent); }
   .tbl td { font-size: var(--text-sm); }
+  .pfx { display: none; }
   .sk { display: inline-block; height: 0.9em; border-radius: 4px; background: var(--color-paper-3); vertical-align: middle; }
   .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); margin-top: var(--space-md); color: var(--color-muted); }
   .first { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: var(--space-2xl); align-items: center; margin-top: var(--space-xl); max-width: 60rem; }
@@ -26,7 +27,7 @@
   .envelope--blank { height: 14rem; padding: var(--space-md); justify-items: end; grid-template-columns: 1fr; }
   .envelope--blank .stamp { transform: rotate(4deg); }
   .stamp--mark .mark { width: 56px; height: 40px; }
-  @media (max-width: 40rem) { .tools, .first { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .envelope--blank { height: 9rem; } .tbl tbody th { grid-column: 1; } .tbl td:nth-of-type(1) { grid-column: 2; grid-row: 1; } .tbl td:nth-of-type(2), .tbl td:nth-of-type(3) { grid-column: 1 / -1; } }
+  @media (max-width: 40rem) { .pfx { display: inline; } .tools, .first { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .envelope--blank { height: 9rem; } .tbl tbody th { grid-column: 1; } .tbl td:nth-of-type(1) { grid-column: 2; grid-row: 1; } .tbl td:nth-of-type(2), .tbl td:nth-of-type(3) { grid-column: 1 / -1; } }
 </style>
 </head>
 <body data-default="full">
@@ -47,26 +48,31 @@
   <div class="tools" data-hide="empty">
     <div class="field-row"><label for="q">Search by campaign name</label><input class="input" id="q" type="search" value="" data-hide="nomatch"><input class="input" type="search" value="flu" aria-label="Search by campaign name" data-show="nomatch"></div>
     <div class="field-row"><label for="st">Status</label><select class="select" id="st"><option>All statuses</option><option>Needs attention</option><option>Draft</option><option>Sending</option><option>Sent</option></select></div>
+    <div class="field-row"><label for="so">Sort by</label><select class="select" id="so"><option>Newest created first</option><option>Oldest created first</option><option>Most recently sent first</option><option>Least recently sent first</option></select></div>
   </div>
 
-  <p class="muted cap" id="cap" data-show="full create create-error create-busy rename">Showing 1 to 6 of 23 campaigns</p>
+  <p class="muted cap" id="cap" data-show="full create create-error create-busy">Showing 1 to 10 of 23 campaigns</p>
   <p class="muted cap" data-show="loading" role="status">Loading campaigns…</p>
 
-  <div class="table-card" data-show="full create create-error create-busy rename loading">
-    <table class="tbl" aria-labelledby="cap">
-      <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Sent</th></tr></thead>
-      <tbody data-show="full create create-error create-busy rename">
-          <tr><th scope="row"><a class="link" href="campaign.html">Flu jab reminder, Oct 2026</a></th><td><span class="chip">Draft</span></td><td class="muted">Fri 30 Oct 2026, 10:12 am SGT</td><td class="muted">Not sent</td></tr>
-          <tr><th scope="row"><a class="link" href="campaign.html">Polling day notice</a></th><td><span class="chip chip--live"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Sending</span></td><td class="muted">Thu 29 Oct 2026, 11:20 am SGT</td><td class="muted">Started Fri 30 Oct, 8:00 am SGT</td></tr>
-          <tr><th scope="row"><a class="link" href="campaign.html">School term letter</a></th><td><span class="chip chip--warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Sent with problems</span></td><td class="muted">Mon 26 Oct 2026, 2:15 pm SGT</td><td class="muted">Mon 26 Oct 2026, 5:00 pm SGT</td></tr>
-          <tr><th scope="row"><a class="link" href="campaign.html">Flu jab reminder, Sep 2026</a></th><td><span class="chip chip--ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sent</span></td><td class="muted">Mon 14 Sep 2026, 4:40 pm SGT</td><td class="muted">Tue 15 Sep 2026, 8:00 am SGT</td></tr>
-          <tr><th scope="row"><a class="link" href="campaign.html">Flu clinic change, Sep</a></th><td><span class="chip chip--ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sent</span></td><td class="muted">Tue 15 Sep 2026, 9:12 am SGT</td><td class="muted">Tue 15 Sep 2026, 9:30 am SGT</td></tr>
-          <tr><th scope="row"><a class="link" href="campaign.html">Heat advisory, draft</a></th><td><span class="chip">Draft</span></td><td class="muted">Fri 11 Sep 2026, 3:05 pm SGT</td><td class="muted">Not sent</td></tr>
+  <div class="table-card" data-show="full create create-error create-busy loading">
+    <table class="tbl" role="table" aria-labelledby="cap">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Sent</th></tr></thead>
+      <tbody role="rowgroup" data-show="full create create-error create-busy">
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Flu jab reminder, Oct 2026</a></th><td role="cell"><span class="chip">Draft</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Fri 30 Oct 2026, 10:12 am SGT</td><td role="cell" class="muted">Not sent</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Polling day notice</a></th><td role="cell"><span class="chip chip--live"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Sending</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Thu 29 Oct 2026, 11:20 am SGT</td><td role="cell" class="muted">Started Fri 30 Oct, 8:00 am SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">School term letter</a></th><td role="cell"><span class="chip chip--warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Sent with problems</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Mon 26 Oct 2026, 2:15 pm SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Mon 26 Oct 2026, 5:00 pm SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Flu jab reminder, Sep 2026</a></th><td role="cell"><span class="chip chip--ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sent</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Mon 14 Sep 2026, 4:40 pm SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Tue 15 Sep 2026, 8:00 am SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Flu clinic change, Sep</a></th><td role="cell"><span class="chip chip--ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sent</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Tue 15 Sep 2026, 9:12 am SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Tue 15 Sep 2026, 9:30 am SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Heat advisory, draft</a></th><td role="cell"><span class="chip">Draft</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Fri 11 Sep 2026, 3:05 pm SGT</td><td role="cell" class="muted">Not sent</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Library card renewal</a></th><td role="cell"><span class="chip chip--ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sent</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Tue 8 Sep 2026, 10:20 am SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Tue 8 Sep 2026, 2:00 pm SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Polling station change</a></th><td role="cell"><span class="chip chip--warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Sent with problems</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Mon 7 Sep 2026, 4:12 pm SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Mon 7 Sep 2026, 6:30 pm SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Dengue cluster alert, Aug</a></th><td role="cell"><span class="chip chip--ok"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Sent</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Fri 28 Aug 2026, 9:05 am SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Fri 28 Aug 2026, 11:00 am SGT</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Pre-school registration</a></th><td role="cell"><span class="chip">Draft</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Wed 26 Aug 2026, 3:40 pm SGT</td><td role="cell" class="muted">Not sent</td></tr>
       </tbody>
       <tbody data-show="loading"><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td></tr></tbody>
     </table>
   </div>
-  <nav class="pager" aria-label="Pages of campaigns" data-show="full create create-error create-busy rename">
+  <nav class="pager" aria-label="Pages of campaigns" data-show="full create create-error create-busy">
     <button class="btn btn--sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous page</button>
     <span>Page 1 of 3</span>
     <button class="btn btn--sm" type="button">Next page<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
@@ -102,14 +108,6 @@
       <button class="btn btn--primary btn--lg" type="submit" aria-disabled="true" data-show="create-busy"><span class="spinner" aria-hidden="true"></span>Creating…</button></div></div>
   </section>
 </div>
-<div class="scrim" data-show="rename">
-  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="rename-h">
-    <header><h2 class="title" id="rename-h">Rename campaign</h2></header>
-    <div class="sheet__body">
-      <div class="field-row"><label for="rname">Campaign name</label><p class="hint" id="rname-hint">Only you see this.</p><input class="input" id="rname" aria-describedby="rname-hint" value="Flu jab reminder, Oct 2026"></div>
-    </div>
-    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Save</button></div></div>
-  </section>
 </div>
 <footer class="footer">
   <div class="container">

@@ -1,5 +1,5 @@
 from common import *
-F = 'full create create-error create-busy rename'
+F = 'full create create-error create-busy'
 
 ROWS = [
     ('Flu jab reminder, Oct 2026', '<span class="chip">Draft</span>', 'Fri 30 Oct 2026, 10:12 am SGT', 'Not sent'),
@@ -8,9 +8,13 @@ ROWS = [
     ('Flu jab reminder, Sep 2026', f'<span class="chip chip--ok">{CHECK}Sent</span>', 'Mon 14 Sep 2026, 4:40 pm SGT', 'Tue 15 Sep 2026, 8:00 am SGT'),
     ('Flu clinic change, Sep', f'<span class="chip chip--ok">{CHECK}Sent</span>', 'Tue 15 Sep 2026, 9:12 am SGT', 'Tue 15 Sep 2026, 9:30 am SGT'),
     ('Heat advisory, draft', '<span class="chip">Draft</span>', 'Fri 11 Sep 2026, 3:05 pm SGT', 'Not sent'),
+    ('Library card renewal', f'<span class="chip chip--ok">{CHECK}Sent</span>', 'Tue 8 Sep 2026, 10:20 am SGT', 'Tue 8 Sep 2026, 2:00 pm SGT'),
+    ('Polling station change', f'<span class="chip chip--warn">{WARN}Sent with problems</span>', 'Mon 7 Sep 2026, 4:12 pm SGT', 'Mon 7 Sep 2026, 6:30 pm SGT'),
+    ('Dengue cluster alert, Aug', f'<span class="chip chip--ok">{CHECK}Sent</span>', 'Fri 28 Aug 2026, 9:05 am SGT', 'Fri 28 Aug 2026, 11:00 am SGT'),
+    ('Pre-school registration', '<span class="chip">Draft</span>', 'Wed 26 Aug 2026, 3:40 pm SGT', 'Not sent'),
 ]
 rows = ''.join(f'''
-          <tr><th scope="row"><a class="link" href="campaign.html">{n}</a></th><td>{st}</td><td class="muted">{c}</td><td class="muted">{s}</td></tr>''' for n, st, c, s in ROWS)
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">{n}</a></th><td role="cell">{st}</td><td role="cell" class="muted"><span class="pfx">Created </span>{c}</td><td role="cell" class="muted">{'' if s.startswith(('Not', 'Started')) else '<span class="pfx">Sent </span>'}{s}</td></tr>''' for n, st, c, s in ROWS)
 skel = ''.join('<tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td></tr>' for _ in range(5))
 
 CREATE = '''<div class="scrim" data-show="create create-error create-busy">
@@ -30,14 +34,6 @@ CREATE = '''<div class="scrim" data-show="create create-error create-busy">
       <button class="btn btn--primary btn--lg" type="submit" aria-disabled="true" data-show="create-busy">''' + SPIN + '''Creating…</button></div></div>
   </section>
 </div>
-<div class="scrim" data-show="rename">
-  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="rename-h">
-    <header><h2 class="title" id="rename-h">Rename campaign</h2></header>
-    <div class="sheet__body">
-      <div class="field-row"><label for="rname">Campaign name</label><p class="hint" id="rname-hint">Only you see this.</p><input class="input" id="rname" aria-describedby="rname-hint" value="Flu jab reminder, Oct 2026"></div>
-    </div>
-    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Save</button></div></div>
-  </section>
 </div>'''
 
 body = f'''<main id="main" class="container" {{}}>
@@ -49,15 +45,16 @@ body = f'''<main id="main" class="container" {{}}>
   <div class="tools" data-hide="empty">
     <div class="field-row"><label for="q">Search by campaign name</label><input class="input" id="q" type="search" value="" data-hide="nomatch"><input class="input" type="search" value="flu" aria-label="Search by campaign name" data-show="nomatch"></div>
     <div class="field-row"><label for="st">Status</label><select class="select" id="st"><option>All statuses</option><option>Needs attention</option><option>Draft</option><option>Sending</option><option>Sent</option></select></div>
+    <div class="field-row"><label for="so">Sort by</label><select class="select" id="so"><option>Newest created first</option><option>Oldest created first</option><option>Most recently sent first</option><option>Least recently sent first</option></select></div>
   </div>
 
-  <p class="muted cap" id="cap" data-show="{F}">Showing 1 to 6 of 23 campaigns</p>
+  <p class="muted cap" id="cap" data-show="{F}">Showing 1 to 10 of 23 campaigns</p>
   <p class="muted cap" data-show="loading" role="status">Loading campaigns…</p>
 
   <div class="table-card" data-show="{F} loading">
-    <table class="tbl" aria-labelledby="cap">
-      <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Sent</th></tr></thead>
-      <tbody data-show="{F}">{rows}
+    <table class="tbl" role="table" aria-labelledby="cap">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Sent</th></tr></thead>
+      <tbody role="rowgroup" data-show="{F}">{rows}
       </tbody>
       <tbody data-show="loading">{skel}</tbody>
     </table>
@@ -83,7 +80,7 @@ body = f'''<main id="main" class="container" {{}}>
 </main>
 {CREATE}'''
 
-css = '''  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 14rem); gap: var(--space-md); margin-bottom: var(--space-md); }
+css = '''  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 14rem) minmax(0, 16rem); gap: var(--space-md); margin-bottom: var(--space-md); }
   .tools label { font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); }
   .cap { margin-bottom: var(--space-xs); font-size: var(--text-sm); }
   .tbl tbody th { font-weight: 600; }
@@ -91,6 +88,7 @@ css = '''  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minma
   .tbl tbody th .link { color: var(--color-ink); text-decoration-color: var(--color-rule-2); }
   .tbl tbody th .link:hover { color: var(--color-accent); }
   .tbl td { font-size: var(--text-sm); }
+  .pfx { display: none; }
   .sk { display: inline-block; height: 0.9em; border-radius: 4px; background: var(--color-paper-3); vertical-align: middle; }
   .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); margin-top: var(--space-md); color: var(--color-muted); }
   .first { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: var(--space-2xl); align-items: center; margin-top: var(--space-xl); max-width: 60rem; }
@@ -99,7 +97,7 @@ css = '''  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minma
   .envelope--blank { height: 14rem; padding: var(--space-md); justify-items: end; grid-template-columns: 1fr; }
   .envelope--blank .stamp { transform: rotate(4deg); }
   .stamp--mark .mark { width: 56px; height: 40px; }
-  @media (max-width: 40rem) { .tools, .first { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .envelope--blank { height: 9rem; } .tbl tbody th { grid-column: 1; } .tbl td:nth-of-type(1) { grid-column: 2; grid-row: 1; } .tbl td:nth-of-type(2), .tbl td:nth-of-type(3) { grid-column: 1 / -1; } }'''
+  @media (max-width: 40rem) { .pfx { display: inline; } .tools, .first { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .envelope--blank { height: 9rem; } .tbl tbody th { grid-column: 1; } .tbl td:nth-of-type(1) { grid-column: 2; grid-row: 1; } .tbl td:nth-of-type(2), .tbl td:nth-of-type(3) { grid-column: 1 / -1; } }'''
 
-STATES = ['full', 'loading', 'error', 'empty', 'nomatch', 'create', 'create-error', 'create-busy', 'rename']
-page('list.html', 'Campaigns', 'Campaign list: every campaign with its status, plus first use, loading, error and the create and rename dialogs.', STATES, 'full', body.replace('{}', '').replace('{F}', 'full create create-error create-busy rename'), css)
+STATES = ['full', 'loading', 'error', 'empty', 'nomatch', 'create', 'create-error', 'create-busy']
+page('list.html', 'Campaigns', 'Campaign list: every campaign with its status, plus first use, loading, error and the create dialog.', STATES, 'full', body.replace('{}', ''), css)
