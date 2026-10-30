@@ -17,9 +17,11 @@ for (const [w, h, full] of [[1280, 720, false], [320, 640, true]]) {
     const p = join(out, `${basename(file, '.html')}-${s}-${w}.jpg`);
     // A dialog whose body scrolls (the test dialog) is shot as the phone sees it, scrolled to this state's own content.
     const scrolls = await page.evaluate(() => {
-      const b = document.querySelector('.sheet--test .sheet__body');
+      const b = document.querySelector('.sheet--test .sheet__body') || [...document.querySelectorAll('.drawer__body')].find((e) => e.offsetParent);
       if (!b || b.scrollHeight <= b.clientHeight) return false;
-      const t = [...b.querySelectorAll('[data-show]')].find((e) => !e.hidden && e.offsetParent);
+      const st = document.body.dataset.state;
+      const t = [...b.querySelectorAll('[data-show]')].find((e) => !e.hidden && e.offsetParent && !e.dataset.show.split(' ').includes('review') && e.dataset.show.split(' ').includes(st));
+      if (!t) return true;
       if (t) t.scrollIntoView({ block: 'center' });
       return true;
     });

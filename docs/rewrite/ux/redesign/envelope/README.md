@@ -18,8 +18,8 @@ were checked by eye.
 | Screen | File | States |
 |---|---|---|
 | Campaign list | `list.html` | `full` (10 rows, Draft, Sending, Sent with problems, Sent; search, status filter, sort), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a campaign name."), `create-busy`. Rename is on the campaign page only |
-| Campaign page (D-118) | `campaign.html` | `loading` (title, parts and Send on skeletons), `load-error`, `new`, `nofile`, `uploading`, `checking`, `to-error` (a file error found after upload), `partial`, `from-edit`, `from-error`, `leave`, `flagged`, `nobody`, `ready`, `tested`, `stale`, `newer-checking`, `newer-failed`, `conflict`, `timeout` |
-| Recipients (D-118) | `recipients.html` | Upload dialog (`#upload`): `upload` (fresh draft), `upload-replace` (Upload a different file), `err-excel`, `err-type`, `err-size`, `err-column`, `err-rows`, `err-malformed`, `err-utf8`, `err-empty`, `err-network`, `err-server`. Review panel (`#review`): `review`, `review-invalid`, `review-zero`, `review-missing`, `review-keep-error` |
+| Campaign page (D-118) | `campaign.html` | `loading` (title, parts and Send on skeletons), `load-error`, `new`, `nofile`, `uploading`, `checking` (with Upload a different file), `to-error-rows`, `to-error-malformed`, `to-error-utf8`, `to-error-empty`, `to-error-network`, `to-error-server` (errors found after the file was chosen, announced on the To row), `partial`, `from-edit`, `from-error`, `leave`, `flagged`, `nobody`, `ready`, `tested`, `stale`, `newer-checking`, `newer-failed` (the failed file's own error, with Keep flu-oct.csv and Upload a different file), `conflict` (read-only: the part buttons and Send unavailable, "Load the latest version first."), `timeout`, `upload-leave` ("Leave and cancel the upload?"), `autosave-failed` |
+| Recipients (D-118) | `recipients.html` | Upload dialog (`#upload`): `upload` (fresh draft), `upload-replace` (Upload a different file), and the browser-side errors `err-excel`, `err-type`, `err-size`, `err-column`. Review panel (`#review`): `review`, `review-invalid`, `review-zero`, `review-missing`, `review-keep-error`, `review-kept` (Keep repeated addresses ticked: 4,860, "Repeated addresses kept"), `review-find` (Find results with each row's status) |
 | Test dialog | `test.html` | `loading-row` ("Loading the first recipient…"), `idle`, `multi`, `max` (5 addresses), `invalid`, `refused` (server), `matches` ("2 recipients match" and the Use row buttons), `find` (row chosen), `nomatch`, `nofields`, `sending`, `success` (Done primary; editing an address brings Send back), `partial` (Send stays primary, Done secondary), `rate`, `rate-none`, `server`. At 320 the body scrolls under a pinned footer |
 | Send confirmation | `confirm.html` | `8a` to `8m` and `8d-save` (every row of FE-66 §2) |
 | Status | `status.html` | `loading`, `firstfail` (the envelope with no postmark, headline or Started row, and the error line), `9a`, `9a-slow`, `9b`, `9c`, `9d`, `9e` (below the D-110 (3a) threshold: Sent postmark, problem sentence), `9e-problems` ("Sent with problems"), `9f` |
@@ -141,3 +141,18 @@ Critique: `apps/web/.impeccable/critique/2026-10-30T08-51-11Z__campaign-v3.md`, 
 - The send confirmation and test dialog are unchanged, now drawn over the v3 page. The status page is unchanged.
 - Focus management for the dialog and the panel is in `apps/web/DESIGN.md` (Components, "Upload dialog" and "Review
   panel").
+
+- **FE-61 part 3 and the P2s:**
+  - While checking, the To row's button is "Upload a different file".
+  - Errors found after the file is chosen, and an upload that stops, show on the To row. They are announced, and take
+    focus only if focus is still in the row.
+  - At 320 the review panel's first-5 table is collapsed behind "View the first 5 recipients".
+  - New copy: "The upload of flu-oct.csv stopped. Check your connection, then upload it again." (replaces "…is still
+    selected.", which can't be true once the dialog has closed).
+- **SA-39b:**
+  - `#newer-failed` shows the failed file's own error, with Keep flu-oct.csv and Upload a different file (D-087 (9)).
+  - Every To flag note (`flagged`, `nobody`, the `to-error-*` states, `newer-failed`) has an id (`to-flag-<state>`)
+    and `tabindex="-1"`, so 8g can focus it.
+  - Also drawn: conflict as read-only, autosave failure, the upload leave guard, Keep repeated ticked, and Find
+    results.
+  - New copy: "Load the latest version first." (why the buttons are unavailable during a conflict).

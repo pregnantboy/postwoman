@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recipients - Postman</title>
 <meta name="description" content="Recipients on the campaign page (D-118): the upload dialog with every file error, and the review in a side panel.">
-<meta name="states" content="upload upload-replace err-excel err-type err-size err-column err-rows err-malformed err-utf8 err-empty err-network err-server review review-invalid review-zero review-missing review-keep-error">
+<meta name="states" content="upload upload-replace err-excel err-type err-size err-column review review-invalid review-zero review-missing review-keep-error review-kept review-find">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -19,6 +19,8 @@
   .phead__send { display: grid; justify-items: end; gap: var(--space-2xs); max-width: 20rem; text-align: right; }
   .phead__send .btn { min-width: 16rem; }
   .why { font-weight: 600; color: var(--color-ink); }
+  .save-err { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); color: var(--color-bad); font-weight: 600; }
+  .part__act { flex-direction: column; gap: var(--space-xs); }
   .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(-2deg); }
   .banner { margin-bottom: var(--space-lg); } .banner h2 { margin-bottom: var(--space-2xs); } .banner p { margin-bottom: var(--space-sm); }
   .unsaved { margin: 0 0 var(--space-lg); padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
@@ -93,7 +95,7 @@
   .sheet--upload .sheet__body { gap: var(--space-sm); overflow: auto; }
   .zone { display: grid; justify-items: center; gap: var(--space-sm); padding: var(--space-lg); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: center; }
   .scrim--drawer { place-items: stretch end; padding: 0; }
-  .drawer { width: min(100%, 50rem); height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-paper); border: var(--rule-hair) solid transparent; box-shadow: -20px 0 50px -20px var(--color-shadow); }
+  .drawer { width: min(100%, 50rem); height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-paper); border: var(--rule-hair) solid transparent; box-shadow: -20px 0 50px -20px var(--color-shadow); }
   .drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
   .drawer__body { overflow: auto; padding: var(--space-lg) var(--space-xl); }
   .drawer:focus { outline: none; }
@@ -133,10 +135,12 @@
   .fields li .icon { color: var(--color-ok); transform: translateY(2px); }
   .fields li.warn .icon { color: var(--color-warn); }
   @media (max-width: 40rem) { .zone { padding: var(--space-xl) var(--space-md); } .envelope--to { padding: var(--space-md); } .envelope--to .count { font-size: var(--text-4xl); } .tbl .means { grid-row: 2; } .tbl th { white-space: normal; } }
-  @media (max-width: 40rem) { .drawer { width: 100%; } .drawer__head, .drawer__body { padding-inline: var(--space-md); } .scrim--drawer { padding: 0; } }
+  .only-phone { display: none; }
+  .wide-table .n, .invalid .n { font-size: var(--text-sm); font-weight: 600; }
+  @media (max-width: 40rem) { .only-phone { display: inline-flex; justify-self: start; } .phone-collapsed { display: none; } .drawer { width: 100%; } .drawer__head, .drawer__body { padding-inline: var(--space-md); } .scrim--drawer { padding: 0; } }
 </style>
 </head>
-<body data-default="upload" data-behind='{"upload": "new", "upload-replace": "ready", "err-excel": "new", "err-type": "new", "err-size": "new", "err-column": "new", "err-rows": "new", "err-malformed": "new", "err-utf8": "new", "err-empty": "new", "err-network": "new", "err-server": "new"}'>
+<body data-default="upload" data-behind='{"upload": "new", "upload-replace": "ready", "err-excel": "new", "err-type": "new", "err-size": "new", "err-column": "new"}'>
 
 <header class="bar" inert>
   <div class="container">
@@ -152,15 +156,15 @@
       <h1 data-bhide="loading load-error">Flu jab reminder, Oct 2026</h1>
       <span class="sk sk-title" aria-hidden="true" data-bshow="loading load-error"></span>
       <p class="stamp stamp--badge" data-bhide="loading load-error"><span class="visually-hidden">Status: </span>Draft</p>
-      <span class="muted" data-bhide="new loading load-error">Saved at 10:51 am SGT</span><span class="muted" data-bshow="new">Draft created at 10:12 am SGT</span>
+      <span class="muted" data-bhide="new loading load-error autosave-failed">Saved at 10:51 am SGT</span><span class="save-err" role="alert" data-bshow="autosave-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>We couldn’t save your changes. Check your connection. <button class="btn btn--sm" type="button">Try again</button></span><span class="muted" data-bshow="new">Draft created at 10:12 am SGT</span>
       <button class="btn btn--quiet" type="button" data-bhide="loading load-error">Rename</button>
     </div>
     <div class="phead__send" data-bhide="load-error">
       <span class="sk sk-btn" aria-hidden="true" data-bshow="loading"></span>
-      <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">Send to 4,812 recipients</button>
-      <p class="muted" id="send-hint" data-bshow="ready tested stale newer-failed conflict timeout">You’ll see a summary before anything is sent.</p>
-      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested stale newer-failed conflict timeout loading">Send</button>
-      <p class="why" id="send-why" data-bhide="ready tested stale newer-failed conflict timeout loading"><span data-bshow="new">To send: add recipients, a sender name and a message.</span><span data-bshow="nofile">To send: add recipients.</span><span data-bshow="uploading">To send: add recipients.</span><span data-bshow="partial">To send: add a sender name.</span><span data-bshow="checking">Wait for your recipients to be checked.</span><span data-bshow="newer-checking">Wait for your recipients to be checked.</span><span data-bshow="flagged">Fix the flagged section first: To.</span><span data-bshow="nobody">Fix the flagged section first: To.</span><span data-bshow="to-error">Fix the flagged section first: To.</span><span data-bshow="from-edit">Save or cancel your changes to From first.</span><span data-bshow="from-error">Save or cancel your changes to From first.</span><span data-bshow="leave">Save or cancel your changes to From first.</span></p>
+      <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-bshow="ready tested stale newer-failed timeout autosave-failed">Send to 4,812 recipients</button>
+      <p class="muted" id="send-hint" data-bshow="ready tested stale newer-failed timeout autosave-failed">You’ll see a summary before anything is sent.</p>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested stale newer-failed timeout autosave-failed loading">Send</button>
+      <p class="why" id="send-why" data-bhide="ready tested stale newer-failed timeout autosave-failed loading"><span data-bshow="upload-leave">To send: add recipients.</span><span data-bshow="conflict">Load the latest version first.</span><span data-bshow="new">To send: add recipients, a sender name and a message.</span><span data-bshow="nofile">To send: add recipients.</span><span data-bshow="uploading">To send: add recipients.</span><span data-bshow="partial">To send: add a sender name.</span><span data-bshow="checking">Wait for your recipients to be checked.</span><span data-bshow="newer-checking">Wait for your recipients to be checked.</span><span data-bshow="flagged">Fix the flagged section first: To.</span><span data-bshow="nobody">Fix the flagged section first: To.</span><span data-bshow="to-error-rows">Fix the flagged section first: To.</span><span data-bshow="to-error-malformed">Fix the flagged section first: To.</span><span data-bshow="to-error-utf8">Fix the flagged section first: To.</span><span data-bshow="to-error-empty">Fix the flagged section first: To.</span><span data-bshow="to-error-network">Fix the flagged section first: To.</span><span data-bshow="to-error-server">Fix the flagged section first: To.</span><span data-bshow="from-edit">Save or cancel your changes to From first.</span><span data-bshow="from-error">Save or cancel your changes to From first.</span><span data-bshow="leave">Save or cancel your changes to From first.</span></p>
     </div>
   </div>
 
@@ -170,6 +174,7 @@
     <h2 id="conflict-h">This draft was changed somewhere else</h2>
     <p>A newer version was saved at 10:49 am SGT, in another tab, window or device. Your latest changes weren’t saved, so nothing was overwritten. Copy anything you want to keep, then load the latest version.</p>
     <button class="btn btn--primary" type="button">Load the latest version</button>
+    <p class="visually-hidden" id="ro-why">Load the latest version first.</p>
   </div></div>
   <section class="unsaved" aria-labelledby="unsaved-h" data-bshow="conflict">
     <h2 id="unsaved-h">Your unsaved changes</h2>
@@ -187,7 +192,7 @@
             <div class="part__sum">Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent.</div>
             <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a></div>
           </div>
-          <div class="part__row" data-bshow="uploading">
+          <div class="part__row" data-bshow="uploading upload-leave">
             <span class="mk mk--busy" aria-hidden="true">1</span>
             <div class="part__head"><h2 id="h-to-uploading">To</h2><span class="st st--busy">Uploading…</span></div>
             <div class="part__sum"><span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span></div>
@@ -197,15 +202,45 @@
             <span class="mk mk--busy" aria-hidden="true">1</span>
             <div class="part__head"><h2 id="h-to-checking">To</h2><span class="st st--busy">Checking…</span></div>
             <div class="part__sum"><span>flu-oct.csv, uploaded.</span><span role="status">Checking rows… 7,100 checked so far. You can keep working.</span></div>
-            <div class="part__act"></div>
+            <div class="part__act"><a class="btn btn--row" href="recipients.html#upload">Upload a different file</a></div>
           </div>
-          <div class="part__row" data-bshow="to-error">
+          <div class="part__row" data-bshow="to-error-rows">
             <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
-            <div class="part__head"><h2 id="h-to-to-error">To</h2><span class="st st--fix">Fix this</span></div>
-            <div class="part__sum"><span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>We couldn’t find a recipient column in flu-oct.csv. Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to recipient, save the file, and upload it again.</span></span></div>
-            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#err-column"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+            <div class="part__head"><h2 id="h-to-to-error-rows">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-to-error-rows" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct.csv has more than 1,000,000 rows. That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
           </div>
-          <div class="part__row" data-bshow="partial from-edit from-error leave ready tested stale conflict timeout">
+          <div class="part__row" data-bshow="to-error-malformed">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-to-error-malformed">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-to-error-malformed" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>We couldn’t read flu-oct.csv. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-utf8">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-to-error-utf8">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-to-error-utf8" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-empty">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-to-error-empty">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-to-error-empty" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct.csv has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-network">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-to-error-network">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-to-error-network" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>The upload of flu-oct.csv stopped. Check your connection, then upload it again.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-server">
+            <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
+            <div class="part__head"><h2 id="h-to-to-error-server">To</h2><span class="st st--fix">Fix this</span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-to-error-server" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>We couldn’t check flu-oct.csv. Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.</span></span></div>
+            <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="partial from-edit from-error leave ready tested stale timeout autosave-failed">
             <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
             <div class="part__head"><h2 id="h-to-partial">To</h2><span class="st st--done">Done</span></div>
             <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv. 390 rows left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.</div>
@@ -214,13 +249,13 @@
           <div class="part__row" data-bshow="flagged">
             <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
             <div class="part__head"><h2 id="h-to-flagged">To</h2><span class="st st--fix">Fix this</span></div>
-            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.</span></span></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="row-err" role="alert" id="to-flag-flagged" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.</span></span></div>
             <div class="part__act"><a class="btn btn--row" href="recipients.html#review-missing">Review recipients</a></div>
           </div>
           <div class="part__row" data-bshow="nobody">
             <span class="mk mk--fix" aria-hidden="true"><span aria-hidden="true">!</span></span>
             <div class="part__head"><h2 id="h-to-nobody">To</h2><span class="st st--fix">Fix this</span></div>
-            <div class="part__sum"><span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Upload a different file: no one in flu-oct.csv can receive this email.</span></span></div>
+            <div class="part__sum"><span class="row-err" role="alert" id="to-flag-nobody" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Upload a different file: no one in flu-oct.csv can receive this email.</span></span></div>
             <div class="part__act"><a class="btn btn--row btn--next" href="recipients.html#upload-replace"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
           </div>
           <div class="part__row" data-bshow="newer-checking">
@@ -232,8 +267,14 @@
           <div class="part__row" data-bshow="newer-failed">
             <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
             <div class="part__head"><h2 id="h-to-newer-failed">To</h2><span class="st st--done">Done</span></div>
-            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="row-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct-v2.csv couldn’t be used, so this campaign keeps using flu-oct.csv (4,812 recipients).</span></span></div>
-            <div class="part__act"><a class="btn btn--row" href="recipients.html#review">Review recipients</a></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv.<span class="row-err" role="alert" id="to-flag-newer-failed" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct-v2.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file. This campaign keeps using flu-oct.csv (4,812 recipients).</span></span></div>
+            <div class="part__act"><button class="btn btn--row" type="button">Keep flu-oct.csv</button><a class="btn btn--row btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div>
+          </div>
+          <div class="part__row" data-bshow="conflict">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-to-conflict">To</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>4,812 recipients</strong> from flu-oct.csv. 390 rows left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.</div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="ro-why">Review recipients</button></div>
           </div>
         </section>
         <section class="part" id="sec-from" tabindex="-1" aria-label="From">
@@ -243,7 +284,7 @@
             <div class="part__sum">Add the sender name citizens will see, as “Name via Postman”.</div>
             <div class="part__act"><button class="btn btn--row" type="button">Add sender</button></div>
           </div>
-          <div class="part__row" data-bshow="nofile uploading checking to-error flagged nobody ready tested stale newer-checking newer-failed conflict timeout">
+          <div class="part__row" data-bshow="nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server flagged nobody ready tested stale newer-checking newer-failed timeout upload-leave autosave-failed">
             <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
             <div class="part__head"><h2 id="h-from-nofile">From</h2><span class="st st--done">Done</span></div>
             <div class="part__sum"><strong>Ministry of Health via Postman</strong>. Replies go to officer@example.gov.sg.</div>
@@ -270,6 +311,12 @@
             </form></div>
             <div class="part__act"></div>
           </div>
+          <div class="part__row" data-bshow="conflict">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-from-conflict">From</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>Ministry of Health via Postman</strong>. Replies go to officer@example.gov.sg.</div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="ro-why">Edit sender</button></div>
+          </div>
         </section>
         <section class="part" id="sec-message" tabindex="-1" aria-label="Message">
           <div class="part__row" data-bshow="new">
@@ -278,11 +325,17 @@
             <div class="part__sum">Write the subject and the email. Type {{ to add a field from your file, like <span class="field">{{name}}</span>.</div>
             <div class="part__act"><button class="btn btn--row" type="button">Write message</button></div>
           </div>
-          <div class="part__row" data-bshow="nofile uploading checking to-error partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">
+          <div class="part__row" data-bshow="nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed timeout upload-leave autosave-failed">
             <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
             <div class="part__head"><h2 id="h-message-nofile">Message</h2><span class="st st--done">Done</span></div>
             <div class="part__sum"><strong>Your free flu jab is ready, <span class="field">{{name}}</span></strong></div>
             <div class="part__act"><button class="btn btn--row" type="button">Edit message</button></div>
+          </div>
+          <div class="part__row" data-bshow="conflict">
+            <span class="mk mk--done" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+            <div class="part__head"><h2 id="h-message-conflict">Message</h2><span class="st st--done">Done</span></div>
+            <div class="part__sum"><strong>Your free flu jab is ready, <span class="field">{{name}}</span></strong></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="ro-why">Edit message</button></div>
           </div>
         </section>
         <section class="part" id="sec-test" tabindex="-1" aria-label="Test">
@@ -310,11 +363,41 @@
             <div class="part__sum"><span class="why" id="test-why-checking">Wait for your recipients to be checked first.</span></div>
             <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-checking">Send a test</button></div>
           </div>
-          <div class="part__row" data-bshow="to-error">
+          <div class="part__row" data-bshow="to-error-rows">
             <span class="mk mk--todo" aria-hidden="true">4</span>
-            <div class="part__head"><h2 id="h-test-to-error">Test</h2><span class="tag">Recommended</span></div>
-            <div class="part__sum"><span class="why" id="test-why-to-error">Fix the To section first.</span></div>
-            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error">Send a test</button></div>
+            <div class="part__head"><h2 id="h-test-to-error-rows">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error-rows">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error-rows">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-malformed">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-to-error-malformed">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error-malformed">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error-malformed">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-utf8">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-to-error-utf8">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error-utf8">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error-utf8">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-empty">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-to-error-empty">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error-empty">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error-empty">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-network">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-to-error-network">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error-network">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error-network">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="to-error-server">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-to-error-server">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-to-error-server">Fix the To section first.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-to-error-server">Send a test</button></div>
           </div>
           <div class="part__row" data-bshow="partial">
             <span class="mk mk--todo" aria-hidden="true">4</span>
@@ -376,11 +459,23 @@
             <div class="part__sum"><span class="why" id="test-why-newer-checking">Wait for your recipients to be checked first.</span></div>
             <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-newer-checking">Send a test</button></div>
           </div>
-          <div class="part__row" data-bshow="newer-failed conflict timeout">
+          <div class="part__row" data-bshow="newer-failed timeout autosave-failed">
             <span class="mk mk--todo" aria-hidden="true">4</span>
             <div class="part__head"><h2 id="h-test-newer-failed">Test</h2><span class="tag">Recommended</span></div>
             <div class="part__sum">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</div>
             <div class="part__act"><button class="btn btn--row" type="button">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="conflict">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-conflict">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum">No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.</div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="ro-why">Send a test</button></div>
+          </div>
+          <div class="part__row" data-bshow="upload-leave">
+            <span class="mk mk--todo" aria-hidden="true">4</span>
+            <div class="part__head"><h2 id="h-test-upload-leave">Test</h2><span class="tag">Recommended</span></div>
+            <div class="part__sum"><span class="why" id="test-why-upload-leave">Add recipients first. Your message uses fields, so the test fills them from a recipient.</span></div>
+            <div class="part__act"><button class="btn btn--row" type="button" aria-disabled="true" aria-describedby="test-why-upload-leave">Send a test</button></div>
           </div>
         </section>
     </div>
@@ -389,18 +484,18 @@
       <h2 id="letter-h" class="aside-h">What citizens will read</h2>
       <div class="paper" data-bhide="new">
         <div class="paper__head">
-          <div class="row" data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">
+          <div class="row" data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout autosave-failed">
             <span>As row 2 of 4,812 will see it, tan.ah.kow@example.com</span>
             <span class="pg"><button class="btn btn--sm" type="button" aria-label="Previous recipient" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><button class="btn btn--sm" type="button" aria-label="Next recipient"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></span>
           </div>
-          <p class="note-line" data-bshow="nofile uploading to-error">Fields show as <span class="field">{{name}}</span> until you add recipients. Then you can preview each recipient’s email.</p>
+          <p class="note-line" data-bshow="nofile uploading upload-leave to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server">Fields show as <span class="field">{{name}}</span> until you add recipients. Then you can preview each recipient’s email.</p>
           <p class="note-line" data-bshow="checking">Fields show as <span class="field">{{name}}</span> until your recipients are checked.</p>
         </div>
         <div class="mail">
-          <p class="mail__from"><strong>Ministry of Health via Postman</strong><span data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Your free flu jab is ready, Tan Ah Kow</span><span data-bhide="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Your free flu jab is ready, <span class="field">{{name}}</span></span></p>
+          <p class="mail__from"><strong>Ministry of Health via Postman</strong><span data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout autosave-failed">Your free flu jab is ready, Tan Ah Kow</span><span data-bhide="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout autosave-failed">Your free flu jab is ready, <span class="field">{{name}}</span></span></p>
           <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
           <div class="mail__body">
-            <p data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Dear Tan Ah Kow,</p><p data-bhide="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout">Dear <span class="field">{{name}}</span>,</p>
+            <p data-bshow="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout autosave-failed">Dear Tan Ah Kow,</p><p data-bhide="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout autosave-failed">Dear <span class="field">{{name}}</span>,</p>
             <p>Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p>
             <p><strong>What to bring</strong></p>
             <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
@@ -410,7 +505,7 @@
       <div class="paper paper--blank" data-bshow="new"><p class="muted">Your email will appear here as citizens will see it, once you write a subject and message.</p></div>
     </aside>
   </div>
-</main><div class="scrim" data-show="upload upload-replace err-excel err-type err-size err-column err-rows err-malformed err-utf8 err-empty err-network err-server">
+</main><div class="scrim" data-show="upload upload-replace err-excel err-type err-size err-column">
   <section class="sheet sheet--narrow sheet--upload" role="dialog" aria-modal="true" aria-labelledby="up-h" aria-describedby="up-d">
     <header>
       <h2 class="title" id="up-h"><span data-hide="upload-replace">Upload recipients</span><span data-show="upload-replace">Upload a different file</span></h2>
@@ -423,12 +518,6 @@
       <div class="note note--error" role="alert" tabindex="-1" data-show="err-type"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>report.pdf isn’t a CSV file</strong></p><p>Upload a file that ends in .csv. To make one from a spreadsheet, choose File &gt; Save As (or Download) and pick CSV.</p></div></div>
       <div class="note note--error" role="alert" tabindex="-1" data-show="err-size"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>flu-oct.csv is 240 MB. The limit is 200 MB.</strong></p><p>Delete columns your message doesn’t use, or split the rows into 2 files and create a campaign for each.</p></div></div>
       <div class="note note--error" role="alert" tabindex="-1" data-show="err-column"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>We couldn’t find a recipient column</strong></p><p>Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.</p></div></div>
-      <div class="note note--error" role="alert" tabindex="-1" data-show="err-rows"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>flu-oct.csv has more than 1,000,000 rows</strong></p><p>That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.</p></div></div>
-      <div class="note note--error" role="alert" tabindex="-1" data-show="err-malformed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>We couldn’t read flu-oct.csv</strong></p><p>It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.</p></div></div>
-      <div class="note note--error" role="alert" tabindex="-1" data-show="err-utf8"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>flu-oct.csv isn’t saved as CSV UTF-8</strong></p><p>In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.</p></div></div>
-      <div class="note note--error" role="alert" tabindex="-1" data-show="err-empty"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>flu-oct.csv has no recipients</strong></p><p>We found the column names but no rows under them. Check that you saved and picked the right file.</p></div></div>
-      <div class="note note--error" role="alert" tabindex="-1" data-show="err-network"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>The upload stopped</strong></p><p>Check your connection, then try again. flu-oct.csv is still selected.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
-      <div class="note note--error" role="alert" tabindex="-1" data-show="err-server"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>We couldn’t check flu-oct.csv</strong></p><p>Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.</p></div></div>
       <p>Your file needs a column named <strong>recipient</strong> with email addresses, and a column for each field in your message: <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span>.</p>
       <div class="zone">
         <p>Drag a CSV file here, or</p>
@@ -441,7 +530,7 @@
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button></div></div>
   </section>
 </div>
-<div class="scrim scrim--drawer" data-show="review review-invalid review-zero review-missing review-keep-error">
+<div class="scrim scrim--drawer" data-show="review review-invalid review-zero review-missing review-keep-error review-kept review-find">
   <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="rv-title" tabindex="-1">
     <header class="drawer__head">
       <h2 class="title" id="rv-title">Recipients</h2>
@@ -452,13 +541,14 @@
         <div class="envelope envelope--to">
           <div class="envelope__to">
             <span class="lbl" id="rv-h">Will receive this email</span>
-            <strong class="count">4,812 <small>recipients</small></strong>
+            <strong class="count"><span data-hide="review-kept">4,812</span><span data-show="review-kept">4,860</span> <small>recipients</small></strong>
+            <p data-show="review-kept">Valid addresses. 48 repeated rows get their own email.</p>
             <p>from flu-oct.csv, 5,202 rows <button class="link" type="button">Upload a different file</button></p>
           </div>
         </div>
 
-        <h2 data-hide="review-zero">Left out (390)</h2><h2 data-show="review-zero">Left out (0)</h2>
-        <div class="table-card"><table class="tbl" role="table"><caption class="visually-hidden">Rows that won’t get this email, and why</caption><tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">Invalid addresses</th><td role="cell" class="wide means"><span data-hide="review-zero">We can’t send to these. Fix them in your file and upload it again, or send without them. <button class="link nw" type="button" aria-expanded="false" aria-controls="invalid-rows" data-hide="review-invalid">View 312 invalid addresses</button><button class="link nw" type="button" aria-expanded="true" aria-controls="invalid-rows" data-show="review-invalid">Hide the invalid addresses</button></span><span data-show="review-zero">None. Every address can receive email.</span></td><td role="cell" class="n"><span data-hide="review-zero">312</span><span data-show="review-zero" class="muted">0</span></td></tr><tr role="row"><th scope="row" role="rowheader">Repeated addresses removed</th><td role="cell" class="wide means"><span data-hide="review-zero">Each person gets one email. <a class="link" href="#">Download 48 repeated rows (CSV)</a></span><span data-show="review-zero">None in your file.</span></td><td role="cell" class="n"><span data-hide="review-zero">48</span><span data-show="review-zero" class="muted">0</span></td></tr><tr role="row"><th scope="row" role="rowheader">Unsubscribed</th><td role="cell" class="wide means"><span data-hide="review-zero">They unsubscribed from an email you sent before, so they won’t get this one. <a class="link" href="#">Download 27 unsubscribed rows (CSV)</a></span><span data-show="review-zero">None in your file.</span></td><td role="cell" class="n"><span data-hide="review-zero">27</span><span data-show="review-zero" class="muted">0</span></td></tr><tr role="row"><th scope="row" role="rowheader">Bounced or reported as spam before</th><td role="cell" class="wide means"><span data-hide="review-zero">Emails to these addresses bounced, or the person reported a government email as spam. We won’t send to them. <a class="link" href="#">Download 3 rows (CSV)</a></span><span data-show="review-zero">None in your file.</span></td><td role="cell" class="n"><span data-hide="review-zero">3</span><span data-show="review-zero" class="muted">0</span></td></tr></tbody></table></div>
+        <h2 data-hide="review-zero review-kept">Left out (390)</h2><h2 data-show="review-kept">Left out (342)</h2><h2 data-show="review-zero">Left out (0)</h2>
+        <div class="table-card"><table class="tbl" role="table"><caption class="visually-hidden">Rows that won’t get this email, and why</caption><tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">Invalid addresses</th><td role="cell" class="wide means"><span data-hide="review-zero">We can’t send to these. Fix them in your file and upload it again, or send without them. <button class="link nw" type="button" aria-expanded="false" aria-controls="invalid-rows" data-hide="review-invalid">View 312 invalid addresses</button><button class="link nw" type="button" aria-expanded="true" aria-controls="invalid-rows" data-show="review-invalid">Hide the invalid addresses</button></span><span data-show="review-zero">None. Every address can receive email.</span></td><td role="cell" class="n"><span data-hide="review-zero">312</span><span data-show="review-zero" class="muted">0</span></td></tr><tr role="row"><th scope="row" role="rowheader"><span data-hide="review-kept">Repeated addresses removed</span><span data-show="review-kept">Repeated addresses kept</span></th><td role="cell" class="wide means"><span data-hide="review-zero"><span data-hide="review-kept">Each person gets one email.</span><span data-show="review-kept">These people get one email per row.</span> <a class="link" href="#">Download 48 repeated rows (CSV)</a></span><span data-show="review-zero">None in your file.</span></td><td role="cell" class="n"><span data-hide="review-zero">48</span><span data-show="review-zero" class="muted">0</span></td></tr><tr role="row"><th scope="row" role="rowheader">Unsubscribed</th><td role="cell" class="wide means"><span data-hide="review-zero">They unsubscribed from an email you sent before, so they won’t get this one. <a class="link" href="#">Download 27 unsubscribed rows (CSV)</a></span><span data-show="review-zero">None in your file.</span></td><td role="cell" class="n"><span data-hide="review-zero">27</span><span data-show="review-zero" class="muted">0</span></td></tr><tr role="row"><th scope="row" role="rowheader">Bounced or reported as spam before</th><td role="cell" class="wide means"><span data-hide="review-zero">Emails to these addresses bounced, or the person reported a government email as spam. We won’t send to them. <a class="link" href="#">Download 3 rows (CSV)</a></span><span data-show="review-zero">None in your file.</span></td><td role="cell" class="n"><span data-hide="review-zero">3</span><span data-show="review-zero" class="muted">0</span></td></tr></tbody></table></div>
         <section class="invalid" id="invalid-rows" aria-labelledby="inv-h" data-show="review-invalid">
           <h3 id="inv-h">312 invalid addresses</h3>
           <div class="table-card"><table class="tbl" role="table"><caption class="visually-hidden">Invalid addresses. Row numbers match your spreadsheet: row 1 is the header.</caption>
@@ -470,7 +560,7 @@
         <p class="muted">Each row is counted once. We check unsubscribes and bounces again when you send, so these numbers can go down a little.</p>
 
         <div class="keep">
-          <input type="checkbox" id="keep" aria-describedby="keep-hint">
+          <input type="checkbox" id="keep" aria-describedby="keep-hint" data-hide="review-kept"><input type="checkbox" aria-label="Keep repeated addresses" aria-describedby="keep-hint" checked data-show="review-kept">
           <div>
             <label for="keep">Keep repeated addresses</label>
             <p class="muted" id="keep-hint">Send one email per row, even when an address appears more than once. Turn this on only if each row is a different message, for example one row per appointment.</p>
@@ -488,11 +578,19 @@
         <p class="muted" data-show="review review-missing">Other columns in your file, not used in the message: phone, nric_last4.</p>
 
         <h2>Check a few recipients</h2>
-        <div class="field-row findrow"><label for="rq">Find a recipient</label><p class="hint" id="rq-h">Email address or row number</p><div class="addr__row"><input class="input" id="rq" aria-describedby="rq-h"><button class="btn btn--sm" type="button">Find</button></div></div>
-        <div class="table-card wide-table"><table class="tbl" role="table"><caption>First 5 of 4,812 recipients, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.</caption>
+        <div class="field-row findrow"><label for="rq">Find a recipient</label><p class="hint" id="rq-h">Email address or row number</p><div class="addr__row"><input class="input" id="rq" aria-describedby="rq-h" data-hide="review-find"><input class="input" aria-label="Find a recipient" value="Lim.Mei@example.com" data-show="review-find"><button class="btn btn--sm" type="button">Find</button></div></div>
+        <p role="status" data-show="review-find">2 rows match “Lim.Mei@example.com”. <button class="link" type="button">Clear search</button></p>
+        <div class="table-card wide-table" data-show="review-find"><table class="tbl" role="table"><caption class="visually-hidden">Rows matching “Lim.Mei@example.com”, with their status. Row numbers match your spreadsheet.</caption>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="n">Row</th><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">date</th></tr></thead>
+          <tbody role="rowgroup">
+            <tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>3</td><th scope="row" role="rowheader">lim.mei@example.com</th><td role="cell"><span class="pfx">Status </span>Will receive</td><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:30 am</td></tr>
+            <tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>2,940</td><th scope="row" role="rowheader">LIM.MEI@example.com</th><td role="cell"><span class="pfx">Status </span>Repeated, removed</td><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">date </span>31 Oct 2026, 9:00 am</td></tr>
+          </tbody></table></div>
+        <button class="btn btn--sm only-phone" data-hide="review-find" type="button" aria-expanded="false" aria-controls="first5">View the first 5 recipients</button>
+        <div class="table-card wide-table phone-collapsed" id="first5" data-hide="review-find"><table class="tbl" role="table"><caption>First 5 of 4,812 recipients, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="n">Row</th><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">clinic</th><th scope="col" role="columnheader">date</th></tr></thead>
           <tbody role="rowgroup"><tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>2</td><th scope="row" role="rowheader">tan.ah.kow@example.com</th><td role="cell"><span class="pfx">name </span>Tan Ah Kow</td><td role="cell"><span class="pfx">clinic </span>Bukit Batok Polyclinic</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:00 am</td></tr><tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>3</td><th scope="row" role="rowheader">lim.mei@example.com</th><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">clinic </span>Bukit Batok Polyclinic</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:30 am</td></tr><tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>4</td><th scope="row" role="rowheader">siti.n@example.com</th><td role="cell"><span class="pfx">name </span>Siti Nurhaliza</td><td role="cell"><span class="pfx">clinic </span>Jurong Polyclinic</td><td role="cell"><span class="pfx">date </span>25 Oct 2026, 9:00 am</td></tr><tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>5</td><th scope="row" role="rowheader">raj.k@example.com</th><td role="cell"><span class="pfx">name </span>Raj Kumar</td><td role="cell"><span class="pfx">clinic </span>Jurong Polyclinic</td><td role="cell"><span class="pfx">date </span>25 Oct 2026, 9:15 am</td></tr><tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>6</td><th scope="row" role="rowheader">wong.mh@example.com</th><td role="cell"><span class="pfx">name </span>Wong Mei Hua</td><td role="cell"><span class="pfx">clinic </span>Ang Mo Kio Polyclinic</td><td role="cell"><span class="pfx">date </span>26 Oct 2026, 2:00 pm</td></tr></tbody></table></div>
-        <p class="muted">Searches every row in your file. Before searching, this shows the first 5 recipients.</p>
+        <p class="muted"><span>Searches every row in your file.</span><span data-hide="review-find"> Before searching, this shows the first 5 recipients.</span></p>
 
         
       </div>

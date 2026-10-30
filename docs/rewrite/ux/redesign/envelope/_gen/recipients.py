@@ -5,22 +5,16 @@ ERRS = {
     'err-type': ('report.pdf isn’t a CSV file', 'Upload a file that ends in .csv. To make one from a spreadsheet, choose File &gt; Save As (or Download) and pick CSV.'),
     'err-size': ('flu-oct.csv is 240 MB. The limit is 200 MB.', 'Delete columns your message doesn’t use, or split the rows into 2 files and create a campaign for each.'),
     'err-column': ('We couldn’t find a recipient column', 'Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.'),
-    'err-rows': ('flu-oct.csv has more than 1,000,000 rows', 'That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.'),
-    'err-malformed': ('We couldn’t read flu-oct.csv', 'It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.'),
-    'err-utf8': ('flu-oct.csv isn’t saved as CSV UTF-8', 'In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.'),
-    'err-empty': ('flu-oct.csv has no recipients', 'We found the column names but no rows under them. Check that you saved and picked the right file.'),
-    'err-network': ('The upload stopped', 'Check your connection, then try again. flu-oct.csv is still selected.'),
-    'err-server': ('We couldn’t check flu-oct.csv', 'Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.'),
 }
-STATES = ['upload', 'upload-replace'] + list(ERRS) + ['review', 'review-invalid', 'review-zero', 'review-missing', 'review-keep-error']
+STATES = ['upload', 'upload-replace'] + list(ERRS) + ['review', 'review-invalid', 'review-zero', 'review-missing', 'review-keep-error', 'review-kept', 'review-find']
 E = ' '.join(ERRS)
 
 errs = ''.join(f'''
       <div class="note note--error" role="alert" tabindex="-1" data-show="{k}">{WARN}<div><p><strong>{t}</strong></p><p>{d}</p>{'<button class="btn btn--sm" type="button">Try again</button>' if k == 'err-network' else ''}</div></div>''' for k, (t, d) in ERRS.items())
 
-RV = 'review review-invalid review-zero review-missing review-keep-error'
+RV = 'review review-invalid review-zero review-missing review-keep-error review-kept review-find'
 LEFT = [('312', 'Invalid addresses', 'We can’t send to these. Fix them in your file and upload it again, or send without them.', '<button class="link nw" type="button" aria-expanded="false" aria-controls="invalid-rows" data-hide="review-invalid">View 312 invalid addresses</button><button class="link nw" type="button" aria-expanded="true" aria-controls="invalid-rows" data-show="review-invalid">Hide the invalid addresses</button>', 'None. Every address can receive email.'),
-        ('48', 'Repeated addresses removed', 'Each person gets one email.', '<a class="link" href="#">Download 48 repeated rows (CSV)</a>', 'None in your file.'),
+        ('48', '<span data-hide="review-kept">Repeated addresses removed</span><span data-show="review-kept">Repeated addresses kept</span>', '<span data-hide="review-kept">Each person gets one email.</span><span data-show="review-kept">These people get one email per row.</span>', '<a class="link" href="#">Download 48 repeated rows (CSV)</a>', 'None in your file.'),
         ('27', 'Unsubscribed', 'They unsubscribed from an email you sent before, so they won’t get this one.', '<a class="link" href="#">Download 27 unsubscribed rows (CSV)</a>', 'None in your file.'),
         ('3', 'Bounced or reported as spam before', 'Emails to these addresses bounced, or the person reported a government email as spam. We won’t send to them.', '<a class="link" href="#">Download 3 rows (CSV)</a>', 'None in your file.')]
 left = ''.join(f'''<tr role="row"><th scope="row" role="rowheader">{l}</th><td role="cell" class="wide means"><span data-hide="review-zero">{m} {a}</span><span data-show="review-zero">{z}</span></td><td role="cell" class="n"><span data-hide="review-zero">{n}</span><span data-show="review-zero" class="muted">0</span></td></tr>''' for n, l, m, a, z in LEFT)
@@ -63,12 +57,13 @@ dialog = f'''<div class="scrim" data-show="upload upload-replace {E}">
         <div class="envelope envelope--to">
           <div class="envelope__to">
             <span class="lbl" id="rv-h">Will receive this email</span>
-            <strong class="count">4,812 <small>recipients</small></strong>
+            <strong class="count"><span data-hide="review-kept">4,812</span><span data-show="review-kept">4,860</span> <small>recipients</small></strong>
+            <p data-show="review-kept">Valid addresses. 48 repeated rows get their own email.</p>
             <p>from flu-oct.csv, 5,202 rows <button class="link" type="button">Upload a different file</button></p>
           </div>
         </div>
 
-        <h2 data-hide="review-zero">Left out (390)</h2><h2 data-show="review-zero">Left out (0)</h2>
+        <h2 data-hide="review-zero review-kept">Left out (390)</h2><h2 data-show="review-kept">Left out (342)</h2><h2 data-show="review-zero">Left out (0)</h2>
         <div class="table-card"><table class="tbl" role="table"><caption class="visually-hidden">Rows that won’t get this email, and why</caption><tbody role="rowgroup">{left}</tbody></table></div>
         <section class="invalid" id="invalid-rows" aria-labelledby="inv-h" data-show="review-invalid">
           <h3 id="inv-h">312 invalid addresses</h3>
@@ -81,7 +76,7 @@ dialog = f'''<div class="scrim" data-show="upload upload-replace {E}">
         <p class="muted">Each row is counted once. We check unsubscribes and bounces again when you send, so these numbers can go down a little.</p>
 
         <div class="keep">
-          <input type="checkbox" id="keep" aria-describedby="keep-hint">
+          <input type="checkbox" id="keep" aria-describedby="keep-hint" data-hide="review-kept"><input type="checkbox" aria-label="Keep repeated addresses" aria-describedby="keep-hint" checked data-show="review-kept">
           <div>
             <label for="keep">Keep repeated addresses</label>
             <p class="muted" id="keep-hint">Send one email per row, even when an address appears more than once. Turn this on only if each row is a different message, for example one row per appointment.</p>
@@ -99,11 +94,19 @@ dialog = f'''<div class="scrim" data-show="upload upload-replace {E}">
         <p class="muted" data-show="review review-missing">Other columns in your file, not used in the message: phone, nric_last4.</p>
 
         <h2>Check a few recipients</h2>
-        <div class="field-row findrow"><label for="rq">Find a recipient</label><p class="hint" id="rq-h">Email address or row number</p><div class="addr__row"><input class="input" id="rq" aria-describedby="rq-h"><button class="btn btn--sm" type="button">Find</button></div></div>
-        <div class="table-card wide-table"><table class="tbl" role="table"><caption>First 5 of 4,812 recipients, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.</caption>
+        <div class="field-row findrow"><label for="rq">Find a recipient</label><p class="hint" id="rq-h">Email address or row number</p><div class="addr__row"><input class="input" id="rq" aria-describedby="rq-h" data-hide="review-find"><input class="input" aria-label="Find a recipient" value="Lim.Mei@example.com" data-show="review-find"><button class="btn btn--sm" type="button">Find</button></div></div>
+        <p role="status" data-show="review-find">2 rows match “Lim.Mei@example.com”. <button class="link" type="button">Clear search</button></p>
+        <div class="table-card wide-table" data-show="review-find"><table class="tbl" role="table"><caption class="visually-hidden">Rows matching “Lim.Mei@example.com”, with their status. Row numbers match your spreadsheet.</caption>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="n">Row</th><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">date</th></tr></thead>
+          <tbody role="rowgroup">
+            <tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>3</td><th scope="row" role="rowheader">lim.mei@example.com</th><td role="cell"><span class="pfx">Status </span>Will receive</td><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:30 am</td></tr>
+            <tr role="row"><td role="cell" class="n"><span class="pfx">Row </span>2,940</td><th scope="row" role="rowheader">LIM.MEI@example.com</th><td role="cell"><span class="pfx">Status </span>Repeated, removed</td><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">date </span>31 Oct 2026, 9:00 am</td></tr>
+          </tbody></table></div>
+        <button class="btn btn--sm only-phone" data-hide="review-find" type="button" aria-expanded="false" aria-controls="first5">View the first 5 recipients</button>
+        <div class="table-card wide-table phone-collapsed" id="first5" data-hide="review-find"><table class="tbl" role="table"><caption>First 5 of 4,812 recipients, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="n">Row</th><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">clinic</th><th scope="col" role="columnheader">date</th></tr></thead>
           <tbody role="rowgroup">{first}</tbody></table></div>
-        <p class="muted">Searches every row in your file. Before searching, this shows the first 5 recipients.</p>
+        <p class="muted"><span>Searches every row in your file.</span><span data-hide="review-find"> Before searching, this shows the first 5 recipients.</span></p>
 
         
       </div>
@@ -119,7 +122,7 @@ CSS = bcss + '''
   .sheet--upload .sheet__body { gap: var(--space-sm); overflow: auto; }
   .zone { display: grid; justify-items: center; gap: var(--space-sm); padding: var(--space-lg); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: center; }
   .scrim--drawer { place-items: stretch end; padding: 0; }
-  .drawer { width: min(100%, 50rem); height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-paper); border: var(--rule-hair) solid transparent; box-shadow: -20px 0 50px -20px var(--color-shadow); }
+  .drawer { width: min(100%, 50rem); height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-paper); border: var(--rule-hair) solid transparent; box-shadow: -20px 0 50px -20px var(--color-shadow); }
   .drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
   .drawer__body { overflow: auto; padding: var(--space-lg) var(--space-xl); }
   .drawer:focus { outline: none; }
@@ -159,6 +162,8 @@ CSS = bcss + '''
   .fields li .icon { color: var(--color-ok); transform: translateY(2px); }
   .fields li.warn .icon { color: var(--color-warn); }
   @media (max-width: 40rem) { .zone { padding: var(--space-xl) var(--space-md); } .envelope--to { padding: var(--space-md); } .envelope--to .count { font-size: var(--text-4xl); } .tbl .means { grid-row: 2; } .tbl th { white-space: normal; } }
-  @media (max-width: 40rem) { .drawer { width: 100%; } .drawer__head, .drawer__body { padding-inline: var(--space-md); } .scrim--drawer { padding: 0; } }'''
+  .only-phone { display: none; }
+  .wide-table .n, .invalid .n { font-size: var(--text-sm); font-weight: 600; }
+  @media (max-width: 40rem) { .only-phone { display: inline-flex; justify-self: start; } .phone-collapsed { display: none; } .drawer { width: 100%; } .drawer__head, .drawer__body { padding-inline: var(--space-md); } .scrim--drawer { padding: 0; } }'''
 
 page('recipients.html', 'Recipients', 'Recipients on the campaign page (D-118): the upload dialog with every file error, and the review in a side panel.', STATES, 'upload', body, CSS, inert_shell=True, body_attrs=f" data-behind='{BEHIND}'")

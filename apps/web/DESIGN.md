@@ -395,10 +395,16 @@ then From, then Test (Message is drawn To do while To leads). Done parts get the
 
 | Part | Empty | Done | Other states |
 |---|---|---|---|
-| To | "Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent." with Upload recipients (opens the upload dialog) | "4,812 recipients from flu-oct.csv. 390 rows left out: …" with Review recipients (opens the review panel) | Uploading (file, size, 60%, progress bar, the keep-open hint, Cancel upload); Checking ("Checking rows… N checked so far. You can keep working.", no button); Fix this (the file error or blocker, with Upload a different file or Review recipients); a newer file checking or failed while the old one is kept (D-087) |
+| To | "Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent." with Upload recipients (opens the upload dialog) | "4,812 recipients from flu-oct.csv. 390 rows left out: …" with Review recipients (opens the review panel) | Uploading (file, size, 60%, progress bar, the keep-open hint, Cancel upload); Checking ("Checking rows… N checked so far. You can keep working.", with Upload a different file: there is no cancel, and a newer import supersedes the checking one); Fix this (a server-side file error, an upload that stopped, or a blocker, with Upload a different file or Review recipients); a newer file checking or failed while the old one is kept (D-087) |
 | From | "Add the sender name citizens will see, as "Name via Postman"." with Add sender | "Ministry of Health via Postman. Replies go to …" with Edit sender | Editing: the row grows into Sender name (live "Recipients see: …") and Replies go to, with Save (filled, the only explicit Save, D-095) and Cancel; errors above the field; leaving with unsaved changes asks "Leave without saving?" |
 | Message | "Write the subject and the email. Type {{ to add a field…" with Write message | the subject, with fields as chips, with Edit message | Write and Edit message open the full-width editor view (unchanged, D-118 (4)) |
 | Test | "No test sent yet. It goes to officer@example.gov.sg, filled in with row 2." with Send a test | "Sent at 10:53 am SGT to …, using row 2. It matches the message as it is now." with Send another | Stale: "Changed since your last test (10:42 am SGT)." with Send another test. **Blocked** (D-117, A7): Send a test is `aria-disabled`, described by its reason in `testReason()`'s wording, and the "It goes to …" line is hidden |
+
+**Also:** while a conflict banner shows, the page is read-only: every part button and Send are `aria-disabled`,
+described by "Load the latest version first." An autosave failure replaces the saved line with "We couldn't save your
+changes. Check your connection." and Try again. Leaving during an upload asks "Leave and cancel the upload?". A newer
+file that failed shows its own error on the To row with two buttons: Keep flu-oct.csv (dismisses the note) and Upload a
+different file. Every To flag note has an id and `tabindex="-1"` so 8g can focus it.
 
 **Send** (header, right): the primary button, "Send to 4,812 recipients" with "You'll see a summary before anything is
 sent." under it. When unavailable, it is described by `#send-why`, one paragraph holding the current reason.
@@ -409,10 +415,11 @@ with a 2 px navy ring on focus. Pressing an unavailable Send moves focus to the 
 ### Upload dialog (`/campaigns/:id#upload`)
 Opened by Upload recipients or Upload a different file. A `role="dialog"` sheet titled "Upload recipients" (or
 "Upload a different file", with the note that the current file stays until the new one is checked). It holds the
-columns line, the drag-and-drop zone with Choose file, the limits line, the sample-file link, "Choosing a file starts the upload and closes this. The To row shows its progress." and Cancel. Every file error (Excel, not CSV, over 200 MB, no
-recipient column, too many rows, unreadable, not UTF-8, no rows, upload stopped, our side) shows as a danger note at
-the top of the body and takes focus. Errors the server finds after the dialog closed show on the To row, whose
-"Upload a different file" reopens the dialog with that error shown. **Focus:** opens on Choose file; Escape and Cancel
+columns line, the drag-and-drop zone with Choose file, the limits line, the sample-file link, "Choosing a file starts the upload and closes this. The To row shows its progress." and Cancel. Errors the browser finds before uploading (an Excel file, not a CSV, over 200 MB, no recipient column in the first
+line) show as a danger note at the top of the body and take focus. Everything found after the file is chosen (too many
+rows, unreadable, not UTF-8, no rows, our side) and an upload that stops on the network show on the To row instead,
+with "Upload a different file". The row's error is `role="alert"`, so it is announced, and it takes focus only if
+focus is still in the To row (FE-61 part 3). **Focus:** opens on Choose file; Escape and Cancel
 close it and return focus to the button that opened it; choosing a file starts the upload, closes the dialog and moves
 focus to the To row (`#sec-to`), whose status line announces the progress.
 
@@ -422,7 +429,8 @@ pinned at the bottom. Its body holds the whole review: the count block (with Upl
 the four counts and the opened invalid-rows table (Row, recipient, Why we can't send), zero categories ("None in your
 file."), Keep repeated addresses with its save error, Fields in your message (found, empty rows, missing), "Other
 columns in your file, not used in the message", and "Check a few recipients" with Find a recipient and the first 5.
-**Focus:** opens on the panel's heading; Tab stays inside; Escape, Close and Done close it and return focus to Review
+At 320 the counts come first, and the long tables (invalid rows, the first 5) are collapsed behind their View
+buttons. **Focus:** opens on the panel's heading; Tab stays inside; Escape, Close and Done close it and return focus to Review
 recipients; Back in the browser closes it (the hash is history).
 
 ### Stamp (status)

@@ -2,12 +2,12 @@
 tables below; each part renders one block per distinct look, shown in the states that share it."""
 from common import *
 
-STATES = ['loading', 'load-error', 'new', 'nofile', 'uploading', 'checking', 'to-error', 'partial', 'from-edit', 'from-error', 'leave',
-          'flagged', 'nobody', 'ready', 'tested', 'stale', 'newer-checking', 'newer-failed', 'conflict', 'timeout']
+STATES = ['loading', 'load-error', 'new', 'nofile', 'uploading', 'checking', 'to-error-rows', 'to-error-malformed', 'to-error-utf8', 'to-error-empty', 'to-error-network', 'to-error-server', 'partial', 'from-edit', 'from-error', 'leave',
+          'flagged', 'nobody', 'ready', 'tested', 'stale', 'newer-checking', 'newer-failed', 'conflict', 'timeout', 'upload-leave', 'autosave-failed']
 DRAFT = [s for s in STATES if s not in ('loading', 'load-error')]
 UP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
 BANG = '<span aria-hidden="true">!</span>'
-LIVE = 'ready tested stale newer-failed conflict timeout'
+LIVE = 'ready tested stale newer-failed timeout autosave-failed'
 COUNT = '<strong>4,812 recipients</strong> from flu-oct.csv.'
 LEFT = ' 390 rows left out: 312 invalid, 48 repeated, 27 unsubscribed, 3 bounced or reported as spam.'
 
@@ -15,21 +15,30 @@ def btn(label, kind='', href=None, extra=''):
     cls = 'btn btn--row' + (' btn--next' if kind == 'next' else '')
     return f'<a class="{cls}" href="{href}"{extra}>{label}</a>' if href else f'<button class="{cls}" type="button"{extra}>{label}</button>'
 
-def err(text):
-    return f'<span class="row-err">{WARN}<span>{text}</span></span>'
+def err(text, fid=None):
+    land = f' id="{fid}" tabindex="-1"' if fid else ''
+    return f'<span class="row-err" role="alert"{land}>{WARN}<span>{text}</span></span>'
 
 # part -> state -> (marker: done|next|todo|busy|fix, status word, summary html, button html)
 T = {}
 T['to'] = {
     **{s: ('next', 'Next', 'Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent.', btn(UP + 'Upload recipients', 'next', 'recipients.html#upload')) for s in ['new', 'nofile']},
     'uploading': ('busy', 'Uploading…', '<span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span>', btn('Cancel upload')),
-    'checking': ('busy', 'Checking…', '<span>flu-oct.csv, uploaded.</span><span role="status">Checking rows… 7,100 checked so far. You can keep working.</span>', ''),
-    'to-error': ('fix', 'Fix this', err('We couldn’t find a recipient column in flu-oct.csv. Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to recipient, save the file, and upload it again.'), btn(UP + 'Upload a different file', 'next', 'recipients.html#err-column')),
-    'flagged': ('fix', 'Fix this', COUNT + err('Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.'), btn('Review recipients', href='recipients.html#review-missing')),
-    'nobody': ('fix', 'Fix this', err('Upload a different file: no one in flu-oct.csv can receive this email.'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload-replace')),
+    'checking': ('busy', 'Checking…', '<span>flu-oct.csv, uploaded.</span><span role="status">Checking rows… 7,100 checked so far. You can keep working.</span>', btn('Upload a different file', href='recipients.html#upload')),
+    'to-error-rows': ('fix', 'Fix this', err('flu-oct.csv has more than 1,000,000 rows. That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.', 'to-flag-to-error-rows'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
+    'to-error-malformed': ('fix', 'Fix this', err('We couldn’t read flu-oct.csv. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.', 'to-flag-to-error-malformed'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
+    'to-error-utf8': ('fix', 'Fix this', err('flu-oct.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.', 'to-flag-to-error-utf8'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
+    'to-error-empty': ('fix', 'Fix this', err('flu-oct.csv has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.', 'to-flag-to-error-empty'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
+    'to-error-network': ('fix', 'Fix this', err('The upload of flu-oct.csv stopped. Check your connection, then upload it again.', 'to-flag-to-error-network'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
+    'to-error-server': ('fix', 'Fix this', err('We couldn’t check flu-oct.csv. Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.', 'to-flag-to-error-server'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
+    'flagged': ('fix', 'Fix this', COUNT + err('Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.', 'to-flag-flagged'), btn('Review recipients', href='recipients.html#review-missing')),
+    'nobody': ('fix', 'Fix this', err('Upload a different file: no one in flu-oct.csv can receive this email.', 'to-flag-nobody'), btn(UP + 'Upload a different file', 'next', 'recipients.html#upload-replace')),
     'newer-checking': ('busy', 'Checking…', COUNT + '<span class="note-in" role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</span>', btn('Review recipients', href='recipients.html#review')),
-    'newer-failed': ('done', 'Done', COUNT + err('flu-oct-v2.csv couldn’t be used, so this campaign keeps using flu-oct.csv (4,812 recipients).'), btn('Review recipients', href='recipients.html#review')),
+    'newer-failed': ('done', 'Done', COUNT + err('flu-oct-v2.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file. This campaign keeps using flu-oct.csv (4,812 recipients).', 'to-flag-newer-failed'), btn('Keep flu-oct.csv') + btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')),
 }
+T['to']['upload-leave'] = T['to']['uploading']
+RO = ' aria-disabled="true" aria-describedby="ro-why"'
+T['to']['conflict'] = ('done', 'Done', COUNT + LEFT, btn('Review recipients', extra=RO))
 for s in DRAFT:
     T['to'].setdefault(s, ('done', 'Done', COUNT + LEFT, btn('Review recipients', href='recipients.html#review')))
 
@@ -48,17 +57,19 @@ T['from'] = {
     'partial': ('next', 'Next', 'Add the sender name citizens will see, as “Name via Postman”.', btn('Add sender', 'next')),
     **{s: ('busy', 'Editing', FROM_FORM, '') for s in ['from-edit', 'from-error', 'leave']},
 }
+T['from']['conflict'] = ('done', 'Done', '<strong>Ministry of Health via Postman</strong>. Replies go to officer@example.gov.sg.', btn('Edit sender', extra=RO))
 for s in DRAFT:
     T['from'].setdefault(s, ('done', 'Done', '<strong>Ministry of Health via Postman</strong>. Replies go to officer@example.gov.sg.', btn('Edit sender')))
 
 T['message'] = {'new': ('todo', 'To do', 'Write the subject and the email. Type {{ to add a field from your file, like ' + FIELD + '.', btn('Write message'))}
+T['message']['conflict'] = ('done', 'Done', f'<strong>Your free flu jab is ready, {FIELD}</strong>', btn('Edit message', extra=RO))
 for s in DRAFT:
     T['message'].setdefault(s, ('done', 'Done', f'<strong>Your free flu jab is ready, {FIELD}</strong>', btn('Edit message')))
 
-WHY = {'new': 'Write a subject and message first.', 'nofile': 'Add recipients first. Your message uses fields, so the test fills them from a recipient.',
+WHY = {'upload-leave': 'Add recipients first. Your message uses fields, so the test fills them from a recipient.', 'new': 'Write a subject and message first.', 'nofile': 'Add recipients first. Your message uses fields, so the test fills them from a recipient.',
        'uploading': 'Add recipients first. Your message uses fields, so the test fills them from a recipient.', 'partial': 'Add a sender name first.',
        'checking': 'Wait for your recipients to be checked first.', 'newer-checking': 'Wait for your recipients to be checked first.',
-       'flagged': 'Fix the To section first.', 'nobody': 'Fix the To section first.', 'to-error': 'Fix the To section first.',
+       'flagged': 'Fix the To section first.', 'nobody': 'Fix the To section first.', 'to-error-rows': 'Fix the To section first.', 'to-error-malformed': 'Fix the To section first.', 'to-error-utf8': 'Fix the To section first.', 'to-error-empty': 'Fix the To section first.', 'to-error-network': 'Fix the To section first.', 'to-error-server': 'Fix the To section first.',
        'from-edit': 'Save or cancel your changes to From first.', 'from-error': 'Save or cancel your changes to From first.', 'leave': 'Save or cancel your changes to From first.'}
 T['test'] = {
     'ready': ('next', 'Recommended', 'No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.', btn('Send a test', 'next')),
@@ -66,6 +77,7 @@ T['test'] = {
     'tested': ('done', 'Done', 'Sent at 10:53 am SGT to officer@example.gov.sg, using row 2. It matches the message as it is now.', btn('Send another')),
     **{s: ('todo', 'Recommended', f'<span class="why" id="test-why-{s}">{w}</span>', btn('Send a test', extra=f' aria-disabled="true" aria-describedby="test-why-{s}"')) for s, w in WHY.items()},
 }
+T['test']['conflict'] = ('todo', 'Recommended', 'No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.', btn('Send a test', extra=RO))
 for s in DRAFT:
     T['test'].setdefault(s, ('todo', 'Recommended', 'No test sent yet. It goes to officer@example.gov.sg, filled in with row 2.', btn('Send a test')))
 
@@ -92,13 +104,13 @@ def render_part(key):
         <section class="part" id="sec-{key}" tabindex="-1" aria-label="{LABEL[key]}">{blocks}
         </section>'''
 
-SEND_WHY = {'new': 'To send: add recipients, a sender name and a message.', 'nofile': 'To send: add recipients.', 'uploading': 'To send: add recipients.',
+SEND_WHY = {'upload-leave': 'To send: add recipients.', 'conflict': 'Load the latest version first.', 'new': 'To send: add recipients, a sender name and a message.', 'nofile': 'To send: add recipients.', 'uploading': 'To send: add recipients.',
             'partial': 'To send: add a sender name.', 'checking': 'Wait for your recipients to be checked.', 'newer-checking': 'Wait for your recipients to be checked.',
-            'flagged': 'Fix the flagged section first: To.', 'nobody': 'Fix the flagged section first: To.', 'to-error': 'Fix the flagged section first: To.',
+            'flagged': 'Fix the flagged section first: To.', 'nobody': 'Fix the flagged section first: To.', 'to-error-rows': 'Fix the flagged section first: To.', 'to-error-malformed': 'Fix the flagged section first: To.', 'to-error-utf8': 'Fix the flagged section first: To.', 'to-error-empty': 'Fix the flagged section first: To.', 'to-error-network': 'Fix the flagged section first: To.', 'to-error-server': 'Fix the flagged section first: To.',
             'from-edit': 'Save or cancel your changes to From first.', 'from-error': 'Save or cancel your changes to From first.', 'leave': 'Save or cancel your changes to From first.'}
 why = ''.join(f'<span data-show="{s}">{w}</span>' for s, w in SEND_WHY.items())
 
-FIELDS_ONLY = 'nofile uploading to-error'
+FIELDS_ONLY = 'nofile uploading upload-leave to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server'
 PREVIEW_ROW = ' '.join(s for s in DRAFT if s not in ('new', 'checking') and s not in FIELDS_ONLY.split())
 letter = f'''<aside class="sheet-wrap" aria-labelledby="letter-h" data-hide="loading load-error">
       <h2 id="letter-h" class="aside-h">What citizens will read</h2>
@@ -133,7 +145,7 @@ body = f'''<main id="main" class="container">
       <h1 data-hide="loading load-error">Flu jab reminder, Oct 2026</h1>
       <span class="sk sk-title" aria-hidden="true" data-show="loading load-error"></span>
       <p class="stamp stamp--badge" data-hide="loading load-error"><span class="visually-hidden">Status: </span>Draft</p>
-      <span class="muted" data-hide="new loading load-error">Saved at 10:51 am SGT</span><span class="muted" data-show="new">Draft created at 10:12 am SGT</span>
+      <span class="muted" data-hide="new loading load-error autosave-failed">Saved at 10:51 am SGT</span><span class="save-err" role="alert" data-show="autosave-failed">{WARN}We couldn’t save your changes. Check your connection. <button class="btn btn--sm" type="button">Try again</button></span><span class="muted" data-show="new">Draft created at 10:12 am SGT</span>
       <button class="btn btn--quiet" type="button" data-hide="loading load-error">Rename</button>
     </div>
     <div class="phead__send" data-hide="load-error">
@@ -151,6 +163,7 @@ body = f'''<main id="main" class="container">
     <h2 id="conflict-h">This draft was changed somewhere else</h2>
     <p>A newer version was saved at 10:49 am SGT, in another tab, window or device. Your latest changes weren’t saved, so nothing was overwritten. Copy anything you want to keep, then load the latest version.</p>
     <button class="btn btn--primary" type="button">Load the latest version</button>
+    <p class="visually-hidden" id="ro-why">Load the latest version first.</p>
   </div></div>
   <section class="unsaved" aria-labelledby="unsaved-h" data-show="conflict">
     <h2 id="unsaved-h">Your unsaved changes</h2>
@@ -172,6 +185,12 @@ body = f'''<main id="main" class="container">
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Stay on this page</button><button class="btn btn--primary btn--lg" type="button">Leave anyway</button></div></div>
   </section>
 </div>
+<div class="scrim" data-show="upload-leave">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="ul-h" aria-describedby="ul-d">
+    <header><h2 class="title" id="ul-h">Leave and cancel the upload?</h2><p id="ul-d">Your file hasn’t finished uploading. If you leave now, the upload stops and you’ll need to choose the file again.</p></header>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Stay on this page</button><button class="btn btn--primary btn--lg" type="button">Leave and cancel the upload</button></div></div>
+  </section>
+</div>
 <div class="scrim" data-show="timeout">
   <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="to-h" aria-describedby="to-d">
     <header><h2 class="title" id="to-h">You’ll be signed out soon</h2><p id="to-d">For your security, you’ll be signed out at 3:42 pm SGT because you haven’t used Postman for a while. Your drafts are saved.</p></header>
@@ -187,6 +206,8 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .phead__send { display: grid; justify-items: end; gap: var(--space-2xs); max-width: 20rem; text-align: right; }
   .phead__send .btn { min-width: 16rem; }
   .why { font-weight: 600; color: var(--color-ink); }
+  .save-err { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); color: var(--color-bad); font-weight: 600; }
+  .part__act { flex-direction: column; gap: var(--space-xs); }
   .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(-2deg); }
   .banner { margin-bottom: var(--space-lg); } .banner h2 { margin-bottom: var(--space-2xs); } .banner p { margin-bottom: var(--space-sm); }
   .unsaved { margin: 0 0 var(--space-lg); padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
