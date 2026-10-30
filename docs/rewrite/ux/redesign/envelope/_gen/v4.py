@@ -87,17 +87,17 @@ body = f'''<main id="main" class="container">
 
     <footer class="actions" aria-label="Test and send">
       <div class="actions__side" id="sec-test" tabindex="-1">
-        <button class="btn btn--lg" type="button" aria-disabled="true" aria-describedby="test-why" data-show="new partial">Send a test</button>
-        <button class="btn btn--lg" type="button" aria-describedby="test-line" data-show="ready ready-preview">Send a test</button>
-        <button class="btn btn--lg" type="button" aria-describedby="test-line" data-show="tested">Send another test</button>
-        <p class="actions__line why" id="test-why" data-show="new partial"><span data-show="new">Write a subject and message first.</span><span data-show="partial">Add a sender name first.</span></p>
+        <button class="btn" type="button" aria-disabled="true" aria-describedby="test-why" title="Write a subject and message first." data-show="new">Send a test</button><button class="btn" type="button" aria-disabled="true" aria-describedby="test-why" title="Add a sender name first." data-show="partial">Send a test</button>
+        <button class="btn" type="button" aria-describedby="test-line" data-show="ready ready-preview">Send a test</button>
+        <button class="btn" type="button" aria-describedby="test-line" data-show="tested">Send another test</button>
+        <p class="visually-hidden" id="test-why" data-show="new partial"><span data-show="new">Write a subject and message first.</span><span data-show="partial">Add a sender name first.</span></p>
         <p class="actions__line" id="test-line" data-hide="new partial"><span data-show="ready ready-preview">Recommended. Goes to you, filled in with row 2.</span><span class="done" data-show="tested">{CHECK}Tested at 10:53 am SGT, using row 2.</span></p>
       </div>
       <div class="actions__side actions__side--send">
-        <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{LIVE}">Send</button>
-        <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-show="{LIVE}">Send to 4,812 recipients</button>
         <p class="actions__line why" id="send-why" data-hide="{LIVE}"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="partial">To send: add a sender name.</span></p>
-        <p class="actions__line" id="send-hint" data-show="{LIVE}">You’ll see a summary first.</p>
+        <p class="visually-hidden" id="send-hint">You’ll see a summary first.</p>
+        <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{LIVE}">Send</button>
+        <button class="btn btn--primary" type="button" aria-describedby="send-hint" title="You’ll see a summary first." data-show="{LIVE}">Send to 4,812 recipients</button>
       </div>
     </footer>
   </article>
@@ -163,13 +163,13 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .savenote { padding: 0 var(--space-xl) var(--space-sm); font-size: var(--text-xs); }
 
   /* Actions bar: the sheet's own cream, a hairline and a soft lift, Send a test left and Send right */
-  .actions { position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-xl); padding: var(--space-lg) var(--space-xl); background: var(--color-paper-2); border-top: var(--rule-hair) solid var(--color-rule); border-radius: 0 0 3px 3px; box-shadow: 0 -10px 20px -18px var(--color-shadow); }
-  .actions__side { display: grid; justify-items: start; gap: var(--space-xs); min-width: 0; }
+  .actions { position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); padding: var(--space-sm) var(--space-xl); background: var(--color-paper-2); border-top: var(--rule-hair) solid var(--color-rule); border-radius: 0 0 3px 3px; box-shadow: 0 -10px 20px -18px var(--color-shadow); }
+  .actions__side { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
   .actions__side:focus { outline: 2px solid var(--color-focus); outline-offset: 4px; }
-  .actions__side--send { justify-items: end; text-align: right; }
-  .actions__side--send .btn { min-width: 15rem; }
-  .actions__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
-  .actions__line.why { color: var(--color-ink); font-weight: 600; white-space: normal; max-width: 28rem; }
+  .actions__side--send { justify-content: flex-end; }
+  .actions__side .btn { flex: none; }
+  .actions__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions__line.why { color: var(--color-ink); font-weight: 600; overflow: visible; }
   .actions__line .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
   .why { font-weight: 600; color: var(--color-ink); }
   .tag { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.7; }
@@ -192,10 +192,13 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
     .savenote { padding-inline: var(--space-md); }
     .hf, .hf--subject { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
     .hf__act { justify-content: flex-start; }
-    .actions { flex-direction: column-reverse; align-items: stretch; gap: var(--space-lg); padding: var(--space-md); }
-    .actions__side, .actions__side--send { justify-items: stretch; text-align: left; }
-    .actions__side .btn, .actions__side--send .btn { width: 100%; min-width: 0; }
-    .actions__line { white-space: normal; }
+    .letter__bar { grid-template-columns: minmax(0, 1fr); }
+    .actions { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-xs) var(--space-sm); padding: var(--space-sm) var(--space-md); }
+    .actions__side, .actions__side--send { display: contents; }
+    .actions__side--send .btn { grid-row: 1; grid-column: 1 / -1; width: 100%; }
+    .actions__side:not(.actions__side--send) .btn { grid-row: 2; grid-column: 1; }
+    .actions__line { grid-row: 2; grid-column: 2; white-space: normal; font-size: var(--text-xs); }
+    body:is([data-state="new"], [data-state="partial"]) #send-why { grid-column: 2; }
   }'''
 
 page('campaign-v4.html', 'Flu jab reminder, Oct 2026', 'Campaign page, UX-43f: a compose window on a sheet of letter paper.', STATES, 'new', body, CSS)
