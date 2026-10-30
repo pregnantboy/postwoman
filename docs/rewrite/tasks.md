@@ -1,13 +1,15 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-30, redesign phase started; directions in progress)
+## Resume here (2026-10-30, Envelope chosen; mockups and reviews done; awaiting the build go-ahead)
 
-- **State:** Redesign phase (D-108, E13 S-130..S-132) on `build/redesign` off `build/sprint-6` (9dc09e0). Plan and PM defaults: D-110.
-  Gate: no app code until the human approves the plan and picks a direction.
-- **Done for this phase:** a new visual system chosen and recorded in `apps/web/DESIGN.md`; the campaign journey (S-131) rebuilt in it with
-  every DESIGN.md "Known issue" fixed or ruled out; `/impeccable critique apps/web/src/campaigns` scores above 26/40. S-132 if there is room.
+- **State:** Redesign phase (D-108, E13) on `build/redesign`. After three rounds the human picked **Envelope** (D-112..D-114):
+  Postmark colours on rough paper, each campaign an envelope. Spec `apps/web/DESIGN.md`; every state in
+  `docs/rewrite/ux/redesign/envelope/` (gallery artifact https://claude.ai/artifact/Em3HNeAgTM5babwJqDSjPH). Critique 34/40.
+  Buildability and drift reviews done; rulings D-115 (fonts), D-116 (Storybook), D-117 (gaps). UX-43b redraw in progress.
+- **Gate:** no app code until the human's go-ahead. Build order: test-only gap commits (D-111 (5)), FE-62 foundation + Storybook spike,
+  then FE-63/64 and FE-68..70 in parallel, reviews SA-40/41, IE-34, UX-45 (re-critique).
 - **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; PM address `team-lead`.
-- **Runs locally:** unchanged from Sprint 6 (see "Previous state" below). Ask the human before starting or stopping the stack.
+- **Runs locally:** unchanged from Sprint 6. Ask the human before starting or stopping the stack.
 
 # Redesign phase (D-108): new visual system and campaign journey
 
@@ -36,26 +38,26 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| PM-1 | Image generation via a Codex worker in Orca (`/orchestration`) | UX-40 briefs; reference screenshots `apps/web/ux-review/*-1280.png` | `docs/rewrite/ux/redesign/directions/<letter>-{campaign-page,send-dialog,status-page}.png`; later `redesign/comps/` | One image per screen per direction at 1280×720, fictional data from the mockups only; misfits from UX-41 regenerated | todo |
-| PM-2 | Directions to the human | UX-41 | message | Human picks a direction (or a mix) and gives the go-ahead; logged as a decision | todo |
+| PM-1 | Image generation via a Codex worker in Orca (`/orchestration`) | UX-40 briefs; reference screenshots `apps/web/ux-review/*-1280.png` | `docs/rewrite/ux/redesign/directions/<letter>-{campaign-page,send-dialog,status-page}.png`; later `redesign/comps/` | One image per screen per direction at 1280×720, fictional data from the mockups only; misfits from UX-41 regenerated | done (3 rounds; round 3 built as HTML, D-113) |
+| PM-2 | Directions to the human | UX-41 | message | Human picks a direction (or a mix) and gives the go-ahead; logged as a decision | done (Envelope, D-114) |
 
 ## ux-designer (designs, runs Impeccable, reviews; commits its own paths)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| UX-40 | 2-3 whole-screen direction briefs | Impeccable context; `new-work.md`; `PRODUCT.md`; `DESIGN.md` known issues; `ux/visual-design.md` (old look, anti-reference); `ux/mockups/campaign-page.html`; screenshots `apps/web/ux-review/`; IE-31 constraints once sent | `docs/rewrite/ux/redesign/directions.md` | Each direction named, with its world (type, colour, layout, density, motion), the composition of the campaign page, send dialog and status page (the send dialog is the signature moment: count loudest, irreversibility weighted), how it fixes each Known issue, masthead and WCAG notes, Send primary; plus one image prompt per screen using only fictional data from the mockups; committed and sent to the PM | todo |
-| UX-41 | Check the generated images | PM-1 images; UX-40 | `directions.md` (notes per image) | Each image checked against its brief: Send primary, product truth and copy intact, contrast plausible, nothing unbuildable implied; regenerations requested from the PM | todo |
-| UX-42 | DESIGN.md for the chosen direction | human's pick (PM-2); `document.md`; IE-31; SA-37 | `apps/web/DESIGN.md` (replaces the interim file), `.impeccable/` | Tokens as Tailwind v4 CSS variables (colour, type, spacing, radius, elevation, motion) with contrast pairs listed; components (button, badge, dialog, table, section, status) with states; masthead and footer; reduced motion; a "Known issues" ledger with each row fixed (how) or ruled out (D-110 (3d)); sent to the PM and both engineers | todo |
-| UX-43 | Screen mockups of the campaign journey | UX-42; every state in `ux/mockups/campaign-page.html` (incl. 8a-8i, 9a-9e) and `campaign-list.html` | `docs/rewrite/ux/redesign/mockups/*.html`; `ux/journeys.md`, `ux/components.md` updated | Campaign list (incl. empty, "Sent with problems"), campaign page, test dialog, send dialog (every 8x state), status page (every 9x state) at 1280×720 and 320; copy unchanged unless the PM rules; sent to the PM | todo |
-| UX-44 | Buildability pass (via the PM) | FE-61, FE-67, SA-39, IE-33 findings | design changes or replies to the PM | Every point answered or the design changed; disagreements go to the PM to rule | todo |
+| UX-40 | 2-3 whole-screen direction briefs | Impeccable context; `new-work.md`; `PRODUCT.md`; `DESIGN.md` known issues; `ux/visual-design.md` (old look, anti-reference); `ux/mockups/campaign-page.html`; screenshots `apps/web/ux-review/`; IE-31 constraints once sent | `docs/rewrite/ux/redesign/directions.md` | Each direction named, with its world (type, colour, layout, density, motion), the composition of the campaign page, send dialog and status page (the send dialog is the signature moment: count loudest, irreversibility weighted), how it fixes each Known issue, masthead and WCAG notes, Send primary; plus one image prompt per screen using only fictional data from the mockups; committed and sent to the PM | done (rounds 1-3: directions.md, directions-2.md, round-3/; Envelope b988215) |
+| UX-41 | Check the generated images | PM-1 images; UX-40 | `directions.md` (notes per image) | Each image checked against its brief: Send primary, product truth and copy intact, contrast plausible, nothing unbuildable implied; regenerations requested from the PM | done (6791e71, critique 34/40) |
+| UX-42 | DESIGN.md for the chosen direction | human's pick (PM-2); `document.md`; IE-31; SA-37 | `apps/web/DESIGN.md` (replaces the interim file), `.impeccable/` | Tokens as Tailwind v4 CSS variables (colour, type, spacing, radius, elevation, motion) with contrast pairs listed; components (button, badge, dialog, table, section, status) with states; masthead and footer; reduced motion; a "Known issues" ledger with each row fixed (how) or ruled out (D-110 (3d)); sent to the PM and both engineers | done (d37894a, eee91ab) |
+| UX-43 | Screen mockups of the campaign journey | UX-42; every state in `ux/mockups/campaign-page.html` (incl. 8a-8i, 9a-9e) and `campaign-list.html` | `docs/rewrite/ux/redesign/mockups/*.html`; `ux/journeys.md`, `ux/components.md` updated | Campaign list (incl. empty, "Sent with problems"), campaign page, test dialog, send dialog (every 8x state), status page (every 9x state) at 1280×720 and 320; copy unchanged unless the PM rules; sent to the PM | in progress (6447740; UX-43b redraws per D-117) |
+| UX-44 | Buildability pass (via the PM) | FE-61, FE-67, SA-39, IE-33 findings | design changes or replies to the PM | Every point answered or the design changed; disagreements go to the PM to rule | done (folded into D-115..D-117) |
 | UX-45 | Review the build and re-critique | screenshots in `apps/web/ux-review/`; built app (stack with the human's OK) | findings to the PM; `.impeccable/critique/<ts>__src-campaigns.md` | Matches UX-42/43; focus, contrast, reduced motion; re-critique of `apps/web/src/campaigns` scores above 26/40 with each Known issue checked | todo |
 
 ## fullstack-engineer (foundation, list, campaign page)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-60 | Prep: current UI inventory (no code) | `apps/web/src/styles/globals.css`, `components/ui/`, `shell.tsx`, `campaigns/`; D-075 budgets; `ux/visual-design.md` | `docs/rewrite/notes/fullstack-engineer-redesign-inventory.md` | Lists tokens and where Postmark styles live, shadcn components in use, fonts and their sizes, current JS/CSS/font budget headroom (measured), e2e and unit tests tied to markup or copy; sent to ux-designer and the PM | todo |
-| FE-61 | Buildability of UX-42 and UX-43 (with fullstack-engineer-2) | UX-42, UX-43, FE-60 | findings to the PM | Each token, component and state confirmed buildable in Tailwind v4 + shadcn within the D-075 budgets, or a concrete problem and option named | todo |
+| FE-60 | Prep: current UI inventory (no code) | `apps/web/src/styles/globals.css`, `components/ui/`, `shell.tsx`, `campaigns/`; D-075 budgets; `ux/visual-design.md` | `docs/rewrite/notes/fullstack-engineer-redesign-inventory.md` | Lists tokens and where Postmark styles live, shadcn components in use, fonts and their sizes, current JS/CSS/font budget headroom (measured), e2e and unit tests tied to markup or copy; sent to ux-designer and the PM | done (a4273a6) |
+| FE-61 | Buildability of UX-42 and UX-43 (with fullstack-engineer-2) | UX-42, UX-43, FE-60 | findings to the PM | Each token, component and state confirmed buildable in Tailwind v4 + shadcn within the D-075 budgets, or a concrete problem and option named | done (D-115, D-117) |
 | FE-62 | Foundation (after go-ahead) | UX-42; IE-31 | `apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, fonts | New tokens, fonts (per IE-31), primitives and shell; current-nav marker on `/campaigns/:id`; lint, typecheck, unit, e2e green; budgets checked; landed and announced to fullstack-engineer-2 before either builds surfaces | todo |
 | FE-63 | Campaign list and create/rename dialogs | UX-43; D-110 (3) | `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`, `RenameDialog.tsx` | Per mockups; status badge from fullstack-engineer-2; no Type column; protected option hidden; works at 320 without horizontal scroll; e2e, axe, screenshots | todo |
 | FE-64 | Campaign page | UX-43; DESIGN.md issues 1, 4, 5 | `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`, `Preview.tsx` | One "Send a test", Schedule hidden, no pencil on the Draft badge, Send never flashes unavailable while loading, preview names its row ("Row 2 · email"), SGT labels; Send primary; e2e, axe, screenshots; SA-40, UX-45 pass | todo |
@@ -65,8 +67,8 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-66 | Prep: state map of the dialogs and status page (no code) | `TestDialog.tsx`, `SendDialog.tsx`, `RunStatus.tsx` and their tests; `ux/mockups/campaign-page.html` 8a-8i, 9a-9e; D-100, D-102, D-106 | `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` | Every state, its trigger, copy and test that covers it; which tests assert on markup or classes and will break on a restyle; sent to ux-designer, system-architect and the PM | todo |
-| FE-67 | Buildability of UX-42 and UX-43 (with fullstack-engineer) | UX-42, UX-43, FE-66 | findings to the PM | Every dialog and status state confirmed buildable or a concrete problem named | todo |
+| FE-66 | Prep: state map of the dialogs and status page (no code) | `TestDialog.tsx`, `SendDialog.tsx`, `RunStatus.tsx` and their tests; `ux/mockups/campaign-page.html` 8a-8i, 9a-9e; D-100, D-102, D-106 | `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` | Every state, its trigger, copy and test that covers it; which tests assert on markup or classes and will break on a restyle; sent to ux-designer, system-architect and the PM | done (9d35169) |
+| FE-67 | Buildability of UX-42 and UX-43 (with fullstack-engineer) | UX-42, UX-43, FE-66 | findings to the PM | Every dialog and status state confirmed buildable or a concrete problem named | done (D-117) |
 | FE-68 | Test dialog | UX-43; D-110 (3c); DESIGN.md issue 5 | `TestDialog.tsx`, tests | Opens on the previewed row; remembers addresses per browser, cleared on sign-out; "Done" primary after success; every D-102 (10) error path kept; e2e, axe, screenshots | todo |
 | FE-69 | Send dialog | UX-43; DESIGN.md issue 1; D-009, D-100, D-102, D-106 | `SendDialog.tsx`, tests | Summary in body colour with `aria-describedby` on the list; count largest; "Replies go to" and "Last test" rows; irreversibility line weighted beside the buttons; title doesn't clip with the acknowledgement; every 8x state and the D-106 checkbox gate unchanged; e2e, axe, screenshots; SA-41, UX-45 pass | todo |
 | FE-70 | Status page and status badge | UX-43; D-110 (3a); DESIGN.md issue 2 | `RunStatus.tsx`, a shared badge component, tests | "Sent with problems" per D-110 (3a) on the page and (through the shared badge) in the list; complaints in the headline; "What you sent" renders fields as the officer sees them; polling and counts per D-102 unchanged; e2e, axe, screenshots | todo |
@@ -76,9 +78,9 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| SA-37 | Safety invariants checklist for a restyle | D-008, D-009, D-086, D-100, D-101, D-102, D-106, D-108; `apps/web/src/campaigns/` and its tests; `apps/web/e2e-stack/` | `docs/rewrite/notes/system-architect-redesign-checklist.md` | Each invariant as a testable UI behaviour with the test that covers it today (or "no test": a gap to add); sent to both engineers, ux-designer, infra-expert and the PM | todo |
-| SA-38 | Cross-review IE-31 | IE-31 | message to infra-expert and the PM | Agree or disagree per point with reasons; disagreements to the PM | todo |
-| SA-39 | Review UX-42/UX-43 for behaviour drift | UX-42, UX-43, SA-37 | findings to the PM | Every state and copy line from the old mockups present or its removal covered by a decision | todo |
+| SA-37 | Safety invariants checklist for a restyle | D-008, D-009, D-086, D-100, D-101, D-102, D-106, D-108; `apps/web/src/campaigns/` and its tests; `apps/web/e2e-stack/` | `docs/rewrite/notes/system-architect-redesign-checklist.md` | Each invariant as a testable UI behaviour with the test that covers it today (or "no test": a gap to add); sent to both engineers, ux-designer, infra-expert and the PM | done (fde3a97, 83cf5b0, ed90226) |
+| SA-38 | Cross-review IE-31 | IE-31 | message to infra-expert and the PM | Agree or disagree per point with reasons; disagreements to the PM | done (D-111) |
+| SA-39 | Review UX-42/UX-43 for behaviour drift | UX-42, UX-43, SA-37 | findings to the PM | Every state and copy line from the old mockups present or its removal covered by a decision | done (82bf646; D-117) |
 | SA-40 | Review fullstack-engineer's ranges | FE-62..FE-64 commits; SA-37 | log in the checklist file; messages | Pass/fail per item with file:line; no behaviour change outside D-110 | todo |
 | SA-41 | Review fullstack-engineer-2's ranges | FE-68..FE-70 commits; SA-37 | same | Same; D-106 gate, D-100 (1) no-reply state, D-102 (11) save-failure state verified in tests | todo |
 
@@ -86,9 +88,9 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| IE-31 | Front-end delivery constraints for the redesign | D-075 budgets; `apps/web/vite.config.ts`, `index.html`, `public/`; `infra.md` (static hosting, CSP) | `docs/rewrite/infra.md` (new section) | States: font hosting (self-hosted vs CDN) and the CSP it needs, font budget and how many weights fit, image and icon asset rules, how the citizen email's assets differ; sent to ux-designer, both engineers, system-architect and the PM before UX-42 | todo |
-| IE-32 | Cross-review SA-37 | SA-37 | message to system-architect and the PM | Agree or disagree per item; anything ops-facing (budgets, CSP, caching) added | todo |
-| IE-33 | Review UX-42 for delivery | UX-42 | findings to the PM | Fonts, weights, images and motion fit IE-31 and D-075 | todo |
+| IE-31 | Front-end delivery constraints for the redesign | D-075 budgets; `apps/web/vite.config.ts`, `index.html`, `public/`; `infra.md` (static hosting, CSP) | `docs/rewrite/infra.md` (new section) | States: font hosting (self-hosted vs CDN) and the CSP it needs, font budget and how many weights fit, image and icon asset rules, how the citizen email's assets differ; sent to ux-designer, both engineers, system-architect and the PM before UX-42 | done (33ab66c, 9accbfd) |
+| IE-32 | Cross-review SA-37 | SA-37 | message to system-architect and the PM | Agree or disagree per item; anything ops-facing (budgets, CSP, caching) added | done (section H) |
+| IE-33 | Review UX-42 for delivery | UX-42 | findings to the PM | Fonts, weights, images and motion fit IE-31 and D-075 | done (8e62e60, D-115) |
 | IE-34 | Review FE-62 and the built bundle | FE-62 commits; build output | messages | Budgets measured, CSP holds, fonts load as IE-31 says; pass/fail with file:line | todo |
 | IE-35 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | todo |
 
