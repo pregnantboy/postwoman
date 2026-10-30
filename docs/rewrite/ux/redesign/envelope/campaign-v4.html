@@ -34,6 +34,7 @@
   .hf__value .muted { font-size: var(--text-sm); margin-left: var(--space-xs); }
   .hf__act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); }
   .todo { color: var(--color-ink-2); }
+  .next-word { display: block; color: var(--color-accent); font-weight: 600; font-size: var(--text-xs); }
   .pill { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-kraft); }
   .hf--subject { grid-template-columns: 6rem minmax(0, 1fr); }
   .subject-input { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.015em; padding: var(--space-2xs) 0; outline: none; }
@@ -56,14 +57,15 @@
   .editor .placeholder { color: var(--color-muted); }
   .savenote { padding: 0 var(--space-xl) var(--space-sm); font-size: var(--text-xs); }
 
-  /* Actions bar: always at the foot of the sheet, and stuck to the viewport's foot while the body scrolls */
-  .actions { position: sticky; bottom: 0; z-index: var(--z-sticky); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm) var(--space-xl); padding: var(--space-md) var(--space-xl); background: var(--color-paper); border-top: var(--rule-hair) solid var(--color-rule); border-radius: 0 0 3px 3px; }
-  .actions__test { display: flex; align-items: center; gap: var(--space-md); min-width: 0; }
-  .actions__test:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  .actions__note { font-size: var(--text-sm); color: var(--color-ink-2); }
-  .actions__note .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
-  .actions__send { display: flex; align-items: center; gap: var(--space-md); text-align: right; }
-  .actions__send p { max-width: 15rem; font-size: var(--text-sm); }
+  /* Actions bar: the sheet's own cream, a hairline and a soft lift, Send a test left and Send right */
+  .actions { position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-xl); padding: var(--space-lg) var(--space-xl); background: var(--color-paper-2); border-top: var(--rule-hair) solid var(--color-rule); border-radius: 0 0 3px 3px; box-shadow: 0 -10px 20px -18px var(--color-shadow); }
+  .actions__side { display: grid; justify-items: start; gap: var(--space-xs); min-width: 0; }
+  .actions__side:focus { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+  .actions__side--send { justify-items: end; text-align: right; }
+  .actions__side--send .btn { min-width: 15rem; }
+  .actions__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
+  .actions__line.why { color: var(--color-ink); font-weight: 600; white-space: normal; max-width: 28rem; }
+  .actions__line .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
   .why { font-weight: 600; color: var(--color-ink); }
   .tag { display: inline-block; padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--text-xs); font-weight: 600; line-height: 1.7; }
 
@@ -85,11 +87,10 @@
     .savenote { padding-inline: var(--space-md); }
     .hf, .hf--subject { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
     .hf__act { justify-content: flex-start; }
-    .actions { grid-template-columns: minmax(0, 1fr); }
-    .actions__send { flex-direction: column-reverse; align-items: stretch; text-align: left; }
-    .actions__send .btn { width: 100%; }
-    .actions__send p { max-width: none; }
-    .actions__test { flex-direction: column; align-items: stretch; }
+    .actions { flex-direction: column-reverse; align-items: stretch; gap: var(--space-lg); padding: var(--space-md); }
+    .actions__side, .actions__side--send { justify-items: stretch; text-align: left; }
+    .actions__side .btn, .actions__side--send .btn { width: 100%; min-width: 0; }
+    .actions__line { white-space: normal; }
   }
 </style>
 </head>
@@ -131,7 +132,7 @@
         </div>
       </section>
       <section class="hf" id="sec-to" tabindex="-1" aria-labelledby="f-to">
-        <h2 class="hf__label" id="f-to">To</h2>
+        <h2 class="hf__label" id="f-to">To <span class="next-word" data-show="new">Next</span></h2>
         <div class="hf__value" data-show="partial ready tested ready-preview"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div>
         <div class="hf__value todo" data-show="new">Nobody yet. Upload a CSV file with a column named recipient.</div>
         <div class="hf__act">
@@ -172,22 +173,18 @@
     <p class="savenote muted">Changes save as you type.</p>
 
     <footer class="actions" aria-label="Test and send">
-      <div class="actions__test" id="sec-test" tabindex="-1">
-        <button class="btn" type="button" aria-disabled="true" aria-describedby="test-why" data-show="new partial">Send a test</button>
-        <button class="btn" type="button" data-show="ready ready-preview">Send a test</button>
-        <button class="btn" type="button" data-show="tested">Send another test</button>
-        <p class="actions__note">
-          <span class="why" id="test-why" data-show="new">Write a subject and message first.</span>
-          <span class="why" data-show="partial">Add a sender name first.</span>
-          <span data-show="ready ready-preview"><span class="tag">Recommended</span> Goes to officer@example.gov.sg, filled in with row 2.</span>
-          <span class="done" data-show="tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Tested at 10:53 am SGT, using row 2. It matches the message.</span>
-        </p>
+      <div class="actions__side" id="sec-test" tabindex="-1">
+        <button class="btn btn--lg" type="button" aria-disabled="true" aria-describedby="test-why" data-show="new partial">Send a test</button>
+        <button class="btn btn--lg" type="button" aria-describedby="test-line" data-show="ready ready-preview">Send a test</button>
+        <button class="btn btn--lg" type="button" aria-describedby="test-line" data-show="tested">Send another test</button>
+        <p class="actions__line why" id="test-why" data-show="new partial"><span data-show="new">Write a subject and message first.</span><span data-show="partial">Add a sender name first.</span></p>
+        <p class="actions__line" id="test-line" data-hide="new partial"><span data-show="ready ready-preview">Recommended. Goes to you, filled in with row 2.</span><span class="done" data-show="tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Tested at 10:53 am SGT, using row 2.</span></p>
       </div>
-      <div class="actions__send">
-        <p class="why" id="send-why" data-hide="ready tested ready-preview"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="partial">To send: add a sender name.</span></p>
-        <p class="muted" id="send-hint" data-show="ready tested ready-preview">You’ll see a summary before anything is sent.</p>
+      <div class="actions__side actions__side--send">
         <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="ready tested ready-preview">Send</button>
         <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint" data-show="ready tested ready-preview">Send to 4,812 recipients</button>
+        <p class="actions__line why" id="send-why" data-hide="ready tested ready-preview"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="partial">To send: add a sender name.</span></p>
+        <p class="actions__line" id="send-hint" data-show="ready tested ready-preview">You’ll see a summary first.</p>
       </div>
     </footer>
   </article>
