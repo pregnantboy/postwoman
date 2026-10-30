@@ -66,7 +66,7 @@ def envelope_main():
           <span class="lbl">To</span>
           <strong class="count count--empty">Nobody yet</strong>
           <p class="todo">Upload a CSV file with a column named recipient. We check every address before anything is sent.</p>
-          <a class="btn btn--sm part-act" href="recipients.html#upload">Upload recipients</a>
+          <a class="btn part-act" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a>
         </div>
       </section>'''
 

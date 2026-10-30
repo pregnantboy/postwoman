@@ -211,11 +211,12 @@ envelope as a committed surface.
 
 ### Tailwind v4 variables
 
-Keep the shadcn names the code already uses and change only values and additions. `globals.css`, `:root`:
+Keep the shadcn names the code already uses and change only values and additions (FE-61). In `globals.css`, `:root`
+holds the colours and texture opacities. Radius, shadows, motion and type live in `@theme` as literal values, with no
+`:root` copies under the same names:
 
 ```css
 :root {
-  --radius: 0.375rem;                       /* 6px cards; buttons use rounded-full */
   --background: #f6f1e7; --foreground: #221d17;
   --card: #fffcf6; --card-foreground: #221d17; --popover: #fffcf6; --popover-foreground: #221d17;
   --primary: #1f2f5c; --primary-hover: #142045; --primary-foreground: #fffcf6;
@@ -230,10 +231,6 @@ Keep the shadcn names the code already uses and change only values and additions
   --brand-kraft: #ead9bc; --brand-kraft-rule: #dfc9a4; --brand-stamp: #c8402a;
   --ink-soft: #3a3229;
   --texture-fibre: 0.12; --texture-speck: 0.08;
-  --dur-micro: 120ms; --dur-short: 220ms; --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow-envelope: 0 18px 40px -18px rgb(34 29 23 / 0.16), 0 2px 4px -2px rgb(34 29 23 / 0.16);
-  --shadow-letter: 0 2px 6px -3px rgb(34 29 23 / 0.16);
-  --shadow-sheet: 0 30px 60px -20px rgb(34 29 23 / 0.16);
 }
 @theme inline {
   --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -242,7 +239,16 @@ Keep the shadcn names the code already uses and change only values and additions
   --color-brand-kraft: var(--brand-kraft); --color-brand-kraft-rule: var(--brand-kraft-rule);
   --color-ink-soft: var(--ink-soft);
   --text-count: 3.583rem; --text-count--line-height: 1; --text-count--letter-spacing: -0.04em;
-  --shadow-envelope: var(--shadow-envelope); --shadow-letter: var(--shadow-letter); --shadow-sheet: var(--shadow-sheet);
+  /* Radius: explicit values replace the --radius multipliers. Pills (buttons, tags) use rounded-full. */
+  --radius-sm: 4px;   /* fields, field chips */
+  --radius-lg: 6px;   /* cards, envelope, letter, notes, dialogs */
+  /* Shadows: literal here only */
+  --shadow-envelope: 0 18px 40px -18px rgb(34 29 23 / 0.16), 0 2px 4px -2px rgb(34 29 23 / 0.16);
+  --shadow-letter: 0 2px 6px -3px rgb(34 29 23 / 0.16);
+  --shadow-sheet: 0 30px 60px -20px rgb(34 29 23 / 0.16);
+  /* Motion: our own easing name, so Tailwind's built-in ease-out stays as it is */
+  --ease-paper: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms;
   /* the existing --color-* mappings stay as they are */
 }
 ```
@@ -252,11 +258,17 @@ Keep the shadcn names the code already uses and change only values and additions
 **Bricolage Grotesque** (OFL), one variable family for everything, from `@fontsource-variable/bricolage-grotesque`.
 It replaces Inter and Fraunces (D-114 keeps it unless the human says otherwise).
 
-- **Budget (D-075, D-111 (2), IE-31 §2):** one family, so the latin file must fit the 150 kB font budget on its own.
-  Use the `wght` file. Take the `opsz` file only if FE-62 measures it under about 100 kB latin, since optical size
-  is a nicety here. The family keeps its extended-Latin subsets for recipient names (D-111 (2)). The fallback stack
-  is the system UI face, which is metric-close enough that the send sheet's title and buttons don't clip with web
-  fonts blocked (IE-31 §4). FE-62 checks this.
+- **Import (D-115 (1)):** `@fontsource-variable/bricolage-grotesque/opsz.css` (the opsz and wght axes) is the only
+  font import in `globals.css`. The family name it registers is **"Bricolage Grotesque Variable"**, which is what
+  `--font-sans` names. Never port the mockups' Google Fonts links. The mockups name the font differently to load it
+  from Google, so copying their stack as-is would fall back to the system face without any error.
+- **Subsets (D-115 (2)):** the family keeps its extended subsets, so recipient names render. The Latin-only rule
+  for a display family (D-111 (2)) is dormant, because there is no separate display family.
+- **Licence (D-115 (3)):** ship the OFL text as `apps/web/public/assets/bricolage-grotesque-OFL.txt`, beside the
+  existing licence files. Remove the Inter and Fraunces licences when those fonts go.
+- **Fallback (D-115 (6)):** the system UI stack. It is not yet proven that it is close enough in metrics that the
+  send sheet's title and buttons don't clip with web fonts blocked. That stays open until the fonts-blocked e2e runs
+  (IE-31 §4, FE-62).
 - **Weights:** 400, 600 and 700 only. 600 for headings, labels that carry facts, and buttons. 700 for the count and
   the stamp. No italics.
 - **Mono:** none. Counts use the family's tabular figures (`font-variant-numeric: tabular-nums` on `body`).
@@ -298,8 +310,8 @@ Depth is paper on paper:
 |---|---|---|
 | 0 | the textured page | none |
 | 1 | the letter, tables, cards | `--shadow-letter` or a 1px `--border` (never both) |
-| 2 | the envelope | `--shadow-envelope`, no border |
-| 3 | the send sheet and dialogs over `rgb(34 29 23 / 0.45)` | `--shadow-sheet`, no border |
+| 2 | the envelope | `--shadow-envelope`, plus the transparent forced-colours border |
+| 3 | the send sheet and dialogs over `rgb(34 29 23 / 0.45)` | `--shadow-sheet`, plus the transparent forced-colours border |
 
 **Rough paper (texture, CSS only).** Two fixed, full-screen pseudo-elements on `body`, `pointer-events: none`,
 `z-index: -1`, never animated:
@@ -309,12 +321,18 @@ Depth is paper on paper:
 
 Both are `data:` URIs in `globals.css` (about 0.6 kB together). `img-src 'self' data:` already allows them, so there
 is no request and no CSP change. The texture lives only on the page ground. Cards, the letter, dialogs and tables
-are smooth, so running text never sits on grain. Exact code: `docs/rewrite/ux/redesign/round-3/envelope/app.css`
-(`body::before`, `body::after`). Under `forced-colors: active` both layers are hidden.
+are smooth, so running text never sits on grain. Exact code: the `body::before` and `body::after` rules in
+`docs/rewrite/ux/redesign/envelope/app.css` and nothing else from the mockups (D-115 (5)); their tokens, fonts and
+links are not for porting. Under `forced-colors: active` both layers are hidden.
+
+**Forced colours (FE-61 (7)).** The envelope, the letter and both dialogs (send sheet, test dialog) carry
+`border: 1px solid transparent`. It is invisible normally, and in forced-colors mode it becomes a system-colour
+edge, so these surfaces don't vanish when their shadows and fills are dropped.
 
 ## Shapes
 
-- Cards, envelope, letter, notes: 6 px radius. Field chips: 4 px. Buttons and tags: pill.
+- Cards, envelope, letter, notes, dialogs: 6 px (`rounded-lg`). Fields and field chips: 4 px (`rounded-sm`). Buttons and
+  tags: pill (`rounded-full`).
 - **Stamp:** 96×112 px, card paper with a perforated edge (a 6 px dotted border in the stamp's own colour, background
   clipped to the padding box) and a 1 px inner frame in rule strong. It is rotated 2°. Read-only.
 - **Postmark:** a 132 px circle with a 3 px double border, rotated -8°, with three wavy cancellation lines to its left
@@ -358,9 +376,15 @@ goes there and offers its own button:
 - The letter: "No subject or message yet. Type {{ in either to add a field from your file, like {{name}}." with
   Write message.
 
+Upload recipients is the visually first action on a fresh draft: a secondary button at full size (40 px) with an
+upload icon, while Add sender and Write message stay small. There is no "Start here" marker (PM default after
+UX-41c). The empty parts and their buttons already give the order.
+
 **Checking or uploading:** the To block shows the progress line ("Checking rows… 7,100 checked so far") in place of
 the count. **Flagged:** the part gets a danger note above its button with the fix wording from the To and From
-views. **On the send sheet** the envelope repeats, stamped "Starts now", with no part buttons.
+views. **On the send sheet** the envelope repeats, with no part buttons. Its "Starts now" stamp is decorative
+(`aria-hidden`, hidden under 40rem) because Starts is a row in the facts. The sheet never shows the email itself: it
+stays the D-009 facts list (PM default).
 
 ### Stamp (status)
 Draft ("Draft, not sent"). It never takes focus or hover, and has `cursor: default`. Screen readers get a "Status: "
@@ -420,8 +444,9 @@ Native `<progress>` labelled "Sending progress", 8 px, rule track, navy value, r
 beyond the browser's.
 
 ### Motion
-CSS only: `transform` and `opacity`, `--dur-micro` 120 ms for hover and press, `--dur-short` 220 ms for the sheet
-entering (opacity plus 8 px rise), `--ease-out`. Under `prefers-reduced-motion: reduce` every transition is 0.01 ms
+CSS only: `transform` and `opacity`, plus colour transitions (background, border and text colour) on controls
+(D-115 (4)). `--dur-micro` 120 ms for hover and press, `--dur-short` 220 ms for the sheet entering (opacity plus 8 px
+rise), `--ease-paper`. Under `prefers-reduced-motion: reduce` every transition is 0.01 ms
 at the token level. Counts and progress never animate. No transition delays a focus move the tests pin (Go back on
 open, the alert on failure, `#run-h` after Send). No blur and no animated texture.
 
@@ -463,5 +488,5 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 - **Don't** make the stamp or postmark interactive, dashed or hoverable. They are statuses.
 - **Don't** use kraft outside the envelope, or stamp red outside the logo mark.
 - **Don't** add a second font family or any mono font file. Use system mono if code ever needs one.
-- **Don't** animate counts, the texture or anything other than `transform` and `opacity`.
+- **Don't** animate counts or the texture. Animate only `transform` and `opacity`, plus colour on controls.
 - **Don't** show the gov.sg masthead on signed-in officer screens.

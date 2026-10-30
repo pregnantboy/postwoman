@@ -18,6 +18,7 @@
   --color-bad: #a12a1c; --color-bad-soft: #fbe9e6; --color-bad-rule: #f1bfb6;
   --color-ok: #1d5b34; --color-ok-soft: #e6f2e8; --color-ok-rule: #b9dcc2;
   --color-scrim: rgb(34 29 23 / 0.45); --color-shadow: rgb(34 29 23 / 0.16);
+  /* Mockup only: Google Fonts registers "Bricolage Grotesque". The app uses Fontsource, whose name is "Bricolage Grotesque Variable" (DESIGN.md, D-115). Don't copy this stack. */
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display); --font-outlier: var(--font-body);
   --radius-card: 6px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: 0 18px 40px -18px var(--color-shadow), 0 2px 4px -2px var(--color-shadow);
   --texture-opacity: 0.08; --fibre-opacity: 0.12;

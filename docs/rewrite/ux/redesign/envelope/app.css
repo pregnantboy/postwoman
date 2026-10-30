@@ -59,7 +59,7 @@ a:focus-visible, .link:focus-visible { outline: 2px solid var(--color-focus); ou
 .icon { width: 16px; height: 16px; flex: none; }
 
 /* The envelope: the campaign's front */
-.envelope { position: relative; background: var(--color-kraft); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--space-lg) var(--space-xl) var(--space-xl); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-lg) var(--space-xl); }
+.envelope { position: relative; border: var(--rule-hair) solid transparent; background: var(--color-kraft); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--space-lg) var(--space-xl) var(--space-xl); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-lg) var(--space-xl); }
 .envelope__from { font-size: var(--text-sm); line-height: 1.45; }
 .envelope__from dt { color: var(--color-muted); }
 .envelope__from dd { margin: 0 0 var(--space-2xs); color: var(--color-ink); font-weight: 600; }
@@ -134,7 +134,7 @@ a.btn { text-decoration: none; }
 
 /* Dialog sheet over a scrim */
 .scrim { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--color-scrim); display: grid; place-items: center; padding: var(--space-lg); overflow: auto; }
-.sheet { width: min(100%, 50rem); background: var(--color-paper); border-radius: var(--radius-card); box-shadow: 0 30px 60px -20px var(--color-shadow); overflow: hidden; }
+.sheet { width: min(100%, 50rem); border: var(--rule-hair) solid transparent; background: var(--color-paper); border-radius: var(--radius-card); box-shadow: 0 30px 60px -20px var(--color-shadow); overflow: hidden; }
 .sheet--narrow { width: min(100%, 34rem); }
 .sheet > header { padding: var(--space-lg) var(--space-xl) var(--space-sm); }
 .sheet > header p { color: var(--color-muted); margin-top: var(--space-2xs); }
