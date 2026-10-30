@@ -21,7 +21,7 @@ platform for public officers to send mass email, SMS and Telegram messages to ci
 
 | Path | Owner |
 |---|---|
-| `docs/rewrite/backlog.md`, `docs/rewrite/decisions.md`, `docs/rewrite/legacy-inventory.md` | product-manager (lead) |
+| `docs/rewrite/backlog.md`, `docs/rewrite/decisions.md`, `docs/rewrite/legacy-inventory.md`, `apps/web/PRODUCT.md` | product-manager (lead) |
 | `docs/rewrite/architecture.md`, `docs/rewrite/adr/`, `docs/rewrite/migration.md` | system-architect |
 | `docs/rewrite/infra.md` | infra-expert |
 | `infra/` (Pulumi) | the human |
