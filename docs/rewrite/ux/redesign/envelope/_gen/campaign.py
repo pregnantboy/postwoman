@@ -150,7 +150,8 @@ SIDE = f'''<aside class="side" aria-label="Test and send">
 body = f'''<main id="main" class="container">
   <div class="head">
     <a class="back link" href="list.html">Back to campaigns</a>
-    <h1>Flu jab reminder, Oct 2026</h1>
+    <h1 data-hide="loading">Flu jab reminder, Oct 2026</h1>
+    <span class="sk sk-title" aria-hidden="true" data-show="loading"></span>
     <span class="muted" data-hide="new loading load-error">Saved at 10:51 am SGT</span>
     <span class="muted" data-show="new">Draft created at 10:12 am SGT</span>
     <button class="btn btn--quiet" type="button" data-hide="loading load-error">Rename</button>
@@ -206,6 +207,7 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .unsaved .kept { padding: var(--space-xs) var(--space-sm); background: var(--color-paper-3); border-radius: 4px; }
   .sk { display: block; height: 1em; border-radius: 4px; background: var(--color-kraft-2); }
   .side .sk { background: var(--color-rule); }
+  .sk-title { width: 22rem; max-width: 70vw; height: 2.2rem; background: var(--color-rule); }
   .sk-env { min-height: 22rem; align-content: start; }
   .sk-stamp { width: 96px; height: 112px; grid-column: 2; grid-row: 1 / span 2; }
   .sk-count { width: 18rem; height: 3.5rem; grid-column: 1 / -1; justify-self: center; }
