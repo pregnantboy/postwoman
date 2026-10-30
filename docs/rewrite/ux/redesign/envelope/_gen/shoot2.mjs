@@ -17,12 +17,12 @@ for (const [w, h, full] of [[1280, 720, false], [320, 640, true]]) {
     const p = join(out, `${basename(file, '.html')}-${s}-${w}.jpg`);
     // A dialog whose body scrolls (the test dialog) is shot as the phone sees it, scrolled to this state's own content.
     const scrolls = await page.evaluate(() => {
-      const b = document.querySelector('.sheet--test .sheet__body') || [...document.querySelectorAll('.drawer__body')].find((e) => e.offsetParent);
+      const b = document.querySelector('.sheet--test .sheet__body, .pt__body') || [...document.querySelectorAll('.drawer__body')].find((e) => e.offsetParent);
       if (!b || b.scrollHeight <= b.clientHeight) return false;
       const st = document.body.dataset.state;
-      const t = [...b.querySelectorAll('[data-show]')].find((e) => !e.hidden && e.offsetParent && !e.dataset.show.split(' ').includes('review') && e.dataset.show.split(' ').includes(st));
+      const t = [...b.querySelectorAll('[data-show]')].filter((e) => !e.hidden && e.offsetParent && !e.dataset.show.split(' ').includes('review') && e.dataset.show.split(' ').includes(st)).sort((x, y) => x.dataset.show.split(' ').length - y.dataset.show.split(' ').length)[0];
       if (!t) return true;
-      if (t) t.scrollIntoView({ block: 'center' });
+      if (t) b.scrollTop += t.getBoundingClientRect().top - b.getBoundingClientRect().top - 24;
       return true;
     });
     if (full && !scrolls) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; } .actions { position: static !important; }' });

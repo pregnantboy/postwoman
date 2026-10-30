@@ -172,3 +172,23 @@ Ian asked for "an email editor but letter UI". `campaign-v4.html` (states `new`,
 
 Critique: `apps/web/.impeccable/critique/2026-10-30T14-04-21Z__campaign-v4.md`, 35/40. The one P1 is that the visible
 order of v3 is gone.
+
+## UX-43g: Preview and test in one dialog, Send top right (D-119)
+
+- **`campaign-v4.html`** (states `new`, `partial`, `ready` and `tested`):
+  - The title bar holds "Preview and test", with its one-line status ("Test recommended" or "Tested 10:53 am SGT,
+    row 2"), and Send at the top right.
+  - When Send is unavailable, its reason sits as one line under it (`#send-why`).
+  - The footer bar, the side preview (`ready-preview`) and the separate Send a test button are gone.
+  - "Next" stays beside an empty To.
+- **`preview-test.html`** (hash `#preview`; renders `shots/preview-test-*`). The states:
+  - `loading`, `ready`, `multi`, `find` (matches, using row 3), `nomatch`, `invalid`;
+  - `sending`, `sent`, `partial`, `failed`, `rate`, `rate-none`;
+  - `nofields` (D-084 (3): picker hidden, test allowed), `nofile` (fields, no file), `missing` (D-083 (1)) and
+    `nobody` (D-086 (3)).
+
+  The letter preview with the row picker sits on the left, and "Send a test to me" on the right; they stack at 320.
+  `test.html` stays as the record of the old dialog.
+
+Critique: `apps/web/.impeccable/critique/2026-10-30T23-53-57Z__campaign-v4-preview-test.md`. It scores the page 36/40
+and the dialog 35/40.

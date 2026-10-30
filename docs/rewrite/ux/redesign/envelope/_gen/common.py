@@ -84,10 +84,10 @@ def stamp(main='Draft', sub='not sent', cls=''):
 FIELD = '<span class="field">{{name}}</span>'
 
 
-def behind():
+def behind(name='campaign.html'):
     """The campaign page in its ready state, inert, for dialogs to sit over."""
     import re
-    h = open(OUT + 'campaign.html').read()
+    h = open(OUT + name).read()
     main = h[h.index('<main'):h.index('</main>') + 7]
     css = h[h.index('<style>') + 7:h.index('</style>')]
     main = main.replace('data-show=', 'data-bshow=').replace('data-hide=', 'data-bhide=').replace('<main id="main" class="container">', '<main class="container" inert>')

@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview and test - Postman</title>
+<meta name="description" content="Preview and test (D-119): the email for any recipient row, and a test of that row sent to you.">
+<meta name="states" content="loading ready multi find nomatch invalid sending sent partial failed rate rate-none nofields nofile missing nobody">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+<style>
+
+  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
+  .back { display: inline-block; color: var(--color-muted); margin-bottom: var(--space-md); }
+  .desk { display: grid; grid-template-columns: minmax(0, 54rem); justify-content: center; gap: var(--space-xl); align-items: start; }
+
+  /* The letter: one sheet of paper holding the whole compose window */
+  .letter { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: 3px; box-shadow: 0 18px 40px -22px var(--color-shadow), 0 1px 2px var(--color-shadow); }
+  .letter::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: 3px 3px 0 0; background: var(--color-kraft); }
+  .letter__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); }
+  .letter__bar > .letter__tools { grid-row: 1 / span 2; grid-column: 2; align-self: start; }
+  .letter__meta { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+  .letter__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); min-width: 0; }
+  .letter__title h1 { font-size: var(--text-2xl); }
+  .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(3deg); }
+  .btn.is-on { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); }
+
+  /* Header fields, letterhead style: label, value, actions, each in the same place */
+  .fields { border-top: var(--rule-hair) solid var(--color-rule); }
+  .hf { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-md); align-items: center; padding: var(--space-sm) var(--space-xl); border-bottom: var(--rule-hair) solid var(--color-rule); min-height: 3.5rem; }
+  .hf:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .hf__label { font-size: var(--text-sm); font-weight: 400; color: var(--color-muted); letter-spacing: 0; }
+  .hf__value { min-width: 0; }
+  .hf__value .muted { font-size: var(--text-sm); margin-left: var(--space-xs); }
+  .hf__act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); }
+  .todo { color: var(--color-ink-2); }
+  .next-word { display: block; color: var(--color-accent); font-weight: 600; font-size: var(--text-xs); }
+  .pill { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-kraft); }
+  .hf--subject { grid-template-columns: 6rem minmax(0, 1fr); }
+  .subject-input { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.015em; padding: var(--space-2xs) 0; outline: none; }
+  .subject-input:focus-visible { box-shadow: 0 2px 0 var(--color-focus); }
+  .subject-input.is-empty::before { content: attr(data-placeholder); color: var(--color-muted); font-weight: 400; font-size: var(--text-md); }
+  .btn--next { border: 2px solid var(--color-accent); color: var(--color-accent); font-weight: 600; }
+
+  /* Toolbar and body: the compose editor on the sheet */
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-xl); background: var(--color-paper); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .tb { min-width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0 var(--space-xs); border: var(--rule-hair) solid transparent; border-radius: 4px; background: transparent; color: var(--color-ink); cursor: pointer; position: relative; transition: background-color var(--dur-micro) var(--ease-out); }
+  .tb::after { content: ""; position: absolute; inset: -6px -2px; }
+  .tb:hover { background: var(--color-paper-3); }
+  .tb:focus-visible, .tb-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  .tb--text { font-weight: 600; font-size: var(--text-sm); color: var(--color-accent); }
+  .tb-select { height: 32px; border: var(--rule-hair) solid var(--color-rule-2); border-radius: 4px; background: var(--color-paper-2); padding: 0 var(--space-xs); color: var(--color-ink); }
+  .tb-sep { width: 1px; height: 20px; background: var(--color-rule); margin: 0 var(--space-2xs); }
+  .editor { min-height: 18rem; padding: var(--space-lg) var(--space-xl); line-height: 1.6; outline: none; background: var(--color-paper-2); }
+  .editor:focus-visible { box-shadow: inset 0 0 0 2px var(--color-focus); }
+  .editor p, .editor ul { margin: 0 0 var(--space-sm); } .editor h3 { font-size: var(--text-md); margin: var(--space-md) 0 var(--space-2xs); }
+  .editor .placeholder { color: var(--color-muted); }
+  .savenote { padding: 0 var(--space-xl) var(--space-sm); font-size: var(--text-xs); }
+
+  .why { font-weight: 600; color: var(--color-ink); }
+  .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
+  .letter__tools { display: flex; align-items: flex-start; gap: var(--space-sm); }
+  .tool { display: grid; justify-items: start; gap: var(--space-2xs); }
+  .tool--send { justify-items: end; text-align: right; }
+  .tool__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
+  .tool__line.why { color: var(--color-ink); white-space: normal; max-width: 20rem; }
+  @media (max-width: 40rem) {
+    .letter__bar, .hf, .toolbar, .editor { padding-inline: var(--space-md); }
+    .savenote { padding-inline: var(--space-md); }
+    .hf, .hf--subject { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+    .hf__act { justify-content: flex-start; }
+    .letter__bar { grid-template-columns: minmax(0, 1fr); }
+    .letter__tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+    .tool--send { order: -1; justify-items: stretch; text-align: left; }
+    .tool--send .btn { width: 100%; }
+    .letter__bar > .letter__tools { grid-column: 1; grid-row: auto; }
+    .tool--send { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
+  .sheet--pt { width: min(100%, 64rem); max-height: calc(100dvh - 48px); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .pt__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .pt__head p { color: var(--color-muted); }
+  .pt__body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; min-height: 0; overflow: auto; }
+  .pt__preview { padding: var(--space-lg) var(--space-xl); display: grid; gap: var(--space-md); align-content: start; background: var(--color-paper-3); }
+  .pt__test { padding: var(--space-lg); display: grid; gap: var(--space-sm); align-content: start; border-left: var(--rule-hair) solid var(--color-rule); }
+  .pt__test h3 { font-size: var(--text-lg); }
+  .picker { display: grid; gap: var(--space-xs); }
+  .picker__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-sm); }
+  .picker__row .btn { min-width: 36px; padding: 0; }
+  .picker__now { text-align: center; }
+  .picker__find { display: flex; gap: var(--space-xs); }
+  .picker__msg { font-size: var(--text-sm); color: var(--color-ink-2); }
+  .uses { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .btn.is-on { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); }
+  .paper { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: 2px; box-shadow: 0 10px 24px -14px var(--color-shadow), 0 1px 2px var(--color-shadow); padding: var(--space-md) var(--space-lg) var(--space-lg); }
+  .paper--loading { display: grid; gap: var(--space-sm); min-height: 18rem; }
+  .paper--loading .sk { height: 1em; background: var(--color-rule); border-radius: 4px; }
+  .mail__from { display: grid; font-size: var(--text-sm); margin-bottom: var(--space-sm); }
+  .mail__mast { background: var(--color-mail-band); color: var(--color-mail-ink); font: var(--text-xs)/1.6 var(--font-mail); padding: var(--space-2xs) var(--space-md); }
+  .mail__body { background: var(--color-mail-paper); color: var(--color-mail-ink); font-family: var(--font-mail); line-height: 1.55; padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule); }
+  .mail__body p, .mail__body ul { margin: 0 0 var(--space-sm); }
+  .addrs { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-xs); justify-items: start; }
+  .addrs legend { font-weight: 600; }
+  .addrs .hint { color: var(--color-muted); font-size: var(--text-sm); }
+  .addrs .err { color: var(--color-bad); font-size: var(--text-sm); font-weight: 600; }
+  .addrs > div, .addr { width: 100%; }
+  .addr { display: grid; gap: var(--space-2xs); margin-bottom: var(--space-2xs); }
+  .addr label { font-size: var(--text-sm); }
+  .addr__row { display: flex; gap: var(--space-xs); align-items: center; }
+  .pt__send { padding-top: var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+  .pt__send .btn { width: 100%; white-space: normal; }
+  @media (max-width: 52rem) { .pt__body { grid-template-columns: minmax(0, 1fr); } .pt__test { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); } }
+  @media (max-width: 40rem) { .pt__head, .pt__preview { padding-inline: var(--space-md); } .pt__test { padding: var(--space-md); } .paper { padding: var(--space-sm); } .picker__now { font-size: var(--text-sm); } }
+</style>
+</head>
+<body data-default="ready">
+
+<header class="bar" inert>
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main class="container" inert>
+  <a class="back link" href="list.html">Back to campaigns</a>
+
+  <div class="desk">
+  <article class="letter" aria-labelledby="camp-h">
+    <header class="letter__bar">
+      <div class="letter__title">
+        <h1 id="camp-h">Flu jab reminder, Oct 2026</h1>
+        <p class="stamp stamp--badge"><span class="visually-hidden">Status: </span>Draft</p>
+      </div>
+      <div class="letter__tools">
+        <div class="tool">
+          <a class="btn" href="preview-test.html#preview" aria-describedby="test-line"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
+          <p class="tool__line" id="test-line"><span data-bhide="tested">Test recommended</span><span class="done" data-bshow="tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Tested 10:53 am SGT, row 2</span></p>
+        </div>
+        <div class="tool tool--send">
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-bhide="ready tested">Send</button>
+          <button class="btn btn--primary" type="button" data-bshow="ready tested">Send to 4,812 recipients</button>
+          <p class="tool__line why" id="send-why" data-bhide="ready tested"><span data-bshow="new">To send: add recipients, a sender name and a message.</span><span data-bshow="partial">To send: add a sender name.</span></p>
+        </div>
+      </div>
+      <p class="letter__meta"><span class="muted" data-bhide="new">Saved at 10:51 am SGT</span><span class="muted" data-bshow="new">Draft created at 10:12 am SGT</span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
+    </header>
+
+    <div class="fields">
+      <section class="hf" id="sec-from" tabindex="-1" aria-labelledby="f-from">
+        <h2 class="hf__label" id="f-from">From</h2>
+        <div class="hf__value" data-bshow="ready tested"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div>
+        <div class="hf__value todo" data-bshow="new partial">Add the sender name citizens will see, as “Name via Postman”.</div>
+        <div class="hf__act">
+          <button class="btn btn--sm" type="button" data-bshow="ready tested">Edit sender</button>
+          <button class="btn btn--sm" type="button" data-bshow="new">Add sender</button>
+          <button class="btn btn--sm btn--next" type="button" data-bshow="partial">Add sender</button>
+        </div>
+      </section>
+      <section class="hf" id="sec-to" tabindex="-1" aria-labelledby="f-to">
+        <h2 class="hf__label" id="f-to">To <span class="next-word" data-bshow="new">Next</span></h2>
+        <div class="hf__value" data-bshow="partial ready tested"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div>
+        <div class="hf__value todo" data-bshow="new">Nobody yet. Upload a CSV file with a column named recipient.</div>
+        <div class="hf__act">
+          <a class="btn btn--sm" href="recipients.html#review" data-bshow="partial ready tested">Review</a>
+          <a class="btn btn--sm" href="recipients.html#upload-replace" data-bshow="partial ready tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a>
+          <a class="btn btn--sm btn--next" href="recipients.html#upload" data-bshow="new"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a>
+        </div>
+      </section>
+      <section class="hf hf--subject" id="sec-message" tabindex="-1" aria-labelledby="f-subj">
+        <h2 class="hf__label"><label for="subj" id="f-subj">Subject</label></h2>
+        <div class="hf__value">
+          <div class="subject-input" id="subj" role="textbox" aria-multiline="false" contenteditable="true" data-bshow="partial ready tested">Your free flu jab is ready, <span class="field">{{name}}</span></div>
+          <div class="subject-input is-empty" role="textbox" aria-label="Subject" aria-multiline="false" contenteditable="true" data-bshow="new" data-placeholder="Add a subject. Type {{ to add a field."></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="toolbar" role="toolbar" aria-label="Formatting">
+          <select class="tb-select" aria-label="Text style"><option>Normal text</option><option>Heading</option></select>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" aria-label="Bold"><strong>B</strong></button><button class="tb" type="button" aria-label="Italic"><em>I</em></button><button class="tb" type="button" aria-label="Underline"><u>U</u></button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" aria-label="Bulleted list"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" aria-label="Numbered list"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" aria-label="Link"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb tb--text" type="button">Insert field</button>
+        </div>
+    <div class="editor" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true">
+      <div data-bshow="partial ready tested">
+        <p>Dear <span class="field">{{name}}</span>,</p>
+        <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
+        <h3>What to bring</h3>
+        <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+        <p>Ministry of Health</p>
+      </div>
+      <p class="placeholder" data-bshow="new">Write your email. Type {{ to add a field from your file, like <span class="field">{{name}}</span>.</p>
+    </div>
+    <p class="savenote muted">Changes save as you type.</p>
+
+  </article>
+
+  </div>
+</main>
+<div class="scrim">
+  <section class="sheet sheet--pt" role="dialog" aria-modal="true" aria-labelledby="pt-h" aria-describedby="pt-d">
+    <header class="pt__head">
+      <div><h2 class="title" id="pt-h">Preview and test</h2><p id="pt-d">See the email as each recipient will get it, then send yourself a test.</p></div>
+      <button class="btn btn--sm" type="button">Close</button>
+    </header>
+    <div class="pt__body">
+      <section class="pt__preview" aria-labelledby="pv-h">
+        <h3 id="pv-h" class="visually-hidden">Preview</h3>
+        <div class="picker" data-show="loading ready multi find nomatch invalid sending sent partial failed rate rate-none missing">
+          <div class="picker__row">
+            <button class="btn btn--sm" type="button" aria-label="Previous recipient" aria-disabled="true" data-hide="find"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+            <button class="btn btn--sm" type="button" aria-label="Previous recipient" data-show="find"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+            <p class="picker__now" id="row-now" aria-live="polite"><span data-show="loading">Loading the first recipient…</span><span data-hide="loading find"><strong>Row 2</strong> of 4,812, tan.ah.kow@example.com</span><span data-show="find"><strong>Row 3</strong> of 4,812, lim.mei@example.com</span></p>
+            <button class="btn btn--sm" type="button" aria-label="Next recipient" data-hide="loading"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          </div>
+          <form class="picker__find" action="#" role="search">
+            <label for="fq" class="visually-hidden">Find a recipient by email address or row number</label>
+            <input class="input" id="fq" placeholder="Row number or email address" data-hide="find nomatch"><input class="input" aria-label="Find a recipient" value="lim.mei@example.com" data-show="find"><input class="input" aria-label="Find a recipient" value="lim.mei@gmail.com" data-show="nomatch">
+            <button class="btn btn--sm" type="submit">Find</button>
+          </form>
+          <p role="status" class="picker__msg" data-show="find">2 recipients match “lim.mei@example.com”. Using row 3.</p>
+          <div class="uses" data-show="find"><button class="btn btn--sm is-on" type="button" aria-pressed="true">Row 3, lim.mei@example.com</button><button class="btn btn--sm" type="button" aria-pressed="false">Row 2,940, LIM.MEI@example.com</button></div>
+          <p role="status" class="picker__msg" data-show="nomatch">No recipient matches “lim.mei@gmail.com”. Check the spelling, or enter a row number.</p>
+        </div>
+
+        <div class="paper" data-hide="loading">
+          <p class="mail__from"><strong>Ministry of Health via Postman</strong>
+            <span data-hide="find nofields nofile nobody">Your free flu jab is ready, Tan Ah Kow</span><span data-show="find">Your free flu jab is ready, Lim Mei</span><span data-show="nofile nobody">Your free flu jab is ready, <span class="field">{{name}}</span></span><span data-show="nofields">Your free flu jab is ready</span></p>
+          <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
+          <div class="mail__body">
+            <p data-hide="find nofields nofile nobody">Dear Tan Ah Kow,</p><p data-show="find">Dear Lim Mei,</p><p data-show="nofile nobody">Dear <span class="field">{{name}}</span>,</p><p data-show="nofields">Dear resident,</p>
+            <p data-hide="nofields nofile nobody missing">Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p>
+            <p data-show="nofile nobody">Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
+            <p data-show="missing">Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on 24 Oct 2026, 10:00 am.</p>
+            <p data-show="nofields">Your free flu jab is ready. Book a slot at any polyclinic.</p>
+            <p><strong>What to bring</strong></p>
+            <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          </div>
+        </div>
+        <div class="paper paper--loading" data-show="loading" aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk" style="width: 60%"></span></div>
+      </section>
+
+      <section class="pt__test" aria-labelledby="test-h">
+        <h3 id="test-h">Send a test to me</h3>
+        <p class="muted">Test recommended. It’s sent only to the addresses below.</p>
+        <div class="note note--ok" role="status" tabindex="-1" data-show="sent partial"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><div><p><strong>Test sent to officer@example.gov.sg at 10:53 am SGT, using row 2 (tan.ah.kow@example.com).</strong></p><p>It can take a minute to arrive. If you can’t find it, check your junk folder.</p><p data-show="partial">We couldn’t send it to lim.mei@example.gov.sg. Check the address and try again.</p></div></div><div class="note note--error" role="alert" tabindex="-1" data-show="failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>We couldn’t send the test</strong></p><p>Nothing was sent. Try again in a few minutes. If it keeps happening, <a class="link" href="#">contact us</a>.</p></div></div><div class="note note--error" role="alert" tabindex="-1" data-show="rate"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>You’ve reached the limit of 20 test emails an hour</strong></p><p>You’ve sent 18 test emails in the last hour, and this test needs 3. The limit is 20 an hour, and each address counts as one. Nothing was sent this time. Remove 1 address, or send this test at 11:05 am SGT.</p></div></div><div class="note note--error" role="alert" tabindex="-1" data-show="rate-none"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>You’ve reached the limit of 20 test emails an hour</strong></p><p>Each address counts as one test email. Nothing was sent this time. You can send this test at 11:05 am SGT.</p></div></div><div class="note note--error" role="alert" tabindex="-1" data-show="missing"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>Message uses {{clinic}}, which isn’t in your recipients</strong></p><p>Add the column to your file and upload it again, or edit the message. You can’t send a test until this is fixed.</p></div></div><div class="note note--error" role="alert" tabindex="-1" data-show="nobody"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>Upload a different file: no one in flu-oct.csv can receive this email</strong></p></div></div><div class="note " role="alert" tabindex="-1" data-show="nofile"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><div><p><strong>Add recipients first. Your message uses fields, so the test fills them from a recipient.</strong></p></div></div><div class="note " role="alert" tabindex="-1" data-show="nofields"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><div><p><strong>Your message has no fields to fill, so you can send a test before adding recipients.</strong></p></div></div>
+        <fieldset class="addrs" aria-describedby="to-hint">
+          <legend>Send the test to</legend>
+          <p class="hint" id="to-hint">Up to 5 email addresses. We remember them on this browser.</p>
+          <div data-hide="invalid"><div class="addr"><label for="a1">Address 1</label><div class="addr__row"><input class="input" id="a1" type="email" value="officer@example.gov.sg"></div></div></div>
+          <div data-show="invalid"><div class="addr"><label for="ai">Address 1</label><p class="err" id="ai-e">Enter an email address in the format name@example.com.</p><div class="addr__row"><input class="input" id="ai" type="email" value="officer@example" aria-invalid="true" aria-describedby="ai-e"></div></div></div>
+          <div data-show="multi partial rate"><div class="addr"><label for="a2">Address 2</label><div class="addr__row"><input class="input" id="a2" type="email" value="lim.mei@example.gov.sg"><button class="btn btn--sm" type="button" aria-label="Remove address 2">Remove</button></div></div><div class="addr"><label for="a3">Address 3</label><div class="addr__row"><input class="input" id="a3" type="email" value="ops-team@example.gov.sg"><button class="btn btn--sm" type="button" aria-label="Remove address 3">Remove</button></div></div></div>
+          <button class="btn btn--sm" type="button" data-hide="sending">Add another address</button>
+        </fieldset>
+        <div class="pt__send">
+          <button class="btn btn--primary" type="button" data-show="ready find nomatch invalid failed rate-none"><span data-hide="find">Send test of row 2</span><span data-show="find">Send test of row 3</span></button>
+          <button class="btn btn--primary" type="button" data-show="multi rate partial">Send test of row 2 to 3 addresses</button>
+          <button class="btn btn--primary" type="button" data-show="nofields">Send test</button>
+          <button class="btn btn--primary" type="button" aria-disabled="true" data-show="sending"><span class="spinner" aria-hidden="true"></span>Sending test…</button>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="test-block" data-show="nofile missing nobody loading">Send test of row 2</button>
+          <button class="btn" type="button" data-show="sent">Send another test</button>
+          <p class="visually-hidden" id="test-block"><span data-show="nofile">Add recipients first.</span><span data-show="missing">Message uses {{clinic}}, which isn’t in your recipients.</span><span data-show="nobody">No one in flu-oct.csv can receive this email.</span><span data-show="loading">Loading the first recipient.</span></p>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+<footer class="footer" inert>
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>

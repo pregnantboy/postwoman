@@ -298,13 +298,20 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   minmax(0, 26rem)`, gap 64 px: the parts card on the left, "What citizens will read" (the preview sheet) on the
   right. Under 60rem the preview moves below the parts. Under 40rem the header stacks and Send goes full width under
   the title, with its reason under it.
-- **Candidate v4 (UX-43f, for the human's pick):** `ux/redesign/envelope/campaign-v4.html` draws the campaign page
-  as a compose window on one sheet: a title bar (name, stamp, Preview as a recipient), header fields (From, To,
-  Subject, each with its label left and actions right), the formatting toolbar, the body, and a sticky actions bar
-  (Send a test left, Send right). **Delivery:** if v4 is chosen, the rich-text editor loads with the campaign page
-  rather than in the separate Message view. It stays out of `/`, which is what D-075 measures, but `/campaigns/:id`
-  grows by the editor's chunk, and the font budget measured there with the send dialog open (D-111 (2)) is
-  unaffected. FE-62 should report the new route size.
+- **Candidate v4 (UX-43f, D-119):** `ux/redesign/envelope/campaign-v4.html` draws the campaign page as a compose
+  window on one sheet. The title bar holds the name, the stamp, "Preview and test" with its one-line test status ("Test
+  recommended" or "Tested 10:53 am SGT, row 2"), and Send at the top right: the one primary button, with its reason as
+  one line under it when unavailable (`#send-why`). Below are the header fields (From, To, Subject, each with its label
+  left and actions right), the formatting toolbar and the body. There is no footer bar and no side preview.
+  **Preview and test** (`preview-test.html`, hash `#preview`) is a dialog: the letter preview of one row with the row
+  picker (Previous, Next, "Row 2 of 4,812", find by row or address) on the left, and "Send a test to me" (up to 5
+  remembered addresses, "Send test of row 2", inline result or error) on the right. They stack at 320. Gating is
+  shown inside: no file and no fields (picker hidden, test allowed), a missing field, nobody to send to, and no file
+  with fields block the test with their reasons. **Focus:** it opens on the "Row 2 of 4,812" line (`#row-now`, the
+  live region for row changes). The result note takes focus after a send. Escape and Close return focus to "Preview
+  and test". **Delivery:** if v4 is chosen, the rich-text editor loads with the campaign page rather than in the
+  separate Message view. It stays out of `/`, which is what D-075 measures, but `/campaigns/:id` grows by the
+  editor's chunk. FE-62 should report the new route size.
 - **Upload dialog:** max 34rem, centred, with a max height, a scrolling body and a pinned footer.
 - **Review panel:** a right-hand drawer, max 50rem wide and full height at 1280, full screen under 40rem, with a
   scrolling body and a pinned footer holding Done.
