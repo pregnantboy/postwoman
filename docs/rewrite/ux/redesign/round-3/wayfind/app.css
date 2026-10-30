@@ -1,0 +1,95 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Wayfind (deal 1/3, seed postman-singapore-public-officers-7a19·8985ac34·2026-10-30·r0)
+ * nav: top bar, wordmark and one destination, the officer at the right · signature: the pass, the send summary built while you work and confirmed in place · states: ready, ready-no-test, confirm-no-test, confirm-busy, sending, sending-stale, sent-with-problems · wayfind: platform
+ * axes: light/mono/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: S, a pass could read as a ticket costume; every segment on it is a real send fact and nothing on it is decorative */
+/* Hallmark · waive 64 · theme material is mono · Wayfind sets every glyph in Chivo Mono, labels included */
+@import url("./tokens.css");
+@import url("./base.css");
+
+:root {
+  --text-4xl: 2.488rem; --text-5xl: 2.986rem;
+  --color-warn: oklch(81% 0.16 82); --color-warn-ink: oklch(16% 0.014 262);
+  --color-info-soft: oklch(93% 0.03 264); --color-error-soft: oklch(94% 0.03 27);
+  --color-veil: oklch(95.5% 0.006 250 / 0.6);
+  --bar-h: 56px; --control-h: 40px;
+}
+
+body { font-variant-numeric: tabular-nums; font-variant-ligatures: none; font-size: var(--text-sm); }
+h1, h2, h3 { font-weight: 800; line-height: 1.02; }
+h1 { font-size: var(--text-3xl); max-width: 32ch; }
+h2 { font-size: var(--text-lg); }
+
+/* Shell */
+.bar { position: sticky; top: 0; z-index: var(--z-sticky-nav); background: var(--color-paper); border-bottom: var(--rule-bar) solid var(--color-ink); }
+.bar .container { height: var(--bar-h); display: flex; align-items: center; gap: var(--space-xl); }
+.wordmark { font-weight: 800; font-size: var(--text-lg); letter-spacing: -0.03em; text-decoration: none; }
+.bar nav a { font-weight: 500; text-decoration: none; padding-block: var(--space-xs); border-bottom: var(--rule-bar) solid transparent; }
+.bar nav a[aria-current] { border-bottom-color: var(--color-ink); }
+.bar .who { margin-left: auto; display: flex; gap: var(--space-lg); align-items: center; color: var(--color-muted); }
+.container { --gutter: 48px; }
+
+main { padding-block: var(--space-md) var(--space-2xl); }
+.head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-xs) var(--space-lg); margin-bottom: var(--space-lg); }
+.head .back { flex-basis: 100%; color: var(--color-muted); }
+.head .meta { display: flex; gap: var(--space-md); align-items: center; color: var(--color-muted); padding-bottom: var(--space-2xs); }
+
+/* Controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: var(--control-h); padding: 0 var(--space-md); border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-3); color: var(--color-ink); font: 800 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; position: relative; transition: background-color var(--dur-micro) steps(1), color var(--dur-micro) steps(1); }
+.btn::after { content: ""; position: absolute; inset: -4px; }
+.btn:hover { background: var(--color-ink); color: var(--color-paper); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-accent-ink); }
+.btn--primary:hover { background: var(--color-ink); border-color: var(--color-ink); }
+.btn[aria-disabled="true"], .btn:disabled { background: var(--color-paper-2); border-color: var(--color-rule); color: var(--color-muted); cursor: not-allowed; }
+.btn--quiet { border-color: transparent; background: transparent; padding-inline: var(--space-xs); }
+.btn--quiet:hover { background: var(--color-paper-2); color: var(--color-ink); }
+.btn--block { width: 100%; min-height: 48px; font-size: var(--text-md); }
+.btn svg { width: 16px; height: 16px; }
+.link { font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.link:hover { color: var(--color-accent); }
+button.link { min-height: 32px; }
+.bar .link, .bar a { white-space: nowrap; }
+.skip { position: absolute; left: var(--space-md); top: var(--space-xs); z-index: var(--z-toast); padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-paper); transform: translateY(-200%); }
+.skip:focus-visible { transform: none; outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.link:focus-visible, a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.chip { display: inline-flex; align-items: center; gap: var(--space-2xs); padding: var(--space-3xs) var(--space-xs); border: var(--rule-bar) solid var(--color-ink); font-weight: 500; white-space: nowrap; }
+.chip svg { width: 14px; height: 14px; }
+.chip--warn { background: var(--color-warn); color: var(--color-warn-ink); }
+.chip--live { border-color: var(--color-accent); color: var(--color-accent); }
+
+.icon { width: 16px; height: 16px; flex: none; }
+
+/* The pass: the send summary, built as the officer works */
+.pass { border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-3); }
+.pass__plate { background: var(--color-ink); color: var(--color-paper); padding: var(--space-md) var(--space-lg); }
+.pass__plate p { color: var(--color-paper-2); }
+.pass__figure { display: block; font-size: var(--text-5xl); font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--color-accent-2); margin-block: var(--space-xs) var(--space-2xs); }
+.pass__plate .link { color: var(--color-paper); }
+.pass__plate .link:hover { color: var(--color-accent-2); }
+.pass__plate a:focus-visible, .pass__plate .link:focus-visible { outline-color: var(--color-accent-2); }
+.pass table { width: 100%; border-collapse: collapse; }
+.pass th, .pass td { text-align: left; vertical-align: baseline; padding: var(--space-xs) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.pass th { width: 9.5rem; padding-right: 0; font-weight: 500; color: var(--color-muted); }
+.pass td { overflow-wrap: break-word; }
+.pass .cell { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-sm); }
+.pass tr:last-child > * { border-bottom: 0; }
+.pass__stub { border-top: var(--rule-bar) dashed var(--color-ink); padding: var(--space-md) var(--space-lg); display: grid; gap: var(--space-xs); }
+.pass__stub .warn-line { font-weight: 500; }
+.hint { color: var(--color-muted); }
+
+.note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs) var(--space-sm); padding: var(--space-sm) var(--space-md); border: var(--rule-bar) solid var(--color-accent); background: var(--color-info-soft); }
+.note .icon { color: var(--color-accent); margin-top: var(--space-3xs); }
+.note--error { border-color: var(--color-error); background: var(--color-error-soft); }
+.note--error .icon { color: var(--color-error); }
+.check { display: flex; gap: var(--space-sm); align-items: center; min-height: 44px; font-weight: 800; cursor: pointer; }
+.check input { appearance: none; margin: 0; width: 22px; height: 22px; border: var(--rule-bar) solid var(--color-ink); background: var(--color-paper-3); display: grid; place-items: center; cursor: pointer; }
+.check input:checked { background: var(--color-ink); }
+.check input:checked::after { content: ""; width: 10px; height: 6px; border: solid var(--color-paper); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.inert { opacity: 0.35; pointer-events: none; }
+
+@media (max-width: 60rem) { .split { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (max-width: 40rem) { .container { --gutter: 16px; } .bar .container { gap: var(--space-md); } .bar .who span { display: none; } }

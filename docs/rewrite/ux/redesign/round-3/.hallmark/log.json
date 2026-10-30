@@ -1,0 +1,73 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "rim",
+  "axes": "dark/grotesk-sans/warm",
+  "hero": "none (app)",
+  "nav": "top bar",
+  "footer": "none",
+  "imagery": "product built",
+  "photos": [],
+  "entry": "campaign page",
+  "fingerprint": "manifest left, message well right; confirm as its own page; status as measurement plus SGT axis",
+  "sections": [
+   "campaign",
+   "confirm",
+   "status"
+  ],
+  "signature": "the run on an SGT axis",
+  "waived": [],
+  "prompt": "Postman: Singapore public officers email citizens safely at scale; campaign page, send confirmation, sending status",
+  "date": "2026-10-30",
+  "mode": "build"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "console",
+  "axes": "light/grotesk-sans/chromatic-amber",
+  "hero": "none (app)",
+  "nav": "top bar",
+  "footer": "none",
+  "imagery": "product built",
+  "photos": [],
+  "entry": "campaign page",
+  "fingerprint": "email document left, trail right ending in Send; confirm as sign-off sheet; status as reading plus trail",
+  "sections": [
+   "campaign",
+   "confirm",
+   "status"
+  ],
+  "signature": "the trail",
+  "waived": [],
+  "prompt": "Postman: Singapore public officers email citizens safely at scale; campaign page, send confirmation, sending status",
+  "date": "2026-10-30",
+  "mode": "build"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "wayfind",
+  "axes": "light/mono/cool",
+  "hero": "none (app)",
+  "nav": "top bar",
+  "footer": "none",
+  "imagery": "product built",
+  "photos": [],
+  "entry": "campaign page",
+  "fingerprint": "message left, pass right; confirm in place on the pass; status as ink board",
+  "sections": [
+   "campaign",
+   "confirm",
+   "status"
+  ],
+  "signature": "the pass",
+  "waived": [
+   "64"
+  ],
+  "prompt": "Postman: Singapore public officers email citizens safely at scale; campaign page, send confirmation, sending status",
+  "date": "2026-10-30",
+  "mode": "build"
+ }
+]
