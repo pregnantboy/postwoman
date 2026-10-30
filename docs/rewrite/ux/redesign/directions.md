@@ -677,19 +677,19 @@ file sizes in §2 are what `/login` and the campaign page with the send dialog o
 Images: `directions/{A1-lightbox-campaign-page,A2-lightbox-send-dialog,A3-lightbox-status-page,B1-line-campaign-page,
 B2-line-send-dialog,B3-line-status-page,C1-specimen-campaign-page,C2-specimen-send-dialog,C3-specimen-status-page}.png`,
 1672×941 (the tool's nearest 16:9; read as 1280×720). Checked for: Send primary, copy and product truth, contrast,
-buildability. Verdict: **pass** (keep), **pass with notes** (keep; notes go to UX-43, not the image), **regenerate**
+buildability. A2, B1, B2 and C2 were regenerated from the revised §7 prompts (rows updated). Verdict: **pass** (keep), **pass with notes** (keep; notes go to UX-43, not the image), **regenerate**
 (prompt changed in §7).
 
 | Image | Verdict | Notes |
 |---|---|---|
 | A1 | Pass | Brief met: band, inverted Send primary, mini board in To, one "Send a test", pager names the row, no Schedule, SGT. The logo is a generic red mark rather than the stamp (all images; the human is asked separately about the logo). |
-| A2 | **Regenerate** | Dialog itself is right (board is the loudest thing, body-colour summary, footer strip with the line beside the buttons). The dimmed background invents a product that doesn't exist: sidebar with Drafts/Scheduled/Sent/Archived, nav Templates/Contacts/Reports, gear and avatar, "Edit campaign". Also the checkbox sits outside the note box. Prompt now describes the background exactly and puts the checkbox in the box. |
+| A2 | Pass with notes (regenerated, best of three) | Dialog meets the brief: board loudest, body-colour summary with Replies go to and Last test, checkbox inside the note, ink hand icon, the line beside the buttons. Invented nav is gone. The dimmed background is still loose: the preview shows invented artwork and a "Book your flu jab" button, and Test shows a green Done check. Accepted as a reference because it is dimmed and not the subject; UX-43 mockups show the real page. |
 | A3 | Pass | Badge, amber-bordered outcome panel, board, complaint sentence as ruled, table with triangles, "Updated … SGT". No green. |
-| B1 | **Regenerate** | Everything else matches, but the "Ready to send" terminus is a big filled purple pill that reads as a second Send button (the image worker saw it too). Prompt now makes it a station dot with plain text, no button shape. |
-| B2 | **Regenerate** | Invented background (sidebar, Templates/Contacts/Reports/Settings, "Edit campaign", a second summary list). "Starts" appears twice (label and pill). The stop icon is a red octagon: red is reserved for errors and reads as alarm (principle 5). Prompt fixes all three. |
+| B1 | Pass (regenerated) | "Ready to send" is now a terminus dot with plain text and no longer reads as a button; the header Send is the only Send. |
+| B2 | Pass (regenerated) | Background matches the Line page (no invented nav). "Starts" appears once with a "Now" pill; ink hand icon. Minor: the dimmed preview paraphrases the message body; not the subject. |
 | B3 | Pass with notes | Run line, amber terminus, ruled sentence, table correct. Notes: a stray underline under "3" in the sentence (an image artefact, not a link); "(opens a form in a new tab)" missing after the feedback link; the build keeps it. |
 | C1 | Pass with notes | Grid, 48 px count, teal Send primary, one "Send a test". Notes: "No test sent yet." has a full stop the copy doesn't; preview cell slightly wider than a third. Neither matters for the choice. |
-| C2 | **Regenerate** | Dialog is right, but the background invents a different product: sidebar with Templates/Contacts/Settings, "Campaign details", a "Ready to send" badge, and "Send test" and "Send now" header buttons, which contradicts one Send and one "Send a test"; logo is a paper plane. Red octagon stop icon as B2. Prompt fixes both. |
+| C2 | Pass (regenerated) | Background matches the Specimen page with the stamp logo and one Send; no invented buttons; ink hand icon. Minor: the dimmed preview paraphrases the message body; not the subject. |
 | C3 | Pass | Warning headline cell, outcome cells with label, number and meaning, problem cells outlined, Total last, no green. Meanings shortened as the prompt said; the build keeps the full meanings (PM ruling 3). |
 
 Nothing shown is unbuildable: every element maps to standard controls (buttons, checkbox, `dl`, table or list,
