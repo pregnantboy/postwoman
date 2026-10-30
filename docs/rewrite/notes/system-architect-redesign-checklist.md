@@ -123,13 +123,32 @@ same thing; never drop the assertion.
 | `.notice` | `draft.spec.ts:141`; `screenshots.spec.ts:145` | Focus moves to the conflict banner (arch §5.1); keep it focused |
 | `#campaign-search`, `#campaign-status` | `screenshots.spec.ts:131-132` | Screenshot harness only; update freely |
 
+## H. Delivery and ops (infra-expert, IE-32; infra.md §1.2)
+
+Rows from infra-expert's IE-32, with SA-38's additions (H4, H11, H12). Paths are repo-relative. PM: H2-H4, H6 and H9 land as
+test-only commits in FE-62 before any surface is restyled; H5, H7 and H10 are review checks for SA-40 and IE-34.
+
+| # | Decision | Invariant | Test today | Status |
+|---|---|---|---|---|
+| H1 | D-075 | Home JS < 150 kB gzip, CSS < 15 kB gzip, fonts < 150 kB raw, all on `/` | `apps/web/e2e/editor.spec.ts:282-285` | covered; run after FE-62 and every surface commit (headroom about 11 kB JS, 37 kB fonts) |
+| H2 | PM (provisional): display font latin only | No display-family `latin-ext`/`vietnamese` woff2 in `dist`, no `@font-face` for them; the body family keeps its extended subsets so recipient names render | no test | no test: bundle test lists `dist/assets/*.woff2` (FE-62) |
+| H3 | FE-25, infra §1.2 | CSP unchanged: `font-src 'self'`, `img-src 'self' data:`, `connect-src 'self'` + upload origin, `style-src` not widened | font-src `apps/api/src/app.test.ts:108`, `apps/api/src/spa.test.ts:39` | partly: add `img-src` and "no new `style-src` host" assertions (FE-62) |
+| H4 | infra §1.2 | Every request on `/` and on a campaign page goes to our origin or the S3 upload origin: no font CDN, no remote stylesheet, no remote image, no analytics. `style-src` still allows `https:`, so the CSP alone won't catch a remote stylesheet (SA-38) | no test | no test: collect `page.on('request')` hosts in the bundle test (FE-62) |
+| H5 | `apps/api/src/spa.ts` | Hashed `/assets/*` immutable; index.html and other files `no-cache`; nothing new in `apps/web/public/` except `email/` | `apps/api/src/spa.test.ts:37-51` | covered + review check |
+| H6 | PM (provisional) | `/email/*` sends `public, max-age=86400` (not `immutable`: names aren't hashes) and `Cross-Origin-Resource-Policy: cross-origin` | CORP in `spa.test.ts`; max-age none | change in FE-62 with its `spa.test.ts` assertion in the same commit |
+| H7 | PM (provisional) | Files under `apps/web/public/email/` are only added, never changed or removed; `sg-crest-red-32.png` stays served for good (every sent email links to it) | theme crest URL `packages/templating/src/theme/index.test.ts:113` | review check: `git diff --diff-filter=MD <range> -- apps/web/public/email/` is empty |
+| H8 | infra §1.2 (5) | The citizen email has no `@font-face`, `@import`, CSS variables or non-PNG images | no test | no test; add only if the redesign touches the theme (needs a PM ruling) |
+| H9 | WCAG 2.2 AA | With `prefers-reduced-motion: reduce`, transitions are none or a fade, and the send dialog still opens, focuses Go back (C2) and closes | no test | no test: e2e with `emulateMedia({ reducedMotion: 'reduce' })` (FE-62) |
+| H10 | D-108, D-102 | Polling causes no layout shift; the send count is never animated (true number at once); enter/exit animation never delays the focus moves in C2, C7, C9, C14 | no test | review check (SA-41, UX-45) |
+| H11 | infra §1.2 (4) | With web fonts blocked, the send dialog title, count and buttons don't clip at 1280 and 320 | no test | no test: stack e2e aborting `**/*.woff2` (SA-38; replaces IE-32's review check) |
+| H12 | D-075, SA-38 (awaiting PM) | Fonts on `/campaigns/:id` with the send dialog open (latin fixture) also stay < 150 kB, so a display cut loaded only there is measured | no test | pending the PM's ruling on SA-38 point 2 |
+
 ## Notes for the PM
 
-- **P1 (D-009 "channel").** D-009 says the confirm shows the channel. The dialog shows "From: Ministry of Health via Postman"
-  and no "Email" line (`src/campaigns/SendDialog.tsx:229-244`, pinned at `send.spec.ts:71`). The product is email-only and the
-  list's Type column is going (FE-63). Either rule that email-only satisfies it, or add a line. Pre-existing, not a redesign drift.
-- **P2.** Gaps C10, C11, D5-D8, E3, E8 are safety states with no rendered test. Recommend they land as test-only commits before
-  FE-64/FE-68..FE-70 restyle those files, so the restyle diff runs against them.
+- **P1 (D-009 "channel"). Ruled:** no "Email" line. D-015 made Postman email-only, so the dialog being the email send meets
+  D-009's "channel" (`src/campaigns/SendDialog.tsx:229-244`, pinned at `send.spec.ts:71`).
+- **P2. Ruled:** gap tests (C10, C11, D5-D8, E3, E8, E10, F3 for fullstack-engineer-2; A4, A5 for fullstack-engineer) land as
+  test-only commits before any restyle commit to those files.
 
 ## Review log (SA-40, SA-41)
 
