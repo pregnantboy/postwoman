@@ -25,7 +25,7 @@ for (const [w, h, full] of [[1280, 720, false], [320, 640, true]]) {
       if (t) t.scrollIntoView({ block: 'center' });
       return true;
     });
-    if (full && !scrolls) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; }' });
+    if (full && !scrolls) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; } .actions { position: static !important; }' });
     await page.screenshot({ path: p, fullPage: full && !scrolls, type: 'jpeg', quality: 78 });
   }
   await page.close();

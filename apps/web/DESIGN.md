@@ -298,6 +298,13 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   minmax(0, 26rem)`, gap 64 px: the parts card on the left, "What citizens will read" (the preview sheet) on the
   right. Under 60rem the preview moves below the parts. Under 40rem the header stacks and Send goes full width under
   the title, with its reason under it.
+- **Candidate v4 (UX-43f, for the human's pick):** `ux/redesign/envelope/campaign-v4.html` draws the campaign page
+  as a compose window on one sheet: a title bar (name, stamp, Preview as a recipient), header fields (From, To,
+  Subject, each with its label left and actions right), the formatting toolbar, the body, and a sticky actions bar
+  (Send a test left, Send right). **Delivery:** if v4 is chosen, the rich-text editor loads with the campaign page
+  rather than in the separate Message view. It stays out of `/`, which is what D-075 measures, but `/campaigns/:id`
+  grows by the editor's chunk, and the font budget measured there with the send dialog open (D-111 (2)) is
+  unaffected. FE-62 should report the new route size.
 - **Upload dialog:** max 34rem, centred, with a max height, a scrolling body and a pinned footer.
 - **Review panel:** a right-hand drawer, max 50rem wide and full height at 1280, full screen under 40rem, with a
   scrolling body and a pinned footer holding Done.

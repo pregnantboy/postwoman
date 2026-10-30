@@ -156,3 +156,19 @@ Critique: `apps/web/.impeccable/critique/2026-10-30T08-51-11Z__campaign-v3.md`, 
   - Also drawn: conflict as read-only, autosave failure, the upload leave guard, Keep repeated ticked, and Find
     results.
   - New copy: "Load the latest version first." (why the buttons are unavailable during a conflict).
+
+## UX-43f: campaign-v4, the compose window as a letter (for the human's pick)
+
+Ian asked for "an email editor but letter UI". `campaign-v4.html` (states `new`, `partial`, `ready`, `tested` and
+`ready-preview`; renders `shots/campaign-v4-*`) is a standard compose window on one sheet of card paper:
+- **Title bar:** the name, the stamp as status, and "Preview as a recipient".
+- **Header fields:** From, To and Subject, each with its label on the left and its actions on the right. From and
+  Subject edit in place; To keeps D-118's upload dialog and review panel.
+- **Body:** the formatting toolbar and the editor in place of the Message view.
+- **Actions bar:** sticky at the foot of the sheet, with Send a test and its line on the left and Send with its reason on
+  the right. Send is bottom right because that's where Gmail and Apple Mail compose put it, at the end of what you
+  wrote. The sticky bar keeps it on screen at 1280×720.
+- **Preview:** opens as a side panel (`ready-preview`).
+
+Critique: `apps/web/.impeccable/critique/2026-10-30T14-04-21Z__campaign-v4.md`, 35/40. The one P1 is that the visible
+order of v3 is gone.
