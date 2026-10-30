@@ -165,6 +165,14 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 |---|---|---|---|---|---|---|
 | S-111 | Launch runbook and rollback (D-045) | Go-live steps for the new app on its own hostname (Q-009), rollback rehearsed on staging; go/no-go includes granted SES quota in the new account, Postwoman sender domain verified with DKIM/DMARC, alarms live, pg_partman script run (D-051); no data cutover | P0 | FE + Human | S: runbook doc + staging/prod smoke script; depends on Pulumi envs, S-113, Q-009; risk low for FE | todo |
 
+## E13. Redesign (D-108, next phase)
+
+| ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
+|---|---|---|---|---|---|---|
+| S-130 | New visual system with Impeccable | A new visual world chosen with the human from 2-3 whole-screen directions (Impeccable new-work); recorded in `apps/web/DESIGN.md` (replacing the interim issues file); bolder, more modern and more intuitive than Postmark while keeping the gov.sg masthead rules, plain voice and WCAG 2.2 AA | P1 | UX, Human | M | todo (next phase) |
+| S-131 | Redesigned campaign journey | Campaign list, campaign page, test dialog, send dialog and status page rebuilt in the new system; every issue in `apps/web/DESIGN.md` "Known issues" fixed or explicitly ruled out; Send stays primary (D-108); all safety behaviour unchanged; e2e, axe and budgets green; re-critique scores higher than 26/40 | P1 | FE, UX | L | todo (next phase) |
+| S-132 | Redesigned sign-in, editor, recipients review and citizen email | The remaining surfaces moved to the new system, including the citizen email theme (S-034) | P1 | FE, UX | L | todo (next phase) |
+
 ---
 
 ## Below the cut line (E12, post-MVP)
