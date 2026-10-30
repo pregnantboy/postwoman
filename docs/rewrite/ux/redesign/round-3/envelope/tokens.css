@@ -1,0 +1,27 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  color-scheme: light;
+  /* Postmark palette, unchanged (apps/web/src/styles/globals.css) */
+  --color-paper: #f6f1e7; --color-paper-2: #fffcf6; --color-paper-3: #efe8da;
+  --color-ink: #221d17; --color-ink-2: #3a3229; --color-muted: #645a4c;
+  --color-rule: #e2d8c6; --color-rule-2: #8a7e6b;
+  --color-accent: #1f2f5c; --color-accent-hover: #142045; --color-accent-ink: #fffcf6; --color-accent-soft: #e8ecf5; --color-focus: #1f2f5c;
+  --color-kraft: #ead9bc; --color-kraft-2: #dfc9a4; --color-stamp: #c8402a;
+  --color-warn: #854d0e; --color-warn-soft: #fdf2d8; --color-warn-rule: #f0d58f;
+  --color-bad: #a12a1c; --color-bad-soft: #fbe9e6; --color-bad-rule: #f1bfb6;
+  --color-ok: #1d5b34;
+  --color-scrim: rgb(34 29 23 / 0.45); --color-shadow: rgb(34 29 23 / 0.16);
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display); --font-outlier: var(--font-body);
+  --radius-card: 6px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: 0 18px 40px -18px var(--color-shadow), 0 2px 4px -2px var(--color-shadow);
+  --texture-opacity: 0.08; --fibre-opacity: 0.12;
+  --text-4xl: 2.488rem; --text-5xl: 2.986rem; --text-6xl: 3.583rem;
+  --bar-h: 56px; --control-h: 40px;
+  --tracking-display: -0.025em;
+}

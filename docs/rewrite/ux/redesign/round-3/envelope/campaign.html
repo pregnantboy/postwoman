@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flu jab reminder, Oct 2026 - Postman</title>
+<meta name="description" content="Campaign page: the campaign as an envelope on warm paper, its letter underneath, Send beside it.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+<style>
+  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-2xl); align-items: start; }
+  .envelope__edit { grid-column: 1; }
+  .letter { margin: calc(-1 * var(--space-md)) var(--space-xl) 0; position: relative; z-index: var(--z-base); }
+  .letter__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-md); align-items: center; padding: var(--space-md) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .letter__head .subj { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+  .letter__head .row { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
+  .letter__head .row .btn { min-width: 32px; min-height: 32px; padding: 0; }
+  .field { font-weight: 600; color: var(--color-accent); background: var(--color-accent-soft); border-radius: 4px; padding: 0 var(--space-2xs); }
+  .mail { padding: var(--space-md) var(--space-lg) var(--space-lg); }
+  .mail__mast { background: var(--color-mail-band); color: var(--color-mail-ink); font: var(--text-xs)/1.6 var(--font-mail); padding: var(--space-2xs) var(--space-md); }
+  .mail__body { background: var(--color-mail-paper); color: var(--color-mail-ink); font-family: var(--font-mail); line-height: 1.55; padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule); }
+  .mail__body p, .mail__body ul { margin: 0 0 var(--space-sm); }
+  .side { display: grid; gap: var(--space-lg); padding-top: var(--space-xs); }
+  .side section { display: grid; gap: var(--space-xs); justify-items: start; padding-bottom: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .side section:last-child { border-bottom: 0; }
+
+  .side .btn--primary { width: 100%; }
+  body:not(.is-tested) .t-done, body.is-tested .t-none { display: none; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#" aria-current="page">Campaigns</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+
+<main id="main" class="container">
+  <div class="head">
+    <a class="back link" href="#">All campaigns</a>
+    <h1>Flu jab reminder, Oct 2026</h1>
+    <span class="muted">Saved at 10:51 am SGT</span>
+    <button class="btn btn--quiet" type="button">Rename</button>
+  </div>
+
+  <div class="split">
+    <div>
+      <section class="envelope" aria-labelledby="env-h">
+        <h2 id="env-h" class="visually-hidden">Who it goes to and who it’s from</h2>
+        <div>
+          <dl class="envelope__from">
+            <dt>From</dt><dd>Ministry of Health via Postman</dd>
+            <dt>Replies go to</dt><dd>officer@example.gov.sg</dd>
+          </dl>
+          <button class="link" type="button">Edit sender</button>
+        </div>
+        <p class="stamp" role="status">Draft<br>not sent</p>
+        <div class="envelope__to">
+          <span class="lbl">To</span>
+          <strong class="count">4,812 <small>recipients</small></strong>
+          <p>from flu-oct.csv</p>
+          <p>390 rows left out. <a class="link" href="#">Review recipients</a></p>
+        </div>
+      </section>
+
+      <section class="letter" aria-labelledby="subj">
+        <div class="letter__head">
+          <h2 class="subj" id="subj">Your free flu jab is ready, {{name}}</h2>
+          <button class="btn" type="button">Edit message</button>
+          <div class="row">
+            <span>Showing row 2 of 4,812, tan.ah.kow@example.com</span>
+            <button class="btn" type="button" aria-label="Previous recipient" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+            <button class="btn" type="button" aria-label="Next recipient"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          </div>
+        </div>
+        <div class="mail">
+          <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
+          <div class="mail__body">
+            <p>Dear Tan Ah Kow,</p>
+            <p>Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p>
+            <p><strong>What to bring</strong></p>
+            <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side" aria-label="Test and send">
+      <section class="t-none">
+        <h2>Test</h2><p>Recommended</p>
+        <p class="muted">No test sent yet.</p>
+        <button class="btn" type="button">Send a test</button>
+      </section>
+      <section class="t-done">
+        <h2>Test</h2>
+        <p class="muted">Sent at 10:53 am SGT to officer@example.gov.sg, using row 2.</p>
+        <button class="link" type="button">Send another</button>
+      </section>
+      <section>
+        <h2>Send</h2>
+        <p class="muted">Starts now, when you send.</p>
+        <button class="btn btn--primary btn--lg" type="button" aria-describedby="send-hint">Send to 4,812 recipients</button>
+        <p class="muted" id="send-hint">You’ll see a summary before anything is sent.</p>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>document.body.classList.toggle('is-tested', location.hash === '#tested');</script>
+</body>
+</html>

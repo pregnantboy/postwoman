@@ -176,6 +176,43 @@ library).
 **Fonts (D-111).** Two families: Switzer (Fontshare, free licence that allows self-hosting) and Geist Mono (OFL).
 Check Switzer's Latin Extended coverage for recipient names before choosing it.
 
+## 4. Envelope: the human's steer (added 2026-10-30)
+
+The human asked to keep the current colours and go "more envelope theme, warm paper", with a rough paper background.
+This is a custom Hallmark run (`theme.mjs scaffold --custom --scope app`), not a dealt theme.
+
+```
+Hallmark · v2.0.0
+- Screen · campaign page, send confirmation, sending status · states: 3b, tested, 8j, ticked, 8d, 9e, 9b+9c
+- Theme · custom, by request: the Postmark palette unchanged (paper #f6f1e7, card #fffcf6, ink #221d17, navy
+  #1f2f5c, kraft #ead9bc, stamp red #c8402a, the existing warning and danger sets), Bricolage Grotesque
+- Texture · rough paper: a fibre mottle (0.12) and fine specks (0.08), page ground only, never under the cards
+  that hold running text, never animated, CSS data-URI SVG with no image requests
+- Chrome · nav: top bar with the existing stamp mark and wordmark · footer: none on app screens
+- Signature · the envelope: the campaign's front, with the return address (From, Replies go to), the address
+  block (To, 4,812 recipients, flu-oct.csv) and a stamp that is the status badge
+- Outcome · sloplint Floor 0 FAIL, Reflex 0, WARN 0
+```
+
+**Campaign page.** A kraft envelope on rough paper. The return address top left (From, Replies go to, Edit sender),
+the stamp top right ("Draft, not sent"), and the address block in the middle with "4,812 recipients" set large,
+"from flu-oct.csv" and "390 rows left out. Review recipients". The letter, on card paper, tucks under the envelope:
+the subject, Edit message, the row pager and the email as citizens see it. The right column holds Test
+(recommended, Send a test) and Send.
+
+**Confirmation.** A sheet over the page with the envelope again, now stamped "Starts now", then Campaign, Subject
+and Last test, the no-test note and box, and Go back, the irreversible line and Send in the footer.
+
+**Status.** The envelope postmarked: a round postmark with wavy cancellation lines that says "Sent with problems,
+30 Oct 2026, 11:04 am SGT" in the warning tone (navy "Sending" while it runs). Below it "Sent to 4,795 of 4,812",
+the sentence, and the counts on card paper with problem rows tinted. Subject, Last test and the times sit to the
+right.
+
+**Risk.** An envelope can tip into costume; here every mark on it is a send fact, and the stamp and postmark are the
+status badge. The texture costs no requests, but check it on low-end laptops (a fixed full-screen layer). Bricolage
+Grotesque replaces Inter and Fraunces (one variable family, OFL, with Latin Extended), which changes the type even
+though the colours stay.
+
 ---
 
 ## Self-check (Impeccable critique heuristics, 0 to 4)

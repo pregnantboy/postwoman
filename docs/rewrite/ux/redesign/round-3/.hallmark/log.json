@@ -2,6 +2,29 @@
  {
   "scope": "app",
   "shape": "app screen",
+  "theme": "custom",
+  "axes": "light/grotesk-sans/cool",
+  "hero": "none (app)",
+  "nav": "top bar",
+  "footer": "none",
+  "imagery": "product built",
+  "photos": [],
+  "entry": "campaign page",
+  "fingerprint": "envelope front with letter tucked under, test and send at right; confirm as envelope sheet; status as postmarked envelope plus counts",
+  "sections": [
+   "campaign",
+   "confirm",
+   "status"
+  ],
+  "signature": "the envelope",
+  "waived": [],
+  "prompt": "keep current colours, envelope theme, warm paper, rough paper background",
+  "date": "2026-10-30",
+  "mode": "build"
+ },
+ {
+  "scope": "app",
+  "shape": "app screen",
   "theme": "rim",
   "axes": "dark/grotesk-sans/warm",
   "hero": "none (app)",
