@@ -130,7 +130,7 @@ test-only commits in FE-62 before any surface is restyled; H5, H7 and H10 are re
 
 | # | Decision | Invariant | Test today | Status |
 |---|---|---|---|---|
-| H1 | D-075, D-111 (2) | Home JS < 150 kB gzip, CSS < 15 kB gzip on `/`; fonts < 150 kB raw on `/login` (and H12) | `apps/web/e2e/editor.spec.ts:282-285` | covered; run after FE-62 and every surface commit (headroom about 11 kB JS, 37 kB fonts) |
+| H1 | D-075, D-111 (2) | Home JS < 150 kB gzip, CSS < 15 kB gzip on `/`; fonts < 150 kB raw on `/login` (and H12) | `apps/web/e2e/editor.spec.ts:282-285` | covered on `/` today; point the font check at `/login` in FE-62 (D-111 (2)); run after FE-62 and every surface commit (headroom about 11 kB JS, 37 kB fonts) |
 | H2 | D-111 (2) | No display-family `latin-ext`/`vietnamese` woff2 in `dist`, no `@font-face` for them; the body family keeps its extended subsets so recipient names render | no test | no test: bundle test lists `dist/assets/*.woff2` (FE-62) |
 | H3 | FE-25, infra §1.2 | CSP unchanged: `font-src 'self'`, `img-src 'self' data:`, `connect-src 'self'` + upload origin, `style-src` not widened | font-src `apps/api/src/app.test.ts:108`, `apps/api/src/spa.test.ts:39` | partly: add `img-src` and "no new `style-src` host" assertions (FE-62) |
 | H4 | infra §1.2 | Every request on `/` and on a campaign page goes to our origin or the S3 upload origin: no font CDN, no remote stylesheet, no remote image, no analytics. `style-src` still allows `https:`, so the CSP alone won't catch a remote stylesheet (SA-38) | no test | no test: collect `page.on('request')` hosts in the bundle test (FE-62) |
