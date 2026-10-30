@@ -4,6 +4,11 @@ Owner: ux-designer. Status: FE-3 reviewed; changes applied (review log in §4).
 Inputs: `wireframes/01-create-and-send.html`, `02-choose-recipients.html`, `03-track-delivery.html`,
 `journeys.md`, `legacy-screen-audit.md`.
 
+> **Envelope (D-114, 2026-10-30).** The redesign replaces the Postmark composition. Components, tokens and states are in
+> `apps/web/DESIGN.md`. Every screen state of the campaign journey is drawn in `redesign/envelope/` (UX-43). Where
+> this file describes a layout or a look, the Envelope files win. Behaviour and copy here still hold unless
+> `redesign/envelope/README.md` lists a change.
+
 ## Visual language: Postmark on shadcn/ui
 
 Users see the product name "Postman" everywhere; "Postwoman" is the internal codename (D-092).

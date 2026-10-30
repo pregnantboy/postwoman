@@ -1,0 +1,24 @@
+// usage: node shoot2.mjs <file.html> [state ...]; renders each state (default: all in <meta name=states>) at 1280x720 and 320 full page into png/
+import { createRequire } from 'node:module';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { dirname, basename, join } from 'node:path';
+const require = createRequire('/Users/ian/Documents/postwoman/node_modules/.pnpm/playwright@1.64.1/node_modules/playwright/');
+const { chromium } = require('playwright');
+const [file, ...only] = process.argv.slice(2);
+const states = only.length ? only : readFileSync(file, 'utf8').match(/<meta name="states" content="([^"]+)"/)[1].split(' ');
+const out = join(dirname(file), 'shots'); mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+for (const [w, h, full] of [[1280, 720, false], [320, 640, true]]) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } });
+  for (const s of states) {
+    await page.goto('about:blank');
+    await page.goto(`file://${file}#${s}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => document.fonts.ready);
+    const p = join(out, `${basename(file, '.html')}-${s}-${w}.jpg`);
+    if (full) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; }' });
+    await page.screenshot({ path: p, fullPage: full, type: 'jpeg', quality: 78 });
+  }
+  await page.close();
+}
+await browser.close();
+console.log(states.length * 2, 'shots for', basename(file));

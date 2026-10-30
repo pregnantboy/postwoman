@@ -17,6 +17,11 @@ in MVP (D-022). Teams (G-01) are post-MVP: one short future journey, no wirefram
 
 ---
 
+> **Envelope (D-114, 2026-10-30).** The redesign replaces the Postmark composition. Components, tokens and states are in
+> `apps/web/DESIGN.md`. Every screen state of the campaign journey is drawn in `redesign/envelope/` (UX-43). Where
+> this file describes a layout or a look, the Envelope files win. Behaviour and copy here still hold unless
+> `redesign/envelope/README.md` lists a change.
+
 ## 0. Design principles
 
 These come from the costliest legacy mistakes (UX-1 §4) and apply to every journey.
