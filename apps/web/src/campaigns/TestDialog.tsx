@@ -13,6 +13,7 @@ import { isEmail, textOf, type Blocker } from './blockers.js';
 import { Breakable } from './Breakable.js';
 import { useDraft } from './CampaignLayout.js';
 import { Letter } from './Preview.js';
+import { TEST_ADDRESSES_KEY } from './testAddresses.js';
 
 // Send a test (S-050, J4, FE-44; mockups/campaign-page.html #test, test-send.html for every state;
 // accessibility.md "Upload, checking and test send"). A form dialog: up to 5 addresses, the row whose
@@ -443,12 +444,8 @@ function RowPicker({ picker, fields, announce }: { picker: Picker; fields: strin
 // #preview. The old TestDialog above stays until FE-75 mounts this one.
 
 const sgt = (ms: number) => `${clock(ms)} SGT`;
-const STORE = 'pw:test-to:';
-
-/** Remembered test addresses, per officer on this browser (D-110 (3c)); cleared on sign-out and timeout (D-122 (9)). */
-export function forgetTestAddresses() {
-  for (const key of Object.keys(localStorage)) if (key.startsWith(STORE)) localStorage.removeItem(key);
-}
+const STORE = TEST_ADDRESSES_KEY;
+export { forgetTestAddresses } from './testAddresses.js';
 function rememberedAddresses(userId: number, fallback: string): string[] {
   try {
     const list = JSON.parse(localStorage.getItem(STORE + userId) ?? 'null') as unknown;
