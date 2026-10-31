@@ -490,3 +490,27 @@ My run at HEAD: `pnpm run typecheck` and `pnpm run lint` clean. e2e results are 
 | Upload leave guard moved (18c9b4f) | pass | `UploadDialog.tsx` (guard deleted); `CampaignLayout.tsx:185-199`, `:271-280` at 2841539 | The layout's one `useBlocker` asks "Leave and cancel the upload?" and calls `cancelUpload`; `beforeunload` while uploading kept. 2841539 lands first, so no commit is without a guard. `next` on RecipientsActions is styling only |
 | "What you sent" failure (192bf78) | pass | `RunStatus.tsx` `WhatYouSent`; `run-status.spec.ts` | "We couldn't load the preview." with Try again; e2e fails /preview with 503, then Try again renders the letter |
 | UX-49 fixes (401cb67) | pass | `Envelope.tsx` `FieldText`; `Preview.tsx:123-127`; `RunStatus.tsx`; `SendDialog.tsx` | Display only: subject fields as chips (text unchanged, C1 still matches), preheader kept on its own line, feedback link still a link with the same href and still only after a send (E8). The failing old row-picker 320 test fails on clean HEAD too and goes with the old TestDialog in the swap commit |
+
+### SA-43, fullstack-engineer, FE-75 so far: 2841539 (A), e143ac7 (B), b3b7388, 8577baa
+
+My run at 8577baa: typecheck and lint clean. e2e results are the author's. Interim per D-125 (3): "Preview and test" opens the old dialog with today's gating; `#review` opens the To view.
+
+| Row | Result | Where | Note |
+|---|---|---|---|
+| A1 To first | pass | `e2e-stack/draft.spec.ts:61-64` | Unavailable Send + Enter focuses `#sec-to` (D-123 R2) |
+| A1 message landing | gap | `MessageView.tsx` `msg-flag-*` | D-123 (3): a body blocker focuses the body, a malformed field its `msg-flag-*` note. No e2e presses Send with only a message blocker left. Add one (empty body → body focused; `{{name}` in subject → `#msg-flag-subject`) |
+| A2 | pass | `draft.spec.ts:42`, `send.spec.ts`, `test-send.spec.ts` | `#test-line` three D-123 forms, SGT |
+| A3 | pass | `send.spec.ts:55` | Description kept on the live "Send" |
+| A4 | pass | `send.spec.ts` | Send `default`, "Preview and test" `outline` |
+| A5 | pass | `draft.spec.ts:47-55`; `send.spec.ts` ready case | Recipients held: no Send at all until known; then unavailable (blocked) or live (ready), never the other first |
+| A6 | pass (interim) | `draft.spec.ts:57`, `:106-109` | Old gating and copy kept until the swap. At the swap "Preview and test" must become always available (D-122 (3)) with the dialog's `nofile` note; the `:57` assertion changes then |
+| A7-A9 | pass | `recipients.spec.ts`, `test-send.spec.ts` | Flags are notes on the To row; failed file is an alert with "Fix the flagged section first: To." |
+| A10 | pass | `draft.spec.ts:143-154` | Banner focused (`.notice`), Subject `readonly` in conflict and editable after load |
+| A11 | pass | `draft.spec.ts:171` | Autosave failure copy |
+| A12 | pass | `run-status.spec.ts` unchanged | |
+| D-121 (1) | pass | `MessageView.tsx:56-90`, `:229-262` | Idle body is a focusable textbox; first focus, pointer or key wakes it; printable keys typed meanwhile are replayed at the end (`typeAtEnd`); preload on idle and pointer-enter; "Loading editor…" after 300 ms. `draft.spec.ts:97-109` types straight into the idle body and the preview shows the whole "Dear {{name}}" |
+| Read-only body (IE-38) | pass, minor | `MessageView.tsx` `drawn` | Renders the stored, server-sanitised `bodyHtml`, parsed inert and stripped again client-side. Minor: also strip `link`, `meta`, `base` (style-src allows `https:`); the comment cites D-030, which is superseded and about legacy import — cite the server sanitiser instead |
+| F1 | pass | `draft.spec.ts:43`, `send.spec.ts` | Schedule `toHaveCount(0)`; 320 check re-anchored on "Preview and test" beside Send |
+| F4 clearing | pass | `testAddresses.ts`; `shell.tsx`, `RequireSession.tsx`, `api.ts`, `LoginPage.tsx`; `e2e-stack/forget.spec.ts` | Sign out, timeout, 401, every sign-in; e2e: cookies cleared (no Sign out) then a new sign-in finds none; Sign out clears too |
+| Leave guards | pass | `CampaignLayout.tsx:185-199` | One blocker for unsaved From/message and mid-upload; `beforeunload` while uploading |
+| G re-anchors | pass | | `#sec-test` → `#test-line` (8m), `#sec-to` (8g); removed: the Message summary's `wbr` and comma-orphan checks, whose UI is gone (no Message summary in v4) |
