@@ -326,3 +326,16 @@ SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: 
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
+
+### SA-44, fullstack-engineer-2, 1bae8eb^..c143a3b (FE-79 server part, D-117 (1))
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| Rule matches D-117 (1) | pass | `packages/core/src/delivery/run-status.ts` `runHasProblems` | Null until done; failedCount + unconfirmed > 0, bounced ≥ 2% with at least one bounce (whole numbers, `BOUNCE_ONE_IN = 50`), any complaint. Skipped rows count as failed, as D-117 (1) folds them |
+| One fold | pass | `packages/contracts/src/run.ts` `FAILED_STATUSES`, `failedCount` | TS rule and `problemsSql` both read it |
+| P2 parity | pass | `packages/core/src/delivery/run-status.int.test.ts` CASES | no run, not done, clean, 1/51 and 1/50 bounced, complaint, unconfirmed, rejected, skipped, nobody left; list, status page and rule agree, shards summed across two rows. Int run not seen by me |
+| Needs attention | pass | `packages/core/src/campaigns/index.ts` `listCampaigns` | problems OR halted/stopped; the parity test checks it lists exactly the problem cases; the old halted/stopped test is unchanged (`apps/api/src/campaigns.int.test.ts:147-151`) |
+| P1 cost | open | `listCampaigns` | EXPLAIN ANALYZE not run. Needed: a seeded owner (e.g. 200 campaigns, done runs, 16 shards each). Default list: the problems SubPlan runs 10 times (not once per owned campaign under `count(*) OVER ()`), index scans on `campaign_runs_campaign_idx` and the shard PK. Attention: one SubPlan per owned campaign, accepted by the ponytail ceiling |
+| RunStatus rows reuse failedCount | open (UI commit) | `apps/web/src/campaigns/RunStatus.tsx:32` | Still its own sum; switch in the FE-79 UI commit |
+| Typecheck, lint | pass | | `tsc --noEmit -p packages/core`, web typecheck and eslint on the changed files clean (my run) |
+| Import cycle | note | `campaigns/index.ts` → `delivery/index.js` → `delivery/send.ts` → `campaigns/index.js` | Safe today (namespace imports used only inside functions); keep it that way |
