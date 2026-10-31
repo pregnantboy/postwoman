@@ -399,3 +399,12 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | Int run | pass (author's output) | | `pnpm test:int`: 207 passed, 5 skipped. The plans file the author pointed to was empty when I read it; plans to be pasted in the index commit |
 | c7649a4 | pass | `test-send.ts` `previewParams` | `Object.hasOwn`, with a `{{constructor}}` test |
 | P1 (b) fix f5cfdc6 | pass | `packages/core/src/delivery/schema.ts:40-42`; migration `0009_campaign_runs_latest_idx.sql` | `(campaign_id, id)`, same name; plan test in `run-status.int.test.ts` "latest-run lookup" fails on the old index (author checked both ways); before/after plans in the commit message; test:int 208 passed |
+
+### SA-44, fullstack-engineer-2, de40cda (shared StatusBadge)
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| E10 badge from the server flag | pass | `apps/web/src/campaigns/StatusBadge.tsx` | "Sent with problems" only for `sent` + `problems === true`; no client rule; null and false read "Sent"; unit tests per branch |
+| E9 | pass | same | No `starting` campaign status exists; a starting run is campaign `sending` |
+| 1.4.1 | pass | same | Icons `aria-hidden`, word always present |
+| One badge | open (FE-74) | `CampaignsPage.tsx:28`, `:49-75` | fullstack-engineer's stand-in `StatusBadge` and `STATUS_LABEL` must be replaced by this one; the status page (E10 "same badge in the list and on the page") mounts it too. SA-43/SA-44 check both |
