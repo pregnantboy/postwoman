@@ -345,6 +345,23 @@ SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: 
 | A12 | n/a | | A sent campaign opens the status page (`status.html`); no sent state on this page, as before |
 | Dialog | open | `preview-test.html` 24c57c6 | Only the backdrop was regenerated. Still to draw: D-123 (2) "Fields show as {{name}}…" in `#nofile`; (5) `max` and `refused`; (8) `#nofile`/`#nofields` notes still `role="alert"`; D-122 (1) row line still "Row 2 of 4,812"; D-122 (3) blocked state; R5 "Saving your changes…" and the failed-flush blocker; R1 status in the dialog |
 
+## SA-42c re-check at e22063e (fixes in 7d52fe5)
+
+Every SA-42b fail and open item is fixed. Paths under `envelope/`.
+
+| # | Result | Where | Note |
+|---|---|---|---|
+| R1 | pass | `campaign-v4.html#test-line`; `preview-test.html` `.pt__test` | Page: all three D-123 forms. Dialog: "No test sent yet. Recommended." and "Tested 10:53 am SGT, row 2"; the stale form isn't drawn in the dialog, but D-122 (7) reuses the page line, so the build shows it |
+| D-121 (1) | pass | `campaign-v4.html#editor-idle` `#editor-loading`; `apps/web/DESIGN.md` "Before the editor loads" | Saved, sanitised HTML as a focusable textbox, toolbar inert (never the unavailable look), first input kept; "Loading editor…" `role="status"` after 300 ms; skeletons only in `#loading` |
+| D-123 (2) | pass | `#nofile` | "Fields show as {{name}} until you add recipients." in the note |
+| D-123 (5) | pass | `#max` `#refused` | Cap copy and Add hidden; D-102 (10) text under the field, `aria-invalid` |
+| D-123 (8) | pass | `#nofile` `#nofields` `#blocked` | No role on info notes; errors (`missing`, `nobody`, `failed`, `rate`, `save-failed`) stay `role="alert"` |
+| D-122 (1) | pass | `#row-now`, `.pt__count` | "Row 2, tan.ah.kow@…"; "4,812 recipients" in the header, hidden with no file or nobody |
+| D-122 (3) | pass | `#blocked` | `blockersFor()` text ("Add a subject"), button `aria-disabled` described by it |
+| R5 | pass | `#saving` `#save-failed` | "Saving your changes…" in the live row line; failed flush: D-102 (11) copy, "The preview shows your last saved version.", Try again, test blocked |
+| D4 | pass | `#partial` | Names officer@ and ops-team@ as sent, lim.mei@ as failed |
+| R4 | pass | `.pt__picker`, `.pt__test`, `.pt__letter` | DOM order picker, test, letter |
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
