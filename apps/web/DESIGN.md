@@ -467,7 +467,7 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
 - **Loading:** the toolbar and body are skeletons until the editor's chunk is ready; the header fields don't wait for it.
 - **Keyboard order:** Skip link, top bar, Back to campaigns, Rename, Preview and test, Send, From's action, To's
   actions, Subject, Preview text, the toolbar (one stop), the body. Tab and Shift+Tab always leave the body (lists
-  nest with the indent buttons, accessibility.md 2.1.2). Escape in a toolbar menu returns focus to the text.
+  nest with the indent buttons, accessibility.md 2.1.2). In toolbar menus, choosing a field returns focus to the text; choosing a style or colour, or Escape, returns it to the menu's button (Escape from a menu opened by typing `{{` returns to the text).
 - **Focus on arrival:** none is moved on page load (the page opens on its title as any route does). A link that names
   a message field (for example from the review panel's "edit the message") focuses that field.
 

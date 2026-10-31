@@ -195,8 +195,8 @@ def body_block(html, sts):
 
 groups = {}
 for s in DRAFT:
-    groups.setdefault(BODY[s], []).append(s)
-editor = ''.join(body_block(h, sts) for h, sts in groups.items())
+    groups.setdefault((BODY[s], s == 'conflict'), []).append(s)
+editor = ''.join(body_block(h, sts) for (h, _), sts in groups.items())
 
 # ---- Header: title, save line, Preview and test, Send --------------------------------------------------------------
 SEND_WHY = {'upload-leave': 'To send: add recipients.', 'conflict': 'Load the latest version first.', 'new': 'To send: add recipients, a sender name and a message.', 'nofile': 'To send: add recipients.',
