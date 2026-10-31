@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
-import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview } from '@postwoman/contracts';
+import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview, ReviewCounts } from '@postwoman/contracts';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,9 @@ import { useTemplateCheck } from '../campaigns/templateCheck.js';
 // once for the page by useRecipients (SA-29 S1); this only shows them.
 
 const n = (x: number) => x.toLocaleString('en');
-const plural = (x: number, one: string, many: string) => `${n(x)} ${x === 1 ? one : many}`;
+/** Rows that won't get the email: repeated ones only when removed (D-008). */
+export const leftOutCount = (c: ReviewCounts, keepDuplicates: boolean) => c.invalid + (keepDuplicates ? 0 : c.duplicate) + c.unsubscribed + c.blacklisted;
+export const plural = (x: number, one: string, many: string) => `${n(x)} ${x === 1 ? one : many}`;
 /** The validator answers valid or not, so "Not a valid email address" covers every bad address (PM, FE-31). */
 export const REASON: Record<InvalidReason, string> = {
   invalid_email: 'Not a valid email address',
@@ -149,7 +151,7 @@ function Tile({ count, title, description, zero = 'None in your file.', main, ch
   );
 }
 
-function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow[]; total: number; href: string }) {
+export function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow[]; total: number; href: string }) {
   return (
     <Card className="space-y-3 p-5" id={id}>
       <h3 className="font-sans font-semibold">{plural(total, 'invalid address', 'invalid addresses')}</h3>
@@ -232,7 +234,18 @@ function RowsTable({
   );
 }
 
-function FieldChecks({ fields, otherColumns, download }: { fields: FieldCheck[]; otherColumns: string[]; download: (kind: DownloadKind, field?: string) => string }) {
+export function FieldChecks({
+  fields,
+  otherColumns,
+  download,
+  onEditMessage,
+}: {
+  fields: FieldCheck[];
+  otherColumns: string[];
+  download: (kind: DownloadKind, field?: string) => string;
+  /** In the review panel: close it and go to the message on the sheet (D-118 (3)). */
+  onEditMessage?: () => void;
+}) {
   // Column names break after underscores, not mid-word (UX-39 L1).
   const code = (s: string) => (
     <code className="rounded bg-muted px-1">
@@ -255,9 +268,15 @@ function FieldChecks({ fields, otherColumns, download }: { fields: FieldCheck[];
                     <CircleXIcon className="mt-0.5 size-5 text-danger" aria-hidden="true" />
                     <div>
                       {code(field)} <strong>missing</strong>. Your message uses {code(`{{${field}}}`)}, but your file has no {code(field)} column. Add the column and upload the file again, or{' '}
-                      <Link to="../message" state={{ focusH1: true }}>
-                        edit the message
-                      </Link>
+                      {onEditMessage ? (
+                        <Button variant="link" className="h-auto p-0 align-baseline" onClick={onEditMessage}>
+                          edit the message
+                        </Button>
+                      ) : (
+                        <Link to="../message" state={{ focusH1: true }}>
+                          edit the message
+                        </Link>
+                      )}
                       . You can't send until this is fixed.
                     </div>
                   </>
@@ -298,7 +317,7 @@ function FieldChecks({ fields, otherColumns, download }: { fields: FieldCheck[];
   );
 }
 
-function FindRecipients({ campaignId, review, columns }: { campaignId: number; review: RecipientsReview; columns: string[] }) {
+export function FindRecipients({ campaignId, review, columns, collapseFirst }: { campaignId: number; review: RecipientsReview; columns: string[]; collapseFirst?: boolean }) {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<{ q: string; rows: RecipientRow[] } | null>(null);
   async function find(e: FormEvent) {
@@ -308,6 +327,7 @@ function FindRecipients({ campaignId, review, columns }: { campaignId: number; r
     const { rows } = await api<RecipientRowsPage>('GET', `/api/campaigns/${campaignId}/recipients/rows?q=${encodeURIComponent(query)}`);
     setFound({ q: query, rows });
   }
+  const [showFirst, setShowFirst] = useState(false);
   const clear = () => (setFound(null), setQ(''), document.getElementById('find')?.focus());
   return (
     <section aria-labelledby="peek" className="space-y-3">
@@ -348,11 +368,21 @@ function FindRecipients({ campaignId, review, columns }: { campaignId: number; r
           <RowsTable caption={`Rows matching "${found.q}", with their status. Row numbers match your spreadsheet.`} captionHidden rows={found.rows} columns={columns} status />
         )
       ) : (
-        <RowsTable
-          caption={`First ${Math.min(5, review.firstRows.length)} of ${plural(review.counts.willReceive, 'recipient', 'recipients')}, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.`}
-          rows={review.firstRows}
-          columns={columns}
-        />
+        <>
+          {/* At 320 the long table waits behind its button (DESIGN.md "Review panel"). */}
+          {collapseFirst && (
+            <Button type="button" variant="outline" size="sm" className="sm:hidden" aria-expanded={showFirst} aria-controls="first-rows" onClick={() => setShowFirst((v) => !v)}>
+              {showFirst ? 'Hide the first 5 recipients' : 'View the first 5 recipients'}
+            </Button>
+          )}
+          <div id="first-rows" className={collapseFirst && !showFirst ? 'max-sm:hidden' : undefined}>
+            <RowsTable
+              caption={`First ${Math.min(5, review.firstRows.length)} of ${plural(review.counts.willReceive, 'recipient', 'recipients')}, with the columns your message uses. Row numbers match your spreadsheet: row 1 is the header.`}
+              rows={review.firstRows}
+              columns={columns}
+            />
+          </div>
+        </>
       )}
       <p className="text-sm text-muted-foreground">Searches every row in your file.{found ? '' : ' Before searching, this shows the first 5 recipients.'}</p>
     </section>

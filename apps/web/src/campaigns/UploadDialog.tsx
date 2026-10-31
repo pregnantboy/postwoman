@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from '../api.js';
 import { useContactUrl } from '../contact.js';
 import { cancelUpload, checkFile, fileSize, focusIfInTo, rowError, sampleCsv, startUpload, useUpload, type FileProblem } from '../recipients/upload.js';
+import { leftOutCount } from '../recipients/Review.js';
 import { useDraft } from './CampaignLayout.js';
 import { useTemplateCheck } from './templateCheck.js';
 
@@ -210,7 +211,7 @@ function Count({ ready }: { ready: ImportSummary }) {
   const { review } = useDraft().recipients;
   if (!review) return <span>{ready.filename}</span>;
   const c = review.counts;
-  const leftOut = c.invalid + (review.keepDuplicates ? 0 : c.duplicate) + c.unsubscribed + c.blacklisted;
+  const leftOut = leftOutCount(c, review.keepDuplicates);
   return (
     <span>
       <span className="rounded-full bg-brand-kraft px-3 py-0.5 [box-decoration-break:clone]">

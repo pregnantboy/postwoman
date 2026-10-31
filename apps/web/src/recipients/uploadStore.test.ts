@@ -158,3 +158,12 @@ describe('focusIfInTo (late errors)', () => {
     expect(document.activeElement?.id).toBe('subject');
   });
 });
+
+describe('leftOutCount (D-008)', () => {
+  it('counts repeated rows only when they are removed', async () => {
+    const { leftOutCount } = await import('./Review.js');
+    const c = { willReceive: 10, invalid: 3, duplicate: 2, unsubscribed: 1, blacklisted: 4 };
+    expect(leftOutCount(c, false)).toBe(10);
+    expect(leftOutCount(c, true)).toBe(8);
+  });
+});
