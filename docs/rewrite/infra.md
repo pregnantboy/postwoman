@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.18: §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture.** v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.19: §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9); D-121 editor on first use.** v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -205,7 +205,7 @@ Ruled in D-111 (after SA-38). What any redesign direction (UX-40..UX-43) and the
 the `api` still serves the SPA from its image behind the ALB (§1 `web` row, D-027), so the levers are the CSP,
 cache headers and bytes.
 
-**Today's baseline (measured on the current `apps/web/dist`).**
+**Baseline before the redesign (measured on `apps/web/dist` before FE-73; the as-built numbers are in (7) below).**
 
 | Item | Today | Source |
 |---|---|---|
@@ -370,6 +370,39 @@ app's fonts, tokens or assets:
 - Reduced-motion e2e: the send dialog opens and closes with `reducedMotion: 'reduce'`.
 - No new files in `apps/web/public/` outside `email/`; `git diff --diff-filter=MD <range> -- apps/web/public/email/`
   is empty; `/email/*` cache header per D-111 (3) with its unit test.
+
+**7. As built: Envelope foundation (IE-36, IE-37; FE-73 = aaadb3b, b46d5eb, 09765c9; measured 2026-11-01).**
+
+Built in a clean worktree at 09765c9 (`pnpm build`), served with `vite preview`, measured in Chromium with a mocked API
+and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the browser loaded; fonts are raw woff2.
+
+| Page | JS gzip | CSS gzip | Fonts | Requests | Result |
+|---|---|---|---|---|---|
+| `/` (bundle test, `apps/web/e2e/editor.spec.ts`) | 145.3 kB of 150 | 9.2 of 15 | n/a | own origin | pass |
+| `/login` | 144.5 kB | 9.2 | 75.1 kB of 150 (`bricolage-grotesque-latin-opsz` only) | own origin | pass |
+| `/campaigns/:id`, test and send dialogs open | 169.0 kB (no budget; editor not yet on this page) | 9.2 | 75.1 kB | own origin | pass |
+
+- Fonts: `dist/assets` holds exactly the three `bricolage-grotesque-*-opsz-normal` woff2 (latin 76.9, latin-ext 30.7,
+  vietnamese 13.0 kB); no Inter or Fraunces; OFL in `public/assets/`. Pinned by the bundle test (H2).
+- CSP unchanged and pinned (`apps/api/src/app.test.ts`, H3); the texture is two `data:` SVG layers, hidden in forced
+  colours; reduced motion at the token level (`apps/web/src/styles/globals.css`). `/email/*` is
+  `public, max-age=86400` with a test (`apps/api/src/spa.ts`, H6). `CampaignLayout` stays preloaded (the headroom held,
+  so D-111 (7) wasn't needed).
+- **Storybook (D-116, IE-37):** devDependencies only (no Storybook package in `pnpm -r list --prod`, so the `--prod`
+  reinstall at `Dockerfile:31` drops it); `**/storybook-static` in `.dockerignore`, `.gitignore` and the eslint
+  ignores; telemetry off (`apps/web/.storybook/main.ts`); the image build fails if "storybook" reaches the web dist
+  (`Dockerfile:25`), as does the bundle test. The `.storybook/` and `*.stories.tsx` sources ride in the image like the
+  rest of `apps/web/src`, but the api serves only `apps/web/dist`. CI impact: install time only (the lockfile grows by
+  about 1,600 lines; the Docker build stage fetches them too, the final image doesn't). No CI job builds or runs
+  Storybook, so the per-story axe checks gate only when someone runs it locally; the stack e2e axe checks remain the gate.
+- H4 on a campaign page: the email preview iframe loads the crest from `APP_ORIGIN/email/`, which is our own origin in
+  AWS (the api serves both). The preview's own CSP allows `img-src https:`, so a body with remote images loads them in
+  the preview by design (S-033); the H4 fixture has none.
+- **Still to check on FE-75 (D-121 (1)):** the message is read-only HTML first and tiptap (`RichTextEditor`, 143.5 kB
+  gzip) loads on first focus, click or keypress, preloading on hover or idle. Checks: no editor chunk in
+  `dist/index.html` modulepreload or static imports from `CampaignLayout`; with idle preload stubbed and no hover, no
+  editor request on `/campaigns/:id` before input; the first keypress is kept. D-075's premise now reads "the editor
+  loads only when the officer starts editing".
 
 ## 2. Accounts and environments
 
@@ -1630,3 +1663,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-30 | infra-expert (IE-31) | Redesign phase (D-108, D-110) | Fonts, CSP, budgets, assets, motion, email assets | v0.16: new §1.2. Self-hosted fonts kept (CSP unchanged; legacy's Google Fonts CSP cited for contrast); font budget headroom 37 kB measured, fit table for families/axes/italics; measurement gap for `latin-ext`/`vietnamese` subsets on campaign pages sent to the PM; image/icon/illustration rules (nothing new in `public/` except `email/`); CSS-only motion, reduced motion at the token level; email assets: no web fonts, PNG from `/email/*`, files never changed in place, `max-age=86400` recommended |
 | 2026-10-30 | system-architect → infra-expert (SA-38); PM D-111 | IE-31 §1.2 | Six points | All agreed; font budget also measured on `/campaigns/:id` with the send dialog open (D-111 (2)). §1.2 now cites D-111: display family latin-only, `/email/*` 86400 with a unit test and add-only files, focus moves not delayed by animation, IE-34 adds the HAR external-stylesheet check and the fonts-blocked stack e2e, JS headroom about 5 kB (D-111 (7)) |
 | 2026-10-30 | infra-expert (IE-33) | `apps/web/DESIGN.md` at d37894a (Envelope, D-114) | Fonts, texture, shadows and motion, external requests, email | v0.18: §1.2 (2) Bricolage sizes (wght 40.4 / opsz 75.1 KiB latin, alternatives not additive), `opsz.css` recommended to match the approved screens; display latin-only rule dormant with one family. §1.2 (4) texture: CSP unchanged, composited, forced colours hidden, VDI assumption; colour transitions on controls allowed. §1.2 (6) checks updated. Email theme untouched |
+| 2026-11-01 | infra-expert (IE-36, IE-37, IE-38) | FE-73 at 09765c9; SA-42; D-121 | Budgets on `/login` and `/campaigns/:id` with dialogs, fonts, CSP, Storybook delivery; SA-42 ops review | v0.19: §1.2 (7) as built. All pass. IE-38: four ops points agreed by system-architect (a276f5c); D-121 (editor on first use, orphaned FE-62 work to FE-73) |
