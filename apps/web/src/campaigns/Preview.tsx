@@ -120,14 +120,11 @@ export function Preview() {
 export function Letter({ fromName, preview, src, className }: { fromName: string | null; preview: EmailPreview; src: string; className?: string }) {
   return (
     <div className={`rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 ${className ?? ''}`}>
-      <p className="mb-2 text-xs text-muted-foreground">
-        <strong className="text-foreground">{fromName ?? 'Your sender name'}</strong> · {preview.subject || 'No subject'}
-        {preview.preheader && (
-          <>
-            <br />
-            {preview.preheader}
-          </>
-        )}
+      {/* Sender, then subject, then preheader, each on its own line (status.html mail__from; no middots). */}
+      <p className="mb-2 grid text-sm">
+        <strong>{fromName ?? 'Your sender name'}</strong>
+        <span>{preview.subject || 'No subject'}</span>
+        {preview.preheader && <span className="text-xs text-muted-foreground">{preview.preheader}</span>}
       </p>
       {/* A sandboxed frame without scripts can't be measured, so it can't size to the email: it has a
           max height and scrolls inside (UX-31 M1). */}

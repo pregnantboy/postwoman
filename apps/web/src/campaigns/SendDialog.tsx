@@ -10,7 +10,7 @@ import { useSiteLinks } from '../contact.js';
 import { SECTIONS, type Section } from './blockers.js';
 import { Breakable } from './Breakable.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, Stamp } from './Envelope.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, FieldText, Stamp } from './Envelope.js';
 import { lastTestLine } from './RunStatus.js';
 import { focusSection } from './sections.js';
 
@@ -248,7 +248,9 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
               <dt>Campaign</dt>
               <dd className="break-words">{draft.name}</dd>
               <dt>Subject</dt>
-              <dd className="break-words">{message.subject}</dd>
+              <dd className="break-words">
+                <FieldText text={message.subject ?? ''} />
+              </dd>
               <dt>Last test</dt>
               <dd>{lastTestLine(draft.lastTest)}</dd>
               <dt>Starts</dt>

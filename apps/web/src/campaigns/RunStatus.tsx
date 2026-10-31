@@ -8,7 +8,7 @@ import { useSignedIn } from '../auth/RequireSession.js';
 import { useSiteLinks } from '../contact.js';
 import { PageHeading } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, FieldText, Postmark } from './Envelope.js';
 import { Letter } from './Preview.js';
 import { leftOutCount } from '../recipients/Review.js';
 
@@ -333,7 +333,9 @@ export function RunStatusPage() {
         <aside aria-label="Details" className="space-y-4 lg:sticky lg:top-4">
           <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft">
             <dt>Subject</dt>
-            <dd className="break-words">{message.subject}</dd>
+            <dd className="break-words">
+              <FieldText text={message.subject ?? ''} />
+            </dd>
             <dt>Last test</dt>
             <dd>{lastTestLine(draft.lastTest)}</dd>
             {run && (
@@ -357,11 +359,12 @@ export function RunStatusPage() {
             )}
           </dl>
           {(phase === 'sent' || phase === 'none') && feedbackUrl && (
-            <p>
+            // A small secondary button (DESIGN.md Buttons "Small"; ledger: feedback link low weight).
+            <Button asChild variant="outline" size="sm">
               <a href={`${feedbackUrl}${encodeURIComponent(user.email)}`} target="_blank" rel="noopener">
                 Tell us how this went<span className="sr-only"> (opens a form in a new tab)</span>
               </a>
-            </p>
+            </Button>
           )}
         </aside>
       </div>

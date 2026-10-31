@@ -79,3 +79,20 @@ export function Postmark({ tone, title, children }: { tone: keyof typeof TONE; t
     </p>
   );
 }
+
+/** Text with each {{field}} drawn as a field chip (navy soft, navy 600, 4 px; DESIGN.md ledger "Raw {{clinic}}"). */
+export function FieldText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\{\{\s*[\w-]+\s*\}\})/).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className="rounded-sm bg-accent px-1 font-semibold whitespace-nowrap text-primary">
+            {part.replace(/\s/g, '')}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}

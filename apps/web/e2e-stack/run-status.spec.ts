@@ -43,6 +43,7 @@ async function axe(page: Page) {
 
 async function shot(page: Page, name: string) {
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.evaluate(() => window.scrollTo(0, 0)); // the first screen: the postmarked envelope (UX-49)
   await page.screenshot({ path: `${dir}/fe56-${name}-1280x720.png` });
   await page.setViewportSize({ width: 320, height: 900 });
   // The preview is its own document: wait until it has drawn before the shot (UX-36 M2).
