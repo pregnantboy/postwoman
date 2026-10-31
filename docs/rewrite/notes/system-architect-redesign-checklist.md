@@ -339,3 +339,13 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | RunStatus rows reuse failedCount | open (UI commit) | `apps/web/src/campaigns/RunStatus.tsx:32` | Still its own sum; switch in the FE-79 UI commit |
 | Typecheck, lint | pass | | `tsc --noEmit -p packages/core`, web typecheck and eslint on the changed files clean (my run) |
 | Import cycle | note | `campaigns/index.ts` → `delivery/index.js` → `delivery/send.ts` → `campaigns/index.js` | Safe today (namespace imports used only inside functions); keep it that way |
+
+### SA-44, fullstack-engineer-2, 324beb9 (FE-78, D-122 (2))
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| Chip only in the preview | pass | `packages/core/src/campaigns/test-send.ts` `previewParams`, `previewEmail` | Only `previewEmail` calls it; `sendTest` and `delivery/send.ts:150` pass the row as is |
+| Missing vs empty | pass | `test-send.test.ts` "missing fields" | Missing column chips, empty-but-present stays empty, test/send has no `{{` and no chip colour |
+| Case of names | pass | `recipients/import.ts:71` `normaliseHeader`; templating lower-cases fields | `f in row.params` compares lower-case to lower-case |
+| Own keys | minor fix | `previewParams` | `f in row.params` is true for `constructor`, `toString`…; templating reads own entries only (`template-client.ts:37`), so such a field previews blank, not chipped. Use `Object.hasOwn(row.params, f)` |
+| Output still sanitised | pass | `templating/src/template.ts:41` | Chip HTML passes through the same `filterXSS` as before (the no-file path already did this) |
