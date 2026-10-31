@@ -108,21 +108,30 @@ export function Preview() {
       {/* Which recipient, above the email (UX-31 M1). */}
       {nav}
       {!row && usesFields && <p className="text-sm text-muted-foreground">Fields show as {'{{name}}'} until you add recipients. Then you can preview each recipient's email.</p>}
-      <div className="rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4">
-        <p className="mb-2 text-xs text-muted-foreground">
-          <strong className="text-foreground">{message.fromName?.trim() ? `${message.fromName.trim()} ${draft.sender.via}` : 'Your sender name'}</strong> ·{' '}
-          {preview.subject || 'No subject'}
-          {preview.preheader && (
-            <>
-              <br />
-              {preview.preheader}
-            </>
-          )}
-        </p>
-        {/* A sandboxed frame without scripts can't be measured, so it can't size to the email: it has a
-            max height and scrolls inside (UX-31 M1). */}
-        <iframe key={src} src={src} sandbox="" title="Email preview" className="h-[24rem] w-full rounded-[11px] border border-border bg-[#f6f1e7]" />
-      </div>
+      <Letter fromName={message.fromName?.trim() ? `${message.fromName.trim()} ${draft.sender.via}` : null} preview={preview} src={src} />
+    </div>
+  );
+}
+
+/**
+ * The email as one row gets it, as a sheet: the sender, the subject and preheader, then the email in a
+ * sandboxed frame. The page's preview and the Preview and test dialog (D-119) both draw it.
+ */
+export function Letter({ fromName, preview, src, className }: { fromName: string | null; preview: EmailPreview; src: string; className?: string }) {
+  return (
+    <div className={`rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 ${className ?? ''}`}>
+      <p className="mb-2 text-xs text-muted-foreground">
+        <strong className="text-foreground">{fromName ?? 'Your sender name'}</strong> · {preview.subject || 'No subject'}
+        {preview.preheader && (
+          <>
+            <br />
+            {preview.preheader}
+          </>
+        )}
+      </p>
+      {/* A sandboxed frame without scripts can't be measured, so it can't size to the email: it has a
+          max height and scrolls inside (UX-31 M1). */}
+      <iframe key={src} src={src} sandbox="" title="Email preview" className="h-[24rem] w-full rounded-[11px] border border-border bg-[#f6f1e7]" />
     </div>
   );
 }
