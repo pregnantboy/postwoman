@@ -217,3 +217,17 @@ the sheet").
 
 Hallmark `sloplint --scope app`: 0 FAIL, 0 WARN on `campaign-v4.html` and `preview-test.html`. The render tier didn't
 run (no puppeteer-core on this machine), so every hash state was checked by eye at 1280 and 320.
+
+## UX-46/47 follow-up: D-121, D-122, D-123
+
+- **campaign-v4.html:** new `editor-idle` (the saved message, read-only until first use, with the quiet toolbar) and
+  `editor-loading` ("Loading editor…" under the toolbar's end, no spinner) per D-121. The test line has the three
+  D-123 forms: "No test sent yet. Recommended.", "Changed since your last test (10:42 am SGT)" (`stale`) and "Tested
+  10:53 am SGT, row 2". The live Send keeps the sr-only "You'll see a summary before anything is sent."; `#sec-message`
+  holds Subject, Preview text, the toolbar and the body; Subject is a labelled `<input>`. A sent campaign is the
+  status page, never the compose window.
+- **preview-test.html:** the row line is "Row 2, tan.ah.kow@example.com" with "4,812 recipients" in the subtitle
+  (D-122 (1)). New states: `saving` and `save-failed` (D-123 R5), `max`, `refused`, `blocked` ("Add a subject", D-122
+  (3)). `sent` keeps Close and a secondary "Send another test" (D-122 (5)); `partial` names ops-team@ as sent; `nofile`
+  adds "Fields show as {{name}} until you add recipients."; info notes are plain text. Under 52rem the order is picker,
+  test, letter (the DOM is in that order). The backdrop is the current v4 page and is illustrative only (D-123 (4)).

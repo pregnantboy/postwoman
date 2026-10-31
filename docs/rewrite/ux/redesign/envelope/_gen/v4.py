@@ -6,12 +6,15 @@ from common import *
 STATES = ['loading', 'load-error', 'new', 'nofile', 'uploading', 'checking', 'to-error-rows', 'to-error-malformed', 'to-error-utf8', 'to-error-empty', 'to-error-network', 'to-error-server', 'partial', 'from-edit', 'from-error', 'leave',
           'flagged', 'nobody', 'ready', 'tested', 'stale', 'newer-checking', 'newer-failed', 'conflict', 'timeout', 'upload-leave', 'autosave-failed',
           # UX-47: the message on the sheet
-          'saving', 'field-menu', 'field-unavailable', 'message-malformed', 'body-empty']
+          'saving', 'field-menu', 'field-unavailable', 'message-malformed', 'body-empty',
+          # D-121: the editor loads on first use; until then the saved message is drawn read-only
+          'editor-idle', 'editor-loading']
+IDLE = ['editor-idle', 'editor-loading']
 DRAFT = [s for s in STATES if s not in ('loading', 'load-error')]
 TO_ERRORS = ['to-error-rows', 'to-error-malformed', 'to-error-utf8', 'to-error-empty', 'to-error-network', 'to-error-server']
 # No checked file, so the editor has no columns: Insert field is unavailable and no field is flagged (markUnknown).
 NO_COLUMNS = ['new', 'nofile', 'uploading', 'upload-leave', 'checking', 'field-unavailable', *TO_ERRORS]
-LIVE = 'ready tested stale newer-failed timeout autosave-failed saving field-menu'
+LIVE = 'ready tested stale newer-failed timeout autosave-failed saving field-menu editor-idle editor-loading'
 UP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
 PLANE = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
 EYE = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
@@ -163,7 +166,10 @@ TIP = '<span class="tip" aria-hidden="true">Choose recipients to see their field
 UNAVAILABLE = ' aria-disabled="true" aria-describedby="rte-why-insert"'
 TOOLBARS = {s: toolbar(UNAVAILABLE, INSERT_WHY + (TIP if s == 'field-unavailable' else '')) if s in NO_COLUMNS else
             toolbar(' aria-expanded="true"', MENU) if s == 'field-menu' else toolbar() for s in DRAFT}
-TOOLBARS['conflict'] = ''  # read-only: no toolbar, as RichTextEditor does when readOnly
+TOOLBARS['conflict'] = ''
+for s_ in IDLE:
+    t = TOOLBARS[s_].replace('<div class="toolbar"', '<div class="toolbar toolbar--idle"').replace('aria-pressed="true"', 'aria-pressed="false"')
+    TOOLBARS[s_] = t.replace('Insert field</button>', 'Insert field</button>' + ('<span class="tb-loading" role="status">Loading editor…</span>' if s_ == 'editor-loading' else ''))  # read-only: no toolbar, as RichTextEditor does when readOnly
 
 
 def tbwrap(html):
@@ -188,6 +194,8 @@ RO_BODY = ' aria-readonly="true"'
 
 
 def body_block(html, sts):
+    if sts[0] in IDLE:  # the saved HTML, focusable; the first focus, click or key loads the editor here (D-121)
+        return f'<div class="editor editor--idle" data-show="{" ".join(sts)}" role="textbox" aria-multiline="true" aria-label="Message" tabindex="0">{html}</div>'
     ro = RO_BODY if 'conflict' in sts else ''
     inv = ' aria-describedby="msg-flag-body"' if 'body-empty' in sts else ''
     return f'<div class="editor" data-show="{" ".join(sts)}" role="textbox" aria-multiline="true" aria-label="Message"{ro}{inv} contenteditable="{"false" if ro else "true"}">{html}</div>'
@@ -195,7 +203,7 @@ def body_block(html, sts):
 
 groups = {}
 for s in DRAFT:
-    groups.setdefault((BODY[s], s == 'conflict'), []).append(s)
+    groups.setdefault((BODY[s], 'ro' if s == 'conflict' else 'idle' if s in IDLE else ''), []).append(s)
 editor = ''.join(body_block(h, sts) for (h, _), sts in groups.items())
 
 # ---- Header: title, save line, Preview and test, Send --------------------------------------------------------------
@@ -253,7 +261,7 @@ body = f'''<main id="main" class="container">
           <button class="btn btn--primary" type="button" aria-describedby="send-hint" data-show="{LIVE}">{PLANE}Send</button>
           <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{LIVE} loading">{PLANE}Send</button>
         </div>
-        <p class="tool__line" id="test-line" data-hide="loading"><span data-hide="tested stale">Test recommended</span><span class="done" data-show="tested">{CHECK}Tested 10:53 am SGT, row 2</span><span data-show="stale">Changed since your last test (10:42 am SGT)</span></p>
+        <p class="tool__line" id="test-line" data-hide="loading"><span data-hide="tested stale">No test sent yet. Recommended.</span><span class="done" data-show="tested">{CHECK}Tested 10:53 am SGT, row 2</span><span data-show="stale">Changed since your last test (10:42 am SGT)</span></p>
         <p class="visually-hidden" id="send-hint" data-show="{LIVE}">You’ll see a summary before anything is sent.</p>
         <p class="tool__line why" id="send-why" data-hide="{LIVE} loading">{why}</p>
       </div>
@@ -366,6 +374,11 @@ CSS = '''  .back { display: inline-block; color: var(--color-muted); margin-bott
   .tb-colour { font-weight: 700; text-decoration: underline 3px var(--color-ink); text-underline-offset: 2px; }
   .tb-sep { width: 1px; height: 20px; background: var(--color-rule); margin: 0 var(--space-2xs); }
   .tb-end { margin-left: auto; position: relative; }
+  /* Before the editor loads (D-121): the same toolbar, quiet; it never looks unavailable, so nothing flashes when it wakes */
+  .toolbar--idle .tb, .toolbar--idle .tb-insert { color: var(--color-ink-2); }
+  .toolbar--idle .tb:hover { background: transparent; }
+  .tb-loading { position: absolute; right: 0; top: calc(100% + 10px); white-space: nowrap; font-size: var(--text-xs); color: var(--color-muted); }
+  .editor--idle { cursor: text; }
   .tb-insert { color: var(--color-accent); }
   .tb-insert[aria-disabled="true"] { color: var(--color-muted); }
   .tip { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: max-content; max-width: 16rem; padding: var(--space-2xs) var(--space-xs); border-radius: 4px; background: var(--color-ink); color: var(--color-paper-2); font-size: var(--text-xs); line-height: 1.4; }

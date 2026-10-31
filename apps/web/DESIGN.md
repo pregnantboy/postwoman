@@ -299,7 +299,8 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   centred, on the textured page; a 6 px kraft strip along its top edge. Back link above it. Inside, top to bottom:
   - **Title bar:** a two-column grid. Left: the title and the stamp badge (row 1), then the saved line and Rename
     (row 2). Right, spanning both rows: "Preview and test" then Send, side by side, with the test line under them
-    ("Test recommended", "Tested 10:53 am SGT, row 2" in success, or "Changed since your last test (10:42 am SGT)"),
+    (D-123: "No test sent yet. Recommended.", "Changed since your last test (10:42 am SGT)", or "Tested 10:53 am SGT, row
+    2" in success; `#test-line`),
     then Send's reason in ink 600 when Send is unavailable (`#send-why`).
   - **Header fields:** From, To, Subject, Preview text. Each row is `7rem minmax(0, 1fr) auto`: the label in muted
     0.875rem, the value, the actions (small buttons, right-aligned). 1 px rules between rows.
@@ -309,14 +310,23 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   - Under 40rem: the title bar stacks (title, stamp, saved line and Rename, then the two buttons, then the lines);
     each header field stacks label, value, actions; the toolbar wraps; nothing scrolls sideways.
 - **Preview and test** (`preview-test.html`, hash `#preview`, D-119): a dialog, the letter preview of one row with
-  the row picker (Previous, Next, "Row 2 of 4,812", find by row or address) on the left, and "Send a test to me" (up
+  the row picker (Previous, Next, "Row 2, tan.ah.kow@example.com", find by row or address; no "of N", the total is the
+  subtitle line "4,812 recipients", D-122 (1)) on the left, and "Send a test to me" (up
   to 5 remembered addresses, "Send test of row 2", inline result or error) on the right. They stack at 320. Gating is
   shown inside: no file and no fields (picker hidden, test allowed), a missing field, nobody to send to, and no file
-  with fields block the test with their reasons. **Focus:** it opens on the "Row 2 of 4,812" line (`#row-now`, the
-  live region for row changes). The result note takes focus after a send. Escape and Close return focus to "Preview
-  and test".
-- **Delivery:** the rich-text editor now loads with the campaign page, not a separate Message view. It stays out of
-  `/`, which is what D-075 measures, but `/campaigns/:id` grows by the editor's chunk; FE-73/FE-75 report the size.
+  with fields block the test with their reasons; so does any other blocker (`blocked`, D-122 (3)): "Send test" is
+  `aria-disabled` and the `blockersFor()` text is one info note. Opening flushes the draft first (`saving`: "Saving
+  your changes…" on the row line); a failed flush (`save-failed`) shows D-102 (11)'s "We couldn't save your latest
+  changes, so nothing was sent." with Try again, blocks the test, and the preview shows the saved version. After a
+  successful test, Close stays in the header and "Send another test" is secondary (D-122 (5)); editing an address or
+  the row brings back the primary "Send test of row N". Info notes are plain text, never `role="alert"`. Under 52rem
+  the order is the row picker, then "Send a test to me", then the letter (D-123 R4): the DOM is in that order and the
+  wide layout places the test column on the right with grid areas. **Focus:** it opens on the row line (`#row-now`, the
+  live region for row changes), or on the title when the picker is hidden (D-122 (6)). The result note takes focus
+  after a send. Escape and Close return focus to "Preview and test".
+- **Delivery (D-121):** the rich-text editor (143 kB gzip) loads on the first focus, click or keypress in the message
+  area or toolbar, and preloads on hover or idle. Until then the message is drawn from the saved HTML (see "Message on
+  the sheet").
 - **Upload dialog:** max 34rem, centred, with a max height, a scrolling body and a pinned footer.
 - **Review panel:** a right-hand drawer, max 50rem wide and full height at 1280, full screen under 40rem, with a
   scrolling body and a pinned footer holding Done.
@@ -423,7 +433,9 @@ field rows, the toolbar and three body lines on skeletons; Send never shows live
 blockers are known. `load-error`: the error note with Try again above where the sheet goes, no sheet. `conflict`: the
 warning banner and "Your unsaved changes" above the sheet; the sheet is read-only: every action and both header
 buttons are `aria-disabled`, described by "Load the latest version first." (`#ro-why`), the inputs are `readonly`, the
-toolbar is gone and the body is `aria-readonly`. `timeout` and `upload-leave` are alert dialogs over the page.
+toolbar is gone and the body is `aria-readonly`. **Sent** (D-123): a sent campaign never shows the compose
+window; `/campaigns/:id` becomes the status page (`CampaignPage.tsx:43`, `status.html`), where the subject and body are
+read-only text, and an edit stored from an earlier visit is dropped (`CampaignLayout.tsx:129`). `timeout` and `upload-leave` are alert dialogs over the page.
 
 **Focus landings (D-117, A1):** `#sec-from`, `#sec-to` and `#sec-message` (a `role="group"` named "Message" holding
 Subject, Preview text, the toolbar and the body) are `tabindex="-1"` with a 2 px navy ring. Pressing an unavailable
@@ -464,7 +476,17 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
   becomes the danger line "We couldn't save your changes. Check your connection." with Try again (`role="alert"`); the
   first save after it is announced politely ("Saved at …"). Typing continues; nothing is lost while the tab is open.
 - **Read-only** (`conflict`): no toolbar, inputs `readonly`, body `aria-readonly` on paper.
-- **Loading:** the toolbar and body are skeletons until the editor's chunk is ready; the header fields don't wait for it.
+- **Before the editor loads** (`editor-idle`, D-121): the body is the saved, server-sanitised HTML, drawn exactly as
+  the editor will draw it (same padding, chips and type), so nothing moves when it wakes. It is a focusable
+  `role="textbox"` named "Message" (`tabindex="0"`, not `aria-readonly`: it becomes editable on use). The toolbar is
+  drawn in full and in place, with its roving Tab stop, but **inert**: every button in ink soft, no pressed states (the
+  caret isn't anywhere yet), no hover fill, and never the unavailable look, so it doesn't flash from grey to live.
+  The first focus, click or keypress in the body or toolbar loads the editor; the input isn't lost (focus lands in the
+  editor at the same caret point, or at the end, and a typed key or pressed command applies once it's ready).
+- **Loading editor** (`editor-loading`): the same quiet look plus one muted 0.75rem line, "Loading editor…", just
+  under the toolbar's right end, in a `role="status"`. Show it only if the load takes over 300 ms. No spinner, no
+  skeleton and no overlay on the letter; the body stays as it is.
+- **Page loading:** the toolbar and body are skeletons only while the draft itself loads (`loading`).
 - **Keyboard order:** Skip link, top bar, Back to campaigns, Rename, Preview and test, Send, From's action, To's
   actions, Subject, Preview text, the toolbar (one stop), the body. Tab and Shift+Tab always leave the body (lists
   nest with the indent buttons, accessibility.md 2.1.2). In toolbar menus, choosing a field returns focus to the text; choosing a style or colour, or Escape, returns it to the menu's button (Escape from a menu opened by typing `{{` returns to the text).
@@ -518,8 +540,10 @@ summary is described with `aria-describedby` on the list and the note, never ins
 issue 1). Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` §2.
 
 ### Preview and test dialog
-Replaces the test dialog (D-119). Same sheet shape: card, `--shadow-sheet`, fixed footer, body scrolls. It remembers
-addresses per browser (D-110 (3c)) and tests the row being previewed. Its 16 states are in `preview-test.html`.
+Replaces the test dialog (D-119). Same sheet shape: card, `--shadow-sheet`, body scrolls; there is no pinned footer
+(D-123 R4, replacing D-117 (8)). It remembers addresses per browser (D-110 (3c)) and tests the row being previewed.
+Its 21 states are in `preview-test.html`, including `max` ("You've added 5 addresses, the most for one test.", Add
+hidden) and `refused` (D-102 (10)'s text under the address). Layout and behaviour: Layout, "Preview and test".
 
 ### Notes and errors
 - **Info note:** navy soft, 1 px navy, info icon. Examples: "No test sent yet." and "Test environment".
