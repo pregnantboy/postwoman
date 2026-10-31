@@ -1,6 +1,6 @@
 import type { CampaignRunStatus, RunCounts } from '@postwoman/contracts';
 import { describe, expect, it } from 'vitest';
-import { changeSaid, lookOf, problemSentence, rows } from './RunStatus.js';
+import { changeSaid, lastTestLine, lookOf, problemSentence, rows } from './RunStatus.js';
 
 const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
 const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
@@ -54,5 +54,24 @@ describe('the outcome word (D-117 (1), D-124 (8))', () => {
   it('Starting and Sending whatever the flag', () => {
     expect(lookOf(run('materialising', 0, {})).word).toBe('Starting');
     expect(lookOf(run('running', 3, { accepted: 1 })).word).toBe('Sending');
+  });
+});
+
+describe('the headline names complaints (D-110 (3a), status.html 9e-problems)', () => {
+  it('lists every problem, complaints last', () => {
+    expect(problemSentence({ bounced: 12, failed: 3, unconfirmed: 2, complained: 1 })).toBe('12 bounced, 3 failed, 2 are unconfirmed and 1 was reported as spam.');
+    expect(problemSentence({ bounced: 0, failed: 0, unconfirmed: 0, complained: 2 })).toBe('2 were reported as spam.');
+  });
+  it('rows() passes complaints through', () => {
+    expect(rows(run('done', 3, { delivered: 2, complained: 1 })).problems.complained).toBe(1);
+  });
+});
+
+describe('lastTestLine (confirm.html, status.html; SGT)', () => {
+  const at = '2026-10-31T02:42:00Z'; // 10:42 am SGT
+  it('None, before the last change, or when, to whom and which row', () => {
+    expect(lastTestLine({ status: 'none', sentAt: null, to: [], rowNo: null })).toBe('None');
+    expect(lastTestLine({ status: 'changed', sentAt: at, to: ['a@b.sg'], rowNo: 2 })).toBe('10:42 am SGT, before the last change');
+    expect(lastTestLine({ status: 'current', sentAt: at, to: ['a@b.sg', 'c@d.sg'], rowNo: 2 })).toBe('10:42 am SGT to a@b.sg and c@d.sg, using row 2');
   });
 });

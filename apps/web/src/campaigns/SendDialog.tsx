@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router';
 import type { SendBlocker, SendBlockedBody, SendStarted } from '@postwoman/contracts';
 import { CircleAlertIcon, InfoIcon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { api, ApiError } from '../api.js';
 import { useSiteLinks } from '../contact.js';
 import { SECTIONS, type Section } from './blockers.js';
 import { Breakable } from './Breakable.js';
 import { useDraft } from './CampaignLayout.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, Stamp } from './Envelope.js';
+import { lastTestLine } from './RunStatus.js';
 import { focusSection } from './sections.js';
 
 // The send confirmation (S-051, J5, D-009, D-100, D-101, D-102; mockups/campaign-page.html 8a-8i,
@@ -206,8 +208,9 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && !busy && (single ? single.run() : back())}>
       <AlertDialogContent
-        className="data-[size=default]:sm:max-w-xl"
-        // The summary, and the note when there's no current test, so it's heard on open (UX-38).
+        className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 data-[size=default]:sm:max-w-[50rem]"
+        // The summary, and the note when there's no current test, so it's heard on open (UX-38); never inside
+        // AlertDialogDescription (Known issue 1).
         aria-describedby={needsAck ? 'send-summary send-note' : 'send-summary'}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -223,89 +226,95 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           next();
         }}
       >
-        <AlertDialogTitle className="text-[1.75rem] leading-tight">Send this campaign now?</AlertDialogTitle>
-        {error}
-        <AlertDialogDescription asChild>
-          <dl id="send-summary" className="grid grid-cols-[8rem_1fr] gap-y-2 rounded-lg bg-muted p-4 text-base text-foreground max-[639px]:grid-cols-1">
-            <dt className="font-semibold">Campaign</dt>
-            <dd>{draft.name}</dd>
-            <dt className="font-semibold">From</dt>
-            <dd>
-              {message.fromName} {draft.sender.via}
-            </dd>
-            <dt className="font-semibold">Subject</dt>
-            <dd>{message.subject}</dd>
-            <dt className="font-semibold">Recipients</dt>
-            <dd>
-              <strong className="tabular-nums">{n(willReceive)}</strong> from {review?.filename}
-            </dd>
-            <dt className="font-semibold">Starts</dt>
-            <dd>Now</dd>
-          </dl>
-        </AlertDialogDescription>
-        {recipientAllowlist && (
-          <Alert variant="info">
-            <InfoIcon aria-hidden="true" />
-            <AlertTitle>Test environment</AlertTitle>
-            <AlertDescription>
-              <p>Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.</p>
-            </AlertDescription>
-          </Alert>
-        )}
-        {needsAck && (
-          <Alert variant="info" ref={noteRef} tabIndex={-1}>
-            <InfoIcon aria-hidden="true" />
-            <AlertDescription className="flex flex-col gap-3">
-              <p id="send-note">
-                {noTest ? 'No test sent yet.' : 'Message changed since your last test.'}
-                {serverTest && ' Nothing was sent.'}
-              </p>
-              {ackError && (
-                <p id="send-ack-error" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
-                  <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  Tick the box to continue.
+        <AlertDialogTitle className="px-8 pt-6 pb-4 text-[1.75rem] leading-tight text-balance max-sm:px-4">Send this campaign now?</AlertDialogTitle>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-8 pb-6 max-sm:px-4">
+          {error}
+          {recipientAllowlist && (
+            <Alert variant="info">
+              <InfoIcon aria-hidden="true" />
+              <AlertTitle>Test environment</AlertTitle>
+              <AlertDescription>
+                <p>Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.</p>
+              </AlertDescription>
+            </Alert>
+          )}
+          <div id="send-summary" className="space-y-4">
+            <Envelope>
+              <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo?.trim() || draft.officerEmail} />
+              <EnvelopeTo count={willReceive}>from {review?.filename}</EnvelopeTo>
+              <Stamp small="now">Starts</Stamp>
+            </Envelope>
+            <dl className="m-0 grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0">
+              <dt>Campaign</dt>
+              <dd className="break-words">{draft.name}</dd>
+              <dt>Subject</dt>
+              <dd className="break-words">{message.subject}</dd>
+              <dt>Last test</dt>
+              <dd>{lastTestLine(draft.lastTest)}</dd>
+              <dt>Starts</dt>
+              <dd>Now</dd>
+            </dl>
+          </div>
+          {needsAck && (
+            <Alert variant="info" ref={noteRef} tabIndex={-1}>
+              <InfoIcon aria-hidden="true" />
+              <AlertDescription className="flex flex-col gap-3">
+                <p id="send-note" className={serverTest ? 'font-semibold' : undefined}>
+                  {noTest ? 'No test sent yet.' : 'Message changed since your last test.'}
+                  {serverTest && ' Nothing was sent.'}
                 </p>
-              )}
-              <div className="flex items-start gap-3">
-                <input
-                  ref={ackBox}
-                  id="send-ack"
-                  type="checkbox"
-                  className="mt-1 size-[18px] accent-primary"
-                  checked={ack}
-                  // Locked while starting (8c), still announced.
-                  aria-disabled={busy || undefined}
-                  aria-invalid={ackError || undefined}
-                  aria-describedby={ackError ? 'send-ack-error' : undefined}
-                  onChange={(e) => {
-                    if (busy) return;
-                    setAck(e.target.checked);
-                    if (e.target.checked) setAckError(false);
-                  }}
-                />
-                <label htmlFor="send-ack" className="font-semibold">
-                  Send without a test
-                </label>
-              </div>
-            </AlertDescription>
-          </Alert>
-        )}
-        <p className="text-sm">Once sending starts, you can't stop it or take emails back.</p>
-        {/* Under 640 px: full width, the primary on top (UX-39 L2b). */}
-        <div className="flex flex-wrap justify-end gap-3 max-sm:flex-col-reverse max-sm:items-stretch">
+                {ackError && (
+                  <p id="send-ack-error" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+                    <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    Tick the box to continue.
+                  </p>
+                )}
+                <div className="flex items-start gap-3">
+                  <input
+                    ref={ackBox}
+                    id="send-ack"
+                    type="checkbox"
+                    className="mt-1 size-[18px] accent-primary"
+                    checked={ack}
+                    // Locked while starting (8c), still announced.
+                    aria-disabled={busy || undefined}
+                    aria-invalid={ackError || undefined}
+                    aria-describedby={ackError ? 'send-ack-error' : undefined}
+                    onChange={(e) => {
+                      if (busy) return;
+                      setAck(e.target.checked);
+                      if (e.target.checked) setAckError(false);
+                    }}
+                  />
+                  <label htmlFor="send-ack" className="font-semibold">
+                    Send without a test
+                  </label>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+        {/* Footer: Go back, the irreversibility line, Send. Under 640 px they stack full width: the line, Send,
+            then Go back (D-117 (6)). */}
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-border bg-card px-8 py-4 max-sm:flex-col max-sm:items-stretch max-sm:px-4">
           {single ? (
-            <Button type="button" size="lg" onClick={single.run}>
-              {single.label}
-            </Button>
+            <>
+              <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:ml-0 max-sm:max-w-none max-sm:text-left">Once sending starts, you can't stop it or take emails back.</p>
+              <Button type="button" size="lg" onClick={single.run}>
+                {single.label}
+              </Button>
+            </>
           ) : (
             <>
-              <Button ref={goBack} type="button" variant="outline" size="lg" unavailable={busy} aria-disabled={busy || undefined} onClick={() => !busy && back()}>
+              <Button ref={goBack} type="button" variant="outline" size="lg" className="max-sm:order-3" unavailable={busy} aria-disabled={busy || undefined} onClick={() => !busy && back()}>
                 Go back
               </Button>
+              <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:order-1 max-sm:ml-0 max-sm:max-w-none max-sm:text-left">Once sending starts, you can't stop it or take emails back.</p>
               {failure?.kind !== 'allowlist' && (
                 <Button
                   type="button"
                   size="lg"
+                  className="max-sm:order-2"
                   unavailable={busy || gated}
                   aria-disabled={busy || gated || undefined}
                   aria-describedby={gated ? 'send-gate' : undefined}

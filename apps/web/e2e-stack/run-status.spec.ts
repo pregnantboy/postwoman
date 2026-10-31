@@ -65,12 +65,13 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await page.goto(`/campaigns/${id}`);
 
   await expect(banner(page)).toHaveText('Starting…');
-  await expect(page.getByText('Starting', { exact: true })).toBeVisible(); // the badge
+  await expect(page.getByText('Starting', { exact: true })).toBeVisible(); // the postmark
   await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
   await expect(page.getByRole('table')).toHaveCount(0);
-  await expect(page.getByText('3 from flu-oct.csv · 1 left out when you reviewed it')).toBeVisible(); // UX-36 L2
+  await expect(page.getByText('from flu-oct.csv', { exact: true })).toBeVisible(); // the envelope's address block (UX-36 L2)
+  await expect(page.getByText('1 left out when you reviewed it', { exact: true })).toBeVisible();
   // Last test (UX-36 L2), here from before the message's last change (D-106, UX-38).
-  await expect(page.getByText(/^\d{1,2}:\d{2} [ap]m · before the last change$/)).toBeVisible();
+  await expect(page.getByText(/^\d{1,2}:\d{2} [ap]m SGT, before the last change$/)).toBeVisible();
   await expect(page.getByText('Your flu jab, {{name}}')).toBeVisible(); // the sent subject
   await expect(page.getByText('Stale local edit')).toHaveCount(0);
   await axe(page);
@@ -167,5 +168,5 @@ test('a failed poll keeps the numbers and offers Refresh now (9c)', async ({ pag
   await page.screenshot({ path: `${dir}/fe56-refresh-failed-1280x720.png` });
   await page.unroute('**/api/campaigns/*/run');
   await page.getByRole('button', { name: 'Refresh now' }).click();
-  await expect(page.getByText(/^Updated /)).toBeVisible();
+  await expect(page.getByRole('term').filter({ hasText: 'Updated' })).toBeVisible();
 });

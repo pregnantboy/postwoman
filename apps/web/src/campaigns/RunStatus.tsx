@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { failedCount, type CampaignRunStatus } from '@postwoman/contracts';
+import { failedCount, type CampaignRunStatus, type EmailPreview, type LastTest } from '@postwoman/contracts';
 import { ArrowLeftIcon, CircleCheckIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { api, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { useSiteLinks } from '../contact.js';
 import { PageHeading } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
-import { Preview } from './Preview.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { Letter } from './Preview.js';
+import { leftOutCount } from '../recipients/Review.js';
 
 // The read-only page after Send (S-051 minimal status, D-098 (2), D-102; mockups/campaign-page.html 9a-9f,
 // components.md RunStatus, accessibility.md "Send and status"). Counts are the run status API's
@@ -52,19 +53,31 @@ export function rows(r: CampaignRunStatus) {
       ['Failed', "Postman couldn't send it, or the email service refused it. It didn't reach the recipient.", failed],
       ['Unconfirmed', "Handed over, but no result came back, so it may have arrived. Postman doesn't send these again, so nobody gets it twice.", c.unconfirmed],
     ] as const,
-    problems: { bounced: c.bounced, failed, unconfirmed: c.unconfirmed },
+    problems: { bounced: c.bounced, failed, unconfirmed: c.unconfirmed, complained: c.complained },
   };
 }
 
 const join = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
-/** "12 bounced, 3 failed and 2 are unconfirmed.", naming only the non-zero ones; '' when none. */
-export function problemSentence({ bounced, failed, unconfirmed }: { bounced: number; failed: number; unconfirmed: number }) {
+/**
+ * "12 bounced, 3 failed, 2 are unconfirmed and 1 was reported as spam.", naming only the non-zero ones (D-110
+ * (3a): the headline names complaints); '' when none.
+ */
+export function problemSentence({ bounced, failed, unconfirmed, complained = 0 }: { bounced: number; failed: number; unconfirmed: number; complained?: number }) {
   const parts = [
     bounced && `${n(bounced)} bounced`,
     failed && `${n(failed)} failed`,
     unconfirmed && `${n(unconfirmed)} ${unconfirmed === 1 ? 'is' : 'are'} unconfirmed`,
+    complained && `${n(complained)} ${complained === 1 ? 'was' : 'were'} reported as spam`,
   ].filter((p): p is string => !!p);
   return parts.length ? `${join(parts)}.` : '';
+}
+
+/** The Last test fact (confirm.html, status.html): when, to whom and which row; "before the last change"; or None (D-106). */
+export function lastTestLine(t: LastTest): string {
+  if (!t.sentAt || t.status === 'none') return 'None';
+  const at = `${clock(Date.parse(t.sentAt))} SGT`;
+  if (t.status === 'changed') return `${at}, before the last change`;
+  return `${at} to ${join(t.to)}${t.rowNo !== null ? `, using row ${n(t.rowNo)}` : ''}`;
 }
 
 const heading = (r: CampaignRunStatus) => {
@@ -145,6 +158,9 @@ const dateTime = (iso: string) =>
     .format(new Date(iso))
     .replace(/^(\w+),/, '$1'); // "Wed 28 Oct 2026, 10:56 am"
 
+const day = (iso: string) => new Intl.DateTimeFormat('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' }).format(new Date(iso));
+const sameDay = (a: string, b: string) => day(a) === day(b);
+
 export function RunStatusPage() {
   const { draft, recipients, announce } = useDraft();
   const { message } = draft; // what was sent, never edits left in this browser
@@ -164,6 +180,7 @@ export function RunStatusPage() {
       document.getElementById('run-h')?.focus();
     }
   }, [run, state]);
+  const ended = run?.finishedAt ?? run?.asOf;
 
   return (
     <>
@@ -171,178 +188,238 @@ export function RunStatusPage() {
         <ArrowLeftIcon className="size-4" aria-hidden="true" />
         Back to campaigns
       </Link>
-      <div className="mt-3 mb-6 flex flex-wrap items-center gap-3">
+      <div className="mt-3 mb-6">
         <PageHeading>{draft.name}</PageHeading>
-        {look && (
-          <Badge variant={look.variant}>
-            <look.Icon aria-hidden="true" />
-            {look.word}
-          </Badge>
-        )}
       </div>
 
       {!run && (failedAt ? <RefreshFailed at={failedAt} refreshNow={refreshNow} /> : <p className="mb-8 text-muted-foreground">Loading sending status…</p>)}
-      {run && r && (
-        <section
-          aria-labelledby="run-h"
-          className="mb-8 space-y-2 rounded-[calc(var(--radius)*1.4)] border border-l-4 border-border bg-card p-6"
-          style={{ borderLeftColor: phase === 'sent' || phase === 'none' ? 'var(--success)' : 'var(--primary)' }}
-        >
-          <h2 id="run-h" tabIndex={-1} className="text-[1.75rem] leading-tight">
-            {heading(run)}
-          </h2>
-          {phase === 'starting' &&
-            (Date.parse(run.asOf) - Date.parse(run.startedAt) > SLOW_START_MS ? (
-              <p>
-                This is taking longer than usual. You don't need to do anything, and nobody gets the email twice. If it's still starting at{' '}
-                {clock(Date.parse(run.startedAt) + 15 * 60_000)}, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
-              </p>
-            ) : (
-              <>
-                <p>Postman has your campaign and is getting {review ? `${n(review.counts.willReceive)} emails` : 'the emails'} ready. Sending begins in a few seconds.</p>
-                <p>You can leave this page. Sending carries on.</p>
-              </>
-            ))}
-          {phase === 'sending' && (
-            <>
-              <p>Started at {clock(Date.parse(run.startedAt))} SGT. You can leave this page. Sending carries on.</p>
-              <progress
-                className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary" value={r.done} max={Math.max(run.recipientCount, 1)} aria-label="Sending progress">
-                {n(r.done)} of {n(run.recipientCount)} done
-              </progress>
-            </>
-          )}
-          {phase === 'sent' && (
-            <>
-              {problemSentence(r.problems) && <p>{problemSentence(r.problems)} What each means is below.</p>}
-              <p>
-                Finished at {clock(Date.parse(run.finishedAt ?? run.asOf))} SGT. Results from email providers can keep arriving for a few hours, so{' '}
-                {problemSentence(r.problems) ? 'these numbers' : 'the numbers below'} may still change.
-              </p>
-            </>
-          )}
-          {phase === 'none' && (
-            <>
-              <p>
-                Between your review and the start of sending, everyone who was going to get this email either unsubscribed or had an earlier email bounce or get
-                reported as spam. Postman didn't send any emails.
-              </p>
-              <p>Finished at {clock(Date.parse(run.finishedAt ?? run.asOf))} SGT. To send this message to other people, create a new campaign.</p>
-            </>
-          )}
-          {(phase === 'sent' || phase === 'none') && feedbackUrl && (
-            <p>
-              <a href={`${feedbackUrl}${encodeURIComponent(user.email)}`} target="_blank" rel="noopener">
-                Tell us how this went
-              </a>{' '}
-              <span className="text-sm text-muted-foreground">(opens a form in a new tab)</span>
-            </p>
-          )}
-          {failedAt ? <RefreshFailed at={failedAt} from={run.asOf} refreshNow={refreshNow} /> : <p className="text-sm text-muted-foreground">Updated {seconds(run.asOf)}</p>}
-        </section>
-      )}
-
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      {/* status.html: the postmarked envelope, the result, the counts and what was sent; the details on the right. */}
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-8">
-          {run && r && (phase === 'sending' || phase === 'sent') && (
-            <section aria-labelledby="cnt-h" className="space-y-3">
-              <h2 id="cnt-h" className="font-sans text-lg leading-7 font-semibold">
-                What happened to each email
+          <section aria-label="What you sent">
+            <Envelope className="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-center">
+              <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo || draft.officerEmail} />
+              {phase === 'none' ? (
+                <dl className="m-0 min-w-0">
+                  <dt className="text-sm text-ink-soft">To</dt>
+                  <dd className="m-0">
+                    <strong className="block text-5xl leading-none font-bold tracking-tight max-sm:text-4xl">Nobody</strong>{' '}
+                    <span className="mt-2 block border-t border-brand-kraft-rule pt-2 text-ink-soft">{review?.filename}, nobody left to send to</span>
+                  </dd>
+                </dl>
+              ) : (
+                <EnvelopeTo size="page" count={run && run.status !== 'materialising' ? run.recipientCount : (review?.counts.willReceive ?? 0)}>
+                  <ToLines />
+                </EnvelopeTo>
+              )}
+              {run && look && (
+                <Postmark tone={look.variant === 'warning' ? 'warn' : look.variant === 'success' ? 'ok' : 'live'} title={look.word}>
+                  {/* When: the start while Starting or Sending ("from" while Sending), the finish once done. */}
+                  <span>
+                    {day(phase === 'sent' || phase === 'none' ? ended! : run.startedAt)}
+                    <br />
+                    {phase === 'sending' ? 'from ' : ''}
+                    {clock(Date.parse(phase === 'sent' || phase === 'none' ? ended! : run.startedAt))} SGT
+                  </span>
+                </Postmark>
+              )}
+            </Envelope>
+          </section>
+
+          {run && r && (
+            <section aria-labelledby="run-h" className="space-y-2">
+              <h2 id="run-h" tabIndex={-1} className="text-[1.75rem] leading-tight">
+                {heading(run)}
               </h2>
-              <div className="overflow-x-auto rounded-[calc(var(--radius)*1.4)] border border-border bg-card">
-                <table className="w-full text-left">
-                  <caption className="sr-only">What happened to each email, with the number of emails in each state</caption>
-                  {/* Under 640 px each row is the status and its count on one line, the meaning under the
-                      status (UX-36 M1); no sideways scroll. */}
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th scope="col" className="px-4 py-2">Status</th>
-                      <th scope="col" className="px-4 py-2 max-sm:hidden">What it means</th>
-                      <th scope="col" className="px-4 py-2 text-right">Emails</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {r.table.map(([label, means, count]) => (
-                      <tr key={label} className={`border-b border-border ${count ? '' : 'text-muted-foreground'}`}>
+              {phase === 'starting' &&
+                (Date.parse(run.asOf) - Date.parse(run.startedAt) > SLOW_START_MS ? (
+                  <p>
+                    <strong>This is taking longer than usual.</strong> You don't need to do anything, and nobody gets the email twice. If it's still starting at{' '}
+                    {clock(Date.parse(run.startedAt) + 15 * 60_000)} SGT, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
+                  </p>
+                ) : (
+                  <>
+                    <p>Postman has your campaign and is getting {review ? `${n(review.counts.willReceive)} emails` : 'the emails'} ready. Sending begins in a few seconds.</p>
+                    <p>You can leave this page. Sending carries on.</p>
+                  </>
+                ))}
+              {phase === 'sending' && (
+                <>
+                  <progress
+                    className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+                    value={r.done}
+                    max={Math.max(run.recipientCount, 1)}
+                    aria-label="Sending progress"
+                  >
+                    {n(r.done)} of {n(run.recipientCount)} done
+                  </progress>
+                  <p>Started at {clock(Date.parse(run.startedAt))} SGT. You can leave this page. Sending carries on.</p>
+                </>
+              )}
+              {phase === 'sent' && (
+                <>
+                  {problemSentence(r.problems) && <p>{problemSentence(r.problems)} What each means is below.</p>}
+                  <p>
+                    Finished at {clock(Date.parse(ended!))} SGT. Results from email providers can keep arriving for a few hours, so{' '}
+                    {problemSentence(r.problems) ? 'these numbers' : 'the numbers below'} may still change.
+                  </p>
+                </>
+              )}
+              {phase === 'none' && (
+                <>
+                  <p>
+                    Between your review and the start of sending, everyone who was going to get this email either unsubscribed or had an earlier email bounce or get
+                    reported as spam. Postman didn't send any emails.
+                  </p>
+                  <p>Finished at {clock(Date.parse(ended!))} SGT. To send this message to other people, create a new campaign.</p>
+                </>
+              )}
+              {failedAt && <RefreshFailed at={failedAt} from={run.asOf} refreshNow={refreshNow} />}
+            </section>
+          )}
+
+          {run && r && (phase === 'sending' || phase === 'sent') && (
+            <div className="overflow-hidden rounded-lg border border-border bg-card">
+              <table className="w-full text-left">
+                <caption className="sr-only">What happened to each email, with the number of emails in each state</caption>
+                {/* Under 640 px each row is the status and its count on one line, the meaning under the status
+                    (UX-36 M1); no sideways scroll. */}
+                <thead>
+                  <tr className="border-b border-border bg-muted text-sm text-ink-soft">
+                    <th scope="col" className="px-4 py-2 font-normal">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-2 font-normal max-sm:hidden">
+                      What it means
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-right font-normal">
+                      Emails
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.table.map(([label, means, count]) => {
+                    // Problem rows warn when non-zero (DESIGN.md Tables); zero rows stay, muted.
+                    const problem = count > 0 && PROBLEM_ROWS.has(label);
+                    return (
+                      <tr key={label} className={`border-b border-border ${problem ? 'bg-warning-muted' : count ? '' : 'text-muted-foreground'}`}>
                         <th scope="row" className="px-4 py-2 align-top font-semibold">
-                          {label}
+                          <span className="inline-flex items-center gap-1.5">
+                            {problem && <TriangleAlertIcon className="size-4 text-warning" aria-hidden="true" />}
+                            {label}
+                          </span>
                           <span className="block text-sm font-normal text-muted-foreground sm:hidden">{means}</span>
                         </th>
                         <td className="px-4 py-2 max-sm:hidden">{means}</td>
-                        <td className="px-4 py-2 text-right align-top tabular-nums">{n(count)}</td>
+                        <td className="px-4 py-2 text-right align-top font-semibold tabular-nums">{n(count)}</td>
                       </tr>
-                    ))}
-                    <tr>
-                      <th scope="row" className="px-4 py-2 font-semibold">Total</th>
-                      <td className="max-sm:hidden" />
-                      <td className="px-4 py-2 text-right font-semibold tabular-nums">{n(run.recipientCount)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                    );
+                  })}
+                  <tr>
+                    <th scope="row" className="px-4 py-2 font-semibold">
+                      Total
+                    </th>
+                    <td className="max-sm:hidden" />
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">{n(run.recipientCount)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           )}
-          <section aria-labelledby="sum-h" className="space-y-3">
-            <h2 id="sum-h" className="font-sans text-lg leading-7 font-semibold">
-              What you sent
-            </h2>
-            <dl className="grid grid-cols-1 gap-y-2 rounded-[calc(var(--radius)*1.4)] border border-border bg-card p-6 sm:grid-cols-[8rem_1fr]">
-              <dt className="font-semibold">To</dt>
-              <dd>
-                <ToLine total={run && run.status !== 'materialising' ? run.recipientCount : review?.counts.willReceive} nobody={phase === 'none'} />
-              </dd>
-              <dt className="font-semibold">From</dt>
-              <dd>
-                {message.fromName} {draft.sender.via} · replies to {message.replyTo || draft.officerEmail}
-              </dd>
-              <dt className="font-semibold">Subject</dt>
-              <dd>{message.subject}</dd>
-              {run && (
-                <>
-                  <dt className="font-semibold">Started</dt>
-                  <dd>{dateTime(run.startedAt)} SGT</dd>
-                </>
-              )}
-              <dt className="font-semibold">Last test</dt>
-              <dd>
-                {/* A test was recommended, not required (D-106, UX-38): say when there was none or it was out of date. */}
-                {!draft.lastTest.sentAt || draft.lastTest.status === 'none' ? (
-                  'None'
-                ) : draft.lastTest.status === 'changed' ? (
-                  `${clock(Date.parse(draft.lastTest.sentAt))} · before the last change`
-                ) : (
-                  <>
-                    {clock(Date.parse(draft.lastTest.sentAt))} to {join(draft.lastTest.to)}
-                    {draft.lastTest.rowNo !== null && `, using row ${draft.lastTest.rowNo.toLocaleString('en')}`}
-                  </>
-                )}
-              </dd>
-            </dl>
-          </section>
+
+          <SentLetter />
         </div>
-        <section aria-labelledby="preview-heading" className="space-y-3 lg:sticky lg:top-4">
-          <h2 id="preview-heading" className="font-sans text-lg leading-7 font-semibold">
-            Preview
-          </h2>
-          <Preview />
-        </section>
+
+        <aside aria-label="Details" className="space-y-4 lg:sticky lg:top-4">
+          <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft">
+            <dt>Subject</dt>
+            <dd className="break-words">{message.subject}</dd>
+            <dt>Last test</dt>
+            <dd>{lastTestLine(draft.lastTest)}</dd>
+            {run && (
+              <>
+                <dt>Started</dt>
+                <dd>{dateTime(run.startedAt)} SGT</dd>
+              </>
+            )}
+            {run && (phase === 'sent' || phase === 'none') && (
+              <>
+                <dt>Finished</dt>
+                {/* With its date only when it isn't the start's day (D-117 (7)). */}
+                <dd>{sameDay(run.startedAt, ended!) ? `${clock(Date.parse(ended!))} SGT` : `${dateTime(ended!)} SGT`}</dd>
+              </>
+            )}
+            {run && (
+              <>
+                <dt>Updated</dt>
+                <dd>{seconds(run.asOf)} SGT</dd>
+              </>
+            )}
+          </dl>
+          {(phase === 'sent' || phase === 'none') && feedbackUrl && (
+            <p>
+              <a href={`${feedbackUrl}${encodeURIComponent(user.email)}`} target="_blank" rel="noopener">
+                Tell us how this went<span className="sr-only"> (opens a form in a new tab)</span>
+              </a>
+            </p>
+          )}
+        </aside>
       </div>
     </>
   );
 }
 
-/** "4,812 from flu-oct.csv · 390 left out when you reviewed it" (D-102 (5): no "fewer than" this sprint). */
-function ToLine({ total, nobody }: { total: number | undefined; nobody: boolean }) {
+const PROBLEM_ROWS = new Set(['Bounced', 'Reported as spam', 'Failed', 'Unconfirmed']);
+
+/** "from flu-oct.csv" and "390 left out when you reviewed it" (D-102 (5): no "fewer than" this sprint). */
+function ToLines() {
   const { review } = useDraft().recipients;
   if (!review) return null;
-  if (nobody) return <>{review.filename} · nobody left to send to</>; // 9f (UX-36 M3)
-  const c = review.counts;
-  const leftOut = c.invalid + (review.keepDuplicates ? 0 : c.duplicate) + c.unsubscribed + c.blacklisted;
+  const leftOut = leftOutCount(review.counts, review.keepDuplicates);
   return (
     <>
-      <span className="tabular-nums">{n(total ?? c.willReceive)}</span> from {review.filename}
-      {leftOut > 0 && <span className="text-muted-foreground"> · {n(leftOut)} left out when you reviewed it</span>}
+      <span className="block">from {review.filename}</span>
+      {leftOut > 0 && <span className="block">{n(leftOut)} left out when you reviewed it</span>}
     </>
+  );
+}
+
+/** "What you sent": the email as the first recipient got it, drawn as the letter (D-117 (7)). */
+function SentLetter() {
+  const { draft, message, revision } = useDraft();
+  const [preview, setPreview] = useState<EmailPreview | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<EmailPreview>('GET', `/api/campaigns/${draft.id}/preview`).then(
+      (p) => live && setPreview(p),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [draft.id, revision]);
+  return (
+    <section aria-labelledby="wys-h" className="space-y-3">
+      <div>
+        <h2 id="wys-h" className="font-sans text-lg leading-7 font-semibold">
+          What you sent
+        </h2>
+        {preview?.row && (
+          <p className="text-sm text-ink-soft">
+            As row {n(preview.row.rowNo)} saw it, {preview.row.recipient}
+          </p>
+        )}
+      </div>
+      {preview ? (
+        <Letter
+          fromName={message.fromName?.trim() ? `${message.fromName.trim()} ${draft.sender.via}` : null}
+          preview={preview}
+          src={`/api/campaigns/${draft.id}/preview.html?${preview.row ? `rowNo=${preview.row.rowNo}&` : ''}v=${revision}`}
+        />
+      ) : (
+        <div aria-hidden="true" className="h-[24rem] rounded-lg border border-border bg-background" />
+      )}
+    </section>
   );
 }
 
@@ -351,7 +428,7 @@ function RefreshFailed({ at, from, refreshNow }: { at: number; from?: string; re
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm text-warning">
       <TriangleAlertIcon className="size-4" aria-hidden="true" />
-      Couldn't refresh at {seconds(new Date(at).toISOString())}.{from && ` Showing numbers from ${seconds(from)}.`} Retrying…
+      Couldn't refresh at {seconds(new Date(at).toISOString())} SGT.{from && ` Showing numbers from ${seconds(from)} SGT.`} Retrying…
       <Button type="button" variant="outline" size="sm" onClick={refreshNow}>
         Refresh now
       </Button>

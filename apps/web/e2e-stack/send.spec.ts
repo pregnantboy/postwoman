@@ -67,7 +67,8 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
   await send.click();
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
-  await expect(dialog.getByRole('definition')).toHaveText([name, 'Ministry of Health via Postman', `Flu jab for {{name}}, ${name}`, '3 from flu-oct.csv', 'Now']);
+  // The envelope (From, Replies go to, To), then Campaign, Subject, Last test and Starts (confirm.html, FE-69).
+  await expect(dialog.getByRole('definition')).toHaveText(['Ministry of Health via Postman', /@/, '3 recipients from flu-oct.csv', name, `Flu jab for {{name}}, ${name}`, /^\d{1,2}:\d{2} [ap]m SGT to .+, using row 2$/, 'Now']);
   await expect(dialog.getByText("Once sending starts, you can't stop it or take emails back.")).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Tell us how this went' })).toHaveCount(0); // SA-37 E8
   await axe(page);
@@ -95,7 +96,7 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
 
   // Events come back through ElasticMQ and the ingest (FE-54): Sent, one bounce, one complaint, both blacklisted.
   await expect(heading).toHaveText('Sent to 2 of 3', { timeout: 60_000 });
-  await expect(page.getByText('1 bounced. What each means is below.')).toBeVisible({ timeout: 70_000 });
+  await expect(page.getByText('1 bounced and 1 was reported as spam. What each means is below.')).toBeVisible({ timeout: 70_000 }); // D-110 (3a): complaints named
   await expect(page.getByRole('row', { name: /^Reported as spam .* 1$/ })).toBeVisible({ timeout: 70_000 });
   expect(sql(`SELECT string_agg(reason, ',' ORDER BY reason) FROM email_blacklist WHERE recipient_normalised LIKE '%+${tag}@simulator.amazonses.com'`)).toBe('complaint,hard_bounce');
   await axe(page);
