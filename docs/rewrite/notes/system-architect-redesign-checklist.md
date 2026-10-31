@@ -519,3 +519,19 @@ My run at 8577baa: typecheck and lint clean. e2e results are the author's. Inter
 | D-127 img-src (afad8c9) | pass, e2e pending image | `packages/contracts/src/index.ts` `IMAGE_HOSTS`; `apps/api/src/app.ts` `imgSrc`; `app.test.ts` | One constant for the CSP and `MessageView`; `img-src` pinned exactly to 'self' data: + 5 https hosts (H3 updated). `EditorPage.tsx:8`'s own list with staging/localhost is the test-only `/editor` harness, not in the production build (J9) and not in the CSP. `compose.spec.ts` image-under-CSP test waits for the api image rebuild (human). Server host check is S-033 |
 | Editor handoff (afad8c9, IE-36) | pass | `MessageView.tsx` `useLayoutEffect`; `compose.spec.ts:15-36` | Editor chunk delayed 600 ms, fast typing through the handoff keeps every key, saved |
 | abf1812 | pass | `CampaignPage.tsx` focus; `EditorPage.tsx` | A body field flag now focuses `#msg-flag-message`; the harness spreads `IMAGE_HOSTS` and adds its two test hosts. Home JS 147.0 kB gzip of 150 (author's measure; IE-39 tracks headroom) |
+
+### SA-44, fullstack-engineer-2, 243998d (dialog and panel swap; old test dialog and To view removed)
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| Removed tests replaced | pass | `recipients.spec.ts:40-249`, `test-send.spec.ts:51-289`, `draft.spec.ts` | Every dropped assertion (browser errors focus, progress and Cancel, checking survives reload, keep old file, review tiles, invalid rows, find, A6 copy and preview) has a counterpart in the dialog, To row or panel |
+| A6 / D-124 (3) | pass | `draft.spec.ts` (was `:57`) | "Preview and test" live on a new draft; the dialog shows "Add a subject", then the no-file note, "Fields show as {{name}}…" and the `{{name}}` preview |
+| D1, D5, D7, D8 | pass | `test-send.spec.ts:152-212` | |
+| D6 duplicate | pass | `test-send.spec.ts:183-196` | Same address in fields 3 and 4 (case differs): message under both, focus on 3 |
+| F3 | pass | `test-send.spec.ts:51-151` | Next to row 3: letter and result name row 3 |
+| F4 | pass | `forget.spec.ts` against the mounted dialog | |
+| R4, R5 | pass | `test-send.spec.ts:243-320` | Save failure blocks with Try again; 320 order picker, test, letter |
+| B1, B3, B4 | pass | `recipients.spec.ts:152-226` | Left out, invalid rows with download, field check, unused columns, Find with row status |
+| B2 | pass, minor gap | `recipients.spec.ts:190-193`; `apps/api/src/recipients.int.test.ts:312-324` | Ticking announces the new count in the panel's own region and the row reads "kept". Persistence is pinned only on the server; the old e2e reloaded and checked the box. Add `reload` + `toBeChecked()` |
+| Panel status region | pass | `ReviewPanel.tsx` | Own `role="status"`, since the page's is hidden under the panel |
+| A10 conflict | note | | No assertion that "Preview and test" is unavailable in a conflict (DESIGN.md); add to `draft.spec.ts`'s conflict test |
