@@ -388,16 +388,19 @@ function ToLines() {
 function SentLetter() {
   const { draft, message, revision } = useDraft();
   const [preview, setPreview] = useState<EmailPreview | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setFailed(false);
     api<EmailPreview>('GET', `/api/campaigns/${draft.id}/preview`).then(
       (p) => live && setPreview(p),
-      () => undefined,
+      () => live && setFailed(true), // shown, never an empty box for good (D-009)
     );
     return () => {
       live = false;
     };
-  }, [draft.id, revision]);
+  }, [draft.id, revision, attempt]);
   return (
     <section aria-labelledby="wys-h" className="space-y-3">
       <div>
@@ -410,7 +413,14 @@ function SentLetter() {
           </p>
         )}
       </div>
-      {preview ? (
+      {failed && !preview ? (
+        <p className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-4">
+          We couldn't load the preview.
+          <Button type="button" variant="outline" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+            Try again
+          </Button>
+        </p>
+      ) : preview ? (
         <Letter
           fromName={message.fromName?.trim() ? `${message.fromName.trim()} ${draft.sender.via}` : null}
           preview={preview}

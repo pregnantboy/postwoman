@@ -128,6 +128,18 @@ test('a clean run says Sent on the page and in the list (D-124 (8), SA-37 E10)',
   await expect(page.getByRole('row', { name: /Clean run/ }).first().getByRole('cell').first()).toHaveText('Sent');
 });
 
+test('"What you sent" says so when the preview fails, and Try again loads it (D-009)', async ({ page }) => {
+  await signIn(page);
+  const { id } = await sentCampaign(page, 'Preview fails');
+  await page.route(`**/api/campaigns/${id}/preview`, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":""}' }));
+  await page.goto(`/campaigns/${id}`);
+  await expect(page.getByText("We couldn't load the preview.")).toBeVisible();
+  await page.unroute(`**/api/campaigns/${id}/preview`);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toBeVisible();
+  await expect(page.getByText("We couldn't load the preview.")).toHaveCount(0);
+});
+
 test('a run that ends with nobody left says so, with no table (9f)', async ({ page }) => {
   await signIn(page);
   const { id, runId } = await sentCampaign(page, 'Nobody left');
