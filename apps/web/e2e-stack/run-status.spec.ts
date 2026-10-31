@@ -47,7 +47,7 @@ async function shot(page: Page, name: string) {
   await page.setViewportSize({ width: 320, height: 900 });
   // The preview is its own document: wait until it has drawn before the shot (UX-36 M2).
   await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} reflows at 320 px`).toBe(320);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name} reflows at 320 px` }).toBe(320); // settles a frame after the resize
   await page.screenshot({ path: `${dir}/fe56-${name}-320.png`, fullPage: true });
   // The preview scrolled into the viewport: Chromium's full-page capture can leave an out-of-view frame unpainted.
   await page.locator('iframe[title="Email preview"]').scrollIntoViewIfNeeded();

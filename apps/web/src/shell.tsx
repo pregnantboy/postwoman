@@ -8,10 +8,13 @@ import { BuildingIcon, ChevronDownIcon, LockIcon, SquareArrowOutUpRightIcon } fr
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-// The app shell in the Postmark look (visual-design.md §1, §6, V-6, V-7): masthead and a centred
-// column on signed-out pages; an app bar with top navigation on signed-in pages. Accessibility
+// The app shell in Envelope (DESIGN.md Shell, V-6, V-7): masthead and a centred column on signed-out
+// pages; a top bar on the paper with one destination on signed-in pages. Accessibility
 // baseline (accessibility.md): lang="en" in index.html, a title per page, "Skip to main content"
 // first in tab order (2.4.1), the focus ring from globals.css (2.4.7).
+
+/** The page column (DESIGN.md Layout): max 1440 px, gutter 48 px, 24 px under 60rem, 16 px under 40rem. */
+export const COLUMN = 'mx-auto w-full max-w-[90rem] px-12 max-[60rem]:px-6 max-sm:px-4';
 
 /** The stamp mark (§1 Logo): decorative next to the wordmark; only on paper or card. */
 export function Mark({ height = 32 }: { height?: number }) {
@@ -35,7 +38,7 @@ export function Mark({ height = 32 }: { height?: number }) {
 
 function Wordmark({ to, height, className }: { to: string; height: number; className?: string }) {
   return (
-    <Link to={to} className={cn('inline-flex items-center gap-2 font-display text-[1.375rem] font-semibold tracking-[-0.01em] text-foreground no-underline', className)}>
+    <Link to={to} className={cn('inline-flex items-center gap-2 text-section font-bold tracking-[-0.03em] text-foreground no-underline', className)}>
       <Mark height={height} />
       Postman
     </Link>
@@ -64,7 +67,7 @@ function Masthead() {
   return (
     <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">
       {/* The grey runs full width; the content sits in the body's and footer's column (D-080). */}
-      <div className="mx-auto max-w-[72rem] px-6">
+      <div className={COLUMN}>
         <div className="flex flex-wrap items-center gap-x-2 py-1">
           <span className="inline-flex items-center gap-2">
             <Crest />
@@ -116,7 +119,7 @@ function Masthead() {
   );
 }
 
-/** App bar for signed-in pages (§6, V-7): not sticky (2.4.11). */
+/** Top bar for signed-in pages (DESIGN.md Shell, V-7): on the paper, 56 px, not sticky (2.4.11). */
 function AppBar({ email }: { email: string }) {
   const [error, setError] = useState('');
   // Ends this session only (D-076).
@@ -130,28 +133,28 @@ function AppBar({ email }: { email: string }) {
     }
   };
   return (
-    <header className="border-b border-border bg-background">
-      <div className="flex min-h-16 flex-wrap items-center gap-x-8 gap-y-2 px-6 py-2">
-        <Wordmark to="/campaigns" height={32} />
+    <header className="border-b border-border">
+      {/* Wraps rather than scroll sideways if the bar ever runs out of room at 320 (1.4.10). */}
+      <div className={cn(COLUMN, 'flex min-h-14 flex-wrap items-center gap-x-10 max-sm:gap-x-4')}>
+        <Wordmark to="/campaigns" height={24} />
         <nav aria-label="Main" className="flex gap-6">
-          {/* Current page: ink 700 with a 3 px navy underline, not colour alone (1.4.1, V-7). */}
+          {/* Current page, the campaign pages included: ink with a 2 px navy underline, not colour alone (1.4.1, V-7). */}
           <NavLink
             to="/campaigns"
-            end
-            className="py-2 font-medium text-muted-foreground no-underline decoration-1 underline-offset-8 hover:text-foreground hover:underline aria-[current=page]:font-bold aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:decoration-primary aria-[current=page]:decoration-[3px]"
+            className="py-2 text-muted-foreground no-underline transition-colors duration-(--dur-micro) hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]"
           >
             Campaigns
           </NavLink>
         </nav>
-        <div className="ml-auto flex flex-wrap items-center gap-1 text-sm">
-          <span className="mr-2 text-muted-foreground">{email}</span>
-          <Button variant="ghost" size="sm" type="button" onClick={() => void signOut()}>
+        <div className="ml-auto flex items-center gap-6 whitespace-nowrap">
+          <span className="text-muted-foreground max-sm:hidden">{email}</span>
+          <Button variant="link" size="sm" type="button" onClick={() => void signOut()}>
             Sign out
           </Button>
         </div>
       </div>
       {error && (
-        <p role="alert" className="px-6 pb-2 text-sm font-semibold text-danger">
+        <p role="alert" className={cn(COLUMN, 'pb-2 text-sm font-semibold text-danger')}>
           {error}
         </p>
       )}
@@ -167,7 +170,7 @@ export function PageHeading({ children, className }: { children: ReactNode; clas
     if (state?.focusH1) h1.current?.focus();
   }, [state]);
   return (
-    <h1 ref={h1} tabIndex={-1} className={cn('text-[1.875rem] leading-[2.375rem] sm:text-[2.25rem] sm:leading-[2.75rem]', className)}>
+    <h1 ref={h1} tabIndex={-1} className={cn('text-title', className)}>
       {children}
     </h1>
   );
@@ -176,28 +179,25 @@ export function PageHeading({ children, className }: { children: ReactNode; clas
 /**
  * `title` goes in the browser tab ("<title> · Postwoman"); `heading` is the h1 if it differs
  * (null: the page renders its own PageHeading); `before` sits above the heading; `action` is the
- * page's one primary action, right of the heading (§6); `aside` is a column beside the heading
- * and content (the campaign stepper).
+ * page's one primary action, right of the heading.
  */
 export function Page({
   title,
   heading = title,
   before,
   action,
-  aside,
   children,
 }: {
   title: string;
   heading?: string | null;
   before?: ReactNode;
   action?: ReactNode;
-  aside?: ReactNode;
   children: ReactNode;
 }) {
   const signedIn = useContext(SignedInContext);
   const head = heading !== null && (
-    <div className={cn('flex flex-wrap items-end justify-between gap-4', aside ? 'mb-7' : 'mb-6')}>
-      <PageHeading className={aside ? 'text-[1.75rem] leading-9 sm:text-[1.75rem] sm:leading-9' : undefined}>{heading}</PageHeading>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <PageHeading>{heading}</PageHeading>
       {action}
     </div>
   );
@@ -211,28 +211,16 @@ export function Page({
       {signedIn ? <AppBar email={signedIn.user.email} /> : <Masthead />}
       <main id="main" tabIndex={-1}>
         {signedIn ? (
-          <div className="mx-auto max-w-[72rem] px-6 pt-8 pb-16">
+          <div className={cn(COLUMN, 'pt-6 pb-16')}>
             {before}
-            {aside ? (
-              <div className="grid gap-8 lg:grid-cols-[13rem_1fr]">
-                {aside}
-                <div className="max-w-[54rem] min-w-0">
-                  {head}
-                  {children}
-                </div>
-              </div>
-            ) : (
-              <>
-                {head}
-                {children}
-              </>
-            )}
+            {head}
+            {children}
           </div>
         ) : (
           // Signed-out pages: one centred column, 28 rem, with the logo on top (§6), centred between
           // masthead and footer (D-081). min-h, not h: a short window scrolls rather than clipping.
           <div className="flex min-h-full flex-col items-center justify-center px-4 py-4">
-            <Wordmark to="/login" height={40} className="mb-6 text-[1.625rem]" />
+            <Wordmark to="/login" height={32} className="mb-6 text-[1.44rem]" />
             <div className="w-full max-w-[28rem]">
               {head}
               {children}

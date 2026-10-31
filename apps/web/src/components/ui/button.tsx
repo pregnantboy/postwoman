@@ -3,25 +3,26 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
-// Postmark button (visual-design.md §7). shadcn's ring-ring/50 focus classes are removed: the base
-// :focus-visible ring in globals.css applies (§3). `aria-disabled` = busy (full contrast, progress
-// cursor) or unavailable (pass `unavailable`: fill, border and text at 60%, not-allowed), never `disabled`.
-// Not `opacity-60` on the button: that fades the focus ring with it (UX-22, 2.4.7).
+// Envelope buttons (DESIGN.md Buttons): pills. `default` is the one navy primary per screen; `outline` is the
+// secondary on card with a rule-strong edge (3:1); `ghost` is the quiet text button. Sizes: lg 48 px (Send),
+// default 40 px (row actions), sm 32 px with a 44 px hit area. `aria-disabled` = busy (progress cursor) or
+// unavailable (pass `unavailable`: paper deep, muted text, still readable at 5.54:1), never `disabled`, so it
+// stays focusable and keeps its ring (globals.css). Colour transitions only (D-115 (5)); 1 px down when pressed.
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent font-sans font-semibold whitespace-nowrap motion-safe:transition-colors motion-safe:duration-150 aria-disabled:cursor-progress [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-[18px]",
+  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent font-sans font-semibold whitespace-nowrap no-underline transition-colors duration-(--dur-micro) ease-(--ease-paper) active:translate-y-px aria-disabled:cursor-progress aria-disabled:active:translate-y-0 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover aria-disabled:bg-primary-hover",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border-[#d6cab4] bg-card text-foreground shadow-xs hover:bg-muted",
-        ghost: "text-foreground hover:bg-muted",
-        link: "text-primary underline underline-offset-3",
+        outline: "border-input bg-card text-foreground hover:border-ink-soft hover:bg-muted",
+        ghost: "text-muted-foreground hover:text-foreground hover:bg-muted",
+        link: "rounded-none text-primary underline underline-offset-[0.2em] hover:text-primary-hover hover:decoration-2",
       },
       size: {
-        default: "h-10 px-4 text-base",
-        sm: "h-8 px-3 text-sm [&_svg:not([class*='size-'])]:size-4",
-        lg: "h-11 px-5 text-base",
+        default: "h-10 px-4 text-sm",
+        sm: "h-8 px-3 text-sm after:absolute after:-inset-1.5 after:content-['']",
+        lg: "h-12 px-6 text-base",
         icon: "size-10",
       },
       unavailable: {
@@ -30,8 +31,11 @@ const buttonVariants = cva(
       },
     },
     compoundVariants: [
-      { variant: "default", unavailable: true, className: "bg-primary/60 hover:bg-primary/60 aria-disabled:bg-primary/60" },
-      { variant: "outline", unavailable: true, className: "border-[#d6cab4]/60 bg-card/60 text-foreground/60 shadow-none hover:bg-card/60" },
+      { variant: "link", className: "h-auto px-0" },
+      {
+        unavailable: true,
+        className: "border-border bg-muted text-muted-foreground shadow-none hover:border-border hover:bg-muted hover:text-muted-foreground aria-disabled:bg-muted",
+      },
     ],
     defaultVariants: {
       variant: "default",

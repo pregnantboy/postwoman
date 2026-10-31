@@ -2,15 +2,16 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
-// Status badge (§2, §7): pill, 24 px, 13/600, always icon + word (1.4.1); the border survives forced colours.
+// Status chip (DESIGN.md Stamp (status)): pill, 0.875rem/600, a word and, where it warns, an icon (1.4.1);
+// the border survives forced colours.
 const badgeVariants = cva(
-  "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[0.8125rem] font-semibold whitespace-nowrap [&>svg]:size-3.5 [&>svg]:shrink-0",
+  "inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-0.5 text-sm font-semibold whitespace-nowrap [&>svg]:size-3.5 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        neutral: "border-[#ddd2bf] bg-muted text-[#4a4238]",
+        neutral: "border-border bg-muted text-foreground",
         scheduled: "border-primary bg-card text-primary",
-        progress: "border-[#c9d3ea] bg-accent text-primary",
+        progress: "border-accent bg-accent text-primary",
         success: "border-success-border bg-success-muted text-success",
         warning: "border-warning-border bg-warning-muted text-warning",
         danger: "border-danger-border bg-danger-muted text-danger",

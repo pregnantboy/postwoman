@@ -1,10 +1,10 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-// Table (§7): sits in a Card that scrolls sideways (the caller's labelled region, 1.4.10).
-// Header row paper, small 600 muted; rows 48 px with a rule between; hover #faf6ee.
+// Table (DESIGN.md Tables): on card paper in a Card that scrolls sideways (the caller's labelled region,
+// 1.4.10). Head row on paper deep in muted 400; 1 px rule rows; hover a touch of paper.
 function Table({ className, ...props }: React.ComponentProps<"table">) {
-  return <table data-slot="table" className={cn("w-full border-collapse text-[0.9375rem]", className)} {...props} />
+  return <table data-slot="table" className={cn("w-full border-collapse text-base", className)} {...props} />
 }
 
 function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
@@ -16,14 +16,14 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
 }
 
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
-  return <tr data-slot="table-row" className={cn("hover:[&>td]:bg-[#faf6ee]", className)} {...props} />
+  return <tr data-slot="table-row" className={cn("hover:[&>td]:bg-background/60", className)} {...props} />
 }
 
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       data-slot="table-head"
-      className={cn("h-11 border-b border-border bg-background px-4 text-left text-sm font-semibold text-muted-foreground", className)}
+      className={cn("h-11 border-b border-border bg-muted px-4 text-left text-sm font-normal text-muted-foreground", className)}
       {...props}
     />
   )

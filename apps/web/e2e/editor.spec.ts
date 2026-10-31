@@ -304,5 +304,11 @@ test('the default build has no /editor harness', async () => {
   expect(js).not.toContain('saved-html');
   // P-11: template() and cheerio stay on their own subpath, out of every web bundle (cheerio.load's option).
   expect(js, 'no cheerio in the web build').not.toContain('xmlMode');
+  // D-115 (1), SA-37 H2: one family, the opsz cut only, in its three subsets; Inter and Fraunces gone.
+  expect(files.filter((f) => f.endsWith('.woff2')).map((f) => f.replace(/-[\w-]{8}\.woff2$/, '')).sort()).toEqual(
+    ['latin', 'latin-ext', 'vietnamese'].map((s) => `bricolage-grotesque-${s}-opsz-normal`).sort(),
+  );
+  // D-116, IE-37: Storybook is dev-only and never in the app bundle.
+  expect(js.toLowerCase(), 'no Storybook in the web build').not.toContain('storybook');
   rmSync(out, { recursive: true });
 });

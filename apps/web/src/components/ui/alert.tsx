@@ -2,17 +2,17 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
-// Inline alert (§7): 8 px radius, 4 px left bar in the strong colour, tinted fill, 20 px icon. Never auto-hides.
+// Note (DESIGN.md Notes and errors): 6 px radius, 1 px edge, tinted fill, 16 px icon. Never auto-hides.
 // Focus is only ever moved here by script (tabIndex -1), which may not match :focus-visible, so `focus:` (2.4.7).
 const alertVariants = cva(
-  "grid grid-cols-[20px_1fr] items-start gap-3 rounded-lg border border-l-4 px-4 py-3.5 text-base text-foreground [&>svg]:mt-0.5 [&>svg]:size-5 focus:outline-2 focus:outline-offset-2 focus:outline-ring",
+  "grid grid-cols-[16px_minmax(0,1fr)] items-start gap-x-3 gap-y-1 rounded-lg border px-4 py-3 text-base text-foreground [&>svg]:mt-1 [&>svg]:size-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring",
   {
     variants: {
       variant: {
-        info: "border-[#c9d3ea] border-l-primary bg-accent [&>svg]:text-primary",
-        success: "border-success-border border-l-success bg-success-muted [&>svg]:text-success",
-        warning: "border-warning-border border-l-warning bg-warning-muted [&>svg]:text-warning",
-        danger: "border-danger-border border-l-danger bg-danger-muted [&>svg]:text-danger",
+        info: "border-primary bg-accent [&>svg]:text-primary",
+        success: "border-success-border bg-success-muted [&>svg]:text-success",
+        warning: "border-warning-border bg-warning-muted [&>svg]:text-warning",
+        danger: "border-danger-border bg-danger-muted [&>svg]:text-danger",
       },
     },
     defaultVariants: { variant: "info" },
@@ -31,4 +31,4 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
   return <div data-slot="alert-description" className={cn("col-start-2 [&_p]:m-0", className)} {...props} />
 }
 
-export { Alert, AlertTitle, AlertDescription }
+export { Alert, AlertTitle, AlertDescription, alertVariants }

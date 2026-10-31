@@ -1,14 +1,15 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-// Postmark input (§7): 40 px, card fill, 1 px input line (3:1), 8 px radius; invalid = 2 px danger border.
+// Input (DESIGN.md Inputs): 40 px, card fill, 1 px rule strong (3.89:1), 4 px radius. Invalid: the danger
+// border, same width, so nothing shifts; unavailable or read-only: paper deep.
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       type={type}
       data-slot="input"
       className={cn(
-        "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground read-only:bg-muted aria-invalid:border-2 aria-invalid:border-danger",
+        "h-10 w-full min-w-0 rounded-sm border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground read-only:bg-muted aria-disabled:bg-muted aria-invalid:border-danger focus-visible:outline-offset-1",
         className
       )}
       {...props}
