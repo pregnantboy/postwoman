@@ -57,7 +57,9 @@ const CASES: [name: string, status: RunState | null, recipients: number, counts:
   ['one complaint', 'done', 1000, { delivered: 999, complained: 1 }, true],
   ['one unconfirmed', 'done', 1000, { delivered: 999, unconfirmed: 1 }, true],
   ['one rejected', 'done', 1000, { delivered: 999, rejected: 1 }, true],
-  ['one skipped', 'done', 1000, { delivered: 999, skippedUnsubscribed: 1 }, true],
+  ['one invalid', 'done', 1000, { delivered: 999, invalid: 1 }, true],
+  ['one unsent', 'done', 1000, { delivered: 999, unsent: 1 }, true],
+  ['only skipped (D-124 (9))', 'done', 1000, { delivered: 990, skippedBlacklisted: 6, skippedUnsubscribed: 4 }, false],
   ['nobody left', 'done', 0, {}, false],
 ];
 

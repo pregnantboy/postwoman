@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { FAILED_STATUSES, failedCount, type CampaignRunStatus, type RunCounts, type RunState } from '@postwoman/contracts';
+import { FAILED_STATUSES, type CampaignRunStatus, type RunCounts, type RunState } from '@postwoman/contracts';
 import type { DbWriter } from '../db/index.js';
 
 const COUNTED = ['accepted', 'delivered', 'opened', 'bounced', 'complained', 'rejected', 'failed', 'unsent', 'skipped_blacklisted', 'skipped_unsubscribed', 'invalid', 'unconfirmed'] as const;
@@ -7,20 +7,22 @@ const camel = (s: string) => s.replace(/_(\w)/g, (_, c: string) => c.toUpperCase
 const sums = sql.join(COUNTED.map((c) => sql`coalesce(sum(${sql.identifier(c)}), 0)::bigint AS ${sql.identifier(c)}`), sql`, `);
 
 // "Sent with problems" (D-110 (3a), D-117 (1)), one rule for the status page and the list. The TS and
-// SQL forms share BOUNCE_ONE_IN and contracts' FAILED_STATUSES; run-status.int.test.ts runs both on the same cases (SA-40 P2).
+// SQL forms share BOUNCE_ONE_IN and PROBLEM_STATUSES (from contracts' FAILED_STATUSES); run-status.int.test.ts runs both on the same cases (SA-40 P2).
 /** Bounced ≥ 1 in 50 recipients (2%) is a problem, in whole numbers so SQL and TS can't round apart. */
 const BOUNCE_ONE_IN = 50;
+/** The Failed row less skipped rows: a recipient blacklisted or unsubscribed after review is no problem on its own (D-124 (9)). */
+const PROBLEM_STATUSES = FAILED_STATUSES.filter((f) => !f.startsWith('skipped'));
 
-/** Null until the run is done; then true if anything failed or is unconfirmed, bounces reach 2%, or anyone complained. */
+/** Null until the run is done; then true if anything failed (skipped rows aside) or is unconfirmed, bounces reach 2%, or anyone complained. */
 export function runHasProblems(run: { status: RunState; recipientCount: number; counts: RunCounts }): boolean | null {
   if (run.status !== 'done') return null;
   const { bounced, complained, unconfirmed } = run.counts;
-  return failedCount(run.counts) + unconfirmed > 0 || (bounced > 0 && bounced * BOUNCE_ONE_IN >= run.recipientCount) || complained > 0;
+  return PROBLEM_STATUSES.reduce((sum, f) => sum + run.counts[f], 0) + unconfirmed > 0 || (bounced > 0 && bounced * BOUNCE_ONE_IN >= run.recipientCount) || complained > 0;
 }
 
 /** runHasProblems() for a campaign's latest run, as a SQL expression (null with no run or not done). Pass a qualified id: a bare column would resolve to the run's. */
 export function problemsSql(campaignId: SQL | number): SQL<boolean | null> {
-  const failed = sql.join(FAILED_STATUSES.map((f) => sql`s.${sql.identifier(f.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`))}`), sql` + `);
+  const failed = sql.join(PROBLEM_STATUSES.map((f) => sql`s.${sql.identifier(f.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`))}`), sql` + `);
   return sql<boolean | null>`(
     SELECT CASE WHEN r.status <> 'done' THEN NULL
       ELSE ${failed} + s.unconfirmed > 0 OR (s.bounced > 0 AND s.bounced * ${BOUNCE_ONE_IN} >= r.recipient_count) OR s.complained > 0 END
