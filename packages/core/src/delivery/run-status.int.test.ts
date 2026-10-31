@@ -2,7 +2,8 @@ import { failedCount, type RunCounts, type RunState } from '@postwoman/contracts
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { campaigns, createDb, createWriterDb, runMigrations } from '../index.js';
-import { runHasProblems, runStatus } from './index.js';
+import { sql } from 'drizzle-orm';
+import { problemsSql, runHasProblems, runStatus } from './index.js';
 
 // "Sent with problems" parity (D-117 (1), SA-40 P2): runHasProblems() on the status page and problemsSql
 // in the list give the same answer on every edge case, against real Postgres.
@@ -80,6 +81,21 @@ describe('Sent with problems: status page and list agree (D-117 (1))', () => {
     const attention = await campaigns.listCampaigns(app.dbRead, owner, { status: 'attention', sort: 'created_desc', page: 1, pageSize: 50 });
     expect(attention.items.map((i) => i.name).sort()).toEqual(CASES.filter((c) => c[4]).map((c) => c[0]).sort());
     expect(attention.total).toBe(attention.items.length);
+  });
+});
+
+describe('latest-run lookup (SA-44 P1)', () => {
+  it('probes campaign_runs_campaign_idx, never walks campaign_runs_pkey backwards', async () => {
+    // Many officers' runs after this campaign's, so a backward pkey walk would be the cheap-looking plan.
+    const target = await campaign('target', 'done', 10, { delivered: 10 });
+    await q(`INSERT INTO campaigns (owner_user_id, name, status) SELECT $1, 'c' || g, 'sent' FROM generate_series(1, 2000) g`, [owner]);
+    await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns)
+      SELECT id, 'campaigns/' || id || '/f.csv', 'f.csv', 'ready', '{recipient}' FROM campaigns WHERE id <> $1`, [target]);
+    await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id, status, recipient_count) SELECT campaign_id, 'initial', id, 'done', 10 FROM imports WHERE campaign_id <> $1`, [target]);
+    await q('ANALYZE');
+    const plan = (await app.db.execute(sql`EXPLAIN (COSTS OFF) SELECT ${problemsSql(target)}`)).rows.map((r) => Object.values(r)[0]).join('\n');
+    expect(plan).toContain('campaign_runs_campaign_idx');
+    expect(plan).not.toContain('campaign_runs_pkey');
   });
 });
 

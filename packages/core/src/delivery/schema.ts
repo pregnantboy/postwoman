@@ -37,7 +37,9 @@ export const campaignRuns = pgTable(
   (t) => [
     check('campaign_runs_kind_check', isIn(t.kind, ['initial', 'retry'])),
     check('campaign_runs_status_check', isIn(t.status, ['materialising', 'running', 'stopped', 'halted', 'done'])),
-    index('campaign_runs_campaign_idx').on(t.campaignId), // the status poll's latest-run lookup (FE-56)
+    // The latest-run lookup (ORDER BY id DESC LIMIT 1) of the status poll (FE-56) and problemsSql (SA-44 P1): with id in the
+    // index it is one probe; on campaign_id alone the planner walked campaign_runs_pkey backwards.
+    index('campaign_runs_campaign_idx').on(t.campaignId, t.id),
   ],
 );
 
