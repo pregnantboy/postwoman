@@ -7,6 +7,7 @@ TO_DONE = 'partial ready tested'
 MSG_DONE = 'partial ready tested'
 LIVE = 'ready tested'
 UP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
+PLANE = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
 EYE = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
 
 
@@ -36,15 +37,13 @@ body = f'''<main id="main" class="container">
         <p class="stamp stamp--badge"><span class="visually-hidden">Status: </span>Draft</p>
       </div>
       <div class="letter__tools">
-        <div class="tool">
+        <div class="tool__row">
           <a class="btn" href="preview-test.html#preview" aria-describedby="test-line">{EYE}Preview and test</a>
-          <p class="tool__line" id="test-line"><span data-hide="tested">Test recommended</span><span class="done" data-show="tested">{CHECK}Tested 10:53 am SGT, row 2</span></p>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{LIVE}">{PLANE}Send</button>
+          <button class="btn btn--primary" type="button" data-show="{LIVE}">{PLANE}Send</button>
         </div>
-        <div class="tool tool--send">
-          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{LIVE}">Send</button>
-          <button class="btn btn--primary" type="button" data-show="{LIVE}">Send to 4,812 recipients</button>
-          <p class="tool__line why" id="send-why" data-hide="{LIVE}"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="partial">To send: add a sender name.</span></p>
-        </div>
+        <p class="tool__line" id="test-line"><span data-hide="tested">Test recommended</span><span class="done" data-show="tested">{CHECK}Tested 10:53 am SGT, row 2</span></p>
+        <p class="tool__line why" id="send-why" data-hide="{LIVE}"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="partial">To send: add a sender name.</span></p>
       </div>
       <p class="letter__meta"><span class="muted" data-hide="new">Saved at 10:51 am SGT</span><span class="muted" data-show="new">Draft created at 10:12 am SGT</span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
     </header>
@@ -146,22 +145,18 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
 
   .why { font-weight: 600; color: var(--color-ink); }
   .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
-  .letter__tools { display: flex; align-items: flex-start; gap: var(--space-sm); }
-  .tool { display: grid; justify-items: start; gap: var(--space-2xs); }
-  .tool--send { justify-items: end; text-align: right; }
+  .letter__tools { display: grid; justify-items: end; gap: var(--space-2xs); text-align: right; }
+  .tool__row { display: flex; gap: var(--space-xs); }
   .tool__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
-  .tool__line.why { color: var(--color-ink); white-space: normal; max-width: 20rem; }
+  .tool__line.why { color: var(--color-ink); white-space: normal; max-width: 22rem; }
   @media (max-width: 40rem) {
     .letter__bar, .hf, .toolbar, .editor { padding-inline: var(--space-md); }
     .savenote { padding-inline: var(--space-md); }
     .hf, .hf--subject { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
     .hf__act { justify-content: flex-start; }
     .letter__bar { grid-template-columns: minmax(0, 1fr); }
-    .letter__tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
-    .tool--send { order: -1; justify-items: stretch; text-align: left; }
-    .tool--send .btn { width: 100%; }
-    .letter__bar > .letter__tools { grid-column: 1; grid-row: auto; }
-    .tool--send { grid-template-columns: minmax(0, 1fr); }
+    .letter__bar > .letter__tools { grid-column: 1; grid-row: auto; justify-items: start; text-align: left; }
+    .tool__row .btn { padding-inline: var(--space-sm); }
   }'''
 
 page('campaign-v4.html', 'Flu jab reminder, Oct 2026', 'Campaign page, UX-43f: a compose window on a sheet of letter paper.', STATES, 'new', body, CSS)
