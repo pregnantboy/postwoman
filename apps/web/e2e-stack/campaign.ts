@@ -7,12 +7,16 @@ export const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv'
 
 /**
  * Uploads a file through the To row's upload dialog (#upload) and waits for checking to end: the To
- * row then shows the count, or a file error.
+ * row then shows the count (with Review), or a file error.
  */
 export async function upload(page: Page, file: ReturnType<typeof csv>) {
   await page.locator('#sec-to').getByRole('link', { name: /^Upload (recipients|a different file)$/ }).click();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles(file);
-  await expect(page.locator('#sec-to')).not.toContainText(/Uploading…|Checking/, { timeout: 30_000 });
+  // Wait for the outcome, not just the end of "Uploading…": between the import starting and the next
+  // recipients load the row briefly reads "Nobody yet." again.
+  const row = page.locator('#sec-to');
+  await expect(row.getByRole('link', { name: 'Review' }).or(row.getByRole('alert'))).toBeVisible({ timeout: 30_000 });
+  await expect(row).not.toContainText(/Uploading…|Checking/);
 }
 
 /** Opens "Preview and test", sends the test of the previewed row to the officer, and closes the dialog. */

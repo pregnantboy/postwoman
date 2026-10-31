@@ -68,7 +68,8 @@ test('preview each row, find one, and send its test only to the test addresses (
   await expect(letter(page)).toHaveText('Dear Tan Ah Kow, your jab is ready.');
   await expect(dialog.locator('iframe[title="Email preview"]')).toHaveAttribute('sandbox', '');
   await expect(dialog.getByRole('textbox', { name: 'Address 1' })).toHaveValue(me);
-  await expect(dialog.getByText(/^No test sent yet\. Recommended\. It's sent only to the addresses below\.$/)).toBeVisible();
+  await expect(dialog.getByText('No test sent yet. Recommended.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText("It's sent only to the addresses below.", { exact: true })).toBeVisible();
   await axe(page);
   await shot(page, 'ready');
 
@@ -115,7 +116,7 @@ test('preview each row, find one, and send its test only to the test addresses (
   await expect(dialog.locator('[data-slot="alert"]').getByText(sentence)).toBeVisible({ timeout: 15_000 });
   // After a full success "Send another test" is secondary (D-122 (5)); the status line says Tested.
   await expect(dialog.getByRole('button', { name: 'Send another test' })).toBeVisible();
-  await expect(dialog.getByText(/^Tested \d{1,2}:\d{2} [ap]m SGT, row 3 It's sent only/)).toBeVisible();
+  await expect(dialog.getByText(/^Tested \d{1,2}:\d{2} [ap]m SGT, row 3$/)).toBeVisible();
   await axe(page);
   await shot(page, 'sent');
   // Editing an address brings back the primary.

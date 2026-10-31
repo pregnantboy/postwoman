@@ -1,4 +1,5 @@
 import type { EmailPreview } from '@postwoman/contracts';
+import { FieldText } from './Envelope.js';
 
 // The email preview (P-17, SA-29 S4): the email as one recipient gets it, rendered by the server with the
 // real theme. The email is its own document (preview.html, with its own CSP) in an iframe with an empty
@@ -14,8 +15,12 @@ export function Letter({ fromName, preview, src, className }: { fromName: string
       {/* Sender, then subject, then preheader, each on its own line (status.html mail__from; no middots). */}
       <p className="mb-2 grid text-sm">
         <strong>{fromName ?? 'Your sender name'}</strong>
-        <span>{preview.subject || 'No subject'}</span>
-        {preview.preheader && <span className="text-xs text-muted-foreground">{preview.preheader}</span>}
+        <span>{preview.subject ? <FieldText text={preview.subject} /> : 'No subject'}</span>
+        {preview.preheader && (
+          <span className="text-xs text-muted-foreground">
+            <FieldText text={preview.preheader} />
+          </span>
+        )}
       </p>
       {/* A sandboxed frame without scripts can't be measured, so it can't size to the email: it has a
           max height and scrolls inside (UX-31 M1). */}

@@ -248,7 +248,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
 
         {/* DOM order picker, test, letter (D-123 R4); wide, the letter sits left across both rows. */}
         <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_20rem] md:[grid-template-areas:'picker_test'_'letter_test']">
-          <section aria-labelledby="pv-h" className="grid content-start gap-3 bg-muted px-6 pt-5 max-sm:px-4 md:[grid-area:picker]">
+          <section aria-labelledby="pv-h" className={`grid content-start gap-3 bg-muted px-6 max-sm:px-4 md:[grid-area:picker] ${picking ? 'pt-5' : ''}`}>
             <h3 id="pv-h" className="sr-only">
               Preview
             </h3>
@@ -270,7 +270,8 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
               <h3 id="test-h" className="text-lg font-semibold">
                 Send a test to me
               </h3>
-              <p className="text-sm text-muted-foreground">{testStatusLine(draft.lastTest)} It's sent only to the addresses below.</p>
+              <p className="text-sm text-muted-foreground">{testStatusLine(draft.lastTest)}</p>
+              <p className="text-sm text-muted-foreground">It's sent only to the addresses below.</p>
             </div>
             <div ref={note} tabIndex={-1} className="empty:hidden focus:outline-none">
               {flush === 'failed' ? (
@@ -582,7 +583,8 @@ function RecipientPicker({
             'Saving your changes…'
           ) : row ? (
             <>
-              <strong className="tabular-nums">Row {n(row.rowNo)}</strong>, {row.recipient}
+              {/* At 320 the address gets its own line, so it doesn't break mid-word (UX-49). */}
+              <strong className="tabular-nums">Row {n(row.rowNo)}</strong>, <span className="[overflow-wrap:anywhere] max-sm:block">{row.recipient}</span>
             </>
           ) : (
             'Loading the first recipient…'
@@ -598,11 +600,12 @@ function RecipientPicker({
           This is the last recipient.
         </span>
       </div>
-      <form role="search" className="flex gap-2" onSubmit={(e) => void run(e)}>
+      {/* Under 24rem the input takes the line and Find goes under it. */}
+      <form role="search" className="flex flex-wrap gap-2" onSubmit={(e) => void run(e)}>
         <label htmlFor="pt-find" className="sr-only">
           Find a recipient by email address or row number
         </label>
-        <Input id="pt-find" type="search" placeholder="Row number or email address" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input id="pt-find" type="search" placeholder="Row number or email address" className="min-w-0 flex-[1_1_14rem]" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button type="submit" variant="outline">
           <SearchIcon aria-hidden="true" />
           Find

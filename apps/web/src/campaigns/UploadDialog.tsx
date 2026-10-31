@@ -10,6 +10,7 @@ import { useContactUrl } from '../contact.js';
 import { cancelUpload, checkFile, fileSize, focusIfInTo, rowError, sampleCsv, startUpload, useUpload, type FileProblem } from '../recipients/upload.js';
 import { leftOutCount } from '../recipients/Review.js';
 import { useDraft } from './CampaignLayout.js';
+import { FieldChip } from './Envelope.js';
 import { NEXT } from './sections.js';
 import { useTemplateCheck } from './templateCheck.js';
 
@@ -150,7 +151,7 @@ export function RecipientsLine() {
     return (
       <span className="grid gap-1">
         <span>
-          <strong>Uploading…</strong> {upload.file.name}, {fileSize(upload.file.size)}. <span className="tabular-nums">{upload.pct}% uploaded.</span>
+          <strong className="text-primary">Uploading…</strong> {upload.file.name}, {fileSize(upload.file.size)}. <span className="tabular-nums">{upload.pct}% uploaded.</span>
         </span>
         <progress value={upload.pct} max={100} aria-label="Upload progress" className="w-full">
           {upload.pct}%
@@ -180,7 +181,7 @@ export function RecipientsLine() {
     ) : (
       <span className="grid gap-1">
         <span>
-          <strong>Checking…</strong> {checking.filename}, uploaded.
+          <strong className="text-primary">Checking…</strong> {checking.filename}, uploaded.
         </span>
         <span className="tabular-nums">Checking rows… {n(checking.rowCount)} checked so far. You can keep working.</span>
       </span>
@@ -282,17 +283,17 @@ function ColumnsNeeded({ fields }: { fields: string[] }) {
   if (!fields.length) {
     return (
       <p>
-        Your file needs a column named <code>recipient</code> with email addresses. Add more columns if you want to personalise the message.
+        Your file needs a column named <strong>recipient</strong> with email addresses. Add more columns if you want to personalise the message.
       </p>
     );
   }
   return (
     <p>
-      Your file needs a column named <code>recipient</code> with email addresses, and a column for each field in your message:{' '}
+      Your file needs a column named <strong>recipient</strong> with email addresses, and a column for each field in your message:{' '}
       {fields.map((f, i) => (
         <span key={f}>
           {i > 0 && ', '}
-          <code>{f}</code>
+          <FieldChip>{f}</FieldChip>
         </span>
       ))}
       .
@@ -329,7 +330,7 @@ function UploadZone({ onFile, button }: { onFile: (file: File) => void; button: 
     >
       <UploadIcon className="mx-auto mb-2 size-8 text-muted-foreground" aria-hidden="true" />
       <p className="mb-3">Drag a CSV file here, or</p>
-      <Button ref={button} type="button" onClick={() => input.current?.click()}>
+      <Button ref={button} type="button" variant="outline" onClick={() => input.current?.click()}>
         Choose file
       </Button>
       <input
@@ -367,7 +368,7 @@ function BrowserProblem({ problem, keeping }: { problem: { name: string } & File
             : [
                 "We couldn't find a recipient column",
                 <>
-                  Your columns are: {'columns' in problem && problem.columns.join(', ')}. Rename the column with email addresses to <code>recipient</code>, save the file, and upload it again.
+                  Your columns are: {'columns' in problem && problem.columns.join(', ')}. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.
                 </>,
               ];
   return (
