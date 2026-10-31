@@ -55,6 +55,7 @@ export function RenameDialog({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent
+        className="sm:max-w-[34rem]"
         aria-describedby={undefined}
         onOpenAutoFocus={(e) => {
           e.preventDefault();

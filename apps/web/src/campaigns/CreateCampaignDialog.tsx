@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { CircleAlertIcon } from 'lucide-react';
-import { CAMPAIGN_NAME_MAX, type CampaignKind, type CreatedCampaign } from '@postwoman/contracts';
+import { CAMPAIGN_NAME_MAX, type CreatedCampaign } from '@postwoman/contracts';
 import { Field } from '@/components/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,11 +11,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { api } from '../api.js';
 import { useContactUrl } from '../contact.js';
 
-// J1 and wireframe 01 frame 1. Legacy: legacy/frontend/src/components/dashboard/create/create-modal/CreateModal.tsx.
-const KINDS: { value: CampaignKind; label: string; hint: string }[] = [
-  { value: 'standard', label: 'Email', hint: 'Most campaigns' },
-  { value: 'protected', label: 'Password-protected email', hint: 'Sensitive content, unlocked with a password per recipient' },
-];
+// J1 and wireframe 01 frame 1, in Envelope (list.html #create). Legacy:
+// legacy/frontend/src/components/dashboard/create/create-modal/CreateModal.tsx. "Password-protected email"
+// is hidden until J6 is built (D-110 (3b)), so every new campaign is a standard email.
 
 /** A shadcn dialog (a form, so not alert-dialog; visual-design §7). `onClose` hands focus back to whatever opened it. */
 export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -23,7 +21,6 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
   const navigate = useNavigate();
   const contactUrl = useContactUrl();
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<CampaignKind>('standard');
   const [nameError, setNameError] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,7 +38,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
     if (problem) return nameRef.current?.focus();
     setBusy(true);
     try {
-      const made = await api<CreatedCampaign>('POST', '/api/campaigns', { name: value, kind });
+      const made = await api<CreatedCampaign>('POST', '/api/campaigns', { name: value, kind: 'standard' });
       created.current = true;
       // The draft loads from the writer on the next page (arch §5.4); focus goes to its heading.
       // The new draft's campaign page, its name focused (D-090; campaign-page.html "new").
@@ -55,7 +52,6 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
   // Cancel or Escape starts the next opening fresh (a server error keeps the dialog open, so it keeps the typing).
   const close = () => {
     setName('');
-    setKind('standard');
     setNameError('');
     setFailed(false);
     setBusy(false);
@@ -65,6 +61,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent
+        className="sm:max-w-[34rem]"
         aria-describedby={undefined}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -94,36 +91,6 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
               aria-describedby={`campaign-name-hint${nameError ? ' campaign-name-error' : ''}`}
             />
           </Field>
-          <fieldset aria-describedby="campaign-kind-hint">
-            <legend className="text-base font-semibold">Type</legend>
-            <p id="campaign-kind-hint" className="mt-1 mb-3 text-sm text-muted-foreground">
-              You can't change this later.
-            </p>
-            <div className="grid gap-3">
-              {KINDS.map((k) => (
-                <div key={k.value} className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 has-[:checked]:border-primary">
-                  <input
-                    type="radio"
-                    id={`kind-${k.value}`}
-                    name="kind"
-                    value={k.value}
-                    checked={kind === k.value}
-                    onChange={() => setKind(k.value)}
-                    aria-describedby={`kind-${k.value}-hint`}
-                    className="mt-1 size-[18px] accent-primary"
-                  />
-                  <div>
-                    <label htmlFor={`kind-${k.value}`} className="font-semibold">
-                      {k.label}
-                    </label>
-                    <p id={`kind-${k.value}-hint`} className="text-sm text-muted-foreground">
-                      {k.hint}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </fieldset>
           {failed && (
             <Alert variant="danger">
               <CircleAlertIcon aria-hidden="true" />

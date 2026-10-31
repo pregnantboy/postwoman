@@ -20,7 +20,7 @@ const capture = async (page: Page, name: string) => {
   await page.screenshot({ path: `${dir}/${name}-1280-forced-colors.png`, fullPage: true });
   await page.emulateMedia({ forcedColors: 'none' });
   await page.setViewportSize({ width: 320, height: 900 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} reflows at 320 px`).toBe(320);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name} reflows at 320 px` }).toBe(320); // settles a frame after the resize
   await page.screenshot({ path: `${dir}/${name}-320.png`, fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
@@ -96,7 +96,6 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await capture(page, '05-create-dialog-error');
-  await focusShot(page, page.getByRole('radio', { name: 'Password-protected email' }), 'radio-card');
   await focusShot(page, page.getByRole('dialog').getByRole('button', { name: 'Cancel' }), 'dialog-outline-button');
   await page.getByRole('textbox', { name: 'Campaign name' }).fill('Flu jab reminder, Oct 2026');
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
@@ -121,7 +120,6 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
     await page.goto('/campaigns');
     await page.getByRole('button', { name: 'Create campaign' }).click();
     await page.getByRole('textbox', { name: 'Campaign name' }).fill(`Campaign ${i}`);
-    if (i % 3 === 0) await page.getByRole('radio', { name: 'Password-protected email' }).check();
     await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
     await page.getByRole('heading', { level: 1, name: `Campaign ${i}` }).waitFor();
   }

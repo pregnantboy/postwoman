@@ -107,7 +107,8 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
 
   await page.getByRole('link', { name: 'Back to campaigns' }).click();
   const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ }).first();
-  await expect(row.getByText('Sent', { exact: true })).toBeVisible();
+  // D-110 (3a): 1 bounce in 3 is over 2%, so the list's chip warns (SA-37 E10).
+  await expect(row.getByRole('cell').first()).toHaveText('Sent with problems');
 });
 
 test('a run that ends with nobody left says so, with no table (9f)', async ({ page }) => {
