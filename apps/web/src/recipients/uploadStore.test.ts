@@ -87,6 +87,17 @@ describe('startUpload', () => {
     expect(calls.some(([, path]) => path.endsWith('/imports'))).toBe(false);
   });
 
+  it('Cancel after the file reached S3 but before it was registered still registers nothing', async () => {
+    const p = fakePut();
+    const done = startUpload(8, file(), p.put);
+    await tick();
+    p.settle(); // the PUT finished; registration is the next step
+    cancelUpload(8);
+    expect(await done).toBe('cancelled');
+    expect(uploadOf(8)).toBeNull();
+    expect(calls.some(([, path]) => path.endsWith('/imports'))).toBe(false);
+  });
+
   it('a new file replaces a running upload, and the old one settling never writes over it', async () => {
     const a = fakePut();
     const b = fakePut();

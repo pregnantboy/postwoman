@@ -123,6 +123,7 @@ export async function startUpload(campaignId: number, file: File, put = putFile)
     if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled while the URL was being signed
     running = put(url, file, (pct) => !cancelled && mine({ kind: 'uploading', file, pct }));
     await running.done;
+    if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled after the PUT: don't register it
     await api<StartedImport>('POST', `/api/campaigns/${campaignId}/imports`, { key, filename: file.name });
     mine(null);
     return 'imported';
