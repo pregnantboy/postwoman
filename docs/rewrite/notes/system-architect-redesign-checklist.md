@@ -427,3 +427,4 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | Leave guard | pass | `UploadDialog.tsx:295-318` | `useBlocker` on route change plus `beforeunload`; leaving cancels the upload |
 | Gates | pass (author) | | lint, typecheck, unit 659, mocked e2e 36, stack `run-status.spec.ts` 4/4 |
 | "one failed" case (232815a) | pass | `run-status.int.test.ts` CASES | Done run with `failed: 1` → true on list, page and rule; closes the e9630ec gap |
+| Cancel after the PUT (ef2151b) | pass | `upload.ts` `startUpload` | `cancelled` checked before `POST …/imports`; test cancels in the PUT's settle tick, asserts no /imports POST, fails without the line. Notes (a), (b) left as is with reasons (401 redirects in `api()`; Keep stays pressable); accepted |
