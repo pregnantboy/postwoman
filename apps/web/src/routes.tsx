@@ -53,8 +53,8 @@ export const routes: RouteObject[] = [
             // The campaign page and its full-width views (D-090, D-093 (2)); the wizard's steps are gone.
             children: [
               { index: true, lazy: () => import('./campaigns/CampaignPage.js') },
-              // Own chunk: only this view needs the editor (D-069 (4), S-031s T8).
-              { path: 'message', lazy: () => import('./campaigns/MessageView.js') },
+              // The message is written on the campaign page now (D-120 (1)); old links land there.
+              { path: 'message', element: <Navigate to=".." replace /> },
               { path: 'to', lazy: () => import('./recipients/ToView.js') },
               // Old wizard URLs still land somewhere sensible.
               { path: 'recipients', element: <Navigate to="../to" replace /> },

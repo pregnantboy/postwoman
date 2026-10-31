@@ -14,5 +14,9 @@ export default defineConfig({
     },
   },
   // Dev server only: the api serves the built SPA in AWS (D-027).
-  server: { proxy: { '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:3000' } },
+  // Test output under apps/web isn't app code: a trace written mid-run would otherwise reload the page.
+  server: {
+    proxy: { '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:3000' },
+    watch: { ignored: ['**/test-results*/**', '**/playwright-report/**', '**/ux-review/**', '**/storybook-static/**'] },
+  },
 });

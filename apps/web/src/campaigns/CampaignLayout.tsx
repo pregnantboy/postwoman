@@ -29,10 +29,7 @@ import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftS
 // mockups/campaign-page.html; the stepper and Review page it replaces are gone (D-093).
 
 /** Views with their own URL under the campaign page, for the tab title. */
-const VIEWS = [
-  { path: 'message', label: 'Message' },
-  { path: 'to', label: 'To' },
-] as const;
+const VIEWS = [{ path: 'to', label: 'To' }] as const;
 const FIELD_LABEL: Record<Field, string> = { fromName: 'Sender name', subject: 'Subject', previewText: 'Preview text', bodyHtml: 'Message', replyTo: 'Replies go to' };
 
 /** Location state a view sends back to the campaign page, to focus that section's heading. */

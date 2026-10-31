@@ -5,9 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { clock } from '../api.js';
 import { PageHeading } from '../shell.js';
-import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, textOf, type Blocker, type Section } from './blockers.js';
+import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, type Blocker, type Section } from './blockers.js';
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
-import { Breakable } from './Breakable.js';
 import { FromSection } from './FromSection.js';
 import { RunStatusPage } from './RunStatus.js';
 import { SendDialog } from './SendDialog.js';
@@ -15,7 +14,8 @@ import { Preview } from './Preview.js';
 import { RenameDialog } from './RenameDialog.js';
 import { TestDialog } from './TestDialog.js';
 import { RecipientsActions, RecipientsLine, UploadDialog } from './UploadDialog.js';
-import { FieldRow, focusSection, NEXT } from './sections.js';
+import { FieldRow, focusSection } from './sections.js';
+import { focusMessageField, MessageFields } from './MessageView.js';
 
 // The campaign page as the v4 compose window (D-118..D-120, D-123; ux/redesign/envelope/campaign-v4.html,
 // DESIGN.md Compose window): one sheet with the title bar (name, stamp, saved line, Rename, then "Preview
@@ -175,19 +175,10 @@ function DraftPage() {
           <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions />}>
             <RecipientsLine />
           </FieldRow>
-          <FieldRow
-            section="message"
-            next={next === 'message'}
-            fixes={fixes('message')}
-            className="border-b-0"
-            actions={
-              <Button asChild variant="outline" className={next === 'message' ? NEXT : undefined}>
-                <Link to="message">{status('message') === 'todo' && !message.subject?.trim() ? 'Write message' : 'Edit message'}</Link>
-              </Button>
-            }
-          >
-            <MessageSummary fields={fields} />
-          </FieldRow>
+          {/* Subject, Preview text, the toolbar and the body: one landing named Message (DESIGN.md, D-123). */}
+          <div id="sec-message" tabIndex={-1} role="group" aria-label="Message" className="focus:outline-2 focus:-outline-offset-2 focus:outline-ring">
+            <MessageFields fixes={fixes('message')} />
+          </div>
         </div>
       </article>
 
@@ -208,6 +199,8 @@ function DraftPage() {
   /** Send's focus move; From's sender name when it holds unsaved changes. */
   function focusOpen(section: Section | undefined) {
     if (fromDirty) return document.getElementById('from-name')?.focus();
+    // A message blocker focuses the field it names; a body blocker the body (D-123).
+    if (section === 'message') return focusMessageField(blockers.find((b) => b.section === 'message')?.field);
     if (section) focusSection(section);
   }
 }
@@ -233,55 +226,6 @@ function TestLine() {
     </p>
   );
 }
-
-/** Text with each {{field}} shown as the field token (components.md FieldToken; UX-31 L3). */
-function WithTokens({ text }: { text: string }) {
-  const parts = text.split(/(\{\{\s*\w+\s*\}\})/);
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (i % 2 === 0) return i > 0 ? part.replace(/^[,.;:!?)]+/, '') : part;
-        // Punctuation right after a token stays on its line (UX-39): token and punctuation share one
-        // non-wrapping box; the token itself still breaks at underscores.
-        const punct = /^[,.;:!?)]+/.exec(parts[i + 1] ?? '')?.[0] ?? '';
-        return (
-          <span key={i} className="inline-flex items-baseline">
-            <span className="mx-px inline-flex flex-wrap rounded-[calc(var(--radius)*0.6)] border border-[#c9d3ea] bg-accent px-1.5 text-[0.9375em] font-semibold text-primary">
-              <Breakable text={part} />
-            </span>
-            {punct}
-          </span>
-        );
-      })}
-    </>
-  );
-}
-
-function MessageSummary({ fields }: { fields: string[] }) {
-  const { message } = useDraft();
-  const subject = message.subject?.trim() ?? '';
-  const body = textOf(message.bodyHtml ?? '');
-  if (!subject && !body) {
-    return (
-      <>
-        <p>Not written</p>
-        <p className="text-sm text-muted-foreground">A subject and the email. Type {'{{'} to add a field from your recipients file.</p>
-      </>
-    );
-  }
-  const shown = fields.filter((f) => f !== 'recipient');
-  const line = body.length > 60 ? `${body.slice(0, 60).trimEnd()}…` : body;
-  return (
-    <>
-      <p className="font-semibold">{subject ? <WithTokens text={subject} /> : 'No subject yet'}</p>
-      <p className="text-sm text-muted-foreground">
-        {line ? <WithTokens text={line} /> : 'No message yet'}
-        {shown.length > 0 && <Breakable text={` · uses ${shown.length} ${shown.length === 1 ? 'field' : 'fields'}: ${shown.join(', ')}`} />}
-      </p>
-    </>
-  );
-}
-
 
 /** The lazy route's export (routes.tsx). */
 export { CampaignPage as Component };

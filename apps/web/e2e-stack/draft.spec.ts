@@ -23,8 +23,6 @@ async function newDraft(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
-  await page.getByRole('link', { name: 'Write message' }).click();
-  await expect(page.getByRole('textbox', { name: 'Subject' })).toBeFocused();
   return page.url();
 }
 /** A compose-window row, also its focus landing (DESIGN.md Compose window). */
@@ -86,7 +84,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await expect(page.getByText('Recipients see: Ministry of Health via Postman')).toBeVisible();
   // Leaving with unsaved From changes asks first (D-095).
-  await page.getByRole('link', { name: 'Write message' }).click();
+  await page.getByRole('link', { name: 'Back to campaigns' }).click();
   await expect(page.getByRole('alertdialog', { name: 'Leave without saving?' })).toBeVisible();
   await page.getByRole('button', { name: 'Stay on this page' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
@@ -94,11 +92,8 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await expect(page.getByRole('status').filter({ hasText: 'Sender saved.' })).toBeAttached();
   await expect(row(page, 'from')).toContainText(/Ministry of Health via Postman\s*Replies go to /);
 
-  // Message: its own view; subject and preview text autosave; Done returns focus to its section.
-  await page.getByRole('link', { name: 'Write message' }).click();
-  await expect(page).toHaveTitle('Message · Steps · Postman');
-  await expect(page.getByRole('textbox', { name: 'Subject' })).toBeFocused();
-  await page.keyboard.type('Hello {{name}}');
+  // Message: on the sheet (D-120 (1)); subject and preview text autosave.
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Hello {{name}}');
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('Your jab is ready');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}');
@@ -107,9 +102,6 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await expect(page.locator('.field-token[data-field="name"]')).toBeVisible();
   await expect(page.locator('.field-token.unknown')).toHaveCount(0);
   await axe(page);
-  await page.getByRole('link', { name: 'Done' }).click();
-  await expect(row(page, 'message')).toBeFocused();
-  await expect(row(page, 'message')).toContainText('Hello {{name}}');
   await expect(page.getByText('To send: add recipients.')).toBeVisible();
   // With fields and no file, the test waits for recipients (D-086), and the preview shows the fields.
   await expect(page.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
@@ -160,7 +152,7 @@ test('another tab saved first: nothing is overwritten, the officer copies and lo
   await page.getByRole('button', { name: 'Load the latest version' }).click();
   await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('From the other tab');
   await expect(page.getByRole('textbox', { name: 'Subject' })).not.toHaveAttribute('readonly', '');
-  await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Two tabs' })).toBeFocused();
   await expect(page.getByRole('status').filter({ hasText: 'Loaded the version saved at' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Your earlier changes (not saved)' })).toContainText('From this tab');
   await page.getByRole('button', { name: 'Close' }).click();

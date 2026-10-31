@@ -102,19 +102,16 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('heading', { level: 1, name: 'Flu jab reminder, Oct 2026' }).waitFor();
   await capture(page, '05-campaign-page');
   await focusShot(page, page.getByRole('button', { name: 'Send', exact: true }), 'unavailable-button');
-  await focusShot(page, page.getByRole('button', { name: 'Schedule' }), 'unavailable-outline-button');
+  await focusShot(page, page.getByRole('button', { name: 'Preview and test' }), 'unavailable-outline-button');
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Your free flu jab is ready');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear residents, your flu vaccination is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await capture(page, '06-message-view');
-  await focusShot(page, page.getByRole('link', { name: 'Done' }), 'link-as-button');
-  await page.getByRole('link', { name: 'Done' }).click();
-  await capture(page, '07-campaign-page-half');
+  await capture(page, '06-campaign-page-half');
+  await focusShot(page, page.locator('#sec-to').getByRole('link', { name: 'Upload recipients' }), 'link-as-button');
 
   for (let i = 2; i <= 12; i++) {
     await page.goto('/campaigns');
@@ -133,7 +130,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
 
   await page.goto('/campaigns?q=Flu');
   await page.getByRole('link', { name: 'Flu jab reminder, Oct 2026' }).click();
-  await page.getByRole('heading', { level: 1, name: 'Message' }).waitFor();
+  await page.getByRole('textbox', { name: 'Subject' }).waitFor();
   const other = await context.newPage();
   await other.goto(page.url());
   await other.getByRole('textbox', { name: 'Subject' }).fill('From the other tab');

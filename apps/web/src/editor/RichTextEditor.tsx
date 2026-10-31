@@ -108,11 +108,20 @@ interface Props {
   /** Focus left the whole editor: text, toolbar, menus and dialogs count as inside (autosave on blur). */
   onBlur?: () => void;
   /** `focus()` puts the caret back in the text, e.g. from a Review blocker link. */
-  ref?: Ref<{ focus: () => void }>;
+  ref?: Ref<EditorHandle>;
+  /** Called once the editor exists (it loads on first use on the campaign page, D-121). */
+  onReady?: () => void;
+  /** Drawn on the compose window's sheet: no frame of its own (campaign-v4.html). */
+  onSheet?: boolean;
+}
+export interface EditorHandle {
+  focus: () => void;
+  /** Caret at the end, then `text` as if typed: the keys pressed before the editor loaded (D-121). */
+  typeAtEnd: (text: string) => void;
 }
 
 
-export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref }: Props) {
+export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref, onReady, onSheet = false }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
@@ -156,6 +165,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
       onUpdate: ({ editor }) => changed.current(toStored(editor.getHTML())),
     });
     setEditor(e);
+    onReady?.();
     return () => e.destroy();
   }, []); // value is the initial content only
 
@@ -174,7 +184,14 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
     if (editor!.isEditable === readOnly) editor!.setEditable(!readOnly, false); // no update event, so no autosave
   }, [editor, describedBy, invalid, readOnly]);
 
-  useImperativeHandle(ref, () => ({ focus: () => editor?.view.focus() }), [editor]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => editor?.view.focus(),
+      typeAtEnd: (text) => void editor?.chain().focus('end').insertContent(text, { applyInputRules: true }).run(),
+    }),
+    [editor],
+  );
 
   const open = (d: Dialogs) => {
     // Caret in a link: edit the whole link.
@@ -199,7 +216,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
   };
 
   return (
-    <div className="rte rounded-xl border border-input bg-card" onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
+    <div className={onSheet ? 'rte rte--sheet' : 'rte rounded-xl border border-input bg-card'} onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
       {editor && !readOnly && (
         <Toolbar
           editor={editor}
@@ -375,7 +392,9 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
       };
       // Visible tooltip on hover and keyboard focus (title only shows on hover). aria-hidden: the
       // name is already aria-label and the shortcut aria-keyshortcuts.
-      const tip = item.shortcut ? `${item.label} (${item.shortcut.replace('Control', isMac ? 'Cmd' : 'Ctrl')})` : item.label;
+      const named = item.shortcut ? `${item.label} (${item.shortcut.replace('Control', isMac ? 'Cmd' : 'Ctrl')})` : item.label;
+      // Unavailable: the reason shows in the tooltip too, not only to screen readers (D-124 (2)).
+      const tip = item.unavailable ? `${named}. ${item.unavailable}` : named;
       const why = (
         <>
           <span className="rte-tip" aria-hidden="true">

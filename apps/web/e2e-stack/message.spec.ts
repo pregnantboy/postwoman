@@ -16,17 +16,15 @@ const axe = async (page: Page) =>
   ).toEqual([]);
 
 test('message fields save without a button and survive a reload', async ({ page }) => {
-  const email = await signIn(page);
+  await signIn(page);
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('textbox', { name: 'Campaign name' }).fill('Dengue alert');
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dengue alert' })).toBeFocused();
 
-  await page.getByRole('link', { name: 'Write message' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Message' })).toBeVisible();
-  await expect(page.getByText(`replies to ${email}`, { exact: false })).toBeVisible();
+  // The message is written on the campaign page (D-120 (1)); From is in its row above.
+  await expect(page.locator('#sec-from')).toContainText('Add the sender name citizens will see');
   const subject = page.getByRole('textbox', { name: 'Subject' });
-  await expect(subject).toBeFocused(); // empty subject first (campaign-page.html)
   await subject.fill('Dengue cluster near you');
   const preview = page.getByRole('textbox', { name: /^Preview text/ });
   await preview.fill('  Check your home\n for stagnant water  ');
@@ -44,9 +42,6 @@ test('message fields save without a button and survive a reload', async ({ page 
   await expect(page.getByRole('textbox', { name: /^Preview text/ })).toHaveValue('Check your home for stagnant water');
   await expect(page.getByRole('textbox', { name: 'Message' })).toContainText('Dear residents, please check for stagnant water.');
 
-  await page.getByRole('link', { name: 'Done' }).click();
-  await expect(page.locator('#sec-message')).toBeFocused();
-  await expect(page.locator('#sec-message').getByText('Dengue cluster near you')).toBeVisible();
   // The inbox line above the preview uses the preview text, not the body.
   await expect(page.getByRole('region', { name: 'Preview' }).getByText('Check your home for stagnant water')).toBeVisible();
   await axe(page);

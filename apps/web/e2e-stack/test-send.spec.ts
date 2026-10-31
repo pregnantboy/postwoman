@@ -35,12 +35,10 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}} ${name}`);
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}, your jab is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\nnot-an-email,Bad\nlim.mei@example.com,Again\n'));
   await expect(page.locator('#sec-to')).toBeFocused(); // choosing the file hands focus to the To row (DESIGN.md Upload dialog)
   await expect(page.locator('#test-line')).toHaveText('No test sent yet. Recommended.');
@@ -95,11 +93,8 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   expect(JSON.stringify(sent.map((m) => [m.to, m.cc, m.bcc]))).not.toContain('lim.mei@example.com');
 
   // A change to the message makes the test out of date: Recommended again, never blocking (D-106).
-  await page.getByRole('link', { name: 'Edit message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Changed');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
-  await expect(page.locator('#sec-message')).toBeFocused();
   // As soon as the edit saves (the save says so), and still after a reload.
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test /);
   await page.reload();
@@ -117,12 +112,10 @@ test('the test dialog: 5 addresses at most, the rate limit, refused addresses, o
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
   const id = Number(new URL(page.url()).pathname.split('/')[2]);
-  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Flu jab for {{name}}');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
 
   await page.getByRole('button', { name: 'Preview and test' }).click();
@@ -178,23 +171,19 @@ test('removing a field the file lacks clears the To flag and allows a test, with
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Hello {{name}}');
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('At {{clinic}}');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await upload(page, csv('nameonly.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
   // The flag is a note on the To row (D-083), with its own focus landing for 8g.
   await expect(page.locator('#sec-to').getByText("Message uses {{clinic}}, which isn't in your recipients.")).toBeVisible();
   const sendTest = page.getByRole('button', { name: 'Preview and test' });
   await expect(sendTest).toHaveAttribute('aria-disabled', 'true');
 
-  await page.getByRole('link', { name: 'Edit message' }).click();
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await expect(page.locator('#sec-to').getByText(/Message uses/)).toHaveCount(0);
   await expect(sendTest).not.toHaveAttribute('aria-disabled');
 });
@@ -208,12 +197,10 @@ test('the row picker fits long column names without overlap, in the order the me
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Your appointment, {{name}}');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('At {{clinic}}, {{clinic_address}} on {{appointment_date}} at {{appointment_time}}. Ref {{a_very_long_reference_number_column}}.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await upload(page, 
     csv(
       'long.csv',
@@ -262,15 +249,11 @@ test('the row picker fits long column names without overlap, in the order the me
   expect(Math.round(send.width)).toBe(Math.round(cancel.width));
   await page.screenshot({ path: 'ux-review/fix-testdialog-open-320.png' });
   await page.keyboard.press('Escape');
-  // The Message section's field tokens and "uses N fields" break at underscores too.
-  expect(await page.getByText(/uses 6 fields/).locator('wbr').count()).toBeGreaterThanOrEqual(5); // at least the long name's
   // "Preview and test" and Send sit side by side at 320 (D-120 (2)), both on screen.
   const sendB = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!;
   const previewB = (await page.getByRole('button', { name: 'Preview and test' }).boundingBox())!;
   expect(previewB.x + previewB.width).toBeLessThanOrEqual(sendB.x);
   expect(sendB.x + sendB.width).toBeLessThanOrEqual(320);
-  // A comma after a field token never starts a line (it shares the token's box).
-  await expect(page.locator('span.inline-flex.items-baseline', { hasText: '{{clinic}},' })).toHaveCount(1);
   await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
   await page.locator('#sec-message').screenshot({ path: 'ux-review/fix-message-summary-320.png' });
 });

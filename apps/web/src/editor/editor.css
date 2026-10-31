@@ -136,3 +136,25 @@
     outline: 2px solid Highlight;
   }
 }
+
+/* On the compose window's sheet (campaign-v4.html, DESIGN.md Message on the sheet): no frame of its own;
+   the toolbar is a paper band under the header fields and the body is written on the card. The idle body
+   before the editor loads (D-121) uses the same classes, so nothing moves when it wakes. */
+.rte--sheet .rte-toolbar {
+  border-radius: 0;
+  padding: 0.5rem 2.5rem;
+}
+.rte--sheet .rte-body .tiptap,
+.rte-idle .tiptap {
+  min-height: 18rem;
+  padding: 1.5rem 2.5rem;
+}
+@media (width < 40rem) {
+  .rte--sheet .rte-toolbar {
+    padding-inline: 1rem;
+  }
+  .rte--sheet .rte-body .tiptap,
+  .rte-idle .tiptap {
+    padding-inline: 1rem;
+  }
+}

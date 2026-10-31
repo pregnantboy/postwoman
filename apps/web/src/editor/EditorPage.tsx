@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Page } from '../routes.js';
-import { RichTextEditor } from './RichTextEditor.js';
+import { RichTextEditor, type EditorHandle } from './RichTextEditor.js';
 
 // Test harness for the editor's Playwright specs (apps/web/e2e). Not linked from the app.
 // ?readonly=1 and ?error=1 exercise those props. Hosts are legacy's allowedImageSources
@@ -13,7 +13,7 @@ export function Component() {
   const query = new URLSearchParams(location.search);
   const [html, setHtml] = useState(SAMPLE);
   const [blurs, setBlurs] = useState(0);
-  const editor = useRef<{ focus: () => void }>(null);
+  const editor = useRef<EditorHandle>(null);
   return (
     <Page title="Editor">
       <p id="message-label">Message</p>

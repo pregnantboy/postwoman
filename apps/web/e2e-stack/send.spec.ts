@@ -28,12 +28,10 @@ async function readyCampaign(page: Page, name: string, rows: string[], { test: w
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('link', { name: 'Write message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}}, ${name}`);
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}, your jab is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await upload(page, csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
   if (!withTest) return;
   await page.getByRole('button', { name: 'Preview and test' }).click();
@@ -373,10 +371,8 @@ test('a changed message after a test reads "Changed since your last test" and th
   test.setTimeout(120_000);
   await signIn(page);
   await readyCampaign(page, `Changed ${Date.now()}`, [`c1+${Date.now()}@example.com`]);
-  await page.getByRole('link', { name: 'Edit message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('A new subject');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m SGT\)$/);
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -405,11 +401,8 @@ test('a save that fails just before Send keeps the dialog open, says nothing was
     r.request().method() === 'PUT' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":""}' }) : r.continue(),
   );
   // An edit the server never gets, carried back to the campaign page.
-  await page.getByRole('link', { name: 'Edit message' }).click();
   await page.getByRole('textbox', { name: 'Subject' }).fill('Not saved');
   await expect(page.getByText("We couldn't save your changes. Check your connection.")).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
-  await page.getByRole('alertdialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave anyway' }).click();
 
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
