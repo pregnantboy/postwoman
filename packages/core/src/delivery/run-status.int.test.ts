@@ -56,6 +56,7 @@ const CASES: [name: string, status: RunState | null, recipients: number, counts:
   ['bounced at 2%', 'done', 50, { delivered: 49, bounced: 1 }, true],
   ['one complaint', 'done', 1000, { delivered: 999, complained: 1 }, true],
   ['one unconfirmed', 'done', 1000, { delivered: 999, unconfirmed: 1 }, true],
+  ['one failed', 'done', 1000, { delivered: 999, failed: 1 }, true],
   ['one rejected', 'done', 1000, { delivered: 999, rejected: 1 }, true],
   ['one invalid', 'done', 1000, { delivered: 999, invalid: 1 }, true],
   ['one unsent', 'done', 1000, { delivered: 999, unsent: 1 }, true],
