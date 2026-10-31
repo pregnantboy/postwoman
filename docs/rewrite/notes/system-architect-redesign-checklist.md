@@ -412,3 +412,17 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 
 **D-124 (a683335, da1f56b):** (9) skipped rows (blacklisted or unsubscribed after review) alone no longer make "Sent with problems"; they still count in Failed. SA-44 reviews the rule, SQL and parity change: parity CASES must flip "one skipped" to false and keep failed/rejected/unsent/invalid true. (8) the status page shows the postmark; E10 is checked as "same outcome from the same flag". (10) migration 0009 accepted.
 | D-124 (9) e9630ec | pass, one test gap | `packages/core/src/delivery/run-status.ts:14`, `int.test.ts` CASES | `PROBLEM_STATUSES` = FAILED_STATUSES less both skipped, shared by TS and SQL; `failedCount` and the Failed row unchanged; "only skipped" false, invalid/unsent/rejected true. Gap: no done-run case with `failed: 1` (failed appears only in "not done"); add "one failed" → true |
+
+### SA-44, fullstack-engineer-2, 6ba71ea (FE-80 logic) and ad84173 (status outcome)
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| E10 same outcome (D-124 (8)) | pass | `apps/web/src/campaigns/RunStatus.tsx` `lookOf` | Reads `run.problems`, the flag behind the list chip; no client rule; tests per branch. Page/list agreement e2e to follow FE-72/FE-74 |
+| D-083 (5) browser checks first | pass | `UploadDialog.tsx:44-47` | `checkFile` before any request; the server checks again |
+| One upload per campaign | pass | `recipients/upload.ts` `startUpload`, `mine` | A replaced upload can't write over its successor; `uploadStore.test.ts` "a new file replaces…" |
+| Cancel after the PUT | minor fail | `upload.ts` `startUpload` | `cancelled` is checked after signing but not before `POST …/imports`: Cancel upload or "Leave and cancel the upload" during that POST still registers the import, and the file starts checking. Add `if (cancelled) throw new DOMException('cancelled', 'AbortError')` after `await running.done`, with a test |
+| Error copy | note | `upload.ts` `rowError`, catch | Any `ApiError` from signing or registering (incl. a 401 or a 4xx refusal) reads "Something went wrong on our side, not in your file". Rare after `checkFile`; fine unless the server adds 4xx codes here |
+| D-087 Keep | pass, note | `UploadDialog.tsx:279` | Posts the existing dismiss. A failed dismiss is swallowed: the note just stays, with no message |
+| Late error focus | pass | `upload.ts` `focusIfInTo`; `UploadDialog.tsx:131-142` | Focus only while inside `#sec-to`; alert with id `to-flag-upload`, `tabindex="-1"` |
+| Leave guard | pass | `UploadDialog.tsx:295-318` | `useBlocker` on route change plus `beforeunload`; leaving cancels the upload |
+| Gates | pass (author) | | lint, typecheck, unit 659, mocked e2e 36, stack `run-status.spec.ts` 4/4 |
