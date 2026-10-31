@@ -428,3 +428,33 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | Gates | pass (author) | | lint, typecheck, unit 659, mocked e2e 36, stack `run-status.spec.ts` 4/4 |
 | "one failed" case (232815a) | pass | `run-status.int.test.ts` CASES | Done run with `failed: 1` → true on list, page and rule; closes the e9630ec gap |
 | Cancel after the PUT (ef2151b) | pass | `upload.ts` `startUpload` | `cancelled` checked before `POST …/imports`; test cancels in the PUT's settle tick, asserts no /imports POST, fails without the line. Notes (a), (b) left as is with reasons (401 redirects in `api()`; Keep stays pressable); accepted |
+
+### SA-43, fullstack-engineer, FE-72 (aaadb3b, 7f9b2d8), FE-73 (b46d5eb, 09765c9), FE-74 (1298b20)
+
+My run at HEAD: `pnpm run typecheck` and `pnpm run lint` clean. e2e results are the author's.
+
+| Row | Result | Where | Note |
+|---|---|---|---|
+| H1, H12 | pass | `apps/web/e2e/editor.spec.ts` (fonts on `/login`); `e2e-stack/send.spec.ts` fonts test | Sign-in to open send dialog < 150 kB |
+| H2 | pass | `editor.spec.ts` (09765c9) | Bricolage opsz in latin, latin-ext, vietnamese only; Inter and Fraunces gone (D-115 (2)) |
+| H3 | pass | `apps/api/src/app.test.ts:108-112` | `style-src` exactly helmet's; `img-src 'self' data:` |
+| H4 | pass | `editor.spec.ts` origins; `send.spec.ts` fonts test | `/`, `/login`: our origin only; campaign page: ours, the upload bucket, `/email` |
+| H6 | pass | `apps/api/src/spa.ts`, `spa.test.ts` | `/email/*` `public, max-age=86400`, CORP cross-origin kept |
+| H9 | pass (accepted) | stack config | Every stack test runs with reduced motion, so C2's focus test covers it |
+| H11 | pass | `send.spec.ts` fonts test | woff2 aborted, no clip at 1280 and 320 |
+| A4 | pass | `send.spec.ts` | Send `data-variant="default"`, both "Send a test" not |
+| A5 | deferred | | Fails on today's UI; lands with its fix in FE-75 (SA-43 checks it there) |
+| C7 test_needed | pass | `send.spec.ts` | Hash cleared by SQL; "No test sent yet. Nothing was sent.", box unticked, Send unavailable |
+| C10 | pass | `send.spec.ts` | `r.fetch()` then abort: really started, 8e has no "Nothing was sent", Try again lands on 8h, focus on `#run-h` |
+| C11 | pass | `send.spec.ts` | PUT 503; D-102 (11) text, not 8d; Try again; 0 POSTs to /send |
+| D1, D5, D7, D8 | pass | `test-send.spec.ts` | 5-field cap and copy; 429 copy with retry time; 500 copy; version bump closes the dialog and shows the banner |
+| D6 | pass, gap | `test-send.spec.ts` | Field error and focus on Address 3. Not covered: the same address in two fields (matched after de-duplication). Add when FE-78 rebuilds the dialog |
+| E3, E8 | pass | `run-status.spec.ts`; `send.spec.ts` | Failed row copy; no feedback link on the draft or in the dialog |
+| E10 list | pass | `run-status.spec.ts:108` | 1 bounce in 3 reads "Sent with problems" in the list |
+| F1-F2 | pass | `campaigns.spec.ts:30-61` | No radio, no protected text in create; SQL-seeded protected row still labelled |
+| D-117 (2) | pass | `CampaignsPage.tsx:27-31`, `:231-277` | Filters All, Needs attention, Draft, Sending, Sent; table roles kept at 320 with "Created " prefix |
+| One badge | pass | `CampaignsPage.tsx:22`, `:271` | Shared `StatusBadge`; stand-in removed |
+| Restyle behaviour | pass | 09765c9 `dialog.tsx`, `alert-dialog.tsx` | Only change: footers stack `flex-col-reverse` under 640, so the last (primary) button is on top (C18). `expect` → `expect.poll` for the 320 reflow is a timing fix, not a looser assertion |
+| Storybook dev-only | pass | `Dockerfile`, `.dockerignore`, `editor.spec.ts` | Build fails if "storybook" is in `dist` |
+| G selectors | pass | | Only `run-status.spec.ts:108` changed, by E10 |
+| eslint ignores `docs/` | note | `eslint.config.js` | Keeps mockup scripts out of lint; fine |
