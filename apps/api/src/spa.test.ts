@@ -50,7 +50,10 @@ describe('built web app (S-014)', () => {
     expect((await fetch(`${base}/favicon.svg`)).headers.get('cache-control')).toBe('no-cache');
     expect((await fetch(`${base}/assets-manifest.json`)).headers.get('cache-control')).toBe('no-cache');
     // Email images load in mail clients and the sandboxed preview (other origins): not same-origin only.
-    expect((await fetch(`${base}/email/sg-crest-red-32.png`)).headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+    const crest = await fetch(`${base}/email/sg-crest-red-32.png`);
+    expect(crest.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+    // A day, not immutable: the names aren't hashes, and files there are only ever added (D-111 (3)).
+    expect(crest.headers.get('cache-control')).toBe('public, max-age=86400');
     expect((await fetch(`${base}/favicon.svg`)).headers.get('cross-origin-resource-policy')).toBe('same-origin');
   });
 
