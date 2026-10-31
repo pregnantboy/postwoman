@@ -459,3 +459,16 @@ My run at HEAD: `pnpm run typecheck` and `pnpm run lint` clean. e2e results are 
 | G selectors | pass | | Only `run-status.spec.ts:108` changed, by E10 |
 | eslint ignores `docs/` | note | `eslint.config.js` | Keeps mockup scripts out of lint; fine |
 | E10 page/list agreement (adb7d9f) | pass | `apps/web/e2e-stack/run-status.spec.ts` | 9e run: page and list chip both "Sent with problems"; clean 3-of-3 run: both "Sent", page has no "Sent with problems". Stack 5/5 (author's run) |
+
+### SA-44, fullstack-engineer-2, f7f148a (FE-78 Preview and test dialog, not mounted yet)
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| Gating mirrors the server | pass | `TestDialog.tsx` `testBlockers`; `packages/core/src/campaigns/blockers.ts:52-55`, `test-send.ts:187` | `rec` never blocks (D-106); To blocks only with fields, checking always; matches `draftBlockers('test')` + `no_receiving_rows`; `PreviewTest.test.ts` pins each |
+| Flush on open (D-123 R5) | pass | `PreviewTestDialog` `saveFirst` | `withSavedVersion` before preview or test; failed flush blocks the test with the D-102 (11) reason, preview loads the last saved version |
+| Test request | pass | `send` | Through `withSavedVersion` with `version` and `rowNo`; server reads the row |
+| 409 handling | pass, note | `send` catch | `version_conflict` closes for the page banner; `test_blocked` reloads draft and recipients so the note names it. If both reloads fail, nothing is shown (rare) |
+| D6 by address | pass | `addressErrors` | Every field holding the refused address, after lower-case de-dup. The duplicate-field e2e is still owed (SA-43 gap) |
+| F4 storage | pass | `STORE` `pw:test-to:<userId>` | Keyed per officer, so another officer never sees them; only saved after a successful test |
+| F4 clearing | open (FE-75) | `forgetTestAddresses` | Not called anywhere yet. Wire it to Sign out (`shell.tsx`), the timeout dialog's sign-out and the 401 redirect in `api()`, with the IE-38 e2e (expiry without sign-out) |
+| Stack e2e | open (FE-75 mount) | | All 16+ dialog states, D6 duplicate, F3 (send row 3 after Next) |
