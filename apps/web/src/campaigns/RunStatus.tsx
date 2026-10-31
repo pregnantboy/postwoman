@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import type { CampaignRunStatus } from '@postwoman/contracts';
+import { failedCount, type CampaignRunStatus } from '@postwoman/contracts';
 import { ArrowLeftIcon, CircleCheckIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ const phaseOf = (r: CampaignRunStatus): Phase =>
 export function rows(r: CampaignRunStatus) {
   const c = r.counts;
   const delivered = c.delivered + c.opened;
-  const failed = c.failed + c.rejected + c.unsent + c.skippedBlacklisted + c.skippedUnsubscribed + c.invalid;
+  const failed = failedCount(c);
   return {
     sentTo: c.accepted + delivered + c.complained,
     done: r.recipientCount - r.notFinished,
