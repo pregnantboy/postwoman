@@ -192,7 +192,8 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
       typeAtEnd: (text) => {
         if (!editor) return;
         editor.view.focus();
-        editor.chain().setTextSelection(editor.state.doc.content.size).insertContent(text, { applyInputRules: true }).run();
+        const chain = editor.chain().setTextSelection(editor.state.doc.content.size);
+        (text ? chain.insertContent(text, { applyInputRules: true }) : chain).run();
       },
     }),
     [editor],

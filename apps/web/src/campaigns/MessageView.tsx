@@ -68,8 +68,7 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   // focus moves in the same task the idle body goes away: no key can land in between (D-121, IE-36).
   useLayoutEffect(() => {
     if (!ready) return;
-    if (typed.current) editor.current?.typeAtEnd(typed.current);
-    else editor.current?.focus();
+    editor.current?.typeAtEnd(typed.current); // the caret at the end (DESIGN.md), with any keys typed meanwhile
     typed.current = '';
   }, [ready]);
   // A link that names a message field focuses it (DESIGN.md "Focus on arrival").

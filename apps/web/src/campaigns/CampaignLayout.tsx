@@ -250,15 +250,12 @@ function Draft({ initial }: { initial: CampaignDraft }) {
       <p className="sr-only" role="status">
         <span key={said.n}>{said.text}</span>
       </p>
+      {/* Above the sheet and as wide as it (campaign-v4.html #conflict). */}
       {conflict && (
-        <Conflict
-          updatedAt={conflict.updatedAt}
-          unsaved={conflict.unsaved}
-          onClose={() => setConflict(null)}
-          onLoaded={loaded}
-        />
+        <div className="mx-auto max-w-[60rem]">
+          <Conflict updatedAt={conflict.updatedAt} unsaved={conflict.unsaved} onClose={() => setConflict(null)} onLoaded={loaded} />
+        </div>
       )}
-      {/* Once sent, the Message and To views are gone: everything is on the read-only status page. */}
       <Outlet context={context} />
       {asking === 'upload' && (
         <LeaveDialog
