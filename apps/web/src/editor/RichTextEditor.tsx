@@ -188,7 +188,12 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
     ref,
     () => ({
       focus: () => editor?.view.focus(),
-      typeAtEnd: (text) => void editor?.chain().focus('end').insertContent(text, { applyInputRules: true }).run(),
+      // view.focus() now, not focus() on the next frame: keys typed meanwhile must land in the text (D-121).
+      typeAtEnd: (text) => {
+        if (!editor) return;
+        editor.view.focus();
+        editor.chain().setTextSelection(editor.state.doc.content.size).insertContent(text, { applyInputRules: true }).run();
+      },
     }),
     [editor],
   );

@@ -3,7 +3,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
-import type { ApiErrorBody } from '@postwoman/contracts';
+import { IMAGE_HOSTS, type ApiErrorBody } from '@postwoman/contracts';
 import { AppError, type JobsQueue, type Uploads } from '@postwoman/core';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
@@ -65,9 +65,11 @@ export function createApp({
 
   // Fonts are self-hosted (FE-25), so no `https:` / `data:` fonts. style-src stays helmet's default:
   // the editor stores inline style attributes (infra.md §1). connect-src adds the uploads bucket, which
-  // the browser PUTs CSVs to directly (infra.md §1.1).
+  // the browser PUTs CSVs to directly (infra.md §1.1). img-src adds the hosts a message may use, so the
+  // compose sheet shows a body's images (D-127); data: stays for the paper texture.
   const connectSrc = ["'self'", ...(spa?.uploadsOrigin ? [spa.uploadsOrigin] : [])];
-  app.use(middleware(helmet({ contentSecurityPolicy: { directives: { fontSrc: ["'self'"], connectSrc } } })));
+  const imgSrc = ["'self'", 'data:', ...IMAGE_HOSTS.map((h) => `https://${h}`)];
+  app.use(middleware(helmet({ contentSecurityPolicy: { directives: { fontSrc: ["'self'"], connectSrc, imgSrc } } })));
   app.use(middleware(logging));
   app.use(middleware(express.json({ limit: BODY_LIMIT })));
   app.use(middleware(express.urlencoded({ extended: false, limit: BODY_LIMIT })));

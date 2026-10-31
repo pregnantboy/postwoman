@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import {
   AlignCenterIcon,
@@ -19,7 +19,7 @@ import {
   TableIcon,
   UnderlineIcon,
 } from 'lucide-react';
-import { PREVIEW_TEXT_MAX } from '@postwoman/contracts';
+import { IMAGE_HOSTS, PREVIEW_TEXT_MAX } from '@postwoman/contracts';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EditorHandle, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
@@ -34,8 +34,6 @@ import { useDraft, type Field } from './CampaignLayout.js';
 // keys typed meanwhile are kept. Everything autosaves (D-067).
 // Legacy: legacy/frontend/src/components/dashboard/create/email/EmailTemplate.tsx.
 
-// Legacy allowedImageSources (legacy/frontend/src/locales/en/messages.po:90); S-033 moves them to config.
-const IMAGE_HOSTS = ['file.go.gov.sg', 'file.for.sg', 'file.for.edu.sg', 'postman.gov.sg', 'api.postman.gov.sg'];
 
 const load = () => import('../editor/RichTextEditor.js');
 
@@ -66,8 +64,9 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
     const id = later(() => void load());
     return () => (window.cancelIdleCallback ?? clearTimeout)(id);
   }, [readOnly]);
-  // Once it's there: the caret at the end, with whatever was typed while it loaded.
-  useEffect(() => {
+  // Once it's there: the caret at the end, with whatever was typed while it loaded. A layout effect, so
+  // focus moves in the same task the idle body goes away: no key can land in between (D-121, IE-36).
+  useLayoutEffect(() => {
     if (!ready) return;
     if (typed.current) editor.current?.typeAtEnd(typed.current);
     else editor.current?.focus();
@@ -154,7 +153,7 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
             labelledBy="msg-body-label"
             describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined}
             fields={fields}
-            imageHosts={IMAGE_HOSTS}
+            imageHosts={[...IMAGE_HOSTS]}
           />
         </div>
       )}

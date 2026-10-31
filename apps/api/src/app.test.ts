@@ -108,8 +108,8 @@ describe('responses', () => {
     expect(csp.split(';')).toContain("font-src 'self'");
     // Exactly helmet's default: the redesign adds no stylesheet host (SA-37 H3).
     expect(csp.split(';')).toContain("style-src 'self' https: 'unsafe-inline'");
-    // The paper texture is a data: SVG; nothing else may load images (SA-37 H3).
-    expect(csp.split(';')).toContain("img-src 'self' data:");
+    // The paper texture is a data: SVG; the message's allowed image hosts, so the compose sheet shows them (D-127).
+    expect(csp.split(';')).toContain("img-src 'self' data: https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg");
   });
 
   it('/v1 validation error has exactly the legacy celebrate shape', async () => {

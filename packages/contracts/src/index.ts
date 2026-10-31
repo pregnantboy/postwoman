@@ -17,6 +17,11 @@ export const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sending', 'stopped', 'h
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 export type CampaignKind = 'standard' | 'protected';
 export const CAMPAIGN_NAME_MAX = 100; // D-065 (legacy allowed 255, campaign.routes.ts:31)
+/**
+ * Hosts a message may load images from (legacy allowedImageSources, legacy/frontend/src/locales/en/messages.po:90;
+ * S-033 moves them to config). The editor checks them, and the app CSP's img-src allows them (D-127).
+ */
+export const IMAGE_HOSTS = ['file.go.gov.sg', 'file.for.sg', 'file.for.edu.sg', 'postman.gov.sg', 'api.postman.gov.sg'] as const;
 export const CAMPAIGN_PAGE_SIZE = 10; // legacy ITEMS_PER_PAGE, Campaigns.tsx:65
 export const CAMPAIGN_SORTS = ['created_desc', 'created_asc', 'sent_desc', 'sent_asc'] as const;
 export type CampaignSort = (typeof CAMPAIGN_SORTS)[number];
