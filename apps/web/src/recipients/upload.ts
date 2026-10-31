@@ -1,4 +1,6 @@
-import { UPLOAD_MAX_BYTES } from '@postwoman/contracts';
+import { useSyncExternalStore } from 'react';
+import { IMPORT_MAX_ROWS, UPLOAD_MAX_BYTES, type ImportError, type StartedImport, type UploadUrl } from '@postwoman/contracts';
+import { api, ApiError } from '../api.js';
 
 // Checks the browser makes before uploading (D-083 (5), legacy legacy/frontend/src/services/upload.service.ts:170-198).
 // The server checks everything again (jobs:import).
@@ -72,3 +74,106 @@ export function putFile(url: string, file: File, onProgress: (pct: number) => vo
 
 /** "2.1 MB", or "12 KB" under 1 MB, so a small file never reads "0.0 MB" (UX-31 L6). */
 export const fileSize = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`);
+
+// The upload in this browser, per campaign (D-118 (3)): it outlives the upload dialog, which closes as
+// soon as a file is chosen, so the To row shows its progress and any error found after the choice.
+// Server-side checking and its errors come from the recipients state instead (useRecipients).
+
+export type Upload =
+  | { kind: 'uploading'; file: File; pct: number }
+  /** Stopped after the file was chosen: the network, our side, or (from the server) no rows. */
+  | { kind: 'stopped'; file: File; why: 'network' | 'server' | 'empty' };
+
+const uploads = new Map<number, Upload>();
+const cancels = new Map<number, () => void>();
+const listeners = new Set<() => void>();
+const set = (campaignId: number, u: Upload | null) => {
+  if (u) uploads.set(campaignId, u);
+  else uploads.delete(campaignId);
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+
+/** This campaign's upload, or null when none is running or stopped. */
+export const useUpload = (campaignId: number) => useSyncExternalStore(subscribe, () => uploads.get(campaignId) ?? null);
+export const uploadOf = (campaignId: number) => uploads.get(campaignId) ?? null;
+/** Stops a running upload (Cancel upload, or leaving the page after the prompt). */
+export const cancelUpload = (campaignId: number) => cancels.get(campaignId)?.();
+/** Forgets a stopped upload's error, e.g. when the officer opens the dialog to choose again. */
+export const clearUpload = (campaignId: number) => uploadOf(campaignId)?.kind === 'stopped' && set(campaignId, null);
+
+/**
+ * Signs, PUTs and registers a file that passed checkFile(). Resolves 'imported' once the server has
+ * it (the caller refreshes recipients), 'cancelled', or 'stopped' with the reason in the store.
+ */
+export async function startUpload(campaignId: number, file: File, put = putFile): Promise<'imported' | 'cancelled' | 'stopped'> {
+  cancelUpload(campaignId); // one upload per campaign: a new choice replaces a running one
+  let cancelled = false;
+  let running: ReturnType<typeof putFile> | undefined;
+  const cancel = () => {
+    cancelled = true;
+    running?.cancel();
+  };
+  cancels.set(campaignId, cancel);
+  // A replaced upload settles after its successor started: it must not write over it.
+  const mine = (u: Upload | null) => cancels.get(campaignId) === cancel && set(campaignId, u);
+  mine({ kind: 'uploading', file, pct: 0 });
+  try {
+    const { url, key } = await api<UploadUrl>('POST', `/api/campaigns/${campaignId}/upload`, { filename: file.name, size: file.size });
+    if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled while the URL was being signed
+    running = put(url, file, (pct) => !cancelled && mine({ kind: 'uploading', file, pct }));
+    await running.done;
+    await api<StartedImport>('POST', `/api/campaigns/${campaignId}/imports`, { key, filename: file.name });
+    mine(null);
+    return 'imported';
+  } catch (err) {
+    if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) {
+      mine(null);
+      return 'cancelled';
+    }
+    const why = err instanceof ApiError ? (err.body.code === 'empty_file' ? 'empty' : 'server') : 'network';
+    mine({ kind: 'stopped', file, why });
+    return 'stopped';
+  } finally {
+    if (cancels.get(campaignId) === cancel) cancels.delete(campaignId);
+  }
+}
+
+const rows = IMPORT_MAX_ROWS.toLocaleString('en');
+const SAVE_AS_UTF8 = 'In Excel, choose File > Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.';
+const NO_ROWS = 'has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.';
+
+/**
+ * The To row's error after a file was chosen, as one sentence (campaign-v4.html to-error-*): a stopped
+ * upload in this browser, or the server's import error. `contact` asks for the "contact us" link after it.
+ */
+export function rowError(name: string, why: (Upload & { kind: 'stopped' })['why'] | ImportError, columns: string[] = []): { text: string; contact?: true } {
+  switch (why) {
+    case 'network':
+      return { text: `The upload of ${name} stopped. Check your connection, then upload it again.` };
+    case 'empty':
+    case 'no_rows':
+      return { text: `${name} ${NO_ROWS}` };
+    case 'too_many_rows':
+      return { text: `${name} has more than ${rows} rows. That's the limit for one file. Split it into files of up to ${rows} rows each, and create a campaign for each file.` };
+    case 'file_too_large':
+      return { text: `${name} is over 200 MB. Delete columns your message doesn't use, or split the rows into 2 files and create a campaign for each.` };
+    case 'not_utf8':
+      return { text: `${name} isn't saved as CSV UTF-8. ${SAVE_AS_UTF8}` };
+    case 'malformed_csv':
+      return { text: `We couldn't read ${name}. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File > Save As > CSV UTF-8, then upload the new file.` };
+    case 'no_recipient_column':
+      return { text: `We couldn't find a recipient column in ${name}. Your columns are: ${columns.join(', ')}. Rename the column with email addresses to recipient, save the file, and upload it again.` };
+    default: // server, missing_file, internal
+      return { text: `We couldn't check ${name}. Something went wrong on our side, not in your file. Upload it again. If it keeps happening,`, contact: true };
+  }
+}
+
+/**
+ * The late-error focus rule (DESIGN.md "Upload dialog", FE-61 part 3): an error that arrives on the To
+ * row takes focus only if focus is still in the To row, so it never pulls the officer out of the message.
+ */
+export function focusIfInTo(el: HTMLElement | null) {
+  const to = document.getElementById('sec-to');
+  if (el && to && (document.activeElement === to || to.contains(document.activeElement))) el.focus();
+}
