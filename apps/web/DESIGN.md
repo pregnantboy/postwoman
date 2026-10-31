@@ -547,7 +547,8 @@ hidden) and `refused` (D-102 (10)'s text under the address). Layout and behaviou
 
 ### Notes and errors
 - **Info note:** navy soft, 1 px navy, info icon. Examples: "No test sent yet." and "Test environment".
-- **Danger note:** danger soft, 1 px danger rule, warning icon. Examples: 8d, 8f, 8g, 8i and the couldn't-refresh
+- **Danger note:** danger soft, 1 px danger rule, circle-alert icon (the triangle is the warning tone's, so the two differ
+  by shape as well as colour). Examples: 8d, 8f, 8g, 8i and the couldn't-refresh
   line. Errors are always shown (D-009) above the facts they concern, and they take focus.
 - **Warning:** only for outcomes (Sent with problems, problem rows), never for "you haven't tested" (D-106 (5)).
 
@@ -561,6 +562,9 @@ warning-soft background and a warning icon before the status word. Zero rows sta
 Card fill, 1 px rule strong, 4 px radius, 40 px high (the same height as the button beside it). Focus: navy ring,
 the border width never changes. Invalid: danger border plus the message above the field (`aria-invalid`,
 `aria-describedby`). Unavailable: paper deep plus `aria-disabled`.
+
+### Skeletons
+Fill rule (`--border`, `#e2d8c6`), 4 px radius, no shimmer. Paper deep is too close to the page ground to read.
 
 ### Progress
 Native `<progress>` labelled "Sending progress", 8 px, rule track, navy value, rounded. No animation of the value
