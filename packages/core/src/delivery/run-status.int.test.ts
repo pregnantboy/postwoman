@@ -1,8 +1,8 @@
-import type { RunCounts, RunState } from '@postwoman/contracts';
+import { failedCount, type RunCounts, type RunState } from '@postwoman/contracts';
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { campaigns, createDb, createWriterDb, runMigrations } from '../index.js';
-import { failedCount, runHasProblems, runStatus } from './index.js';
+import { runHasProblems, runStatus } from './index.js';
 
 // "Sent with problems" parity (D-117 (1), SA-40 P2): runHasProblems() on the status page and problemsSql
 // in the list give the same answer on every edge case, against real Postgres.

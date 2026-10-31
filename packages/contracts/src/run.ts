@@ -19,6 +19,10 @@ export interface RunCounts {
   unconfirmed: number;
 }
 
+/** The status page's Failed row (D-102 (7)); core's problem rule and its SQL use the same list (D-117 (1)). */
+export const FAILED_STATUSES = ['failed', 'rejected', 'unsent', 'skippedBlacklisted', 'skippedUnsubscribed', 'invalid'] as const satisfies readonly (keyof RunCounts)[];
+export const failedCount = (c: RunCounts) => FAILED_STATUSES.reduce((sum, f) => sum + c[f], 0);
+
 /** GET /api/campaigns/:campaignId/run: the campaign's latest run; 404 when it has none (a draft). */
 export interface CampaignRunStatus {
   runId: number;

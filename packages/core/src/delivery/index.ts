@@ -5,4 +5,4 @@ export { createCampaignSes, finishIfDone, finishRun, sendChunk, type ChunkResult
 export { reconcile, RECONCILE_JOB, unconfirmedPct, type ReconcileDeps, type ReconcileResult } from './reconcile.js';
 export { createRun, enqueueChunks, enqueueMaterialise, materialise, MATERIALISE_JOB, SEND_JOB, type MaterialiseDeps } from './materialise.js';
 export { applyEvents, nextStatus, parseSesEvent, type ApplyResult, type SesEvent } from './events.js';
-export { failedCount, problemsSql, runHasProblems, runStatus } from './run-status.js';
+export { problemsSql, runHasProblems, runStatus } from './run-status.js';
