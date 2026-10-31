@@ -535,3 +535,4 @@ My run at 8577baa: typecheck and lint clean. e2e results are the author's. Inter
 | B2 | pass, minor gap | `recipients.spec.ts:190-193`; `apps/api/src/recipients.int.test.ts:312-324` | Ticking announces the new count in the panel's own region and the row reads "kept". Persistence is pinned only on the server; the old e2e reloaded and checked the box. Add `reload` + `toBeChecked()` |
 | Panel status region | pass | `ReviewPanel.tsx` | Own `role="status"`, since the page's is hidden under the panel |
 | A10 conflict | note | | No assertion that "Preview and test" is unavailable in a conflict (DESIGN.md); add to `draft.spec.ts`'s conflict test |
+| B2, A10 tests (6755740) | pass | `recipients.spec.ts`; `draft.spec.ts` conflict test | Reload with `#review` keeps the box ticked; "Preview and test" `aria-disabled`, described "Load the latest version first." in a conflict. SA-44 complete |
