@@ -60,6 +60,8 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
   await expect(schedule).toHaveAttribute('aria-disabled', 'true');
   await expect(schedule).toHaveAccessibleDescription('Scheduling arrives in a later release.');
   await expect(page.getByText('Sending arrives in a later release.')).toHaveCount(0);
+  // D-100 (4): the feedback link only after a confirmed send, never on the draft (SA-37 E8).
+  await expect(page.getByRole('link', { name: 'Tell us how this went' })).toHaveCount(0);
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe55-ready-1280x720.png` });
@@ -70,6 +72,7 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
   await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
   await expect(dialog.getByRole('definition')).toHaveText([name, 'Ministry of Health via Postman', `Flu jab for {{name}}, ${name}`, '3 from flu-oct.csv', 'Now']);
   await expect(dialog.getByText("Once sending starts, you can't stop it or take emails back.")).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Tell us how this went' })).toHaveCount(0); // SA-37 E8
   await axe(page);
   await page.screenshot({ path: `${dir}/fe55-confirm-1280x720.png` });
   await page.keyboard.press('Escape');
@@ -162,12 +165,25 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   sql(`DELETE FROM imports WHERE campaign_id = ${id} AND status = 'processing'`);
   await page.reload();
 
+  // 8m, test_needed (SA-37 C7): the server has no test at all, though this tab thinks it's current.
+  const freshTest = async () => {
+    await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+    const t = page.getByRole('dialog', { name: 'Send a test email' });
+    await t.getByRole('button', { name: /^Send test to/ }).click();
+    await expect(t.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.press('Escape');
+  };
+  await freshTest();
+  await send.click();
+  sql(`UPDATE campaigns SET last_test_sent_hash = NULL WHERE id = ${id}`);
+  await confirm().click();
+  await expect(dialog.getByText('No test sent yet. Nothing was sent.')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Send without a test' })).not.toBeChecked();
+  await expect(confirm()).toHaveAttribute('aria-disabled', 'true');
+  await dialog.getByRole('button', { name: 'Go back' }).click();
+
   // 8h: sent from another tab after this one opened the summary. A fresh test first, so Send is live again.
-  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
-  const test2 = page.getByRole('dialog', { name: 'Send a test email' });
-  await test2.getByRole('button', { name: /^Send test to/ }).click();
-  await expect(test2.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
-  await page.keyboard.press('Escape');
+  await freshTest();
   await send.click();
   sql(`UPDATE campaigns SET status = 'sending', sent_at = now() WHERE id = ${id};
        INSERT INTO campaign_runs (campaign_id, kind, status, import_id) SELECT ${id}, 'initial', 'materialising', id FROM imports WHERE campaign_id = ${id} AND status = 'ready';`);
@@ -222,6 +238,7 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
   await page.route(route, (r) => r.abort());
   await dialog.getByRole('button', { name: 'Try again' }).click();
   await expect(dialog.getByText("We didn't hear back, so we don't know if sending started.")).toBeVisible();
+  await expect(dialog.getByText(/Nothing was sent/)).toHaveCount(0); // it may have started (D-100 (1), SA-37 C10)
   await page.screenshot({ path: `${dir}/fe55-noreply-1280x720.png` });
   await dialog.getByRole('button', { name: 'Go back' }).click();
   await expect(dialog).toHaveCount(0);
@@ -242,6 +259,22 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
   await page.keyboard.press('Escape');
   await expect(send).toBeFocused();
   await page.unroute(route);
+
+  // 8e for real (SA-37 C10): the send reached the server and started, but the answer was lost. Try again
+  // through the real route lands on 8h, never a second send.
+  await page.route(route, async (r) => {
+    await r.fetch();
+    await r.abort();
+  });
+  await send.click();
+  await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await expect(dialog.getByText("We didn't hear back, so we don't know if sending started.")).toBeVisible();
+  await expect(dialog.getByText(/Nothing was sent/)).toHaveCount(0);
+  await page.unroute(route);
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await expect(dialog.getByText('This campaign has already started sending.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'See sending status' }).click();
+  await expect(page.locator('#run-h')).toBeFocused({ timeout: 10_000 });
 });
 
 test('outside production the dialog shows the Test environment notice (8b)', async ({ page }) => {
@@ -274,6 +307,11 @@ test('send without a test: Recommended, the note, the box gates Send, then every
   await expect(page.getByText('No test sent yet', { exact: true })).toBeVisible();
   const send = page.getByRole('button', { name: 'Send to 2 recipients' });
   await expect(send).not.toHaveAttribute('aria-disabled');
+  // D-108: Send is the one filled button even with no test; "Send a test" never is (SA-37 A4).
+  await expect(send).toHaveAttribute('data-variant', 'default');
+  const tests = page.getByRole('button', { name: 'Send a test' });
+  await expect(tests).toHaveCount(2); // the Test section's and the one above the preview
+  for (const b of await tests.all()) await expect(b).not.toHaveAttribute('data-variant', 'default');
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe59-3b-1280x720.png` });
@@ -350,4 +388,78 @@ test('a changed message after a test reads "Changed since your last test" and th
   expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(backBox.y);
   expect(Math.round(sendBox.width)).toBe(Math.round(backBox.width));
   await page.screenshot({ path: `${dir}/fix-senddialog-320.png` });
+});
+
+test('a save that fails just before Send keeps the dialog open, says nothing was sent, and makes no send request (D-102 (11), SA-37 C11)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await readyCampaign(page, `Unsaved ${Date.now()}`, [`u1+${Date.now()}@example.com`]);
+  let posted = 0;
+  page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/send') && posted++);
+  await page.route('**/api/campaigns/*/message', (r) =>
+    r.request().method() === 'PUT' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":""}' }) : r.continue(),
+  );
+  // An edit the server never gets, carried back to the campaign page.
+  await page.getByRole('link', { name: 'Edit message' }).click();
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Not saved');
+  await expect(page.getByText("We couldn't save your changes. Check your connection.")).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('alertdialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave anyway' }).click();
+
+  await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await expect(dialog.getByText("We couldn't save your latest changes, so nothing was sent.")).toBeVisible();
+  await expect(dialog.getByText("We couldn't start sending. Nothing was sent.")).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await expect(dialog.getByText("We couldn't save your latest changes, so nothing was sent.")).toBeVisible();
+  expect(posted).toBe(0);
+  await axe(page);
+});
+
+test('fonts stay in budget with the send dialog open, and the dialog fits with web fonts blocked (SA-37 H4, H11, H12)', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Every font file the journey loads (sign-in, the campaign page, the dialog), and every origin it talks to.
+  const fonts = new Map<string, number>();
+  const origins = new Set<string>();
+  page.on('request', (r) => {
+    const url = new URL(r.url());
+    origins.add(url.pathname.startsWith('/email/') ? `${url.origin}/email` : url.origin);
+  });
+  page.on('response', async (r) => {
+    if (r.request().resourceType() === 'font' && r.status() === 200) fonts.set(r.url(), (await r.body()).length);
+  });
+  await signIn(page);
+  await readyCampaign(page, `Fonts ${Date.now()}`, [`fo1+${Date.now()}@example.com`]);
+  const send = page.getByRole('button', { name: 'Send to 1 recipient' });
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
+  await send.click();
+  await expect(dialog).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const total = [...fonts.values()].reduce((a, b) => a + b, 0);
+  console.log(`Fonts, sign-in to send dialog: ${(total / 1024).toFixed(1)} kB in ${fonts.size} files`);
+  expect(total, 'fonts with the send dialog open, Latin-only data (D-075, D-111 (2))').toBeLessThan(150 * 1024);
+  // H4: our origin, plus the uploads bucket the CSV is PUT to (infra.md §1.2), plus the email's crest from the
+  // api's APP_ORIGIN (/email/*, our origin in AWS; :3000 locally). No CDN, no analytics.
+  expect([...origins].filter((o) => ![new URL(page.url()).origin, `${new URL(page.url()).origin}/email`, 'http://localhost:8333', 'http://localhost:3000/email'].includes(o))).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  // H11: with every web font refused, the title, the summary and the buttons don't clip.
+  await page.route('**/*.woff2', (r) => r.abort());
+  await page.reload();
+  for (const [width, height] of [[1280, 720], [320, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await send.click();
+    await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
+    expect(await page.evaluate(() => [...document.fonts].some((f) => f.status === 'loaded')), 'no web font loaded').toBe(false);
+    const parts = [dialog.getByRole('heading', { name: 'Send this campaign now?' }), ...(await dialog.getByRole('definition').all()), ...(await dialog.getByRole('button').all())];
+    for (const part of parts) {
+      const [clipped, right] = await part.evaluate((el) => [el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1, el.getBoundingClientRect().right]);
+      expect(clipped, `${await part.textContent()} clips at ${width}px`).toBe(false);
+      expect(right, `${await part.textContent()} stays on screen at ${width}px`).toBeLessThanOrEqual(width);
+    }
+    await page.screenshot({ path: `${dir}/fe72-fonts-blocked-${width === 320 ? '320' : '1280x720'}.png` });
+    await page.keyboard.press('Escape');
+  }
 });

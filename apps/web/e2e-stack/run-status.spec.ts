@@ -87,6 +87,8 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   expect(await spoken.evaluate((node) => node?.isConnected)).toBe(true);
   await expect(page.getByRole('row', { name: /Not sent yet .* 2$/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Total .*3$/ })).toBeVisible();
+  // D-102 (8): the Failed row's words (SA-37 E3).
+  await expect(page.getByRole('row', { name: /^Failed / })).toContainText("Postman couldn't send it, or the email service refused it. It didn't reach the recipient.");
   await expect(page.getByLabel('Sending progress')).toHaveAttribute('value', '1');
   await axe(page);
   await shot(page, 'sending');

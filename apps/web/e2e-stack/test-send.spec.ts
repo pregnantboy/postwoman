@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
@@ -17,6 +18,8 @@ const axe = async (page: Page) =>
   ).toEqual([]);
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const sql = (text: string) =>
+  execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 const section = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^${name} `) });
 
 test('send a test from the campaign page: addresses, the row, the result, only the test addresses get it', async ({ page }) => {
@@ -111,6 +114,72 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await expect(page.getByText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m\)$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send another test' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Send to \d+ recipients?$/ })).toBeVisible(); // Send stays live
+});
+
+test('the test dialog: 5 addresses at most, the rate limit, refused addresses, other failures, and a conflict shows the banner (SA-37 D1, D5-D8)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill(`Test failures ${Date.now()}`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const id = Number(new URL(page.url()).pathname.split('/')[2]);
+  await page.getByRole('link', { name: 'Write message' }).click();
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Flu jab for {{name}}');
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Dear {{name}}');
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('link', { name: 'Add recipients' }).click();
+  await page.locator('input[type=file]').setInputFiles(csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
+  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Done' }).first().click();
+
+  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
+  const submit = dialog.getByRole('button', { name: /^Send test to/ });
+  // D1: five addresses, then no sixth field.
+  for (let i = 2; i <= 5; i++) {
+    await dialog.getByRole('button', { name: 'Add another address' }).click();
+    await dialog.getByRole('textbox', { name: `Address ${i}` }).fill(`t${i}@moh.gov.sg`);
+  }
+  await expect(dialog.getByRole('button', { name: 'Add another address' })).toHaveCount(0);
+  await expect(dialog.getByText("You've added 5 addresses, the most for one test.")).toBeVisible();
+
+  const route = '**/api/campaigns/*/test-send';
+  const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  // D5 (D-084): all or nothing, with the retry time.
+  await page.route(route, (r) => r.fulfill(json(429, { code: 'rate_limited', message: '', used: 18, limit: 20, retryAt: Date.now() + 3_600_000 })));
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText("You've reached the limit of 20 test emails an hour");
+  await expect(dialog.getByRole('alert')).toContainText(/Nothing was sent this time\. Remove 3 addresses, or send this test at \d{1,2}:\d{2} [ap]m\./);
+  await axe(page);
+  await page.unroute(route);
+
+  // D6 (D-101 (6), D-102 (10)): the server's words under the field holding the refused address, which takes focus.
+  const refused = "This test environment can't send to this address. Use an address on its allowlist.";
+  await page.route(route, (r) => r.fulfill(json(400, { code: 'validation', message: '', fields: [{ path: 'body.to.2', message: refused }] })));
+  await submit.click();
+  await expect(dialog.getByRole('textbox', { name: 'Address 3' })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Address 3' })).toHaveAccessibleDescription(new RegExp(`^${refused.replace(/[.]/g, '\\.')}`));
+  await expect(dialog.getByText(refused)).toHaveCount(1);
+  await axe(page);
+  await page.unroute(route);
+
+  // D7: any other failure says nothing was sent.
+  await page.route(route, (r) => r.fulfill(json(500, { code: 'internal', message: '' })));
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText("We couldn't send the test");
+  await expect(dialog.getByRole('alert')).toContainText('Nothing was sent. Try again in a few minutes.');
+  await page.unroute(route);
+
+  // D8 (arch §5.1): another tab saved first. The dialog closes and the page's conflict banner shows, never a silent close.
+  sql(`UPDATE campaigns SET version = version + 1, updated_at = now() WHERE id = ${id}`);
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' })).toBeVisible();
 });
 
 test('removing a field the file lacks clears the To flag and allows a test, without a reload (3c31a6d)', async ({ page }) => {
