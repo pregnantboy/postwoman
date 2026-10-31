@@ -371,3 +371,13 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | Case of names | pass | `recipients/import.ts:71` `normaliseHeader`; templating lower-cases fields | `f in row.params` compares lower-case to lower-case |
 | Own keys | minor fix | `previewParams` | `f in row.params` is true for `constructor`, `toString`…; templating reads own entries only (`template-client.ts:37`), so such a field previews blank, not chipped. Use `Object.hasOwn(row.params, f)` |
 | Output still sanitised | pass | `templating/src/template.ts:41` | Chip HTML passes through the same `filterXSS` as before (the no-file path already did this) |
+
+### SA-44 follow-up: P1 plans and c7649a4
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| P1 (a) default list | pass | author's EXPLAIN ANALYZE, 2 owners × 200 campaigns | Problems SubPlan loops = 10 (above the top-N Sort), 0.22 ms |
+| P1 (b) latest-run lookup | fail, fix agreed | `packages/core/src/delivery/schema.ts:40`; `problemsSql`, `runStatus` | `ORDER BY r.id DESC LIMIT 1` walks `campaign_runs_pkey` backward with a campaign_id filter (204 rows removed per lookup), growing with every later run in the table; also hits the status poll since FE-56. Fix: replace `campaign_runs_campaign_idx (campaign_id)` with `(campaign_id, id)`; plain CREATE INDEX is fine (one row per send, small table). Not `id + 0` |
+| P1 (c) attention | pass | | 200 loops, 3.0 ms, within the ponytail ceiling |
+| Int run | pass (author's output) | | `pnpm test:int`: 207 passed, 5 skipped. The plans file the author pointed to was empty when I read it; plans to be pasted in the index commit |
+| c7649a4 | pass | `test-send.ts` `previewParams` | `Object.hasOwn`, with a `{{constructor}}` test |
