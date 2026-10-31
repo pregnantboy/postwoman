@@ -54,9 +54,13 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   release();
   await expect(send).toHaveAttribute('aria-disabled', 'true');
   await page.unroute('**/api/campaigns/*/recipients');
-  await expect(page.getByRole('button', { name: 'Preview and test' })).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByText('Write a subject and message first.')).toBeVisible();
-  await expect(page.getByText(/Your email will appear here/)).toBeVisible();
+  // "Preview and test" is unavailable only in a conflict; the dialog gates the test (D-124 (3)).
+  await expect(page.getByRole('button', { name: 'Preview and test' })).not.toHaveAttribute('aria-disabled');
+  await page.getByRole('button', { name: 'Preview and test' }).click();
+  const pt = page.getByRole('dialog', { name: 'Preview and test' });
+  await expect(pt.getByText(/Your email will appear here/)).toBeVisible();
+  await expect(pt.getByText('Add a subject', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await axe(page);
   // An unavailable Send moves focus to the first section left to do (D-093 (3)). Pressed from the
   // keyboard: Playwright won't click an aria-disabled button, though people can activate it.
@@ -104,9 +108,11 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await axe(page);
   await expect(page.getByText('To send: add recipients.')).toBeVisible();
   // With fields and no file, the test waits for recipients (D-086), and the preview shows the fields.
-  await expect(page.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
-  await expect(page.getByText('Fields show as {{name}} until you add recipients.', { exact: false })).toBeVisible();
-  await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toContainText('Dear {{name}}');
+  await page.getByRole('button', { name: 'Preview and test' }).click();
+  await expect(pt.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
+  await expect(pt.getByText('Fields show as {{name}} until you add recipients.', { exact: false })).toBeVisible();
+  await expect(pt.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toContainText('Dear {{name}}');
+  await page.keyboard.press('Escape');
 
   // Rename (D-096): a small dialog; the page title follows.
   await page.getByRole('button', { name: 'Rename campaign' }).click();

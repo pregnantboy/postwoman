@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
-import { upload } from './campaign.js';
+import { sendTest, upload } from './campaign.js';
 
 // FE-55 (S-051; J5, D-009, D-098, D-100..D-102; mockups/campaign-page.html 8a-8i): Send goes live, the
 // confirm dialog, every recipient in the sink once, then the status page as SES events come back.
@@ -34,11 +34,7 @@ async function readyCampaign(page: Page, name: string, rows: string[], { test: w
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await upload(page, csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
   if (!withTest) return;
-  await page.getByRole('button', { name: 'Preview and test' }).click();
-  const test = page.getByRole('dialog', { name: 'Send a test email' });
-  await test.getByRole('button', { name: /^Send test to/ }).click();
-  await expect(test.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
-  await page.keyboard.press('Escape');
+  await sendTest(page);
 }
 
 test('send a ready campaign: confirm, Starting, every recipient once in the sink, then Sent with a bounce and a complaint', async ({ page }) => {
@@ -162,13 +158,7 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await page.reload();
 
   // 8m, test_needed (SA-37 C7): the server has no test at all, though this tab thinks it's current.
-  const freshTest = async () => {
-    await page.getByRole('button', { name: 'Preview and test' }).click();
-    const t = page.getByRole('dialog', { name: 'Send a test email' });
-    await t.getByRole('button', { name: /^Send test to/ }).click();
-    await expect(t.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
-    await page.keyboard.press('Escape');
-  };
+  const freshTest = () => sendTest(page);
   await freshTest();
   await send.click();
   sql(`UPDATE campaigns SET last_test_sent_hash = NULL WHERE id = ${id}`);

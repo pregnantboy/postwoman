@@ -55,7 +55,6 @@ export const routes: RouteObject[] = [
               { index: true, lazy: () => import('./campaigns/CampaignPage.js') },
               // The message is written on the campaign page now (D-120 (1)); old links land there.
               { path: 'message', element: <Navigate to=".." replace /> },
-              { path: 'to', lazy: () => import('./recipients/ToView.js') },
               // Old wizard URLs still land somewhere sensible.
               { path: 'recipients', element: <Navigate to="../to" replace /> },
               { path: '*', element: <Navigate to=".." replace /> },

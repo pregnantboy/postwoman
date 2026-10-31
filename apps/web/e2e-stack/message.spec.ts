@@ -42,7 +42,9 @@ test('message fields save without a button and survive a reload', async ({ page 
   await expect(page.getByRole('textbox', { name: /^Preview text/ })).toHaveValue('Check your home for stagnant water');
   await expect(page.getByRole('textbox', { name: 'Message' })).toContainText('Dear residents, please check for stagnant water.');
 
-  // The inbox line above the preview uses the preview text, not the body.
-  await expect(page.getByRole('region', { name: 'Preview' }).getByText('Check your home for stagnant water')).toBeVisible();
+  // The inbox line above the letter in Preview and test uses the preview text, not the body.
+  await page.getByRole('button', { name: 'Preview and test' }).click();
+  await expect(page.getByRole('dialog', { name: 'Preview and test' }).getByText('Check your home for stagnant water', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await axe(page);
 });

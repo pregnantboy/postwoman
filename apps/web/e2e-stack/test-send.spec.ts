@@ -1,11 +1,13 @@
 import { execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
-import { upload } from './campaign.js';
+import { csv, upload } from './campaign.js';
 
-// S-050 on the campaign page (FE-44; J4, D-083..D-086; mockups/campaign-page.html #test): the test
-// dialog, its row picker on the rows API, and a send that reaches only the test addresses (UX-27).
+// Preview and test (FE-78, D-119, D-122, D-123; ux/redesign/envelope/preview-test.html): one dialog at
+// #preview with the letter one row gets, the row picker on the rows API, and a test of that row that
+// reaches only the test addresses (S-050, UX-27). Shots go to ux-review/fe78-<state>-{1280x720,320}.png.
 const axe = async (page: Page) =>
   expect(
     (
@@ -17,71 +19,112 @@ const axe = async (page: Page) =>
         .analyze()
     ).violations,
   ).toEqual([]);
-const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
 const sql = (text: string) =>
   execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
+mkdirSync('ux-review', { recursive: true });
+async function shot(page: Page, state: string) {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `ux-review/fe78-${state}-1280x720.png` });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.screenshot({ path: `ux-review/fe78-${state}-320.png` });
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
 
-test('send a test from the campaign page: addresses, the row, the result, only the test addresses get it', async ({ page }) => {
-  const me = await signIn(page);
-  const name = `Test send ${Date.now()}`;
+/** A new campaign with a sender and a message, on the campaign page. */
+async function draft(page: Page, name: string, subject: string, body: string) {
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  // The title bar and the From and To rows fit a 1280×720 window (D-095).
-  const to = await page.locator('#sec-to').boundingBox();
-  expect(to!.y + to!.height).toBeLessThanOrEqual(720);
-
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}} ${name}`);
+  await page.getByRole('textbox', { name: 'Subject' }).fill(subject);
   await page.getByRole('textbox', { name: 'Message' }).click();
-  await page.keyboard.type('Dear {{name}}, your jab is ready.');
+  await page.keyboard.type(body);
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\nnot-an-email,Bad\nlim.mei@example.com,Again\n'));
-  await expect(page.locator('#sec-to')).toBeFocused(); // choosing the file hands focus to the To row (DESIGN.md Upload dialog)
-  await expect(page.locator('#test-line')).toHaveText('No test sent yet. Recommended.');
-  // The preview is the real email for the first recipient, in its sandboxed frame (S4).
-  await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toHaveText('Dear Tan Ah Kow, your jab is ready.');
-  await expect(page.locator('iframe[title="Email preview"]')).toHaveAttribute('sandbox', '');
+}
+const opener = (page: Page) => page.getByRole('button', { name: 'Preview and test' });
+const theDialog = (page: Page) => page.getByRole('dialog', { name: 'Preview and test' });
+const letter = (page: Page) => theDialog(page).frameLocator('iframe[title="Email preview"]').locator('td.pw-body');
 
-  const opener = page.getByRole('button', { name: 'Preview and test' });
-  await opener.click();
-  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
-  const first = dialog.getByRole('textbox', { name: 'Address 1' });
-  await expect(first).toBeFocused();
-  await expect(first).toHaveValue(me);
-  await expect(dialog.getByText('Row 2 · tan.ah.kow@example.com')).toBeVisible();
+test('preview each row, find one, and send its test only to the test addresses (F3, UX-27)', async ({ page }) => {
+  test.setTimeout(90_000);
+  const me = await signIn(page);
+  const name = `Test send ${Date.now()}`;
+  await draft(page, name, `Flu jab for {{name}} ${name}`, 'Dear {{name}}, your jab is ready.');
+  // Row 4 is invalid and row 5 repeats row 3, so 2 get the email and the picker skips both (D-088).
+  await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\nnot-an-email,Bad\nlim.mei@example.com,Again\n'));
+  await expect(page.locator('#test-line')).toHaveText('No test sent yet. Recommended.');
+
+  await opener(page).click();
+  const dialog = theDialog(page);
+  const rowNow = dialog.locator('#row-now');
+  await expect(rowNow).toHaveText('Row 2, tan.ah.kow@example.com'); // no "of N" (D-122 (1))
+  await expect(rowNow).toBeFocused(); // the row line, the live region for row changes (D-122 (6))
+  await expect(dialog.getByText('2 recipients', { exact: true })).toBeVisible(); // the total, in the subtitle
   await expect(dialog.getByRole('button', { name: 'Previous recipient' })).toHaveAttribute('aria-disabled', 'true');
+  // The real email for that row, in its sandboxed frame (S4).
+  await expect(letter(page)).toHaveText('Dear Tan Ah Kow, your jab is ready.');
+  await expect(dialog.locator('iframe[title="Email preview"]')).toHaveAttribute('sandbox', '');
+  await expect(dialog.getByRole('textbox', { name: 'Address 1' })).toHaveValue(me);
+  await expect(dialog.getByText(/^No test sent yet\. Recommended\. It's sent only to the addresses below\.$/)).toBeVisible();
   await axe(page);
+  await shot(page, 'ready');
+
+  // F3: Next moves the letter and the test to row 3; at the last row Next is unavailable.
+  await dialog.getByRole('button', { name: 'Next recipient' }).click();
+  await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
+  await expect(letter(page)).toHaveText('Dear Lim Mei, your jab is ready.');
+  await dialog.getByRole('button', { name: 'Next recipient' }).click();
+  await expect(dialog.getByRole('button', { name: 'Next recipient' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
 
   // A bad address stops the send and takes focus (UX-26).
   await dialog.getByRole('button', { name: 'Add another address' }).click();
-  await expect(dialog.getByRole('textbox', { name: 'Address 2' })).toBeFocused();
+  const second = dialog.getByRole('textbox', { name: 'Address 2' });
+  await expect(second).toBeFocused();
   await page.keyboard.type('ops@moh');
-  await dialog.getByRole('button', { name: 'Send test to 2 addresses' }).click();
-  await expect(dialog.getByRole('textbox', { name: 'Address 2' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Send test of row 3 to 2 addresses' }).click();
+  await expect(second).toBeFocused();
   await expect(dialog.getByText('Enter an email address in the format name@example.com.')).toBeVisible();
-  await dialog.getByRole('textbox', { name: 'Address 2' }).fill('ops@moh.gov.sg');
+  await axe(page);
+  await shot(page, 'invalid');
+  await second.fill('ops@moh.gov.sg');
 
-  // Find offers only rows that get the email (D-088): the repeated row 5 isn't one.
-  await dialog.getByRole('searchbox', { name: 'Use a different recipient' }).fill('Lim.Mei@example.com');
-  await dialog.getByRole('button', { name: 'Find' }).click();
-  await expect(dialog.getByRole('button', { name: /^Use row/ })).toHaveText(['Use row 3 · lim.mei@example.com']);
-  await dialog.getByRole('button', { name: 'Use row 3 · lim.mei@example.com' }).click();
-  await expect(dialog.getByText('Row 3 · lim.mei@example.com')).toBeFocused();
-  await expect(dialog.getByRole('status')).toHaveText('Using row 3, lim.mei@example.com.');
+  // Find by address or row number; only rows that get the email, and the first match is used at once.
+  const find = dialog.getByRole('searchbox', { name: 'Find a recipient by email address or row number' });
+  const findButton = dialog.getByRole('button', { name: 'Find', exact: true });
+  await find.fill('nobody@example.com');
+  await findButton.click();
+  await expect(dialog.getByText('No recipient matches “nobody@example.com”. Check the spelling, or enter a row number.')).toBeVisible();
+  await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
+  await shot(page, 'nomatch');
+  await find.fill('2');
+  await findButton.click();
+  await expect(rowNow).toHaveText('Row 2, tan.ah.kow@example.com');
+  await find.fill('Lim.Mei@example.com');
+  await findButton.click();
+  await expect(dialog.getByText('1 recipient matches “Lim.Mei@example.com”. Using row 3.')).toBeVisible();
+  await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
+  await axe(page);
+  await shot(page, 'find');
 
-  await dialog.getByRole('button', { name: 'Send test to 2 addresses' }).click();
-  // Announced through the dialog's own status region (the page's is aria-hidden while it's open), and shown.
-  const sentence = new RegExp(`^Test sent to ${me.replace(/[.]/g, '\\.')} and ops@moh\\.gov\\.sg at .+, using row 3 \\(lim\\.mei@example\\.com\\)\\.$`);
-  await expect(dialog.getByRole('status')).toHaveText(sentence);
-  await expect(dialog.locator('[data-slot="alert"]').getByText(sentence)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Send test of row 3 to 2 addresses' }).click();
+  const sentence = new RegExp(`^Test sent to ${me.replace(/[.]/g, '\\.')} and ops@moh\\.gov\\.sg at \\d{1,2}:\\d{2} [ap]m SGT, using row 3 \\(lim\\.mei@example\\.com\\)\\.`);
+  await expect(dialog.locator('[data-slot="alert"]').getByText(sentence)).toBeVisible({ timeout: 15_000 });
+  // After a full success "Send another test" is secondary (D-122 (5)); the status line says Tested.
+  await expect(dialog.getByRole('button', { name: 'Send another test' })).toBeVisible();
+  await expect(dialog.getByText(/^Tested \d{1,2}:\d{2} [ap]m SGT, row 3 It's sent only/)).toBeVisible();
+  await axe(page);
+  await shot(page, 'sent');
+  // Editing an address brings back the primary.
+  await second.fill('ops2@moh.gov.sg');
+  await expect(dialog.getByRole('button', { name: 'Send test of row 3 to 2 addresses' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
-  await expect(opener).toBeFocused();
+  await expect(opener(page)).toBeFocused();
   await expect(page.locator('#test-line')).toHaveText(/^Tested \d{1,2}:\d{2} [ap]m SGT, row 3$/);
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible(); // ready: Send is live (D-098)
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).not.toHaveAttribute('aria-disabled');
 
   // The sink: one message per test address, never to the row's own address (UX-27).
   const sent = ((await (await fetch(`${SINK}/messages`)).json()) as { to: string[]; cc: string[]; bcc: string[]; subject: string }[]).filter((m) =>
@@ -92,35 +135,31 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   expect(sent.map((m) => m.subject)).toEqual([`Flu jab for Lim Mei ${name}`, `Flu jab for Lim Mei ${name}`]);
   expect(JSON.stringify(sent.map((m) => [m.to, m.cc, m.bcc]))).not.toContain('lim.mei@example.com');
 
+  // The addresses that got the test are remembered on this browser (D-110 (3c)).
+  await opener(page).click();
+  await expect(dialog.getByRole('textbox', { name: 'Address 2' })).toHaveValue('ops@moh.gov.sg');
+  await page.keyboard.press('Escape');
+
   // A change to the message makes the test out of date: Recommended again, never blocking (D-106).
   await page.getByRole('textbox', { name: 'Subject' }).fill('Changed');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
-  // As soon as the edit saves (the save says so), and still after a reload.
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test /);
   await page.reload();
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m SGT\)$/);
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible(); // Send stays live
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).not.toHaveAttribute('aria-disabled');
 });
 
-test('the test dialog: 5 addresses at most, the rate limit, refused addresses, other failures, and a conflict shows the banner (SA-37 D1, D5-D8)', async ({ page }) => {
+test('5 addresses at most, the rate limit, a refused address in two fields, other failures, and a conflict (SA-37 D1, D5-D8)', async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
-  await page.getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('textbox', { name: 'Campaign name' }).fill(`Test failures ${Date.now()}`);
-  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('button', { name: 'Add sender' }).click();
-  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await draft(page, `Test failures ${Date.now()}`, 'Flu jab for {{name}}', 'Dear {{name}}');
   const id = Number(new URL(page.url()).pathname.split('/')[2]);
-  await page.getByRole('textbox', { name: 'Subject' }).fill('Flu jab for {{name}}');
-  await page.getByRole('textbox', { name: 'Message' }).click();
-  await page.keyboard.type('Dear {{name}}');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
   await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
 
-  await page.getByRole('button', { name: 'Preview and test' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
-  const submit = dialog.getByRole('button', { name: /^Send test to/ });
+  await opener(page).click();
+  const dialog = theDialog(page);
+  const submit = dialog.getByRole('button', { name: /^Send test of row 2/ });
+  await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
   // D1: five addresses, then no sixth field.
   for (let i = 2; i <= 5; i++) {
     await dialog.getByRole('button', { name: 'Add another address' }).click();
@@ -128,25 +167,32 @@ test('the test dialog: 5 addresses at most, the rate limit, refused addresses, o
   }
   await expect(dialog.getByRole('button', { name: 'Add another address' })).toHaveCount(0);
   await expect(dialog.getByText("You've added 5 addresses, the most for one test.")).toBeVisible();
+  await expect(submit).toHaveAccessibleName('Send test of row 2 to 5 addresses');
+  await shot(page, 'max');
 
   const route = '**/api/campaigns/*/test-send';
   const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
-  // D5 (D-084): all or nothing, with the retry time.
+  // D5 (D-084): all or nothing, with the retry time in SGT.
   await page.route(route, (r) => r.fulfill(json(429, { code: 'rate_limited', message: '', used: 18, limit: 20, retryAt: Date.now() + 3_600_000 })));
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText("You've reached the limit of 20 test emails an hour");
-  await expect(dialog.getByRole('alert')).toContainText(/Nothing was sent this time\. Remove 3 addresses, or send this test at \d{1,2}:\d{2} [ap]m\./);
+  await expect(dialog.getByRole('alert')).toContainText(/Nothing was sent this time\. Remove 3 addresses, or send this test at \d{1,2}:\d{2} [ap]m SGT\./);
   await axe(page);
+  await shot(page, 'rate');
   await page.unroute(route);
 
-  // D6 (D-101 (6), D-102 (10)): the server's words under the field holding the refused address, which takes focus.
+  // D6 (D-101 (6), D-102 (10)): the same refused address in two fields, typed differently. The server
+  // indexes the de-duplicated list (me, t2, t3, t5), so body.to.2 is t3: its words go under both fields,
+  // and the first takes focus.
+  await dialog.getByRole('textbox', { name: 'Address 4' }).fill('T3@moh.gov.sg');
   const refused = "This test environment can't send to this address. Use an address on its allowlist.";
   await page.route(route, (r) => r.fulfill(json(400, { code: 'validation', message: '', fields: [{ path: 'body.to.2', message: refused }] })));
   await submit.click();
   await expect(dialog.getByRole('textbox', { name: 'Address 3' })).toBeFocused();
-  await expect(dialog.getByRole('textbox', { name: 'Address 3' })).toHaveAccessibleDescription(new RegExp(`^${refused.replace(/[.]/g, '\\.')}`));
-  await expect(dialog.getByText(refused)).toHaveCount(1);
+  for (const n of [3, 4]) await expect(dialog.getByRole('textbox', { name: `Address ${n}` })).toHaveAccessibleDescription(new RegExp(`^${refused.replace(/[.]/g, '\\.')}`));
+  await expect(dialog.getByText(refused)).toHaveCount(2);
   await axe(page);
+  await shot(page, 'refused');
   await page.unroute(route);
 
   // D7: any other failure says nothing was sent.
@@ -154,106 +200,121 @@ test('the test dialog: 5 addresses at most, the rate limit, refused addresses, o
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText("We couldn't send the test");
   await expect(dialog.getByRole('alert')).toContainText('Nothing was sent. Try again in a few minutes.');
+  await shot(page, 'failed');
   await page.unroute(route);
 
-  // D8 (arch §5.1): another tab saved first. The dialog closes and the page's conflict banner shows, never a silent close.
+  // D8 (arch §5.1): another tab saved first. The dialog closes and the page's conflict banner shows.
   sql(`UPDATE campaigns SET version = version + 1, updated_at = now() WHERE id = ${id}`);
   await submit.click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' })).toBeVisible();
 });
 
-test('removing a field the file lacks clears the To flag and allows a test, without a reload (3c31a6d)', async ({ page }) => {
+test('a field the file lacks blocks the test in the dialog, and removing it frees the test without a reload (D-083, D-124 (3))', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('textbox', { name: 'Campaign name' }).fill('Field check');
-  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('button', { name: 'Add sender' }).click();
-  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('textbox', { name: 'Subject' }).fill('Hello {{name}}');
+  await draft(page, 'Field check', 'Hello {{name}}', 'Dear {{name}}');
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('At {{clinic}}');
-  await page.getByRole('textbox', { name: 'Message' }).click();
-  await page.keyboard.type('Dear {{name}}');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await upload(page, csv('nameonly.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
-  // The flag is a note on the To row (D-083), with its own focus landing for 8g.
   await expect(page.locator('#sec-to').getByText("Message uses {{clinic}}, which isn't in your recipients.")).toBeVisible();
-  const sendTest = page.getByRole('button', { name: 'Preview and test' });
-  await expect(sendTest).toHaveAttribute('aria-disabled', 'true');
+  // "Preview and test" stays available; the dialog gates the test itself.
+  await expect(opener(page)).not.toHaveAttribute('aria-disabled');
+  await opener(page).click();
+  const dialog = theDialog(page);
+  await expect(dialog.getByRole('alert')).toContainText("Message uses {{clinic}}, which isn't in your recipients");
+  const blocked = dialog.getByRole('button', { name: /^Send test/ });
+  await expect(blocked).toHaveAttribute('aria-disabled', 'true');
+  await expect(blocked).toHaveAccessibleDescription("Message uses {{clinic}}, which isn't in your recipients.");
+  // Only in the preview, the missing column shows as {{clinic}}; the row fills the rest (D-122 (2)).
+  await expect(dialog.getByText('At {{clinic}}', { exact: true })).toBeVisible(); // the preheader line
+  await expect(letter(page)).toHaveText('Dear Tan Ah Kow');
+  await axe(page);
+  await shot(page, 'missing');
+  await page.keyboard.press('Escape');
 
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await expect(page.locator('#sec-to').getByText(/Message uses/)).toHaveCount(0);
-  await expect(sendTest).not.toHaveAttribute('aria-disabled');
+  await opener(page).click();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Send test of row 2' })).not.toHaveAttribute('aria-disabled', 'true');
 });
 
-test('the row picker fits long column names without overlap, in the order the message uses them', async ({ page }) => {
+test('no file: fields block the test, no fields allow it; a save that fails blocks it with Try again (D-084 (3), D-123 R5)', async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
-  await page.getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('textbox', { name: 'Campaign name' }).fill(`Long names ${Date.now()}`);
-  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  await page.getByRole('button', { name: 'Add sender' }).click();
-  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
-  await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('textbox', { name: 'Subject' }).fill('Your appointment, {{name}}');
-  await page.getByRole('textbox', { name: 'Message' }).click();
-  await page.keyboard.type('At {{clinic}}, {{clinic_address}} on {{appointment_date}} at {{appointment_time}}. Ref {{a_very_long_reference_number_column}}.');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
-  await upload(page, 
-    csv(
-      'long.csv',
-      'recipient,reference_no,a_very_long_reference_number_column,appointment_time,appointment_date,clinic_address,clinic,name\n' +
-        'tan@example.com,R1,FLU26-000001-XYZ,8:30 am,Fri 20 Nov 2026,"21 Ang Mo Kio Central 2, #01-01, Singapore 569666",Ang Mo Kio Polyclinic,Tan Ah Kow\n',
-    ),
-  );
-  await page.getByRole('button', { name: 'Preview and test' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
-  const list = dialog.locator('dl[aria-labelledby="row-now"]');
-  // The message's order (subject, then body), not the file's.
-  await expect(list.locator('dt')).toHaveText(['name', 'clinic', 'clinic_address', 'appointment_date', 'appointment_time', 'a_very_long_reference_number_column']);
+  // nofile: the message has fields and there's no file, so there's no picker and no test.
+  await draft(page, `No file ${Date.now()}`, 'Hello {{name}}', 'Dear {{name}}');
+  await opener(page).click();
+  const dialog = theDialog(page);
+  await expect(dialog.getByRole('heading', { name: 'Preview and test' })).toBeFocused(); // no picker: the title (D-122 (6))
+  await expect(dialog.locator('#row-now')).toHaveCount(0);
+  await expect(dialog.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Send test', exact: true })).toHaveAttribute('aria-disabled', 'true');
+  await expect(letter(page)).toContainText('Dear {{name}}');
+  await axe(page);
+  await shot(page, 'nofile');
+  await page.keyboard.press('Escape');
 
+  // nofields: nothing to fill, so a test without a file is allowed and sends.
+  await page.goto('/campaigns');
+  await draft(page, `No fields ${Date.now()}`, 'Hello resident', 'Dear resident');
+  await opener(page).click();
+  await expect(dialog.getByText('Your message has no fields to fill, so you can send a test before adding recipients.')).toBeVisible();
+  const send = dialog.getByRole('button', { name: 'Send test', exact: true });
+  await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+  await axe(page);
+  await shot(page, 'nofields');
+  await send.click();
+  await expect(dialog.locator('[data-slot="alert"]').getByText(/^Test sent to .+ at \d{1,2}:\d{2} [ap]m SGT\.$/)).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+
+  // save-failed: an edit that can't be saved when the dialog opens blocks the test, with Try again.
+  const save = '**/api/campaigns/*/message';
+  await page.route(save, (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":""}' }) : r.continue()));
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Hello again');
+  await opener(page).click();
+  const failed = dialog.getByRole('alert').filter({ hasText: "We couldn't save your latest changes, so nothing was sent." });
+  await expect(failed).toBeVisible({ timeout: 15_000 });
+  await expect(failed).toContainText('The preview shows your last saved version.');
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await axe(page);
+  await shot(page, 'save-failed');
+  await page.unroute(save);
+  await failed.getByRole('button', { name: 'Try again' }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(send).not.toHaveAttribute('aria-disabled', 'true');
+});
+
+test('at 320 the picker, then the test, then the letter; wide, the letter sits left of the test (D-123 R4)', async ({ page }) => {
+  await signIn(page);
+  await draft(page, `Layout ${Date.now()}`, 'Your appointment, {{name}}', 'At {{clinic}}.');
+  await upload(page, csv('flu.csv', 'recipient,name,clinic\ntan@example.com,Tan Ah Kow,Ang Mo Kio Polyclinic\n'));
+  await opener(page).click();
+  const dialog = theDialog(page);
+  await expect(letter(page)).toHaveText('At Ang Mo Kio Polyclinic.');
+  const box = async () => {
+    const picker = (await dialog.locator('#row-now').boundingBox())!;
+    const test = (await dialog.getByRole('heading', { name: 'Send a test to me' }).boundingBox())!;
+    const frame = (await dialog.locator('iframe[title="Email preview"]').boundingBox())!;
+    return { picker, test, frame };
+  };
   for (const [width, height] of [[1280, 720], [1231, 751], [320, 900]] as const) {
     await page.setViewportSize({ width, height });
-    const dts = await list.locator('dt').all();
-    const dds = await list.locator('dd').all();
-    for (const [i, dt] of dts.entries()) {
-      const a = (await dt.boundingBox())!;
-      const b = (await dds[i]!.boundingBox())!;
-      // Side by side from 640 px; stacked (name over value) below.
-      if (width >= 640) expect(a.x + a.width, `${await dt.textContent()} at ${width}px`).toBeLessThanOrEqual(b.x);
-      else expect(a.y + a.height, `${await dt.textContent()} at ${width}px`).toBeLessThanOrEqual(b.y);
+    const { picker, test, frame } = await box();
+    if (width >= 768) expect(frame.x + frame.width, `letter left of the test at ${width}px`).toBeLessThanOrEqual(test.x);
+    else {
+      expect(picker.y, 'picker first at 320').toBeLessThan(test.y);
+      expect(test.y, 'then the test, then the letter').toBeLessThan(frame.y);
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `no sideways scroll at ${width}px`).toBe(width);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `no sideways scroll at ${width}px` }).toBe(width); // settles a frame after the resize
   }
-  // The long name breaks after an underscore, not mid-word (UX-39 L1).
-  await expect(list.locator('dt').last().locator('wbr')).toHaveCount(5);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await list.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'ux-review/fix-rowpicker-1280x720.png' });
-  await page.setViewportSize({ width: 320, height: 900 });
-  await list.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'ux-review/fix-rowpicker-320.png' });
-
-  // Opened at 320: the body starts at the top, so the hint and label show above the focused field (UX-39 L2a),
-  // and the footer stacks full width with the primary on top (L2b).
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Preview and test' }).click();
-  await expect(dialog.getByRole('textbox', { name: 'Address 1' })).toBeFocused();
-  await expect(dialog.getByText('Up to 5 email addresses.')).toBeInViewport();
-  expect(await dialog.locator('form > div.overflow-y-auto').evaluate((el) => el.scrollTop)).toBe(0);
-  const send = (await dialog.getByRole('button', { name: /^Send test to/ }).boundingBox())!;
-  const cancel = (await dialog.getByRole('button', { name: 'Cancel' }).boundingBox())!;
-  expect(send.y + send.height).toBeLessThanOrEqual(cancel.y);
-  expect(Math.round(send.width)).toBe(Math.round(cancel.width));
-  await page.screenshot({ path: 'ux-review/fix-testdialog-open-320.png' });
+  await page.screenshot({ path: 'ux-review/fe78-open-320.png' });
   await page.keyboard.press('Escape');
   // "Preview and test" and Send sit side by side at 320 (D-120 (2)), both on screen.
   const sendB = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!;
-  const previewB = (await page.getByRole('button', { name: 'Preview and test' }).boundingBox())!;
+  const previewB = (await opener(page).boundingBox())!;
   expect(previewB.x + previewB.width).toBeLessThanOrEqual(sendB.x);
   expect(sendB.x + sendB.width).toBeLessThanOrEqual(320);
   await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
-  await page.locator('#sec-message').screenshot({ path: 'ux-review/fix-message-summary-320.png' });
 });

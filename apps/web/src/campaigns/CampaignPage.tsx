@@ -5,14 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { clock } from '../api.js';
 import { PageHeading } from '../shell.js';
-import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, type Blocker, type Section } from './blockers.js';
+import { SECTIONS, sectionStatus, sendReason, type Section } from './blockers.js';
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
 import { FromSection } from './FromSection.js';
 import { RunStatusPage } from './RunStatus.js';
 import { SendDialog } from './SendDialog.js';
-import { Preview } from './Preview.js';
 import { RenameDialog } from './RenameDialog.js';
-import { TestDialog } from './TestDialog.js';
+import { PreviewTestDialog } from './TestDialog.js';
+import { ReviewPanel } from './ReviewPanel.js';
 import { RecipientsActions, RecipientsLine, UploadDialog } from './UploadDialog.js';
 import { FieldRow, focusSection } from './sections.js';
 import { focusMessageField, MessageFields } from './MessageView.js';
@@ -21,24 +21,11 @@ import { focusMessageField, MessageFields } from './MessageView.js';
 // DESIGN.md Compose window): one sheet with the title bar (name, stamp, saved line, Rename, then "Preview
 // and test" and Send top right) and the header fields From, To and Message. Every flag, the "Next" row
 // and the Send reason come from the layout's one blockersFor() (SA-29 S1), in To, From, Message order
-// (D-123) though From is drawn first. Dialogs have a hash each (#preview, #upload), so Back and refresh work.
+// (D-123) though From is drawn first. Dialogs have a hash each (#preview, #upload, #review), so Back and refresh work.
 
 const FIELD = /\{\{\s*(\w+)\s*\}\}/g;
 /** The fields the message uses, in order, lower-cased (as the server derives them, arch §5.1). */
 const fieldsIn = (text: string) => [...new Set([...text.matchAll(FIELD)].map((m) => m[1]!.toLowerCase()))];
-const join = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
-
-/** Why a test can't be sent yet (campaign-page.html, next to "Send a test"); null when it can. */
-export function testReason(blockers: Blocker[], usesFields: boolean): string | null {
-  const status = (s: Section) => sectionStatus(blockers, s);
-  const flagged = (['to', 'from', 'message'] as const).filter((s) => status(s) === 'fix');
-  if (flagged.length) return `Fix the ${join(flagged.map((s) => SECTION_NAMES[s]))} section${flagged.length > 1 ? 's' : ''} first.`;
-  if (status('message') === 'todo') return 'Write a subject and message first.';
-  if (status('from') === 'todo') return 'Add a sender name first.';
-  if (status('to') === 'busy') return 'Wait for your recipients to be checked first.';
-  if (status('to') === 'todo' && usesFields) return 'Add recipients first. Your message uses fields, so the test fills them from a recipient.';
-  return null;
-}
 
 /** A draft is the compose window; once sent, the page is the read-only status (D-093 (4), D-098 (2), D-123). */
 export function CampaignPage() {
@@ -64,19 +51,13 @@ function DraftPage() {
     if (back.focusSection) focusSection(back.focusSection);
   }, []);
 
-  // Each dialog has a hash; opening pushes it, so Back closes it. ponytail: #review goes to the old
-  // To view until fullstack-engineer-2's ReviewPanel lands (FE-80).
+  // Each dialog has a hash; opening pushes it, so Back closes it.
   const hash = location.hash;
-  useEffect(() => {
-    if (hash === '#review') navigate('to', { replace: true });
-  }, [hash]);
   const open = (h: string) => navigate({ hash: h }, { state: { dialog: true } });
   const close = () => (back.dialog ? navigate(-1) : navigate({ hash: '' }, { replace: true }));
 
   const all = `${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`;
   const fields = fieldsIn(all);
-  // ponytail: "Preview and test" keeps today's test gating until PreviewTestDialog (FE-78) carries it inside.
-  const whyNoTest = testReason(blockers, fields.length > 0);
   const whyNoSend = readOnly ? 'Load the latest version first.' : sendReason(blockers, { fromDirty });
   // A5: Send waits on a skeleton until the recipients (and their review) are known, so it never flashes
   // unavailable on a ready campaign, nor live on a blocked one.
@@ -129,10 +110,11 @@ function DraftPage() {
               <Button
                 type="button"
                 variant="outline"
-                unavailable={!!whyNoTest || readOnly}
-                aria-disabled={whyNoTest || readOnly ? true : undefined}
-                aria-describedby={readOnly ? 'ro-why' : whyNoTest ? 'test-why' : 'test-line'}
-                onClick={() => !whyNoTest && !readOnly && open('preview')}
+                // Only a conflict makes it unavailable; the dialog gates the test itself (D-124 (3), D-122 (3)).
+                unavailable={readOnly}
+                aria-disabled={readOnly || undefined}
+                aria-describedby={readOnly ? 'ro-why' : 'test-line'}
+                onClick={() => !readOnly && open('preview')}
               >
                 <EyeIcon aria-hidden="true" />
                 Preview and test
@@ -152,11 +134,6 @@ function DraftPage() {
               )}
             </div>
             <TestLine />
-            {whyNoTest && !readOnly && (
-              <p id="test-why" className="max-w-[22rem] text-sm text-muted-foreground">
-                {whyNoTest}
-              </p>
-            )}
             {known && whyNoSend && (
               <p id="send-why" className="max-w-[22rem] text-sm font-semibold">
                 {whyNoSend}
@@ -182,16 +159,10 @@ function DraftPage() {
         </div>
       </article>
 
-      {/* ponytail: the side preview stays under the sheet until PreviewTestDialog (FE-78) holds it. */}
-      <section aria-labelledby="preview-heading" className="mx-auto mt-10 max-w-[60rem] space-y-3">
-        <h2 id="preview-heading" className="text-section">
-          Preview
-        </h2>
-        <Preview />
-      </section>
       <RenameDialog open={renaming} onClose={() => setRenaming(false)} />
-      <TestDialog open={hash === '#preview'} onClose={close} fields={fields} />
+      <PreviewTestDialog open={hash === '#preview'} onClose={close} fields={fields} />
       <UploadDialog open={hash === '#upload'} onClose={close} />
+      <ReviewPanel open={hash === '#review'} onClose={close} />
       <SendDialog open={sending} onClose={() => setSending(false)} />
     </>
   );

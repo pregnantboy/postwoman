@@ -15,12 +15,14 @@ export async function upload(page: Page, file: ReturnType<typeof csv>) {
   await expect(page.locator('#sec-to')).not.toContainText(/Uploading…|Checking/, { timeout: 30_000 });
 }
 
-/** Opens "Preview and test", sends the test to the officer, and closes the dialog. */
+/** Opens "Preview and test", sends the test of the previewed row to the officer, and closes the dialog. */
 export async function sendTest(page: Page) {
   await page.getByRole('button', { name: 'Preview and test' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
-  await dialog.getByRole('button', { name: /^Send test to/ }).click();
-  await expect(dialog.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
+  const dialog = page.getByRole('dialog', { name: 'Preview and test' });
+  const send = dialog.getByRole('button', { name: /^Send test( of row|$)/ });
+  await expect(send).not.toHaveAttribute('aria-disabled', 'true'); // live once the draft is saved and the row loaded
+  await send.click();
+  await expect(dialog.getByRole('status').filter({ hasText: /^Test sent/ }).first()).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { CircleXIcon } from 'lucide-react';
 import type { DownloadKind, FieldCheck } from '@postwoman/contracts';
@@ -17,7 +17,10 @@ import { useTemplateCheck } from './templateCheck.js';
 const n = (x: number) => x.toLocaleString('en');
 
 export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { draft, recipients, message, announce } = useDraft();
+  const { draft, recipients, message } = useDraft();
+  // Its own status region: while the panel is open, the page (and its region) is aria-hidden.
+  const [said, setSaid] = useState({ text: '', n: 0 });
+  const announce = (text: string) => setSaid((x) => ({ text, n: x.n + 1 }));
   const review = recipients.review;
   const imp = recipients.state?.ready ?? null;
   const current = useTemplateCheck(message).fields;
@@ -39,10 +42,11 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
       setKeepSaving(null);
     }
   }
-  // "edit the message": close and go to the message on the sheet.
+  // "edit the message": close and go to the message on the sheet (onCloseAutoFocus below, not the opener).
+  const toMessage = useRef(false);
   const editMessage = () => {
+    toMessage.current = true;
     onClose();
-    requestAnimationFrame(() => document.getElementById('sec-message')?.focus());
   };
 
   let body;
@@ -183,9 +187,18 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
         className="top-0 right-0 left-auto grid h-dvh max-h-dvh w-[min(100%,50rem)] max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none p-0 sm:max-w-none"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
+          toMessage.current = false;
           document.getElementById('rv-title')?.focus();
         }}
+        onCloseAutoFocus={(e) => {
+          if (!toMessage.current) return; // back to Review
+          e.preventDefault();
+          document.getElementById('sec-message')?.focus();
+        }}
       >
+        <p className="sr-only" role="status">
+          <span key={said.n}>{said.text}</span>
+        </p>
         <header className="flex items-center justify-between gap-4 border-b border-border px-8 pt-6 pb-4 max-sm:px-4">
           <DialogTitle id="rv-title" tabIndex={-1} className="focus:outline-none">
             Recipients

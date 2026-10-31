@@ -1,16 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { CircleCheckIcon, CircleXIcon, DownloadIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
 import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview, ReviewCounts } from '@postwoman/contracts';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Breakable } from '../campaigns/Breakable.js';
 import { api } from '../api.js';
-import { useDraft } from '../campaigns/CampaignLayout.js';
-import { useTemplateCheck } from '../campaigns/templateCheck.js';
 
 // Recipient review (S-041, J3 item 4, D-008, D-083, D-088; mockups/recipients-step.html states 5-9,
 // campaign-page.html #to-review). Counts come from the server's one classification (SA-23 P-3), held
@@ -26,130 +23,6 @@ export const REASON: Record<InvalidReason, string> = {
   missing_recipient: 'No email address',
   field_count: 'Wrong number of columns',
 };
-
-export function Review({ campaignId, announce }: { campaignId: number; announce: (text: string) => void }) {
-  const { recipients, message } = useDraft();
-  const review = recipients.review;
-  const current = useTemplateCheck(message).fields;
-  const [showInvalid, setShowInvalid] = useState(false);
-  const [keepError, setKeepError] = useState(false);
-  const [keepSaving, setKeepSaving] = useState<boolean | null>(null); // the box's value while it saves
-
-  if (!review && recipients.state?.ready) {
-    return (
-      <Alert variant="danger" role="alert">
-        <CircleXIcon aria-hidden="true" />
-        <AlertDescription>
-          <p>We couldn't load the check results. Check your connection and try again.</p>
-          <Button variant="outline" className="mt-3" onClick={() => void recipients.refreshReview()}>
-            Try again
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  if (!review) return null;
-  const { counts } = review;
-  // The field check follows the message as it is now (fields parsed in the browser against the file's
-  // columns and empty counts); the server's list stands in until the parser loads.
-  const imp = recipients.state?.ready;
-  const fields: FieldCheck[] =
-    current && imp ? current.map((field) => ({ field, found: imp.columns.includes(field), empty: imp.emptyCounts[field] ?? 0 })) : review.fields;
-  const names = fields.map((f) => f.field);
-  const otherColumns = imp ? imp.columns.filter((c) => c !== 'recipient' && !names.includes(c)) : review.otherColumns;
-  const keep = keepSaving ?? review.keepDuplicates;
-  const download = (kind: DownloadKind, field?: string) =>
-    `/api/campaigns/${campaignId}/recipients/download?kind=${kind}${field ? `&field=${encodeURIComponent(field)}` : ''}`;
-
-  async function setKeep(value: boolean) {
-    setKeepError(false);
-    setKeepSaving(value);
-    try {
-      await api('PUT', `/api/campaigns/${campaignId}/recipients/settings`, { keepDuplicates: value });
-      const r = await recipients.refreshReview();
-      if (r) announce(`${n(r.counts.willReceive)} will receive this email.`);
-    } catch {
-      setKeepError(true);
-    } finally {
-      setKeepSaving(null);
-    }
-  }
-
-  return (
-    <div className="space-y-10">
-      <section aria-labelledby="who" className="space-y-4">
-        <h2 id="who" className="font-sans text-xl font-semibold">
-          Who will get this email
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <Tile
-            main
-            count={counts.willReceive}
-            title="Will receive this email"
-            description={keep && counts.duplicate ? `Valid addresses. ${plural(counts.duplicate, 'repeated row gets its', 'repeated rows get their')} own email.` : 'Valid addresses, one email each.'}
-          />
-          <Tile count={counts.invalid} title="Invalid addresses" description="We can't send to these. Fix them in your file and upload it again, or send without them." zero="None. Every address can receive email.">
-            <button type="button" className="text-left text-sm font-semibold text-primary underline underline-offset-3" aria-expanded={showInvalid} aria-controls="invalid-rows" onClick={() => setShowInvalid((s) => !s)}>
-              {showInvalid ? 'Hide invalid addresses' : `View ${plural(counts.invalid, 'invalid address', 'invalid addresses')}`}
-            </button>
-          </Tile>
-          <Tile
-            count={counts.duplicate}
-            title={keep ? 'Repeated addresses kept' : 'Repeated addresses removed'}
-            description={keep ? 'These people get one email per row.' : 'Each person gets one email.'}
-          >
-            <a href={download('duplicate')}>Download {plural(counts.duplicate, 'repeated row', 'repeated rows')} (CSV)</a>
-          </Tile>
-          <Tile count={counts.unsubscribed} title="Unsubscribed" description="They unsubscribed from an email you sent before, so they won't get this one.">
-            <a href={download('unsubscribed')}>Download {plural(counts.unsubscribed, 'unsubscribed row', 'unsubscribed rows')} (CSV)</a>
-          </Tile>
-          <Tile
-            count={counts.blacklisted}
-            title="Bounced or reported as spam before"
-            description="Emails to these addresses bounced, or the person reported a government email as spam. We won't send to them."
-          >
-            <a href={download('blacklisted')}>Download {plural(counts.blacklisted, 'row', 'rows')} (CSV)</a>
-          </Tile>
-        </div>
-        <p className="text-sm text-muted-foreground">Each row is counted once. We check unsubscribes and bounces again when you send, so these numbers can go down a little.</p>
-
-        {showInvalid && counts.invalid > 0 && <InvalidRows id="invalid-rows" rows={review.invalidRows} total={counts.invalid} href={download('invalid')} />}
-
-        <div className="flex items-start gap-3">
-          <input type="checkbox" id="keep" className="mt-1 size-[18px] accent-primary" aria-describedby="keep-hint" checked={keep} onChange={(e) => void setKeep(e.target.checked)} />
-          <div>
-            <label htmlFor="keep" className="font-semibold">
-              Keep repeated addresses
-            </label>
-            <p className="mb-0 text-sm text-muted-foreground" id="keep-hint">
-              Send one email per row, even when an address appears more than once. Turn this on only if each row is a different message, for example one row per appointment.
-            </p>
-            {keepError && (
-              <p role="alert" className="mt-2 text-sm text-danger">
-                We couldn't save this. Check your connection and try again.
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <FieldChecks fields={fields} otherColumns={otherColumns} download={download} />
-      <FindRecipients campaignId={campaignId} review={review} columns={fields.filter((f) => f.found).map((f) => f.field)} />
-    </div>
-  );
-}
-
-function Tile({ count, title, description, zero = 'None in your file.', main, children }: { count: number; title: string; description: string; zero?: string; main?: boolean; children?: ReactNode }) {
-  const none = count === 0 && !main;
-  return (
-    <div className={`flex flex-col gap-1 rounded-[calc(var(--radius)*1.4)] border border-border bg-card px-5 py-4 ${main ? 'border-l-4 border-l-primary sm:col-span-2 xl:col-span-1' : ''}`}>
-      <span className={`text-[2rem] leading-10 font-bold tabular-nums ${none ? 'text-muted-foreground' : ''}`}>{n(count)}</span>
-      <span className="font-semibold">{title}</span>
-      <p className="m-0 text-sm text-muted-foreground">{none ? zero : description}</p>
-      {!none && children && <div className="mt-auto pt-2 text-sm font-semibold">{children}</div>}
-    </div>
-  );
-}
 
 export function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow[]; total: number; href: string }) {
   return (
