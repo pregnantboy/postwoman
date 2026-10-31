@@ -408,3 +408,4 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | E9 | pass | same | No `starting` campaign status exists; a starting run is campaign `sending` |
 | 1.4.1 | pass | same | Icons `aria-hidden`, word always present |
 | One badge | open (FE-74) | `CampaignsPage.tsx:28`, `:49-75` | fullstack-engineer's stand-in `StatusBadge` and `STATUS_LABEL` must be replaced by this one; the status page (E10 "same badge in the list and on the page") mounts it too. SA-43/SA-44 check both |
+| RunStatus reuses failedCount (9fc28e9) | pass | `apps/web/src/campaigns/RunStatus.tsx:32` | `failedCount(c)` from contracts (`run.ts`, no Node imports, safe in the web bundle); fold test `RunStatus.test.ts` unchanged and green. Open: the shared badge on the status page |
