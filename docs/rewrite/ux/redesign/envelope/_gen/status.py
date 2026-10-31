@@ -97,7 +97,7 @@ body = f'''<main id="main" class="container">
       <section class="letter sent-preview" aria-labelledby="wys-h">
         <div class="letter__head">
           <h2 id="wys-h">What you sent</h2>
-          <p class="muted">As row 2 of 4,812 saw it, tan.ah.kow@example.com</p>
+          <p class="muted">As row 2 saw it, tan.ah.kow@example.com</p>
         </div>
         <div class="mail">
           <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>

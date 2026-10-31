@@ -120,7 +120,7 @@
       <section class="letter sent-preview" aria-labelledby="wys-h">
         <div class="letter__head">
           <h2 id="wys-h">What you sent</h2>
-          <p class="muted">As row 2 of 4,812 saw it, tan.ah.kow@example.com</p>
+          <p class="muted">As row 2 saw it, tan.ah.kow@example.com</p>
         </div>
         <div class="mail">
           <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
@@ -158,8 +158,9 @@
   document.body.dataset.state = s;
   document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
   document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
-  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes('ready'); });
-  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes('ready')) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
 </script>
 </body>
 </html>
