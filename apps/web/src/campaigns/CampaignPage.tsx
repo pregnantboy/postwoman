@@ -203,7 +203,7 @@ function DraftPage() {
     if (section === 'message') {
       // A field that doesn't parse: its error note (#msg-flag-*), read first; else the field itself.
       const b = blockers.find((x) => x.section === 'message');
-      const note = b?.kind === 'fix' && document.getElementById(b.field ? `msg-flag-${b.field}` : 'msg-flag-message');
+      const note = b?.kind === 'fix' && document.getElementById(b.field && b.field !== 'bodyHtml' ? `msg-flag-${b.field}` : 'msg-flag-message');
       return note ? note.focus() : focusMessageField(b?.field);
     }
     if (section) focusSection(section);

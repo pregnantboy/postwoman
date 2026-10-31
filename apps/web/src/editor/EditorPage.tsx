@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { Page } from '../routes.js';
 import { RichTextEditor, type EditorHandle } from './RichTextEditor.js';
+import { IMAGE_HOSTS as APP_IMAGE_HOSTS } from '@postwoman/contracts';
 
 // Test harness for the editor's Playwright specs (apps/web/e2e). Not linked from the app.
 // ?readonly=1 and ?error=1 exercise those props. Hosts are legacy's allowedImageSources
 // (legacy/frontend/src/locales/en/messages.po:90).
-const IMAGE_HOSTS = ['file.go.gov.sg', 'file.for.sg', 'file.for.edu.sg', 'postman.gov.sg', 'api.postman.gov.sg', 'api-staging.postman.gov.sg', 'localhost:4000'];
+// The app's list (contracts, D-127) plus two the e2e corpus uses. This harness exists only in test builds
+// (VITE_EDITOR_HARNESS, SA J9), so these never reach production or its CSP.
+const IMAGE_HOSTS = [...APP_IMAGE_HOSTS, 'api-staging.postman.gov.sg', 'localhost:4000'];
 const FIELDS = ['name', 'date', 'recipient'];
 const SAMPLE = '<p>Dear {{name}},</p><p>Your flu vaccination is at {{clinic}} on {{date}}.</p><p>Ministry of Health</p>';
 
