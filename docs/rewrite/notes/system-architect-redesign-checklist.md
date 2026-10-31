@@ -288,7 +288,9 @@ SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: 
 | A12 | UX-46 | | No sent state. New risk: the message is now `contenteditable` on the page (D-120 (1)), so sent and conflict states must render the subject and body read-only, not only hide buttons (`apps/web/src/campaigns/CampaignLayout.tsx:147` today) |
 | Message landing | fail (a11y) | `:129-148` | `#sec-message` wraps only the Subject row; the toolbar and body sit outside it, so a body blocker focuses the subject. And `<label for="subj">` points at a `div`, which a label can't name: the subject has no accessible name in `partial ready tested`. Use `aria-labelledby`, and make the landing hold subject and body |
 | G | note | | `#sec-test` is gone (no Test part). `send.spec.ts:141` and `test-send.spec.ts:224` re-anchor on `#test-line` |
-| Delivery | note (IE-38) | | The editor now loads with `/campaigns/:id` (DESIGN.md v4 note); D-111 (7) lazy-load and the route size need re-measuring in FE-73/IE-36 |
+| Delivery | D-121 (1); IE-36 verifies | | Editor loads on first focus, click or keypress (preload on hover or idle): no modulepreload of the tiptap chunk in `dist/index.html`, no static import from `CampaignLayout` or the sheet, chunk not requested before first input with idle stubbed (IE-38) |
+| Editor first input (new) | SA-43 check | | e2e: focus the read-only body, type at once, assert the text after the editor mounts (D-121 (1)) |
+| Read-only body (new) | SA-43 check | | The first paint renders the stored, server-sanitised `bodyHtml` (`packages/contracts/src/index.ts:91-92`), the same output the preview and test use; never a client-side path from unsanitised input. Remote stylesheets in a pasted body stay caught by H4's request-host check, now run on a campaign page with a body (IE-38) |
 
 ### Preview and test dialog (`preview-test.html`)
 
@@ -307,7 +309,7 @@ SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: 
 | A6/D-084 (3) | pass | `#nofile` `#nofields` | No file with fields: blocked, picker hidden. No fields: picker hidden, "Send test" live |
 | A7, A8 | pass | `#missing` `#nobody` | Blocked with the To flag wording; "You can't send a test until this is fixed." |
 | F3 | pass | `:263` | One dialog, so the test row is the shown row ("Send test of row 3" after find). F3's test becomes: move to row 3, send, assert the result names row 3 |
-| F4 | pass (copy) | `:256` | "We remember them on this browser." Sign-out clearing not drawable |
+| F4 | pass (copy) | `:256` | "We remember them on this browser." Sign-out clearing not drawable. SA-44: a test for the expiry/401 path too (D-122 (9)), not only Sign out: after a session ends without sign-out, another officer signing in never sees the previous addresses (IE-38) |
 | Success | ruling | `:268` | After success the only action is secondary "Send another test"; D-117 (8) and `apps/web/DESIGN.md:477-479` make Done primary. In a preview dialog Done may be wrong (the officer may keep previewing); PM to rule, then DESIGN.md "Test dialog" updated |
 | Footer | ruling | `:85`, `:112-113` | D-117 (8) "body scrolls with a pinned footer at every width" and `DESIGN.md:319-320`: the dialog has no footer; at 320 the test button sits below the whole preview. PM to confirm D-119 replaced this |
 | Status in dialog | note | `:252` | Always "Test recommended."; D-119 (4) wants the tested/changed status in the dialog too |
