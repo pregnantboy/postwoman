@@ -319,6 +319,8 @@ SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: 
 - D-120 (1) says it "amends D-118 (5)"; the message-view clause is D-118 (4).
 - D-119 should record that it amends D-105 (find in the preview), D-117 (5) (the `sec-test` landing) and, if ruled, D-117 (8).
 
+**Ruled:** D-123 (4cb90da), with D-122. Fails 1-5, 7, 8 go to UX-46/47; the row line stays "Row 2,940, lim.mei@…" (D-122 (1)); R1 three status forms; R2 sheet From then To, blockers and focus To first; R3 D-122 (5); R4 no pinned footer, 320 order picker, test form, letter; R5 the dialog flushes on open, a failed flush blocks with D-102 (11) copy. Re-check after UX-46/47 land; SA-43/SA-44 check these in the build.
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
