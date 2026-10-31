@@ -1,0 +1,26 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { StatusBadge } from './StatusBadge.js';
+
+const html = (status: Parameters<typeof StatusBadge>[0]['status'], problems: boolean | null) => renderToStaticMarkup(<StatusBadge status={status} problems={problems} />);
+const word = (s: string) => s.replace(/<[^>]+>/g, '');
+
+describe('StatusBadge (D-110 (3a), D-117 (1))', () => {
+  it('Sent with problems only when sent and the server says so', () => {
+    expect(word(html('sent', true))).toBe('Sent with problems');
+    expect(html('sent', true)).toMatch(/text-warning/);
+    expect(word(html('sent', false))).toBe('Sent');
+    expect(word(html('sent', null))).toBe('Sent');
+    expect(html('sent', false)).toMatch(/text-success/);
+  });
+
+  it('the other statuses ignore problems', () => {
+    expect(word(html('sending', true))).toBe('Sending');
+    expect(word(html('draft', true))).toBe('Draft');
+    expect(html('halted', null)).toMatch(/text-danger/);
+  });
+
+  it('every icon is hidden from screen readers; the word carries the status', () => {
+    for (const s of ['sent', 'sending'] as const) expect(html(s, true)).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+});
