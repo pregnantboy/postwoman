@@ -192,6 +192,9 @@ test('review panel: left out, invalid rows, keep repeated addresses, field check
   await expect(p.getByRole('status').filter({ hasText: /^3 will receive this email\.$/ })).toBeAttached();
   await expect(p.getByRole('region', { name: 'Left out (2)' }).getByRole('row', { name: /^Repeated addresses kept/ })).toContainText('1');
   await shot(page, 'review-kept');
+  // B2: kept on the server, so still ticked after a reload; the panel's hash brings it back (D-118 (3)).
+  await page.reload();
+  await expect(p.getByRole('checkbox', { name: 'Keep repeated addresses' })).toBeChecked();
 
   const fields = p.getByRole('region', { name: 'Fields in your message' });
   await expect(fields).toContainText('name found, but 1 row is empty.');

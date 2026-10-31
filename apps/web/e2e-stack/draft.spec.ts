@@ -150,6 +150,10 @@ test('another tab saved first: nothing is overwritten, the officer copies and lo
   await expect(banner).toBeVisible();
   await expect(page.locator('.notice')).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveAttribute('readonly', '');
+  // A10: the one state where "Preview and test" is unavailable (D-124 (3)).
+  const previewTest = page.getByRole('button', { name: 'Preview and test' });
+  await expect(previewTest).toHaveAttribute('aria-disabled', 'true');
+  await expect(previewTest).toHaveAccessibleDescription('Load the latest version first.');
   const panel = page.getByRole('region', { name: 'Your unsaved changes' });
   await expect(panel).toContainText('From this tab');
   await expect(panel.getByRole('button', { name: 'Copy subject' })).toBeVisible();
