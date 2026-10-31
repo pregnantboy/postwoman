@@ -25,6 +25,16 @@ type Phase = 'starting' | 'sending' | 'sent' | 'none';
 const phaseOf = (r: CampaignRunStatus): Phase =>
   r.status === 'materialising' ? 'starting' : r.status === 'done' ? (r.recipientCount === 0 ? 'none' : 'sent') : 'sending';
 
+/**
+ * The page's outcome word and tone. "Sent with problems" is the server's flag (D-117 (1), D-124 (8)), the
+ * same one the list's StatusBadge reads, so the two always say the same.
+ */
+export function lookOf(r: CampaignRunStatus) {
+  const phase = phaseOf(r);
+  if (phase === 'starting' || phase === 'sending') return { variant: 'progress' as const, Icon: SendIcon, word: phase === 'starting' ? 'Starting' : 'Sending' };
+  return r.problems ? { variant: 'warning' as const, Icon: TriangleAlertIcon, word: 'Sent with problems' } : { variant: 'success' as const, Icon: CircleCheckIcon, word: 'Sent' };
+}
+
 /** The mockup's rows (D-102 (7), (8)): opened folds into Delivered, every other not-sent status into Failed. */
 export function rows(r: CampaignRunStatus) {
   const c = r.counts;
@@ -143,7 +153,7 @@ export function RunStatusPage() {
   const { run, failedAt, refreshNow } = useRun(draft.id, announce);
   const review = recipients.review;
   const phase = run ? phaseOf(run) : null;
-  const look = phase === 'sent' || phase === 'none' ? { variant: 'success' as const, Icon: CircleCheckIcon, word: 'Sent' } : { variant: 'progress' as const, Icon: SendIcon, word: phase === 'starting' ? 'Starting' : 'Sending' };
+  const look = run && lookOf(run);
   const r = run && rows(run);
   // Arriving from the send dialog: focus the status heading once it's there (accessibility.md "Send and status").
   const { state } = useLocation() as { state: { focusRun?: boolean } | null };
@@ -163,7 +173,7 @@ export function RunStatusPage() {
       </Link>
       <div className="mt-3 mb-6 flex flex-wrap items-center gap-3">
         <PageHeading>{draft.name}</PageHeading>
-        {run && (
+        {look && (
           <Badge variant={look.variant}>
             <look.Icon aria-hidden="true" />
             {look.word}

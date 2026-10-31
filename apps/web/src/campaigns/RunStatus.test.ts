@@ -1,6 +1,6 @@
 import type { CampaignRunStatus, RunCounts } from '@postwoman/contracts';
 import { describe, expect, it } from 'vitest';
-import { changeSaid, problemSentence, rows } from './RunStatus.js';
+import { changeSaid, lookOf, problemSentence, rows } from './RunStatus.js';
 
 const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
 const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
@@ -41,5 +41,18 @@ describe('changeSaid: the status region speaks on state changes only (UX-34)', (
     expect(changeSaid('sending', run('done', 10, { delivered: 9, bounced: 1 }))).toBe('Sending finished. Sent to 9 of 10.');
     expect(changeSaid('sent', run('done', 10, { delivered: 8, bounced: 2 }))).toBeNull(); // late bounces after Sent
     expect(changeSaid('starting', run('done', 0, {}))).toBe('Finished. Nobody was left to send to, so no emails were sent.');
+  });
+});
+
+describe('the outcome word (D-117 (1), D-124 (8))', () => {
+  it("reads the server's problems flag, the one the list chip reads", () => {
+    expect(lookOf({ ...run('done', 3, { delivered: 2, bounced: 1 }), problems: true })).toMatchObject({ word: 'Sent with problems', variant: 'warning' });
+    expect(lookOf({ ...run('done', 3, { delivered: 2, bounced: 1 }), problems: false })).toMatchObject({ word: 'Sent', variant: 'success' });
+    expect(lookOf({ ...run('done', 0, {}), problems: false })).toMatchObject({ word: 'Sent' }); // nobody left (9f)
+  });
+
+  it('Starting and Sending whatever the flag', () => {
+    expect(lookOf(run('materialising', 0, {})).word).toBe('Starting');
+    expect(lookOf(run('running', 3, { accepted: 1 })).word).toBe('Sending');
   });
 });
