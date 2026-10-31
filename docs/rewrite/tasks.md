@@ -1,15 +1,93 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-30, Envelope chosen; mockups and reviews done; awaiting the build go-ahead)
+## Resume here (2026-10-31, build of Envelope v4 started, D-120)
 
-- **State:** Redesign phase (D-108, E13) on `build/redesign`. After three rounds the human picked **Envelope** (D-112..D-114):
-  Postmark colours on rough paper, each campaign an envelope. Spec `apps/web/DESIGN.md`; every state in
-  `docs/rewrite/ux/redesign/envelope/` (gallery artifact https://claude.ai/artifact/Em3HNeAgTM5babwJqDSjPH). Critique 34/40.
-  Buildability and drift reviews done; rulings D-115 (fonts), D-116 (Storybook), D-117 (gaps). UX-43b redraw in progress.
-- **Gate:** no app code until the human's go-ahead. Build order: test-only gap commits (D-111 (5)), FE-62 foundation + Storybook spike,
-  then FE-63/64 and FE-68..70 in parallel, reviews SA-40/41, IE-34, UX-45 (re-critique).
+- **State:** the human approved Envelope v4 (D-119, D-120): the compose window as a letter (`ux/redesign/envelope/campaign-v4.html`),
+  with Preview and test in one dialog (`preview-test.html`) and "Preview and test" plus "Send" side by side at the top right.
+  Gallery: https://claude.ai/artifact/Em3HNeAgTM5babwJqDSjPH. A fresh team builds it from the "Build v4" tables below.
+- **Gate:** app code allowed (D-120). Still ask the human before starting or stopping the local stack. No push, no PR.
 - **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; PM address `team-lead`.
-- **Runs locally:** unchanged from Sprint 6. Ask the human before starting or stopping the stack.
+  The Orca Codex worker (PM-3) does an independent review at the end.
+
+# Build v4 (D-120): build the Envelope campaign journey
+
+**Order.** (1) In parallel: UX-46 (remaining v4 states), SA-42 (drift check of v4), FE-72 (test-only commits), FE-77 prep (state map of
+the new dialog). (2) FE-73 foundation and Storybook spike, reviewed by IE-36 and UX-48. (3) In parallel: FE-74, FE-75 (fullstack-engineer)
+and FE-78..FE-80 (fullstack-engineer-2), each reviewed by SA-43/SA-44 per commit range. (4) UX-49 build review, UX-50 re-critique,
+IE-39 budgets, SA-46 invariants sweep, PM-3 Codex review. (5) Fixes FE-76 and FE-81, then the human's review.
+
+**Specs (read these, not the older mockups).** `apps/web/DESIGN.md`; `apps/web/PRODUCT.md`; `docs/rewrite/ux/redesign/envelope/`:
+`campaign-v4.html` (campaign page), `preview-test.html` (Preview and test dialog), `recipients.html` (upload dialog and review panel),
+`confirm.html` (send dialog), `status.html` (status page), `list.html` (campaign list), `README.md`, `shots/`. Decisions D-110..D-120.
+Safety checklist `docs/rewrite/notes/system-architect-redesign-checklist.md`. `campaign.html`, `test.html` and `campaign-v2*/v3` are
+superseded records; `campaign.html` still lists the states UX-46 redraws.
+
+**Rules.** Same as the redesign phase below (D-038, D-078, D-109, D-110): only engineers write app code; everyone commits only their
+own paths with `git commit -m ... -- <paths>`; reviewers review commit ranges and send pass/fail with file:line to the author and the PM;
+only the PM gives design or layout rulings; screenshots at 1280×720 and 320 in `apps/web/ux-review/`; lint, typecheck, unit and e2e
+green per commit; D-075 budgets (home JS 150 kB gzip, CSS 15 kB, fonts 150 kB). File split to avoid collisions: fullstack-engineer owns
+`apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, Storybook config, `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`,
+`RenameDialog.tsx`, `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`; fullstack-engineer-2
+owns `TestDialog.tsx` (becomes the Preview and test dialog), `Preview.tsx`, `SendDialog.tsx`, `RunStatus.tsx`, new `UploadDialog.tsx`
+and `ReviewPanel.tsx`, a shared status badge, and `packages/core` problem rules. Shared files (routes, `package.json`): the owner of
+the foundation (fullstack-engineer) edits; the other asks them.
+
+## Build v4: product-manager
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| PM-3 | Independent cross-model review via an Orca Codex worker | built campaign journey; specs above; SA-37 checklist | `docs/rewrite/notes/codex-v4-review.md` | Findings triaged; each fixed, ruled out, or logged | todo |
+| PM-4 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | ongoing |
+
+## Build v4: ux-designer
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-46 | Redraw the remaining campaign-page states in the v4 layout | `campaign.html` (27 states, the list to cover), `campaign-v4.html`, D-117, D-118, D-120 | `campaign-v4.html` + `shots/` | Every state in `campaign.html` exists in v4 (saving, save failed, blockers, importing, sending, sent, etc.) or is ruled out by the PM; 1280 and 320; sloplint clean | todo |
+| UX-47 | Message-on-the-sheet spec | D-120 (1); old `MessageView.tsx` behaviour; `ux/mockups/campaign-page.html` editor states | `campaign-v4.html` states + DESIGN.md section | Toolbar, fields insert, unknown-field warning, save states, autosave failure, and keyboard order drawn and written down | todo |
+| UX-48 | Review the foundation and Storybook stories | FE-73 commits; Storybook | findings to fullstack-engineer and the PM | Tokens, type, paper texture and primitives match DESIGN.md in every story; pass/fail with file:line | todo |
+| UX-49 | Review each built surface | FE-74, FE-75, FE-78..FE-80 screenshots in `apps/web/ux-review/` | findings to the author and the PM | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | todo |
+| UX-50 | Re-critique | built app | `apps/web/.impeccable/critique/<ts>__src-campaigns.md` | `/impeccable critique apps/web/src/campaigns` above 26/40; every P0/P1 sent to the PM | todo |
+
+## Build v4: fullstack-engineer (foundation, list, campaign page)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-72 | Test-only commits before any restyle (D-111 (5)) | SA-37 checklist; existing tests in `apps/web/src/campaigns/`, `apps/web/e2e-stack/` | test commits | Every invariant in the checklist that has no test gets one, against the current UI; all green; no product code changed | todo |
+| FE-73 | Foundation and Storybook spike | DESIGN.md; D-115 (fonts), D-116 (Storybook), `infra.md` §1.2 | `apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, Storybook config and stories for the primitives | Tokens, Bricolage via `opsz.css`, paper texture (hidden in forced colours), primitives restyled; Storybook runs locally with stories for every primitive; budgets measured; gates green | todo |
+| FE-74 | Campaign list and create/rename dialogs | `list.html`; D-110, D-117 (2) | `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`, `RenameDialog.tsx`, tests | Per mockup at 1280 and 320; uses fullstack-engineer-2's status badge; Sort and filters per D-117 (2); e2e, axe, screenshots | todo |
+| FE-75 | Campaign page as the v4 compose window | `campaign-v4.html` (after UX-46/47); D-118, D-119, D-120 | `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`, tests | From in place; To row opens fullstack-engineer-2's upload dialog and review panel; message written on the sheet; "Preview and test" then "Send" (paper-plane icon) top right; Send never flashes enabled; every blocker and save state; e2e, axe, screenshots | todo |
+| FE-76 | Review fixes and run the gates | SA/IE/UX/PM/Codex findings | fix commits | Every finding fixed or disputed in writing to the PM; lint, typecheck, unit, int, stack e2e and budgets green | todo |
+
+## Build v4: fullstack-engineer-2 (dialogs, status, shared rules)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-77 | Prep: state map of the Preview and test dialog (no code) | `preview-test.html`; `TestDialog.tsx`, `Preview.tsx` and tests; D-083, D-084, D-086, D-106, D-110, D-119 | `docs/rewrite/notes/fullstack-engineer-2-preview-test-map.md` | Every mockup state mapped to an API response or client state; anything with no backing named to the PM | todo |
+| FE-78 | Preview and test dialog | FE-77; `preview-test.html` | `TestDialog.tsx` (renamed if useful), `Preview.tsx`, tests | One dialog at `#preview`: row picker, find, letter preview, "Send a test to me" (up to 5, remembered per browser, cleared on sign-out); all 16 states; focus as in DESIGN.md; e2e, axe, screenshots | todo |
+| FE-79 | Send dialog, status page, shared badge and problem rules | `confirm.html`, `status.html`; D-102, D-106, D-110 (3a), D-117 (1) | `SendDialog.tsx`, `RunStatus.tsx`, badge component, `packages/core` `failedCount()`/`runHasProblems()` + SQL parity test | Per mockups; "Sent with problems" computed on the server; D-106 warning and checkbox; every error path kept; e2e, axe, screenshots | todo |
+| FE-80 | Upload dialog and review panel | `recipients.html`; D-008, D-118 | `UploadDialog.tsx`, `ReviewPanel.tsx`, tests | `#upload` and `#review`; progress shown in the To row; "Upload a different file" while checking; late error focus rule; counts, dedupe opt-out | todo |
+| FE-81 | Review fixes | findings | fix commits | Every finding fixed or disputed to the PM; gates green | todo |
+
+## Build v4: system-architect
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-42 | Drift check of v4 and Preview and test against the checklist | `campaign-v4.html`, `preview-test.html`, SA-37 checklist, D-119, D-120 | new section in the checklist file; findings to the PM | Every invariant and copy line present, or its removal covered by a decision | todo |
+| SA-43 | Review fullstack-engineer's ranges | FE-72..FE-76 commits | checklist log; messages | Pass/fail per item with file:line; no behaviour change outside the decisions | todo |
+| SA-44 | Review fullstack-engineer-2's ranges | FE-78..FE-81 commits | same | Same; D-106 gate, D-086 gating, problem rule parity verified in tests | todo |
+| SA-45 | Cross-review IE-36 and IE-39 | infra-expert's findings | message to infra-expert and the PM | Agree or disagree per point; disagreements to the PM | todo |
+| SA-46 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant shown by a passing test | todo |
+
+## Build v4: infra-expert
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-36 | Review the foundation bundle | FE-73 commits; `pnpm --filter web build` output | messages; `infra.md` | Font, CSS and JS budgets measured on /login and /campaigns/:id with dialogs open (D-111); CSP holds; pass/fail with file:line | todo |
+| IE-37 | Storybook delivery check | FE-73 Storybook config | message | Storybook is dev-only, not in the production bundle or image; CI impact stated | todo |
+| IE-38 | Cross-review SA-42 | SA-42 | message to system-architect and the PM | Anything ops-facing added | todo |
+| IE-39 | Final budgets on every route | build after FE-74..FE-80 | `infra.md` | All D-075 budgets green, or a concrete overage and option to the PM | todo |
+| IE-40 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | todo |
 
 # Redesign phase (D-108): new visual system and campaign journey
 
@@ -50,7 +128,7 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 | UX-42 | DESIGN.md for the chosen direction | human's pick (PM-2); `document.md`; IE-31; SA-37 | `apps/web/DESIGN.md` (replaces the interim file), `.impeccable/` | Tokens as Tailwind v4 CSS variables (colour, type, spacing, radius, elevation, motion) with contrast pairs listed; components (button, badge, dialog, table, section, status) with states; masthead and footer; reduced motion; a "Known issues" ledger with each row fixed (how) or ruled out (D-110 (3d)); sent to the PM and both engineers | done (d37894a, eee91ab) |
 | UX-43 | Screen mockups of the campaign journey | UX-42; every state in `ux/mockups/campaign-page.html` (incl. 8a-8i, 9a-9e) and `campaign-list.html` | `docs/rewrite/ux/redesign/mockups/*.html`; `ux/journeys.md`, `ux/components.md` updated | Campaign list (incl. empty, "Sent with problems"), campaign page, test dialog, send dialog (every 8x state), status page (every 9x state) at 1280×720 and 320; copy unchanged unless the PM rules; sent to the PM | in progress (6447740; UX-43b redraws per D-117) |
 | UX-44 | Buildability pass (via the PM) | FE-61, FE-67, SA-39, IE-33 findings | design changes or replies to the PM | Every point answered or the design changed; disagreements go to the PM to rule | done (folded into D-115..D-117) |
-| UX-45 | Review the build and re-critique | screenshots in `apps/web/ux-review/`; built app (stack with the human's OK) | findings to the PM; `.impeccable/critique/<ts>__src-campaigns.md` | Matches UX-42/43; focus, contrast, reduced motion; re-critique of `apps/web/src/campaigns` scores above 26/40 with each Known issue checked | todo |
+| UX-45 | Review the build and re-critique | screenshots in `apps/web/ux-review/`; built app (stack with the human's OK) | findings to the PM; `.impeccable/critique/<ts>__src-campaigns.md` | Matches UX-42/43; focus, contrast, reduced motion; re-critique of `apps/web/src/campaigns` scores above 26/40 with each Known issue checked | superseded by Build v4 (D-120) |
 
 ## fullstack-engineer (foundation, list, campaign page)
 
@@ -58,10 +136,10 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 |---|---|---|---|---|---|
 | FE-60 | Prep: current UI inventory (no code) | `apps/web/src/styles/globals.css`, `components/ui/`, `shell.tsx`, `campaigns/`; D-075 budgets; `ux/visual-design.md` | `docs/rewrite/notes/fullstack-engineer-redesign-inventory.md` | Lists tokens and where Postmark styles live, shadcn components in use, fonts and their sizes, current JS/CSS/font budget headroom (measured), e2e and unit tests tied to markup or copy; sent to ux-designer and the PM | done (a4273a6) |
 | FE-61 | Buildability of UX-42 and UX-43 (with fullstack-engineer-2) | UX-42, UX-43, FE-60 | findings to the PM | Each token, component and state confirmed buildable in Tailwind v4 + shadcn within the D-075 budgets, or a concrete problem and option named | done (D-115, D-117) |
-| FE-62 | Foundation (after go-ahead) | UX-42; IE-31 | `apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, fonts | New tokens, fonts (per IE-31), primitives and shell; current-nav marker on `/campaigns/:id`; lint, typecheck, unit, e2e green; budgets checked; landed and announced to fullstack-engineer-2 before either builds surfaces | todo |
-| FE-63 | Campaign list and create/rename dialogs | UX-43; D-110 (3) | `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`, `RenameDialog.tsx` | Per mockups; status badge from fullstack-engineer-2; no Type column; protected option hidden; works at 320 without horizontal scroll; e2e, axe, screenshots | todo |
-| FE-64 | Campaign page | UX-43; DESIGN.md issues 1, 4, 5 | `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`, `Preview.tsx` | One "Send a test", Schedule hidden, no pencil on the Draft badge, Send never flashes unavailable while loading, preview names its row ("Row 2 · email"), SGT labels; Send primary; e2e, axe, screenshots; SA-40, UX-45 pass | todo |
-| FE-65 | Review fixes and run the gates | SA/IE/UX/PM findings | fix commits | Every finding fixed or disputed in writing to the PM; lint, typecheck, unit, int, stack e2e and budgets shown green | todo |
+| FE-62 | Foundation (after go-ahead) | UX-42; IE-31 | `apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, fonts | New tokens, fonts (per IE-31), primitives and shell; current-nav marker on `/campaigns/:id`; lint, typecheck, unit, e2e green; budgets checked; landed and announced to fullstack-engineer-2 before either builds surfaces | superseded by Build v4 (D-120) |
+| FE-63 | Campaign list and create/rename dialogs | UX-43; D-110 (3) | `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`, `RenameDialog.tsx` | Per mockups; status badge from fullstack-engineer-2; no Type column; protected option hidden; works at 320 without horizontal scroll; e2e, axe, screenshots | superseded by Build v4 (D-120) |
+| FE-64 | Campaign page | UX-43; DESIGN.md issues 1, 4, 5 | `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`, `Preview.tsx` | One "Send a test", Schedule hidden, no pencil on the Draft badge, Send never flashes unavailable while loading, preview names its row ("Row 2 · email"), SGT labels; Send primary; e2e, axe, screenshots; SA-40, UX-45 pass | superseded by Build v4 (D-120) |
+| FE-65 | Review fixes and run the gates | SA/IE/UX/PM findings | fix commits | Every finding fixed or disputed in writing to the PM; lint, typecheck, unit, int, stack e2e and budgets shown green | superseded by Build v4 (D-120) |
 
 ## fullstack-engineer-2 (test dialog, send dialog, status page)
 
@@ -69,10 +147,10 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 |---|---|---|---|---|---|
 | FE-66 | Prep: state map of the dialogs and status page (no code) | `TestDialog.tsx`, `SendDialog.tsx`, `RunStatus.tsx` and their tests; `ux/mockups/campaign-page.html` 8a-8i, 9a-9e; D-100, D-102, D-106 | `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` | Every state, its trigger, copy and test that covers it; which tests assert on markup or classes and will break on a restyle; sent to ux-designer, system-architect and the PM | done (9d35169) |
 | FE-67 | Buildability of UX-42 and UX-43 (with fullstack-engineer) | UX-42, UX-43, FE-66 | findings to the PM | Every dialog and status state confirmed buildable or a concrete problem named | done (D-117) |
-| FE-68 | Test dialog | UX-43; D-110 (3c); DESIGN.md issue 5 | `TestDialog.tsx`, tests | Opens on the previewed row; remembers addresses per browser, cleared on sign-out; "Done" primary after success; every D-102 (10) error path kept; e2e, axe, screenshots | todo |
-| FE-69 | Send dialog | UX-43; DESIGN.md issue 1; D-009, D-100, D-102, D-106 | `SendDialog.tsx`, tests | Summary in body colour with `aria-describedby` on the list; count largest; "Replies go to" and "Last test" rows; irreversibility line weighted beside the buttons; title doesn't clip with the acknowledgement; every 8x state and the D-106 checkbox gate unchanged; e2e, axe, screenshots; SA-41, UX-45 pass | todo |
-| FE-70 | Status page and status badge | UX-43; D-110 (3a); DESIGN.md issue 2 | `RunStatus.tsx`, a shared badge component, tests | "Sent with problems" per D-110 (3a) on the page and (through the shared badge) in the list; complaints in the headline; "What you sent" renders fields as the officer sees them; polling and counts per D-102 unchanged; e2e, axe, screenshots | todo |
-| FE-71 | Review fixes | SA/IE/UX/PM findings | fix commits | Every finding fixed or disputed in writing to the PM; gates shown green | todo |
+| FE-68 | Test dialog | UX-43; D-110 (3c); DESIGN.md issue 5 | `TestDialog.tsx`, tests | Opens on the previewed row; remembers addresses per browser, cleared on sign-out; "Done" primary after success; every D-102 (10) error path kept; e2e, axe, screenshots | superseded by Build v4 (D-120) |
+| FE-69 | Send dialog | UX-43; DESIGN.md issue 1; D-009, D-100, D-102, D-106 | `SendDialog.tsx`, tests | Summary in body colour with `aria-describedby` on the list; count largest; "Replies go to" and "Last test" rows; irreversibility line weighted beside the buttons; title doesn't clip with the acknowledgement; every 8x state and the D-106 checkbox gate unchanged; e2e, axe, screenshots; SA-41, UX-45 pass | superseded by Build v4 (D-120) |
+| FE-70 | Status page and status badge | UX-43; D-110 (3a); DESIGN.md issue 2 | `RunStatus.tsx`, a shared badge component, tests | "Sent with problems" per D-110 (3a) on the page and (through the shared badge) in the list; complaints in the headline; "What you sent" renders fields as the officer sees them; polling and counts per D-102 unchanged; e2e, axe, screenshots | superseded by Build v4 (D-120) |
+| FE-71 | Review fixes | SA/IE/UX/PM findings | fix commits | Every finding fixed or disputed in writing to the PM; gates shown green | superseded by Build v4 (D-120) |
 
 ## system-architect (safety checklist, reviews)
 
@@ -81,8 +159,8 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 | SA-37 | Safety invariants checklist for a restyle | D-008, D-009, D-086, D-100, D-101, D-102, D-106, D-108; `apps/web/src/campaigns/` and its tests; `apps/web/e2e-stack/` | `docs/rewrite/notes/system-architect-redesign-checklist.md` | Each invariant as a testable UI behaviour with the test that covers it today (or "no test": a gap to add); sent to both engineers, ux-designer, infra-expert and the PM | done (fde3a97, 83cf5b0, ed90226) |
 | SA-38 | Cross-review IE-31 | IE-31 | message to infra-expert and the PM | Agree or disagree per point with reasons; disagreements to the PM | done (D-111) |
 | SA-39 | Review UX-42/UX-43 for behaviour drift | UX-42, UX-43, SA-37 | findings to the PM | Every state and copy line from the old mockups present or its removal covered by a decision | done (82bf646; D-117) |
-| SA-40 | Review fullstack-engineer's ranges | FE-62..FE-64 commits; SA-37 | log in the checklist file; messages | Pass/fail per item with file:line; no behaviour change outside D-110 | todo |
-| SA-41 | Review fullstack-engineer-2's ranges | FE-68..FE-70 commits; SA-37 | same | Same; D-106 gate, D-100 (1) no-reply state, D-102 (11) save-failure state verified in tests | todo |
+| SA-40 | Review fullstack-engineer's ranges | FE-62..FE-64 commits; SA-37 | log in the checklist file; messages | Pass/fail per item with file:line; no behaviour change outside D-110 | superseded by Build v4 (D-120) |
+| SA-41 | Review fullstack-engineer-2's ranges | FE-68..FE-70 commits; SA-37 | same | Same; D-106 gate, D-100 (1) no-reply state, D-102 (11) save-failure state verified in tests | superseded by Build v4 (D-120) |
 
 ## infra-expert (delivery constraints, reviews)
 
@@ -91,8 +169,8 @@ reports go to `apps/web/.impeccable/critique/`. Baseline: `.impeccable/critique/
 | IE-31 | Front-end delivery constraints for the redesign | D-075 budgets; `apps/web/vite.config.ts`, `index.html`, `public/`; `infra.md` (static hosting, CSP) | `docs/rewrite/infra.md` (new section) | States: font hosting (self-hosted vs CDN) and the CSP it needs, font budget and how many weights fit, image and icon asset rules, how the citizen email's assets differ; sent to ux-designer, both engineers, system-architect and the PM before UX-42 | done (33ab66c, 9accbfd) |
 | IE-32 | Cross-review SA-37 | SA-37 | message to system-architect and the PM | Agree or disagree per item; anything ops-facing (budgets, CSP, caching) added | done (section H) |
 | IE-33 | Review UX-42 for delivery | UX-42 | findings to the PM | Fonts, weights, images and motion fit IE-31 and D-075 | done (8e62e60, D-115) |
-| IE-34 | Review FE-62 and the built bundle | FE-62 commits; build output | messages | Budgets measured, CSP holds, fonts load as IE-31 says; pass/fail with file:line | todo |
-| IE-35 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | todo |
+| IE-34 | Review FE-62 and the built bundle | FE-62 commits; build output | messages | Budgets measured, CSP holds, fonts load as IE-31 says; pass/fail with file:line | superseded by Build v4 (D-120) |
+| IE-35 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | superseded by Build v4 (D-120) |
 
 ## Previous state (2026-10-29, Sprint 6 and the D-106 follow-up built and reviewed; awaiting the human's review)
 
