@@ -115,7 +115,7 @@ const chip = (field: string) => (field.endsWith('_url') || field.endsWith('_link
  * so a missing column is blank there and never a chip.
  */
 export function previewParams(fields: string[], row: { recipient: string; params: Record<string, string> } | null): Record<string, string> {
-  const chips = Object.fromEntries(fields.filter((f) => !row || !(f in row.params)).map((f) => [f, chip(f)]));
+  const chips = Object.fromEntries(fields.filter((f) => !row || !Object.hasOwn(row.params, f)).map((f) => [f, chip(f)]));
   return row ? { ...row.params, ...chips, recipient: row.recipient } : chips;
 }
 

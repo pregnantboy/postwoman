@@ -54,6 +54,10 @@ describe('missing fields', () => {
     expect(previewParams(['name'], { recipient: 'a@b.sg', params: { name: '' } })).toEqual({ name: '', recipient: 'a@b.sg' });
   });
 
+  it('a field named like an Object key (constructor) that the file lacks is still a chip', () => {
+    expect(previewParams(['constructor'], row).constructor).toContain('{{constructor}}');
+  });
+
   it('a test or a send (the row as is) never has a chip', () => {
     const { html, subject } = themedFor(clinic, { ...row.params, recipient: row.recipient }, 'https://postman.gov.sg');
     expect(html).not.toContain('{{');
