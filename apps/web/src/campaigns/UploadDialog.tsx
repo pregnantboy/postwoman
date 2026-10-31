@@ -1,18 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useBlocker } from 'react-router';
+import { Link } from 'react-router';
 import { CircleAlertIcon, DownloadIcon, InfoIcon, UploadIcon } from 'lucide-react';
 import { IMPORT_MAX_ROWS, type ImportSummary } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '../api.js';
@@ -20,6 +10,7 @@ import { useContactUrl } from '../contact.js';
 import { cancelUpload, checkFile, fileSize, focusIfInTo, rowError, sampleCsv, startUpload, useUpload, type FileProblem } from '../recipients/upload.js';
 import { leftOutCount } from '../recipients/Review.js';
 import { useDraft } from './CampaignLayout.js';
+import { NEXT } from './sections.js';
 import { useTemplateCheck } from './templateCheck.js';
 
 // Recipients on the v4 compose window (D-118 (3), D-120; recipients.html, campaign-v4.html To row; DESIGN.md
@@ -230,7 +221,8 @@ function Count({ ready }: { ready: ImportSummary }) {
 }
 
 /** The To row's buttons, in the same place in every state (D-118 (1)). The page opens `#upload` and `#review`. */
-export function RecipientsActions() {
+/** `next`: To is the part to do next, so its upload button carries the Next outline (D-118 (1)). */
+export function RecipientsActions({ next = false }: { next?: boolean } = {}) {
   const { draft, recipients } = useDraft();
   const upload = useUpload(draft.id);
   const state = recipients.state;
@@ -251,7 +243,7 @@ export function RecipientsActions() {
     </Button>
   );
   const uploadButton = (label: string) => (
-    <Button asChild variant="outline" size="sm">
+    <Button asChild variant="outline" size="sm" className={next ? NEXT : undefined}>
       <Link to={{ hash: 'upload' }}>
         <UploadIcon aria-hidden="true" />
         {label}
@@ -283,48 +275,6 @@ function KeepButton({ ready, failed }: { ready: ImportSummary; failed: ImportSum
     >
       Keep {ready.filename}
     </Button>
-  );
-}
-
-/**
- * Leaving the campaign page while the browser is still uploading asks first, because the upload stops;
- * checking on the server carries on (PM, FE-43; campaign-v4.html upload-leave). The page mounts it once.
- */
-export function UploadLeaveGuard() {
-  const { draft } = useDraft();
-  const uploading = useUpload(draft.id)?.kind === 'uploading';
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => uploading && currentLocation.pathname !== nextLocation.pathname);
-  // Closing or reloading the tab mid-upload gets the browser's own prompt.
-  useEffect(() => {
-    if (!uploading) return;
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener('beforeunload', ask);
-    return () => removeEventListener('beforeunload', ask);
-  }, [uploading]);
-  if (blocker.state !== 'blocked') return null;
-  return (
-    <AlertDialog open onOpenChange={(o) => !o && blocker.reset()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Leave and cancel the upload?</AlertDialogTitle>
-          <AlertDialogDescription>Your file hasn't finished uploading. If you leave now, the upload stops and you'll need to choose the file again.</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel size="lg" onClick={() => blocker.reset()}>
-            Stay on this page
-          </AlertDialogCancel>
-          <AlertDialogAction
-            size="lg"
-            onClick={() => {
-              cancelUpload(draft.id);
-              blocker.proceed();
-            }}
-          >
-            Leave and cancel the upload
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 
