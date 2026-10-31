@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.19: §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9); D-121 editor on first use.** v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.20: §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts.** v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -299,8 +299,9 @@ bundle bytes.
 | Small assets under 4 kB | Vite inlines them as `data:` URLs (default `assetsInlineLimit`) | inside the JS or CSS | home JS or CSS; `img-src data:` already allows them |
 | Generated direction images (D-109) | PNG | `docs/rewrite/ux/redesign/` only | never shipped in the app or emails without a ruling |
 
-- Everything visual is same-origin, so `img-src` stays `'self' data:`. No remote image hosts, no hot-linking to
-  gov.sg or CDN copies of the crest.
+- Everything visual in the app UI is same-origin. No remote image hosts for the UI, no hot-linking to gov.sg or CDN
+  copies of the crest. The one exception is officer-inserted images in the message (D-127, see (7)): `img-src` adds
+  exactly the five allowed image hosts, nothing wider.
 - Never put new files in `apps/web/public/` for the app UI: they are unhashed and get `no-cache`. `public/` is for the
   licence texts and `/email/*` only.
 - Decorative images get `alt=""`; any image carrying meaning gets real alt text (WCAG 2.2 AA, D-108). No text inside
@@ -398,11 +399,25 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
 - H4 on a campaign page: the email preview iframe loads the crest from `APP_ORIGIN/email/`, which is our own origin in
   AWS (the api serves both). The preview's own CSP allows `img-src https:`, so a body with remote images loads them in
   the preview by design (S-033); the H4 fixture has none.
-- **Still to check on FE-75 (D-121 (1)):** the message is read-only HTML first and tiptap (`RichTextEditor`, 143.5 kB
-  gzip) loads on first focus, click or keypress, preloading on hover or idle. Checks: no editor chunk in
-  `dist/index.html` modulepreload or static imports from `CampaignLayout`; with idle preload stubbed and no hover, no
-  editor request on `/campaigns/:id` before input; the first keypress is kept. D-075's premise now reads "the editor
-  loads only when the officer starts editing".
+- **Editor on first use (D-121 (1), FE-75 part B at e143ac7).** D-075's premise now reads "the editor loads only when
+  the officer starts editing". Measured in a clean worktree:
+  - pass: `dist/index.html` modulepreloads only the runtime, `input`, `CampaignLayout` and the CSS; `RichTextEditor`
+    is its own chunk (147.4 kB gzip). With `requestIdleCallback` stubbed and no hover, `/campaigns/:id` fetches no
+    editor chunk before the first focus; unstubbed, the idle preload fetches it; sent campaigns never preload it.
+    Home JS 146.9 kB gzip, CSS 10.3 kB, fonts 75.1 kB.
+  - fail, sent to fullstack-engineer: typing fast through the load lost 1-3 characters in 3 of 6 runs
+    (`apps/web/src/campaigns/MessageView.tsx:70-75`: the hand-off to the editor runs in a `useEffect` after the focused
+    idle body unmounts). Fix and an e2e that types through the load to follow.
+- **Officer images in the message (D-127, amends D-111 (1) for `img-src` only).** Under the real CSP, images from the
+  allowed hosts were blocked on the compose sheet (`img-src 'self' data:`), in both the read-only body and the editor;
+  the preview iframe (own CSP, `img-src https:`) and sent emails were fine. No test caught it: the web e2e runs on
+  `vite preview`, which sends no CSP. Ruled: the app `img-src` becomes `'self' data:` plus exactly
+  `https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg`,
+  from one constant shared with the editor's allowed hosts (today `MessageView.tsx:37`; S-033 moves it to config, and
+  the CSP follows it), pinned in `apps/api/src/app.test.ts`, with a stack e2e under the real CSP. `font-src` and
+  `style-src` are unchanged. The officer's browser contacts those hosts only when a message holds an image from them,
+  so the H4 same-origin check runs on a body without images, and a second fixture with one allowed image expects that
+  host and no other. **For the human's Pulumi:** nothing; the CSP is set by the api (helmet), not by the ALB.
 
 ## 2. Accounts and environments
 
@@ -1664,3 +1679,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-30 | system-architect → infra-expert (SA-38); PM D-111 | IE-31 §1.2 | Six points | All agreed; font budget also measured on `/campaigns/:id` with the send dialog open (D-111 (2)). §1.2 now cites D-111: display family latin-only, `/email/*` 86400 with a unit test and add-only files, focus moves not delayed by animation, IE-34 adds the HAR external-stylesheet check and the fonts-blocked stack e2e, JS headroom about 5 kB (D-111 (7)) |
 | 2026-10-30 | infra-expert (IE-33) | `apps/web/DESIGN.md` at d37894a (Envelope, D-114) | Fonts, texture, shadows and motion, external requests, email | v0.18: §1.2 (2) Bricolage sizes (wght 40.4 / opsz 75.1 KiB latin, alternatives not additive), `opsz.css` recommended to match the approved screens; display latin-only rule dormant with one family. §1.2 (4) texture: CSP unchanged, composited, forced colours hidden, VDI assumption; colour transitions on controls allowed. §1.2 (6) checks updated. Email theme untouched |
 | 2026-11-01 | infra-expert (IE-36, IE-37, IE-38) | FE-73 at 09765c9; SA-42; D-121 | Budgets on `/login` and `/campaigns/:id` with dialogs, fonts, CSP, Storybook delivery; SA-42 ops review | v0.19: §1.2 (7) as built. All pass. IE-38: four ops points agreed by system-architect (a276f5c); D-121 (editor on first use, orphaned FE-62 work to FE-73) |
+| 2026-11-01 | infra-expert; PM D-127 | FE-75 part B at e143ac7 | D-121 (1) lazy editor and first input; CSP under real headers | v0.20: lazy load pass; first-input fail sent to fullstack-engineer; officer images blocked by `img-src`, ruled D-127 (five hosts added, amends D-111 (1) for `img-src` only). §1.2 (3) and (7) updated |
