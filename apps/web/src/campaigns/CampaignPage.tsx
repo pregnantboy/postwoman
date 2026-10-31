@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ArrowLeftIcon, ClockIcon, FlaskConicalIcon, PencilIcon, SendIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { CircleCheckIcon, EyeIcon, SendIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { clock } from '../api.js';
 import { PageHeading } from '../shell.js';
-import { ToSectionSummary, toButtonLabel } from '../recipients/ToSection.js';
 import { SECTIONS, SECTION_NAMES, sectionStatus, sendReason, textOf, type Blocker, type Section } from './blockers.js';
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
 import { Breakable } from './Breakable.js';
@@ -15,11 +14,14 @@ import { SendDialog } from './SendDialog.js';
 import { Preview } from './Preview.js';
 import { RenameDialog } from './RenameDialog.js';
 import { TestDialog } from './TestDialog.js';
-import { focusSection, SectionRow } from './sections.js';
+import { RecipientsActions, RecipientsLine, UploadDialog } from './UploadDialog.js';
+import { FieldRow, focusSection, NEXT } from './sections.js';
 
-// The campaign page (D-090, D-093..D-096; mockups/campaign-page.html): a checklist of To, From,
-// Message and Test, and the live preview. Every flag, summary and the Send reason come from the
-// layout's one blockersFor() (SA-29 S1); no section keeps its own copy of the draft or recipients.
+// The campaign page as the v4 compose window (D-118..D-120, D-123; ux/redesign/envelope/campaign-v4.html,
+// DESIGN.md Compose window): one sheet with the title bar (name, stamp, saved line, Rename, then "Preview
+// and test" and Send top right) and the header fields From, To and Message. Every flag, the "Next" row
+// and the Send reason come from the layout's one blockersFor() (SA-29 S1), in To, From, Message order
+// (D-123) though From is drawn first. Dialogs have a hash each (#preview, #upload), so Back and refresh work.
 
 const FIELD = /\{\{\s*(\w+)\s*\}\}/g;
 /** The fields the message uses, in order, lower-cased (as the server derives them, arch §5.1). */
@@ -38,24 +40,23 @@ export function testReason(blockers: Blocker[], usesFields: boolean): string | n
   return null;
 }
 
-/** A draft is the checklist; once sent, the page is the read-only status (D-093 (4), D-098 (2)). */
+/** A draft is the compose window; once sent, the page is the read-only status (D-093 (4), D-098 (2), D-123). */
 export function CampaignPage() {
   return useDraft().draft.status === 'draft' ? <DraftPage /> : <RunStatusPage />;
 }
 
 function DraftPage() {
-  const { draft, message, blockers, saveState, retrySave, fromDirty, recipients } = useDraft();
+  const { draft, message, blockers, saveState, retrySave, fromDirty, recipients, readOnly } = useDraft();
   const navigate = useNavigate();
   const location = useLocation();
-  const back = (location.state ?? {}) as ReturnState;
+  const back = (location.state ?? {}) as ReturnState & { dialog?: boolean };
   const [renaming, setRenaming] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [sending, setSending] = useState(false);
   const [from, setFrom] = useState<{ open: boolean; focus?: 'fromName' | 'replyTo' }>({ open: !!back.openFrom });
   const status = (s: Section) => sectionStatus(blockers, s);
   const fixes = (s: Section) => blockers.filter((b) => b.section === s && b.kind === 'fix');
 
-  // Back from a view: focus that section's heading (campaign-page.html notes).
+  // Back from a view: focus that section (campaign-page.html notes).
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current) return;
@@ -63,173 +64,173 @@ function DraftPage() {
     if (back.focusSection) focusSection(back.focusSection);
   }, []);
 
+  // Each dialog has a hash; opening pushes it, so Back closes it. ponytail: #review goes to the old
+  // To view until fullstack-engineer-2's ReviewPanel lands (FE-80).
+  const hash = location.hash;
+  useEffect(() => {
+    if (hash === '#review') navigate('to', { replace: true });
+  }, [hash]);
+  const open = (h: string) => navigate({ hash: h }, { state: { dialog: true } });
+  const close = () => (back.dialog ? navigate(-1) : navigate({ hash: '' }, { replace: true }));
+
   const all = `${message.subject ?? ''} ${message.previewText ?? ''} ${message.bodyHtml ?? ''}`;
   const fields = fieldsIn(all);
+  // ponytail: "Preview and test" keeps today's test gating until PreviewTestDialog (FE-78) carries it inside.
   const whyNoTest = testReason(blockers, fields.length > 0);
-  // Send is live once nothing blocks it (D-098 (1)); Schedule waits for S-054.
-  const whyNoSend = sendReason(blockers, { fromDirty });
-  const willReceive = recipients.review?.counts.willReceive ?? 0;
-  // Test never blocks Send (D-106), so it's never where an unavailable Send sends focus.
+  const whyNoSend = readOnly ? 'Load the latest version first.' : sendReason(blockers, { fromDirty });
+  // A5: Send waits on a skeleton until the recipients (and their review) are known, so it never flashes
+  // unavailable on a ready campaign, nor live on a blocked one.
+  const known = recipients.state !== null && (!recipients.state.ready || recipients.review !== null);
+  // The leading row: To, then From, then Message (D-118 (1), D-123); a test never leads (D-106).
+  const next = (['to', 'from', 'message'] as const).find((s) => status(s) !== 'done');
   const firstOpen = () => SECTIONS.find((s) => s !== 'test' && status(s) !== 'done');
-  const goToFix = (b: Blocker) => {
-    if (b.section === 'to') navigate('to');
-    else if (b.section === 'message') navigate('message', { state: { focus: b.field } });
-  };
+  const toFixes = fixes('to').filter((b) => !b.text.startsWith('Fix your recipients file')); // RecipientsLine says that one
 
   return (
     <>
-      <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
-        <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      <Link to="/campaigns" className="mb-4 inline-block text-muted-foreground underline underline-offset-[0.16em] hover:text-primary">
         Back to campaigns
       </Link>
-      <div className="mt-3 mb-8 flex flex-wrap items-start gap-x-6 gap-y-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <PageHeading>{draft.name}</PageHeading>
-            <Button type="button" variant="ghost" size="sm" aria-label="Rename campaign" onClick={() => setRenaming(true)}>
-              <PencilIcon aria-hidden="true" />
-              Rename
-            </Button>
-            <Badge variant="neutral">
-              <PencilIcon aria-hidden="true" />
-              Draft
-            </Badge>
+      {readOnly && (
+        <p id="ro-why" className="sr-only">
+          Load the latest version first.
+        </p>
+      )}
+      <article
+        aria-labelledby="camp-h"
+        className="relative mx-auto max-w-[60rem] rounded-[3px] border border-border bg-card shadow-[0_18px_40px_-22px_rgb(34_29_23/0.16),0_1px_2px_rgb(34_29_23/0.16)] before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:rounded-t-[3px] before:bg-brand-kraft"
+      >
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-10 pt-6 pb-4 max-sm:grid-cols-[minmax(0,1fr)] max-sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <PageHeading className="text-sheet" id="camp-h">
+              {draft.name}
+            </PageHeading>
+            <p className="rotate-3 cursor-default border-4 border-dotted border-card bg-card bg-clip-padding px-3 py-0.5 text-sm font-bold outline outline-1 -outline-offset-[7px] outline-input select-none">
+              <span className="sr-only">Status: </span>Draft
+            </p>
           </div>
-          <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
-        </div>
-        <div className="ml-auto max-w-full text-right max-sm:w-full">
-          {/* Under 640 px: full width, Send on top, as in the dialogs (UX-39). */}
-          <div className="flex flex-wrap justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
-            {/* Unavailable, with the reason; activating moves focus to what's left (D-093 (3)). When ready,
-                Schedule says only why it waits and does nothing (D-098 (1)). */}
+          <div className="row-start-2 flex flex-wrap items-center gap-2 max-sm:row-start-auto">
+            <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
             <Button
               type="button"
-              variant="outline"
-              size="lg"
-              unavailable
-              aria-disabled="true"
-              aria-describedby={whyNoSend ? 'send-why' : 'why-sched'}
-              onClick={() => whyNoSend && focusOpen(firstOpen())}
+              variant="ghost"
+              size="sm"
+              aria-label="Rename campaign"
+              unavailable={readOnly}
+              aria-disabled={readOnly || undefined}
+              aria-describedby={readOnly ? 'ro-why' : undefined}
+              onClick={() => !readOnly && setRenaming(true)}
             >
-              <ClockIcon aria-hidden="true" />
-              Schedule
+              Rename
             </Button>
-            {whyNoSend ? (
-              <Button type="button" size="lg" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
-                <SendIcon aria-hidden="true" />
-                Send
-              </Button>
-            ) : (
-              <Button type="button" size="lg" aria-describedby="why-send" onClick={() => setSending(true)}>
-                <SendIcon aria-hidden="true" />
-                Send to {willReceive.toLocaleString('en-SG')} {willReceive === 1 ? 'recipient' : 'recipients'}
-              </Button>
-            )}
           </div>
-          <p id={whyNoSend ? 'send-why' : undefined} className="mt-1 ml-auto max-w-[24rem] text-sm text-muted-foreground">
-            {whyNoSend ?? (
-              <>
-                <span id="why-send">You'll see a summary before anything is sent.</span> <span id="why-sched">Scheduling arrives in a later release.</span>
-              </>
-            )}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_26rem]">
-        <div role="list" aria-label="Campaign checklist" className="rounded-[calc(var(--radius)*1.4)] border border-border bg-card">
-          <SectionRow
-            section="to"
-            status={status('to')}
-            fixes={fixes('to')}
-            onFix={goToFix}
-            action={<SectionLink to="to" label={toButtonLabel(status('to'))} name="recipients" primary={status('to') === 'fix'} />}
-          >
-            <ToSectionSummary />
-          </SectionRow>
-          <FromSection
-            status={status('from')}
-            fixes={fixes('from')}
-            open={from.open}
-            focus={from.focus}
-            onOpenChange={(open, focus) => setFrom({ open, focus })}
-          />
-          <SectionRow
-            section="message"
-            status={status('message')}
-            fixes={fixes('message')}
-            onFix={goToFix}
-            action={<SectionLink to="message" label={status('message') === 'todo' && !message.subject?.trim() ? 'Write message' : 'Edit message'} primary={status('message') === 'fix'} />}
-          >
-            <MessageSummary fields={fields} />
-          </SectionRow>
-          <SectionRow
-            section="test"
-            status={status('test')}
-            fixes={fixes('test')}
-            onFix={() => !whyNoTest && setTesting(true)}
-            // When a test can't be sent yet, the reason sits by "Send a test" above the preview.
-            action={
-              !whyNoTest && (
-                <Button type="button" size="sm" variant="outline" onClick={() => setTesting(true)}>
-                  {status('test') === 'done' ? 'Send another' : draft.lastTest.status === 'changed' ? 'Send another test' : 'Send a test'}
-                </Button>
-              )
-            }
-          >
-            <TestSummary />
-          </SectionRow>
-        </div>
-
-        <section aria-labelledby="preview-heading" className="space-y-3 lg:sticky lg:top-4">
-          <div className="flex items-center gap-3">
-            <h2 id="preview-heading" className="font-sans text-lg leading-7 font-semibold">
-              Preview
-            </h2>
-            <div className="ml-auto">
+          <div className="col-start-2 row-span-2 row-start-1 grid justify-items-end gap-1 self-start text-right max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-items-start max-sm:text-left">
+            <div className="flex gap-2">
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                unavailable={!!whyNoTest}
-                aria-disabled={whyNoTest ? true : undefined}
-                aria-describedby={whyNoTest ? 'test-why' : undefined}
-                onClick={() => !whyNoTest && setTesting(true)}
+                unavailable={!!whyNoTest || readOnly}
+                aria-disabled={whyNoTest || readOnly ? true : undefined}
+                aria-describedby={readOnly ? 'ro-why' : whyNoTest ? 'test-why' : 'test-line'}
+                onClick={() => !whyNoTest && !readOnly && open('preview')}
               >
-                <FlaskConicalIcon aria-hidden="true" />
-                Send a test
+                <EyeIcon aria-hidden="true" />
+                Preview and test
               </Button>
+              {!known ? (
+                <Skeleton aria-hidden="true" className="h-10 w-24 rounded-full" />
+              ) : whyNoSend ? (
+                <Button type="button" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
+                  <SendIcon aria-hidden="true" />
+                  Send
+                </Button>
+              ) : (
+                <Button type="button" aria-describedby="send-hint" onClick={() => setSending(true)}>
+                  <SendIcon aria-hidden="true" />
+                  Send
+                </Button>
+              )}
             </div>
+            <TestLine />
+            {whyNoTest && !readOnly && (
+              <p id="test-why" className="max-w-[22rem] text-sm text-muted-foreground">
+                {whyNoTest}
+              </p>
+            )}
+            {known && whyNoSend && (
+              <p id="send-why" className="max-w-[22rem] text-sm font-semibold">
+                {whyNoSend}
+              </p>
+            )}
+            {known && !whyNoSend && (
+              <p id="send-hint" className="sr-only">
+                You'll see a summary before anything is sent.
+              </p>
+            )}
           </div>
-          {whyNoTest && (
-            <p id="test-why" className="text-sm text-muted-foreground">
-              {whyNoTest}
-            </p>
-          )}
-          <Preview />
-        </section>
-      </div>
+        </header>
+
+        <div className="border-t border-border">
+          <FromSection next={next === 'from'} fixes={fixes('from')} open={from.open} focus={from.focus} onOpenChange={(open, focus) => setFrom({ open, focus })} />
+          <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions />}>
+            <RecipientsLine />
+          </FieldRow>
+          <FieldRow
+            section="message"
+            next={next === 'message'}
+            fixes={fixes('message')}
+            className="border-b-0"
+            actions={
+              <Button asChild variant="outline" className={next === 'message' ? NEXT : undefined}>
+                <Link to="message">{status('message') === 'todo' && !message.subject?.trim() ? 'Write message' : 'Edit message'}</Link>
+              </Button>
+            }
+          >
+            <MessageSummary fields={fields} />
+          </FieldRow>
+        </div>
+      </article>
+
+      {/* ponytail: the side preview stays under the sheet until PreviewTestDialog (FE-78) holds it. */}
+      <section aria-labelledby="preview-heading" className="mx-auto mt-10 max-w-[60rem] space-y-3">
+        <h2 id="preview-heading" className="text-section">
+          Preview
+        </h2>
+        <Preview />
+      </section>
       <RenameDialog open={renaming} onClose={() => setRenaming(false)} />
-      <TestDialog open={testing} onClose={() => setTesting(false)} fields={fields} />
+      <TestDialog open={hash === '#preview'} onClose={close} fields={fields} />
+      <UploadDialog open={hash === '#upload'} onClose={close} />
       <SendDialog open={sending} onClose={() => setSending(false)} />
     </>
   );
 
-  /** Send's focus move; From's heading when its accordion holds the unsaved changes. */
+  /** Send's focus move; From's sender name when it holds unsaved changes. */
   function focusOpen(section: Section | undefined) {
     if (fromDirty) return document.getElementById('from-name')?.focus();
     if (section) focusSection(section);
   }
 }
 
-/** A section's one action, a link to its view (D-094). "Edit" says what it edits. */
-function SectionLink({ to, label, name, primary }: { to: string; label: string; name?: string; primary: boolean }) {
+/** The test line under "Preview and test" (D-119 (4), D-123): recommended, never required (D-106). */
+function TestLine() {
+  const { draft } = useDraft();
+  const t = draft.lastTest;
+  const at = t.sentAt ? `${clock(new Date(t.sentAt).getTime())} SGT` : '';
   return (
-    <Button asChild size="sm" variant={primary ? 'default' : 'outline'}>
-      <Link to={to} aria-label={label === 'Edit' && name ? `Edit ${name}` : undefined}>
-        {label}
-      </Link>
-    </Button>
+    <p id="test-line" className="text-sm text-muted-foreground">
+      {t.status === 'none' || !t.sentAt ? (
+        'No test sent yet. Recommended.'
+      ) : t.status === 'changed' ? (
+        `Changed since your last test (${at})`
+      ) : (
+        <span className="inline-flex items-center gap-1 font-semibold text-success">
+          <CircleCheckIcon className="size-4" aria-hidden="true" />
+          Tested {at}
+          {t.rowNo !== null && `, row ${t.rowNo.toLocaleString('en')}`}
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -281,23 +282,6 @@ function MessageSummary({ fields }: { fields: string[] }) {
   );
 }
 
-function TestSummary() {
-  const { draft } = useDraft();
-  const t = draft.lastTest;
-  // Recommended, not required (D-106, UX-38): one short line, no explanation.
-  if (t.status === 'none' || !t.sentAt) return <p>No test sent yet</p>;
-  const at = clock(new Date(t.sentAt).getTime());
-  if (t.status === 'changed') return <p>Changed since your last test ({at})</p>;
-  return (
-    <>
-      <p>
-        Last test {at} to {join(t.to)}
-        {t.rowNo !== null && `, using row ${t.rowNo.toLocaleString('en')}`}
-      </p>
-      <p className="text-sm text-muted-foreground">It matches the message as it is now.</p>
-    </>
-  );
-}
 
 /** The lazy route's export (routes.tsx). */
 export { CampaignPage as Component };

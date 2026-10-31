@@ -1,97 +1,62 @@
 import type { ReactNode } from 'react';
-import { CircleAlertIcon, CircleCheckIcon, InfoIcon, LoaderCircleIcon } from 'lucide-react';
+import { CircleAlertIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Breakable } from './Breakable.js';
-import { SECTION_NAMES, type Blocker, type Section, type SectionStatus } from './blockers.js';
+import { SECTION_NAMES, type Blocker, type Section } from './blockers.js';
 
-// One checklist row on the campaign page (mockups/campaign-page.html `.sec`): the flag, the heading
-// with its status word, the summary, the red fix links, and the section's one action (D-094). Red is
-// only for something wrong; work not done yet is a grey dashed "To do" (D-093 (1)); a test not sent is a navy
-// "Recommended" (D-106).
+// One header field of the compose window (campaign-v4.html `.hf`, DESIGN.md Compose window): the label
+// left, the value, and the field's actions right, each in the same place on every row. The row is the
+// section's focus landing (`#sec-<section>`, tabindex -1) for an unavailable Send and the send dialog's
+// 8g. Its fix notes (a missing field, nobody to send to) sit under the value with ids of their own.
 
-const WORD: Record<SectionStatus, string> = { done: 'Done', todo: 'To do', fix: 'Fix this', busy: 'Checking…', rec: 'Recommended' };
-const WORD_CLASS: Record<SectionStatus, string> = {
-  done: 'text-success',
-  todo: 'text-muted-foreground',
-  fix: 'text-danger',
-  busy: 'text-primary',
-  rec: 'text-primary',
-};
+/** The 2 px navy outline on the leading row's action (DESIGN.md Buttons, "Next"). */
+export const NEXT = 'border-2 border-primary text-primary hover:bg-accent';
 
-export function StatusIcon({ status }: { status: SectionStatus }) {
-  const cls = 'mt-0.5 size-6 shrink-0';
-  if (status === 'done') return <CircleCheckIcon aria-hidden="true" className={cn(cls, 'text-success')} />;
-  if (status === 'fix') return <CircleAlertIcon aria-hidden="true" className={cn(cls, 'text-danger')} />;
-  if (status === 'rec') return <InfoIcon aria-hidden="true" className={cn(cls, 'text-primary')} />;
-  if (status === 'busy') return <LoaderCircleIcon aria-hidden="true" className={cn(cls, 'text-primary motion-safe:animate-spin')} />;
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={cn(cls, 'text-muted-foreground')} fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="12" cy="12" r="10" strokeDasharray="3.2 3.2" />
-    </svg>
-  );
-}
-
-/** The heading every section action and "Send" focus targets: id `sec-<section>`, focusable by script only. */
-export function SectionHeading({ section, status }: { section: Section; status: SectionStatus }) {
-  return (
-    <h2 id={`sec-${section}`} tabIndex={-1} className="flex items-baseline gap-2 font-sans text-lg leading-7 font-semibold">
-      {SECTION_NAMES[section]} <span className={cn('text-[0.8125rem] font-semibold', WORD_CLASS[status])}>{WORD[status]}</span>
-    </h2>
-  );
-}
-
-export function SectionRow({
+export function FieldRow({
   section,
-  status,
-  fixes,
-  onFix,
-  action,
+  next = false,
+  fixes = [],
+  actions,
+  className,
   children,
 }: {
   section: Section;
-  status: SectionStatus;
-  /** Blockers of this section that are wrong (kind fix), shown as links that open where to fix them. */
-  fixes: Blocker[];
-  onFix: (blocker: Blocker) => void;
-  action?: ReactNode;
+  /** The row that leads: "Next" under the label. */
+  next?: boolean;
+  /** Blockers of this row that are wrong (kind fix), as notes 8g can focus. */
+  fixes?: Blocker[];
+  actions?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div
-      role="listitem"
-      className={cn(
-        'grid grid-cols-[24px_minmax(0,1fr)] items-start gap-x-4 gap-y-1 border-b sm:grid-cols-[24px_minmax(0,1fr)_auto] border-border px-5 py-3.5 last:border-b-0',
-        status === 'fix' && 'bg-danger-muted shadow-[inset_4px_0_0_var(--danger)]',
-      )}
+    <section
+      id={`sec-${section}`}
+      tabIndex={-1}
+      aria-labelledby={`sec-${section}-h`}
+      className={cn('border-b border-border focus:outline-2 focus:-outline-offset-2 focus:outline-ring', className)}
     >
-      <StatusIcon status={status} />
-      <div className="min-w-0 [overflow-wrap:anywhere]">
-        <SectionHeading section={section} status={status} />
-        {children}
-        {fixes.length > 0 && (
-          <ul className="mt-1 list-disc pl-5">
-            {fixes.map((b) => (
-              <li key={b.text}>
-                <a
-                  href={`#sec-${section}`}
-                  className="font-semibold text-danger underline underline-offset-3"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onFix(b);
-                  }}
-                >
-                  <Breakable text={b.text} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+      <div className="grid min-h-14 grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-10 py-3 max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-y-1 max-sm:px-4">
+        <h2 id={`sec-${section}-h`} className="text-sm font-normal tracking-normal text-muted-foreground">
+          {SECTION_NAMES[section]}
+          {next && <span className="block text-xs font-semibold text-primary">Next</span>}
+        </h2>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          {children}
+          {fixes.map((b, i) => (
+            <p key={b.text} id={`${section}-flag-${i}`} tabIndex={-1} className="mt-1 flex items-start gap-2 text-sm font-semibold text-danger focus:outline-2 focus:outline-offset-2 focus:outline-ring">
+              <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                <Breakable text={b.text} />.
+              </span>
+            </p>
+          ))}
+        </div>
+        {actions && <div className="flex flex-wrap justify-end gap-2 max-sm:justify-start">{actions}</div>}
       </div>
-      {/* Under 640 px the action goes on its own line under the text, so the summary gets the width (UX-31 M4). */}
-      {action && <div className="col-start-2 mt-2 justify-self-start sm:col-start-auto sm:mt-0 sm:justify-self-end">{action}</div>}
-    </div>
+    </section>
   );
 }
 
-/** Focus a section's heading (after returning from its view, or from an unavailable Send). */
+/** Focus a row (from an unavailable Send, or the send dialog's 8g). */
 export const focusSection = (section: Section) => document.getElementById(`sec-${section}`)?.focus();

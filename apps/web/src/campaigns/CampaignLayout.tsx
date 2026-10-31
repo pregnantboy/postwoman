@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/card';
 import { api, ApiError, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../shell.js';
+import { cancelUpload, useUpload } from '../recipients/upload.js';
 import { useRecipients, type Recipients } from '../recipients/useRecipients.js';
 import { blockersFor, textOf, type Blocker, type Section } from './blockers.js';
 import { useTemplateCheck } from './templateCheck.js';
@@ -180,15 +181,27 @@ function Draft({ initial }: { initial: CampaignDraft }) {
 
   // Leaving the page or changing view waits for a save in progress; if saving failed, or From has
   // changes not saved or cancelled (D-095), ask (J2).
-  const [asking, setAsking] = useState(false);
+  // One blocker for the whole campaign (a router holds only one): a file still uploading asks first,
+  // since leaving stops the upload (FE-43, campaign-v4.html #upload-leave).
+  const [asking, setAsking] = useState<false | 'save' | 'upload'>(false);
+  const uploading = useUpload(draft.id)?.kind === 'uploading';
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      currentLocation.pathname !== nextLocation.pathname && (fromDirty || Object.keys(save.unsaved()).length > 0) && save.state.kind !== 'conflict',
+      currentLocation.pathname !== nextLocation.pathname &&
+      (uploading || ((fromDirty || Object.keys(save.unsaved()).length > 0) && save.state.kind !== 'conflict')),
   );
+  // Closing or reloading the tab mid-upload gets the browser's own prompt.
+  useEffect(() => {
+    if (!uploading) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', ask);
+    return () => removeEventListener('beforeunload', ask);
+  }, [uploading]);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    if (fromDirty || save.state.kind === 'failed') return setAsking(true);
-    void save.flush().then(() => (Object.keys(save.unsaved()).length ? setAsking(true) : blocker.proceed?.()));
+    if (uploading) return setAsking('upload');
+    if (fromDirty || save.state.kind === 'failed') return setAsking('save');
+    void save.flush().then(() => (Object.keys(save.unsaved()).length ? setAsking('save') : blocker.proceed?.()));
   }, [blocker.state]);
 
   const loaded = (latest: CampaignDraft) => {
@@ -253,7 +266,23 @@ function Draft({ initial }: { initial: CampaignDraft }) {
       )}
       {/* Once sent, the Message and To views are gone: everything is on the read-only status page. */}
       {view && draft.status !== 'draft' ? <Navigate to={`/campaigns/${draft.id}`} replace /> : <Outlet context={context} />}
-      {asking && (
+      {asking === 'upload' && (
+        <LeaveDialog
+          title="Leave and cancel the upload?"
+          description="Your file hasn't finished uploading. If you leave now, the upload stops and you'll need to choose the file again."
+          action="Leave and cancel the upload"
+          stay={() => {
+            setAsking(false);
+            blocker.reset?.();
+          }}
+          leave={() => {
+            setAsking(false);
+            cancelUpload(draft.id);
+            blocker.proceed?.();
+          }}
+        />
+      )}
+      {asking === 'save' && (
         <LeaveDialog
           stay={() => {
             setAsking(false);
@@ -276,13 +305,13 @@ function diff(unsaved: Partial<CampaignMessage>, stored: CampaignMessage) {
 }
 
 /** The save line before any save this visit: a new draft says when it was made (UX-31 L1). */
-export const lastSaved = (draft: CampaignDraft) => `${draft.version === 1 ? 'Draft created' : 'Saved'} at ${clock(new Date(draft.updatedAt).getTime())}`;
+export const lastSaved = (draft: CampaignDraft) => `${draft.version === 1 ? 'Draft created' : 'Saved'} at ${clock(new Date(draft.updatedAt).getTime())} SGT`;
 
 /** `idle`: what to show before this visit's first save (UX-31 L1): the last save, or when the draft was created. */
 export function SaveIndicator({ state, retry, idle }: { state: SaveState; retry: () => void; idle?: string }) {
   // Routine saves aren't announced (D-067); a failure is an alert, and the first save after it
   // is polite, through a status element that stays mounted so its new text is heard (UX-18).
-  const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())}` : '';
+  const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())} SGT` : '';
   const live = (
     <p className="sr-only" role="status">
       {state.kind === 'saved' && state.afterFailure ? saved : ''}
@@ -304,15 +333,14 @@ export function SaveIndicator({ state, retry, idle }: { state: SaveState; retry:
     return (
       <>
         {live}
-        <Alert variant="danger" role="alert" className="py-2">
-          <CircleAlertIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-wrap items-center gap-2">
-            We couldn't save your changes. Check your connection.
-            <Button type="button" variant="outline" size="sm" onClick={retry}>
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
+        {/* The saved line turns into the failure (campaign-v4.html #autosave-failed). */}
+        <p role="alert" className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-danger">
+          <CircleAlertIcon className="size-4" aria-hidden="true" />
+          We couldn't save your changes. Check your connection.
+          <Button type="button" variant="outline" size="sm" onClick={retry}>
+            Try again
+          </Button>
+        </p>
       </>
     );
   }
@@ -434,20 +462,32 @@ function SafeHtml({ html }: { html: string }) {
 }
 
 /** A confirmation, so alert-dialog (§7, P-5): the safe "Stay on this page" first, focused; Escape stays. */
-function LeaveDialog({ stay, leave }: { stay: () => void; leave: () => void }) {
+function LeaveDialog({
+  stay,
+  leave,
+  title = 'Leave without saving?',
+  description = "Your latest changes haven't been saved.",
+  action = 'Leave anyway',
+}: {
+  stay: () => void;
+  leave: () => void;
+  title?: string;
+  description?: string;
+  action?: string;
+}) {
   return (
     <AlertDialog open onOpenChange={(o) => !o && stay()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>Your latest changes haven't been saved.</AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel size="lg" onClick={stay}>
             Stay on this page
           </AlertDialogCancel>
           <AlertDialogAction size="lg" onClick={leave}>
-            Leave anyway
+            {action}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -35,7 +35,7 @@ test('message fields save without a button and survive a reload', async ({ page 
   const bodySaved = page.waitForResponse(async (r) => r.request().method() === 'PUT' && (r.request().postData() ?? '').includes('stagnant water.'));
   await page.keyboard.type('Dear residents, please check for stagnant water.');
   expect((await bodySaved).status()).toBe(200); // 1 s after typing stops, no button
-  await expect(page.getByText(/^Saved at \d{1,2}:\d{2} [ap]m$/)).toBeVisible();
+  await expect(page.getByText(/^Saved at \d{1,2}:\d{2} [ap]m SGT$/)).toBeVisible();
   await axe(page);
 
   await page.reload();
@@ -45,8 +45,8 @@ test('message fields save without a button and survive a reload', async ({ page 
   await expect(page.getByRole('textbox', { name: 'Message' })).toContainText('Dear residents, please check for stagnant water.');
 
   await page.getByRole('link', { name: 'Done' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Message Done' })).toBeFocused();
-  await expect(page.getByRole('list', { name: 'Campaign checklist' }).getByText('Dengue cluster near you')).toBeVisible();
+  await expect(page.locator('#sec-message')).toBeFocused();
+  await expect(page.locator('#sec-message').getByText('Dengue cluster near you')).toBeVisible();
   // The inbox line above the preview uses the preview text, not the body.
   await expect(page.getByRole('region', { name: 'Preview' }).getByText('Check your home for stagnant water')).toBeVisible();
   await axe(page);

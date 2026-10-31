@@ -1,0 +1,26 @@
+import { expect, type Page } from '@playwright/test';
+
+// Steps on the campaign page (the v4 compose window) that most stack specs share, so a change to how
+// the page does them is made once (FE-75).
+
+export const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
+
+/**
+ * Uploads a file through the To row's upload dialog (#upload) and waits for checking to end: the To
+ * row then shows the count, or a file error.
+ */
+export async function upload(page: Page, file: ReturnType<typeof csv>) {
+  await page.locator('#sec-to').getByRole('link', { name: /^Upload (recipients|a different file)$/ }).click();
+  await page.getByRole('dialog').locator('input[type=file]').setInputFiles(file);
+  await expect(page.locator('#sec-to')).not.toContainText(/Uploading…|Checking/, { timeout: 30_000 });
+}
+
+/** Opens "Preview and test", sends the test to the officer, and closes the dialog. */
+export async function sendTest(page: Page) {
+  await page.getByRole('button', { name: 'Preview and test' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Send a test email' });
+  await dialog.getByRole('button', { name: /^Send test to/ }).click();
+  await expect(dialog.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+}

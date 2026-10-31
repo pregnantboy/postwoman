@@ -18,8 +18,8 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `ux-review/fe-43-${name}-1280x720.png` });
   if (size) await page.setViewportSize(size);
 };
-/** The To section's heading on the campaign page reads "To <status>". */
-const toSection = (page: Page) => page.getByRole('heading', { level: 2, name: /^To / });
+/** The To row on the campaign page, also its focus landing (DESIGN.md Compose window). */
+const toSection = (page: Page) => page.locator('#sec-to');
 const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 
 async function recipientsStep(page: Page) {
@@ -28,8 +28,9 @@ async function recipientsStep(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Create a campaign' });
   await dialog.getByRole('textbox', { name: 'Campaign name' }).fill('Recipients e2e');
   await dialog.getByRole('button', { name: 'Create campaign' }).click();
-  await expect(toSection(page)).toHaveText('To To do');
-  await page.getByRole('link', { name: 'Add recipients' }).click();
+  await expect(toSection(page)).toContainText('Nobody yet.');
+  // ponytail: the To view stays the review surface until ReviewPanel (FE-80) lands.
+  await page.goto(`${page.url()}/to`);
   await expect(page.getByRole('heading', { level: 1, name: 'To' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Upload a file' })).toBeVisible();
 }
@@ -58,11 +59,10 @@ test('upload a CSV, see it checked, leave and come back, replace it', async ({ p
 
   // The state is the server's: back on the page, To is done with the summary; coming back shows the file.
   await done(page);
-  await expect(toSection(page)).toHaveText('To Done');
-  await expect(page.getByRole('listitem').filter({ has: toSection(page) })).toContainText('flu-oct.csv · 2 will receive');
-  await expect(page.getByRole('listitem').filter({ has: toSection(page) })).toContainText('1 left out: 1 invalid.');
+  await expect(toSection(page)).toContainText('2 recipients from flu-oct.csv');
+  await expect(toSection(page)).toContainText('1 row left out');
   await axe(page);
-  await page.getByRole('link', { name: 'Edit recipients' }).click();
+  await toSection(page).getByRole('link', { name: 'Review' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'flu-oct.csv' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Upload a different file' }).click();
@@ -215,14 +215,10 @@ test('review: tiles, invalid rows, keep repeated addresses, field check, find', 
   await shot(page, 'review');
   // On the page, the missing field flags To and names it in the Send reason (D-093 (5), SA-29 S1).
   await done(page);
-  await expect(toSection(page)).toHaveText('To Fix this');
-  const fix = page.getByRole('link', { name: "Message uses {{clinic}}, which isn't in your recipients" });
-  await expect(fix).toBeVisible();
+  await expect(toSection(page).getByText("Message uses {{clinic}}, which isn't in your recipients.")).toBeVisible();
   await expect(page.getByText(/^Fix the flagged section first: To\./)).toBeVisible();
   await axe(page);
   await shot(page, 'page-to-flagged');
-  await fix.click();
-  await expect(page).toHaveURL(/\/to$/);
 });
 
 test('the To section: no one can receive it; checking and failed files block sending', async ({ page }) => {
@@ -230,48 +226,53 @@ test('the To section: no one can receive it; checking and failed files block sen
   await fileInput(page).setInputFiles(csv('bad.csv', 'recipient\nnot-an-email\n'));
   await expect(page.getByRole('heading', { level: 2, name: 'bad.csv' })).toBeVisible({ timeout: 20_000 });
   await done(page);
-  await expect(toSection(page)).toHaveText('To Fix this');
-  await expect(page.getByRole('link', { name: 'Upload a different file: no one in bad.csv can receive this email' })).toBeVisible();
+  await expect(toSection(page).getByText('Upload a different file: no one in bad.csv can receive this email.')).toBeVisible();
 
   const pending = (status: string) => ({
     id: 99, filename: 'v2.csv', status, rowCount: 7100, error: status === 'failed' ? 'no_rows' : null, columns: [], emptyCounts: {}, createdAt: new Date().toISOString(),
   });
   await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: pending('processing'), fields: [] } }));
   await page.reload();
-  await expect(toSection(page)).toHaveText('To Checking…');
-  const row = page.getByRole('listitem').filter({ has: toSection(page) });
+  const row = toSection(page);
   await expect(row).toContainText('Checking rows… 7,100 checked so far. You can keep working.');
   await expect(page.getByText(/^Wait for your recipients to be checked/)).toBeVisible();
-  await expect(row.getByRole('link', { name: 'View' })).toBeVisible();
+  await expect(row.getByRole('link', { name: 'Upload a different file' })).toBeVisible();
   await axe(page);
   await shot(page, 'page-to-checking');
   await page.unroute('**/api/campaigns/*/recipients');
   await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: pending('failed'), fields: [] } }));
   await page.reload();
-  await expect(toSection(page)).toHaveText('To Fix this');
-  await expect(page.getByRole('link', { name: "Fix your recipients file: v2.csv couldn't be used" })).toBeVisible();
+  await expect(toSection(page).getByRole('alert')).toBeVisible(); // the failed file's own words (RecipientsLine)
+  await expect(page.getByText(/^Fix the flagged section first: To\./)).toBeVisible();
   await axe(page);
 });
 
-test('leaving the To view mid-upload asks, and leaving cancels the upload (FE-43)', async ({ page }) => {
-  await recipientsStep(page);
+test('leaving the campaign page mid-upload asks, and leaving cancels the upload (FE-43, campaign-v4.html #upload-leave)', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill('Leave mid-upload');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Leave mid-upload' }).waitFor();
+  const url = page.url();
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   await page.route('http://localhost:8333/**', async (route) => (await held, route.continue().catch(() => undefined)));
-  await fileInput(page).setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
-  await expect(page.getByRole('heading', { level: 2, name: 'Uploading your file' })).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).first().click();
+  await toSection(page).getByRole('link', { name: 'Upload recipients' }).click();
+  await page.getByRole('dialog').locator('input[type=file]').setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
+  await expect(toSection(page)).toContainText('Uploading…');
+  await page.getByRole('link', { name: 'Back to campaigns' }).click();
   const ask = page.getByRole('alertdialog', { name: 'Leave and cancel the upload?' });
   await expect(ask).toBeVisible();
   await axe(page);
   await shot(page, 'leave-upload');
   await ask.getByRole('button', { name: 'Stay on this page' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Uploading your file' })).toBeVisible();
-  await page.getByRole('link', { name: /Back to/ }).click();
+  await expect(toSection(page)).toContainText('Uploading…');
+  await page.getByRole('link', { name: 'Back to campaigns' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Leave and cancel the upload' }).click();
-  await expect(toSection(page)).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeVisible();
   release();
   await page.unroute('http://localhost:8333/**');
   // Nothing was imported: the upload stopped before the import was started.
-  await expect(toSection(page)).toHaveText('To To do');
+  await page.goto(url);
+  await expect(toSection(page)).toContainText('Nobody yet.');
 });

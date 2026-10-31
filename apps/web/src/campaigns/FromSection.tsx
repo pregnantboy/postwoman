@@ -4,11 +4,12 @@ import { SENDER_NAME_PATTERN } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { isEmail, type Blocker, type SectionStatus } from './blockers.js';
+import { isEmail, type Blocker } from './blockers.js';
 import { useDraft } from './CampaignLayout.js';
-import { SectionRow } from './sections.js';
+import { FieldRow, NEXT } from './sections.js';
 
-// From on the campaign page (D-095): the sender line with Edit, which opens in place into Sender name
+// From on the compose window (D-095, D-118 (2); campaign-v4.html #from-edit): the sender line with Edit
+// sender, which opens in place into Sender name
 // and Replies go to, with Save and Cancel. The one explicit Save on the page; it goes through the
 // message save and its version (SA-29 S8). Unsaved values live only here; the page and the leave
 // check learn only that there are some (setFromDirty).
@@ -16,13 +17,13 @@ import { SectionRow } from './sections.js';
 type FieldId = 'from-name' | 'from-reply';
 
 export function FromSection({
-  status,
+  next,
   fixes,
   open,
   onOpenChange,
   focus,
 }: {
-  status: SectionStatus;
+  next: boolean;
   fixes: Blocker[];
   open: boolean;
   /** Open or close; a fix link opens with focus in the field it names. */
@@ -93,45 +94,45 @@ export function FromSection({
 
   const via = draft.sender.via;
   const shownName = savedName.trim();
-  const replyLine = `replies to ${message.replyTo || draft.officerEmail}`;
   if (!open) {
     return (
-      <SectionRow
+      <FieldRow
         section="from"
-        status={status}
+        next={next}
         fixes={fixes}
-        onFix={(b) => onOpenChange(true, b.field === 'replyTo' ? 'replyTo' : 'fromName')}
-        action={
+        actions={
           <Button
             ref={editButton}
             type="button"
-            size="sm"
-            variant={status === 'fix' ? 'default' : 'outline'}
+            variant="outline"
+            className={next ? NEXT : undefined}
+            unavailable={readOnly}
+            aria-disabled={readOnly || undefined}
+            aria-describedby={readOnly ? 'ro-why' : undefined}
             aria-expanded={false}
             aria-controls="from-panel"
-            aria-label={shownName ? 'Edit sender' : undefined}
-            onClick={() => onOpenChange(true)}
+            onClick={() => !readOnly && onOpenChange(true)}
           >
-            {shownName ? 'Edit' : 'Add sender'}
+            {shownName ? 'Edit sender' : 'Add sender'}
           </Button>
         }
       >
         {shownName ? (
           <p>
-            {shownName} {via} · {replyLine}
+            <strong className="font-semibold">
+              {shownName} {via}
+            </strong>{' '}
+            <span className="ml-2 text-sm text-muted-foreground max-sm:ml-0 max-sm:block">Replies go to {message.replyTo || draft.officerEmail}</span>
           </p>
         ) : (
-          <>
-            <p>Not set</p>
-            <p className="text-sm text-muted-foreground">The sender name citizens see, and where replies go.</p>
-          </>
+          <p className="text-ink-soft">Add the sender name citizens will see, as "Name {via}".</p>
         )}
-      </SectionRow>
+      </FieldRow>
     );
   }
   return (
-    <SectionRow section="from" status={status} fixes={[]} onFix={() => undefined}>
-      <div id="from-panel" role="group" aria-labelledby="sec-from" className="mt-2 space-y-1">
+    <FieldRow section="from">
+      <div id="from-panel" role="group" aria-labelledby="sec-from-h" className="grid max-w-[28rem] gap-4">
         <InlineField id="from-name" label="Sender name" error={errors['from-name']} hint={<>Recipients see: <strong>{name.trim() || 'your sender name'} {via}</strong></>}>
           <Input id="from-name" value={name} readOnly={readOnly} onChange={(e) => setName(e.target.value)} onKeyDown={onKeyDown} {...aria('from-name', errors)} />
         </InlineField>
@@ -139,12 +140,12 @@ export function FromSection({
           <Input id="from-reply" type="email" value={reply} readOnly={readOnly} onChange={(e) => setReply(e.target.value)} onKeyDown={onKeyDown} {...aria('from-reply', errors)} />
         </InlineField>
         {failed && (
-          <Alert variant="danger" className="mt-3">
+          <Alert variant="danger">
             <CircleAlertIcon aria-hidden="true" />
             <AlertDescription role="alert">We couldn't save your changes. Check your connection and try again.</AlertDescription>
           </Alert>
         )}
-        <div className="flex gap-3 pt-3 sm:pl-[8.25rem]">
+        <div className="flex gap-3">
           <Button type="button" aria-disabled={busy || readOnly || undefined} unavailable={readOnly} onClick={() => void save()}>
             {busy ? 'Saving…' : 'Save'}
           </Button>
@@ -153,7 +154,7 @@ export function FromSection({
           </Button>
         </div>
       </div>
-    </SectionRow>
+    </FieldRow>
   );
 }
 
@@ -162,25 +163,23 @@ const aria = (id: FieldId, errors: Partial<Record<FieldId, string>>) => ({
   'aria-describedby': `${errors[id] ? `${id}-error ` : ''}${id}-hint`,
 });
 
-/** Label left, then the error above the input and the hint under it (P-2); labels go on top under 640 px. */
+/** Label, hint, then the error above the input (P-2), as campaign-v4.html #from-edit. */
 function InlineField({ id, label, error, hint, children }: { id: FieldId; label: string; error?: string; hint: ReactNode; children: ReactNode }) {
   return (
-    <div className="mt-2.5 grid gap-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:gap-3">
-      <label htmlFor={id} className="text-[0.9375rem] font-semibold sm:pt-2">
+    <div className="grid gap-1">
+      <label htmlFor={id} className="font-semibold">
         {label}
       </label>
-      <div className="min-w-0">
-        {error && (
-          <p id={`${id}-error`} className="mb-1 flex items-start gap-1.5 text-sm font-semibold text-danger">
-            <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {error}
-          </p>
-        )}
-        {children}
-        <p id={`${id}-hint`} className="mt-1 text-sm text-muted-foreground">
-          {hint}
+      <p id={`${id}-hint`} className="text-sm text-muted-foreground" aria-live={id === 'from-name' ? 'polite' : undefined}>
+        {hint}
+      </p>
+      {error && (
+        <p id={`${id}-error`} className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+          <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          {error}
         </p>
-      </div>
+      )}
+      {children}
     </div>
   );
 }

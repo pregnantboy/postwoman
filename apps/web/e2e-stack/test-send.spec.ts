@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
+import { upload } from './campaign.js';
 
 // S-050 on the campaign page (FE-44; J4, D-083..D-086; mockups/campaign-page.html #test): the test
 // dialog, its row picker on the rows API, and a send that reaches only the test addresses (UX-27).
@@ -20,7 +21,6 @@ const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffe
 const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
 const sql = (text: string) =>
   execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
-const section = (page: Page, name: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^${name} `) });
 
 test('send a test from the campaign page: addresses, the row, the result, only the test addresses get it', async ({ page }) => {
   const me = await signIn(page);
@@ -28,9 +28,9 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await page.getByRole('button', { name: 'Create campaign' }).click();
   await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
-  // Header and the whole checklist fit a 1280×720 window (D-095).
-  const list = await page.getByRole('list', { name: 'Campaign checklist' }).boundingBox();
-  expect(list!.y + list!.height).toBeLessThanOrEqual(720);
+  // The title bar and the From and To rows fit a 1280×720 window (D-095).
+  const to = await page.locator('#sec-to').boundingBox();
+  expect(to!.y + to!.height).toBeLessThanOrEqual(720);
 
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
@@ -41,20 +41,14 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await page.keyboard.type('Dear {{name}}, your jab is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await page.getByRole('link', { name: 'Add recipients' }).click();
-  await page.locator('input[type=file]').setInputFiles(
-    csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\nnot-an-email,Bad\nlim.mei@example.com,Again\n'),
-  );
-  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Done' }).first().click();
-  await expect(section(page, 'To')).toBeFocused();
-  await expect(section(page, 'Test')).toHaveText('Test Recommended');
+  await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\nnot-an-email,Bad\nlim.mei@example.com,Again\n'));
+  await expect(page.locator('#sec-to')).toBeFocused(); // choosing the file hands focus to the To row (DESIGN.md Upload dialog)
+  await expect(page.locator('#test-line')).toHaveText('No test sent yet. Recommended.');
   // The preview is the real email for the first recipient, in its sandboxed frame (S4).
   await expect(page.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toHaveText('Dear Tan Ah Kow, your jab is ready.');
   await expect(page.locator('iframe[title="Email preview"]')).toHaveAttribute('sandbox', '');
 
-  // The one above the preview; the Test section's own button becomes "Send another" after a test.
-  const opener = page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' });
+  const opener = page.getByRole('button', { name: 'Preview and test' });
   await opener.click();
   const dialog = page.getByRole('dialog', { name: 'Send a test email' });
   const first = dialog.getByRole('textbox', { name: 'Address 1' });
@@ -88,9 +82,8 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await expect(dialog.locator('[data-slot="alert"]').getByText(sentence)).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(opener).toBeFocused();
-  await expect(section(page, 'Test')).toHaveText('Test Done');
-  await expect(page.getByText(/^Last test .* using row 3$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Send to \d+ recipients?$/ })).toBeVisible(); // ready: Send is live (D-098)
+  await expect(page.locator('#test-line')).toHaveText(/^Tested \d{1,2}:\d{2} [ap]m SGT, row 3$/);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible(); // ready: Send is live (D-098)
 
   // The sink: one message per test address, never to the row's own address (UX-27).
   const sent = ((await (await fetch(`${SINK}/messages`)).json()) as { to: string[]; cc: string[]; bcc: string[]; subject: string }[]).filter((m) =>
@@ -106,14 +99,12 @@ test('send a test from the campaign page: addresses, the row, the result, only t
   await page.getByRole('textbox', { name: 'Subject' }).fill('Changed');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await expect(section(page, 'Message')).toBeFocused();
+  await expect(page.locator('#sec-message')).toBeFocused();
   // As soon as the edit saves (the save says so), and still after a reload.
-  await expect(section(page, 'Test')).toHaveText('Test Recommended');
+  await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test /);
   await page.reload();
-  await expect(section(page, 'Test')).toHaveText('Test Recommended');
-  await expect(page.getByText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m\)$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send another test' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Send to \d+ recipients?$/ })).toBeVisible(); // Send stays live
+  await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m SGT\)$/);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible(); // Send stays live
 });
 
 test('the test dialog: 5 addresses at most, the rate limit, refused addresses, other failures, and a conflict shows the banner (SA-37 D1, D5-D8)', async ({ page }) => {
@@ -132,12 +123,9 @@ test('the test dialog: 5 addresses at most, the rate limit, refused addresses, o
   await page.keyboard.type('Dear {{name}}');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await page.getByRole('link', { name: 'Add recipients' }).click();
-  await page.locator('input[type=file]').setInputFiles(csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
-  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Done' }).first().click();
+  await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
 
-  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  await page.getByRole('button', { name: 'Preview and test' }).click();
   const dialog = page.getByRole('dialog', { name: 'Send a test email' });
   const submit = dialog.getByRole('button', { name: /^Send test to/ });
   // D1: five addresses, then no sixth field.
@@ -197,20 +185,17 @@ test('removing a field the file lacks clears the To flag and allows a test, with
   await page.keyboard.type('Dear {{name}}');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await page.getByRole('link', { name: 'Add recipients' }).click();
-  await page.locator('input[type=file]').setInputFiles(csv('nameonly.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
-  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Done' }).first().click();
-  await expect(section(page, 'To')).toHaveText('To Fix this');
-  await expect(page.getByRole('link', { name: "Message uses {{clinic}}, which isn't in your recipients" })).toBeVisible();
-  const sendTest = page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' });
+  await upload(page, csv('nameonly.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
+  // The flag is a note on the To row (D-083), with its own focus landing for 8g.
+  await expect(page.locator('#sec-to').getByText("Message uses {{clinic}}, which isn't in your recipients.")).toBeVisible();
+  const sendTest = page.getByRole('button', { name: 'Preview and test' });
   await expect(sendTest).toHaveAttribute('aria-disabled', 'true');
 
   await page.getByRole('link', { name: 'Edit message' }).click();
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await expect(section(page, 'To')).toHaveText('To Done');
+  await expect(page.locator('#sec-to').getByText(/Message uses/)).toHaveCount(0);
   await expect(sendTest).not.toHaveAttribute('aria-disabled');
 });
 
@@ -229,17 +214,14 @@ test('the row picker fits long column names without overlap, in the order the me
   await page.keyboard.type('At {{clinic}}, {{clinic_address}} on {{appointment_date}} at {{appointment_time}}. Ref {{a_very_long_reference_number_column}}.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await page.getByRole('link', { name: 'Add recipients' }).click();
-  await page.locator('input[type=file]').setInputFiles(
+  await upload(page, 
     csv(
       'long.csv',
       'recipient,reference_no,a_very_long_reference_number_column,appointment_time,appointment_date,clinic_address,clinic,name\n' +
         'tan@example.com,R1,FLU26-000001-XYZ,8:30 am,Fri 20 Nov 2026,"21 Ang Mo Kio Central 2, #01-01, Singapore 569666",Ang Mo Kio Polyclinic,Tan Ah Kow\n',
     ),
   );
-  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Done' }).first().click();
-  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  await page.getByRole('button', { name: 'Preview and test' }).click();
   const dialog = page.getByRole('dialog', { name: 'Send a test email' });
   const list = dialog.locator('dl[aria-labelledby="row-now"]');
   // The message's order (subject, then body), not the file's.
@@ -270,7 +252,7 @@ test('the row picker fits long column names without overlap, in the order the me
   // Opened at 320: the body starts at the top, so the hint and label show above the focused field (UX-39 L2a),
   // and the footer stacks full width with the primary on top (L2b).
   await page.keyboard.press('Escape');
-  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  await page.getByRole('button', { name: 'Preview and test' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Address 1' })).toBeFocused();
   await expect(dialog.getByText('Up to 5 email addresses.')).toBeInViewport();
   expect(await dialog.locator('form > div.overflow-y-auto').evaluate((el) => el.scrollTop)).toBe(0);
@@ -282,13 +264,13 @@ test('the row picker fits long column names without overlap, in the order the me
   await page.keyboard.press('Escape');
   // The Message section's field tokens and "uses N fields" break at underscores too.
   expect(await page.getByText(/uses 6 fields/).locator('wbr').count()).toBeGreaterThanOrEqual(5); // at least the long name's
-  // Send and Schedule stack full width under 640 px, Send on top (UX-39).
-  const sendB = (await page.getByRole('button', { name: 'Send to 1 recipient' }).boundingBox())!;
-  const schedB = (await page.getByRole('button', { name: 'Schedule' }).boundingBox())!;
-  expect(sendB.y + sendB.height).toBeLessThanOrEqual(schedB.y);
-  expect(Math.round(sendB.width)).toBe(Math.round(schedB.width));
+  // "Preview and test" and Send sit side by side at 320 (D-120 (2)), both on screen.
+  const sendB = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!;
+  const previewB = (await page.getByRole('button', { name: 'Preview and test' }).boundingBox())!;
+  expect(previewB.x + previewB.width).toBeLessThanOrEqual(sendB.x);
+  expect(sendB.x + sendB.width).toBeLessThanOrEqual(320);
   // A comma after a field token never starts a line (it shares the token's box).
   await expect(page.locator('span.inline-flex.items-baseline', { hasText: '{{clinic}},' })).toHaveCount(1);
   await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
-  await page.locator('#sec-message').locator('xpath=..').screenshot({ path: 'ux-review/fix-message-summary-320.png' });
+  await page.locator('#sec-message').screenshot({ path: 'ux-review/fix-message-summary-320.png' });
 });

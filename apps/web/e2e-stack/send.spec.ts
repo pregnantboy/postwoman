@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
+import { upload } from './campaign.js';
 
 // FE-55 (S-051; J5, D-009, D-098, D-100..D-102; mockups/campaign-page.html 8a-8i): Send goes live, the
 // confirm dialog, every recipient in the sink once, then the status page as SES events come back.
@@ -33,12 +34,9 @@ async function readyCampaign(page: Page, name: string, rows: string[], { test: w
   await page.keyboard.type('Dear {{name}}, your jab is ready.');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await page.getByRole('link', { name: 'Add recipients' }).click();
-  await page.locator('input[type=file]').setInputFiles(csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
-  await expect(page.getByText(/will receive/i).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Done' }).first().click();
+  await upload(page, csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
   if (!withTest) return;
-  await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+  await page.getByRole('button', { name: 'Preview and test' }).click();
   const test = page.getByRole('dialog', { name: 'Send a test email' });
   await test.getByRole('button', { name: /^Send test to/ }).click();
   await expect(test.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
@@ -53,12 +51,11 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
   const rows = [`ok+${tag}@example.com`, `bounce+${tag}@simulator.amazonses.com`, `complaint+${tag}@simulator.amazonses.com`];
   await readyCampaign(page, name, rows);
 
-  // Ready (D-098): Send is live; Schedule stays unavailable with its own reason and does nothing.
-  const send = page.getByRole('button', { name: 'Send to 3 recipients' });
+  // Ready (D-098): Send is live, labelled "Send" with no count (D-120 (2)), and says a summary comes first
+  // (D-123). Schedule is hidden until S-054 (D-110 (3b), F1).
+  const send = page.getByRole('button', { name: 'Send', exact: true });
   await expect(send).toHaveAccessibleDescription("You'll see a summary before anything is sent.");
-  const schedule = page.getByRole('button', { name: 'Schedule' });
-  await expect(schedule).toHaveAttribute('aria-disabled', 'true');
-  await expect(schedule).toHaveAccessibleDescription('Scheduling arrives in a later release.');
+  await expect(page.getByRole('button', { name: 'Schedule' })).toHaveCount(0);
   await expect(page.getByText('Sending arrives in a later release.')).toHaveCount(0);
   // D-100 (4): the feedback link only after a confirmed send, never on the draft (SA-37 E8).
   await expect(page.getByRole('link', { name: 'Tell us how this went' })).toHaveCount(0);
@@ -111,7 +108,7 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   const name = `Refusals ${Date.now()}`;
   await readyCampaign(page, name, [`r1+${Date.now()}@example.com`]);
   const id = Number(new URL(page.url()).pathname.split('/')[2]);
-  const send = page.getByRole('button', { name: 'Send to 1 recipient' });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   const confirm = () => dialog.getByRole('button', { name: /^(Send to 1 recipient|Try again)$/ });
 
@@ -141,10 +138,10 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await expect(confirm()).toHaveAttribute('aria-disabled', 'true');
   await axe(page);
   // The page behind (aria-hidden under the modal, so by id) has been reloaded: Test is no longer Done (UX-39 L1).
-  await expect(page.locator('#sec-test')).toHaveText('Test Recommended');
+  await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test /);
   await page.screenshot({ path: `${dir}/fe59-8m-1280x720.png` });
   await dialog.getByRole('button', { name: 'Go back' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: /^Test / })).toHaveText('Test Recommended');
+  await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test /);
 
   // 8g: a test code with another blocker lists only the other (a newer file still being checked).
   await page.reload();
@@ -161,13 +158,13 @@ test('every refusal shows in the dialog: changed in another tab, blocked, alread
   await page.screenshot({ path: `${dir}/fe55-blocked-1280x720.png` });
   await page.unroute('**/api/campaigns/*/send');
   await page.keyboard.press('Escape'); // same as its one button
-  await expect(page.getByRole('heading', { level: 2, name: /^To / })).toBeFocused();
+  await expect(page.locator('#sec-to')).toBeFocused();
   sql(`DELETE FROM imports WHERE campaign_id = ${id} AND status = 'processing'`);
   await page.reload();
 
   // 8m, test_needed (SA-37 C7): the server has no test at all, though this tab thinks it's current.
   const freshTest = async () => {
-    await page.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Send a test' }).click();
+    await page.getByRole('button', { name: 'Preview and test' }).click();
     const t = page.getByRole('dialog', { name: 'Send a test email' });
     await t.getByRole('button', { name: /^Send test to/ }).click();
     await expect(t.getByRole('paragraph').filter({ hasText: /^Test sent/ })).toBeVisible({ timeout: 15_000 });
@@ -199,7 +196,7 @@ test('busy, no reply and the allowlist refusal show in the dialog; Go back retur
   test.setTimeout(120_000);
   await signIn(page);
   await readyCampaign(page, `Failures ${Date.now()}`, [`f1+${Date.now()}@example.com`]);
-  const send = page.getByRole('button', { name: 'Send to 1 recipient' });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   const route = '**/api/campaigns/*/send';
   const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -286,7 +283,7 @@ test('outside production the dialog shows the Test environment notice (8b)', asy
   });
   await signIn(page);
   await readyCampaign(page, `Staging ${Date.now()}`, [`s1+${Date.now()}@example.com`]);
-  await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   await expect(dialog.getByText("Postman only sends to addresses on this environment's allowlist. If any recipient isn't on it, sending won't start.")).toBeVisible();
   await axe(page);
@@ -300,18 +297,26 @@ test('send without a test: Recommended, the note, the box gates Send, then every
   const name = `No test ${Date.now()}`;
   const tag = Date.now().toString(36);
   await readyCampaign(page, name, [`nt1+${tag}@example.com`, `nt2+${tag}@example.com`], { test: false });
-  const section = (s: string) => page.getByRole('heading', { level: 2, name: new RegExp(`^${s} `) });
 
-  // 3b: ready without a test. Test is Recommended (not red), and Send is live.
-  await expect(section('Test')).toHaveText('Test Recommended');
-  await expect(page.getByText('No test sent yet', { exact: true })).toBeVisible();
-  const send = page.getByRole('button', { name: 'Send to 2 recipients' });
+  // 3b: ready without a test. The test is recommended, never red (D-106, D-123), and Send is live.
+  await expect(page.locator('#test-line')).toHaveText('No test sent yet. Recommended.');
+  const send = page.getByRole('button', { name: 'Send', exact: true });
   await expect(send).not.toHaveAttribute('aria-disabled');
-  // D-108: Send is the one filled button even with no test; "Send a test" never is (SA-37 A4).
+  // D-108: Send is the one filled button even with no test; "Preview and test" never is (SA-37 A4).
   await expect(send).toHaveAttribute('data-variant', 'default');
-  const tests = page.getByRole('button', { name: 'Send a test' });
-  await expect(tests).toHaveCount(2); // the Test section's and the one above the preview
-  for (const b of await tests.all()) await expect(b).not.toHaveAttribute('data-variant', 'default');
+  await expect(page.getByRole('button', { name: 'Preview and test' })).toHaveAttribute('data-variant', 'outline');
+  // A5: while the recipients load, Send waits on a skeleton: never shown unavailable on a ready campaign.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/campaigns/*/recipients', async (r) => (await held, r.continue()));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await expect(page.getByText(/^To send:/)).toHaveCount(0);
+  release();
+  await expect(send).toBeVisible();
+  await expect(send).not.toHaveAttribute('aria-disabled');
+  await page.unroute('**/api/campaigns/*/recipients');
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe59-3b-1280x720.png` });
@@ -371,12 +376,11 @@ test('a changed message after a test reads "Changed since your last test" and th
   await page.getByRole('textbox', { name: 'Subject' }).fill('A new subject');
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.getByRole('link', { name: 'Done' }).click();
-  await expect(page.getByText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m\)$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send another test' })).toBeVisible();
+  await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m SGT\)$/);
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe59-4-1280x720.png` });
-  await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   await expect(dialog.getByText('Message changed since your last test.', { exact: true })).toBeVisible();
   await dialog.getByRole('checkbox', { name: 'Send without a test' }).check();
@@ -406,7 +410,7 @@ test('a save that fails just before Send keeps the dialog open, says nothing was
   await page.getByRole('link', { name: 'Done' }).click();
   await page.getByRole('alertdialog', { name: 'Leave without saving?' }).getByRole('button', { name: 'Leave anyway' }).click();
 
-  await page.getByRole('button', { name: 'Send to 1 recipient' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   await dialog.getByRole('button', { name: 'Send to 1 recipient' }).click();
   await expect(dialog.getByText("We couldn't save your latest changes, so nothing was sent.")).toBeVisible();
@@ -432,7 +436,7 @@ test('fonts stay in budget with the send dialog open, and the dialog fits with w
   });
   await signIn(page);
   await readyCampaign(page, `Fonts ${Date.now()}`, [`fo1+${Date.now()}@example.com`]);
-  const send = page.getByRole('button', { name: 'Send to 1 recipient' });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign now?' });
   await send.click();
   await expect(dialog).toBeVisible();

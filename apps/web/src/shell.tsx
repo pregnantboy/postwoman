@@ -163,14 +163,14 @@ function AppBar({ email }: { email: string }) {
 }
 
 /** The page's h1. After sign-in, create or a step change it takes focus (J13, J1, 2.4.3). */
-export function PageHeading({ children, className }: { children: ReactNode; className?: string }) {
+export function PageHeading({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
   const h1 = useRef<HTMLHeadingElement>(null);
   const { state } = useLocation() as { state: { focusH1?: boolean } | null };
   useEffect(() => {
     if (state?.focusH1) h1.current?.focus();
   }, [state]);
   return (
-    <h1 ref={h1} tabIndex={-1} className={cn('text-title', className)}>
+    <h1 ref={h1} id={id} tabIndex={-1} className={cn('text-title', className)}>
       {children}
     </h1>
   );
