@@ -64,7 +64,8 @@ body = main + f'''
       </section>
       <section class="pt__test" aria-labelledby="test-h">
         <h3 id="test-h">Send a test to me</h3>
-        <p class="muted"><span data-hide="sent partial">No test sent yet. Recommended.</span><span class="ok" data-show="sent partial">{CHECK}Tested 10:53 am SGT, row 2</span> It’s sent only to the addresses below.</p>
+        <p class="muted"><span data-hide="sent partial">No test sent yet. Recommended.</span><span class="ok" data-show="sent partial">{CHECK}Tested 10:53 am SGT, row 2</span></p>
+        <p class="muted">It’s sent only to the addresses below.</p>
         {results}
         <fieldset class="addrs" aria-describedby="to-hint">
           <legend>Send the test to</legend>
