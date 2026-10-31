@@ -200,7 +200,12 @@ function DraftPage() {
   function focusOpen(section: Section | undefined) {
     if (fromDirty) return document.getElementById('from-name')?.focus();
     // A message blocker focuses the field it names; a body blocker the body (D-123).
-    if (section === 'message') return focusMessageField(blockers.find((b) => b.section === 'message')?.field);
+    if (section === 'message') {
+      // A field that doesn't parse: its error note (#msg-flag-*), read first; else the field itself.
+      const b = blockers.find((x) => x.section === 'message');
+      const note = b?.kind === 'fix' && document.getElementById(b.field ? `msg-flag-${b.field}` : 'msg-flag-message');
+      return note ? note.focus() : focusMessageField(b?.field);
+    }
     if (section) focusSection(section);
   }
 }

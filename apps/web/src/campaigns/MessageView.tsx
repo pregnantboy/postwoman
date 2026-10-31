@@ -266,14 +266,14 @@ function IdleBody({ html, readOnly, onWake, onKey, describedBy }: { html: string
 }
 
 /**
- * The stored body for display: parsed inert (DOMParser runs no scripts), anything active removed (the
- * server already sanitises it, D-030; this is belt and braces), and each `{{field}}` drawn as the
- * editor's chip.
+ * The stored body for display: parsed inert (DOMParser runs no scripts), anything active or loading removed
+ * (the server sanitises it on save, packages/core/src/campaigns/index.ts saveMessage; this is belt and
+ * braces, since style-src allows https:), and each `{{field}}` drawn as the editor's chip.
  */
 function drawn(html: string): string {
   if (!textOf(html) && !/<img/i.test(html)) return '';
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script, style, iframe, object, embed, form, input, button').forEach((el) => el.remove());
+  doc.querySelectorAll('script, style, link, meta, base, iframe, object, embed, form, input, button').forEach((el) => el.remove());
   doc.querySelectorAll('*').forEach((el) => {
     for (const a of [...el.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
   });
