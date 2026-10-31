@@ -381,3 +381,4 @@ Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
 | P1 (c) attention | pass | | 200 loops, 3.0 ms, within the ponytail ceiling |
 | Int run | pass (author's output) | | `pnpm test:int`: 207 passed, 5 skipped. The plans file the author pointed to was empty when I read it; plans to be pasted in the index commit |
 | c7649a4 | pass | `test-send.ts` `previewParams` | `Object.hasOwn`, with a `{{constructor}}` test |
+| P1 (b) fix f5cfdc6 | pass | `packages/core/src/delivery/schema.ts:40-42`; migration `0009_campaign_runs_latest_idx.sql` | `(campaign_id, id)`, same name; plan test in `run-status.int.test.ts` "latest-run lookup" fails on the old index (author checked both ways); before/after plans in the commit message; test:int 208 passed |
