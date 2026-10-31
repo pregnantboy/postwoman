@@ -266,6 +266,59 @@ as SA-39.
 | From in place | pass | `#from-edit` `#from-error` `#leave` | Errors above the field; Send and test reason "Save or cancel your changes to From first."; leave dialog |
 | SGT | pass | both files | Conflict 10:49 am, timeout 3:42 pm, all SGT |
 
+## SA-42 v4 drift check (D-119, D-120; 2026-10-31, mockups at fc61be6)
+
+`envelope/campaign-v4.html` (states `new partial ready tested`) and `envelope/preview-test.html` (16 states) against the rows
+above and SA-39b. Result words as SA-39, plus **UX-46**: the state isn't drawn in v4 yet; UX-46/UX-47 must draw it and
+SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: sent to the PM. Paths under `envelope/`.
+
+### Campaign page (`campaign-v4.html`)
+
+| # | Result | Where | Fix (fails) / note |
+|---|---|---|---|
+| A1 | pass | `:99`, `:103` | Unavailable Send `aria-disabled`, described by `#send-why`, one line per state (D-119 (3)); `#sec-from`, `#sec-to`, `#sec-message` keep `tabindex="-1"` |
+| A1 order | ruling | `:109-128` | v4 draws From above To; `apps/web/src/campaigns/blockers.ts:9` and D-118 (1) order To, From, Message, and the reason sentence and "Next" marker follow that. Pressing Send in `#new` focuses To, the second row. Either keep blocker order (recommended: the reason sentence already reads that way) or reorder the rows |
+| A2 | ruling | `:102` | "Test recommended" replaces D-106 (5)'s summary line: "No test sent yet" and "Changed since your last test (10:42 am)" are pinned at `e2e-stack/send.spec.ts:274`, `:336` and `e2e-stack/test-send.spec.ts:111`. D-119 (4) names "Recommended" and "Tested at … using row N" but not the changed-since state; v4 has no `stale` state. Recommend "Test recommended: changed since your last test (10:42 am SGT)" |
+| A3 | fail | `:100` | Live Send has no `aria-describedby`; `#send-why` is hidden in `ready tested`. "You'll see a summary before anything is sent." (D-009, J5; `send.spec.ts:58`; `campaign.html:116` `#send-hint`) has no home. D-119 (3) covers only the unavailable reason. Add the hint as Send's description when live (visible or sr-only) |
+| A4 | pass | `:98-100` | Send `btn--primary` with paper-plane icon, label "Send" (D-120 (2)); Preview and test secondary |
+| A5 | UX-46 | | No loading state |
+| A6 | fail | page and `preview-test.html#nofile` | "Fields show as {{name}} until you add recipients." (`e2e-stack/draft.spec.ts:100-104`) lived on the side preview D-119 (1) removed. Put it in the dialog's `nofile` note, or PM rules it out |
+| A7, A8, A9 | UX-46 | | No flagged, nobody, checking or file-failed state on the To row |
+| A10, A11 | UX-46/47 | `:105`, `:158` | No conflict banner or autosave failure; "Saved at" and "Changes save as you type." only |
+| A12 | UX-46 | | No sent state. New risk: the message is now `contenteditable` on the page (D-120 (1)), so sent and conflict states must render the subject and body read-only, not only hide buttons (`apps/web/src/campaigns/CampaignLayout.tsx:147` today) |
+| Message landing | fail (a11y) | `:129-148` | `#sec-message` wraps only the Subject row; the toolbar and body sit outside it, so a body blocker focuses the subject. And `<label for="subj">` points at a `div`, which a label can't name: the subject has no accessible name in `partial ready tested`. Use `aria-labelledby`, and make the landing hold subject and body |
+| G | note | | `#sec-test` is gone (no Test part). `send.spec.ts:141` and `test-send.spec.ts:224` re-anchor on `#test-line` |
+| Delivery | note (IE-38) | | The editor now loads with `/campaigns/:id` (DESIGN.md v4 note); D-111 (7) lazy-load and the route size need re-measuring in FE-73/IE-36 |
+
+### Preview and test dialog (`preview-test.html`)
+
+| # | Result | Where | Fix (fails) / note |
+|---|---|---|---|
+| Backdrop | fail | `:137-147` | The page behind the dialog is pre-D-120: "Send to 4,812 recipients" (`:144`), no icon, a different tools layout. Engineers build the header from `campaign-v4.html` only; redraw or mark the backdrop as not a spec |
+| D1 | fail | `:8`, `:254-261` | No `max` state: "You've added 5 addresses, the most for one test." and the hidden Add button (`test.html:500`) are gone. Prefill with the officer: pass |
+| D2 | pass, copy fail | `:216-231` | Previous/Next, find by row or address, multi-match "Using row 3" with row buttons. But "Row 2 of 4,812" (`:220`) mixes a spreadsheet row number (D-083 (2)) with a recipient count; built `apps/web/src/campaigns/Preview.tsx:91-92` reads "Row 2 · 1 of 4,812". "Row 2,940" in a list of 4,812 then reads as impossible. Keep the built form. Find in the preview is new: D-119 (1) allows it, so D-105 is amended |
+| D3 | pass | `:252` | "It's sent only to the addresses below." |
+| D4 | pass, data slip | `:253` `#sent` `#partial` | Names address, SGT time, row and its address, in the dialog's own note. In `#partial`, three addresses were tried but the note names one sent and one failed; ops-team@ is missing |
+| D5 | pass | `#rate` `#rate-none` | "Nothing was sent this time." with the SGT retry time |
+| D6 | fail | `:8` | No `refused` state. D-102 (10)'s text under each matching field (`test.html:496`; D-117 (9)) must be drawn |
+| D7 | pass | `#failed` | Copy exact |
+| D8 | not drawn | | `version_conflict` closes the dialog and the page's banner shows (`apps/web/src/campaigns/TestDialog.tsx:91`); keep it |
+| Gating | fail | `:263-269`; `campaign-v4.html:98` | "Preview and test" is a live link in every state, but the dialog only draws `nofile`, `missing`, `nobody`, `loading`. The server also refuses a test for `sender_name_missing`, `sender_name_invalid`, `subject_missing`, `body_missing`, `reply_to_invalid`, `template_invalid`, `recipients_checking` (`packages/contracts/src/test-send.ts:20-30`). In `#new`/`#partial` the dialog would offer a live "Send test of row 2" the server refuses. Draw one blocked state listing the reason ("Add a sender name first.", "Your file is still being checked." …) with the button `aria-disabled` (D-117 (5)). D-119 (5) names only D-084 (3), D-083 (1), D-086 (3) |
+| A6/D-084 (3) | pass | `#nofile` `#nofields` | No file with fields: blocked, picker hidden. No fields: picker hidden, "Send test" live |
+| A7, A8 | pass | `#missing` `#nobody` | Blocked with the To flag wording; "You can't send a test until this is fixed." |
+| F3 | pass | `:263` | One dialog, so the test row is the shown row ("Send test of row 3" after find). F3's test becomes: move to row 3, send, assert the result names row 3 |
+| F4 | pass (copy) | `:256` | "We remember them on this browser." Sign-out clearing not drawable |
+| Success | ruling | `:268` | After success the only action is secondary "Send another test"; D-117 (8) and `apps/web/DESIGN.md:477-479` make Done primary. In a preview dialog Done may be wrong (the officer may keep previewing); PM to rule, then DESIGN.md "Test dialog" updated |
+| Footer | ruling | `:85`, `:112-113` | D-117 (8) "body scrolls with a pinned footer at every width" and `DESIGN.md:319-320`: the dialog has no footer; at 320 the test button sits below the whole preview. PM to confirm D-119 replaced this |
+| Status in dialog | note | `:252` | Always "Test recommended."; D-119 (4) wants the tested/changed status in the dialog too |
+| Notes role | fail (a11y) | `:253` `#nofile` `#nofields` | Info notes carry `role="alert"`, so they're announced as errors on open. Plain text, `aria-describedby` on the blocked button covers it |
+| New: save before test | not drawn | | A test send flushes the draft first (`TestDialog.tsx:84` `withSavedVersion`). With the editor on the sheet behind the dialog, edits are more often pending when it opens. A failed flush has no drawn state (the send dialog has D-102 (11)). Also the preview must show the flushed version, not the last saved one. SA-44 checks both; PM to say if it needs its own copy |
+
+### Decision log
+
+- D-120 (1) says it "amends D-118 (5)"; the message-view clause is D-118 (4).
+- D-119 should record that it amends D-105 (find in the preview), D-117 (5) (the `sec-test` landing) and, if ruled, D-117 (8).
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
