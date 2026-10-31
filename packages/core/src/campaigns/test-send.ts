@@ -110,8 +110,18 @@ const CHIP = 'background-color:#e8edf7;color:#1f2f5c;font-weight:600;border:1px 
 const chip = (field: string) => (field.endsWith('_url') || field.endsWith('_link') ? `{{${field}}}` : `<span style="${CHIP}">{{${field}}}</span>`);
 
 /**
+ * The preview's fields: the row's values, and a {{name}} chip for each message field the file lacks
+ * (every field with no file). Preview only (D-122 (2)): a test or a send fills from the row as is,
+ * so a missing column is blank there and never a chip.
+ */
+export function previewParams(fields: string[], row: { recipient: string; params: Record<string, string> } | null): Record<string, string> {
+  const chips = Object.fromEntries(fields.filter((f) => !row || !(f in row.params)).map((f) => [f, chip(f)]));
+  return row ? { ...row.params, ...chips, recipient: row.recipient } : chips;
+}
+
+/**
  * The live preview (P-17, S4): the stored draft rendered with the real theme for one row, read on the
- * writer. Missing fields render empty; with no file, every field shows as a {{name}} chip. A template
+ * writer. A field the file lacks, or every field with no file, shows as a {{name}} chip. A template
  * that doesn't parse is a 409 `template_invalid` (the page says why). The caller has checked ownership.
  */
 export async function previewEmail(
@@ -123,9 +133,7 @@ export async function previewEmail(
   if (!parses(draft.message)) throw new AppError(409, 'template_invalid', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}'); // the page's blocker wording (PM)
   const row = (await recipients.importState(deps.db, input.campaignId)).ready ? await rowFor(deps.db, input) : null;
   if (!row && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
-  const params = row
-    ? { ...row.params, recipient: row.recipient }
-    : Object.fromEntries((await messageFields(deps.db, input.campaignId)).map((f) => [f, chip(f)]));
+  const params = previewParams(await messageFields(deps.db, input.campaignId), row);
   const { subject, preheader, html } = themedFor(draft.message, params, deps.appOrigin);
   return { subject, preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
 }

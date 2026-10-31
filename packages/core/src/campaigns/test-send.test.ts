@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { messageHash, testStatus } from './test-send.js';
+import { messageHash, previewParams, testStatus, themedFor } from './test-send.js';
 
 // SA-23 P-7 / D14: what counts as "changed after the last test" (D-022).
 const officer = 'a@moh.gov.sg';
@@ -34,5 +34,30 @@ describe('messageHash', () => {
     expect(testStatus(null, message, officer)).toBe('none');
     expect(testStatus(hash, message, officer)).toBe('current');
     expect(testStatus(hash, { ...message, subject: 'Hello there' }, officer)).toBe('changed');
+  });
+});
+
+// D-122 (2): a column the file lacks is a chip in the preview, and blank in a test or a send.
+describe('missing fields', () => {
+  const clinic = { ...message, subject: 'Jab at {{clinic}}', bodyHtml: '<p>Dear {{name}}, see you at {{clinic}}.</p>' };
+  const row = { recipient: 'tan@example.com', params: { name: 'Tan Ah Kow' } };
+
+  it('the preview chips only the missing column, and fills the rest from the row', () => {
+    const { html, subject } = themedFor(clinic, previewParams(['name', 'clinic'], row), 'https://postman.gov.sg');
+    expect(html).toContain('Tan Ah Kow');
+    expect(html).toContain('{{clinic}}</span>');
+    expect(html).not.toContain('{{name}}');
+    expect(subject).toBe('Jab at {{clinic}}');
+  });
+
+  it('a column that is there but empty stays empty in the preview', () => {
+    expect(previewParams(['name'], { recipient: 'a@b.sg', params: { name: '' } })).toEqual({ name: '', recipient: 'a@b.sg' });
+  });
+
+  it('a test or a send (the row as is) never has a chip', () => {
+    const { html, subject } = themedFor(clinic, { ...row.params, recipient: row.recipient }, 'https://postman.gov.sg');
+    expect(html).not.toContain('{{');
+    expect(html).not.toContain('#e8edf7');
+    expect(subject).toBe('Jab at');
   });
 });
