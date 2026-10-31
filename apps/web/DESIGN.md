@@ -144,15 +144,17 @@ Reference screens: `docs/rewrite/ux/redesign/round-3/envelope/` (the round-3 rec
 
 ## Overview
 
-**North star: a letter you post with care, laid out like a form you already know** (D-118). The campaign page is a
-plain, predictable column of parts in order: To, From, Message and Test. Each part has the same anatomy and one
-button in the same place, and Send sits top right. The Envelope theme lives in materials, never in the layout:
+**North star: a letter you post with care, laid out like a form you already know** (D-118, D-120). The campaign page
+is a compose window on one sheet of letter paper: the title bar with "Preview and test" and Send at the top right,
+then the header fields From, To, Subject and Preview text, then the toolbar and the message itself. Every header field
+has its label on the left and its actions on the right. The Envelope theme lives in materials, never in the layout:
 
 | Material | Is |
 |---|---|
 | Rough warm paper, the Postmark palette, Bricolage | the ground and voice of every screen |
 | The perforated stamp beside the title | the campaign's status (Draft); read-only |
-| The email preview as a folded sheet of paper | what citizens will read, for a named row |
+| The compose window as one sheet of card paper, with a kraft edge | the campaign being written |
+| The email preview as a sheet of paper (in Preview and test) | what citizens will read, for a named row |
 | The envelope in the send sheet | the summary of who it's from and who it goes to, with the count set largest |
 | The postmark, after sending | the outcome (Sending, Sent, Sent with problems) with date and SGT time |
 
@@ -293,25 +295,28 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
 ## Layout
 
 - **Container:** max 1440 px, gutter 48 px (24 px under 60rem, 16 px under 40rem).
-- **Campaign page (D-118):** a header row: back link; the title, stamp badge, saved time and Rename on the left; Send and
-  its reason or hint on the right (the only fixed place for Send). Below it, two columns, `minmax(0, 1fr)
-  minmax(0, 26rem)`, gap 64 px: the parts card on the left, "What citizens will read" (the preview sheet) on the
-  right. Under 60rem the preview moves below the parts. Under 40rem the header stacks and Send goes full width under
-  the title, with its reason under it.
-- **Candidate v4 (UX-43f, D-119):** `ux/redesign/envelope/campaign-v4.html` draws the campaign page as a compose
-  window on one sheet. The title bar holds the name, the stamp, "Preview and test" with its one-line test status ("Test
-  recommended" or "Tested 10:53 am SGT, row 2"), and Send at the top right: the one primary button, with its reason as
-  one line under it when unavailable (`#send-why`). Below are the header fields (From, To, Subject, each with its label
-  left and actions right), the formatting toolbar and the body. There is no footer bar and no side preview.
-  **Preview and test** (`preview-test.html`, hash `#preview`) is a dialog: the letter preview of one row with the row
-  picker (Previous, Next, "Row 2 of 4,812", find by row or address) on the left, and "Send a test to me" (up to 5
-  remembered addresses, "Send test of row 2", inline result or error) on the right. They stack at 320. Gating is
+- **Campaign page (D-119, D-120; `ux/redesign/envelope/campaign-v4.html`, every state):** one sheet, max 60rem,
+  centred, on the textured page; a 6 px kraft strip along its top edge. Back link above it. Inside, top to bottom:
+  - **Title bar:** a two-column grid. Left: the title and the stamp badge (row 1), then the saved line and Rename
+    (row 2). Right, spanning both rows: "Preview and test" then Send, side by side, with the test line under them
+    ("Test recommended", "Tested 10:53 am SGT, row 2" in success, or "Changed since your last test (10:42 am SGT)"),
+    then Send's reason in ink 600 when Send is unavailable (`#send-why`).
+  - **Header fields:** From, To, Subject, Preview text. Each row is `7rem minmax(0, 1fr) auto`: the label in muted
+    0.875rem, the value, the actions (small buttons, right-aligned). 1 px rules between rows.
+  - **Toolbar** on paper, then the **message body** on card paper, min 18rem high, then "Changes save as you type."
+  - Banners that concern the whole draft (load error, conflict and its "Your unsaved changes" card) sit above the
+    sheet at the same width.
+  - Under 40rem: the title bar stacks (title, stamp, saved line and Rename, then the two buttons, then the lines);
+    each header field stacks label, value, actions; the toolbar wraps; nothing scrolls sideways.
+- **Preview and test** (`preview-test.html`, hash `#preview`, D-119): a dialog, the letter preview of one row with
+  the row picker (Previous, Next, "Row 2 of 4,812", find by row or address) on the left, and "Send a test to me" (up
+  to 5 remembered addresses, "Send test of row 2", inline result or error) on the right. They stack at 320. Gating is
   shown inside: no file and no fields (picker hidden, test allowed), a missing field, nobody to send to, and no file
   with fields block the test with their reasons. **Focus:** it opens on the "Row 2 of 4,812" line (`#row-now`, the
   live region for row changes). The result note takes focus after a send. Escape and Close return focus to "Preview
-  and test". **Delivery:** if v4 is chosen, the rich-text editor loads with the campaign page rather than in the
-  separate Message view. It stays out of `/`, which is what D-075 measures, but `/campaigns/:id` grows by the
-  editor's chunk. FE-62 should report the new route size.
+  and test".
+- **Delivery:** the rich-text editor now loads with the campaign page, not a separate Message view. It stays out of
+  `/`, which is what D-075 measures, but `/campaigns/:id` grows by the editor's chunk; FE-73/FE-75 report the size.
 - **Upload dialog:** max 34rem, centred, with a max height, a scrolling body and a pinned footer.
 - **Review panel:** a right-hand drawer, max 50rem wide and full height at 1280, full screen under 40rem, with a
   scrolling body and a pinned footer holding Done.
@@ -378,53 +383,93 @@ instant), active (1 px down), unavailable, loading, error and success where they
   turn navy on hover.
 
 ### Buttons
-- **Primary** (navy, pill, 48 px on the page and in the sheet): Send ("Send to 4,812 recipients"), Try again, Send
-  test, Done. One per screen. **Unavailable:** paper deep with muted text, `aria-disabled="true"`, still focusable, a
+- **Primary** (navy, pill): on the campaign page, Send, 40 px, labelled "Send" with the paper-plane icon and no
+  count (D-120; the count is in the confirm dialog, D-009). In the sheets, 48 px: "Send to 4,812 recipients", Send
+  test, Done. One per screen (From's Save while editing is the one exception, D-095). **Unavailable:** paper deep with muted text, `aria-disabled="true"`, still focusable, a
   ring on `:focus` (not only `:focus-visible`), described by its reason ("To send: add recipients, a sender name and a
   message." or "Tick the box to continue."). **Loading:** a spinner plus "Starting…" or "Sending test…", both buttons
   `aria-disabled`.
 - **Secondary** (card, 1 px rule strong, 40 px): Go back, Refresh now, Choose file.
-- **Row** (secondary, 40 px, 12 rem wide, full width under 40rem): every part's one action (Upload recipients,
-  Review recipients, Upload a different file, Cancel upload, Add sender, Edit sender, Write message, Edit message, Send
-  a test, Send another test, Send another). **Next:** the leading part's row button gets a 2 px navy outline and navy
-  text, never a fill.
+- **Header field actions** (small, 32 px with a 44 px hit area, right-aligned, left-aligned under 40rem): Upload
+  recipients, Review, Upload a different file, Cancel upload, Keep flu-oct.csv, Add sender, Edit sender. **Next:** the
+  leading field's button gets a 2 px navy outline and navy text, never a fill, and its label gets a navy "Next".
 - **Small** (32 px with a 44 px hit area): the pager arrows, Close on the review panel, Copy subject, and "Tell us how
   this went".
 - **Quiet** (text only, muted): Rename.
 - An `<a>` styled as a button never shows an underline.
 
-### Campaign parts (D-118)
-One card on card paper, one row per part, in this order: **To, From, Message, Test**. Every row has the same
-anatomy:
-- a 2 rem **marker**: the number in a muted circle (To do); the number on navy (Next); a tick on success soft (Done);
-  "!" on danger soft (Fix this); or the number on navy soft (Uploading, Checking, Editing);
-- the **label** (h2) and a **status word**: Done, Next, To do, Fix this, Uploading…, Checking… or Editing. Test shows
-  the Recommended tag instead;
-- a one-line **summary** under the label;
-- **one button** of the same size (12 rem, 40 px) in the same right-hand spot. Under 40rem it goes full width under
-  the summary.
+### Compose window (D-119, D-120; UX-46)
+Every state below is drawn in `campaign-v4.html#<state>` with renders in `shots/campaign-v4-<state>-{1280,320}.jpg`.
 
-The **next part** gets the navy marker, "Next" and a 2 px navy-outlined button. Only one part leads at a time: To,
-then From, then Test (Message is drawn To do while To leads). Done parts get the tick. Send is never in a row.
+**Header fields.** One state per look; copy is the app's unless the README lists it as new.
 
-| Part | Empty | Done | Other states |
+| Field | Empty | Done | Other states |
 |---|---|---|---|
-| To | "Nobody yet. Upload a CSV file with a column named recipient. We check every address before anything is sent." with Upload recipients (opens the upload dialog) | "4,812 recipients from flu-oct.csv. 390 rows left out: …" with Review recipients (opens the review panel) | Uploading (file, size, 60%, progress bar, the keep-open hint, Cancel upload); Checking ("Checking rows… N checked so far. You can keep working.", with Upload a different file: there is no cancel, and a newer import supersedes the checking one); Fix this (a server-side file error, an upload that stopped, or a blocker, with Upload a different file or Review recipients); a newer file checking or failed while the old one is kept (D-087) |
-| From | "Add the sender name citizens will see, as "Name via Postman"." with Add sender | "Ministry of Health via Postman. Replies go to …" with Edit sender | Editing: the row grows into Sender name (live "Recipients see: …") and Replies go to, with Save (filled, the only explicit Save, D-095) and Cancel; errors above the field; leaving with unsaved changes asks "Leave without saving?" |
-| Message | "Write the subject and the email. Type {{ to add a field…" with Write message | the subject, with fields as chips, with Edit message | Write and Edit message open the full-width editor view (unchanged, D-118 (4)) |
-| Test | "No test sent yet. It goes to officer@example.gov.sg, filled in with row 2." with Send a test | "Sent at 10:53 am SGT to …, using row 2. It matches the message as it is now." with Send another | Stale: "Changed since your last test (10:42 am SGT)." with Send another test. **Blocked** (D-117, A7): Send a test is `aria-disabled`, described by its reason in `testReason()`'s wording, and the "It goes to …" line is hidden |
+| From | "Add the sender name citizens will see, as "Name via Postman"." with Add sender (Next once To is done) | "**Ministry of Health via Postman** Replies go to …" with Edit sender | Editing in place (`from-edit`): Sender name with the live "Recipients see: …", Replies go to, Save (filled, the only explicit Save, D-095) and Cancel; the row's actions hide while it edits. Error above the field (`from-error`). Leaving with unsaved changes asks "Leave without saving?" (`leave`) |
+| To | "Nobody yet. Upload a CSV file with a column named recipient." with Upload recipients (Next) | the kraft pill "**4,812 recipients** from flu-oct.csv" and "390 rows left out", with Review and Upload a different file | `uploading` (file, size, 60%, progress, the keep-open hint, Cancel upload); `checking` ("Checking rows… N checked so far. You can keep working." as `role="status"`, with Upload a different file); the six `to-error-*` (the error as `role="alert"` with id `to-flag-<state>`, `tabindex="-1"`, with Upload a different file outlined); `flagged` (pill plus "Message uses {{clinic}}, which isn't in your recipients."); `nobody`; `newer-checking`; `newer-failed` (Keep flu-oct.csv and Upload a different file) |
+| Subject | empty input | the subject as plain text, fields typed as `{{name}}` | `message-malformed`: the field error above the input, `aria-invalid`, focus landing `#msg-flag-subject` |
+| Preview text | "(optional)" under the label; empty input with its hint | the text | none of its own; a malformed field here uses the same error as Subject with "(in the preview text)" |
 
-**Also:** while a conflict banner shows, the page is read-only: every part button and Send are `aria-disabled`,
-described by "Load the latest version first." An autosave failure replaces the saved line with "We couldn't save your
-changes. Check your connection." and Try again. Leaving during an upload asks "Leave and cancel the upload?". A newer
-file that failed shows its own error on the To row with two buttons: Keep flu-oct.csv (dismisses the note) and Upload a
-different file. Every To flag note has an id and `tabindex="-1"` so 8g can focus it.
+**Title bar.** The saved line is "Draft created at 10:12 am SGT" (new), "Saving…", "Saved at 10:51 am SGT" with a
+success tick, or the autosave failure (below). Rename is a quiet button after it. "Preview and test" is always
+available except during a conflict. Send is the filled primary only when nothing blocks it; otherwise it is
+`aria-disabled`, described by `#send-why`, whose text is `sendReason()` verbatim (for example "To send: add
+recipients, a sender name and a message.", "Wait for your recipients to be checked.", "Fix the flagged section first:
+To.", "Save or cancel your changes to From first.", "Load the latest version first."). A live Send is described by an
+sr-only "You'll see a summary before anything is sent." (`#send-hint`).
 
-**Send** (header, right): the primary button, "Send to 4,812 recipients" with "You'll see a summary before anything is
-sent." under it. When unavailable, it is described by `#send-why`, one paragraph holding the current reason.
+**Whole-page states.** `loading`: "Loading campaign…" (`role="status"`), the sheet with the title, both buttons, three
+field rows, the toolbar and three body lines on skeletons; Send never shows live or unavailable until the draft and its
+blockers are known. `load-error`: the error note with Try again above where the sheet goes, no sheet. `conflict`: the
+warning banner and "Your unsaved changes" above the sheet; the sheet is read-only: every action and both header
+buttons are `aria-disabled`, described by "Load the latest version first." (`#ro-why`), the inputs are `readonly`, the
+toolbar is gone and the body is `aria-readonly`. `timeout` and `upload-leave` are alert dialogs over the page.
 
-**Focus landings (D-117, A1):** each part (`#sec-to`, `#sec-from`, `#sec-message`, `#sec-test`) is `tabindex="-1"`
-with a 2 px navy ring on focus. Pressing an unavailable Send moves focus to the first part that needs work.
+**Focus landings (D-117, A1):** `#sec-from`, `#sec-to` and `#sec-message` (a `role="group"` named "Message" holding
+Subject, Preview text, the toolbar and the body) are `tabindex="-1"` with a 2 px navy ring. Pressing an unavailable
+Send moves focus to the first one that needs work. There is no Test part and no `#sec-test`: a test never blocks Send
+(D-106), and the test line sits under "Preview and test". Every flag note (`to-flag-*`, `msg-flag-subject`,
+`msg-flag-body`) has an id and `tabindex="-1"` so 8g can focus it.
+
+### Message on the sheet (D-120 (1); UX-47)
+The message is written on the campaign page itself: there is no Message view and no "Write message" button. It is the
+existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is unchanged unless written here.
+
+- **Toolbar** (`role="toolbar"`, "Message formatting"; one Tab stop, arrow keys inside, roving tabindex): Text style
+  menu ("Normal text", Large, Medium and Small heading), | Bold, Italic, Underline, Text colour menu, | Align left,
+  centre, right, Justify, | Bulleted list, Numbered list, Increase indent, Decrease indent, | Link, Image, Table, and
+  **Insert field** pushed to the right end (small outlined button, braces icon, navy text). Buttons are 32 px with a
+  44 px hit area; pressed toggles are navy soft with navy icons; unavailable ones are muted with `aria-disabled` and
+  their reason (`rte-why-*`). The visible tooltip shows the label and shortcut, and **when the button is unavailable it
+  shows the reason too** (today the reason is screen-reader only). The table group appears as a second toolbar row
+  when the caret is in a table. Link, Image and Table keep their own dialogs, restyled by the tokens, not redrawn.
+- **Fields.** Typing `{{` or pressing Insert field opens a menu of the file's columns (`field-menu`), with the
+  hint "Arrow keys to choose, Enter to insert, Escape to close." The chosen field becomes a chip (navy soft, navy
+  600, 4 px radius) and "Field name inserted." is announced. With no checked file, Insert field is unavailable with
+  "Choose recipients to see their fields, or type {{field}}" (`field-unavailable`), and no chip is flagged. In
+  Subject and Preview text fields are typed as plain `{{name}}` text (they stay plain inputs).
+- **Unknown field** (`flagged`): once a file is checked, a chip whose name isn't a column turns danger: danger text on
+  danger soft with a 1 px dashed danger outline, and an sr-only ", not in your recipients". The fix is named on the To
+  row ("Message uses {{clinic}}, which isn't in your recipients."), as D-083 rules, and in Send's reason.
+- **Field that doesn't parse** (`message-malformed`): the error "Fix a field in your message: write each field with
+  two curly brackets on both sides, like {{name}} (in the subject)" sits above the field it names (Subject, Preview
+  text, or above the toolbar for the message), in danger 600 with the warning icon, and the field is `aria-invalid`.
+  Send: "Fix the flagged section first: Message."
+- **No text** (`body-empty`): a body with only an image or blank lines shows "Your message has no text we can send. Add
+  some text." above the body (`#msg-flag-body`, the body's `aria-describedby`). Send: "To send: add a message."
+- **Empty draft** (`new`): Subject empty; body placeholder "Write your email. Type {{ to add a field from your file,
+  like {{name}}."
+- **Saving.** Every field autosaves (D-067); there is no Save for the message. The title bar shows "Saving…" then
+  "Saved at 10:51 am SGT"; routine saves aren't announced. **Autosave failure** (`autosave-failed`): the saved line
+  becomes the danger line "We couldn't save your changes. Check your connection." with Try again (`role="alert"`); the
+  first save after it is announced politely ("Saved at …"). Typing continues; nothing is lost while the tab is open.
+- **Read-only** (`conflict`): no toolbar, inputs `readonly`, body `aria-readonly` on paper.
+- **Loading:** the toolbar and body are skeletons until the editor's chunk is ready; the header fields don't wait for it.
+- **Keyboard order:** Skip link, top bar, Back to campaigns, Rename, Preview and test, Send, From's action, To's
+  actions, Subject, Preview text, the toolbar (one stop), the body. Tab and Shift+Tab always leave the body (lists
+  nest with the indent buttons, accessibility.md 2.1.2). Escape in a toolbar menu returns focus to the text.
+- **Focus on arrival:** none is moved on page load (the page opens on its title as any route does). A link that names
+  a message field (for example from the review panel's "edit the message") focuses that field.
 
 ### Upload dialog (`/campaigns/:id#upload`)
 Opened by Upload recipients or Upload a different file. A `role="dialog"` sheet titled "Upload recipients" (or
@@ -458,13 +503,11 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
 2026, 11:04 am SGT". Sent (success) for 9d and for 9e below the D-110 (3a) threshold (D-111 (6)). Starting (navy)
 "Starting". Nobody left (9f) uses Sent.
 
-### Preview sheet ("What citizens will read")
-The email preview drawn as a sheet of paper: card paper, a 1 px rule, a slight shadow, one fold crease at 38%. Its
-head says "As row 2 of 4,812 will see it, tan.ah.kow@example.com" with Previous and Next (unavailable at the ends, with
-an sr-only "This is the first recipient."). Below are the sender, the subject and the email (the sandboxed frame,
-titled "Email preview for row 2"). With no recipients, fields show as chips with "Fields show as {{name}} until you add
-recipients…". With no message, it is a blank ruled sheet saying "Your email will appear here as citizens will see it,
-once you write a subject and message."
+### Preview sheet (in Preview and test)
+The email preview drawn as a sheet of paper inside the Preview and test dialog: card paper, a 1 px rule, a slight
+shadow. Below the row picker are the sender, the subject and the email (the sandboxed frame, titled "Email preview for
+row 2"). With no recipients, fields show as chips with "Fields show as {{name}} until you add recipients…". There is
+no preview beside the compose window (D-119).
 
 ### Send sheet (dialog)
 An alert dialog, `role="alertdialog"`, focus on Go back when it opens, backdrop clicks ignored. Order: title, error
@@ -474,9 +517,9 @@ then a footer with Go back, "Once sending starts, you can't stop it or take emai
 summary is described with `aria-describedby` on the list and the note, never inside `AlertDialogDescription` (Known
 issue 1). Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` §2.
 
-### Test dialog
-Same sheet shape: card, `--shadow-sheet`, fixed footer. After success the primary becomes **Done** and Cancel goes
-away (FE-68). It opens on the previewed row and remembers addresses per browser (D-110 (3c)).
+### Preview and test dialog
+Replaces the test dialog (D-119). Same sheet shape: card, `--shadow-sheet`, fixed footer, body scrolls. It remembers
+addresses per browser (D-110 (3c)) and tests the row being previewed. Its 16 states are in `preview-test.html`.
 
 ### Notes and errors
 - **Info note:** navy soft, 1 px navy, info icon. Examples: "No test sent yet." and "Test environment".
@@ -534,7 +577,7 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 
 ### Do:
 - **Do** set the receiving count as the largest type in the send sheet and on the status page, and in bold in the To row.
-- **Do** give every part row the same anatomy and its one button in the same right-hand spot.
+- **Do** give every header field the same anatomy: label left, value, actions in the same right-hand spot.
 - **Do** show the stamp and postmark as text with a "Status: " prefix for screen readers.
 - **Do** keep running text on smooth card paper. The rough texture is for the page ground only.
 - **Do** say "SGT" after every time and name the file with every count.

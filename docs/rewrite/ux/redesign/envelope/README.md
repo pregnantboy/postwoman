@@ -192,3 +192,28 @@ order of v3 is gone.
 
 Critique: `apps/web/.impeccable/critique/2026-10-30T23-53-57Z__campaign-v4-preview-test.md`. It scores the page 36/40
 and the dialog 35/40.
+
+## UX-46 and UX-47: every campaign-page state on v4, and the message on the sheet (D-120)
+
+`campaign-v4.html` is now the campaign page spec. `campaign.html` stays as the record of v3. Renders:
+`shots/campaign-v4-<state>-{1280,320}.jpg`. The spec text is in `apps/web/DESIGN.md` ("Compose window" and "Message on
+the sheet").
+
+- **UX-46.** All 27 states of `campaign.html` are drawn on the v4 sheet with the same names: `loading`, `load-error`,
+  `new`, `nofile`, `uploading`, `checking`, the six `to-error-*`, `partial`, `from-edit`, `from-error`, `leave`,
+  `flagged`, `nobody`, `ready`, `tested`, `stale`, `newer-checking`, `newer-failed`, `conflict`, `timeout`,
+  `upload-leave` and `autosave-failed`. The Test part's states become the test line under "Preview and test"; its
+  blocked states live in the dialog (D-119 (5)). Send's reasons are `sendReason()` verbatim.
+- **UX-47.** New states: `saving`, `field-menu` (Insert field open with the file's columns), `field-unavailable` (no
+  checked file: Insert field unavailable with its reason as a visible tooltip), `message-malformed` (a field that
+  doesn't parse, flagged on the field it names) and `body-empty`. The unknown-field chip is drawn in `flagged`; the
+  read-only editor in `conflict`.
+- **Changed from the first v4 drawing:** the toolbar is the built one (text style, B/I/U, colour, four aligns, lists,
+  indents, link, image, table, Insert field); Subject is a plain input, as built; Preview text (optional) is back as a
+  header field (D-095 kept it); the sheet is 60rem wide so the toolbar fits
+  on one line at 1280.
+- `preview-test.html` is regenerated over the new page, and its `nofile`, `missing` and `nobody` states now sit over
+  the matching page state.
+
+Hallmark `sloplint --scope app`: 0 FAIL, 0 WARN on `campaign-v4.html` and `preview-test.html`. The render tier didn't
+run (no puppeteer-core on this machine), so every hash state was checked by eye at 1280 and 320.

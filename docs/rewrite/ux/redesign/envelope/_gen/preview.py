@@ -135,4 +135,5 @@ CSS = bcss + '''
   @media (max-width: 52rem) { .pt__body { grid-template-columns: minmax(0, 1fr); } .pt__test { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); } }
   @media (max-width: 40rem) { .pt__head, .pt__preview { padding-inline: var(--space-md); } .pt__test { padding: var(--space-md); } .paper { padding: var(--space-sm); } .picker__now { font-size: var(--text-sm); } }'''
 
-page('preview-test.html', 'Preview and test', 'Preview and test (D-119): the email for any recipient row, and a test of that row sent to you.', STATES, 'ready', body, CSS, inert_shell=True)
+page('preview-test.html', 'Preview and test', 'Preview and test (D-119): the email for any recipient row, and a test of that row sent to you.', STATES, 'ready', body, CSS, inert_shell=True,
+     body_attrs=''' data-behind='{"nofile": "nofile", "missing": "flagged", "nobody": "nobody"}' ''')

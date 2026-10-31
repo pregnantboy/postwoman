@@ -4,77 +4,122 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flu jab reminder, Oct 2026 - Postman</title>
-<meta name="description" content="Campaign page, UX-43f: a compose window on a sheet of letter paper.">
-<meta name="states" content="new partial ready tested">
+<meta name="description" content="Campaign page v4 (D-119, D-120): the compose window on one sheet, every state of the campaign page and the message written on the sheet.">
+<meta name="states" content="loading load-error new nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout upload-leave autosave-failed saving field-menu field-unavailable message-malformed body-empty">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
 <style>
-  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
   .back { display: inline-block; color: var(--color-muted); margin-bottom: var(--space-md); }
-  .desk { display: grid; grid-template-columns: minmax(0, 54rem); justify-content: center; gap: var(--space-xl); align-items: start; }
+  .desk { display: grid; grid-template-columns: minmax(0, 60rem); justify-content: center; align-items: start; }
+  main > .note, .banner, .unsaved, main > p[role=status] { max-width: 60rem; margin-inline: auto; margin-bottom: var(--space-lg); }
+  .banner h2 { margin-bottom: var(--space-2xs); } .banner p { margin-bottom: var(--space-sm); }
+  .unsaved { padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
+  .unsaved .kept { padding: var(--space-xs) var(--space-sm); background: var(--color-paper-3); border-radius: 4px; }
 
   /* The letter: one sheet of paper holding the whole compose window */
   .letter { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: 3px; box-shadow: 0 18px 40px -22px var(--color-shadow), 0 1px 2px var(--color-shadow); }
   .letter::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: 3px 3px 0 0; background: var(--color-kraft); }
   .letter__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); }
-  .letter__bar > .letter__tools { grid-row: 1 / span 2; grid-column: 2; align-self: start; }
-  .letter__meta { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
-  .letter__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); min-width: 0; }
+  .letter__title { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); min-width: 0; }
   .letter__title h1 { font-size: var(--text-2xl); }
+  .letter__meta { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+  .letter__tools { grid-column: 2; grid-row: 1 / span 2; align-self: start; display: grid; justify-items: end; gap: var(--space-2xs); text-align: right; }
+  .saved { display: inline-flex; align-items: center; gap: var(--space-2xs); } .saved .icon { color: var(--color-ok); }
+  .save-err { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); color: var(--color-bad); font-weight: 600; }
   .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(3deg); }
-  .btn.is-on { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); }
+  .tool__row { display: flex; gap: var(--space-xs); }
+  .tool__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
+  .tool__line.why { color: var(--color-ink); font-weight: 600; white-space: normal; max-width: 22rem; }
+  .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
 
-  /* Header fields, letterhead style: label, value, actions, each in the same place */
+  /* Header fields: label, value, actions, each in the same place */
   .fields { border-top: var(--rule-hair) solid var(--color-rule); }
-  .hf { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-md); align-items: center; padding: var(--space-sm) var(--space-xl); border-bottom: var(--rule-hair) solid var(--color-rule); min-height: 3.5rem; }
-  .hf:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .hf { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .hf__row, .mrow { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-md); align-items: center; padding: var(--space-sm) var(--space-xl); min-height: 3.5rem; }
+  .mrow { grid-template-columns: 7rem minmax(0, 1fr); align-items: start; border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .mrow .hf__label { padding-top: var(--space-xs); }
+  .hf:focus, .msg:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   .hf__label { font-size: var(--text-sm); font-weight: 400; color: var(--color-muted); letter-spacing: 0; }
+  .hf__label .opt { display: block; font-size: var(--text-xs); }
   .hf__value { min-width: 0; }
-  .hf__value .muted { font-size: var(--text-sm); margin-left: var(--space-xs); }
+  .hf__value > .line, .hf__value > .hint, .hf__value > progress, .hf__value > .row-err { display: block; margin-top: var(--space-2xs); }
+  .hf__value > .row-err { display: grid; }
+  .hf__value .hint { color: var(--color-muted); font-size: var(--text-sm); }
+  .hf__value > .muted { font-size: var(--text-sm); margin-left: var(--space-xs); }
   .hf__act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); }
+  .hf__row:has(.from-edit) { grid-template-columns: 7rem minmax(0, 1fr); }
+  .hf__row:has(.from-edit) .hf__act { display: none; }
+  .hf__row:has(.from-edit) { align-items: start; } .hf__row:has(.from-edit) .hf__label { padding-top: var(--space-2xs); }
   .todo { color: var(--color-ink-2); }
+  .busy { color: var(--color-accent); font-weight: 600; }
   .next-word { display: block; color: var(--color-accent); font-weight: 600; font-size: var(--text-xs); }
   .pill { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-kraft); }
-  .hf--subject { grid-template-columns: 6rem minmax(0, 1fr); }
-  .subject-input { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.015em; padding: var(--space-2xs) 0; outline: none; }
-  .subject-input:focus-visible { box-shadow: 0 2px 0 var(--color-focus); }
-  .subject-input.is-empty::before { content: attr(data-placeholder); color: var(--color-muted); font-weight: 400; font-size: var(--text-md); }
+  .row-err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); color: var(--color-bad); font-weight: 600; font-size: var(--text-sm); }
+  .row-err .icon { margin-top: var(--space-2xs); }
+  .row-err:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
   .btn--next { border: 2px solid var(--color-accent); color: var(--color-accent); font-weight: 600; }
+  .btn--next:hover { background: var(--color-accent-soft); }
+  .from-edit { display: grid; gap: var(--space-md); max-width: 28rem; }
+  .from-acts { display: flex; gap: var(--space-sm); }
+  progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
+
+  /* Subject and preview text: plain inputs on the sheet */
+  .input--subject { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.015em; }
+  .mrow .input { margin-bottom: var(--space-2xs); }
+  .mrow .row-err { margin-bottom: var(--space-xs); }
 
   /* Toolbar and body: the compose editor on the sheet */
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-xl); background: var(--color-paper); border-bottom: var(--rule-hair) solid var(--color-rule); }
-  .tb { min-width: 32px; height: 32px; display: inline-grid; place-items: center; padding: 0 var(--space-xs); border: var(--rule-hair) solid transparent; border-radius: 4px; background: transparent; color: var(--color-ink); cursor: pointer; position: relative; transition: background-color var(--dur-micro) var(--ease-out); }
+  .tb { min-width: 32px; height: 32px; display: inline-grid; grid-auto-flow: column; gap: var(--space-2xs); place-items: center; padding: 0 var(--space-xs); border: var(--rule-hair) solid transparent; border-radius: 4px; background: transparent; color: var(--color-ink); font: inherit; cursor: pointer; position: relative; transition: background-color var(--dur-micro) var(--ease-out); }
   .tb::after { content: ""; position: absolute; inset: -6px -2px; }
   .tb:hover { background: var(--color-paper-3); }
-  .tb:focus-visible, .tb-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-  .tb--text { font-weight: 600; font-size: var(--text-sm); color: var(--color-accent); }
-  .tb-select { height: 32px; border: var(--rule-hair) solid var(--color-rule-2); border-radius: 4px; background: var(--color-paper-2); padding: 0 var(--space-xs); color: var(--color-ink); }
+  .tb[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
+  .tb[aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; background: transparent; }
+  .tb:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  .tb--wide { font-size: var(--text-sm); }
+  .tb-colour { font-weight: 700; text-decoration: underline 3px var(--color-ink); text-underline-offset: 2px; }
   .tb-sep { width: 1px; height: 20px; background: var(--color-rule); margin: 0 var(--space-2xs); }
+  .tb-end { margin-left: auto; position: relative; }
+  .tb-insert { color: var(--color-accent); }
+  .tb-insert[aria-disabled="true"] { color: var(--color-muted); }
+  .tip { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: max-content; max-width: 16rem; padding: var(--space-2xs) var(--space-xs); border-radius: 4px; background: var(--color-ink); color: var(--color-paper-2); font-size: var(--text-xs); line-height: 1.4; }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 2; min-width: 14rem; list-style: none; margin: 0; padding: var(--space-2xs); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); box-shadow: 0 12px 24px -12px var(--color-shadow); }
+  .menu button { display: block; width: 100%; text-align: left; min-height: 32px; padding: 0 var(--space-xs); border: 0; border-radius: 4px; background: none; font: inherit; color: var(--color-ink); }
+  .menu button.is-active { background: var(--color-accent-soft); color: var(--color-accent); outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .menu__hint { margin-top: var(--space-2xs); padding: var(--space-2xs) var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
   .editor { min-height: 18rem; padding: var(--space-lg) var(--space-xl); line-height: 1.6; outline: none; background: var(--color-paper-2); }
   .editor:focus-visible { box-shadow: inset 0 0 0 2px var(--color-focus); }
+  .editor[aria-readonly="true"] { background: var(--color-paper); }
   .editor p, .editor ul { margin: 0 0 var(--space-sm); } .editor h3 { font-size: var(--text-md); margin: var(--space-md) 0 var(--space-2xs); }
   .editor .placeholder { color: var(--color-muted); }
+  .field--unknown { color: var(--color-bad); background: var(--color-bad-soft); outline: 1px dashed var(--color-bad); outline-offset: -1px; }
+  .caret { display: inline-block; width: 2px; height: 1.1em; vertical-align: text-bottom; background: var(--color-ink); }
+  .img-box { display: inline-grid; place-items: center; width: 16rem; max-width: 100%; height: 8rem; border: var(--rule-hair) solid var(--color-rule-2); border-radius: 4px; background: var(--color-paper-3); color: var(--color-muted); font-size: var(--text-sm); }
+  .body-err { padding: var(--space-sm) var(--space-xl) 0; }
   .savenote { padding: 0 var(--space-xl) var(--space-sm); font-size: var(--text-xs); }
+  .sk { display: inline-block; border-radius: 4px; background: var(--color-rule); }
+  .sk-pill { border-radius: var(--radius-pill); }
+  .sk-title { max-width: 70vw; }
 
-  .why { font-weight: 600; color: var(--color-ink); }
-  .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
-  .letter__tools { display: grid; justify-items: end; gap: var(--space-2xs); text-align: right; }
-  .tool__row { display: flex; gap: var(--space-xs); }
-  .tool__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
-  .tool__line.why { color: var(--color-ink); white-space: normal; max-width: 22rem; }
   @media (max-width: 40rem) {
-    .letter__bar, .hf, .toolbar, .editor { padding-inline: var(--space-md); }
+    .letter__bar, .hf__row, .mrow, .toolbar, .editor, .body-err { padding-inline: var(--space-md); }
     .savenote { padding-inline: var(--space-md); }
-    .hf, .hf--subject { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+    .hf__row, .mrow, .hf__row:has(.from-edit) { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+    .mrow .hf__label { padding-top: 0; }
+    .hf__value > .muted { display: block; margin-left: 0; }
     .hf__act { justify-content: flex-start; }
     .letter__bar { grid-template-columns: minmax(0, 1fr); }
-    .letter__bar > .letter__tools { grid-column: 1; grid-row: auto; justify-items: start; text-align: left; }
+    .letter__tools { grid-column: 1; grid-row: auto; justify-items: start; text-align: left; }
     .tool__row .btn { padding-inline: var(--space-sm); }
+    .tool__line { white-space: normal; }
+    .tb-end { margin-left: 0; }
+    .menu, .tip { right: auto; left: 0; }
   }
 </style>
 </head>
-<body data-default="new">
+<body data-default="ready">
 <a class="skip" href="#main">Skip to main content</a>
 <header class="bar">
   <div class="container">
@@ -86,81 +131,168 @@
 <main id="main" class="container">
   <a class="back link" href="list.html">Back to campaigns</a>
 
-  <div class="desk">
+  <p class="muted" role="status" data-show="loading">Loading campaign…</p>
+  <div class="note note--error" role="alert" data-show="load-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p>We couldn’t load this campaign. Check your connection and try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
+
+  <div class="note note--warn banner" role="region" aria-labelledby="conflict-h" tabindex="-1" data-show="conflict"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div>
+    <h2 id="conflict-h">This draft was changed somewhere else</h2>
+    <p>A newer version was saved at 10:49 am SGT, in another tab, window or device. Your latest changes weren’t saved, so nothing was overwritten. Copy anything you want to keep, then load the latest version.</p>
+    <button class="btn btn--primary" type="button">Load the latest version</button>
+    <p class="visually-hidden" id="ro-why">Load the latest version first.</p>
+  </div></div>
+  <section class="unsaved" aria-labelledby="unsaved-h" data-show="conflict">
+    <h2 id="unsaved-h">Your unsaved changes</h2>
+    <h3>Subject</h3>
+    <p class="kept">Your free flu jab is ready, {{name}}: bring your NRIC</p>
+    <button class="btn btn--sm" type="button">Copy subject</button>
+  </section>
+
+  <div class="desk" data-hide="load-error">
   <article class="letter" aria-labelledby="camp-h">
     <header class="letter__bar">
       <div class="letter__title">
-        <h1 id="camp-h">Flu jab reminder, Oct 2026</h1>
-        <p class="stamp stamp--badge"><span class="visually-hidden">Status: </span>Draft</p>
+        <h1 id="camp-h" data-hide="loading">Flu jab reminder, Oct 2026</h1>
+        <span class="sk sk-title" style="width: 20rem; height: 2.2rem" aria-hidden="true" data-show="loading"></span>
+        <p class="stamp stamp--badge" data-hide="loading"><span class="visually-hidden">Status: </span>Draft</p>
       </div>
+      <p class="letter__meta" data-hide="loading"><span data-show="new"><span class="muted">Draft created at 10:12 am SGT</span></span><span data-show="saving"><span class="muted">Saving…</span></span><span data-show="autosave-failed"><span class="save-err" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>We couldn’t save your changes. Check your connection. <button class="btn btn--sm" type="button">Try again</button></span></span><span data-show="nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed conflict timeout upload-leave field-menu field-unavailable message-malformed body-empty"><span class="muted saved"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Saved at 10:51 am SGT</span></span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
       <div class="letter__tools">
-        <div class="tool__row">
-          <a class="btn" href="preview-test.html#preview" aria-describedby="test-line"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
-          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="ready tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
-          <button class="btn btn--primary" type="button" data-show="ready tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+        <div class="tool__row" data-show="loading"><span class="sk sk-pill" style="width: 10rem; height: 40px" aria-hidden="true"></span><span class="sk sk-pill" style="width: 6rem; height: 40px" aria-hidden="true"></span></div>
+        <div class="tool__row" data-hide="loading">
+          <a class="btn" href="preview-test.html#preview" aria-describedby="test-line" data-hide="conflict"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
+          <button class="btn" type="button" aria-disabled="true" aria-describedby="ro-why test-line" data-show="conflict"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</button>
+          <button class="btn btn--primary" type="button" aria-describedby="send-hint" data-show="ready tested stale newer-failed timeout autosave-failed saving field-menu"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="ready tested stale newer-failed timeout autosave-failed saving field-menu loading"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
         </div>
-        <p class="tool__line" id="test-line"><span data-hide="tested">Test recommended</span><span class="done" data-show="tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Tested 10:53 am SGT, row 2</span></p>
-        <p class="tool__line why" id="send-why" data-hide="ready tested"><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="partial">To send: add a sender name.</span></p>
+        <p class="tool__line" id="test-line" data-hide="loading"><span data-hide="tested stale">Test recommended</span><span class="done" data-show="tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Tested 10:53 am SGT, row 2</span><span data-show="stale">Changed since your last test (10:42 am SGT)</span></p>
+        <p class="visually-hidden" id="send-hint" data-show="ready tested stale newer-failed timeout autosave-failed saving field-menu">You’ll see a summary before anything is sent.</p>
+        <p class="tool__line why" id="send-why" data-hide="ready tested stale newer-failed timeout autosave-failed saving field-menu loading"><span data-show="upload-leave">To send: add recipients.</span><span data-show="conflict">Load the latest version first.</span><span data-show="new">To send: add recipients, a sender name and a message.</span><span data-show="nofile">To send: add recipients.</span><span data-show="field-unavailable">To send: add recipients.</span><span data-show="uploading">To send: add recipients.</span><span data-show="partial">To send: add a sender name.</span><span data-show="checking">Wait for your recipients to be checked.</span><span data-show="newer-checking">Wait for your recipients to be checked.</span><span data-show="to-error-rows">Fix the flagged section first: To.</span><span data-show="to-error-malformed">Fix the flagged section first: To.</span><span data-show="to-error-utf8">Fix the flagged section first: To.</span><span data-show="to-error-empty">Fix the flagged section first: To.</span><span data-show="to-error-network">Fix the flagged section first: To.</span><span data-show="to-error-server">Fix the flagged section first: To.</span><span data-show="flagged">Fix the flagged section first: To.</span><span data-show="nobody">Fix the flagged section first: To.</span><span data-show="from-edit">Save or cancel your changes to From first.</span><span data-show="from-error">Save or cancel your changes to From first.</span><span data-show="leave">Save or cancel your changes to From first.</span><span data-show="message-malformed">Fix the flagged section first: Message.</span><span data-show="body-empty">To send: add a message.</span></p>
       </div>
-      <p class="letter__meta"><span class="muted" data-hide="new">Saved at 10:51 am SGT</span><span class="muted" data-show="new">Draft created at 10:12 am SGT</span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
     </header>
 
-    <div class="fields">
-      <section class="hf" id="sec-from" tabindex="-1" aria-labelledby="f-from">
-        <h2 class="hf__label" id="f-from">From</h2>
-        <div class="hf__value" data-show="ready tested"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div>
-        <div class="hf__value todo" data-show="new partial">Add the sender name citizens will see, as “Name via Postman”.</div>
-        <div class="hf__act">
-          <button class="btn btn--sm" type="button" data-show="ready tested">Edit sender</button>
-          <button class="btn btn--sm" type="button" data-show="new">Add sender</button>
-          <button class="btn btn--sm btn--next" type="button" data-show="partial">Add sender</button>
+    <div class="fields" data-show="loading"><div class="hf"><div class="hf__row"><span class="sk " style="width: 3rem; height: 1em" aria-hidden="true"></span><span class="sk " style="width: 60%; height: 1em" aria-hidden="true"></span><span class="sk sk-pill" style="width: 7rem; height: 32px" aria-hidden="true"></span></div></div><div class="hf"><div class="hf__row"><span class="sk " style="width: 3rem; height: 1em" aria-hidden="true"></span><span class="sk " style="width: 60%; height: 1em" aria-hidden="true"></span><span class="sk sk-pill" style="width: 7rem; height: 32px" aria-hidden="true"></span></div></div><div class="hf"><div class="hf__row"><span class="sk " style="width: 3rem; height: 1em" aria-hidden="true"></span><span class="sk " style="width: 60%; height: 1em" aria-hidden="true"></span><span class="sk sk-pill" style="width: 7rem; height: 32px" aria-hidden="true"></span></div></div></div>
+    <div class="fields" data-hide="loading">
+      <section class="hf " id="sec-from" tabindex="-1" aria-label="From"><div data-show="new" class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><span class="todo">Add the sender name citizens will see, as “Name via Postman”.</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Add sender</button></div></div><div data-show="nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server flagged nobody ready tested stale newer-checking newer-failed timeout upload-leave autosave-failed saving field-menu field-unavailable message-malformed body-empty" class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Edit sender</button></div></div><div data-show="partial" class="hf__row"><h2 class="hf__label">From<span class="next-word">Next</span></h2><div class="hf__value"><span class="todo">Add the sender name citizens will see, as “Name via Postman”.</span></div><div class="hf__act"><button class="btn btn--sm btn--next" type="button">Add sender</button></div></div><div data-show="from-edit from-error leave" class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><form class="from-edit" aria-label="Edit sender" action="#" novalidate>
+              <div class="field-row"><label for="fname">Sender name</label><p class="hint" id="fname-hint" aria-live="polite">Recipients see: Ministry of Health via Postman</p>
+                <input class="input" id="fname" aria-describedby="fname-hint" value="Ministry of Health"></div>
+              <div class="field-row"><label for="freply">Replies go to</label><p class="hint" id="freply-hint">Leave blank to get replies at officer@example.gov.sg.</p>
+                <p class="err" id="freply-err" data-show="from-error">Enter an email address in the format name@example.com.</p>
+                <input class="input" id="freply" aria-describedby="freply-hint" data-hide="from-error leave" value="">
+                <input class="input" aria-label="Replies go to" aria-invalid="true" aria-describedby="freply-err freply-hint" data-show="from-error" value="flu-team@moh">
+                <input class="input" aria-label="Replies go to" aria-describedby="freply-hint" data-show="leave" value="flu-team@example.gov.sg"></div>
+              <div class="from-acts"><button class="btn btn--primary" type="submit">Save</button><button class="btn" type="button">Cancel</button></div>
+            </form></div><div class="hf__act"></div></div><div data-show="conflict" class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button" aria-disabled="true" aria-describedby="ro-why">Edit sender</button></div></div></section>
+      <section class="hf " id="sec-to" tabindex="-1" aria-label="To"><div data-show="new nofile field-unavailable" class="hf__row"><h2 class="hf__label">To<span class="next-word">Next</span></h2><div class="hf__value"><span class="todo">Nobody yet. Upload a CSV file with a column named recipient.</span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a></div></div><div data-show="uploading upload-leave" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="busy">Uploading…</span> <span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Cancel upload</button></div></div><div data-show="checking" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="busy">Checking…</span> <span>flu-oct.csv, uploaded.</span><span class="line" role="status">Checking rows… 7,100 checked so far. You can keep working.</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#upload">Upload a different file</a></div></div><div data-show="to-error-rows" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-to-error-rows" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct.csv has more than 1,000,000 rows. That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.</span></span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="to-error-malformed" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-to-error-malformed" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>We couldn’t read flu-oct.csv. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.</span></span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="to-error-utf8" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-to-error-utf8" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.</span></span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="to-error-empty" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-to-error-empty" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct.csv has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.</span></span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="to-error-network" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-to-error-network" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>The upload of flu-oct.csv stopped. Check your connection, then upload it again.</span></span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="to-error-server" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-to-error-server" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>We couldn’t check flu-oct.csv. Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.</span></span></div><div class="hf__act"><a class="btn btn--sm btn--next" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="partial from-edit from-error leave ready tested stale timeout autosave-failed saving field-menu message-malformed body-empty" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review">Review</a><a class="btn btn--sm" href="recipients.html#upload-replace"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="flagged" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span><span class="row-err" role="alert" id="to-flag-flagged" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Message uses <span class="field">{{clinic}}</span>, which isn’t in your recipients.</span></span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review-missing">Review</a><a class="btn btn--sm" href="recipients.html#upload-replace"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="nobody" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="row-err" role="alert" id="to-flag-nobody" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Upload a different file: no one in flu-oct.csv can receive this email.</span></span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review-zero">Review</a><a class="btn btn--sm btn--next" href="recipients.html#upload-replace"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="newer-checking" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span><span class="line" role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review">Review</a></div></div><div data-show="newer-failed" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span><span class="row-err" role="alert" id="to-flag-newer-failed" tabindex="-1"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>flu-oct-v2.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file. This campaign keeps using flu-oct.csv (4,812 recipients).</span></span></div><div class="hf__act"><button class="btn btn--sm" type="button">Keep flu-oct.csv</button><a class="btn btn--sm" href="recipients.html#upload"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a></div></div><div data-show="conflict" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div><div class="hf__act"><button class="btn btn--sm" type="button" aria-disabled="true" aria-describedby="ro-why">Review</button><button class="btn btn--sm" type="button" aria-disabled="true" aria-describedby="ro-why"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</button></div></div></section>
+      <div class="msg" id="sec-message" tabindex="-1" role="group" aria-label="Message">
+        <div class="mrow">
+          <label class="hf__label" for="subj">Subject</label>
+          <div class="hf__value">
+            <p class="row-err" id="msg-flag-subject" tabindex="-1" data-show="message-malformed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Fix a field in your message: write each field with two curly brackets on both sides, like {{name}} (in the subject)</span></p>
+            <input class="input input--subject" id="subj" value="Your free flu jab is ready, {{name}}" aria-describedby="subj-hint" data-hide="new message-malformed conflict">
+            <input class="input input--subject" aria-label="Subject" value="" aria-describedby="subj-hint" data-show="new">
+            <input class="input input--subject" aria-label="Subject" aria-invalid="true" value="Your free flu jab is ready, {{name}" aria-describedby="msg-flag-subject subj-hint" data-show="message-malformed">
+            <input class="input input--subject" aria-label="Subject" readonly value="Your free flu jab is ready, {{name}}" data-show="conflict">
+            <p class="hint" id="subj-hint">Keep it short. Type {{ to add a field.</p>
+          </div>
         </div>
-      </section>
-      <section class="hf" id="sec-to" tabindex="-1" aria-labelledby="f-to">
-        <h2 class="hf__label" id="f-to">To <span class="next-word" data-show="new">Next</span></h2>
-        <div class="hf__value" data-show="partial ready tested"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div>
-        <div class="hf__value todo" data-show="new">Nobody yet. Upload a CSV file with a column named recipient.</div>
-        <div class="hf__act">
-          <a class="btn btn--sm" href="recipients.html#review" data-show="partial ready tested">Review</a>
-          <a class="btn btn--sm" href="recipients.html#upload-replace" data-show="partial ready tested"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload a different file</a>
-          <a class="btn btn--sm btn--next" href="recipients.html#upload" data-show="new"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Upload recipients</a>
+        <div class="mrow">
+          <label class="hf__label" for="pre">Preview text <span class="opt">(optional)</span></label>
+          <div class="hf__value">
+            <input class="input" id="pre" value="" aria-describedby="pre-hint" data-hide="conflict">
+            <input class="input" aria-label="Preview text (optional)" readonly value="" data-show="conflict">
+            <p class="hint" id="pre-hint">Shown after the subject in most inboxes. Leave blank to use the start of your message.</p>
+          </div>
         </div>
-      </section>
-      <section class="hf hf--subject" id="sec-message" tabindex="-1" aria-labelledby="f-subj">
-        <h2 class="hf__label"><label for="subj" id="f-subj">Subject</label></h2>
-        <div class="hf__value">
-          <div class="subject-input" id="subj" role="textbox" aria-multiline="false" contenteditable="true" data-show="partial ready tested">Your free flu jab is ready, <span class="field">{{name}}</span></div>
-          <div class="subject-input is-empty" role="textbox" aria-label="Subject" aria-multiline="false" contenteditable="true" data-show="new" data-placeholder="Add a subject. Type {{ to add a field."></div>
-        </div>
-      </section>
-    </div>
-
-    <div class="toolbar" role="toolbar" aria-label="Formatting">
-          <select class="tb-select" aria-label="Text style"><option>Normal text</option><option>Heading</option></select>
-          <span class="tb-sep" aria-hidden="true"></span>
-          <button class="tb" type="button" aria-label="Bold"><strong>B</strong></button><button class="tb" type="button" aria-label="Italic"><em>I</em></button><button class="tb" type="button" aria-label="Underline"><u>U</u></button>
-          <span class="tb-sep" aria-hidden="true"></span>
-          <button class="tb" type="button" aria-label="Bulleted list"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" aria-label="Numbered list"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
-          <button class="tb" type="button" aria-label="Link"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
-          <span class="tb-sep" aria-hidden="true"></span>
-          <button class="tb tb--text" type="button">Insert field</button>
-        </div>
-    <div class="editor" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true">
-      <div data-show="partial ready tested">
-        <p>Dear <span class="field">{{name}}</span>,</p>
-        <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
-        <h3>What to bring</h3>
-        <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
-        <p>Ministry of Health</p>
+        <div data-show="new nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server upload-leave" class="tbwrap"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+          <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Align left" aria-pressed="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align centre" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align right" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Justify" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Numbered list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Increase indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M2 6l2.5 2L2 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Decrease indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M4.5 6 2 8l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Link" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Image" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="6" r="1.2" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Table" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-end">
+            <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu" aria-disabled="true" aria-describedby="rte-why-insert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button><span id="rte-why-insert" hidden>Choose recipients to see their fields, or type {{field}}</span>
+          </span>
+        </div></div><div data-show="partial from-edit from-error leave flagged nobody ready tested stale newer-checking newer-failed timeout autosave-failed saving message-malformed body-empty" class="tbwrap"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+          <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Align left" aria-pressed="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align centre" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align right" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Justify" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Numbered list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Increase indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M2 6l2.5 2L2 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Decrease indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M4.5 6 2 8l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Link" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Image" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="6" r="1.2" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Table" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-end">
+            <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button>
+          </span>
+        </div></div><div data-show="conflict" class="tbwrap" hidden></div><div data-show="field-menu" class="tbwrap"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+          <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Align left" aria-pressed="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align centre" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align right" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Justify" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Numbered list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Increase indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M2 6l2.5 2L2 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Decrease indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M4.5 6 2 8l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Link" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Image" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="6" r="1.2" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Table" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-end">
+            <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu" aria-expanded="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button><ul class="menu" role="menu" aria-label="Insert field">
+              <li role="none"><button role="menuitem" type="button" tabindex="0" class="is-active">recipient</button></li>
+              <li role="none"><button role="menuitem" type="button" tabindex="-1">name</button></li>
+              <li role="none"><button role="menuitem" type="button" tabindex="-1">clinic</button></li>
+              <li role="none"><button role="menuitem" type="button" tabindex="-1">date</button></li>
+              <li role="none" aria-hidden="true" class="menu__hint">Arrow keys to choose, Enter to insert, Escape to close.</li>
+            </ul>
+          </span>
+        </div></div><div data-show="field-unavailable" class="tbwrap"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+          <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Align left" aria-pressed="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align centre" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align right" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Justify" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Numbered list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Increase indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M2 6l2.5 2L2 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Decrease indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M4.5 6 2 8l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Link" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Image" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="6" r="1.2" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Table" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-end">
+            <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu" aria-disabled="true" aria-describedby="rte-why-insert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button><span id="rte-why-insert" hidden>Choose recipients to see their fields, or type {{field}}</span><span class="tip" aria-hidden="true">Choose recipients to see their fields, or type {{field}}</span>
+          </span>
+        </div></div>
+        <p class="row-err body-err" id="msg-flag-body" tabindex="-1" data-show="body-empty"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Your message has no text we can send. Add some text.</span></p>
+        <div class="editor" data-show="new" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"><p class="placeholder">Write your email. Type {{ to add a field from your file, like <span class="field">{{name}}</span>.</p></div><div class="editor" data-show="nofile uploading checking to-error-rows to-error-malformed to-error-utf8 to-error-empty to-error-network to-error-server partial from-edit from-error leave nobody ready tested stale newer-checking newer-failed conflict timeout upload-leave autosave-failed saving field-unavailable message-malformed" role="textbox" aria-multiline="true" aria-label="Message" aria-readonly="true" contenteditable="false"><p>Dear <span class="field">{{name}}</span>,</p>
+          <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
+          <h3>What to bring</h3>
+          <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          <p>Ministry of Health</p></div><div class="editor" data-show="flagged" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"><p>Dear <span class="field">{{name}}</span>,</p>
+          <p>Your free flu jab is ready. Your appointment is at <span class="field field--unknown">{{clinic}}<span class="visually-hidden">, not in your recipients</span></span> on <span class="field">{{date}}</span>.</p>
+          <h3>What to bring</h3>
+          <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          <p>Ministry of Health</p></div><div class="editor" data-show="field-menu" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"><p>Dear <span class="caret" aria-hidden="true"></span>,</p>
+          <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
+          <h3>What to bring</h3>
+          <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          <p>Ministry of Health</p></div><div class="editor" data-show="body-empty" role="textbox" aria-multiline="true" aria-label="Message" aria-describedby="msg-flag-body" contenteditable="true"><p class="img-only"><span class="img-box">flu-poster.png</span></p></div>
       </div>
-      <p class="placeholder" data-show="new">Write your email. Type {{ to add a field from your file, like <span class="field">{{name}}</span>.</p>
     </div>
-    <p class="savenote muted">Changes save as you type.</p>
-
+    <div data-show="loading"><div class="toolbar"><span class="sk " style="width: 100%; height: 32px" aria-hidden="true"></span></div><div class="editor"><span class="sk " style="width: 80%; height: 1em" aria-hidden="true"></span><br><span class="sk " style="width: 90%; height: 1em" aria-hidden="true"></span><br><span class="sk " style="width: 60%; height: 1em" aria-hidden="true"></span></div></div>
+    <p class="savenote muted" data-hide="loading">Changes save as you type.</p>
   </article>
-
   </div>
 </main>
+<div class="scrim" data-show="leave">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="leave-h" aria-describedby="leave-d">
+    <header><h2 class="title" id="leave-h">Leave without saving?</h2><p id="leave-d">Your latest changes haven’t been saved.</p></header>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Stay on this page</button><button class="btn btn--primary btn--lg" type="button">Leave anyway</button></div></div>
+  </section>
+</div>
+<div class="scrim" data-show="upload-leave">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="ul-h" aria-describedby="ul-d">
+    <header><h2 class="title" id="ul-h">Leave and cancel the upload?</h2><p id="ul-d">Your file hasn’t finished uploading. If you leave now, the upload stops and you’ll need to choose the file again.</p></header>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Stay on this page</button><button class="btn btn--primary btn--lg" type="button">Leave and cancel the upload</button></div></div>
+  </section>
+</div>
+<div class="scrim" data-show="timeout">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="tmo-h" aria-describedby="tmo-d">
+    <header><h2 class="title" id="tmo-h">You’ll be signed out soon</h2><p id="tmo-d">For your security, you’ll be signed out at 3:42 pm SGT because you haven’t used Postman for a while. Your drafts are saved.</p></header>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--primary btn--lg" type="button">Stay signed in</button><button class="btn btn--lg" type="button">Sign out</button></div></div>
+  </section>
+</div>
 <footer class="footer">
   <div class="container">
     <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
