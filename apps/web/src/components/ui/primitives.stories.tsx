@@ -237,3 +237,50 @@ export const ConfirmSheet: Story = {
     </AlertDialog>
   ),
 };
+
+// The focus-visible ring on each kind of control (DESIGN.md: 2 px navy, 2 px offset). Each story focuses
+// its control on load; Tab in the canvas moves it.
+const focused = (render: () => React.ReactElement): Story => ({
+  render: () => <div className="flex flex-wrap items-center gap-4 p-4">{render()}</div>,
+  play: async ({ canvasElement }) => canvasElement.querySelector<HTMLElement>('[data-focus]')?.focus(),
+});
+export const FocusPrimary = focused(() => (
+  <Button size="lg" data-focus>
+    <SendIcon aria-hidden="true" />
+    Send
+  </Button>
+));
+export const FocusSecondary = focused(() => (
+  <Button variant="outline" data-focus>
+    Preview and test
+  </Button>
+));
+export const FocusUnavailable = focused(() => (
+  <Button size="lg" unavailable aria-disabled="true" data-focus>
+    <SendIcon aria-hidden="true" />
+    Send
+  </Button>
+));
+export const FocusInput = focused(() => (
+  <div>
+    <Label htmlFor="ff">Sender name</Label>
+    <Input id="ff" data-focus className="mt-1" defaultValue="Ministry of Health" />
+  </div>
+));
+export const FocusLink = focused(() => (
+  <a href="#campaign" data-focus className="text-foreground underline decoration-input underline-offset-[0.2em]">
+    Flu jab reminder, Oct 2026
+  </a>
+));
+export const HoverAndPressed: Story = {
+  name: 'Hover and pressed',
+  render: () => (
+    <Row label="Use the pointer: hover fills, press moves 1 px down">
+      <Button size="lg">Send</Button>
+      <Button variant="outline">Preview and test</Button>
+      <Button variant="ghost" size="sm">
+        Rename
+      </Button>
+    </Row>
+  ),
+};
