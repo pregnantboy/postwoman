@@ -215,7 +215,7 @@ export function CampaignsPage() {
           <h2 id="first-h" className="mb-2 text-sheet">
             Your campaigns will appear here
           </h2>
-          <p className="mb-6 text-ink-soft">Create your first campaign to send an email to a list or a file of recipients.</p>
+          <p className="mb-6 text-ink-soft">Create your first campaign to email citizens from a file of recipients.</p>
           {createAction}
         </div>
       </section>

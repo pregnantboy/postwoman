@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { api } from './api.js';
 import { SignedInContext } from './auth/RequireSession.js';
+import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { Footer } from './Footer.js';
 import { BuildingIcon, ChevronDownIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
@@ -127,6 +128,7 @@ function AppBar({ email }: { email: string }) {
     try {
       await api('POST', '/api/auth/logout');
       clearStoredDrafts(); // no draft text stays in this tab after sign-out (SA I7)
+      forgetTestAddresses(); // nor test addresses on this browser (D-122 (9))
       location.assign('/login?reason=signed_out');
     } catch {
       setError("We couldn't sign you out. Try again.");

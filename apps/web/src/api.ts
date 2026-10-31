@@ -1,3 +1,4 @@
+import { forgetTestAddresses } from './campaigns/testAddresses.js';
 // The one way the SPA calls /api: CSRF header on state-changing requests (arch §4.2), session
 // times from response headers, and a 401 sends the officer to sign in, keeping the page (S-011).
 
@@ -78,6 +79,7 @@ export async function api<T = unknown>(method: 'GET' | 'POST' | 'PUT', path: str
     listeners.forEach((fn) => fn(times!));
   }
   if (res.status === 401 && on401 === 'login') {
+    forgetTestAddresses(); // the session ended: no officer's test addresses stay (D-122 (9))
     location.assign(loginUrl(signOutReason()));
   }
   if (!res.ok) {

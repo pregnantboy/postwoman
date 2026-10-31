@@ -23,6 +23,7 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveTitle('Campaigns · Postman');
   await expect(page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' })).toBeVisible();
+  await expect(page.getByText('Create your first campaign to email citizens from a file of recipients.')).toBeVisible(); // D-125
   await axe(page);
   await shots(page, 'empty');
 

@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Outlet } from 'react-router';
 import { Footer } from '../Footer.js';
+import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 import { clearStoredDrafts } from '../campaigns/useDraftSave.js';
 import { api, ApiError, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
 
@@ -112,7 +113,10 @@ function SessionTimeout() {
   const kind = absoluteSoon ? 'absolute' : idleSoon ? 'idle' : null;
 
   useEffect(() => {
-    if (times && now >= Math.min(times.idleExpiresAt, times.absoluteExpiresAt)) location.assign(loginUrl(signOutReason(now)));
+    if (times && now >= Math.min(times.idleExpiresAt, times.absoluteExpiresAt)) {
+      forgetTestAddresses(); // D-122 (9)
+      location.assign(loginUrl(signOutReason(now)));
+    }
   }, [times, now]);
 
   useEffect(() => {
@@ -137,6 +141,7 @@ function SessionTimeout() {
   const signOut = async () => {
     await api('POST', '/api/auth/logout').catch(() => undefined);
     clearStoredDrafts();
+    forgetTestAddresses();
     location.assign('/login?reason=signed_out');
   };
 

@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, clock, safeNext, toLocal, type LoginNotice } from '../api.js';
 import { useContactUrl } from '../contact.js';
 import { Page, PageHeading } from '../shell.js';
+import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 
 // Copy and behaviour: docs/rewrite/ux/journeys.md J13 (D-054 (4)-(5), D-058). Error cases follow
 // legacy legacy/frontend/src/components/login/login-input/LoginInput.tsx and
@@ -175,6 +176,8 @@ export function LoginPage() {
     setSigningIn(true);
     try {
       await api('POST', '/api/auth/login', { email, otp }, { on401: 'throw' });
+      // A session that ended without Sign out (closed tab, expired) leaves no addresses for the next officer.
+      forgetTestAddresses();
       navigate(safeNext(params.get('next')), { replace: true, state: { focusH1: true } });
     } catch (err) {
       fail(serverMessage(err, 'signIn', contactUrl), 'code');
