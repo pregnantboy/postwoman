@@ -73,7 +73,7 @@ body = f'''<main id="main" class="container" {{}}>
     <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark">{MARK}</p></div>
     <div>
       <h2 id="first-h">Your campaigns will appear here</h2>
-      <p>Create your first campaign to send an email to a list or a file of recipients.</p>
+      <p>Create your first campaign to email citizens from a file of recipients.</p>
       <button class="btn btn--primary btn--lg" type="button">Create campaign</button>
     </div>
   </section>
