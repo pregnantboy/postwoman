@@ -1,5 +1,5 @@
 // Public interface of the campaigns module. Other modules import only this file (lint rule postwoman/module-boundaries).
-import { and, asc, desc, eq, ilike, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type {
   CampaignKind,
   CampaignListPage,
@@ -13,6 +13,7 @@ import type {
 } from '@postwoman/contracts';
 import { emailTemplateClient, TemplateError } from '@postwoman/templating';
 import * as admin from '../admin/index.js';
+import * as delivery from '../delivery/index.js';
 import { AppError } from '../errors.js';
 import { type Db, type DbWriter, withTx } from '../db/index.js';
 import { campaigns, emailTemplates } from './schema.js';
@@ -79,7 +80,8 @@ export async function listCampaigns(
   const where = [eq(campaigns.ownerUserId, ownerId), isNull(campaigns.deletedAt)];
   const q = opts.q?.trim();
   if (q) where.push(ilike(campaigns.name, `%${q.replace(/[\\%_]/g, '\\$&')}%`));
-  if (opts.status === 'attention') where.push(inArray(campaigns.status, ['halted', 'stopped']));
+  // ponytail: problemsSql runs per owned campaign under this filter; fine at one officer's count, add a stored flag if not.
+  if (opts.status === 'attention') where.push(or(inArray(campaigns.status, ['halted', 'stopped']), sql`${delivery.problemsSql(sql`"campaigns"."id"`)} IS TRUE`)!);
   else if (opts.status) where.push(eq(campaigns.status, opts.status));
   const rows = await db
     .select({
@@ -92,6 +94,7 @@ export async function listCampaigns(
       scheduledAt: campaigns.scheduledAt,
       // The Sent column's finish time (D-102): one indexed lookup per row on the page.
       finishedAt: sql<string | null>`(SELECT max(r.finished_at) FROM campaign_runs r WHERE r.campaign_id = "campaigns"."id")`,
+      problems: delivery.problemsSql(sql`"campaigns"."id"`),
       total: sql<number>`count(*) OVER ()`.mapWith(Number),
     })
     .from(campaigns)
@@ -111,6 +114,7 @@ export async function listCampaigns(
       sentAt: r.sentAt?.toISOString() ?? null,
       scheduledAt: r.scheduledAt?.toISOString() ?? null,
       finishedAt: r.finishedAt ? new Date(r.finishedAt).toISOString() : null,
+      problems: r.problems,
     })),
     total,
     page: opts.page,

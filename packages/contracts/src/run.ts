@@ -26,6 +26,8 @@ export interface CampaignRunStatus {
   /** Rows materialised: the Total (0 until materialise ends). */
   recipientCount: number;
   counts: RunCounts;
+  /** "Sent with problems" (D-110 (3a), D-117 (1)): null until done; core runHasProblems(). */
+  problems: boolean | null;
   /** recipientCount − every counted status: queued or being sent right now ("Not sent yet"). */
   notFinished: number;
   /** When the send was confirmed, ISO 8601. */

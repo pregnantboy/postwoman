@@ -130,7 +130,7 @@ describe('campaign list (S-020)', () => {
     const page = await list(await as(a));
     expect(names(page)).toEqual(['Flu jab reminder, Oct', 'flu results', 'Dengue alert 100%_off', 'Flu clinic change', 'Flu jab reminder, Sep']);
     expect(page).toMatchObject({ total: 5, page: 1, pageSize: 10 });
-    expect(page.items[0]).toEqual({ id: expect.any(Number), name: 'Flu jab reminder, Oct', kind: 'standard', status: 'draft', createdAt: expect.any(String), sentAt: null, scheduledAt: null, finishedAt: null });
+    expect(page.items[0]).toEqual({ id: expect.any(Number), name: 'Flu jab reminder, Oct', kind: 'standard', status: 'draft', createdAt: expect.any(String), sentAt: null, scheduledAt: null, finishedAt: null, problems: null });
     expect(names(await list(await as(b)))).toEqual(["B's flu campaign"]);
   });
 

@@ -20,7 +20,7 @@ export const CAMPAIGN_NAME_MAX = 100; // D-065 (legacy allowed 255, campaign.rou
 export const CAMPAIGN_PAGE_SIZE = 10; // legacy ITEMS_PER_PAGE, Campaigns.tsx:65
 export const CAMPAIGN_SORTS = ['created_desc', 'created_asc', 'sent_desc', 'sent_asc'] as const;
 export type CampaignSort = (typeof CAMPAIGN_SORTS)[number];
-/** A status, or "attention" for halted + stopped (wireframe 04). */
+/** A status, or "attention": sent with problems, halted or stopped (wireframe 04, D-117 (2)). */
 export type CampaignStatusFilter = CampaignStatus | 'attention';
 
 export interface CreateCampaignBody {
@@ -54,6 +54,8 @@ export interface CampaignListItem {
   scheduledAt: string | null;
   /** When the latest run finished: the Sent column once Sent (D-102). */
   finishedAt: string | null;
+  /** The latest run is done with problems: the "Sent with problems" badge (D-117 (1)); null until done. */
+  problems: boolean | null;
 }
 export interface CampaignListPage {
   items: CampaignListItem[];

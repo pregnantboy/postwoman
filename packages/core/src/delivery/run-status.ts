@@ -1,16 +1,43 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { CampaignRunStatus, RunCounts, RunState } from '@postwoman/contracts';
 import type { DbWriter } from '../db/index.js';
 
 const COUNTED = ['accepted', 'delivered', 'opened', 'bounced', 'complained', 'rejected', 'failed', 'unsent', 'skipped_blacklisted', 'skipped_unsubscribed', 'invalid', 'unconfirmed'] as const;
 const camel = (s: string) => s.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()) as keyof RunCounts;
+const sums = sql.join(COUNTED.map((c) => sql`coalesce(sum(${sql.identifier(c)}), 0)::bigint AS ${sql.identifier(c)}`), sql`, `);
+
+// "Sent with problems" (D-110 (3a), D-117 (1)), one rule for the status page and the list. The TS and
+// SQL forms share these constants; run-status.int.test.ts runs both on the same cases (SA-40 P2).
+/** The status page's Failed row (D-102 (7)). */
+const FAILED = ['failed', 'rejected', 'unsent', 'skipped_blacklisted', 'skipped_unsubscribed', 'invalid'] as const;
+/** Bounced ≥ 1 in 50 recipients (2%) is a problem, in whole numbers so SQL and TS can't round apart. */
+const BOUNCE_ONE_IN = 50;
+
+export const failedCount = (c: RunCounts) => FAILED.reduce((sum, f) => sum + c[camel(f)], 0);
+
+/** Null until the run is done; then true if anything failed or is unconfirmed, bounces reach 2%, or anyone complained. */
+export function runHasProblems(run: { status: RunState; recipientCount: number; counts: RunCounts }): boolean | null {
+  if (run.status !== 'done') return null;
+  const { bounced, complained, unconfirmed } = run.counts;
+  return failedCount(run.counts) + unconfirmed > 0 || (bounced > 0 && bounced * BOUNCE_ONE_IN >= run.recipientCount) || complained > 0;
+}
+
+/** runHasProblems() for a campaign's latest run, as a SQL expression (null with no run or not done). Pass a qualified id: a bare column would resolve to the run's. */
+export function problemsSql(campaignId: SQL | number): SQL<boolean | null> {
+  const failed = sql.join(FAILED.map((f) => sql`s.${sql.identifier(f)}`), sql` + `);
+  return sql<boolean | null>`(
+    SELECT CASE WHEN r.status <> 'done' THEN NULL
+      ELSE ${failed} + s.unconfirmed > 0 OR (s.bounced > 0 AND s.bounced * ${BOUNCE_ONE_IN} >= r.recipient_count) OR s.complained > 0 END
+    FROM campaign_runs r
+    CROSS JOIN LATERAL (SELECT ${sums} FROM campaign_stats_shards WHERE campaign_id = r.campaign_id) s
+    WHERE r.campaign_id = ${campaignId} ORDER BY r.id DESC LIMIT 1)`;
+}
 
 /**
  * The campaign's latest run and its counts (SA-30 P-9, E15): one run row and the 16 shard rows, on the
  * writer, so it never touches `deliveries` and costs the same at any size. The caller has checked ownership.
  */
 export async function runStatus(db: DbWriter, campaignId: number): Promise<CampaignRunStatus | null> {
-  const sums = sql.join(COUNTED.map((c) => sql`coalesce(sum(${sql.identifier(c)}), 0)::bigint AS ${sql.identifier(c)}`), sql`, `);
   const { rows } = await db.execute(sql`
     SELECT r.id, r.status, r.recipient_count, r.created_at, r.finished_at, now() AS as_of, s.*
     FROM campaign_runs r
@@ -21,11 +48,13 @@ export async function runStatus(db: DbWriter, campaignId: number): Promise<Campa
   const counts = Object.fromEntries(COUNTED.map((c) => [camel(c), Number(r[c])])) as unknown as RunCounts;
   const counted = Object.values(counts).reduce((a, b) => a + b, 0);
   const recipientCount = Number(r.recipient_count);
+  const status = r.status as RunState;
   return {
     runId: Number(r.id),
-    status: r.status as RunState,
+    status,
     recipientCount,
     counts,
+    problems: runHasProblems({ status, recipientCount, counts }),
     notFinished: Math.max(0, recipientCount - counted),
     startedAt: new Date(r.created_at as string).toISOString(),
     finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null,
