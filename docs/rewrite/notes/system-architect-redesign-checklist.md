@@ -266,7 +266,7 @@ as SA-39.
 | From in place | pass | `#from-edit` `#from-error` `#leave` | Errors above the field; Send and test reason "Save or cancel your changes to From first."; leave dialog |
 | SGT | pass | both files | Conflict 10:49 am, timeout 3:42 pm, all SGT |
 
-## SA-42 v4 drift check (D-119, D-120; 2026-10-31, mockups at fc61be6)
+## SA-42 v4 drift check (D-119, D-120; 2026-10-31, mockups at c449b6e)
 
 `envelope/campaign-v4.html` (states `new partial ready tested`) and `envelope/preview-test.html` (16 states) against the rows
 above and SA-39b. Result words as SA-39, plus **UX-46**: the state isn't drawn in v4 yet; UX-46/UX-47 must draw it and
