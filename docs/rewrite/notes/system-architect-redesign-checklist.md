@@ -473,3 +473,17 @@ My run at HEAD: `pnpm run typecheck` and `pnpm run lint` clean. e2e results are 
 | F4 clearing | open (FE-75) | `forgetTestAddresses` | Not called anywhere yet. Wire it to Sign out (`shell.tsx`), the timeout dialog's sign-out and the 401 redirect in `api()`, with the IE-38 e2e (expiry without sign-out) |
 | Stack e2e | open (FE-75 mount) | | All 16+ dialog states, D6 duplicate, F3 (send row 3 after Next) |
 | ReviewPanel 96a772e (B1-B4) | pass | `apps/web/src/campaigns/ReviewPanel.tsx:29-40`; `recipients/Review.tsx` `leftOutCount` | Same server counts; Keep repeated addresses PUTs the absolute value, box falls back to the server value with an alert on failure; one `leftOutCount` for panel and To row, unit-tested; tables keep ARIA roles at 320; "edit the message" closes and focuses `#sec-message`. Stack e2e with the FE-75 mount |
+
+### SA-44, fullstack-engineer-2, 11c39fb (FE-79 send sheet and status page restyle)
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| C1, C4 | pass | `SendDialog.tsx:214`, `:241-260`; `send.spec.ts:70` | Description `send-summary [send-note]`, not in `AlertDialogDescription`; 7 definitions in order, To "N recipients from <file>" (D-117 (6)); "Last test" row via `lastTestLine` (unit-tested) |
+| C2, C8 | pass | `:215`, `:220` | Go back focused on open; Escape ignored while starting |
+| C3, C18 | pass | `:297-317` | Irreversibility line beside the buttons; under 640 the line, Send, Go back |
+| C5, C6 | pass | `:116`, `:270-290` | Checkbox logic unchanged; `sendWithoutTest` only when the note shows |
+| C9-C17 | pass | | Mapping and states unchanged; stack send + run-status 17/17 (author's run) |
+| E1-E6, E8 | pass | `RunStatus.tsx` | `#run-h` kept; live region still `announce` via `useDraft`; polling hook (`useRun`) untouched; rows keep `th` headers; Failed via `failedCount`; feedback link only after a send, now says it opens a new tab |
+| E10 | pass | `RunStatus.tsx` `lookOf`; `Envelope.tsx` `Postmark` | Postmark reads `run.problems`, sr-only "Status: " prefix; headline names complaints (`problemSentence`, unit-tested; `send.spec.ts:98`) |
+| D-117 (7) "What you sent" | minor fail | `RunStatus.tsx:393-420` | A failed preview load is swallowed (`() => undefined`): the officer sees a blank box for good, no message, no retry (D-009 errors shown). Show "We couldn't load the preview." with Try again |
+| Test copy changes | pass | `run-status.spec.ts`, `send.spec.ts:70`, `:98` | Each follows the mockup or D-110 (3a); none drops an assertion |
