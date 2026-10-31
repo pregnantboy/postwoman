@@ -105,10 +105,26 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await axe(page);
   await shot(page, 'sent');
 
+  // The page and the list read the same server flag, so they say the same (D-117 (1), D-124 (8)).
+  await expect(page.getByText('Sent with problems', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Back to campaigns' }).click();
   const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ }).first();
   // D-110 (3a): 1 bounce in 3 is over 2%, so the list's chip warns (SA-37 E10).
   await expect(row.getByRole('cell').first()).toHaveText('Sent with problems');
+});
+
+test('a clean run says Sent on the page and in the list (D-124 (8), SA-37 E10)', async ({ page }) => {
+  await signIn(page);
+  const { id, runId } = await sentCampaign(page, 'Clean run');
+  sql(`UPDATE campaign_runs SET status = 'done', finished_at = now(), recipient_count = 3 WHERE id = ${runId};
+       INSERT INTO campaign_stats_shards (campaign_id, shard, delivered) VALUES (${id}, 0, 3);
+       UPDATE campaigns SET status = 'sent' WHERE id = ${id};`);
+  await page.goto(`/campaigns/${id}`);
+  await expect(banner(page)).toHaveText('Sent to 3 of 3');
+  await expect(page.getByText('Sent', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sent with problems', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to campaigns' }).click();
+  await expect(page.getByRole('row', { name: /Clean run/ }).first().getByRole('cell').first()).toHaveText('Sent');
 });
 
 test('a run that ends with nobody left says so, with no table (9f)', async ({ page }) => {
