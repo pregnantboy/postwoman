@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, Outlet, useBlocker, useLocation, useOutletContext, useParams } from 'react-router';
+import { Link, Outlet, useBlocker, useOutletContext, useParams } from 'react-router';
 import type { CampaignDraft, CampaignMessage, LastTest, RenamedCampaign } from '@postwoman/contracts';
 import { CircleAlertIcon, CircleCheckIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -29,7 +29,6 @@ import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftS
 // mockups/campaign-page.html; the stepper and Review page it replaces are gone (D-093).
 
 /** Views with their own URL under the campaign page, for the tab title. */
-const VIEWS = [{ path: 'to', label: 'To' }] as const;
 const FIELD_LABEL: Record<Field, string> = { fromName: 'Sender name', subject: 'Subject', previewText: 'Preview text', bodyHtml: 'Message', replyTo: 'Replies go to' };
 
 /** Location state a view sends back to the campaign page, to focus that section's heading. */
@@ -120,7 +119,6 @@ export function CampaignLayout() {
 
 function Draft({ initial }: { initial: CampaignDraft }) {
   const { user } = useSignedIn();
-  const { pathname } = useLocation();
   const [draft, setDraft] = useState(initial);
   const key = draftKey(user.id, draft.id);
   // Once sent, edits left from an earlier visit are moot: dropped, so nothing restores or asks to save them.
@@ -210,7 +208,6 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     setRevision((r) => r + 1);
   };
 
-  const view = VIEWS.find((v) => pathname.endsWith(`/${v.path}`));
   const context: DraftContext = {
     draft,
     message,
@@ -249,7 +246,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     },
   };
   return (
-    <Page title={view ? `${view.label} · ${draft.name}` : draft.name} heading={null}>
+    <Page title={draft.name} heading={null}>
       <p className="sr-only" role="status">
         <span key={said.n}>{said.text}</span>
       </p>
@@ -262,7 +259,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
         />
       )}
       {/* Once sent, the Message and To views are gone: everything is on the read-only status page. */}
-      {view && draft.status !== 'draft' ? <Navigate to={`/campaigns/${draft.id}`} replace /> : <Outlet context={context} />}
+      <Outlet context={context} />
       {asking === 'upload' && (
         <LeaveDialog
           title="Leave and cancel the upload?"
