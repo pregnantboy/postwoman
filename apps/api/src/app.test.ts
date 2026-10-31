@@ -106,7 +106,10 @@ describe('responses', () => {
     const { base } = start();
     const csp = (await fetch(`${base}/health`)).headers.get('content-security-policy') ?? '';
     expect(csp.split(';')).toContain("font-src 'self'");
-    expect(csp).toContain("style-src 'self' https: 'unsafe-inline'");
+    // Exactly helmet's default: the redesign adds no stylesheet host (SA-37 H3).
+    expect(csp.split(';')).toContain("style-src 'self' https: 'unsafe-inline'");
+    // The paper texture is a data: SVG; nothing else may load images (SA-37 H3).
+    expect(csp.split(';')).toContain("img-src 'self' data:");
   });
 
   it('/v1 validation error has exactly the legacy celebrate shape', async () => {

@@ -17,7 +17,7 @@ const serverOnly = {
 };
 
 export default defineConfig(
-  { ignores: ['legacy/', 'reference/', '**/dist/', '**/node_modules/', '**/playwright-report/', '**/test-results/', '**/test-results-stack/'] },
+  { ignores: ['legacy/', 'reference/', 'docs/', '**/dist/', '**/node_modules/', '**/playwright-report/', '**/test-results/', '**/test-results-stack/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

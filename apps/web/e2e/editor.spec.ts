@@ -255,9 +255,11 @@ test('image dialog: allowed hosts only, alt text or decorative', async ({ page }
 // S-031s finding 6 / T8: what the editor route adds over the home page, measured in Chromium.
 // vite preview serves uncompressed, so gzip is computed here from the bytes the browser loaded.
 test('editor route bundle size', async ({ browser }) => {
+  const origins = new Set<string>();
   const load = async (path: string, type: 'script' | 'stylesheet' | 'font') => {
     const page = await browser.newPage();
     const bodies = new Map<string, Buffer>();
+    page.on('request', (r) => origins.add(new URL(r.url()).origin));
     page.on('response', async (r) => {
       if (r.request().resourceType() === type && r.status() === 200) bodies.set(new URL(r.url()).pathname, await r.body());
     });
@@ -275,7 +277,8 @@ test('editor route bundle size', async ({ browser }) => {
   const homeGz = [...home.values()].reduce((n, body) => n + gzipSync(body).length, 0);
   // D-075 / SA-22 K4: CSS and fonts have their own budgets. woff2 is already compressed, so fonts count raw.
   const cssGz = [...(await load('/', 'stylesheet')).values()].reduce((n, body) => n + gzipSync(body).length, 0);
-  const fonts = [...(await load('/', 'font')).values()].reduce((n, body) => n + body.length, 0);
+  // D-111 (2): fonts on /login, where the wordmark and the h1 use every face a signed-out page loads.
+  const fonts = [...(await load('/login', 'font')).values()].reduce((n, body) => n + body.length, 0);
   console.log(`Home page JS: ${kb(homeGz)} gzip, CSS: ${kb(cssGz)} gzip, fonts: ${kb(fonts)}\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
   expect(added.length).toBeGreaterThan(0);
   // D-069 (4): the editor stays out of the home page; it loads with the editor route.
@@ -284,6 +287,8 @@ test('editor route bundle size', async ({ browser }) => {
   expect(fonts, 'home page fonts').toBeGreaterThan(0);
   expect(fonts, 'home page fonts (D-075)').toBeLessThan(150 * 1024);
   expect(gz, 'editor route JS, gzip').toBeGreaterThan(100 * 1024);
+  // SA-37 H4: no font CDN, remote stylesheet, image or analytics; every request stays on our origin.
+  expect([...origins]).toEqual([new URL(test.info().project.use.baseURL!).origin]);
 });
 
 // SA J9: the /editor harness exists only in this test build, never in the default (production) one.
