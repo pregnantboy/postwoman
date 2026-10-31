@@ -21,6 +21,7 @@ describe('StatusBadge (D-110 (3a), D-117 (1))', () => {
   });
 
   it('every icon is hidden from screen readers; the word carries the status', () => {
-    for (const s of ['sent', 'sending'] as const) expect(html(s, true)).toMatch(/<svg[^>]*aria-hidden="true"/);
+    for (const p of [true, false]) expect(html('sent', p)).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(html('sending', null)).not.toMatch(/<svg/); // list.html: no icon on Sending
   });
 });

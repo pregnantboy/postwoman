@@ -1,9 +1,9 @@
 import type { CampaignStatus } from '@postwoman/contracts';
-import { CircleCheckIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheckIcon, TriangleAlertIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
-// The campaign's status chip, one for the list and the campaign page (D-110 (2)): icon + word
-// (1.4.1). "Sent with problems" comes from the server (D-117 (1)); Starting shows as Sending (E9).
+// The campaign list's status chip (D-110 (2), list.html); the campaign page has its own stamp badge.
+// The word always shows (1.4.1). "Sent with problems" comes from the server (D-117 (1)); Starting shows as Sending (E9).
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = {
   draft: 'Draft',
@@ -31,13 +31,6 @@ export function StatusBadge({ status, problems }: { status: CampaignStatus; prob
       </Badge>
     );
   }
-  if (status === 'sending') {
-    return (
-      <Badge variant="progress">
-        <SendIcon aria-hidden="true" />
-        Sending
-      </Badge>
-    );
-  }
+  if (status === 'sending') return <Badge variant="progress">Sending</Badge>;
   return <Badge variant={status === 'halted' ? 'danger' : 'neutral'}>{STATUS_LABEL[status]}</Badge>;
 }
