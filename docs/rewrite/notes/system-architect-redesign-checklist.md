@@ -458,3 +458,4 @@ My run at HEAD: `pnpm run typecheck` and `pnpm run lint` clean. e2e results are 
 | Storybook dev-only | pass | `Dockerfile`, `.dockerignore`, `editor.spec.ts` | Build fails if "storybook" is in `dist` |
 | G selectors | pass | | Only `run-status.spec.ts:108` changed, by E10 |
 | eslint ignores `docs/` | note | `eslint.config.js` | Keeps mockup scripts out of lint; fine |
+| E10 page/list agreement (adb7d9f) | pass | `apps/web/e2e-stack/run-status.spec.ts` | 9e run: page and list chip both "Sent with problems"; clean 3-of-3 run: both "Sent", page has no "Sent with problems". Stack 5/5 (author's run) |
