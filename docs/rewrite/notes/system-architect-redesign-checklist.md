@@ -323,6 +323,28 @@ SA-43 checks the build against `campaign.html`'s version meanwhile. **ruling**: 
 
 **Ruled:** D-123 (4cb90da), with D-122. Fails 1-5, 7, 8 go to UX-46/47; the row line stays "Row 2,940, lim.mei@…" (D-122 (1)); R1 three status forms; R2 sheet From then To, blockers and focus To first; R3 D-122 (5); R4 no pinned footer, 320 order picker, test form, letter; R5 the dialog flushes on open, a failed flush blocks with D-102 (11) copy. Re-check after UX-46/47 land; SA-43/SA-44 check these in the build.
 
+## SA-42b re-check after UX-46/47 (d0dc18b, 24c57c6)
+
+`campaign-v4.html` (31 states) and `preview-test.html` against SA-42, D-121, D-122 and D-123. Paths under `envelope/`.
+
+| # | Result | Where | Note |
+|---|---|---|---|
+| A1 | pass | `campaign-v4.html` `#send-why` | Every reason matches `sendReason()` (`apps/web/src/campaigns/blockers.ts:113-126`); landings `#sec-from`, `#sec-to`, `#sec-message` (group holding subject, preview text, toolbar and body); flag notes `to-flag-*`, `msg-flag-subject`, `msg-flag-body` with `tabindex="-1"` |
+| A2 / R1 | fail | `#test-line` | No-test form reads "Test recommended"; D-123 R1 rules "No test sent yet. Recommended." The stale and tested forms match |
+| A3 | pass | `#send-hint` | sr-only on the live Send |
+| A4, A5 | pass | header; `#loading` | Send primary with icon; skeletons, Send never live or unavailable while loading |
+| A6 (page) | pass | `#nofile` `#field-unavailable` | "To send: add recipients."; Insert field unavailable with its reason |
+| A7, A8, A9 | pass | `#flagged` `#nobody` `#checking` `#to-error-*` `#newer-checking` | Unknown chip has sr-only ", not in your recipients" |
+| D-087 newer-failed | pass | `#newer-failed` | Reason copy plus "Keep flu-oct.csv" (SA-39b fail fixed) |
+| A10 | pass | `#conflict` | Banner, unsaved changes, sheet read-only (inputs `readonly`, body `aria-readonly`, toolbar gone), both header buttons unavailable with "Load the latest version first." |
+| A11 | pass | `#autosave-failed` | Copy exact, Try again, Send stays live |
+| R2 | pass | `#new` `#partial` | Sheet shows From then To; Next and the reason keep To first |
+| Message a11y | pass | `#sec-message` | Subject is a real `<input>` with a label (SA-42 fail 3 fixed) |
+| D-121 (1) | fail | `apps/web/DESIGN.md` "Message on the sheet", Loading | Says the toolbar and body are skeletons until the editor chunk is ready. D-121 (1) rules the saved HTML shown read-only with the toolbar drawn but inert, the editor loading on first focus, click or key, and an optional "Loading editor…". That first-paint state isn't drawn |
+| body-empty copy | ruling | `#body-empty`, `#msg-flag-body` | "Your message has no text we can send. Add some text." is new copy, not in the README new-copy list, and a flag note on a `todo` blocker ("Write your message"). Approve it or use the blocker text |
+| A12 | n/a | | A sent campaign opens the status page (`status.html`); no sent state on this page, as before |
+| Dialog | open | `preview-test.html` 24c57c6 | Only the backdrop was regenerated. Still to draw: D-123 (2) "Fields show as {{name}}…" in `#nofile`; (5) `max` and `refused`; (8) `#nofile`/`#nofields` notes still `role="alert"`; D-122 (1) row line still "Row 2 of 4,812"; D-122 (3) blocked state; R5 "Saving your changes…" and the failed-flush blocker; R1 status in the dialog |
+
 ## Review log (SA-40, SA-41)
 
 Filled in as commit ranges arrive: range, row #, pass/fail, file:line.
