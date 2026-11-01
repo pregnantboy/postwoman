@@ -196,7 +196,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
       : flush === 'failed'
         ? "We couldn't save your latest changes."
         : outcome?.kind === 'blocked'
-          ? outcome.lines.map((l) => `${l}.`).join(' ')
+          ? outcome.lines.map((l) => (l.endsWith('.') ? l : `${l}.`)).join(' ')
           : gate.length
             ? gate.map((b) => `${b.text}.`).join(' ')
             : problem === 'error'
@@ -239,7 +239,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
         // Something changed elsewhere: say what, from the server's answer, whatever the reloads do (D-128 (4)).
         const returned = (err.body as unknown as { blockers?: SendBlocker[] }).blockers ?? [];
         const lines = returned.map((b) => blockerLine(b, recipients.review?.filename)[0].replace(/\.$/, ''));
-        setOutcome({ kind: 'blocked', lines: lines.length ? lines : ["Something on the campaign changed. Check it and try again"] });
+        setOutcome({ kind: 'blocked', lines: lines.length ? lines : ['Something on the campaign changed. Check it and try again.'] });
         await Promise.all([reload().catch(() => undefined), recipients.refresh().catch(() => undefined), recipients.refreshReview().catch(() => undefined)]);
         return;
       }
