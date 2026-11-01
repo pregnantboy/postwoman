@@ -81,6 +81,8 @@ export const fileSize = (bytes: number) => (bytes < 1048576 ? `${Math.max(1, Mat
 
 export type Upload =
   | { kind: 'uploading'; file: File; pct: number }
+  /** In S3 and being registered (POST /imports): too late to cancel, so no Cancel and no leave prompt (D-128 (5)). */
+  | { kind: 'registering'; file: File }
   /** Stopped after the file was chosen: the network, our side, or (from the server) no rows. */
   | { kind: 'stopped'; file: File; why: 'network' | 'server' | 'empty' };
 
@@ -94,6 +96,8 @@ export function takeImported(campaignId: number, importId: number): boolean {
   return true;
 }
 const cancels = new Map<number, () => void>();
+/** Which upload owns each campaign's store entry: a replaced one must not write over its successor. */
+const owners = new Map<number, object>();
 const listeners = new Set<() => void>();
 const set = (campaignId: number, u: Upload | null) => {
   if (u) uploads.set(campaignId, u);
@@ -129,9 +133,11 @@ export async function startUpload(
     cancelled = true;
     running?.cancel();
   };
+  const token = {};
   cancels.set(campaignId, cancel);
+  owners.set(campaignId, token);
   // A replaced upload settles after its successor started: it must not write over it.
-  const mine = (u: Upload | null) => cancels.get(campaignId) === cancel && set(campaignId, u);
+  const mine = (u: Upload | null) => owners.get(campaignId) === token && set(campaignId, u);
   mine({ kind: 'uploading', file, pct: 0 });
   try {
     const { url, key } = await api<UploadUrl>('POST', `/api/campaigns/${campaignId}/upload`, { filename: file.name, size: file.size });
@@ -139,6 +145,9 @@ export async function startUpload(
     running = put(url, file, (pct) => !cancelled && mine({ kind: 'uploading', file, pct }));
     await running.done;
     if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled after the PUT: don't register it
+    // Registering can't be undone from here (no server cancel), so cancelling ends now (D-128 (5)).
+    if (cancels.get(campaignId) === cancel) cancels.delete(campaignId);
+    mine({ kind: 'registering', file });
     const started = await api<StartedImport>('POST', `/api/campaigns/${campaignId}/imports`, { key, filename: file.name });
     imported.set(campaignId, started.id);
     await onImported?.().catch(() => undefined); // registered either way; the row's poll catches up

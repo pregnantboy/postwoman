@@ -110,7 +110,7 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
       <div className="space-y-8">
         <div className="rounded-[calc(var(--radius)*1.4)] bg-brand-kraft p-5 shadow-envelope">
           <p className="text-sm font-semibold">Will receive this email</p>
-          <p className="text-[2.5rem] leading-tight font-bold tabular-nums">
+          <p className="text-count font-bold tabular-nums">
             {n(counts.willReceive)} <small className="text-lg font-semibold">{counts.willReceive === 1 ? 'recipient' : 'recipients'}</small>
           </p>
           {keep && counts.duplicate > 0 && <p>Valid addresses. {plural(counts.duplicate, 'repeated row gets its', 'repeated rows get their')} own email.</p>}

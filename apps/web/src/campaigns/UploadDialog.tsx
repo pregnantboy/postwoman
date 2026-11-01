@@ -163,6 +163,14 @@ export function RecipientsLine() {
       </span>
     );
   }
+  if (upload?.kind === 'registering') {
+    // Uploaded and being registered: already checking as far as the officer is concerned (D-128 (5)).
+    return (
+      <span>
+        <strong className="text-primary">Checking…</strong> {upload.file.name}, uploaded.
+      </span>
+    );
+  }
   if (upload?.kind === 'stopped') {
     const e = rowError(upload.file.name, upload.why);
     return (

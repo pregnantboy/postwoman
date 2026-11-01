@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, SearchIcon, SendIcon } from 'lucide-react';
-import { TEST_SEND_LIMIT, TEST_SEND_MAX_ADDRESSES, type EmailPreview, type LastTest, type RecipientRow, type RecipientRowsPage, type TestSendResult } from '@postwoman/contracts';
+import { TEST_SEND_LIMIT, TEST_SEND_MAX_ADDRESSES, type EmailPreview, type LastTest, type RecipientRow, type RecipientRowsPage, type SendBlocker, type TestSendResult } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,6 +12,7 @@ import { useSignedIn } from '../auth/RequireSession.js';
 import { isEmail, textOf, type Blocker } from './blockers.js';
 import { useDraft } from './CampaignLayout.js';
 import { Letter } from './Preview.js';
+import { blockerLine } from './SendDialog.js';
 import { TEST_ADDRESSES_KEY } from './testAddresses.js';
 
 // Send a test (S-050, J4, FE-44; mockups/campaign-page.html #test, test-send.html for every state;
@@ -54,6 +55,18 @@ function rememberedAddresses(userId: number, fallback: string): string[] {
   }
   return [fallback];
 }
+/**
+ * Remembers the addresses that got a test, best effort (D-128 (6)): storage full or blocked must never
+ * turn a sent test into an error. Returns whether they were saved.
+ */
+export function rememberAddresses(userId: number, to: string[]): boolean {
+  try {
+    localStorage.setItem(STORE + userId, JSON.stringify(to));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What stops a test, from the page's blockers (one source, SA-29 S1), as the server's draftBlockers('test'):
@@ -78,7 +91,12 @@ export function sendLabel(rowNo: number | null, count: number): string {
 }
 
 type Row = { rowNo: number; recipient: string };
-type Outcome = { kind: 'sent'; result: TestSendResult } | { kind: 'limit'; used: number; needed: number; retryAt: number } | { kind: 'error' };
+type Outcome =
+  | { kind: 'sent'; result: TestSendResult }
+  | { kind: 'limit'; used: number; needed: number; retryAt: number }
+  | { kind: 'error' }
+  /** The server's 409 test_blocked, in the page's words: kept until the dialog is opened again (D-128 (4)). */
+  | { kind: 'blocked'; lines: string[] };
 
 export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; onClose: () => void; fields: string[] }) {
   const { draft, message, recipients, revision, blockers, withSavedVersion, setLastTest, reload } = useDraft();
@@ -107,6 +125,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
   const [edge, setEdge] = useState({ first: true, last: false });
   const [preview, setPreview] = useState<EmailPreview | null>(null);
   const [problem, setProblem] = useState<'template' | 'error' | null>(null);
+  const [attempt, setAttempt] = useState(0); // Try again after a failed preview
   const [addresses, setAddresses] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
@@ -128,6 +147,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
   useEffect(() => {
     if (!open || flush === 'saving') return; // an empty message still loads, for the first row
     let live = true;
+    setProblem(null);
     api<EmailPreview>('GET', `/api/campaigns/${draft.id}/preview${row ? `?rowNo=${row.rowNo}` : ''}`).then(
       (p) => {
         if (!live) return;
@@ -140,16 +160,19 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
     return () => {
       live = false;
     };
-  }, [open, flush, row?.rowNo, revision, ready?.id]);
+  }, [open, flush, row?.rowNo, revision, ready?.id, attempt]);
 
   // A new outcome takes focus (the result note); editing the addresses or the row clears it (D-122 (5)).
   useEffect(() => {
     if (outcome) note.current?.focus();
   }, [outcome]);
+  // A new row clears the old letter, so nothing is released on another row's preview (D-128 (3)).
+  const keepBlocked = (o: Outcome | null) => (o?.kind === 'blocked' ? o : null);
   const changeRow = (r: Row, first = false) => {
     setRow(r);
+    setPreview(null);
     setEdge({ first, last: false });
-    setOutcome(null);
+    setOutcome(keepBlocked);
   };
   const rows = (query: string) => api<RecipientRowsPage>('GET', `/api/campaigns/${draft.id}/recipients/rows?${query}`).then((p) => p.rows);
   const step = async (dir: 'before' | 'after') => {
@@ -157,14 +180,30 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
     const [next] = await rows(`${dir}=${row.rowNo}&limit=1`).catch(() => []);
     if (!next) return setEdge((e) => (dir === 'before' ? { ...e, first: true } : { ...e, last: true }));
     setRow(next);
+    setPreview(null);
     setEdge({ first: false, last: false }); // whether there's one more that way is learned on the next press
-    setOutcome(null);
+    setOutcome(keepBlocked);
   };
 
-  const gate = testBlockers(blockers, usesFields);
-  const loading = picking && !row && !problem; // without a preview the server picks the first row itself
+  // With a file nobody can receive, there's no row to test even when the message has no fields.
+  const nobody = ready && willReceive === 0 ? blockers.find((b) => b.section === 'to' && b.text.startsWith('Upload a different file')) : undefined;
+  const gate = [...testBlockers(blockers, usesFields), ...(nobody && !testBlockers(blockers, usesFields).includes(nobody) ? [nobody] : [])];
+  // The test is released only on a ready preview of the row it will use (D-128 (3)).
+  const previewReady = !!preview && (row ? preview.row?.rowNo === row.rowNo : !ready);
   const blockedBy: string | null =
-    flush === 'saving' ? 'Saving your changes.' : flush === 'failed' ? "We couldn't save your latest changes." : gate.length ? gate.map((b) => `${b.text}.`).join(' ') : loading ? 'Loading the first recipient.' : null;
+    flush === 'saving'
+      ? 'Saving your changes.'
+      : flush === 'failed'
+        ? "We couldn't save your latest changes."
+        : outcome?.kind === 'blocked'
+          ? outcome.lines.map((l) => `${l}.`).join(' ')
+          : gate.length
+            ? gate.map((b) => `${b.text}.`).join(' ')
+            : problem === 'error'
+              ? "We couldn't load the preview."
+              : !previewReady
+                ? 'Loading the first recipient.'
+                : null;
   const count = new Set(addresses.map((a) => a.trim().toLowerCase()).filter(Boolean)).size || 1;
   const sentAll = outcome?.kind === 'sent' && outcome.result.failed.length === 0;
 
@@ -184,10 +223,10 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
     setOutcome(null);
     try {
       const sent = await withSavedVersion((version) => api<TestSendResult>('POST', `/api/campaigns/${draft.id}/test-send`, { version, to, ...(row && { rowNo: row.rowNo }) }));
-      localStorage.setItem(STORE + user.id, JSON.stringify(to));
       setLastTest({ status: 'current', sentAt: sent.sentAt, to: sent.sent, rowNo: sent.row?.rowNo ?? null });
       setOutcome({ kind: 'sent', result: sent });
       announce(sentLine(sent));
+      rememberAddresses(user.id, to); // after the result is shown, and never able to undo it
     } catch (err) {
       if (err instanceof ApiError && err.body.code === 'version_conflict') return onClose(); // the page's conflict banner takes over
       const byAddress = err instanceof ApiError && err.status === 400 ? addressErrors(addresses, to, (err.body as { fields?: FieldError[] }).fields ?? []) : {};
@@ -197,8 +236,11 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
         return document.getElementById(`pt-to-${firstBad}`)?.focus();
       }
       if (err instanceof ApiError && err.body.code === 'test_blocked') {
-        // Something changed elsewhere (D-122 (4)): load it again; the note then names what blocks the test.
-        await Promise.all([reload().catch(() => undefined), recipients.refresh()]);
+        // Something changed elsewhere: say what, from the server's answer, whatever the reloads do (D-128 (4)).
+        const returned = (err.body as unknown as { blockers?: SendBlocker[] }).blockers ?? [];
+        const lines = returned.map((b) => blockerLine(b, recipients.review?.filename)[0].replace(/\.$/, ''));
+        setOutcome({ kind: 'blocked', lines: lines.length ? lines : ["Something on the campaign changed. Check it and try again"] });
+        await Promise.all([reload().catch(() => undefined), recipients.refresh().catch(() => undefined), recipients.refreshReview().catch(() => undefined)]);
         return;
       }
       if (err instanceof ApiError && err.body.code === 'rate_limited') {
@@ -287,6 +329,18 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                 </Alert>
               ) : outcome ? (
                 <OutcomeNote outcome={outcome} contactUrl={contactUrl} />
+              ) : !gate.length && problem === 'error' ? (
+                // The letter didn't load, so there's no row to test: its own note, and Try again (D-128 (3)).
+                <Alert variant="danger" role="alert">
+                  <CircleAlertIcon aria-hidden="true" />
+                  <AlertDescription className="space-y-1">
+                    <p className="font-semibold">We couldn't load the preview.</p>
+                    <p>You can send a test once this is done.</p>
+                    <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setAttempt((a) => a + 1)}>
+                      Try again
+                    </Button>
+                  </AlertDescription>
+                </Alert>
               ) : (
                 <GateNote gate={gate} picking={picking} hasFile={!!ready} usesFields={usesFields} />
               )}
@@ -391,7 +445,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
               <p className="rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 text-muted-foreground">
                 {problem === 'template'
                   ? 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}. The preview shows once it can be read.'
-                  : "We couldn't load the preview. Close this and open it again to retry."}
+                  : "We couldn't load the preview."}
               </p>
             ) : preview && flush !== 'saving' ? (
               <Letter
@@ -419,6 +473,21 @@ function sentLine(r: TestSendResult): string {
 
 /** The result of a send: sent and partial are status notes; the failures are alerts (D-123 (8)). */
 function OutcomeNote({ outcome, contactUrl }: { outcome: Outcome; contactUrl: string | null | undefined }) {
+  if (outcome.kind === 'blocked') {
+    return (
+      <Alert variant="danger" role="alert">
+        <CircleAlertIcon aria-hidden="true" />
+        <AlertDescription className="space-y-1">
+          {outcome.lines.map((l) => (
+            <p key={l} className="font-semibold">
+              {l}
+            </p>
+          ))}
+          <p>You can send a test once this is done.</p>
+        </AlertDescription>
+      </Alert>
+    );
+  }
   if (outcome.kind === 'sent') {
     const { result } = outcome;
     return (

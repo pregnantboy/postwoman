@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Blocker } from './blockers.js';
-import { forgetTestAddresses, sendLabel, testBlockers, testStatusLine } from './TestDialog.js';
+import { forgetTestAddresses, rememberAddresses, sendLabel, testBlockers, testStatusLine } from './TestDialog.js';
 
 const b = (text: string, section: Blocker['section'], kind: Blocker['kind']): Blocker => ({ text, section, kind });
 const addRecipients = b('Add recipients', 'to', 'todo');
@@ -53,5 +53,20 @@ describe('forgetTestAddresses (D-122 (9))', () => {
     expect(localStorage.getItem('pw:test-to:1')).toBeNull();
     expect(localStorage.getItem('pw:test-to:2')).toBeNull();
     expect(localStorage.getItem('other')).toBe('keep');
+  });
+});
+
+describe('rememberAddresses (D-128 (6))', () => {
+  it('saves the addresses that got the test', () => {
+    expect(rememberAddresses(7, ['a@b.sg'])).toBe(true);
+    expect(localStorage.getItem('pw:test-to:7')).toBe('["a@b.sg"]');
+  });
+  it('is best effort: full or blocked storage never throws, so a sent test stays sent', () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    expect(() => rememberAddresses(7, ['c@d.sg'])).not.toThrow();
+    expect(rememberAddresses(7, ['c@d.sg'])).toBe(false);
+    set.mockRestore();
   });
 });

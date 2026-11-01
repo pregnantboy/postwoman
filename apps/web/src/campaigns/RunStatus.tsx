@@ -228,7 +228,7 @@ export function RunStatusPage() {
 
           {run && r && (
             <section aria-labelledby="run-h" className="space-y-2">
-              <h2 id="run-h" tabIndex={-1} className="text-[1.75rem] leading-tight">
+              <h2 id="run-h" tabIndex={-1} className="text-sheet">
                 {heading(run)}
               </h2>
               {phase === 'starting' &&

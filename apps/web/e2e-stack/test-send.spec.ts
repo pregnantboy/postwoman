@@ -159,8 +159,19 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
   const id = Number(new URL(page.url()).pathname.split('/')[2]);
   await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
 
+  const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  // D-128 (3): a preview that fails blocks the test, with its own note; Try again loads it and frees the test.
+  const previewRoute = '**/api/campaigns/*/preview';
+  await page.route(previewRoute, (r) => r.fulfill(json(503, { code: 'unavailable', message: '' })));
   await opener(page).click();
   const dialog = theDialog(page);
+  const anySend = dialog.getByRole('button', { name: /^Send test/ });
+  await expect(dialog.getByRole('alert')).toContainText("We couldn't load the preview.");
+  await expect(anySend).toHaveAttribute('aria-disabled', 'true');
+  await expect(anySend).toHaveAccessibleDescription("We couldn't load the preview.");
+  await shot(page, 'preview-failed');
+  await page.unroute(previewRoute);
+  await dialog.getByRole('button', { name: 'Try again' }).click();
   const submit = dialog.getByRole('button', { name: /^Send test of row 2/ });
   await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
   // D1: five addresses, then no sixth field.
@@ -174,7 +185,6 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
   await shot(page, 'max');
 
   const route = '**/api/campaigns/*/test-send';
-  const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
   // D5 (D-084): all or nothing, with the retry time in SGT.
   await page.route(route, (r) => r.fulfill(json(429, { code: 'rate_limited', message: '', used: 18, limit: 20, retryAt: Date.now() + 3_600_000 })));
   await submit.click();
@@ -205,6 +215,23 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
   await expect(dialog.getByRole('alert')).toContainText('Nothing was sent. Try again in a few minutes.');
   await shot(page, 'failed');
   await page.unroute(route);
+
+  // D-128 (4): a 409 test_blocked names the server's blocker at once, even when the reloads after it fail,
+  // and keeps the test unavailable until the dialog is opened again.
+  const fail = (r: import('@playwright/test').Route) => (r.request().method() === 'GET' ? r.fulfill(json(503, { code: 'unavailable', message: '' })) : r.continue());
+  const reloads = [`**/api/campaigns/${id}`, '**/api/campaigns/*/recipients', '**/api/campaigns/*/recipients/review'];
+  await page.route(route, (r) => r.fulfill(json(409, { code: 'test_blocked', message: '', blockers: [{ code: 'recipients_checking' }] })));
+  for (const r of reloads) await page.route(r, fail);
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText('Recipients are still being checked: wait for checking to finish');
+  await expect(submit).toHaveAttribute('aria-disabled', 'true');
+  await axe(page);
+  await shot(page, 'blocked-409');
+  await page.unroute(route);
+  for (const r of reloads) await page.unroute(r);
+  await page.keyboard.press('Escape');
+  await opener(page).click();
+  await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
 
   // D8 (arch §5.1): another tab saved first. The dialog closes and the page's conflict banner shows.
   sql(`UPDATE campaigns SET version = version + 1, updated_at = now() WHERE id = ${id}`);
@@ -268,6 +295,12 @@ test('no file: fields block the test, no fields allow it; a save that fails bloc
   await expect(send).not.toHaveAttribute('aria-disabled', 'true');
   await axe(page);
   await shot(page, 'nofields');
+  // D-128 (6): with storage refusing to save the addresses, a sent test still reads as sent.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    };
+  });
   await send.click();
   await expect(dialog.locator('[data-slot="alert"]').getByText(/^Test sent to .+ at \d{1,2}:\d{2} [ap]m SGT\.$/)).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Escape');

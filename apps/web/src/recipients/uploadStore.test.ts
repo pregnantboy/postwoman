@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // The upload store (D-118 (3)): progress and errors after the dialog closes, one upload per campaign.
 const calls: [string, string][] = [];
 let failSign: unknown = null;
+/** When set, POST /imports waits for it, so a test can act while registration is in flight. */
+let importsGate: Promise<void> | null = null;
 vi.mock('../api.js', async (orig) => {
   const real = await orig<typeof import('../api.js')>();
   return {
@@ -14,6 +16,7 @@ vi.mock('../api.js', async (orig) => {
         if (failSign) throw failSign;
         return { url: 'https://s3/put', key: 'k' };
       }
+      if (path.endsWith('/imports') && importsGate) await importsGate;
       return path.endsWith('/imports') ? { id: 42, filename: 'f.csv', status: 'processing' } : {};
     },
   };
@@ -38,6 +41,7 @@ const tick = () => new Promise((r) => setTimeout(r));
 afterEach(() => {
   calls.length = 0;
   failSign = null;
+  importsGate = null;
 });
 
 describe('startUpload', () => {
@@ -124,11 +128,26 @@ describe('startUpload', () => {
     await tick();
     p.settle();
     await tick();
-    expect(seen).toBe('uploading');
-    expect(uploadOf(10)?.kind).toBe('uploading'); // still, while the reload is in flight
+    expect(seen).toBe('registering');
+    expect(uploadOf(10)?.kind).toBe('registering'); // still on the row, while the reload is in flight
     finish();
     expect(await done).toBe('imported');
     expect(uploadOf(10)).toBeNull();
+  });
+
+  it('once registration starts, Cancel does nothing and the row shows registering (D-128 (5))', async () => {
+    let open!: () => void;
+    importsGate = new Promise<void>((r) => (open = r));
+    const p = fakePut();
+    const done = startUpload(11, file(), p.put);
+    await tick();
+    p.settle();
+    await tick();
+    expect(uploadOf(11)?.kind).toBe('registering');
+    cancelUpload(11); // too late: the import can't be taken back
+    open();
+    expect(await done).toBe('imported');
+    expect(calls.some(([, path]) => path.endsWith('/imports'))).toBe(true);
   });
 
   it('remembers the import it registered, once, so the To row can say it was checked', async () => {

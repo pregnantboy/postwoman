@@ -226,7 +226,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           next();
         }}
       >
-        <AlertDialogTitle className="px-8 pt-6 pb-4 text-[1.75rem] leading-tight text-balance max-sm:px-4">Send this campaign now?</AlertDialogTitle>
+        <AlertDialogTitle className="px-8 pt-6 pb-4 text-sheet text-balance max-sm:px-4">Send this campaign now?</AlertDialogTitle>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-8 pb-6 max-sm:px-4">
           {error}
           {recipientAllowlist && (

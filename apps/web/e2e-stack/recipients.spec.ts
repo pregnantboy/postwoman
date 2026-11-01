@@ -147,6 +147,22 @@ test('the To row shows the upload with Cancel, and checking survives a reload', 
   release();
   await page.unroute('http://localhost:8333/**');
 
+  // D-128 (5): once the file is in S3 and being registered, cancelling is over: "Checking…", no Cancel,
+  // and leaving doesn't offer to cancel the upload.
+  let register!: () => void;
+  const registered = new Promise<void>((r) => (register = r));
+  await page.route('**/api/campaigns/*/imports', async (r) => (await registered, r.continue().catch(() => undefined)));
+  await toRow(page).getByRole('link', { name: 'Upload recipients' }).click();
+  await fileInput(page).setInputFiles(csv('quick.csv', 'recipient\na@b.sg\n'));
+  await expect(toRow(page)).toContainText('Checking… quick.csv, uploaded.', { timeout: 20_000 });
+  await expect(toRow(page).getByRole('button', { name: 'Cancel upload' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to campaigns' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeVisible(); // left with no "cancel the upload" prompt
+  await expect(page.getByRole('alertdialog', { name: 'Leave and cancel the upload?' })).toHaveCount(0);
+  register();
+  await page.unroute('**/api/campaigns/*/imports');
+  await page.goBack();
+
   // The server says a file is being checked: the To row shows the count, also after a reload.
   const checking = { id: 1, filename: 'flu-oct.csv', status: 'processing', rowCount: 7100, error: null, columns: [], emptyCounts: {}, createdAt: new Date().toISOString() };
   await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: checking, fields: ['name'] } }));
