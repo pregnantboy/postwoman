@@ -410,7 +410,8 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
     (`apps/web/src/campaigns/MessageView.tsx:70-75`: the hand-off to the editor runs in a `useEffect` after the focused
     idle body unmounts). Fixed in afad8c9 (`useLayoutEffect` hand-off, synchronous `view.focus()`): 8 of 8 runs at 6x
     CPU throttle, the editor chunk delayed 600 ms, 10 ms per key, kept every key; `apps/web/e2e-stack/compose.spec.ts`
-    pins it on a production build.
+    pins it on a production build. **Printable keys only** (SA-45): Backspace, Enter, paste and the toolbar wake during
+    the load are reopened by D-128 (1) and re-checked on that range.
 - **Officer images in the message (D-127, amends D-111 (1) for `img-src` only).** Under the real CSP, images from the
   allowed hosts were blocked on the compose sheet (`img-src 'self' data:`), in both the read-only body and the editor;
   the preview iframe (own CSP, `img-src https:`) and sent emails were fine. No test caught it: the web e2e runs on
@@ -423,7 +424,8 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
   host and no other. **For the human's Pulumi:** nothing; the CSP is set by the api (helmet), not by the ALB. Verified at afad8c9: an
   allowed image loads on the sheet under the real header with no violation.
 
-**8. Final budgets, Build v4 (IE-39, HEAD d440d58, 2026-11-01).** Clean worktree, `pnpm build`, `vite preview`,
+**8. Budgets, Build v4 (IE-39, HEAD d440d58, 2026-11-01). Provisional (SA-45):** D-128 and the FE-76/FE-81 fixes land
+after d440d58; the bundle test is re-run on the final HEAD before IE-39 closes. Clean worktree, `pnpm build`, `vite preview`,
 Chromium with a mocked API and a Latin-only fixture; each page held 1.5 s after network idle, so the D-121 idle
 preload of the editor is included where it fires. Each dialog was confirmed open by its title ("Preview and test",
 "Upload a different file", "Recipients", "Send this campaign now?"), and the sent campaign by its status heading `#run-h`.
