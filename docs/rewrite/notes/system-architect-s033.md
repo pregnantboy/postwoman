@@ -62,7 +62,7 @@ session route; a `/v1` campaign API does not exist yet and would call the same c
 | S | Save (UI autosave and any API caller) | `PUT /api/campaigns/:id/message` (`apps/api/src/campaigns.ts:128-136`) → `saveMessage` (`packages/core/src/campaigns/index.ts:195-246`) | After `filterXSS` builds `clean.bodyHtml` (`:205`), before the transaction: if any `img src` in the **sanitised** body fails the predicate, throw. | 400 `image_host_not_allowed` (§5). Nothing is saved: no version bump, so no conflict follows. |
 | T | Test send | `POST /api/campaigns/:id/test-send` → `draftBlockers` (`packages/core/src/campaigns/test-send.ts:183`) | New message blocker in `messageBlockers` (`packages/core/src/campaigns/blockers.ts:23-33`). | 409 `test_blocked` with `{ code: 'image_host_not_allowed' }` in `blockers`. |
 | N | Send (now or scheduled) | `POST /api/campaigns/:id/send` → `draftBlockers` (`packages/core/src/campaigns/send.ts:45`) | The same blocker (one line covers T and N). | 409 `send_blocked`. Covers a body stored before S-033 (D-132 (3): no backfill). A scheduled campaign is no longer a draft, so its body can't change after this check. |
-| R | Render, every recipient: test, preview, worker | `themedFor` (`test-send.ts:94-104`) → `emailRenderer.template()` (`packages/templating/src/template.ts:32-42`); worker at `packages/core/src/delivery/send.ts:150` | Inside `TemplateRenderer.template()`'s sanitise (after fields are filled): an `img src` that fails the predicate (with the `{{field}}` exception **off**) gets an empty value, so xss writes a bare `src` and no request is made. | The email goes out without that image. See ADR 0005. |
+| R | Render, every recipient: test, preview, worker | `themedFor` (`test-send.ts:94-104`) → `emailRenderer.template()` (`packages/templating/src/template.ts:32-42`); worker at `packages/core/src/delivery/send.ts:150` | Inside `TemplateRenderer.template()`'s sanitise (after fields are filled): an `img src` that fails the predicate (with the `{{field}}` exception **off**) removes the whole `<img>` element (xss `onTag` returning `''`), so no request is made and no empty box of the set width shows (IE-42). | The email goes out without that image. See ADR 0005. |
 
 Why R is needed: `<img src="{{photo}}">` passes S, T and N, and the row then supplies `https://tracker.example/p.png`; a field value
 can also hold a whole `<img>` tag, since `template()` inserts values unescaped and then sanitises (`template-client.ts:56`,
@@ -105,7 +105,7 @@ does not use) loses nothing.
 ## 7. Test matrix for FE-87/FE-88 (SA-48 checks it)
 
 Inputs: each of the five hosts over https (accept); `https://evil.example/p.png`; `https://x.file.go.gov.sg/p.png`;
-`http://file.go.gov.sg/p.png`; `https://file.go.gov.sg:8443/p.png`; `https://file.go.gov.sg@evil.example/p.png`; `//evil.example/p.png`;
+`http://file.go.gov.sg/p.png`; `https://file.go.gov.sg:8443/p.png`; `https://file.go.gov.sg:443/p.png` (accept: `URL.host` drops the default port, as the CSP does, IE-42); `https://file.go.gov.sg@evil.example/p.png`; `//evil.example/p.png`;
 `/p.png`; `data:image/png;base64,iVBO`; `https&#58;//evil.example/p.png`; `{{photo}}` (accept at S/T/N); `cid:logo` (accept).
 
 | Path | Test |
@@ -123,5 +123,7 @@ Inputs: each of the five hosts over https (accept); `https://evil.example/p.png`
 - I2 A body with a foreign image can't be saved through the API (S) and can't be tested or sent (T, N).
 - I3 One predicate, shared by server, blockers and editor.
 - I4 The check reads sources as the browser does (entities decoded, URL parser).
-- I5 Ops: rejected and dropped images are logged with the campaign id and the host only, never the full URL (a row value may be citizen data).
+- I5 Ops (IE-42): S, T and N log once per request with the campaign id and the host (the officer's own body), never the full URL. R logs
+  no host (a row value's host can be personal): one line per worker chunk with campaign id, run id and count, and the `images_dropped`
+  metric (infra.md §7.1).
 - I6 A new URL-loading tag or attribute in `XSS_EMAIL_OPTION` extends this check.

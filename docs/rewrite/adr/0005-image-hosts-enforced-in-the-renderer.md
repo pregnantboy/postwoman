@@ -18,8 +18,8 @@ reach citizens after the body passed every save and send check.
 ## Decision
 
 The rule is one predicate (`isAllowedImageSrc`, `packages/contracts`). It is applied (a) on save and as a test/send blocker to the
-officer's stored body, and (b) inside `TemplateRenderer.template()`'s sanitise, after fields are filled, where a failing `img src` is
-emptied. (b) is the one chain behind the preview, the test and every worker send (`themedFor`, `packages/core/src/campaigns/test-send.ts:94`),
+officer's stored body, and (b) inside `TemplateRenderer.template()`'s sanitise, after fields are filled, where an `<img>` whose `src` fails
+is removed whole (an emptied `src` would leave an empty box; IE-42). (b) is the one chain behind the preview, the test and every worker send (`themedFor`, `packages/core/src/campaigns/test-send.ts:94`),
 so no rendered email can load an image from elsewhere, whatever the row holds.
 
 ## Alternatives considered
@@ -30,6 +30,7 @@ so no rendered email can load an image from elsewhere, whatever the row holds.
 - **Check every row when the recipient file is checked.** Catches it earlier, but adds work to the import for a rare case and still
   needs (b) for a body changed after the import.
 - **Fail the delivery instead of dropping the image.** Possible; a product call (note §6 (2)). Dropping is simpler and visible in preview.
+- **Empty the `src` instead of removing the tag.** Equally safe, but the citizen sees an empty box of the set width (IE-42).
 
 ## Consequences
 
