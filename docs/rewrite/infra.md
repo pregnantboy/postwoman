@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.21: Build v4 as built (IE-39, IE-40, HEAD d440d58): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.22: Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -434,30 +434,34 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
   host and no other. **For the human's Pulumi:** nothing; the CSP is set by the api (helmet), not by the ALB. Verified at afad8c9: an
   allowed image loads on the sheet under the real header with no violation.
 
-**8. Budgets, Build v4 (IE-39, HEAD d440d58, 2026-11-01). Provisional (SA-45):** D-128 and the FE-76/FE-81 fixes land
-after d440d58; the bundle test is re-run on the final HEAD before IE-39 closes. Clean worktree, `pnpm build`, `vite preview`,
+**8. Final budgets, Build v4 (IE-39 closed at final HEAD de4d079, 2026-11-01; first measured at d440d58, SA-45 asked
+for the final-HEAD re-run).** Clean worktree, `pnpm build`, `vite preview`,
 Chromium with a mocked API and a Latin-only fixture; each page held 1.5 s after network idle, so the D-121 idle
 preload of the editor is included where it fires. Each dialog was confirmed open by its title ("Preview and test",
 "Upload a different file", "Recipients", "Send this campaign now?"), and the sent campaign by its status heading `#run-h`.
 
 | Page | JS gzip (raw) | of which editor | CSS gzip | Fonts | Requests | D-075 |
 |---|---|---|---|---|---|---|
-| `/` (bundle test) | 146.2 kB | none | 10.2 kB | n/a | own origin | pass: JS < 150, CSS < 15 |
-| `/login` | 144.7 kB (455 kB) | none | 10.2 kB | 75.1 kB | own origin | pass: fonts < 150 |
-| `/campaigns` (list) | 144.7 kB | none | 10.2 kB | 75.1 kB | own origin | no own budget |
-| `/campaigns/:id` (draft), and with `#preview`, `#upload`, `#review` or the send dialog open | 323.1 kB (1,033 kB) | 142.4 kB, idle preload | 11.1 kB | 75.1 kB | own origin | pass: fonts < 150 (D-111 (2)) |
-| `/campaigns/:id` (sent: status page) | 180.7 kB (574 kB) | none (no preload when read-only) | 11.1 kB | 75.1 kB | own origin | no own budget |
+| `/` (bundle test) | 146.3 kB | none | 10.2 kB | n/a | own origin | pass: JS < 150, CSS < 15 |
+| `/login` | 144.8 kB (455 kB) | none | 10.2 kB | 75.1 kB | own origin | pass: fonts < 150 |
+| `/campaigns` (list) | 144.8 kB | none | 10.2 kB | 75.1 kB | own origin | no own budget |
+| `/campaigns/:id` (draft), and with `#preview`, `#upload`, `#review` or the send dialog open | 324.0 kB (1,036 kB) | 142.5 kB, idle preload | 11.1 kB | 75.1 kB | own origin | pass: fonts < 150 (D-111 (2)) |
+| `/campaigns/:id` (sent: status page) | 181.5 kB (577 kB) | none (no preload when read-only) | 11.1 kB | 75.1 kB | own origin | no own budget |
 
 - One font file loads on every page: `bricolage-grotesque-latin-opsz` (75.1 kB); the dialogs' display sizes use the
   same variable file, so opening them adds nothing. The dialogs are in the `CampaignPage` chunk, so opening one adds
   no JS either.
-- `CampaignLayout` is no longer its own chunk; its code is in the entry chunk (132.3 kB gzip), and `index.html`
-  modulepreloads only the runtime and `input`. Home JS headroom is 3.8 kB: the next sizeable dependency on `/` needs
+- `CampaignLayout` is no longer its own chunk; its code is in the entry chunk (132.4 kB gzip), and `index.html`
+  modulepreloads only the runtime and `input`. Home JS headroom is 3.7 kB: the next sizeable dependency on `/` needs
   a lazy route first (D-111 (7) still applies).
-- `/campaigns/:id` without the editor is 180.7 kB; the idle preload adds the editor about a second after the page is
+- `/campaigns/:id` without the editor is 181.5 kB; the idle preload adds the editor about a second after the page is
   usable (D-121), so first paint doesn't wait for it, but a low-powered laptop still parses about 1 MB of JS per
   campaign-page visit. This is the D-121 trade-off, not a budget breach; if officers on virtual desktops report lag,
   dropping the idle preload (keeping hover and first use) is a one-line change.
+- Also at de4d079: the dist holds exactly the three Bricolage opsz woff2 and no "storybook"; `public/` holds only
+  `assets/` (the OFL) and `email/`; the CSP and `/email/*` header tests pass (`apps/api/src/app.test.ts`,
+  `spa.test.ts`, 18 tests); the seven lazy-editor hand-off cases of §1.2 (7) pass (2 runs each, includes fcc689d's
+  native `beforeinput` guard). **IE-39: all D-075 budgets green; closed.**
 
 ## 2. Accounts and environments
 
@@ -1737,3 +1741,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-01 | infra-expert (IE-36, IE-37, IE-38) | FE-73 at 09765c9; SA-42; D-121 | Budgets on `/login` and `/campaigns/:id` with dialogs, fonts, CSP, Storybook delivery; SA-42 ops review | v0.19: §1.2 (7) as built. All pass. IE-38: four ops points agreed by system-architect (a276f5c); D-121 (editor on first use, orphaned FE-62 work to FE-73) |
 | 2026-11-01 | infra-expert; PM D-127 | FE-75 part B at e143ac7 | D-121 (1) lazy editor and first input; CSP under real headers | v0.20: lazy load pass; first-input fail sent to fullstack-engineer; officer images blocked by `img-src`, ruled D-127 (five hosts added, amends D-111 (1) for `img-src` only). §1.2 (3) and (7) updated |
 | 2026-11-01 | infra-expert (IE-39, IE-40) | HEAD d440d58 | Final D-075 budgets on every route and dialog; infra.md in step with Build v4 | v0.21: §1.2 (8) all budgets pass (home JS 146.2 kB, CSS 10.2, fonts 75.1 on every page); §1.2 (7) afad8c9 fix verified; §1 CSP row names D-127; §1 WAF: per-session (IP + `__Host-pw_sess`, 3,000/5 min) and site-wide per-IP (50,000/5 min) rate rules, Count first; Q-I18 shared egress IPs for the human to confirm |
+| 2026-11-01 | infra-expert (IE-39 close); SA-45 | final HEAD de4d079 | Bundle test and per-route table re-run after D-128, D-129, FE-76/FE-81 | v0.22: §1.2 (8) final numbers (home JS 146.3 kB gzip, CSS 10.2, fonts 75.1 on every page, own origin only); lazy-editor hand-off 7 cases pass; IE-39 closed |
