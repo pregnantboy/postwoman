@@ -578,7 +578,8 @@ function RecipientPicker({
         <Button type="button" variant="outline" size="sm" aria-label="Previous recipient" unavailable={first || !row} aria-disabled={first || !row || undefined} aria-describedby={first ? 'pt-first' : undefined} onClick={() => row && !first && void step('before')}>
           <ChevronLeftIcon aria-hidden="true" />
         </Button>
-        <p id="row-now" tabIndex={-1} aria-live="polite" className="min-w-0 text-center break-words focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {/* Under 40rem the line takes a full row under the arrows, so the address isn't squeezed between them. */}
+        <p id="row-now" tabIndex={-1} aria-live="polite" className="min-w-0 text-center break-words focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:col-span-3 max-sm:row-start-2">
           {saving ? (
             'Saving your changes…'
           ) : row ? (
@@ -590,7 +591,7 @@ function RecipientPicker({
             'Loading the first recipient…'
           )}
         </p>
-        <Button type="button" variant="outline" size="sm" aria-label="Next recipient" unavailable={last || !row} aria-disabled={last || !row || undefined} aria-describedby={last ? 'pt-last' : undefined} onClick={() => row && !last && void step('after')}>
+        <Button type="button" variant="outline" size="sm" className="max-sm:col-start-3 max-sm:row-start-1" aria-label="Next recipient" unavailable={last || !row} aria-disabled={last || !row || undefined} aria-describedby={last ? 'pt-last' : undefined} onClick={() => row && !last && void step('after')}>
           <ChevronRightIcon aria-hidden="true" />
         </Button>
         <span id="pt-first" className="sr-only">

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '../api.js';
 import { useContactUrl } from '../contact.js';
-import { cancelUpload, checkFile, fileSize, focusIfInTo, rowError, sampleCsv, startUpload, useUpload, type FileProblem } from '../recipients/upload.js';
+import { cancelUpload, checkFile, fileSize, focusIfInTo, rowError, sampleCsv, startUpload, takeImported, useUpload, type FileProblem } from '../recipients/upload.js';
 import { leftOutCount } from '../recipients/Review.js';
 import { useDraft } from './CampaignLayout.js';
 import { FieldChip } from './Envelope.js';
@@ -116,7 +116,8 @@ export function RecipientsLine() {
     }
   }, [checking?.id, checking?.rowCount]);
   useEffect(() => {
-    if (watching.current === null || review?.importId !== watching.current) return;
+    // The import this browser just registered, even if it was ready before the row ever saw it checking.
+    if (!review || (review.importId !== watching.current && !takeImported(draft.id, review.importId))) return;
     watching.current = null;
     announce(`Recipients checked. ${n(review.counts.willReceive)} will receive this email.`);
   }, [review?.importId]);
@@ -153,7 +154,8 @@ export function RecipientsLine() {
         <span>
           <strong className="text-primary">Uploading…</strong> {upload.file.name}, {fileSize(upload.file.size)}. <span className="tabular-nums">{upload.pct}% uploaded.</span>
         </span>
-        <progress value={upload.pct} max={100} aria-label="Upload progress" className="w-full">
+        {/* DESIGN.md Progress: 8 px, rule track, navy value, rounded. */}
+        <progress value={upload.pct} max={100} aria-label="Upload progress" className="h-2 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary">
           {upload.pct}%
         </progress>
         <span className="text-sm text-muted-foreground">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span>

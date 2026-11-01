@@ -85,6 +85,14 @@ export type Upload =
   | { kind: 'stopped'; file: File; why: 'network' | 'server' | 'empty' };
 
 const uploads = new Map<number, Upload>();
+/** The import each campaign's last upload registered, until the To row has said it's checked. */
+const imported = new Map<number, number>();
+/** True once for the import this browser registered for the campaign. */
+export function takeImported(campaignId: number, importId: number): boolean {
+  if (imported.get(campaignId) !== importId) return false;
+  imported.delete(campaignId);
+  return true;
+}
 const cancels = new Map<number, () => void>();
 const listeners = new Set<() => void>();
 const set = (campaignId: number, u: Upload | null) => {
@@ -124,7 +132,8 @@ export async function startUpload(campaignId: number, file: File, put = putFile)
     running = put(url, file, (pct) => !cancelled && mine({ kind: 'uploading', file, pct }));
     await running.done;
     if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled after the PUT: don't register it
-    await api<StartedImport>('POST', `/api/campaigns/${campaignId}/imports`, { key, filename: file.name });
+    const started = await api<StartedImport>('POST', `/api/campaigns/${campaignId}/imports`, { key, filename: file.name });
+    imported.set(campaignId, started.id);
     mine(null);
     return 'imported';
   } catch (err) {

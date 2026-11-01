@@ -14,12 +14,12 @@ vi.mock('../api.js', async (orig) => {
         if (failSign) throw failSign;
         return { url: 'https://s3/put', key: 'k' };
       }
-      return {};
+      return path.endsWith('/imports') ? { id: 42, filename: 'f.csv', status: 'processing' } : {};
     },
   };
 });
 const { ApiError } = await import('../api.js');
-const { cancelUpload, focusIfInTo, rowError, startUpload, uploadOf } = await import('./upload.js');
+const { cancelUpload, focusIfInTo, rowError, startUpload, takeImported, uploadOf } = await import('./upload.js');
 
 /** A PUT the test settles by hand, reporting progress through `progress`. */
 function fakePut() {
@@ -110,6 +110,17 @@ describe('startUpload', () => {
     b.settle();
     expect(await second).toBe('imported');
     expect(uploadOf(5)).toBeNull();
+  });
+
+  it('remembers the import it registered, once, so the To row can say it was checked', async () => {
+    const p = fakePut();
+    const done = startUpload(9, file(), p.put);
+    await tick();
+    p.settle();
+    await done;
+    expect(takeImported(9, 41)).toBe(false); // another import
+    expect(takeImported(9, 42)).toBe(true);
+    expect(takeImported(9, 42)).toBe(false); // said once
   });
 
   it('campaigns are separate', async () => {

@@ -246,7 +246,7 @@ export function RunStatusPage() {
               {phase === 'sending' && (
                 <>
                   <progress
-                    className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
+                    className="h-2 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
                     value={r.done}
                     max={Math.max(run.recipientCount, 1)}
                     aria-label="Sending progress"
