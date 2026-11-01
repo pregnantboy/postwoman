@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Breakable } from '../campaigns/Breakable.js';
+import { FieldChip } from '../campaigns/Envelope.js';
 import { api } from '../api.js';
 
 // Recipient review (S-041, J3 item 4, D-008, D-083, D-088; mockups/recipients-step.html states 5-9,
@@ -120,10 +121,11 @@ export function FieldChecks({
   onEditMessage?: () => void;
 }) {
   // Column names break after underscores, not mid-word (UX-39 L1).
+  // Field and column names as field chips, breaking after underscores (recipients.html #review-missing, UX-39 L1).
   const code = (s: string) => (
-    <code className="rounded bg-muted px-1">
+    <FieldChip wrap>
       <Breakable text={s} />
-    </code>
+    </FieldChip>
   );
   return (
     <section aria-labelledby="fields" className="space-y-2">

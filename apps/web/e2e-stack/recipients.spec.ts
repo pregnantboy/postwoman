@@ -13,6 +13,8 @@ const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('iframe[title="Email preview"]').analyze()).violations).toEqual([]);
 mkdirSync('ux-review', { recursive: true });
 async function shot(page: Page, state: string) {
+  // A dialog's first frame is at opacity 0 (sheet-in): wait until every open one has drawn.
+  await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].every((e) => getComputedStyle(e).opacity === '1'));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `ux-review/fe80-${state}-1280x720.png` });
   await page.setViewportSize({ width: 320, height: 900 });

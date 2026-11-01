@@ -247,7 +247,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
         </header>
 
         {/* DOM order picker, test, letter (D-123 R4); wide, the letter sits left across both rows. */}
-        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_20rem] md:[grid-template-areas:'picker_test'_'letter_test']">
+        <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] md:[grid-template-areas:'picker_test'_'letter_test']">
           <section aria-labelledby="pv-h" className={`grid content-start gap-3 bg-muted px-6 max-sm:px-4 md:[grid-area:picker] ${picking ? 'pt-5' : ''}`}>
             <h3 id="pv-h" className="sr-only">
               Preview

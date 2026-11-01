@@ -80,9 +80,9 @@ export function Postmark({ tone, title, children }: { tone: keyof typeof TONE; t
   );
 }
 
-/** A field name as a chip (navy soft, navy 600, 4 px; DESIGN.md field chips). */
-export function FieldChip({ children }: { children: ReactNode }) {
-  return <span className="rounded-sm bg-accent px-1 font-semibold whitespace-nowrap text-primary">{children}</span>;
+/** A field name as a chip (navy soft, navy 600, 4 px; DESIGN.md field chips). `wrap` lets a long name break. */
+export function FieldChip({ children, wrap }: { children: ReactNode; wrap?: boolean }) {
+  return <span className={`rounded-sm bg-accent px-1 font-semibold text-primary [box-decoration-break:clone] ${wrap ? '' : 'whitespace-nowrap'}`}>{children}</span>;
 }
 
 /** Text with each {{field}} drawn as a field chip (navy soft, navy 600, 4 px; DESIGN.md ledger "Raw {{clinic}}"). */

@@ -24,6 +24,8 @@ const sql = (text: string) =>
   execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 mkdirSync('ux-review', { recursive: true });
 async function shot(page: Page, state: string) {
+  // A dialog's first frame is at opacity 0 (sheet-in): wait until every open one has drawn.
+  await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].every((e) => getComputedStyle(e).opacity === '1'));
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `ux-review/fe78-${state}-1280x720.png` });
   await page.setViewportSize({ width: 320, height: 900 });
