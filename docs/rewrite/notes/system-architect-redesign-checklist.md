@@ -639,3 +639,23 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 | D-128 (4) copy | `TestDialog.tsx:242` and `SendDialog.tsx:46` both read "Something on the campaign changed. Check it and try again." (unit `SendDialog.test.ts:32`) |
 
 **Open:** none for the build. Outside it: S-033 server-side image-host check (P0, next sprint); migration 0009 to apply on the stack DB when the human next rebuilds.
+
+## I. Citizen email (S-132 UX-53, SA-50, 2026-11-01, mockups at 7a16483)
+
+Theme: `packages/templating/src/theme/index.ts` `renderEmail()`. Builder: fullstack-engineer-2 (FE-92). Mockups: `envelope/email.html`
+(A), `envelope/email-letterhead.html` (B), diffed against `envelope/email-current.html`. The only drift from today's theme in A is visual:
+radius, heading scale, cell `<p>` margins, and table border colour and header fill set in `<style>` (the stored HTML is untouched).
+
+| # | Decision | Invariant | Test today | SA-50 |
+|---|---|---|---|---|
+| I1 | D-085 | Masthead first and always on, text "Singapore Government emails are sent from .gov.sg addresses", crest from `${assetOrigin}/email/sg-crest-red-32.png` | `theme/index.test.ts:113` + snapshot | pass (A, B) |
+| I2 | P-16, D-091 | Preheader = preview text if set, else the body's text cut at 200 characters on a space (`preheaderOf`); then the zero-width spacer | snapshot | pass. The mockup hard-codes its preheader (`_gen/email.py:8`); FE-92 keeps `preheaderOf`, not the mock's text |
+| I3 | S-034 | Footer: `sentBy()`, `FOOTER_NOTICE`, Unsubscribe link to the per-recipient `unsubLink`, `BUILT_BY`, all verbatim; the text part carries the same lines | snapshot | pass |
+| I4 | theme test | `fromName` is escaped wherever it's shown (footer, and B's letterhead if chosen) | `theme/index.test.ts:103-106` | B: FE-92 adds the letterhead to that test, and leaves the row out when `fromName` is blank, as drawn |
+| I5 | H8, D-085 (3) | No `@font-face`, `@import`, CSS variables or non-PNG images; no web font loaded | none | pass (grep of both files: 0). Add a theme unit assertion in FE-92, since this phase touches the theme (H8's condition) |
+| I6 | D-127, S-033 | The theme adds no image but the crest; officer images are only what S-033 allows | S-033 tests (FE-88) | pass |
+| I7 | rendering | The stored body is inserted as is; the theme's `<style>` may restyle it (`!important` border colour only), never rewrite it, so preview, test and send stay byte-identical for one row | `test-send.ts` `themedFor` one chain | pass. A table drawn without borders stays borderless (`border-color` adds no border) |
+| I8 | a11y | `role="article"`, `lang`, layout tables `role="presentation"`, `color-scheme: light` | snapshot | pass |
+
+**For the PM (B only):** the letterhead shows the sender name a third time and adds "via Postman" text; whether the text part gets a
+letterhead line is unruled (today's text part has none).
