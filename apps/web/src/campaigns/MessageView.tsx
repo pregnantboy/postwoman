@@ -285,6 +285,17 @@ function IdleBody({
   describedBy?: string;
 }) {
   const body = useMemo(() => drawn(html, known), [html, known]);
+  // React's onBeforeInput isn't the native event (react-dom builds it from keypress, paste and the like),
+  // so Delete, cut, undo and spell-check replacements would still edit the DOM: the native one refuses
+  // every edit but an IME composing (D-128 (1), SA-43).
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const refuse = (e: InputEvent) => !e.isComposing && e.preventDefault();
+    el.addEventListener('beforeinput', refuse);
+    return () => el.removeEventListener('beforeinput', refuse);
+  }, []);
   return (
     <div className="rte rte-idle">
       {!readOnly && (
@@ -328,7 +339,8 @@ function IdleBody({
           // the DOM is put back once its text is in the buffer.
           contentEditable={!readOnly}
           suppressContentEditableWarning
-          onBeforeInput={(e) => !(e.nativeEvent as InputEvent).isComposing && e.preventDefault()}
+          ref={box}
+          onDrop={(e) => e.preventDefault()}
           onCompositionEnd={(e) => {
             onComposed(e.data);
             if (body) e.currentTarget.innerHTML = body;

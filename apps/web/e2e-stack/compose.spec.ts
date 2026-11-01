@@ -88,6 +88,28 @@ test('text composed with an IME while the editor loads is kept (D-129)', async (
   await expect(body).toBeFocused();
 });
 
+test('Delete, cut and undo before the editor loads change nothing, so nothing reverts (D-128 (1), SA-43)', async ({ page }) => {
+  const release = await heldEditor(page);
+  await signIn(page);
+  await page.goto(`/campaigns/${await draftWith(page, '<p>Start here</p>')}`);
+  const body = page.getByRole('textbox', { name: 'Message' });
+  await body.focus();
+  const selectWord = () =>
+    body.evaluate((el) => {
+      const text = el.querySelector('p')!.firstChild!;
+      getSelection()!.setBaseAndExtent(text, 0, text, 5);
+    });
+  await selectWord();
+  await page.keyboard.press('Delete');
+  await selectWord();
+  await page.keyboard.press('ControlOrMeta+x');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(body).toHaveText('Start here'); // refused while it loads, never shown as gone
+  release();
+  await toolbarReady(page);
+  await expect(body).toHaveText('Start here');
+});
+
 test('a toolbar button pressed before the editor loads runs once it does (D-128 (1))', async ({ page }) => {
   const release = await heldEditor(page);
   await signIn(page);
