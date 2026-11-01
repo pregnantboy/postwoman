@@ -42,7 +42,7 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | PM-5 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | ongoing |
-| PM-6 | Human gate on the S-132 mockups and the email design | UX-52, UX-53, FE-82, FE-90, SA-50, IE-44 | Envelope Mockups artifact republished | Human go-ahead (or changes) logged before any S-132 code | todo |
+| PM-6 | Human gate on the S-132 mockups and the email design | UX-52, UX-53, FE-82, FE-90, SA-50, IE-44 | Envelope Mockups artifact republished | Human go-ahead (or changes) logged before any S-132 code | waiting on the human (artifact v14 published) |
 
 ## S-132 + S-033: system-architect
 
