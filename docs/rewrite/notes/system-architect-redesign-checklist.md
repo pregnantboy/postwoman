@@ -588,3 +588,13 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 | 1 other edits on the now-editable idle body | minor fail | `MessageView.tsx` `onBeforeInput` | React's `onBeforeInput` is synthesised from `compositionend`, `keypress`, `textInput` and `paste` (react-dom 19.3.1 `registerTwoPhaseEvent("onBeforeInput", …)`), not the native `beforeinput`. So Delete, Ctrl/Cmd+X, Ctrl/Cmd+Z, drag-and-drop and spell-check replacements still edit the idle DOM; the editor then loads the saved HTML and the edit silently reverts (D-128 (1): no lost edits). Fix: a native `beforeinput` listener on the element (refuse unless `isComposing`) plus `onDrop` preventDefault; e2e: select a word, press Delete and Cmd+X during a held load, assert the text after load matches what the officer saw |
 | Toolbar notes (86a6b8b) | pass | idle toolbar `onKeyDown`; `compose.spec.ts` | Backspace on a button deletes nothing; toolbar typing pinned in the repo |
 | D-130 header order | pass | `CampaignPage.tsx`, `sections.tsx` | Send reason above the test line; `aria-describedby` unchanged |
+
+### D-128 (3)-(6), D-130 (3): fullstack-engineer-2, 3fdad83
+
+| # | Result | Where | Note |
+|---|---|---|---|
+| 3 | pass | `TestDialog.tsx:151-212` | Preview error and any preview not for the selected row block the test (`previewReady`); preview cleared on row change; with a file there is always a `rowNo`; e2e 503 → note, unavailable → Try again → live |
+| 4 | pass | `TestDialog.tsx:238-242` | The 409's blockers render at once via `blockerLine` and block until reopened; reload, recipients and review refreshed, each failure caught; e2e with failing reloads still names the blocker. Fallback line "Something on the campaign changed. Check it and try again" is new copy (only when the 409 has no blockers) |
+| 5 | pass | `upload.ts:85-165`; `UploadDialog.tsx` | Cancel dropped before `POST /imports`; `registering` shows "Checking… <file>, uploaded." with no Cancel; leave prompt keys on `uploading` only; owner token separate from cancel, so a replacement can't be overwritten; unit and stack tests |
+| 6 | pass | `TestDialog.tsx:62`, `:226-229` | `rememberAddresses` guarded, after the result; unit and stack tests with a throwing `setItem` still show "Test sent" |
+| D-130 (3) | pass | `SendDialog.tsx`, `RunStatus.tsx`, `ReviewPanel.tsx` | Type tokens only |
