@@ -282,7 +282,12 @@ function IdleBody({
   return (
     <div className="rte rte-idle">
       {!readOnly && (
-        <div role="toolbar" aria-label="Message formatting" className="rte-toolbar flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-10 py-2 max-sm:px-4" onFocus={onWake} onPointerDown={onWake}>
+        <div role="toolbar" aria-label="Message formatting" className="rte-toolbar flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-10 py-2 max-sm:px-4"
+          onFocus={onWake}
+          onPointerDown={onWake}
+          // Typing into the toolbar before it loads lands in the text, as it did; Enter and Space still press the button.
+          onKeyDown={(e) => e.key !== ' ' && e.key !== 'Enter' && onKey(e)}
+        >
           {IDLE.map((item, i) => [
             item.sep && <span key={`s${i}`} className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />,
             <button key={i} type="button" tabIndex={i === 0 ? 0 : -1} aria-label={item.label} onClick={() => onCommand(item.label)} className="inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-sm px-2 text-sm text-ink-soft [&_svg]:size-4">
