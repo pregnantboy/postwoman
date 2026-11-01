@@ -1096,7 +1096,7 @@ put ids in the log line as plain properties.
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
 | `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
-| `images_dropped` (count, S-033, IE-42, D-134) | worker-send, once per chunk: images the renderer removed (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (campaign id, run id and count, no host, no URL; note I5) when an officer asks why an image is missing |
+| `images_dropped` (count, S-033, IE-42, D-134) | worker-send, once per chunk: images the renderer removed (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (run id, chunk no and count, like every worker-send line; no host, no URL; note I5; the run gives the campaign) when an officer asks why an image is missing |
 | `job_failed` (count) | worker-send and worker-jobs (alarm on both `service` values), BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
