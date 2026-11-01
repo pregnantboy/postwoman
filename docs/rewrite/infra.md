@@ -415,7 +415,11 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
     each under the same conditions (idle and hover preloads stubbed, so "no fetch before input" is meaningful): printable
     keys, Backspace ("Help!"), Enter (two paragraphs), paste, Bold pressed during the load then applied, and readiness
     leaves focus on Subject when the officer has moved there. No editor fetch before input; no editor modulepreload.
-    Home JS 146.2 kB gzip. At 336ae4f (before) Backspace, Enter and paste were lost.
+    Home JS 146.2 kB gzip. At 336ae4f (before) Backspace, Enter and paste were lost. **D-129 at 86a6b8b: pass** (with ab9c7e4):
+    an IME composition (CDP) during the load, then typed text, kept once and in order ("你好 ok"), plus all the cases
+    above, 3 of 3 each; home JS 146.2 kB. The idle body is now `contentEditable` only to catch composition: paste stays
+    plain text (`MessageView.tsx:103-106`) and every non-composing `beforeinput` is cancelled (`:331`), which also
+    stops a dropped HTML fragment reaching the app DOM before the editor loads.
 - **Officer images in the message (D-127, amends D-111 (1) for `img-src` only).** Under the real CSP, images from the
   allowed hosts were blocked on the compose sheet (`img-src 'self' data:`), in both the read-only body and the editor;
   the preview iframe (own CSP, `img-src https:`) and sent emails were fine. No test caught it: the web e2e runs on
