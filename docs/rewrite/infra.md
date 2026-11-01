@@ -411,7 +411,11 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
     idle body unmounts). Fixed in afad8c9 (`useLayoutEffect` hand-off, synchronous `view.focus()`): 8 of 8 runs at 6x
     CPU throttle, the editor chunk delayed 600 ms, 10 ms per key, kept every key; `apps/web/e2e-stack/compose.spec.ts`
     pins it on a production build. **Printable keys only** (SA-45): Backspace, Enter, paste and the toolbar wake during
-    the load are reopened by D-128 (1) and re-checked on that range.
+    the load are reopened by D-128 (1) and re-checked on that range. **D-128 (1), (2) at 488e3c2: pass**, 3 of 3 runs
+    each under the same conditions (idle and hover preloads stubbed, so "no fetch before input" is meaningful): printable
+    keys, Backspace ("Help!"), Enter (two paragraphs), paste, Bold pressed during the load then applied, and readiness
+    leaves focus on Subject when the officer has moved there. No editor fetch before input; no editor modulepreload.
+    Home JS 146.2 kB gzip. At 336ae4f (before) Backspace, Enter and paste were lost.
 - **Officer images in the message (D-127, amends D-111 (1) for `img-src` only).** Under the real CSP, images from the
   allowed hosts were blocked on the compose sheet (`img-src 'self' data:`), in both the read-only body and the editor;
   the preview iframe (own CSP, `img-src https:`) and sent emails were fine. No test caught it: the web e2e runs on
