@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { api, ApiError, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../shell.js';
@@ -113,7 +114,7 @@ export function CampaignLayout() {
       </Page>
     );
   }
-  if (!draft) return <p role="status">{slow ? 'Loading campaign…' : ''}</p>;
+  if (!draft) return <LoadingSheet slow={slow} />;
   return <Draft key={draft.id} initial={draft} />;
 }
 
@@ -250,6 +251,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
       <p className="sr-only" role="status">
         <span key={said.n}>{said.text}</span>
       </p>
+      {draft.status === 'draft' && <BackLink />}
       {/* Above the sheet and as wide as it (campaign-v4.html #conflict). */}
       {conflict && (
         <div className="mx-auto max-w-[60rem]">
@@ -483,5 +485,55 @@ function LeaveDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** Back to the list, above everything on the draft page (campaign-v4.html). */
+function BackLink() {
+  return (
+    <Link to="/campaigns" className="mb-4 inline-block text-muted-foreground underline underline-offset-[0.16em] hover:text-primary">
+      Back to campaigns
+    </Link>
+  );
+}
+
+/**
+ * The draft while it loads (campaign-v4.html #loading): the shell, the back link and the sheet on
+ * skeletons. Send isn't drawn at all, so it never shows live or unavailable before the blockers are known.
+ */
+function LoadingSheet({ slow }: { slow: boolean }) {
+  const row = (
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-4 border-b border-border px-10 py-4 max-sm:grid-cols-1 max-sm:px-4">
+      <Skeleton className="h-4 w-16" />
+      <Skeleton className="h-4 w-3/4" />
+    </div>
+  );
+  return (
+    <Page title="Campaign" heading={null}>
+      <BackLink />
+      <p role="status" className="mx-auto mb-4 max-w-[60rem] text-muted-foreground empty:hidden">
+        {slow ? 'Loading campaign…' : ''}
+      </p>
+      <div aria-hidden="true" className="relative mx-auto max-w-[60rem] rounded-[3px] border border-border bg-card before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:bg-brand-kraft">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-10 pt-6 pb-4 max-sm:px-4">
+          <Skeleton className="h-9 w-80 max-w-full" />
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-40 rounded-full" />
+            <Skeleton className="h-10 w-24 rounded-full" />
+          </div>
+        </div>
+        <div className="border-t border-border">
+          {row}
+          {row}
+          {row}
+        </div>
+        <Skeleton className="h-12 rounded-none" />
+        <div className="grid gap-3 px-10 py-6 max-sm:px-4">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </div>
+    </Page>
   );
 }

@@ -23,6 +23,14 @@
   font-weight: 500;
   white-space: nowrap;
 }
+/* The toolbar's last item (Insert field) opens its tip leftwards, wrapping, so it stays on screen (UX-49). */
+.rte-item.ml-auto > .rte-tip {
+  left: auto;
+  right: 0;
+  width: max-content;
+  max-width: 16rem;
+  white-space: normal;
+}
 .rte-item:hover > .rte-tip,
 .rte-item:has(> button:focus-visible) > .rte-tip {
   display: block;

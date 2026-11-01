@@ -8,6 +8,7 @@ import {
   BaselineIcon,
   BoldIcon,
   BracesIcon,
+  ChevronDownIcon,
   CircleAlertIcon,
   ImageIcon,
   IndentDecreaseIcon,
@@ -85,10 +86,15 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
     }
   };
 
-  const problem = (f: Field) => fixes.find((b) => b.field === f);
+  // A field's flag note waits until the officer leaves it (D-124 (4)): no error for a `{{` still being typed.
+  // Send's reason follows the edit live.
+  const [typing, setTyping] = useState<Field | null>(null);
+  const change = (f: Field, value: string) => (setTyping(f), edit({ [f]: value }));
+  const left = (f: Field) => (setTyping(null), leave(f));
+  const problem = (f: Field) => (typing === f ? undefined : fixes.find((b) => b.field === f));
   const emptyBody = !!message.bodyHtml && !textOf(message.bodyHtml);
-  const bodyError = problem('bodyHtml')?.text ?? (problem('subject') || problem('previewText') ? undefined : fixes.find((b) => !b.field)?.text);
-  const idle = <IdleBody html={message.bodyHtml ?? ''} readOnly={readOnly} onWake={wake} onKey={keep} describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined} />;
+  const bodyError = typing === 'bodyHtml' ? undefined : (problem('bodyHtml')?.text ?? (problem('subject') || problem('previewText') ? undefined : fixes.find((b) => !b.field)?.text));
+  const idle = <IdleBody html={message.bodyHtml ?? ''} known={fields} readOnly={readOnly} onWake={wake} onKey={keep} describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined} />;
   return (
     <div onPointerEnter={() => void load()}>
       <MessageRow label="Subject" htmlFor="subject">
@@ -97,8 +103,8 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
           id="subject"
           value={message.subject ?? ''}
           readOnly={readOnly}
-          onChange={(e) => edit({ subject: e.target.value })}
-          onBlur={() => leave('subject')}
+          onChange={(e) => change('subject', e.target.value)}
+          onBlur={() => left('subject')}
           aria-invalid={problem('subject') ? true : undefined}
           aria-describedby={cn(problem('subject') && 'msg-flag-subject', 'subject-hint')}
           className="text-section font-semibold"
@@ -121,8 +127,8 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
           value={message.previewText ?? ''}
           maxLength={PREVIEW_TEXT_MAX}
           readOnly={readOnly}
-          onChange={(e) => edit({ previewText: e.target.value })}
-          onBlur={() => leave('previewText')}
+          onChange={(e) => change('previewText', e.target.value)}
+          onBlur={() => left('previewText')}
           aria-invalid={problem('previewText') ? true : undefined}
           aria-describedby={cn(problem('previewText') && 'msg-flag-previewText', 'previewText-hint')}
         />
@@ -146,8 +152,8 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
             onReady={() => setReady(true)}
             onSheet
             value={message.bodyHtml ?? ''}
-            onChange={(html) => edit({ bodyHtml: html })}
-            onBlur={() => leave('bodyHtml')}
+            onChange={(html) => change('bodyHtml', html)}
+            onBlur={() => left('bodyHtml')}
             readOnly={readOnly}
             labelledBy="msg-body-label"
             describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined}
@@ -205,11 +211,11 @@ function Loading({ show, children }: { show: boolean; children: ReactNode }) {
 
 // The toolbar's buttons in the editor's order, inert (no pressed or unavailable look) until it loads.
 const IDLE: { label: string; glyph: ReactNode; sep?: boolean }[] = [
-  { label: 'Text style: Normal text', glyph: 'Normal text' },
+  { label: 'Text style: Normal text', glyph: <>Normal text<ChevronDownIcon /></> },
   { label: 'Bold', glyph: <BoldIcon />, sep: true },
   { label: 'Italic', glyph: <ItalicIcon /> },
   { label: 'Underline', glyph: <UnderlineIcon /> },
-  { label: 'Text colour: Default', glyph: <BaselineIcon /> },
+  { label: 'Text colour: Default', glyph: <><BaselineIcon /><ChevronDownIcon /></> },
   { label: 'Align left', glyph: <AlignLeftIcon />, sep: true },
   { label: 'Align centre', glyph: <AlignCenterIcon /> },
   { label: 'Align right', glyph: <AlignRightIcon /> },
@@ -224,8 +230,8 @@ const IDLE: { label: string; glyph: ReactNode; sep?: boolean }[] = [
 ];
 
 /** The saved body drawn as the editor draws it, with fields as chips; focusable, so using it loads the editor. */
-function IdleBody({ html, readOnly, onWake, onKey, describedBy }: { html: string; readOnly: boolean; onWake: () => void; onKey: (e: KeyboardEvent) => void; describedBy?: string }) {
-  const body = useMemo(() => drawn(html), [html]);
+function IdleBody({ html, known, readOnly, onWake, onKey, describedBy }: { html: string; known: string[]; readOnly: boolean; onWake: () => void; onKey: (e: KeyboardEvent) => void; describedBy?: string }) {
+  const body = useMemo(() => drawn(html, known), [html, known]);
   return (
     <div className="rte rte-idle">
       {!readOnly && (
@@ -241,6 +247,7 @@ function IdleBody({ html, readOnly, onWake, onKey, describedBy }: { html: string
           <button type="button" tabIndex={-1} aria-label="Insert field" className="ml-auto inline-flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 text-sm font-semibold text-primary max-sm:ml-0 [&_svg]:size-4">
             <BracesIcon aria-hidden="true" />
             Insert field
+            <ChevronDownIcon aria-hidden="true" />
           </button>
         </div>
       )}
@@ -268,7 +275,7 @@ function IdleBody({ html, readOnly, onWake, onKey, describedBy }: { html: string
  * (the server sanitises it on save, packages/core/src/campaigns/index.ts saveMessage; this is belt and
  * braces, since style-src allows https:), and each `{{field}}` drawn as the editor's chip.
  */
-function drawn(html: string): string {
+function drawn(html: string, known: string[]): string {
   if (!textOf(html) && !/<img/i.test(html)) return '';
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script, style, link, meta, base, iframe, object, embed, form, input, button').forEach((el) => el.remove());
@@ -285,8 +292,14 @@ function drawn(html: string): string {
     parts.forEach((p, i) => {
       if (i % 2 === 0) return p && frag.append(p);
       const chip = doc.createElement('span');
-      chip.className = 'field-token';
-      chip.textContent = p.replace(/\s/g, '');
+      // The editor's chip (extensions.ts addNodeView, markUnknown): flagged once a file is checked (D-083).
+      const name = p.replace(/[{}\s]/g, '');
+      const unknown = known.length > 0 && !known.includes(name.toLowerCase());
+      chip.className = unknown ? 'field-token unknown' : 'field-token';
+      chip.dataset.field = name;
+      chip.innerHTML = '<span class="sr-only">field: </span><span aria-hidden="true">{{</span><span></span><span aria-hidden="true">}}</span><span class="sr-only"></span>';
+      chip.children[2]!.textContent = name;
+      chip.lastElementChild!.textContent = unknown ? ', not in your recipients' : '';
       frag.append(chip);
     });
     t.replaceWith(frag);

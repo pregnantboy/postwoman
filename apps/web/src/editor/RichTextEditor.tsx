@@ -399,8 +399,8 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
       // Visible tooltip on hover and keyboard focus (title only shows on hover). aria-hidden: the
       // name is already aria-label and the shortcut aria-keyshortcuts.
       const named = item.shortcut ? `${item.label} (${item.shortcut.replace('Control', isMac ? 'Cmd' : 'Ctrl')})` : item.label;
-      // Unavailable: the reason shows in the tooltip too, not only to screen readers (D-124 (2)).
-      const tip = item.unavailable ? `${named}. ${item.unavailable}` : named;
+      // Unavailable: the tooltip shows the reason, not only to screen readers (D-124 (2), UX-49).
+      const tip = item.unavailable || named;
       const why = (
         <>
           <span className="rte-tip" aria-hidden="true">

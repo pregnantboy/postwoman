@@ -312,10 +312,10 @@ test('at 320 the picker, then the test, then the letter; wide, the letter sits l
   }
   await page.screenshot({ path: 'ux-review/fe78-open-320.png' });
   await page.keyboard.press('Escape');
-  // "Preview and test" and Send sit side by side at 320 (D-120 (2)), both on screen.
+  // At 320, Send sits right of "Preview and test" or wraps under it, inside the sheet (D-120 (2), UX-49).
   const sendB = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!;
   const previewB = (await opener(page).boundingBox())!;
-  expect(previewB.x + previewB.width).toBeLessThanOrEqual(sendB.x);
-  expect(sendB.x + sendB.width).toBeLessThanOrEqual(320);
+  expect(previewB.x + previewB.width <= sendB.x || previewB.y + previewB.height <= sendB.y).toBe(true);
+  expect(sendB.x + sendB.width).toBeLessThanOrEqual(320 - 16);
   await page.screenshot({ path: 'ux-review/fix-longnames-page-320.png', fullPage: true });
 });

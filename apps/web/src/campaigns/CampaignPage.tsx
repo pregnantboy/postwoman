@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { CircleCheckIcon, EyeIcon, SendIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -63,15 +63,13 @@ function DraftPage() {
   // unavailable on a ready campaign, nor live on a blocked one.
   const known = recipients.state !== null && (!recipients.state.ready || recipients.review !== null);
   // The leading row: To, then From, then Message (D-118 (1), D-123); a test never leads (D-106).
-  const next = (['to', 'from', 'message'] as const).find((s) => status(s) !== 'done');
+  // Only a part still to do leads; uploading, checking or flagged To isn't "Next" (campaign-v4.html, UX-49).
+  const next = (['to', 'from', 'message'] as const).find((s) => status(s) === 'todo');
   const firstOpen = () => SECTIONS.find((s) => s !== 'test' && status(s) !== 'done');
   const toFixes = fixes('to').filter((b) => !b.text.startsWith('Fix your recipients file')); // RecipientsLine says that one
 
   return (
     <>
-      <Link to="/campaigns" className="mb-4 inline-block text-muted-foreground underline underline-offset-[0.16em] hover:text-primary">
-        Back to campaigns
-      </Link>
       {readOnly && (
         <p id="ro-why" className="sr-only">
           Load the latest version first.
@@ -106,7 +104,7 @@ function DraftPage() {
             </Button>
           </div>
           <div className="col-start-2 row-span-2 row-start-1 grid justify-items-end gap-1 self-start text-right max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-items-start max-sm:text-left">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2 max-sm:justify-start">
               <Button
                 type="button"
                 variant="outline"
