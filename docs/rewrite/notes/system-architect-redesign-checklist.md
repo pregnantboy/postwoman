@@ -545,3 +545,16 @@ My run at 8577baa: typecheck and lint clean. e2e results are the author's. Inter
 | "Nobody yet." after a first upload | minor fail | `upload.ts` `startUpload` (`mine(null)` before the caller's `recipients.refresh()`); `e2e-stack/campaign.ts` `upload()` | The helper now waits past it, but the officer still sees the To row drop back to "Nobody yet." with Upload recipients (and Send's "To send: add recipients.") between registering the import and the next recipients load. Keep the row in its uploading/checking look until that refresh lands (e.g. clear the store after the refresh), and assert in the e2e that "Nobody yet." never shows after the choice |
 | Visual changes, `ux-states.spec.ts` | pass | | Styling and state shots only; no assertion dropped (`test-send.spec.ts` change is the helper) |
 | "Nobody yet." flash (d4c5429) | pass | `upload.ts` `startUpload(…, onImported)`; `uploadStore.test.ts`; `recipients.spec.ts` | The recipients reload runs before the store clears (guarded by `mine`, so a replacing upload is safe); a failed reload doesn't fail the upload. Stack test observes `#sec-to` from the choice on and fails on any "Nobody yet." (author checked it fails without the fix) |
+
+### PM-3 Codex findings to verify (D-128, 778c166)
+
+Three of these went past my reviews: 3 (I passed f7f148a without checking that a preview error is a test blocker; D-122 (3) lists it), 4 (I accepted the silent test_blocked path as rare; the blockers in the 409 body were discarded, and an unchanged import doesn't refresh counts), 5 (ef2151b fixed only the pre-POST boundary; cancel stays offered during POST /imports, which can't be undone). Checks per fix range:
+
+| # | Owner | Pass when |
+|---|---|---|
+| 1 | fullstack-engineer | Delayed-chunk e2e: Backspace and Enter edit the buffer in order (`ab⌫c` → `ac`), paste is kept, a toolbar wake (Bold or Insert field) runs once ready; IME waits behind "Loading editor…" |
+| 2 | fullstack-engineer | Ready editor takes focus only if focus is still on the idle body or toolbar; e2e: Shift+Tab to Preview text during load, focus stays there and typing lands there |
+| 3 | fullstack-engineer-2 | Preview error is a described test blocker with Try again; Send test released only when the selected row's preview is ready; stale preview cleared on row change; POST always carries the shown `rowNo`; e2e with a 503 on /preview asserts no POST |
+| 4 | fullstack-engineer-2 | 409 `test_blocked` renders the response's blockers at once, even if both reloads fail; review counts refreshed explicitly; e2e with failing reloads |
+| 5 | fullstack-engineer-2 | From POST /imports on, no Cancel upload and the leave prompt isn't "cancel the upload"; To row shows "Checking…"; test delays /imports and asserts no Cancel |
+| 6 | fullstack-engineer-2 | Saving addresses can't change the result: `setItem` guarded; unit test with a throwing storage shows success |
