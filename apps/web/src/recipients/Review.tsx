@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
-import { CircleCheckIcon, CircleXIcon, DownloadIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
 import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview, ReviewCounts } from '@postwoman/contracts';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -10,9 +9,10 @@ import { Breakable } from '../campaigns/Breakable.js';
 import { FieldChip } from '../campaigns/Envelope.js';
 import { api } from '../api.js';
 
-// Recipient review (S-041, J3 item 4, D-008, D-083, D-088; mockups/recipients-step.html states 5-9,
-// campaign-page.html #to-review). Counts come from the server's one classification (SA-23 P-3), held
-// once for the page by useRecipients (SA-29 S1); this only shows them.
+// Recipient review (S-041, J3 item 4, D-008, D-083, D-088), drawn as ux/redesign/envelope/recipients.html
+// #review-invalid, #review-missing and #review-find (D-133 (4), s132-audit.md §3). Counts come from the
+// server's one classification (SA-23 P-3), held once for the page by useRecipients (SA-29 S1); this only
+// shows them.
 
 const n = (x: number) => x.toLocaleString('en');
 /** Rows that won't get the email: repeated ones only when removed (D-008). */
@@ -27,20 +27,19 @@ export const REASON: Record<InvalidReason, string> = {
 
 export function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow[]; total: number; href: string }) {
   return (
-    <Card className="space-y-3 p-5" id={id}>
-      <h3 className="font-sans font-semibold">{plural(total, 'invalid address', 'invalid addresses')}</h3>
+    <section className="grid gap-2" id={id} aria-labelledby={`${id}-h`}>
+      <h3 id={`${id}-h`} className="text-base font-semibold">
+        {plural(total, 'invalid address', 'invalid addresses')}
+      </h3>
       <RowsTable caption="Invalid addresses. Row numbers match your spreadsheet: row 1 is the header." captionHidden rows={rows} columns={[]} reason />
       <p className="text-sm text-muted-foreground">
-        {rows.length < total ? `Showing the first ${n(rows.length)} of ${n(total)}.` : `Showing all ${n(total)}.`} The download has all of them, with a "reason" column.
-      </p>
-      <p>
-        <a href={href} className="font-semibold text-primary underline underline-offset-3">
-          <DownloadIcon className="mr-1 inline size-4 -translate-y-px" aria-hidden="true" />
+        {rows.length < total ? `Showing the first ${n(rows.length)} of ${n(total)}.` : `Showing all ${n(total)}.`} The download has all of them, with a "reason" column.{' '}
+        <a href={href} className="text-primary underline underline-offset-3">
           Download {plural(total, 'invalid row', 'invalid rows')} (CSV)
         </a>
       </p>
       <p className="text-sm">To send to them, fix the addresses in your file and upload it again. If you don't, they're left out and everyone else still gets the email.</p>
-    </Card>
+    </section>
   );
 }
 
@@ -52,6 +51,9 @@ function statusText(r: RecipientRow): string {
   if (r.status === 'blacklisted') return "Bounced or reported as spam before, won't receive";
   return 'Will receive';
 }
+
+/** A column name before its value, only where the rows stack (recipients.html .pfx). */
+const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground sm:hidden">{children}</span>;
 
 function RowsTable({
   caption,
@@ -69,36 +71,69 @@ function RowsTable({
   status?: boolean;
 }) {
   const empty = <em className="text-muted-foreground">empty</em>;
-  // Row numbers stay narrow on one line (UX-27 M2); Status comes right after recipient (D-088).
-  const rowCol = 'w-px whitespace-nowrap text-right tabular-nums';
+  // Row numbers stay narrow on one line (UX-27 M2); Status comes right after recipient (D-088). Under
+  // 40rem each row stacks: "Row 14" then the address on one line, then each value with its column name
+  // (recipients.html .wide-table, .pfx, as D-117 (2) for the list), so nothing scrolls sideways. The
+  // roles are explicit because the stacked grid drops the table semantics otherwise.
+  const rowCol = 'w-px whitespace-nowrap text-right font-semibold tabular-nums max-sm:col-start-1 max-sm:w-auto max-sm:text-left';
+  const cell = 'text-sm max-sm:col-span-full max-sm:h-auto max-sm:border-0 max-sm:p-0';
+  // Long values break anywhere; with many columns the card still scrolls sideways, so it's a labelled,
+  // focusable region that keyboard users can scroll (DESIGN.md Tables, 1.4.10; axe scrollable-region-focusable).
   return (
-    <Card className="overflow-x-auto">
-      <Table>
+    <Card role="region" aria-label={caption} tabIndex={0} className="overflow-x-auto max-sm:overflow-x-visible">
+      <Table role="table">
         <TableCaption className={captionHidden ? 'sr-only' : 'px-4 py-3 text-sm text-muted-foreground'}>{caption}</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col" className={rowCol}>
+        <TableHeader role="rowgroup" className="max-sm:hidden">
+          <TableRow role="row">
+            <TableHead role="columnheader" scope="col" className={rowCol}>
               Row
             </TableHead>
-            <TableHead scope="col">recipient</TableHead>
-            {status && <TableHead scope="col">Status</TableHead>}
-            {reason && <TableHead scope="col">Why we can't send</TableHead>}
+            <TableHead role="columnheader" scope="col">
+              recipient
+            </TableHead>
+            {status && (
+              <TableHead role="columnheader" scope="col">
+                Status
+              </TableHead>
+            )}
+            {reason && (
+              <TableHead role="columnheader" scope="col">
+                Why we can't send
+              </TableHead>
+            )}
             {columns.map((c) => (
-              <TableHead scope="col" key={c}>
+              <TableHead role="columnheader" scope="col" key={c}>
                 {c}
               </TableHead>
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody role="rowgroup">
           {rows.map((r) => (
-            <TableRow key={r.rowNo}>
-              <TableCell className={rowCol}>{n(r.rowNo)}</TableCell>
-              <TableCell>{r.params.recipient || empty}</TableCell>
-              {status && <TableCell>{statusText(r)}</TableCell>}
-              {reason && <TableCell>{REASON[r.reason ?? 'invalid_email']}</TableCell>}
+            <TableRow role="row" key={r.rowNo} className="max-sm:grid max-sm:border-b max-sm:border-border max-sm:last:border-b-0 max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-2 max-sm:gap-y-1 max-sm:px-4 max-sm:py-3">
+              <TableCell role="cell" className={`${cell} ${rowCol} max-sm:col-span-1`}>
+                <Prefix>Row </Prefix>
+                {n(r.rowNo)}
+              </TableCell>
+              <TableCell role="cell" className={`${cell} [overflow-wrap:anywhere] max-sm:col-span-1 max-sm:col-start-2 max-sm:row-start-1`}>
+                {r.params.recipient || empty}
+              </TableCell>
+              {status && (
+                <TableCell role="cell" className={cell}>
+                  <Prefix>Status </Prefix>
+                  {statusText(r)}
+                </TableCell>
+              )}
+              {reason && (
+                <TableCell role="cell" className={`${cell} text-ink-soft`}>
+                  {REASON[r.reason ?? 'invalid_email']}
+                </TableCell>
+              )}
               {columns.map((c) => (
-                <TableCell key={c}>{r.params[c] || empty}</TableCell>
+                <TableCell role="cell" key={c} className={`${cell} [overflow-wrap:anywhere]`}>
+                  <Prefix>{`${c} `}</Prefix>
+                  {r.params[c] || empty}
+                </TableCell>
               ))}
             </TableRow>
           ))}
@@ -117,8 +152,8 @@ export function FieldChecks({
   fields: FieldCheck[];
   otherColumns: string[];
   download: (kind: DownloadKind, field?: string) => string;
-  /** In the review panel: close it and go to the message on the sheet (D-118 (3)). */
-  onEditMessage?: () => void;
+  /** Close the review panel and go to the message on the sheet (D-118 (3)). */
+  onEditMessage: () => void;
 }) {
   // Column names break after underscores, not mid-word (UX-39 L1).
   // Field and column names as field chips, breaking after underscores (recipients.html #review-missing, UX-39 L1).
@@ -129,35 +164,29 @@ export function FieldChecks({
   );
   return (
     <section aria-labelledby="fields" className="space-y-2">
-      <h2 id="fields" className="font-sans text-xl font-semibold">
+      <h2 id="fields" className="text-section font-semibold">
         Fields in your message
       </h2>
       {!fields.length && <p>Your message has no fields.</p>}
       {fields.length > 0 && (
-        <Card className="px-5">
-          <ul>
+        // An unboxed list with 16px marks: check found, warning empty, the same warning in danger for missing.
+        <ul className="m-0 grid list-none gap-2 p-0">
             {fields.map(({ field, found, empty }) => (
-              <li key={field} className="grid grid-cols-[20px_1fr] gap-3 border-b border-border py-3 last:border-0">
+              <li key={field} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2">
                 {!found ? (
                   <>
-                    <CircleXIcon className="mt-0.5 size-5 text-danger" aria-hidden="true" />
+                    <TriangleAlertIcon className="size-4 translate-y-0.5 text-danger" aria-hidden="true" />
                     <div>
                       {code(field)} <strong>missing</strong>. Your message uses {code(`{{${field}}}`)}, but your file has no {code(field)} column. Add the column and upload the file again, or{' '}
-                      {onEditMessage ? (
-                        <Button variant="link" className="h-auto p-0 align-baseline" onClick={onEditMessage}>
-                          edit the message
-                        </Button>
-                      ) : (
-                        <Link to="../message" state={{ focusH1: true }}>
-                          edit the message
-                        </Link>
-                      )}
+                      <Button variant="link" className="h-auto p-0 align-baseline text-base font-normal" onClick={onEditMessage}>
+                        edit the message
+                      </Button>
                       . You can't send until this is fixed.
                     </div>
                   </>
                 ) : empty ? (
                   <>
-                    <TriangleAlertIcon className="mt-0.5 size-5 text-warning" aria-hidden="true" />
+                    <TriangleAlertIcon className="size-4 translate-y-0.5 text-warning" aria-hidden="true" />
                     <div>
                       {code(field)} found, but <strong>{plural(empty, 'row is', 'rows are')} empty</strong>. Their email will show nothing where {code(`{{${field}}}`)} is.{' '}
                       <a href={download('empty', field)} className="text-primary underline underline-offset-3">
@@ -167,14 +196,13 @@ export function FieldChecks({
                   </>
                 ) : (
                   <>
-                    <CircleCheckIcon className="mt-0.5 size-5 text-success" aria-hidden="true" />
+                    <CheckIcon className="size-4 translate-y-0.5 text-success" aria-hidden="true" />
                     <div>{code(field)} found. Every row has a value.</div>
                   </>
                 )}
               </li>
             ))}
-          </ul>
-        </Card>
+        </ul>
       )}
       {otherColumns.length > 0 && (
         <p className="text-sm text-muted-foreground">
@@ -206,7 +234,7 @@ export function FindRecipients({ campaignId, review, columns, collapseFirst }: {
   const clear = () => (setFound(null), setQ(''), document.getElementById('find')?.focus());
   return (
     <section aria-labelledby="peek" className="space-y-3">
-      <h2 id="peek" className="font-sans text-xl font-semibold">
+      <h2 id="peek" className="text-section font-semibold">
         Check a few recipients
       </h2>
       <form className="flex flex-wrap items-end gap-2" role="search" onSubmit={(e) => void find(e)}>

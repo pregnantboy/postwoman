@@ -329,7 +329,7 @@ function UploadZone({ onFile, button }: { onFile: (file: File) => void; button: 
   const [over, setOver] = useState(false);
   return (
     <div
-      className={`rounded-[calc(var(--radius)*1.4)] border-2 border-dashed px-6 py-8 text-center ${over ? 'border-primary bg-accent' : 'border-input bg-background'}`}
+      className={`rounded-lg border-2 border-dashed px-6 py-8 text-center ${over ? 'border-primary bg-accent' : 'border-input bg-background'}`}
       onDragOver={(e) => (e.preventDefault(), setOver(true))}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {

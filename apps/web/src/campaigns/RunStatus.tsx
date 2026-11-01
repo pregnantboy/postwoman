@@ -407,7 +407,7 @@ function SentLetter() {
   return (
     <section aria-labelledby="wys-h" className="space-y-3">
       <div>
-        <h2 id="wys-h" className="font-sans text-lg leading-7 font-semibold">
+        <h2 id="wys-h" className="text-section font-semibold">
           What you sent
         </h2>
         {preview?.row && (

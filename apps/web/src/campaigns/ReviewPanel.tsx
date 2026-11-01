@@ -108,10 +108,10 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
     ];
     body = (
       <div className="space-y-8">
-        <div className="rounded-[calc(var(--radius)*1.4)] bg-brand-kraft p-5 shadow-envelope">
+        <div className="rounded-lg bg-brand-kraft p-5 shadow-envelope">
           <p className="text-sm font-semibold">Will receive this email</p>
           <p className="text-count font-bold tabular-nums">
-            {n(counts.willReceive)} <small className="text-lg font-semibold">{counts.willReceive === 1 ? 'recipient' : 'recipients'}</small>
+            {n(counts.willReceive)} <small className="text-xl font-semibold">{counts.willReceive === 1 ? 'recipient' : 'recipients'}</small>
           </p>
           {keep && counts.duplicate > 0 && <p>Valid addresses. {plural(counts.duplicate, 'repeated row gets its', 'repeated rows get their')} own email.</p>}
           <p>
@@ -123,11 +123,11 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
         </div>
 
         <section aria-labelledby="rv-left" className="space-y-3">
-          <h3 id="rv-left" className="text-lg font-semibold tabular-nums">
+          <h3 id="rv-left" className="text-section font-semibold tabular-nums">
             Left out ({n(leftOut)})
           </h3>
           {/* Explicit roles: under 40rem the rows stack, which drops the table semantics otherwise (D-117 (2)). */}
-          <div className="overflow-hidden rounded-[calc(var(--radius)*1.4)] border border-border bg-card">
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
             <table role="table" className="w-full text-sm">
               <caption className="sr-only">Rows that won't get this email, and why</caption>
               <tbody role="rowgroup">

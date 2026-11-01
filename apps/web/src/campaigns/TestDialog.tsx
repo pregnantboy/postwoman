@@ -310,7 +310,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
 
           <section aria-labelledby="test-h" className="grid content-start gap-4 border-border px-6 py-5 max-sm:px-4 md:border-l md:[grid-area:test] max-md:border-y">
             <div>
-              <h3 id="test-h" className="text-lg font-semibold">
+              <h3 id="test-h" className="text-section font-semibold">
                 Send a test to me
               </h3>
               <p className="text-sm text-muted-foreground">{testStatusLine(draft.lastTest)}</p>
@@ -439,11 +439,11 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
 
           <div className="bg-muted px-6 pt-1 pb-6 max-sm:px-4 md:[grid-area:letter]">
             {empty ? (
-              <p className="grid min-h-[18rem] place-items-center rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 text-center text-muted-foreground">
+              <p className="grid min-h-[18rem] place-items-center rounded-lg border border-border bg-background p-4 text-center text-muted-foreground">
                 Your email will appear here as citizens will see it, once you write a subject and message.
               </p>
             ) : problem ? (
-              <p className="rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 text-muted-foreground">
+              <p className="rounded-lg border border-border bg-background p-4 text-muted-foreground">
                 {problem === 'template'
                   ? 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}. The preview shows once it can be read.'
                   : "We couldn't load the preview."}
@@ -455,7 +455,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                 src={`/api/campaigns/${draft.id}/preview.html?${row ? `rowNo=${row.rowNo}&` : ''}v=${revision}`}
               />
             ) : (
-              <div aria-hidden="true" className="grid min-h-[18rem] content-start gap-3 rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4">
+              <div aria-hidden="true" className="grid min-h-[18rem] content-start gap-3 rounded-lg border border-border bg-background p-4">
                 <span className="h-4 rounded bg-border" />
                 <span className="h-4 rounded bg-border" />
                 <span className="h-4 w-3/5 rounded bg-border" />
