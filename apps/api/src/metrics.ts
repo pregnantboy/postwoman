@@ -28,3 +28,13 @@ export function logRateLimit(req: Request, err: unknown) {
   const limiter = (err as { limiter?: unknown }).limiter;
   if (typeof limiter === 'string') metric(req, err instanceof AppError && err.code === 'ses_busy' ? 'ses_busy' : 'rate_limited', { limiter });
 }
+
+/**
+ * S-033 (SA-47 I5): one line when a test or send is blocked by a foreign image, with the campaign and
+ * the host (the officer's own body), never the URL.
+ */
+export function logImageBlocker(req: Request, campaignId: number, err: unknown) {
+  const blockers = err instanceof AppError ? (err.extra?.blockers as { code: string; host?: string }[] | undefined) : undefined;
+  const found = blockers?.find((b) => b.code === 'image_host_not_allowed');
+  if (found) req.log.info({ campaignId, host: found.host ?? null }, 'image_host_not_allowed');
+}

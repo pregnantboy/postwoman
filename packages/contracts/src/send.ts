@@ -26,6 +26,8 @@ export interface SendBlocker {
   code: SendBlockerCode;
   /** For field_missing. */
   field?: string;
+  /** For image_host_not_allowed: the first foreign image's host; absent if it isn't a web address. */
+  host?: string;
   /** For not_allowlisted: how many recipients are outside the allowlist. */
   count?: number;
 }

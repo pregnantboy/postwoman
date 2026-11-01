@@ -18,7 +18,7 @@ import {
 } from '@postwoman/contracts';
 import { AppError, campaigns, type Config, type Db, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
-import { logRateLimit, metric } from './metrics.js';
+import { logImageBlocker, logRateLimit, metric } from './metrics.js';
 import { type AccessPolicy, noBody, noParams, noQuery, route } from './route.js';
 
 // S-021 create, S-020 list. Both act only on the signed-in officer's own campaigns, so their
@@ -185,6 +185,7 @@ export function campaignRoutes(
         .sendTest({ db, redis, mailer, appOrigin: config.APP_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST }, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...body })
         .catch((err: unknown) => {
           logRateLimit(req, err);
+          logImageBlocker(req, params.campaignId, err);
           if (err instanceof AppError) busy(err.extra?.failed as TestSendResult['failed'] | undefined);
           throw err;
         });

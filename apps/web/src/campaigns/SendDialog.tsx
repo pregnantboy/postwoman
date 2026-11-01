@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import type { SendBlocker, SendBlockedBody, SendStarted } from '@postwoman/contracts';
+import { imageHostFix, type SendBlocker, type SendBlockedBody, type SendStarted } from '@postwoman/contracts';
 import { CircleAlertIcon, InfoIcon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -37,6 +37,7 @@ export function blockerLine(b: SendBlocker, filename: string | undefined): [stri
     case 'subject_missing': return ['Add a subject', 'message'];
     case 'body_missing': return ['Write your message', 'message'];
     case 'template_invalid': return ['Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}', 'message'];
+    case 'image_host_not_allowed': return [imageHostFix(b.host), 'message'];
     case 'recipients_needed': return ['Add recipients', 'to'];
     case 'recipients_checking': return ['Recipients are still being checked: wait for checking to finish', 'to'];
     case 'field_missing': return [`Message uses {{${b.field}}}, which isn't in your recipients`, 'to'];

@@ -241,6 +241,9 @@ importers:
 
   packages/templating:
     dependencies:
+      '@postwoman/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       cheerio:
         specifier: 1.0.0-rc.10
         version: 1.0.0-rc.10

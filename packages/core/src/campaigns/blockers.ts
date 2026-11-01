@@ -1,4 +1,5 @@
-import { SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type SendBlocker } from '@postwoman/contracts';
+import { imageHost, isAllowedImageSrc, SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type SendBlocker } from '@postwoman/contracts';
+import { imageSrcs } from '@postwoman/templating';
 import { emailRenderer } from '@postwoman/templating/template';
 import { plainText } from '@postwoman/templating/theme';
 import type { DbWriter } from '../db/index.js';
@@ -29,6 +30,13 @@ function messageBlockers(message: CampaignMessage): SendBlocker[] {
   if (!plainText(message.bodyHtml ?? '')) out.push({ code: 'body_missing' });
   if (message.replyTo && !identity.normaliseEmail(message.replyTo)) out.push({ code: 'reply_to_invalid' });
   if (!parses(message)) out.push({ code: 'template_invalid' });
+  // S-033 (D-134 (1)): saved like any draft, but never tested or sent, including a body stored before
+  // the check. An empty src (a scheme the sanitiser dropped) loads nothing.
+  const foreign = imageSrcs(message.bodyHtml ?? '').find((src) => src && !isAllowedImageSrc(src));
+  if (foreign !== undefined) {
+    const host = imageHost(foreign);
+    out.push({ code: 'image_host_not_allowed', ...(host && { host }) });
+  }
   return out;
 }
 

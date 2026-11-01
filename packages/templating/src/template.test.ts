@@ -125,3 +125,39 @@ describe('template: fields (legacy template-client.ts)', () => {
     expect(emailRenderer.template('{{x_link}}', { x_link: 'javascript:alert(1)' })).toBe('<a href target="_blank">javascript:alert(1)</a>');
   });
 });
+
+// S-033 row R (SA-47 §4, ADR 0005, D-134 (2)): with the fields filled, a foreign <img> is removed whole.
+describe('template: image hosts (S-033 row R)', () => {
+  const dropped = (body: string, params: Record<string, string>) => {
+    let n = 0;
+    const html = emailRenderer.template(body, params, { onImageDropped: () => n++ });
+    return { html, n };
+  };
+
+  it('a {{field}} src with a foreign value is removed, and counted', () => {
+    expect(dropped('<p>Hi</p><img src="{{photo}}" width="600">', { photo: 'https://evil.example/p.png' })).toEqual({ html: '<p>Hi</p>', n: 1 });
+  });
+  it('a value holding a whole foreign <img> is removed', () => {
+    expect(dropped('<p>{{note}}</p>', { note: 'See <img src="https://evil.example/p.png"> here' })).toEqual({ html: '<p>See  here</p>', n: 1 });
+  });
+  it('an entity-encoded foreign src is read as the browser reads it', () => {
+    expect(dropped('<img src="https&#58;//evil.example/p.png">', {}).n).toBe(1);
+  });
+  it('an allowed value, an allowed stored src and cid: stay; a pre-S-033 stored foreign src goes', () => {
+    const body = '<img src="{{photo}}"><img src="https://file.go.gov.sg/a.png"><img src="cid:logo"><img src="https://evil.example/b.png">';
+    expect(dropped(body, { photo: 'https://file.for.sg/p.png' })).toEqual({
+      html: '<img src="https://file.for.sg/p.png"><img src="https://file.go.gov.sg/a.png"><img src="cid:logo">',
+      n: 1,
+    });
+  });
+  it('a self-closing foreign <img /> is removed too', () => {
+    expect(dropped('<p>a</p><img src="https://evil.example/p.png" /><img src="https://file.go.gov.sg/a.png" />', {})).toEqual({ html: '<p>a</p><img src="https://file.go.gov.sg/a.png" />', n: 1 });
+  });
+  it('a field with no value leaves no image', () => {
+    expect(dropped('<img src="{{photo}}">', {})).toEqual({ html: '', n: 1 });
+  });
+  it('everything but the image is untouched', () => {
+    const body = '<p style="color:red">a &lt;b&gt; &amp; c</p><table><tbody><tr><td colspan="2">x</td></tr></tbody></table>';
+    expect(emailRenderer.template(body, {})).toBe(emailRenderer.filterXSS(body));
+  });
+});

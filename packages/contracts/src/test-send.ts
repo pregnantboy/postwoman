@@ -24,6 +24,7 @@ export type TestBlockerCode =
   | 'body_missing'
   | 'reply_to_invalid'
   | 'template_invalid'
+  | 'image_host_not_allowed' // an <img> not on IMAGE_HOSTS over https (S-033, D-134 (1))
   | 'recipients_needed' // the message has fields and there is no checked file (D-086)
   | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
   | 'field_missing' // a message field isn't a column in the file (D-083)
@@ -32,6 +33,8 @@ export interface TestBlocker {
   code: TestBlockerCode;
   /** For field_missing. */
   field?: string;
+  /** For image_host_not_allowed: the first foreign image's host; absent if it isn't a web address. */
+  host?: string;
 }
 /** 409 when the test is blocked. */
 export interface TestBlockedBody {

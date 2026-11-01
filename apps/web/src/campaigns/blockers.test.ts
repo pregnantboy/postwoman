@@ -102,6 +102,21 @@ describe('section flags', () => {
     expect(texts({ message: written, recipients: checked, lastTest: test('current') })).toEqual([]);
   });
 
+  it('an image the server would block flags Message, naming the host; Send says so (S-033, D-134 (1), (4))', () => {
+    const texts = (bodyHtml: string) => blockersFor({ message: { ...written, bodyHtml }, recipients: checked, lastTest: test('current') }).map((b) => [b.section, b.kind, b.field, b.text]);
+    const rule = 'Images can only come from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg, at an address starting with https://.';
+    expect(texts('<p>Hi</p><img src="https://file.go.gov.sg/a.png"><img src="https://evil.example/a.png"><img src="/b.png">')).toEqual([
+      ['message', 'fix', 'bodyHtml', `Replace the image from evil.example. ${rule}`],
+    ]);
+    expect(texts('<p>Hi</p><img src="https&#58;//evil.example/a.png">')[0]![3]).toBe(`Replace the image from evil.example. ${rule}`);
+    expect(texts('<p>Hi</p><img src="data:image/png;base64,iVBO">')[0]![3]).toBe(`Replace an image that isn't a web address. ${rule}`);
+    expect(texts('<p>Hi</p><img src="http://file.go.gov.sg/a.png">')[0]![3]).toBe('Enter the full image address, starting with https://.');
+    for (const ok of ['https://file.for.sg/a.png', '{{photo}}', 'cid:logo', '']) expect(texts(`<p>Hi</p><img src="${ok}">`)).toEqual([]);
+    expect(sendReason(blockersFor({ message: { ...written, bodyHtml: '<p>Hi</p><img src="https://evil.example/a.png">' }, recipients: checked, lastTest: test('current') }))).toBe(
+      'Fix the flagged section first: Message.',
+    );
+  });
+
   it('test: none and changed are Recommended (never red, D-106), current is done', () => {
     expect(flags({ message: written, recipients: checked, lastTest: test('none') }).test).toBe('rec');
     expect(flags({ message: written, recipients: checked, lastTest: test('changed') }).test).toBe('rec');

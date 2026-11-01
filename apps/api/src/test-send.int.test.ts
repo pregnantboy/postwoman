@@ -398,9 +398,8 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
   });
 });
 
-// S-033 (D-132 (3)): test-send checks the stored body again, so a body saved before the check can't
-// go out. It is stored with SQL, since the save route will refuse it. FE-88 unskips the rejection and
-// adds the status and error code SA-47 rules.
+// S-033 (D-134 (1), (2)): test-send checks the stored body, including one saved before the check
+// (stored here with SQL), and the renderer removes any foreign image a row value adds (row R).
 describe('S-033 allowed image hosts on test-send', () => {
   it('S-033: sends a body with an image from every allowed host', async () => {
     const api = await as(a);
@@ -410,15 +409,33 @@ describe('S-033 allowed image hosts on test-send', () => {
     for (const h of IMAGE_HOSTS) expect(mail[0]!.html).toContain(`src="https://${h}/a.png"`);
   });
 
-  it.skip('S-033: a stored body with a foreign image is not sent: no mail, no test hash, no audit', async () => {
+  it('S-033: a stored body with a foreign image is blocked: no mail, no test hash, no audit', async () => {
     const api = await as(a);
     const { id, version } = await draft(api);
     await readyFile(id);
     await q(`UPDATE email_templates SET body_html = $2 WHERE campaign_id = $1`, [id, `${BODY}<img src="https://evil.com/x.png">`]);
     const res = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
-    expect(res.ok).toBe(false);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: 'test_blocked', message: expect.any(String), blockers: [{ code: 'image_host_not_allowed', host: 'evil.com' }] });
     expect(mail).toHaveLength(0);
     expect(await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id])).toEqual([{ last_test_sent_hash: null }]);
     expect(await audits(id)).toEqual([]);
+  });
+
+  it('S-033 row R: a row value cannot add a foreign image to the test or the preview', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api, { bodyHtml: '<p>Dear {{name}}</p><img src="{{photo}}" alt="Photo"><img src="https://file.for.sg/ok.png">' });
+    const importId = await readyFile(id, ['recipient', 'name', 'photo']);
+    await q(`UPDATE import_rows SET params = $2 WHERE import_id = $1 AND row_no = 3`, [
+      importId,
+      { name: 'Tan <img src="https://evil.example/a.png">', photo: 'https://evil.example/b.png' },
+    ]);
+    expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'] })).status).toBe(200);
+    const preview = await (await api('GET', `/api/campaigns/${id}/preview.html?rowNo=3`)).text();
+    for (const html of [mail[0]!.html, preview]) {
+      expect(html).toContain('Dear Tan');
+      expect(html).toContain('<img src="https://file.for.sg/ok.png">');
+      expect(html).not.toContain('evil.example');
+    }
   });
 });

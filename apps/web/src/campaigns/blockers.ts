@@ -1,5 +1,5 @@
 import type { TemplateProblem } from './templateCheck.js';
-import { normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
+import { imageSrcProblem, normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
 // Things that stop a send (J5, D-067: drafts save anything, problems block sending), as the campaign
 // page's section flags (D-090, D-093, D-095; mockups/campaign-page.html "Notes for the build"). Each one
@@ -38,6 +38,12 @@ export interface BlockerInput {
 /** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
 export const isEmail = (s: string) => normaliseEmail(s) !== null;
 export const textOf = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
+/**
+ * The fix for the body's first image the server won't test or send (S-033, D-134 (1), (4)), or null.
+ * The same predicate and copy as the server (contracts); an empty src loads nothing, as there.
+ */
+export const imageProblemOf = (html: string) =>
+  [...new DOMParser().parseFromString(html, 'text/html').images].map((i) => (i.getAttribute('src') ?? '').trim()).filter(Boolean).map(imageSrcProblem).find(Boolean) ?? null;
 
 /**
  * The editor emits HTML already through the server's sanitiser (SA J3), so the client's body is
@@ -58,6 +64,8 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
   // Subject and preview text are edited with the body, so their blockers are Message's (D-095).
   if (!message.subject?.trim()) out.push({ text: 'Add a subject', section: 'message', kind: 'todo', field: 'subject' });
   if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', section: 'message', kind: 'todo', field: 'bodyHtml' });
+  const image = imageProblemOf(message.bodyHtml ?? '');
+  if (image) out.push({ text: image, section: 'message', kind: 'fix', field: 'bodyHtml' });
   // The same check as the server's template_invalid (core campaigns/test-send.ts), on subject, preview text and body.
   if (templateProblem) {
     out.push({

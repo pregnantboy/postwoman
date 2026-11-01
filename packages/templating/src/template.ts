@@ -1,5 +1,7 @@
 import cheerioDefault from 'cheerio';
 import type { Element, Node } from 'cheerio';
+import { isAllowedImageSrc } from '@postwoman/contracts';
+import { filterImages } from './images.js';
 import { TemplateClient } from './template-client.js';
 import { XSS_EMAIL_OPTION } from './xss-options.js';
 
@@ -18,6 +20,8 @@ export interface TemplatingConfig {
   removeEmptyLines: boolean;
   /** Drops new lines inside <table>, which would otherwise become line breaks hoisted above it. */
   removeEmptyLinesFromTables: boolean;
+  /** Called for each foreign <img> removed (S-033 row R), so the worker can count them (IE-42). */
+  onImageDropped?: () => void;
 }
 
 const DEFAULTS: TemplatingConfig = { replaceNewLines: false, removeEmptyLines: false, removeEmptyLinesFromTables: false };
@@ -27,7 +31,9 @@ const CONSECUTIVE_LINEBREAK_REGEX = /(\s)*(<br\s*\/?>(\s)*(\n|\r\n)?){2,}/g;
 export class TemplateRenderer extends TemplateClient {
   /**
    * Fills the fields from `params` and sanitises the result (legacy :161-181). Missing fields
-   * render as nothing; a missing `recipient` throws TemplateError.
+   * render as nothing; a missing `recipient` throws TemplateError. Then, with the fields filled, every
+   * <img> not on an allowed host is removed whole (S-033, ADR 0005 row R): a {{field}} src or a value
+   * holding an <img> can't load from elsewhere, in a test, the preview or a send.
    */
   template(templateBody: string, params: Record<string, string>, config?: Partial<TemplatingConfig>): string {
     const options = { ...DEFAULTS, ...config };
@@ -38,7 +44,12 @@ export class TemplateRenderer extends TemplateClient {
       .join('')
       .replace(/\\([\\'])/g, '$1')
       .replace(/\\n/g, '\n');
-    return this.postProcessTemplate(this.filterXSS(templated), options);
+    const html = filterImages(this.filterXSS(templated), (src) => {
+      const ok = isAllowedImageSrc(src, { field: false });
+      if (!ok) options.onImageDropped?.();
+      return ok;
+    });
+    return this.postProcessTemplate(html, options);
   }
 
   preProcessTemplate(template: string, options: TemplatingConfig): string {

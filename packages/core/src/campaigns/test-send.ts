@@ -91,13 +91,16 @@ async function rowFor(db: DbWriter, input: { campaignId: number; owner: { id: nu
   return found && { importId: found.importId, ...found.row };
 }
 
-/** The citizen email for one set of params: the same chain a test and a campaign send use (D12, SA-30 R14). */
-export function themedFor(message: CampaignMessage, params: Record<string, string>, appOrigin: string) {
+/**
+ * The citizen email for one set of params: the same chain a test and a campaign send use (D12, SA-30 R14).
+ * The renderer removes foreign images (S-033 row R); `onImageDropped` counts the body's for the worker.
+ */
+export function themedFor(message: CampaignMessage, params: Record<string, string>, appOrigin: string, onImageDropped?: () => void) {
   return renderEmail({
     subject: emailRenderer.template(message.subject ?? '', params),
     // Fields in the preview text are filled like the subject's (D-091); blank uses the body (P-16).
     previewText: message.previewText && emailRenderer.template(message.previewText, params),
-    body: emailRenderer.template(message.bodyHtml ?? '', params),
+    body: emailRenderer.template(message.bodyHtml ?? '', params, { onImageDropped }),
     fromName: message.fromName,
     unsubLink: `${appOrigin}/unsubscribe/test`, // as legacy (legacy/backend/src/core/services/unsubscriber.service.ts:71-73)
     assetOrigin: appOrigin,

@@ -101,7 +101,7 @@ describe('send processor', () => {
   it('sends a chunk through the test-send chain: tags, config set, sender, placeholder unsubscribe, then accepted with the message id (R13-R16)', async () => {
     const { run, campaign } = await running(50);
     const result = await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false });
-    expect(result).toEqual({ classes: { accepted: 50 }, stop: null, finished: true });
+    expect(result).toEqual({ classes: { accepted: 50 }, stop: null, finished: true, imagesDropped: 0 });
     expect(await statuses(run)).toEqual({ accepted: 50 });
     const [row] = await q(`SELECT id, provider_message_id, sent_at, attempt, lease_until FROM deliveries WHERE first_run_id = $1 AND import_row_no = 2`, [run]);
     const msg = fake.messages.find((m) => m.to[0] === 'r2@example.com')!;
@@ -122,10 +122,23 @@ describe('send processor', () => {
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
   });
 
+  it('S-033 row R: a foreign image a row value adds is removed and counted; the email still goes (D-134 (2))', async () => {
+    const { run, campaign } = await running(3);
+    await q(`UPDATE email_templates SET body_html = '<p>Dear {{name}}</p><img src="https://file.go.gov.sg/a.png">' WHERE campaign_id = $1`, [campaign]);
+    await q(`UPDATE deliveries SET params = jsonb_build_object('name', 'N <img src="https://evil.example/p.png">') WHERE first_run_id = $1 AND import_row_no < 4`, [run]);
+    const result = await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false });
+    expect(result).toEqual({ classes: { accepted: 3 }, stop: null, finished: true, imagesDropped: 2 });
+    expect(fake.messages).toHaveLength(3);
+    for (const m of fake.messages) {
+      expect(m.html).not.toContain('evil.example');
+      expect(m.html).toContain('<img src="https://file.go.gov.sg/a.png">');
+    }
+  });
+
   it('sends nothing unless the run is running (R13)', async () => {
     const { run } = await running(5);
     await q(`UPDATE campaign_runs SET status = 'stopped' WHERE id = $1`, [run]);
-    expect(await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false })).toEqual({ classes: {}, stop: null, finished: false });
+    expect(await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false })).toEqual({ classes: {}, stop: null, finished: false, imagesDropped: 0 });
     expect(fake.messages).toHaveLength(0);
     expect(await statuses(run)).toEqual({ queued: 5 });
   });
@@ -249,7 +262,7 @@ describe('send processor', () => {
       const ses = createCampaignSes({ SES_ENDPOINT: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`, SEND_JOB_CONCURRENCY: 1, SEND_INFLIGHT_PER_JOB: 1 }, 300);
       const t0 = Date.now();
       const result = await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: true });
-      expect(result).toEqual({ classes: { ambiguous: 1 }, stop: null, finished: true });
+      expect(result).toEqual({ classes: { ambiguous: 1 }, stop: null, finished: true, imagesDropped: 0 });
       expect(Date.now() - t0).toBeLessThan(5_000);
       expect(await statuses(run)).toEqual({ unconfirmed: 1 });
       expect(await q(`SELECT error_class, error_code, lease_until, sent_at FROM deliveries WHERE first_run_id = $1`, [run])).toEqual([

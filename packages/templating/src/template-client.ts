@@ -5,7 +5,8 @@ import { xss } from './xss-options.js';
 // Port of legacy/shared/src/templating/template-client.ts and errors.ts: the parts the save path
 // needs (sanitise, parse fields), with no cheerio, so the web bundle can import it. template() for
 // sending is in template.ts, on its own subpath (P-11).
-// ponytail: legacy's image-host filter (filterImageSources) isn't ported; email never used it.
+// Legacy's image-host filter (filterImageSources) isn't ported; the server never used it. S-033 checks
+// hosts in images.ts instead (SA-47).
 
 export class TemplateError extends Error {}
 

@@ -1,0 +1,49 @@
+// S-033 (SA-47 §3, D-134 (3), (4)): the one image-source rule, shared by the server's blocker, the
+// renderer, the campaign page's blocker and the editor, so they can't disagree (I3). Legacy only
+// checked in the browser (legacy/frontend/src/components/common/rich-text-editor/utils/image.ts:26-30).
+
+/**
+ * Hosts a message may load images from (legacy allowedImageSources, legacy/frontend/src/locales/en/messages.po:90).
+ * A code constant (D-132 (2)): the server enforces them (S-033), and the app CSP's img-src allows them (D-127).
+ */
+export const IMAGE_HOSTS = ['file.go.gov.sg', 'file.for.sg', 'file.for.edu.sg', 'postman.gov.sg', 'api.postman.gov.sg'] as const;
+
+const FIELD_ONLY = /^{{\s*?\w+\s*?}}$/; // as KEYWORD_REGEX in packages/templating/src/xss-options.ts
+
+const urlOf = (src: string) => {
+  try {
+    return new URL(src);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether a message may load an image from `src` (entities decoded, as the browser reads it): https on
+ * exactly one of IMAGE_HOSTS (URL.host, so no subdomain or other port; :443 is dropped), or `cid:`.
+ * A src that is only a `{{field}}` is allowed in a stored body; the renderer passes `field: false`,
+ * since by then the field is filled (row R).
+ */
+export function isAllowedImageSrc(src: string, { field = true }: { field?: boolean } = {}): boolean {
+  if (src.startsWith('cid:') || (field && FIELD_ONLY.test(src))) return true;
+  const url = urlOf(src);
+  return url?.protocol === 'https:' && (IMAGE_HOSTS as readonly string[]).includes(url.host);
+}
+
+const or = (items: readonly string[]) => `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`;
+/** The list sentence, for the message flag and the editor's image dialog (D-134 (4)). */
+export const IMAGE_HOSTS_RULE = `Images can only come from ${or(IMAGE_HOSTS)}, at an address starting with https://.`;
+
+/** The host an image `src` would load from (URL.host), or undefined if it isn't a web address. */
+export const imageHost = (src: string): string | undefined => urlOf(src)?.host || undefined;
+
+/** The fix for a foreign image by its host (undefined: not a web address), as the server's blocker reports it. */
+export const imageHostFix = (host?: string) => `Replace ${host ? `the image from ${host}` : "an image that isn't a web address"}. ${IMAGE_HOSTS_RULE}`;
+
+/** The fix for an image `src`, worded for the officer (D-134 (4)); null if it's allowed. */
+export function imageSrcProblem(src: string): string | null {
+  if (isAllowedImageSrc(src)) return null;
+  const url = urlOf(src);
+  if (url?.protocol === 'http:' && (IMAGE_HOSTS as readonly string[]).includes(url.host)) return 'Enter the full image address, starting with https://.';
+  return imageHostFix(url?.host || undefined);
+}

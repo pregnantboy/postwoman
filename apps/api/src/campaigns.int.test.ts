@@ -315,50 +315,69 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
   });
 });
 
-// S-033 (D-132 (2), (3)): the body is checked for image hosts where it is saved. This route is also
-// the API caller's path, since nothing but the editor checks before it. FE-87 wrote these first;
-// FE-88 unskips the rejections and adds the status and error code SA-47 rules.
-describe('S-033 allowed image hosts on save', () => {
+// S-033 (D-134 (1), SA-47 §3, §7): a body with a foreign image saves like any draft (D-067), and
+// test-send is blocked (send, with the same blocker list, in send.int.test.ts). This route is also the API caller's path: nothing but the editor
+// checks before it. The predicate's whole table is in packages/contracts/src/images.test.ts.
+describe('S-033 allowed image hosts: save keeps, test blocks', () => {
   const img = (src: string) => `<p>Dear {{name}}</p><img src="${src}" alt="Poster">`;
   async function save(bodyHtml: string) {
     const call = await as(a);
     const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft', kind: 'standard' })).json()) as { id: number };
-    return { id, res: await call('PUT', `/api/campaigns/${id}/message`, { version: 1, bodyHtml }) };
+    const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, bodyHtml });
+    return { call, id, res };
+  }
+  /** The image blocker test-send reports, or undefined (send's is in send.int.test.ts: this app has no jobs queue). */
+  async function imageBlocker(call: Awaited<ReturnType<typeof as>>, id: number) {
+    const res = await call('POST', `/api/campaigns/${id}/test-send`, { version: 2, to: ['a@moh.gov.sg'] });
+    expect(res.status).toBe(409); // no file here, so something always blocks
+    return ((await res.json()) as { blockers: { code: string }[] }).blockers.find((b) => b.code === 'image_host_not_allowed');
   }
 
-  it.each(IMAGE_HOSTS)('S-033: saves an image from %s', async (host) => {
-    const { res } = await save(img(`https://${host}/poster.png`));
+  it.each(IMAGE_HOSTS)('S-033: saves an image from %s, and it does not block', async (host) => {
+    const { call, id, res } = await save(img(`https://${host}/poster.png`));
     expect(res.status).toBe(200);
     expect(((await res.json()) as { message: { bodyHtml: string } }).message.bodyHtml).toContain(`src="https://${host}/poster.png"`);
+    expect(await imageBlocker(call, id)).toBeUndefined();
   });
 
-  it('S-033: saves a body with no image, and one with every allowed host', async () => {
-    expect((await save('<p>No pictures</p>')).res.status).toBe(200);
-    expect((await save(IMAGE_HOSTS.map((h) => img(`https://${h}/a.png`)).join(''))).res.status).toBe(200);
+  it.each([
+    ['a field', img('{{photo}}')],
+    ['cid:', img('cid:logo')],
+    ['an allowed host in upper case', img('https://FILE.GO.GOV.SG/a.png')],
+    ['an allowed host with :443', img('https://file.go.gov.sg:443/a.png')],
+    ['a scheme the sanitiser empties', img('HTTPS://EVIL.COM/x.png')],
+  ])('S-033: %s does not block', async (_label, bodyHtml) => {
+    const { call, id, res } = await save(bodyHtml);
+    expect(res.status).toBe(200);
+    expect(await imageBlocker(call, id)).toBeUndefined();
   });
 
-  // Each src survives the sanitiser as a foreign host (checked against xss@1.0.13), so the check must
-  // read the sanitised body: an entity-encoded host is decoded, and an <img> inside a stripped tag stays.
-  it.skip.each([
-    ['a foreign host', img('https://evil.com/x.png')],
-    ['an allowed host as a prefix', img('https://file.go.gov.sg.evil.com/x.png')],
-    ['an allowed host as userinfo', img('https://file.go.gov.sg@evil.com/x.png')],
-    ['a protocol-relative foreign host', img('//evil.com/x.png')],
-    ['an entity-encoded foreign host', img('https://&#101;vil.com/x.png')],
-    ['leading spaces', img('  https://evil.com/x.png')],
-    ['an image inside a stripped tag', '<iframe><img src="https://evil.com/x.png"></iframe>'],
-    ['one foreign image among allowed ones', img('https://file.go.gov.sg/a.png') + img('https://evil.com/x.png')],
-  ])('S-033: rejects %s and stores nothing', async (_label, bodyHtml) => {
-    const { id, res } = await save(bodyHtml);
-    expect(res.ok).toBe(false);
-    expect(await q(`SELECT c.version, t.body_html FROM campaigns c JOIN email_templates t ON t.campaign_id = c.id WHERE c.id = $1`, [id])).toEqual([{ version: 1, body_html: null }]);
+  // Each src survives the sanitiser, so the check reads the sanitised body: an entity-encoded host is
+  // decoded, and an <img> inside a stripped tag stays.
+  it.each<[string, string, string | undefined]>([
+    ['a foreign host', img('https://evil.com/x.png'), 'evil.com'],
+    ['an allowed host as a prefix', img('https://file.go.gov.sg.evil.com/x.png'), 'file.go.gov.sg.evil.com'],
+    ['an allowed host as userinfo', img('https://file.go.gov.sg@evil.com/x.png'), 'evil.com'],
+    ['a subdomain of an allowed host', img('https://x.file.go.gov.sg/x.png'), 'x.file.go.gov.sg'],
+    ['an allowed host on another port', img('https://file.go.gov.sg:8443/x.png'), 'file.go.gov.sg:8443'],
+    ['http: on an allowed host', img('http://file.go.gov.sg/x.png'), 'file.go.gov.sg'],
+    ['a protocol-relative foreign host', img('//evil.com/x.png'), undefined],
+    ['a relative src', img('/x.png'), undefined],
+    ['a data: URI', img('data:image/png;base64,iVBO'), undefined],
+    ['an entity-encoded foreign host', img('https://&#101;vil.com/x.png'), 'evil.com'],
+    ['leading spaces', img('  https://evil.com/x.png'), 'evil.com'],
+    ['an image inside a stripped tag', '<p>Hi</p><iframe><img src="https://evil.com/x.png"></iframe>', 'evil.com'],
+    ['one foreign image among allowed ones', img('https://file.go.gov.sg/a.png') + img('https://evil.com/x.png'), 'evil.com'],
+  ])('S-033: %s saves, then blocks test-send', async (_label, bodyHtml, host) => {
+    const { call, id, res } = await save(bodyHtml);
+    expect(res.status).toBe(200);
+    expect(await q(`SELECT c.version FROM campaigns c WHERE c.id = $1`, [id])).toEqual([{ version: 2 }]);
+    const blocker = host ? { code: 'image_host_not_allowed', host } : { code: 'image_host_not_allowed' };
+    expect(await imageBlocker(call, id)).toEqual(blocker);
   });
 
-  // Inputs whose answer is SA-47's ruling (D-132 (3)).
-  it.todo('S-033: data: image URIs, per SA-47');
-  it.todo('S-033: relative src (/x.png), and protocol-relative to an allowed host, per SA-47');
-  it.todo('S-033: http: on an allowed host, per SA-47');
-  it.todo('S-033: subdomains of an allowed host, and an allowed host in upper case, per SA-47');
-  it.todo('S-033: {{field}} and cid: image sources, which the sanitiser keeps, per SA-47');
-  it.todo('S-033: hosts the editor also allows outside IMAGE_HOSTS (api-staging.postman.gov.sg, localhost:4000), per SA-47');
+  it('S-033: hosts only the dev editor page allows are blocked too (SA-47 §3)', async () => {
+    const { call, id } = await save(img('https://api-staging.postman.gov.sg/x.png'));
+    expect(await imageBlocker(call, id)).toEqual({ code: 'image_host_not_allowed', host: 'api-staging.postman.gov.sg' });
+  });
 });

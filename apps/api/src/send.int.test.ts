@@ -292,9 +292,8 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
   });
 });
 
-// S-033 (D-132 (3)): send checks the stored body again, so a body saved before the check can't go
-// out. It is stored with SQL, since the save route will refuse it; sendWithoutTest keeps the test
-// blocker out of the way. FE-88 unskips the rejection and adds the status and error code SA-47 rules.
+// S-033 (D-134 (1)): send checks the stored body, including one saved before the check (stored here
+// with SQL); sendWithoutTest keeps the test blocker out of the way.
 describe('S-033 allowed image hosts on send', () => {
   it('S-033: sends a body with an image from every allowed host', async () => {
     const api = await as(a);
@@ -304,12 +303,13 @@ describe('S-033 allowed image hosts on send', () => {
     expect((await send(api, id, version, { sendWithoutTest: true })).status).toBe(202);
   });
 
-  it.skip('S-033: a stored body with a foreign image is not sent: no run, still a draft, no audit', async () => {
+  it('S-033: a stored body with a foreign image is blocked: no run, still a draft, no audit', async () => {
     const api = await as(a);
     const { id, version } = await ready(api, { tested: false });
     await q(`UPDATE email_templates SET body_html = $2 WHERE campaign_id = $1`, [id, '<p>Dear {{name}}</p><img src="https://evil.com/x.png">']);
     const res = await send(api, id, version, { sendWithoutTest: true });
-    expect(res.ok).toBe(false);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ code: 'send_blocked', message: expect.any(String), blockers: [{ code: 'image_host_not_allowed', host: 'evil.com' }] });
     expect(await q(`SELECT count(*)::int AS n FROM campaign_runs WHERE campaign_id = $1`, [id])).toEqual([{ n: 0 }]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [id])).toEqual([{ status: 'draft' }]);
     expect(await audits(id)).toEqual([]);

@@ -60,6 +60,8 @@ export interface ChunkResult {
   stop: ChunkStop | null;
   /** The run finished with this chunk (P-10). */
   finished: boolean;
+  /** Images the renderer removed from this chunk's emails (S-033 row R), for images_dropped (IE-42). */
+  imagesDropped: number;
 }
 
 type Claimed = { id: string; attempt: number; recipient: string; params: Record<string, string> };
@@ -83,7 +85,7 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
       LEFT JOIN email_templates t ON t.campaign_id = c.id WHERE r.id = ${runId}`)
   ).rows as RunInfo[];
   // Step 1: a run that isn't running sends nothing (a stopped run, a redelivered job after the end).
-  if (run?.status !== 'running') return { classes: {}, stop: null, finished: false };
+  if (run?.status !== 'running') return { classes: {}, stop: null, finished: false, imagesDropped: 0 };
   const message: CampaignMessage = { subject: run.subject, previewText: run.preview_text, bodyHtml: run.body_html, fromName: run.from_name, replyTo: run.reply_to };
 
   // Step 2: claim only `queued` rows; a redelivered job gets none it already took.
@@ -98,6 +100,7 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
   // Step 3: paced over about a second (SA-31: send i no earlier than i × 1000 / C ms in), at most
   // `inflight` at once, the run re-checked every 10 messages.
   const outcomes = new Map<string, Outcome>();
+  const dropped = { n: 0 };
   let stop: ChunkStop | null = null;
   let next = 0;
   const t0 = clock.now();
@@ -112,7 +115,7 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
       const wait = t0 + i * spacing - clock.now();
       if (wait > 0) await clock.sleep(wait);
       if (stop) return;
-      outcomes.set(row.id, await sendOne(deps, run, message, runId, row));
+      outcomes.set(row.id, await sendOne(deps, run, message, runId, row, dropped));
       const cls = outcomes.get(row.id)!.cls;
       if (cls === 'throttled' || cls === 'account_blocked' || cls === 'not_sent_transient') stop ??= cls;
     }
@@ -139,15 +142,15 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
   const campaignId = Number(run.campaign_id);
   await retryWrite(() => withTx(db, (tx) => writeResults(tx, { runId, chunkNo, campaignId, finals, requeue })));
   const finished = await finishIfDone(db, runId, campaignId);
-  return { classes, stop, finished };
+  return { classes, stop, finished, imagesDropped: dropped.n };
 }
 
-async function sendOne(deps: SendDeps, run: RunInfo, message: CampaignMessage, runId: number, row: Claimed): Promise<Outcome> {
+async function sendOne(deps: SendDeps, run: RunInfo, message: CampaignMessage, runId: number, row: Claimed, dropped: { n: number }): Promise<Outcome> {
   // P-12 backstop: never send outside the allowlist, whatever got past the route.
   if (!allows(deps.allowlist, row.recipient)) return { cls: 'not_allowlisted', code: 'not_allowlisted' };
   // The test-send chain (R14). The unsubscribe link is the `/unsubscribe/test` placeholder and there are
   // no List-Unsubscribe headers until S-070, which must land before any send to citizens (D-098 (5)).
-  const themed = campaigns.themedFor(message, { ...row.params, recipient: row.recipient }, deps.appOrigin);
+  const themed = campaigns.themedFor(message, { ...row.params, recipient: row.recipient }, deps.appOrigin, () => dropped.n++);
   const input = buildEmail(deps.mailFrom, {
     to: row.recipient,
     subject: themed.subject,
