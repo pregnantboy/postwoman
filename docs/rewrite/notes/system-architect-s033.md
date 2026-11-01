@@ -120,6 +120,6 @@ Inputs: each of the five hosts over https (accept); `https://evil.example/p.png`
 - I3 One predicate, shared by server, blockers and editor.
 - I4 The check reads sources as the browser does (entities decoded, URL parser).
 - I5 Ops (IE-42): T and N log once per request with the campaign id and the host (the officer's own body), never the full URL. R logs
-  no host (a row value's host can be personal): one line per worker chunk with campaign id, run id and count, and the `images_dropped`
+  no host (a row value's host can be personal): one line per worker chunk with run id, chunk no and count (as every worker-send line; the run gives the campaign), and the `images_dropped`
   metric (infra.md §7.1).
 - I6 A new URL-loading tag or attribute in `XSS_EMAIL_OPTION` extends this check.
