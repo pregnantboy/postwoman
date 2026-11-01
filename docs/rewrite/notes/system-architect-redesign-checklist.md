@@ -573,3 +573,12 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 
 **SA-45 ruled (team-lead):** both disagreements upheld. infra-expert re-runs the budgets on the final HEAD and tests every D-128 (1) input type; lazy `CampaignLayout` only if the budget breaks.
 | UX-49 last items (791acd6) | pass | `TestDialog.tsx`, `Review.tsx`, `Envelope.tsx`; three specs | Layout and chips only; specs add a wait for dialog opacity before shots; no assertion removed |
+
+### D-128 (1), (2): fullstack-engineer, 488e3c2
+
+| # | Result | Where | Note |
+|---|---|---|---|
+| 1 text, paste, Enter, Backspace, shortcuts, toolbar wake | pass | `MessageView.tsx:58-118`; `RichTextEditor.tsx` `replay`; `e2e-stack/compose.spec.ts` | Buffered in order and replayed at the end once ready; a toolbar press clicks the editor's own button; delayed-chunk e2e covers Enter, Backspace, paste and a Bold press |
+| 1 IME composition | ruling | `MessageView.tsx` `keep` (`isComposing` → return) | The idle body isn't editable, so composed text (Chinese, Tamil IMEs) goes nowhere: it is dropped, not "waiting behind Loading editor…" as D-128 (1) says. Options: accept (the officer sees "Loading editor…" and retypes), or make the idle body take composition (e.g. buffer `compositionend` data) |
+| 1 toolbar wake then moving away | note | `replay` | A command that opens a menu or dialog (Image, Insert field) still runs after the officer has moved focus elsewhere; rare |
+| 2 no focus theft | pass | `MessageView.tsx:189-190`, `replay(early, inside)` | Focus moves only if still in the idle body or toolbar; e2e keeps focus in Preview text |
