@@ -1,16 +1,102 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-11-01, Build v4 complete, waiting for the human's review)
+## Resume here (2026-11-01, S-132 + S-033 phase started, D-132)
 
-- **State:** Envelope v4 is built and reviewed at 9a840f3 (last code commit de4d079). Every Build v4 task is done: UX-46..UX-50,
-  FE-72..FE-81, SA-42..SA-46, IE-36..IE-40, PM-3 (Codex review, 6 P2s fixed per D-128). Re-critique 33/40 (D-130; target >26).
-  SA-46: stack e2e 50 passed, 1 skipped (screenshots on request); unit 672/672; mocked web e2e 36/36; budgets green.
-- **Next (human, 2026-11-01):** S-132 + S-033. Start a fresh session with `docs/rewrite/S132-KICKOFF.md`.
-- **Gate:** the human accepted the phase (D-131). No push, no PR. Ask before starting or stopping the local stack.
-- **Open:** Q-I18 (officers per egress IP, sizes WAF limits); infra.md §13 Pulumi items for the human; S-033 server image-host
-  check (P0, next sprint); a real screen-reader pass; migration 0009 and the worker image not yet applied on the local stack;
-  untracked `.hallmark/` render folders to delete or keep.
-- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2 (all idle); PM address `team-lead`.
+- **State:** Phase S-132 + S-033 kicked off from `docs/rewrite/S132-KICKOFF.md`; plan and rulings in D-132. Build v4 is accepted (D-131).
+- **Now:** S-033 design (SA-47) then build (FE-88); S-132 audit (UX-51) then mockups (UX-52, UX-53) and buildability (FE-82, FE-90).
+- **Gate:** the human sees the S-132 mockups and the citizen email design (Envelope Mockups artifact) before any S-132 code. S-033 code
+  needs no gate. Ask before starting or stopping the local stack. No push, no PR.
+- **Open:** Q-I18; infra.md §13 Pulumi items; a real screen-reader pass; migration 0009 and the worker image not yet applied on the
+  local stack; untracked `.hallmark/` folders.
+- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; PM address `team-lead`.
+
+# S-132 + S-033 (D-132): remaining surfaces in Envelope, server-side image hosts
+
+**Order.** (1) In parallel: SA-47 S-033 design note (IE-42 cross-reviews), IE-41 preview `img-src` ruling (SA-49 cross-reviews),
+IE-43 budget baseline, UX-51 audit, FE-83 test-only commits. (2) FE-88 builds S-033 once SA-47 is ruled; FE-89 narrows the preview
+CSP once IE-41 is ruled; SA-48 reviews both. (3) UX-52 and UX-53 mockups; buildability FE-82, FE-90; SA-50 drift check; IE-44 email
+deliverability review. (4) **Human go-ahead on the mockups and the email design (PM-6).** (5) Build FE-84, FE-85 (fullstack-engineer)
+and FE-91, FE-92 (fullstack-engineer-2); reviews SA-51, UX-54. (6) UX-55 critique, IE-45 budgets, SA-52 sweep. (7) Fixes FE-86, FE-93.
+
+**Specs.** `apps/web/DESIGN.md` (Envelope, locked); `apps/web/PRODUCT.md`; `docs/rewrite/ux/redesign/envelope/` (README, `app.css`,
+`tokens.css`, the v4 screens); checklist `docs/rewrite/notes/system-architect-redesign-checklist.md`; decisions D-108..D-132; backlog
+S-033, S-034, S-132.
+
+**Rules.** Same as Build v4 (D-038, D-078, D-120): only engineers write app code; everyone commits only their own paths with
+`git commit -m ... -- <paths>`; reviewers review commit ranges and send pass/fail with file:line to the author and `team-lead`; only the
+PM gives design or layout rulings (send inconsistencies to `team-lead`, never rule to an engineer); screenshots at 1280×720 and 320 in
+`apps/web/ux-review/`; lint, typecheck, unit and e2e green per commit; D-075 budgets (home JS 150 kB gzip, 146.3 used; CSS 15 kB; fonts
+150 kB). File split (D-132 (7)): fullstack-engineer owns `apps/web/src/auth/`, `apps/web/src/editor/`, `MessageView.tsx`, plus the Build v4
+files it already owns (styles, `components/ui/`, shell, routes, root `package.json`); fullstack-engineer-2 owns `apps/api/`,
+`packages/contracts`, `packages/templating`, `apps/web/src/recipients/Review.tsx`, `ReviewPanel.tsx`, `UploadDialog.tsx`, plus its
+Build v4 files. To change the other's file, ask them.
+
+**Local stack** (only with the human's OK): `API_HOST_PORT=3002 POSTGRES_HOST_PORT=5433 REDIS_HOST_PORT=6381 pnpm run setup`; web
+`API_PROXY_TARGET=http://localhost:3002 pnpm --filter @postwoman/web dev -- --port 3000`; fake inbox http://localhost:8005. Rebuild api
+and worker: `docker compose build ses` then `docker compose up -d --no-deps --force-recreate api worker`. Sign-in limit: delete only
+`rl:*` keys (`docker compose exec -T redis sh -c "redis-cli --scan --pattern 'rl:*' | xargs -r redis-cli del"`).
+
+## S-132 + S-033: product-manager
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| PM-5 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | ongoing |
+| PM-6 | Human gate on the S-132 mockups and the email design | UX-52, UX-53, FE-82, FE-90, SA-50, IE-44 | Envelope Mockups artifact republished | Human go-ahead (or changes) logged before any S-132 code | todo |
+
+## S-132 + S-033: system-architect
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-47 | S-033 design note | D-006, D-127, D-132; `packages/contracts/src/index.ts:24`; `apps/api/src/campaigns.ts`; `packages/templating/src/xss-options.ts`; `apps/web/src/editor/sanitise.ts`; legacy server-side image check (grep `legacy/backend` for allowed image sources) | `docs/rewrite/notes/system-architect-s033.md` (ADR if the rule is architectural) | Names every path that saves or sends a body (UI save, API callers, test-send, send) and where the check sits; rules on `data:` URIs, on relative and protocol-relative URLs, on hosts' subdomains and on `http:`; error code and copy proposed; legacy cited; sent to IE-42 and `team-lead` | todo |
+| SA-48 | Review S-033 and preview CSP commits | FE-88, FE-89 commits | messages | Pass/fail per item with file:line; tests prove each path in SA-47 rejects a foreign host and accepts each allowed one | todo |
+| SA-49 | Cross-review IE-41 | infra-expert's IE-41 ruling | message to infra-expert and `team-lead` | Agree or disagree per point (incl. `data:` and the app origin in the preview CSP) | todo |
+| SA-50 | Drift check of the S-132 mockups | UX-52, UX-53; checklist; D-052 (sign-in), D-128/D-129 (lazy editor), S-034 | messages; checklist additions for sign-in, editor dialogs, email | Every safety behaviour and copy meaning kept or a deliberate change sent to `team-lead`; new invariants added to the checklist | todo |
+| SA-51 | Review S-132 build ranges | FE-83..FE-86, FE-91..FE-93 commits | messages | Pass/fail with file:line; no behaviour change outside the decisions | todo |
+| SA-52 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test | todo |
+
+## S-132 + S-033: infra-expert
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-41 | Rule on the preview route's `img-src` | `apps/api/src/campaigns.ts:69-72,159`; `apps/api/src/test-send.int.test.ts:328`; D-127; Q-031; SA-47 | `infra.md` section + message to system-architect and `team-lead` | Recommends narrow or keep, with the exact directive; covers `data:`, the app origin and images in already-saved bodies; closes or updates Q-031 | todo |
+| IE-42 | Cross-review SA-47 | SA-47 note | message to system-architect and `team-lead` | Agree or disagree per point; anything ops-facing (logging of rejected hosts without content, metrics) added | todo |
+| IE-43 | Budget baseline for S-132 | `pnpm --filter @postwoman/web build`; `LoginPage.tsx`, `editor/editor.css`, `RichTextEditor.tsx` | `infra.md` + message to both engineers | States which chunk the sign-in page and `editor.css` land in, current sizes, and the headroom each S-132 surface has against D-075 | todo |
+| IE-44 | Email deliverability review of UX-53 | `email.html` mockup; `packages/templating/src/theme/index.ts`; D-111 (3), D-115 (4) | message to ux-designer and `team-lead` | Size under Gmail's clip (102 kB) for a typical body; no remote fonts; images only from `/email/*` with new names; dark-mode and Outlook risks named | todo |
+| IE-45 | Final budgets on every route | build after FE-84, FE-85, FE-91 | `infra.md` | All D-075 budgets green, or a concrete overage and option to `team-lead` | todo |
+| IE-46 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | todo |
+
+## S-132 + S-033: ux-designer
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-51 | Audit what is still in the old look | code: `apps/web/src/auth/LoginPage.tsx`, `apps/web/src/editor/` (`RichTextEditor.tsx`, `extensions.ts`, `editor.css`; toolbar, image and link dialogs), `MessageView.tsx`, `apps/web/src/recipients/Review.tsx` (used by ReviewPanel, UploadDialog, RunStatus), `packages/templating/src/theme/index.ts`, error and 404 pages; DESIGN.md | `docs/rewrite/ux/redesign/envelope/s132-audit.md` | Each surface and state listed with file:line, what is off-system (tokens, type, components), and whether it needs a mockup or only a token swap; anything else found in the old look listed; sent to `team-lead` | todo |
+| UX-52 | Mockups: sign-in, editor dialogs, recipients review parts | UX-51; DESIGN.md; `../../mockups/` for current copy and states; D-052, D-128, SA-47 error copy | `docs/rewrite/ux/redesign/envelope/signin.html`, `editor.html`, (`review-parts.html` if UX-51 needs it) + `shots/` | Every state drawn (sign-in: email, code, wrong code, expired, rate-limited, network error; editor: toolbar at 1280 and 320, image dialog incl. a host outside the allow-list, link dialog, Loading editor…); generated from `_gen/`; sloplint clean; copy changes listed for the PM | todo |
+| UX-53 | Citizen email design | `packages/templating/src/theme/index.ts` and its snapshot; S-034; D-115 (4); `ux/mockups/email-preview.html` | `docs/rewrite/ux/redesign/envelope/email.html` + `shots/` (desktop 600 px and mobile 320, light and dark) | Table-layout email HTML; masthead rule, preheader, unsubscribe footer kept; font stacks unchanged; email-client checklist (Gmail, Outlook desktop and web, Apple Mail, iOS) written for the human | todo |
+| UX-54 | Review each built surface | screenshots in `apps/web/ux-review/` for FE-84, FE-85, FE-91, FE-92 | findings to the author and `team-lead` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | todo |
+| UX-55 | Critique each surface | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on sign-in, editor and review parts; every P0/P1 sent to `team-lead` | todo |
+| UX-56 | DESIGN.md sections for the new surfaces | UX-52, UX-53, build outcome | `apps/web/DESIGN.md` | Sign-in, editor dialogs and email theme described as built | todo |
+
+## S-132 + S-033: fullstack-engineer (sign-in, editor)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-82 | Buildability check of UX-52 | `signin.html`, `editor.html`; IE-43; current code | message to ux-designer and `team-lead` | Each state mapped to code; anything unbuildable, risky to the D-128 lazy-editor handoff, or over budget named with an option | todo |
+| FE-83 | Test-only commits before any restyle | checklist; existing sign-in and editor tests | test commits | Every sign-in and editor invariant without a test gets one against the current UI; no product code changed; all green | todo |
+| FE-84 | Sign-in in Envelope | `signin.html` (after PM-6) | `apps/web/src/auth/`, tests | Per mockup at 1280 and 320; every state; no new dependency in the sign-in route; e2e, axe, screenshots; budgets measured | todo |
+| FE-85 | Editor toolbar, image and link dialogs in Envelope | `editor.html` (after PM-6); D-128, D-129; FE-88's error code | `apps/web/src/editor/`, `MessageView.tsx`, tests | Per mockup; image dialog shows the S-033 rejection; lazy-editor handoff e2e still green; e2e, axe, screenshots | todo |
+| FE-86 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `team-lead`; lint, typecheck, unit, stack e2e and budgets green | todo |
+
+## S-132 + S-033: fullstack-engineer-2 (S-033, email, review parts)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-87 | Test-only commits for S-033 paths | SA-47 draft; `apps/api/src/campaigns.ts`, test-send and send routes | failing-first tests (skipped or marked) | Tests for each save and send path exist before the check is added | todo |
+| FE-88 | Build S-033 | SA-47 as ruled by `team-lead`; `IMAGE_HOSTS` | `apps/api/`, `packages/contracts`, `packages/templating`, tests | Every path rejects a foreign host and accepts each allowed one; error code in contracts; the "moves to config" comment fixed; API caller int test; message to fullstack-engineer with the error code for FE-85 | todo |
+| FE-89 | Preview CSP per IE-41 | IE-41 as ruled | `apps/api/src/campaigns.ts`, `test-send.int.test.ts` | Directive matches the ruling; tests pinned | todo |
+| FE-90 | Buildability check of UX-53 and the review parts | `email.html`, `review-parts.html`; theme snapshot tests | message to ux-designer and `team-lead` | Each part mapped to `theme/index.ts`; risks named with options | todo |
+| FE-91 | Recipients review parts in Envelope | UX-51, `review-parts.html` if drawn (after PM-6) | `recipients/Review.tsx`, `ReviewPanel.tsx`, `UploadDialog.tsx`, tests | Per mockup or audit at 1280 and 320; e2e, axe, screenshots | todo |
+| FE-92 | Citizen email theme | `email.html` (after PM-6) | `packages/templating/src/theme/`, snapshots | Matches the mockup; masthead, preheader, unsubscribe kept; snapshot and fake-inbox render checked; FE-93 covers fixes | todo |
+| FE-93 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing; gates green | todo |
 
 # Build v4 (D-120): build the Envelope campaign journey
 
