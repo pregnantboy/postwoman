@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import {
   AlignCenterIcon,
@@ -23,7 +23,7 @@ import {
 import { IMAGE_HOSTS, PREVIEW_TEXT_MAX } from '@postwoman/contracts';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import type { EditorHandle, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
+import type { EditorHandle, Early, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
 import '../editor/editor.css';
 import { textOf, type Blocker } from './blockers.js';
 import { useDraft, type Field } from './CampaignLayout.js';
@@ -55,7 +55,10 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   useEffect(() => {
     if (awake) void load().then((m) => setEditor(() => m.RichTextEditor));
   }, [awake]);
-  const typed = useRef('');
+  // What the officer did while the editor loaded, in order (D-128 (1)), and whether focus is still in the
+  // idle body or toolbar, so readiness never takes focus from where they've moved on (D-128 (2)).
+  const early = useRef<Early[]>([]);
+  const inside = useRef(false);
 
   // Preload while the officer looks around (D-121): on idle, and when the pointer nears the message.
   useEffect(() => {
@@ -69,8 +72,9 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   // focus moves in the same task the idle body goes away: no key can land in between (D-121, IE-36).
   useLayoutEffect(() => {
     if (!ready) return;
-    editor.current?.typeAtEnd(typed.current); // the caret at the end (DESIGN.md), with any keys typed meanwhile
-    typed.current = '';
+    // The caret at the end (DESIGN.md), then whatever was done while it loaded.
+    editor.current?.replay(early.current, inside.current);
+    early.current = [];
   }, [ready]);
   // A link that names a message field focuses it (DESIGN.md "Focus on arrival").
   useEffect(() => {
@@ -78,13 +82,31 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   }, []);
 
   const wake = () => !readOnly && setAwake(true);
-  const keep = (e: KeyboardEvent) => {
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      typed.current += e.key;
-      wake();
-    }
+  const add = (e: Early) => {
+    const last = early.current.at(-1);
+    if ('text' in e && last && 'text' in last) last.text += e.text;
+    else early.current.push(e);
+    wake();
   };
+  const SHORTCUT: Record<string, string> = { b: 'Bold', i: 'Italic', u: 'Underline' };
+  // Keys the body would take: text, Enter, Backspace, and the formatting shortcuts. Anything else (Tab,
+  // arrows, an IME composing) is left alone: it moves focus or waits behind "Loading editor…".
+  const keep = (e: KeyboardEvent) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.nativeEvent.isComposing || e.altKey) return;
+    if (!mod && e.key.length === 1) add({ text: e.key });
+    else if (!mod && (e.key === 'Enter' || e.key === 'Backspace')) add({ key: e.key });
+    else if (mod && !e.shiftKey && SHORTCUT[e.key.toLowerCase()]) add({ command: SHORTCUT[e.key.toLowerCase()]! });
+    else return;
+    e.preventDefault();
+  };
+  const paste = (e: ClipboardEvent) => {
+    const text = e.clipboardData.getData('text/plain');
+    e.preventDefault();
+    if (text) add({ text });
+  };
+  // A toolbar button pressed before the editor exists runs once it does (D-128 (1)).
+  const command = (label: string) => add({ command: label.split(':')[0]! });
 
   // A field's flag note waits until the officer leaves it (D-124 (4)): no error for a `{{` still being typed.
   // Send's reason follows the edit live.
@@ -94,7 +116,7 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   const problem = (f: Field) => (typing === f ? undefined : fixes.find((b) => b.field === f));
   const emptyBody = !!message.bodyHtml && !textOf(message.bodyHtml);
   const bodyError = typing === 'bodyHtml' ? undefined : (problem('bodyHtml')?.text ?? (problem('subject') || problem('previewText') ? undefined : fixes.find((b) => !b.field)?.text));
-  const idle = <IdleBody html={message.bodyHtml ?? ''} known={fields} readOnly={readOnly} onWake={wake} onKey={keep} describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined} />;
+  const idle = <IdleBody html={message.bodyHtml ?? ''} known={fields} readOnly={readOnly} onWake={wake} onKey={keep} onPaste={paste} onCommand={command} describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined} />;
   return (
     <div onPointerEnter={() => void load()}>
       <MessageRow label="Subject" htmlFor="subject">
@@ -162,7 +184,14 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
           />
         </div>
       )}
-      {!ready && <Loading show={awake}>{idle}</Loading>}
+      {!ready && (
+        <div
+          onFocus={() => (inside.current = true)}
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && (inside.current = false)}
+        >
+          <Loading show={awake}>{idle}</Loading>
+        </div>
+      )}
       <p className="px-10 pb-3 text-xs text-muted-foreground max-sm:px-4">Changes save as you type.</p>
     </div>
   );
@@ -230,21 +259,39 @@ const IDLE: { label: string; glyph: ReactNode; sep?: boolean }[] = [
 ];
 
 /** The saved body drawn as the editor draws it, with fields as chips; focusable, so using it loads the editor. */
-function IdleBody({ html, known, readOnly, onWake, onKey, describedBy }: { html: string; known: string[]; readOnly: boolean; onWake: () => void; onKey: (e: KeyboardEvent) => void; describedBy?: string }) {
+function IdleBody({
+  html,
+  known,
+  readOnly,
+  onWake,
+  onKey,
+  onPaste,
+  onCommand,
+  describedBy,
+}: {
+  html: string;
+  known: string[];
+  readOnly: boolean;
+  onWake: () => void;
+  onKey: (e: KeyboardEvent) => void;
+  onPaste: (e: ClipboardEvent) => void;
+  onCommand: (label: string) => void;
+  describedBy?: string;
+}) {
   const body = useMemo(() => drawn(html, known), [html, known]);
   return (
     <div className="rte rte-idle">
       {!readOnly && (
-        <div role="toolbar" aria-label="Message formatting" className="rte-toolbar flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-10 py-2 max-sm:px-4" onFocus={onWake} onPointerDown={onWake} onKeyDown={onKey}>
+        <div role="toolbar" aria-label="Message formatting" className="rte-toolbar flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-10 py-2 max-sm:px-4" onFocus={onWake} onPointerDown={onWake}>
           {IDLE.map((item, i) => [
             item.sep && <span key={`s${i}`} className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />,
-            <button key={i} type="button" tabIndex={i === 0 ? 0 : -1} aria-label={item.label} className="inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-sm px-2 text-sm text-ink-soft [&_svg]:size-4">
+            <button key={i} type="button" tabIndex={i === 0 ? 0 : -1} aria-label={item.label} onClick={() => onCommand(item.label)} className="inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-sm px-2 text-sm text-ink-soft [&_svg]:size-4">
               <span aria-hidden="true" className="contents">
                 {item.glyph}
               </span>
             </button>,
           ])}
-          <button type="button" tabIndex={-1} aria-label="Insert field" className="ml-auto inline-flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 text-sm font-semibold text-primary max-sm:ml-0 [&_svg]:size-4">
+          <button type="button" tabIndex={-1} aria-label="Insert field" onClick={() => onCommand('Insert field')} className="ml-auto inline-flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 text-sm font-semibold text-primary max-sm:ml-0 [&_svg]:size-4">
             <BracesIcon aria-hidden="true" />
             Insert field
             <ChevronDownIcon aria-hidden="true" />
@@ -263,6 +310,7 @@ function IdleBody({ html, known, readOnly, onWake, onKey, describedBy }: { html:
           onFocus={onWake}
           onPointerDown={onWake}
           onKeyDown={onKey}
+          onPaste={onPaste}
           {...(body ? { dangerouslySetInnerHTML: { __html: body } } : { children: 'Write your email. Type {{ to add a field from your file, like {{name}}.' })}
         />
       </div>

@@ -15,7 +15,7 @@ async function draftWith(page: Page, bodyHtml: string) {
 test('fast typing while the editor loads loses nothing (D-121, IE-36)', async ({ page }) => {
   // No idle preload, and a slow editor chunk, so the keys arrive while it loads (a low-powered laptop).
   await page.addInitScript(() => (window.requestIdleCallback = () => 0));
-  await page.route('**/editor/RichTextEditor*', async (r) => (await new Promise((done) => setTimeout(done, 600)), r.continue()));
+  await page.route(/\/RichTextEditor[-.][^/]*$/, async (r) => (await new Promise((done) => setTimeout(done, 600)), r.continue()));
   await signIn(page);
   const id = await draftWith(page, '<p>Start</p>');
   await page.goto(`/campaigns/${id}`);
@@ -34,6 +34,65 @@ test('fast typing while the editor loads loses nothing (D-121, IE-36)', async ({
   await expect(page.getByText(/^Saved at /)).toBeVisible();
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('Start and keep typing fast through the handoff');
+});
+
+/** The editor chunk held until `release()`, and no idle preload, so everything happens while it loads. */
+async function heldEditor(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.addInitScript(() => (window.requestIdleCallback = () => 0));
+  await page.route(/\/RichTextEditor[-.][^/]*$/, async (r) => (await held, r.continue()));
+  return release;
+}
+const toolbarReady = (page: Page) =>
+  expect(page.getByRole('toolbar', { name: 'Message formatting' }).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', /true|false/);
+
+test('Enter, Backspace and a paste before the editor loads apply in order (D-128 (1))', async ({ page }) => {
+  const release = await heldEditor(page);
+  await signIn(page);
+  await page.goto(`/campaigns/${await draftWith(page, '<p>Start</p>')}`);
+  const body = page.getByRole('textbox', { name: 'Message' });
+  await body.focus();
+  await page.keyboard.type(' one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('twoo');
+  await page.keyboard.press('Backspace');
+  await body.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', ' pasted');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByText('Loading editor…')).toBeVisible();
+  release();
+  await toolbarReady(page);
+  await expect(body.locator('p')).toHaveText(['Start one', 'two pasted']);
+  await expect(body).toBeFocused();
+});
+
+test('a toolbar button pressed before the editor loads runs once it does (D-128 (1))', async ({ page }) => {
+  const release = await heldEditor(page);
+  await signIn(page);
+  await page.goto(`/campaigns/${await draftWith(page, '<p>Start</p>')}`);
+  await page.getByRole('toolbar', { name: 'Message formatting' }).getByRole('button', { name: 'Bold' }).click();
+  release();
+  await toolbarReady(page);
+  await expect(page.getByRole('toolbar', { name: 'Message formatting' }).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.type(' bold');
+  await expect(page.getByRole('textbox', { name: 'Message' }).locator('strong')).toHaveText(' bold');
+});
+
+test('the editor becoming ready never takes focus from where the officer moved on (D-128 (2))', async ({ page }) => {
+  const release = await heldEditor(page);
+  await signIn(page);
+  await page.goto(`/campaigns/${await draftWith(page, '<p>Start</p>')}`);
+  await page.getByRole('textbox', { name: 'Message' }).focus(); // wakes it
+  const preview = page.getByRole('textbox', { name: /^Preview text/ });
+  await preview.focus();
+  release();
+  await toolbarReady(page);
+  await expect(preview).toBeFocused();
+  await page.keyboard.type('Still here');
+  await expect(preview).toHaveValue('Still here');
 });
 
 test("an image from an allowed host shows on the sheet under the app's CSP (D-127)", async ({ page }) => {

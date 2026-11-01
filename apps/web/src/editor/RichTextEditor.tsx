@@ -114,15 +114,22 @@ interface Props {
   /** Drawn on the compose window's sheet: no frame of its own (campaign-v4.html). */
   onSheet?: boolean;
 }
+/** What the officer did before the editor loaded (D-121, D-128): replayed in order once it's ready. */
+export type Early = { text: string } | { key: 'Enter' | 'Backspace' } | { command: string };
 export interface EditorHandle {
   focus: () => void;
-  /** Caret at the end, then `text` as if typed: the keys pressed before the editor loaded (D-121). */
-  typeAtEnd: (text: string) => void;
+  /**
+   * Caret at the end, then each early input as if it happened now: text typed or pasted, Enter and
+   * Backspace as keys, and a toolbar command (by its button's name) through the toolbar itself.
+   * `focus` false: the officer has moved on, so the edits land without taking focus back.
+   */
+  replay: (early: Early[], focus: boolean) => void;
 }
 
 
 export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref, onReady, onSheet = false }: Props) {
   const mount = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   const [dialog, setDialog] = useState<Dialogs | null>(null);
@@ -189,11 +196,18 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
     () => ({
       focus: () => editor?.view.focus(),
       // view.focus() now, not focus() on the next frame: keys typed meanwhile must land in the text (D-121).
-      typeAtEnd: (text) => {
+      replay: (early, focus) => {
         if (!editor) return;
-        editor.view.focus();
-        const chain = editor.chain().setTextSelection(editor.state.doc.content.size);
-        (text ? chain.insertContent(text, { applyInputRules: true }) : chain).run();
+        if (focus) editor.view.focus();
+        editor.commands.setTextSelection(editor.state.doc.content.size);
+        for (const e of early) {
+          if ('text' in e) editor.commands.insertContent(e.text, { applyInputRules: true });
+          // The command the officer woke the editor with: its own button, so it runs exactly as a click would.
+          else if ('command' in e) [...(root.current?.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button') ?? [])].find((b) => b.getAttribute('aria-label')?.startsWith(e.command))?.click();
+          // Backspace inside a line is the browser's own deletion, which the keymap doesn't do: delete one character.
+          else if (e.key === 'Backspace' && editor.state.selection.$from.parentOffset > 0) editor.commands.deleteRange({ from: editor.state.selection.from - 1, to: editor.state.selection.from });
+          else editor.commands.keyboardShortcut(e.key);
+        }
       },
     }),
     [editor],
@@ -222,7 +236,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
   };
 
   return (
-    <div className={onSheet ? 'rte rte--sheet' : 'rte rounded-xl border border-input bg-card'} onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
+    <div ref={root} className={onSheet ? 'rte rte--sheet' : 'rte rounded-xl border border-input bg-card'} onKeyDown={onKeyDown} onBlur={(e) => onBlur && !e.currentTarget.contains(e.relatedTarget) && onBlur()}>
       {editor && !readOnly && (
         <Toolbar
           editor={editor}
