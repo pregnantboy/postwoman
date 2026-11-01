@@ -5,7 +5,8 @@
 - **State:** Envelope v4 is built and reviewed at 9a840f3 (last code commit de4d079). Every Build v4 task is done: UX-46..UX-50,
   FE-72..FE-81, SA-42..SA-46, IE-36..IE-40, PM-3 (Codex review, 6 P2s fixed per D-128). Re-critique 33/40 (D-130; target >26).
   SA-46: stack e2e 50 passed, 1 skipped (screenshots on request); unit 672/672; mocked web e2e 36/36; budgets green.
-- **Gate:** the phase stops here for the human's review (kickoff). No push, no PR. Ask before starting or stopping the local stack.
+- **Next (human, 2026-11-01):** S-132 + S-033. Start a fresh session with `docs/rewrite/S132-KICKOFF.md`.
+- **Gate:** the human accepted the phase (D-131). No push, no PR. Ask before starting or stopping the local stack.
 - **Open:** Q-I18 (officers per egress IP, sizes WAF limits); infra.md §13 Pulumi items for the human; S-033 server image-host
   check (P0, next sprint); a real screen-reader pass; migration 0009 and the worker image not yet applied on the local stack;
   untracked `.hallmark/` render folders to delete or keep.
