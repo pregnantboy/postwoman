@@ -169,9 +169,15 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
   await expect(dialog.getByRole('alert')).toContainText("We couldn't load the preview.");
   await expect(anySend).toHaveAttribute('aria-disabled', 'true');
   await expect(anySend).toHaveAccessibleDescription("We couldn't load the preview.");
+  // No row came, so the row line says nothing (no "Loading…" beside the error) and nothing pages or finds (UX-49).
+  await expect(dialog.locator('#row-now')).toHaveText('');
+  for (const name of ['Previous recipient', 'Next recipient']) await expect(dialog.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+  await expect(dialog.getByRole('button', { name: 'Find', exact: true })).toHaveAttribute('aria-disabled', 'true');
   await shot(page, 'preview-failed');
   await page.unroute(previewRoute);
   await dialog.getByRole('button', { name: 'Try again' }).click();
+  await expect(dialog.locator('#row-now')).toHaveText('Row 2, tan.ah.kow@example.com');
+  await expect(dialog.getByRole('button', { name: 'Find', exact: true })).not.toHaveAttribute('aria-disabled');
   const submit = dialog.getByRole('button', { name: /^Send test of row 2/ });
   await expect(submit).not.toHaveAttribute('aria-disabled', 'true');
   // D1: five addresses, then no sixth field.

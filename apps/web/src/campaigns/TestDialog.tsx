@@ -298,6 +298,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
               <RecipientPicker
                 row={row}
                 saving={flush === 'saving'}
+                stopped={problem === 'error' && !row}
                 edge={edge}
                 step={step}
                 find={(q) => rows(`q=${encodeURIComponent(q)}&limit=20`).then((r) => r.filter((x) => x.receives))}
@@ -611,6 +612,7 @@ function GateNote({ gate, picking, hasFile, usesFields }: { gate: Blocker[]; pic
 function RecipientPicker({
   row,
   saving,
+  stopped,
   edge,
   step,
   find,
@@ -619,6 +621,8 @@ function RecipientPicker({
 }: {
   row: Row | null;
   saving: boolean;
+  /** The first row didn't load (the preview failed): nothing to page or find until Try again (UX-49). */
+  stopped: boolean;
   edge: { first: boolean; last: boolean };
   step: (dir: 'before' | 'after') => Promise<void>;
   find: (q: string) => Promise<RecipientRow[]>;
@@ -630,7 +634,7 @@ function RecipientPicker({
   const run = async (e: FormEvent) => {
     e.preventDefault();
     const term = q.trim();
-    if (!term) return;
+    if (!term || stopped) return;
     const found = await find(term).catch(() => []);
     setMatches({ term, rows: found });
     if (found[0]) choose(found[0]); // the first match is used at once
@@ -657,7 +661,8 @@ function RecipientPicker({
               <strong className="tabular-nums">Row {n(row.rowNo)}</strong>, <span className="[overflow-wrap:anywhere] max-sm:block">{row.recipient}</span>
             </>
           ) : (
-            'Loading the first recipient…'
+            // The live region says nothing when the load has stopped; the preview's note says why.
+            !stopped && 'Loading the first recipient…'
           )}
         </p>
         <Button type="button" variant="outline" size="sm" className="max-sm:col-start-3 max-sm:row-start-1" aria-label="Next recipient" unavailable={last || !row} aria-disabled={last || !row || undefined} aria-describedby={last ? 'pt-last' : undefined} onClick={() => row && !last && void step('after')}>
@@ -675,8 +680,17 @@ function RecipientPicker({
         <label htmlFor="pt-find" className="sr-only">
           Find a recipient by email address or row number
         </label>
-        <Input id="pt-find" type="search" placeholder="Row number or email address" className="min-w-0 flex-[1_1_14rem]" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Button type="submit" variant="outline">
+        <Input
+          id="pt-find"
+          type="search"
+          placeholder="Row number or email address"
+          className="min-w-0 flex-[1_1_14rem]"
+          value={q}
+          aria-disabled={stopped || undefined}
+          readOnly={stopped}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Button type="submit" variant="outline" unavailable={stopped} aria-disabled={stopped || undefined}>
           <SearchIcon aria-hidden="true" />
           Find
         </Button>
