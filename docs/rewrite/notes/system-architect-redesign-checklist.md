@@ -659,3 +659,21 @@ radius, heading scale, cell `<p>` margins, and table border colour and header fi
 
 **For the PM (B only):** the letterhead shows the sender name a third time and adds "via Postman" text; whether the text part gets a
 letterhead line is unruled (today's text part has none).
+
+## J. Sign-in, editor dialogs, S-033 states (S-132 UX-52, SA-50, 2026-11-01, mockups at ae3ba64)
+
+Mockups `envelope/signin.html`, `editor.html`, `errors.html`. Sign-in tests: `apps/web/e2e/signin.spec.ts` (FE-83, 6f631a1);
+editor dialogs: `apps/web/e2e/editor.spec.ts:255-337`; lazy editor: `apps/web/e2e-stack/sheet.spec.ts` (d5330d0).
+
+| # | Decision | Invariant | Test today | SA-50 |
+|---|---|---|---|---|
+| J1 | J13, D-058 | Every sign-in answer keeps its meaning and its place (field error above the input, `role="alert"`, focus, `aria-invalid`); "contact us" is the configured contact URL | `signin.spec.ts:58-206` | pass: every pinned sentence is in `signin.html` |
+| J2 | J13 | Busy buttons stay focusable with `aria-disabled` and send one request; no auto-submit; no `maxlength` on the code | `signin.spec.ts:113,144` | pass |
+| J3 | J13 | Resend wait comes from the server, is the button's description, and its end is announced; an expiry the server didn't send isn't guessed | `signin.spec.ts:206,241` | pass |
+| J4 | PM change 1 | Times on sign-in say SGT | `signin.spec.ts:152` pins `… [ap]m\.$` | if ruled: the test changes in the same commit as the copy |
+| J5 | PM change 2 | Resent and already-sent lines are visible and still announced once (one live region, not a visible copy plus an sr-only one) | `signin.spec.ts:234` | build check |
+| J6 | PM change 3 | Code input not forced to capitals; the client still upper-cases before sending (`apps/web/src/auth/LoginPage.tsx:171`) | `signin.spec.ts:144` | pass |
+| J7 | D-128, `RichTextEditor.tsx:585` | Link and image dialogs stay native modal `<dialog>`, Cancel/Escape return focus (text after a click, button after a key), nothing inserted | `editor.spec.ts:255-337` | pass (the static mock uses `role="dialog"` + inert `main`; the build keeps `<dialog>`) |
+| J8 | D-121 (1) | Editor not fetched before first use; idle toolbar = live toolbar's labels and order, inert, one Tab stop; read-only draft never loads it | `sheet.spec.ts` | pass; UX-52 also equalises idle and live sizes (no shift) |
+| J9 | SA-47 I3 | The client flags an image with the shared `isAllowedImageSrc` (https, exact host, no `data:`), not a host-only check, so it flags exactly what the server rejects; the dialog refuses `http:` | FE-88, FE-85 | build check |
+| J10 | D-067 (2), SA-47 | A refused save is an alert and never says "Check your connection"; the first save after it is announced | FE-85 | pass for the alert (`editor.html` `rejected-save`); the recovery is not drawn |
