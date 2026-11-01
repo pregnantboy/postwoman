@@ -95,22 +95,28 @@ export function CampaignLayout() {
   if (failed === 'missing') {
     // Same words for another officer's, a deleted or a wrong id (S-013): nothing hints it exists.
     return (
-      <Page title="Campaign not found">
-        <p>
-          We can't find this campaign. Check the link, or go to your campaigns. <Link to="/campaigns">Go to campaigns</Link>
-        </p>
+      <Page title="Campaign not found" before={<BackLink />}>
+        <p>We can't find this campaign. Check the link, or go to your campaigns.</p>
+        <Button asChild variant="outline" className="mt-4">
+          <Link to="/campaigns">Go to campaigns</Link>
+        </Button>
       </Page>
     );
   }
   if (failed) {
     return (
-      <Page title="Campaign">
-        <div role="alert">
-          <p>We couldn't load this campaign. Check your connection and try again.</p>
-          <button type="button" onClick={() => setAttempt((a) => a + 1)}>
-            Try again
-          </button>
-        </div>
+      // campaign-v4.html#load-error: the danger note with Try again; the h1 is for screen readers only.
+      <Page title="Campaign" heading={null} before={<BackLink />}>
+        <h1 className="sr-only">Campaign</h1>
+        <Alert variant="danger" role="alert" className="w-fit max-w-full">
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription>
+            <p>We couldn't load this campaign. Check your connection and try again.</p>
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setAttempt((a) => a + 1)}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
       </Page>
     );
   }

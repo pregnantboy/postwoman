@@ -1,11 +1,16 @@
+import { useEffect, useState } from 'react';
 import { isRouteErrorResponse, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
+import { CircleAlertIcon } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { api } from './api.js';
 import { LoginPage } from './auth/LoginPage.js';
-import { RequireSession } from './auth/RequireSession.js';
+import { RequireSession, SignedInContext, type SignedIn } from './auth/RequireSession.js';
 import { CampaignsPage } from './campaigns/CampaignsPage.js';
 import { CampaignLayout } from './campaigns/CampaignLayout.js';
 
 export { Page } from './shell.js';
-import { Page } from './shell.js';
+import { Page, PageHeading, PaperCard } from './shell.js';
 
 /** "/" is the campaign list; keeps the after-sign-in focus request (J13). */
 function Home() {
@@ -13,24 +18,56 @@ function Home() {
   return <Navigate to="/campaigns" replace state={state} />;
 }
 
+/**
+ * A signed-in officer keeps the signed-in shell (D-133 (2)); anyone else gets the signed-out one. The
+ * session check never redirects (D-135 (3)) and, as RequireSession, shows nothing until it answers.
+ */
 function NotFound() {
+  const [who, setWho] = useState<SignedIn | null>();
+  useEffect(() => {
+    api<SignedIn>('GET', '/api/auth/session', undefined, { on401: 'throw' }).then(setWho, () => setWho(null));
+  }, []);
+  if (who === undefined) return <title>Page not found · Postman</title>;
+  const text = (
+    <p>
+      Check the address, or go to the <a href="/">home page</a>.
+    </p>
+  );
+  if (who) {
+    return (
+      <SignedInContext value={who}>
+        <Page title="Page not found">{text}</Page>
+      </SignedInContext>
+    );
+  }
   return (
-    <Page title="Page not found">
-      <p>
-        Check the address, or go to the <a href="/">home page</a>.
-      </p>
+    <Page title="Page not found" heading={null}>
+      <PaperCard>
+        <PageHeading className="text-sheet">Page not found</PageHeading>
+        {text}
+      </PaperCard>
     </Page>
   );
 }
 
+/** A crash anywhere: the signed-out shell, with a way to try again (errors.html#error, D-135 (1)). */
 function ErrorPage() {
   const error = useRouteError();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
   return (
-    <Page title="Something went wrong">
-      <p role="alert">
-        Sorry, this page could not be shown. Try again, or go to the <a href="/">home page</a>.
-      </p>
+    <Page title="Something went wrong" heading={null}>
+      <PaperCard>
+        <PageHeading className="text-sheet">Something went wrong</PageHeading>
+        <Alert variant="danger">
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertDescription role="alert">
+            Sorry, this page could not be shown. Try again, or go to the <a href="/">home page</a>.
+          </AlertDescription>
+        </Alert>
+        <Button type="button" className="justify-self-start" onClick={() => location.reload()}>
+          Try again
+        </Button>
+      </PaperCard>
     </Page>
   );
 }

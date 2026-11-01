@@ -1,0 +1,140 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// Screenshots of the S-132 surfaces for the visual review (UX-54), api mocked. Run on purpose only:
+// SCREENSHOTS=1 pnpm --filter @postwoman/web exec playwright test e2e/s132-shots.spec.ts
+// Each state at 1280×720 and 320 px wide (full page), plus its axe result. Into ux-review/ (gitignored).
+test.skip(!process.env.SCREENSHOTS, 'screenshots only on request');
+const dir = 'ux-review';
+const EMAIL = 'tan_ah_kow@moh.gov.sg';
+const sent = { email: EMAIL, expiresAt: Date.now() + 600_000, resendAfterSeconds: 30 };
+
+async function shoot(page: Page, name: string) {
+  mkdirSync(dir, { recursive: true });
+  await page.evaluate(() => document.fonts.ready);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.screenshot({ path: `${dir}/s132-${name}-1280.png` });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name} reflows at 320 px` }).toBe(320);
+  await page.screenshot({ path: `${dir}/s132-${name}-320.png`, fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  writeFileSync(`${dir}/s132-${name}-axe.json`, JSON.stringify(violations, null, 2));
+  expect(violations.map((v) => v.id), name).toEqual([]);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route('/api/**', (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route('/api/auth/config', (r) => r.fulfill({ json: { contactUrl: 'https://go.gov.sg/postman-contact-us', termsUrl: '', privacyUrl: '', feedbackUrl: '', recipientAllowlist: false } }));
+});
+
+const getCode = async (page: Page, email = EMAIL) => {
+  await page.getByRole('textbox', { name: 'Email address' }).fill(email);
+  await page.getByRole('button', { name: 'Get code' }).click();
+};
+
+test('sign-in: email step states', async ({ page }) => {
+  await page.goto('/login');
+  await shoot(page, 'signin-email');
+  await page.getByRole('button', { name: 'Get code' }).click();
+  await shoot(page, 'signin-email-empty');
+  await getCode(page, 'tan_ah_kow@moh');
+  await shoot(page, 'signin-email-format');
+  await getCode(page, 'tan.ah.kow@gmail.com');
+  await shoot(page, 'signin-email-not-gov');
+  await page.route('/api/auth/otp', (r) => r.fulfill({ status: 503, json: {} }));
+  await getCode(page);
+  await shoot(page, 'signin-send-failed');
+  await page.unroute('/api/auth/otp');
+  await page.route('/api/auth/otp', () => undefined); // never answers: the busy state
+  await getCode(page);
+  await shoot(page, 'signin-sending');
+  for (const reason of ['idle', 'absolute', 'other', 'signed_out']) {
+    await page.goto(`/login?reason=${reason}`);
+    await shoot(page, `signin-notice-${reason}`);
+  }
+});
+
+test('sign-in: code step states', async ({ page }) => {
+  await page.clock.install();
+  await page.route('/api/auth/otp', (r) => r.fulfill({ json: sent }));
+  await page.goto('/login');
+  await getCode(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  await shoot(page, 'signin-code');
+  const code = page.getByRole('textbox', { name: 'Code' });
+  const signIn = page.getByRole('button', { name: 'Sign in' });
+  await signIn.click();
+  await shoot(page, 'signin-code-empty');
+  await code.fill('K7Q4M2');
+  await signIn.click();
+  await shoot(page, 'signin-code-format');
+  const answers: [string, number, object][] = [
+    ['code-wrong', 400, { code: 'otp_wrong', triesLeft: 4 }],
+    ['code-expired', 400, { code: 'otp_expired' }],
+    ['rate-limited', 429, { code: 'rate_limited', retryAfterSeconds: 600 }],
+    ['signin-failed', 500, {}],
+  ];
+  for (const [name, status, json] of answers) {
+    await page.unroute('/api/auth/login');
+    await page.route('/api/auth/login', (r) => r.fulfill({ status, json }));
+    await code.fill('k7q4m2px');
+    await signIn.click();
+    await shoot(page, `signin-${name}`);
+  }
+  await page.clock.fastForward(31_000);
+  await code.fill('');
+  await page.getByRole('button', { name: 'Use a different email' }).click();
+  await getCode(page);
+  await expect(page.getByText(/You can ask for a new code in/)).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(page.getByRole('button', { name: 'Resend code' })).not.toHaveAttribute('aria-disabled');
+  await shoot(page, 'signin-code-ready');
+  await page.getByRole('button', { name: 'Resend code' }).click();
+  await expect(page.getByText(/We sent a new code/)).toBeVisible();
+  await shoot(page, 'signin-resent');
+  await page.unroute('/api/auth/login');
+  await page.route('/api/auth/login', () => undefined);
+  await code.fill('K7Q4M2PX');
+  await signIn.click();
+  await shoot(page, 'signin-signing-in');
+});
+
+test('sign-in: code already sent', async ({ page }) => {
+  await page.route('/api/auth/otp', (r) => r.fulfill({ status: 429, json: { code: 'otp_resend_wait', retryAfterSeconds: 23, expiresAt: Date.now() + 500_000 } }));
+  await page.goto('/login');
+  await getCode(page);
+  await shoot(page, 'signin-already-sent');
+});
+
+test('error pages', async ({ page }) => {
+  const officer = { user: { id: 1, email: 'officer@example.gov.sg' } };
+  await page.route('/api/auth/session', (r) => r.fulfill({ status: 401, json: {} }));
+  await page.goto('/nope');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await shoot(page, 'errors-notfound-out');
+  await page.unroute('/api/auth/session');
+  await page.route('/api/auth/session', (r) => r.fulfill({ status: 503, json: {} }));
+  await page.goto('/campaigns');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await shoot(page, 'errors-session-error');
+  await page.unroute('/api/auth/session');
+  await page.route('/api/auth/session', (r) => r.fulfill({ json: officer }));
+  await page.goto('/nope');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await shoot(page, 'errors-notfound-in');
+  await page.route('/api/campaigns/7', (r) => r.fulfill({ status: 404, json: {} }));
+  await page.goto('/campaigns/7');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await shoot(page, 'errors-campaign-missing');
+  await page.route('/api/campaigns/8', (r) => r.fulfill({ status: 503, json: {} }));
+  await page.goto('/campaigns/8');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await shoot(page, 'errors-load-error');
+  await page.route('/api/campaigns?*', (r) => r.fulfill({ json: { items: null } }));
+  await page.goto('/campaigns');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await shoot(page, 'errors-error');
+});

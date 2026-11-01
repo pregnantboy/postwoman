@@ -87,7 +87,7 @@ test("the server's answers on the email step use J13's copy, in the same place",
   const cases: [number, object, string | RegExp][] = [
     [400, { code: 'invalid_email' }, 'Enter an email address in the format name@agency.gov.sg.'],
     [400, { code: 'not_gov_sg' }, 'Use your .gov.sg work email. Postman is only for public officers.'],
-    [429, { code: 'rate_limited', retryAfterSeconds: 600 }, /^Too many tries\. Try again after \d{1,2}:\d{2} [ap]m\.$/],
+    [429, { code: 'rate_limited', retryAfterSeconds: 600 }, /^Too many tries\. Try again after \d{1,2}:\d{2} [ap]m SGT\.$/],
     [500, { code: 'internal' }, "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us."],
     [400, { code: 'something_new' }, "We couldn't send the code. Try again in a few minutes. If it keeps happening, contact us."],
   ];
@@ -149,7 +149,7 @@ test('code step: field set up for one-time codes; empty and wrong-length codes n
   await expect(code).toHaveAttribute('autocapitalize', 'characters');
   await expect(code).toHaveAttribute('spellcheck', 'false');
   await expect(code).not.toHaveAttribute('maxlength'); // a pasted code with spaces must not be cut
-  await expect(code).toHaveAccessibleDescription(new RegExp(`^We sent an 8-character code to ${EMAIL}\\. It works until \\d{1,2}:\\d{2} [ap]m\\.$`));
+  await expect(code).toHaveAccessibleDescription(new RegExp(`^We sent an 8-character code to ${EMAIL}\\. It works until \\d{1,2}:\\d{2} [ap]m SGT\\.$`));
 
   const bodies: string[] = [];
   await page.route('/api/auth/login', (r) => (bodies.push(r.request().postData()!), r.fulfill({ status: 400, json: { code: 'otp_wrong', triesLeft: 1 } })));
@@ -183,7 +183,7 @@ test("the server's answers on the code step use J13's copy", async ({ page }) =>
   await toCodeStep(page);
   const cases: [number, object, string | RegExp][] = [
     [400, { code: 'otp_expired' }, 'This code has expired or been tried too many times. Ask for a new code.'],
-    [429, { code: 'rate_limited', retryAfterSeconds: 900 }, /^Too many tries\. Try again after \d{1,2}:\d{2} [ap]m\.$/],
+    [429, { code: 'rate_limited', retryAfterSeconds: 900 }, /^Too many tries\. Try again after \d{1,2}:\d{2} [ap]m SGT\.$/],
     [500, {}, "We couldn't sign you in. Try again in a few minutes. If it keeps happening, contact us."],
   ];
   for (const [status, json, text] of cases) {
@@ -232,6 +232,9 @@ test("resend: waits the server's time, says why it's unavailable, announces the 
   await resend.click();
   expect(otp).toBe(1);
   await expect(page.getByRole('status').filter({ hasText: 'We sent a new code' })).toHaveText(`We sent a new code to ${EMAIL}. The earlier code no longer works.`);
+  // Shown, not only heard, through the one live region (D-135 (1), J5).
+  await expect(page.getByText(`We sent a new code to ${EMAIL}.`)).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(1);
   await expect(codeField(page)).toBeFocused();
   await expect(codeField(page)).toHaveValue('');
   await expect(alert(page)).toHaveCount(0); // the old error is cleared
@@ -244,6 +247,7 @@ test("an expiry the server didn't send isn't guessed", async ({ page }) => {
   await emailField(page).fill(EMAIL);
   await page.getByRole('button', { name: 'Get code' }).click();
   await expect(codeField(page)).toHaveAccessibleDescription(`We sent an 8-character code to ${EMAIL}.`);
+  await expect(page.getByText(`We already sent a code to ${EMAIL}. Use that code, or ask for a new one when the wait ends.`)).toBeVisible();
   await expect(page.getByText('You can ask for a new code in 20 s')).toBeVisible();
 });
 
@@ -268,7 +272,7 @@ test('sign-out notices: J13 copy, focused first, above the form', async ({ page 
   };
   for (const [reason, text] of Object.entries(notices)) {
     await page.goto(`/login?reason=${reason}`);
-    const notice = page.locator('[data-slot="alert"]');
+    const notice = page.getByRole('region', { name: 'Signed out' });
     await expect(notice, reason).toHaveText(text);
     await expect(notice, reason).toBeFocused();
     // Read before the form: it comes first in the document.

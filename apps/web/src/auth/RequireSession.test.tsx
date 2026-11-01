@@ -47,7 +47,7 @@ it('warns 2 minutes before the idle limit; Escape counts as "Stay signed in"', a
   const root = await mount();
   const d = dialog()!;
   expect(d.textContent).toContain("You'll be signed out soon");
-  expect(d.textContent).toMatch(/you'll be signed out at \d{1,2}:\d{2} [ap]m because you haven't used Postman/);
+  expect(d.textContent).toMatch(/you'll be signed out at \d{1,2}:\d{2} [ap]m SGT because you haven't used Postman/);
   expect([...d.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Stay signed in', 'Sign out']);
   expect(document.activeElement?.textContent).toBe('Stay signed in');
   await act(async () => {

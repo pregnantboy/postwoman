@@ -88,7 +88,7 @@ test('same address again during the resend wait: no new mail, the earlier code s
     `We already sent a code to ${email}. Use that code, or ask for a new one when the wait ends.`,
   );
   await expect(page.getByRole('textbox', { name: 'Code' })).toBeFocused();
-  await expect(page.getByText(/It works until \d{1,2}:\d{2} [ap]m\./)).toBeVisible(); // from the server, not guessed
+  await expect(page.getByText(/It works until \d{1,2}:\d{2} [ap]m SGT\./)).toBeVisible(); // from the server, not guessed
   expect(await codeFor(email)).toBe(otp);
   await page.getByRole('textbox', { name: 'Code' }).fill(otp);
   await page.getByRole('button', { name: 'Sign in' }).click();

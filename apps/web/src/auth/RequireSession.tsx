@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Outlet } from 'react-router';
 import { Footer } from '../Footer.js';
+import { PaperCard, Wordmark } from '../shell.js';
 import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 import { clearStoredDrafts } from '../campaigns/useDraftSave.js';
 import { api, ApiError, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
@@ -49,21 +50,27 @@ export function RequireSession() {
     return () => clearTimeout(t);
   }, [attempt]);
   if (failed) {
+    // errors.html#session-error: the session is unknown, so neither the top bar nor the masthead.
     return (
-      <>
-        <main id="main" tabIndex={-1}>
-          <div className="mx-auto max-w-[72rem] px-6 pt-8 pb-16">
-            <Alert variant="danger" className="mb-4">
-              <CircleAlertIcon aria-hidden="true" />
-              <AlertDescription role="alert">We couldn't load Postman. Check your connection and try again.</AlertDescription>
-            </Alert>
-            <Button type="button" autoFocus onClick={() => setAttempt((a) => a + 1)}>
-              Try again
-            </Button>
+      <div className="grid min-h-dvh grid-rows-[1fr_auto]">
+        <title>Postman</title>
+        <main id="main" tabIndex={-1} className="flex flex-col items-center justify-center px-4 py-4">
+          <Wordmark to="/" height={32} className="mb-6 text-[1.44rem]" />
+          <div className="w-full max-w-[28rem]">
+            <PaperCard>
+              <h1 className="sr-only">Postman</h1>
+              <Alert variant="danger">
+                <CircleAlertIcon aria-hidden="true" />
+                <AlertDescription role="alert">We couldn't load Postman. Check your connection and try again.</AlertDescription>
+              </Alert>
+              <Button type="button" className="justify-self-start" autoFocus onClick={() => setAttempt((a) => a + 1)}>
+                Try again
+              </Button>
+            </PaperCard>
           </div>
         </main>
-        <Footer />
-      </>
+        <Footer compact />
+      </div>
     );
   }
   if (!signedIn) return <p role="status" className="px-6 py-8 text-muted-foreground">{slow ? 'Loading…' : ''}</p>;
@@ -145,7 +152,7 @@ function SessionTimeout() {
     location.assign('/login?reason=signed_out');
   };
 
-  const at = times ? clock(kind === 'absolute' ? times.absoluteExpiresAt : times.idleExpiresAt) : '';
+  const at = times ? `${clock(kind === 'absolute' ? times.absoluteExpiresAt : times.idleExpiresAt)} SGT` : ''; // D-136 (2)
   return (
     <AlertDialog open={open}>
       <AlertDialogContent

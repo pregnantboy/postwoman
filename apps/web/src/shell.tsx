@@ -37,7 +37,7 @@ export function Mark({ height = 32 }: { height?: number }) {
   );
 }
 
-function Wordmark({ to, height, className }: { to: string; height: number; className?: string }) {
+export function Wordmark({ to, height, className }: { to: string; height: number; className?: string }) {
   return (
     <Link to={to} className={cn('inline-flex items-center gap-2 text-section font-bold tracking-[-0.03em] text-foreground no-underline', className)}>
       <Mark height={height} />
@@ -161,6 +161,24 @@ function AppBar({ email }: { email: string }) {
         </p>
       )}
     </header>
+  );
+}
+
+/**
+ * A signed-out page's card (DESIGN.md, D-133 (1)): card paper, a 1 px rule and the compose sheet's 6 px kraft
+ * top edge; no flap, no shadow. Its children are spaced 16 px apart.
+ */
+export function PaperCard({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        'relative grid gap-4 rounded-lg border border-border bg-card px-10 pt-10 pb-6 text-card-foreground max-sm:px-4 max-sm:pt-6 max-sm:pb-4',
+        'before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:rounded-t-[5px] before:bg-brand-kraft',
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

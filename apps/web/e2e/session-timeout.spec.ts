@@ -48,7 +48,7 @@ test('idle warning: J13 copy, focus on "Stay signed in", Escape stays, focus goe
   const dialog = warning(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: "You'll be signed out soon" })).toBeVisible();
-  await expect(dialog).toContainText("For your security, you'll be signed out at 9:05 am because you haven't used Postman for a while. Your drafts are saved.");
+  await expect(dialog).toContainText("For your security, you'll be signed out at 9:05 am SGT because you haven't used Postman for a while. Your drafts are saved.");
   await expect(dialog.getByRole('button')).toHaveText(['Stay signed in', 'Sign out']);
   await expect(dialog.getByRole('button', { name: 'Stay signed in' })).toBeFocused();
   await axe(page);
@@ -88,7 +88,7 @@ test('12-hour warning: only OK, no extend; once closed it stays closed', async (
   const { calls } = await session(page, { idle: T0 + 30 * MIN, absolute: T0 + 90_000 });
   const dialog = warning(page);
   await expect(dialog.getByRole('heading', { name: "You'll need to sign in again soon" })).toBeVisible();
-  await expect(dialog).toContainText('For your security, sessions last 12 hours. You\'ll be signed out at 9:01 am. Your drafts are saved.');
+  await expect(dialog).toContainText('For your security, sessions last 12 hours. You\'ll be signed out at 9:01 am SGT. Your drafts are saved.');
   await expect(dialog.getByRole('button')).toHaveText(['OK']);
   await expect(dialog.getByRole('button', { name: 'OK' })).toBeFocused();
   await axe(page);

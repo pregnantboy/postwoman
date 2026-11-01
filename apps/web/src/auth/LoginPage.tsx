@@ -3,13 +3,13 @@ import { InfoIcon } from 'lucide-react';
 import { Field } from '@/components/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, clock, safeNext, toLocal, type LoginNotice } from '../api.js';
 import { useContactUrl } from '../contact.js';
-import { Page, PageHeading } from '../shell.js';
+import { Page, PageHeading, PaperCard } from '../shell.js';
 import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 
 // Copy and behaviour: docs/rewrite/ux/journeys.md J13 (D-054 (4)-(5), D-058). Error cases follow
@@ -22,6 +22,8 @@ const NOTICES: Record<LoginNotice, string> = {
   other: 'You were signed out. Sign in to carry on.',
   signed_out: "You've signed out.",
 };
+/** Every time an officer sees says SGT (DESIGN.md, D-136 (2)). */
+const sgt = (ms: number) => `${clock(ms)} SGT`;
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const isGovSg = (email: string) => {
@@ -37,7 +39,7 @@ function serverMessage(err: unknown, action: 'send' | 'signIn', contactUrl: stri
     if (code === 'not_gov_sg') return 'Use your .gov.sg work email. Postman is only for public officers.';
     if (code === 'otp_wrong') return `That code didn't work. You have ${triesLeft} more ${triesLeft === 1 ? 'try' : 'tries'}.`;
     if (code === 'otp_expired') return 'This code has expired or been tried too many times. Ask for a new code.';
-    if (code === 'rate_limited') return `Too many tries. Try again after ${clock(Date.now() + (retryAfterSeconds ?? 60) * 1000)}.`;
+    if (code === 'rate_limited') return `Too many tries. Try again after ${sgt(Date.now() + (retryAfterSeconds ?? 60) * 1000)}.`;
   }
   const contact = contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us';
   return (
@@ -54,18 +56,6 @@ function Submit({ busy, label, busyLabel }: { busy: boolean; label: string; busy
       {busy && <Spinner />}
       {busy ? busyLabel : label}
     </Button>
-  );
-}
-
-/** The sign-in card: an envelope with a kraft flap across the top (visual-design.md §1, §6). */
-function Envelope({ children, onSubmit }: { children: ReactNode; onSubmit: (e: FormEvent) => void }) {
-  return (
-    <Card className="relative overflow-hidden shadow-md">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[4.5rem] bg-brand-kraft [clip-path:polygon(0_0,100%_0,50%_100%)]" aria-hidden="true" />
-      <form noValidate onSubmit={onSubmit} className="relative px-8 pt-20 pb-8 sm:px-10">
-        {children}
-      </form>
-    </Card>
   );
 }
 
@@ -86,7 +76,8 @@ export function LoginPage() {
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
-  const [status, setStatus] = useState('');
+  // One live region for both steps (J13): resend and already-sent lines show; the end of the wait is only heard.
+  const [status, setStatus] = useState({ text: '', shown: false });
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -113,7 +104,7 @@ export function LoginPage() {
     const t = setInterval(() => {
       setNow(Date.now());
       if (Date.now() >= resendAt) {
-        setStatus('You can now ask for a new code.');
+        setStatus({ text: 'You can now ask for a new code.', shown: false });
         clearInterval(t);
       }
     }, 1000);
@@ -130,7 +121,7 @@ export function LoginPage() {
       setNow(Date.now());
       setCode('');
       setError(null);
-      setStatus(resend ? `We sent a new code to ${sent.email}. The earlier code no longer works.` : '');
+      setStatus({ text: resend ? `We sent a new code to ${sent.email}. The earlier code no longer works.` : '', shown: resend });
       setStep('code');
       focusOn('code');
     } catch (err) {
@@ -140,7 +131,7 @@ export function LoginPage() {
         setExpiresAt(err.body.expiresAt ? toLocal(err.body.expiresAt) : null);
         setNow(Date.now());
         setError(null);
-        setStatus(`We already sent a code to ${address}. Use that code, or ask for a new one when the wait ends.`);
+        setStatus({ text: `We already sent a code to ${address}. Use that code, or ask for a new one when the wait ends.`, shown: true });
         setStep('code');
         focusOn('code');
       } else {
@@ -186,107 +177,96 @@ export function LoginPage() {
   };
 
   const noticeText = notice && NOTICES[notice];
-  const live = (
-    <p className="sr-only" role="status">
-      {status}
-    </p>
-  );
-
   const fieldAria = (id: string) => ({ 'aria-invalid': error ? true : undefined, 'aria-describedby': `${id}-hint${error ? ` ${id}-error` : ''}` });
-
-  if (step === 'email') {
-    return (
-      <Page title="Sign in" heading={null}>
-        {noticeText && (
-          // Focused on arrival so it is read first (J13); the ring wraps the whole alert.
-          <Alert className="mb-2" tabIndex={-1} ref={noticeRef}>
-            <InfoIcon aria-hidden="true" />
-            <AlertDescription>{noticeText}</AlertDescription>
-          </Alert>
-        )}
-        {live}
-        <Envelope onSubmit={submitEmail}>
-          <PageHeading className="mb-4">Sign in</PageHeading>
-          <Field id="email" label="Email address" hint="Your .gov.sg email, for example name@agency.gov.sg" error={error} errorKey={errorKey} alert>
-            <Input
-              id="email"
-              ref={emailRef}
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mb-5"
-              {...fieldAria('email')}
-            />
-          </Field>
-          <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
-        </Envelope>
-        <p className="mt-4 text-center text-sm text-muted-foreground">{TAGLINE}</p>
-      </Page>
-    );
-  }
   const resendBlocked = wait > 0 || sending;
+  const onEmail = step === 'email';
+
+  // One tree for both steps, so the live region stays mounted when the step changes and its text is heard.
   return (
-    <Page title="Check your email" heading={null}>
-      {live}
-      <Envelope onSubmit={submitCode}>
-        <PageHeading className="mb-4">Check your email</PageHeading>
-        <Field
-          id="code"
-          label="Code"
-          // After a reload the page may not know the expiry; then it says nothing rather than guess.
-          hint={`We sent an 8-character code to ${email}.${expiresAt ? ` It works until ${clock(expiresAt)}.` : ''}`}
-          error={error}
-          errorKey={errorKey}
-          alert
-        >
-          <Input
-            id="code"
-            ref={codeRef}
-            type="text"
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="mb-5 font-semibold tracking-[0.3em] uppercase"
-            {...fieldAria('code')}
-          />
-        </Field>
-        <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            unavailable={resendBlocked}
-            aria-disabled={resendBlocked || undefined}
-            aria-describedby={wait > 0 ? 'resend-wait' : undefined}
-            onClick={() => !resendBlocked && void sendCode(email, true)}
-          >
-            Resend code
-          </Button>
-          {wait > 0 && (
-            <span id="resend-wait" className="text-sm text-muted-foreground">
-              You can ask for a new code in {wait} s
-            </span>
+    <Page title={onEmail ? 'Sign in' : 'Check your email'} heading={null}>
+      {onEmail && noticeText && (
+        // Focused on arrival so it is read first (J13); the ring wraps the whole note.
+        <Alert className="mb-4" role="region" aria-label="Signed out" tabIndex={-1} ref={noticeRef}>
+          <InfoIcon aria-hidden="true" />
+          <AlertDescription>{noticeText}</AlertDescription>
+        </Alert>
+      )}
+      <form noValidate onSubmit={onEmail ? submitEmail : submitCode}>
+        <PaperCard>
+          <PageHeading className="text-sheet">{onEmail ? 'Sign in' : 'Check your email'}</PageHeading>
+          <p role="status" className={cn(status.shown && status.text ? 'grid grid-cols-[16px_minmax(0,1fr)] gap-2 text-sm text-ink-soft' : 'sr-only')}>
+            {status.shown && status.text && <InfoIcon className="mt-0.5 size-4 text-primary" aria-hidden="true" />}
+            <span>{status.text}</span>
+          </p>
+          {onEmail ? (
+            <>
+              <Field id="email" label="Email address" hint="Your .gov.sg email, for example name@agency.gov.sg" error={error} errorKey={errorKey} alert>
+                <Input id="email" ref={emailRef} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...fieldAria('email')} />
+              </Field>
+              <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
+            </>
+          ) : (
+            <>
+              <Field
+                id="code"
+                label="Code"
+                // After a reload the page may not know the expiry; then it says nothing rather than guess.
+                hint={`We sent an 8-character code to ${email}.${expiresAt ? ` It works until ${sgt(expiresAt)}.` : ''}`}
+                error={error}
+                errorKey={errorKey}
+                alert
+              >
+                <Input
+                  id="code"
+                  ref={codeRef}
+                  type="text"
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  // Not forced to capitals: the client and server both compare upper-cased (D-135 (1)).
+                  className="text-section font-semibold tracking-[0.2em]"
+                  {...fieldAria('code')}
+                />
+              </Field>
+              <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  unavailable={resendBlocked}
+                  aria-disabled={resendBlocked || undefined}
+                  aria-describedby={wait > 0 ? 'resend-wait' : undefined}
+                  onClick={() => !resendBlocked && void sendCode(email, true)}
+                >
+                  Resend code
+                </Button>
+                {wait > 0 && (
+                  <span id="resend-wait" className="text-muted-foreground">
+                    You can ask for a new code in {wait} s
+                  </span>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="justify-self-start"
+                onClick={() => {
+                  setError(null);
+                  setStatus({ text: '', shown: false });
+                  setStep('email');
+                  focusOn('email');
+                }}
+              >
+                Use a different email
+              </Button>
+            </>
           )}
-        </div>
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="mt-2 px-0"
-          onClick={() => {
-            setError(null);
-            setStatus('');
-            setStep('email');
-            focusOn('email');
-          }}
-        >
-          Use a different email
-        </Button>
-      </Envelope>
+        </PaperCard>
+      </form>
       <p className="mt-4 text-center text-sm text-muted-foreground">{TAGLINE}</p>
     </Page>
   );
