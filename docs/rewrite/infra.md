@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.22: Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.23: S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -67,7 +67,7 @@ the static `web` SPA.
 
 | Component | Legacy (IE-1) | AWS service and settings | Why |
 |---|---|---|---|
-| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml`. CSP: `font-src 'self'` (fonts are self-hosted, D-073 / FE-25), `img-src 'self' data:` plus the five message image hosts (D-127, from `IMAGE_HOSTS` in `packages/contracts/src/index.ts`), `connect-src 'self' <uploads origin>` (§1.1). **As built (S-014):** `apps/api/src/spa.ts` mounts `apps/web/dist` after helmet and every router: hashed `/assets/*` get `public, max-age=31536000, immutable`, `index.html` and other files `no-cache`; `/api`, `/v1`, `/assets`, `/email` and `/health` never fall through to `index.html`; production refuses to start without the build (`apps/api/src/main.ts`). Email images (the crest) are served from `/email/*` on `APP_ORIGIN` with `Cross-Origin-Resource-Policy: cross-origin`, because mail clients load them. The email preview is its own document, `GET /api/campaigns/:id/preview.html` in a sandboxed iframe, with its own CSP `default-src 'none'; img-src https: data: <APP_ORIGIN>; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` (`apps/api/src/campaigns.ts`): scripts, fetches and forms are all off; images from any https host load as they will in the inbox, which reveals the officer's IP to those hosts until S-033 limits image hosts. There is no CloudFront or ALB response-header policy to keep in sync (D-027). **Follow-up:** tighten `style-src` from helmet's default (`'self' https: 'unsafe-inline'`). The editor stores inline `style` attributes (alignment, colour), so the candidate is `style-src-elem 'self'` plus `style-src-attr 'unsafe-inline'`; check it against TipTap and the preview iframe before switching | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
+| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml`. CSP: `font-src 'self'` (fonts are self-hosted, D-073 / FE-25), `img-src 'self' data:` plus the five message image hosts (D-127, from `IMAGE_HOSTS` in `packages/contracts/src/index.ts`), `connect-src 'self' <uploads origin>` (§1.1). **As built (S-014):** `apps/api/src/spa.ts` mounts `apps/web/dist` after helmet and every router: hashed `/assets/*` get `public, max-age=31536000, immutable`, `index.html` and other files `no-cache`; `/api`, `/v1`, `/assets`, `/email` and `/health` never fall through to `index.html`; production refuses to start without the build (`apps/api/src/main.ts`). Email images (the crest) are served from `/email/*` on `APP_ORIGIN` with `Cross-Origin-Resource-Policy: cross-origin`, because mail clients load them. The email preview is its own document, `GET /api/campaigns/:id/preview.html` in a sandboxed iframe, with its own CSP (`apps/api/src/campaigns.ts:71`): scripts, fetches and forms are all off. Built today as `img-src https: data: <APP_ORIGIN>`, so any https host sees the officer's IP; **IE-41 narrows it** to `<APP_ORIGIN>` plus the five `IMAGE_HOSTS` (§1.2 (9), FE-89). There is no CloudFront or ALB response-header policy to keep in sync (D-027). **Follow-up:** tighten `style-src` from helmet's default (`'self' https: 'unsafe-inline'`). The editor stores inline `style` attributes (alignment, colour), so the candidate is `style-src-elem 'self'` plus `style-src-attr 'unsafe-inline'`; check it against TipTap and the preview iframe before switching | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
 | `api` (Express 5, D-037: officer routes, public API `/v1`, citizen routes; transactional email sent synchronously) | Elastic Beanstalk Docker + a second "callback" EB environment (`legacy/.github/workflows/deploy-eb.yml:71-216`) | ECS on Fargate, behind a public ALB with a regional AWS WAF | No public provider callbacks exist any more, so one service is enough |
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
@@ -398,8 +398,8 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
   about 1,600 lines; the Docker build stage fetches them too, the final image doesn't). No CI job builds or runs
   Storybook, so the per-story axe checks gate only when someone runs it locally; the stack e2e axe checks remain the gate.
 - H4 on a campaign page: the email preview iframe loads the crest from `APP_ORIGIN/email/`, which is our own origin in
-  AWS (the api serves both). The preview's own CSP allows `img-src https:`, so a body with remote images loads them in
-  the preview by design (S-033); the H4 fixture has none.
+  AWS (the api serves both). The preview's own CSP allows `img-src https:` until FE-89 narrows it (IE-41, §1.2 (9)); the H4
+  fixture has no remote images.
 - **Editor on first use (D-121 (1), FE-75 part B at e143ac7).** D-075's premise now reads "the editor loads only when
   the officer starts editing". Measured in a clean worktree:
   - pass: `dist/index.html` modulepreloads only the runtime, `input`, `CampaignLayout` and the CSS; `RichTextEditor`
@@ -427,8 +427,8 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
   the preview iframe (own CSP, `img-src https:`) and sent emails were fine. No test caught it: the web e2e runs on
   `vite preview`, which sends no CSP. Ruled: the app `img-src` becomes `'self' data:` plus exactly
   `https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg`,
-  from one constant shared with the editor's allowed hosts (today `MessageView.tsx:37`; S-033 moves it to config, and
-  the CSP follows it), pinned in `apps/api/src/app.test.ts`, with a stack e2e under the real CSP. `font-src` and
+  from one constant shared with the editor's allowed hosts (`IMAGE_HOSTS`, `packages/contracts/src/index.ts:24`; D-132 (2) keeps it a
+  code constant), pinned in `apps/api/src/app.test.ts`, with a stack e2e under the real CSP. `font-src` and
   `style-src` are unchanged. The officer's browser contacts those hosts only when a message holds an image from them,
   so the H4 same-origin check runs on a body without images, and a second fixture with one allowed image expects that
   host and no other. **For the human's Pulumi:** nothing; the CSP is set by the api (helmet), not by the ALB. Verified at afad8c9: an
@@ -462,6 +462,55 @@ preload of the editor is included where it fires. Each dialog was confirmed open
   `assets/` (the OFL) and `email/`; the CSP and `/email/*` header tests pass (`apps/api/src/app.test.ts`,
   `spa.test.ts`, 18 tests); the seven lazy-editor hand-off cases of §1.2 (7) pass (2 runs each, includes fcc689d's
   native `beforeinput` guard). **IE-39: all D-075 budgets green; closed.**
+
+**9. S-132 + S-033 (D-132): preview `img-src` (IE-41) and the budget baseline (IE-43), at d21d225.**
+
+*IE-41, preview CSP: narrow.* The preview renders the body **with a spreadsheet row**, and the sanitiser keeps an
+`<img src>` that is exactly one keyword (`packages/templating/src/xss-options.ts:12,51`). So under `img-src https:` a
+CSV cell, not only the officer, picks which host sees the officer's IP. Legacy closes this by sanitising after
+substitution (`legacy/shared/src/templating/template-client.ts:179`), so its host check
+(`legacy/shared/src/templating/xss-options.ts:157-166`) sees the filled-in URL. The directive becomes (FE-89):
+
+```
+default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+```
+
+- Hosts come from `IMAGE_HOSTS` mapped to `https://${h}`, the same expression as the app CSP (`apps/api/src/app.ts:69`),
+  so the two can't drift. Exact hosts, no wildcards: matches legacy's exact `hostname` lookup.
+- `<APP_ORIGIN>` stays, for the crest at `/email/*` (`packages/templating/src/theme/index.ts:167`); it is `http://`
+  locally, and the prod hostname is still open (Q-I4), so it is not assumed to be one of the five.
+- `data:` is dropped **if SA-47 rejects `data:` image URIs in bodies**, and kept otherwise. The theme has no `data:`
+  images, so it serves only officer bodies. `data:` leaks nothing, but Gmail does not show `data:` images, so a
+  preview that does misstates the inbox. Today `xss`'s default `safeAttrValue` keeps `data:image/` on `src`, so an API
+  caller can store one.
+- `http:` images stay blocked, as now (an `https://` source never matches `http:`).
+- Bodies saved before S-033 are not rescanned (D-132 (3)): a foreign image shows broken in the preview, which is
+  honest, because test-send and send refuse it. The officer's explanation is S-033's error on Review, not the broken image.
+- FE-89 pins the whole directive in `apps/api/src/test-send.int.test.ts:328`:
+  `img-src https://pw.example.gov.sg https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg;`
+  (plus ` data:` before the `;` if SA-47 keeps it).
+- **For the human's Pulumi:** nothing; the api sets the header.
+
+*IE-43, budget baseline.* The gate is the bundle test (`apps/web/e2e/editor.spec.ts:285`), which builds with
+`VITE_EDITOR_HARNESS=1` (`apps/web/playwright.config.ts:18`). That build splits `CampaignLayout` into its own
+modulepreloaded chunk; a plain `pnpm --filter @postwoman/web build` folds it into the entry chunk and reports about
+1.5 kB less. Measure with the flag, or run the bundle test. gzip as the test computes it (Node `gzipSync`, KiB):
+
+| Surface | Lands in | Today | D-075 budget | Headroom |
+|---|---|---|---|---|
+| Sign-in (`auth/LoginPage.tsx`, static import at `routes.tsx:2`) | entry `index-*.js` (home) | home JS 146.3 kB (entry 69.8, `CampaignLayout` 59.6, `input` 16.5, runtime 0.4) | 150 | **3.7 kB** for all of S-132 on `/` |
+| Sign-in styles | `index-*.css` (home) | 10.2 kB | 15 | 4.8 kB |
+| Sign-in fonts | `/login` loads `bricolage-grotesque-latin-opsz` only | 75.1 kB | 150 | 74.9 kB, but a glyph outside basic Latin pulls `latin-ext` (30.0) or `vietnamese` (12.7) |
+| Editor toolbar, image and link dialogs (`editor/RichTextEditor.tsx`) | lazy `RichTextEditor-*.js` | 142.5 kB | none (test only asserts the editor route adds > 100) | uncapped |
+| `editor/editor.css` | lazy CSS chunk with `CampaignPage` (`MessageView.tsx:27`); named `editor-*.css` in the harness build, `CampaignPage-*.css` in prod | 0.9 kB | none (home CSS only) | uncapped |
+| Recipients review (`recipients/Review.tsx`, `ReviewPanel`, `UploadDialog`, `RunStatus`) | lazy `CampaignPage-*.js` | 26.6 kB | none | uncapped |
+| Citizen email theme | server-rendered (`packages/templating`) | n/a | Gmail clip 102 kB (IE-44) | IE-44 |
+
+- `CampaignLayout` is preloaded on `/` and counted in home JS. It imports `recipients/upload.js` and
+  `useRecipients.js` only; if it ever imports from `Review.tsx`, Review's code moves into the budgeted set.
+- Anything the sign-in page imports that `/campaigns` doesn't already use lands on `/`: no icon library or component
+  dependency (D-132 (8)); a new illustration goes in CSS or as an inline SVG of a few hundred bytes.
+- The lazy editor and campaign-page chunks have no D-075 number. Sent to `team-lead` as a gap.
 
 ## 2. Accounts and environments
 
@@ -1742,3 +1791,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-01 | infra-expert; PM D-127 | FE-75 part B at e143ac7 | D-121 (1) lazy editor and first input; CSP under real headers | v0.20: lazy load pass; first-input fail sent to fullstack-engineer; officer images blocked by `img-src`, ruled D-127 (five hosts added, amends D-111 (1) for `img-src` only). §1.2 (3) and (7) updated |
 | 2026-11-01 | infra-expert (IE-39, IE-40) | HEAD d440d58 | Final D-075 budgets on every route and dialog; infra.md in step with Build v4 | v0.21: §1.2 (8) all budgets pass (home JS 146.2 kB, CSS 10.2, fonts 75.1 on every page); §1.2 (7) afad8c9 fix verified; §1 CSP row names D-127; §1 WAF: per-session (IP + `__Host-pw_sess`, 3,000/5 min) and site-wide per-IP (50,000/5 min) rate rules, Count first; Q-I18 shared egress IPs for the human to confirm |
 | 2026-11-01 | infra-expert (IE-39 close); SA-45 | final HEAD de4d079 | Bundle test and per-route table re-run after D-128, D-129, FE-76/FE-81 | v0.22: §1.2 (8) final numbers (home JS 146.3 kB gzip, CSS 10.2, fonts 75.1 on every page, own origin only); lazy-editor hand-off 7 cases pass; IE-39 closed |
+| 2026-11-01 | infra-expert (IE-41, IE-43) | d21d225 | Preview `img-src` after S-033; budget baseline for S-132 | v0.23: §1.2 (9) preview CSP narrowed to `APP_ORIGIN` plus `IMAGE_HOSTS`, `data:` follows SA-47 (FE-89); baseline: home JS 146.3 kB with the harness flag (3.7 kB headroom), CSS 10.2, fonts 75.1; editor and review chunks lazy and unbudgeted. §1 CSP row and D-127 passage updated |
