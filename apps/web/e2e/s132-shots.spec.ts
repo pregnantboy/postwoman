@@ -15,6 +15,9 @@ async function shoot(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/s132-${name}-1280.png` });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.screenshot({ path: `${dir}/s132-${name}-1280-forced-colors.png` });
+  await page.emulateMedia({ forcedColors: 'none' });
   await page.setViewportSize({ width: 320, height: 720 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name} reflows at 320 px` }).toBe(320);
   await page.screenshot({ path: `${dir}/s132-${name}-320.png`, fullPage: true });
@@ -27,7 +30,7 @@ async function shoot(page: Page, name: string) {
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.route('/api/**', (r) => r.fulfill({ status: 404, json: {} }));
-  await page.route('/api/auth/config', (r) => r.fulfill({ json: { contactUrl: 'https://go.gov.sg/postman-contact-us', termsUrl: '', privacyUrl: '', feedbackUrl: '', recipientAllowlist: false } }));
+  await page.route('/api/auth/config', (r) => r.fulfill({ json: { contactUrl: 'https://go.gov.sg/postman-contact-us', termsUrl: 'https://go.gov.sg/postman-legal-tnc', privacyUrl: 'https://go.gov.sg/postman-privacy', feedbackUrl: '', recipientAllowlist: false } }));
 });
 
 const getCode = async (page: Page, email = EMAIL) => {

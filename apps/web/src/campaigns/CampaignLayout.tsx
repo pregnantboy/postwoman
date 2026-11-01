@@ -411,7 +411,7 @@ function Conflict({
               This draft was changed somewhere else
             </h2>
             <p>
-              A newer version was saved at {clock(new Date(updatedAt).getTime())}, in another tab, window or device. Your latest changes weren't saved, so
+              A newer version was saved at {clock(new Date(updatedAt).getTime())} SGT, in another tab, window or device. Your latest changes weren't saved, so
               nothing was overwritten. Copy anything you want to keep, then load the latest version.
             </p>
             {loadFailed && (
