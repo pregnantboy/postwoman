@@ -155,12 +155,13 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
           </div>
           {showInvalid && counts.invalid > 0 && <InvalidRows id="invalid-rows" rows={review.invalidRows} total={counts.invalid} href={download('invalid')} />}
           <p className="text-sm text-muted-foreground">Each row is counted once. We check unsubscribes and bounces again when you send, so these numbers can go down a little.</p>
-          <div className="flex items-start gap-3">
-            <input type="checkbox" id="keep" className="mt-1 size-[18px] accent-primary" aria-describedby="keep-hint" checked={keep} onChange={(e) => void setKeep(e.target.checked)} />
-            <div>
-              <label htmlFor="keep" className="font-semibold">
-                Keep repeated addresses
-              </label>
+          {/* The D-008 choice as recipients.html .keep: a card box, a 20px box in a 44px row, the save error inside. */}
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-lg border border-border bg-card px-4 py-2">
+            <input type="checkbox" id="keep" className="size-5 self-center accent-primary" aria-describedby="keep-hint" checked={keep} onChange={(e) => void setKeep(e.target.checked)} />
+            <label htmlFor="keep" className="flex min-h-11 items-center font-semibold">
+              Keep repeated addresses
+            </label>
+            <div className="col-start-2 pb-2">
               <p className="mb-0 text-sm text-muted-foreground" id="keep-hint">
                 Send one email per row, even when an address appears more than once. Turn this on only if each row is a different message, for example one row per appointment.
               </p>

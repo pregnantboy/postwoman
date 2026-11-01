@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
+import { CheckIcon, CircleAlertIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
 import type { DownloadKind, FieldCheck, InvalidReason, RecipientRow, RecipientRowsPage, RecipientsReview, ReviewCounts } from '@postwoman/contracts';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
@@ -169,13 +169,13 @@ export function FieldChecks({
       </h2>
       {!fields.length && <p>Your message has no fields.</p>}
       {fields.length > 0 && (
-        // An unboxed list with 16px marks: check found, warning empty, the same warning in danger for missing.
+        // An unboxed list with 16px marks: check found, warning triangle empty, danger circle missing (DESIGN.md Notes and errors).
         <ul className="m-0 grid list-none gap-2 p-0">
             {fields.map(({ field, found, empty }) => (
               <li key={field} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2">
                 {!found ? (
                   <>
-                    <TriangleAlertIcon className="size-4 translate-y-0.5 text-danger" aria-hidden="true" />
+                    <CircleAlertIcon className="size-4 translate-y-0.5 text-danger" aria-hidden="true" />
                     <div>
                       {code(field)} <strong>missing</strong>. Your message uses {code(`{{${field}}}`)}, but your file has no {code(field)} column. Add the column and upload the file again, or{' '}
                       <Button variant="link" className="h-auto p-0 align-baseline text-base font-normal" onClick={onEditMessage}>

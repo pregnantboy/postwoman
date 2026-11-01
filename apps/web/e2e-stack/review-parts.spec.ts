@@ -45,6 +45,8 @@ test('review parts: invalid rows, fields and find, as a table at 1280 and stacke
   const invalid = p.getByRole('region', { name: '1 invalid address' });
   const fields = p.getByRole('region', { name: 'Fields in your message' });
   const find = p.getByRole('region', { name: 'Check a few recipients' });
+  const keepBox = p.getByRole('checkbox', { name: 'Keep repeated addresses' });
+  const keep = keepBox.locator('xpath=..');
   await p.getByRole('searchbox', { name: 'Find a recipient' }).fill('tan.ah.kow.with.a.long.address@bukitbatok-polyclinic.example.com');
   await p.getByRole('button', { name: 'Find', exact: true }).click();
   await expect(find.getByRole('status')).toContainText('1 row matches');
@@ -57,8 +59,12 @@ test('review parts: invalid rows, fields and find, as a table at 1280 and stacke
   await expect(fields).toContainText('clinic missing.');
   await expect(fields.getByRole('link', { name: 'edit the message' })).toHaveCount(0);
   await expect(fields.getByRole('button', { name: 'edit the message' })).toBeVisible();
+  // The D-008 choice (recipients.html .keep): a 20px box in a row at least 44px high, the label clickable.
+  const [box, label] = await Promise.all([keepBox.boundingBox(), keep.locator('label').boundingBox()]);
+  expect([box!.width, box!.height]).toEqual([20, 20]);
+  expect(label!.height).toBeGreaterThanOrEqual(44);
   await axe(page);
-  for (const [part, name] of [[invalid, 'invalid'], [fields, 'fields'], [find, 'find']] as const) await shot(part, `${name}-1280`);
+  for (const [part, name] of [[invalid, 'invalid'], [fields, 'fields'], [find, 'find'], [keep, 'keep']] as const) await shot(part, `${name}-1280`);
 
   // 320: the rows stack with "Row", "Status" and column names before each value, and nothing overflows.
   await page.setViewportSize({ width: 320, height: 900 });
@@ -77,5 +83,9 @@ test('review parts: invalid rows, fields and find, as a table at 1280 and stacke
   await expect(find.getByRole('table')).toBeVisible();
   await expect(find.getByRole('cell', { name: /Will receive/ })).toBeVisible();
   await axe(page);
-  for (const [part, name] of [[invalid, 'invalid'], [fields, 'fields'], [find, 'find']] as const) await shot(part, `${name}-320`);
+  for (const [part, name] of [[invalid, 'invalid'], [fields, 'fields'], [find, 'find'], [keep, 'keep']] as const) await shot(part, `${name}-320`);
+  // Forced colours: the table card, the marks and the checkbox keep their edges (UX-54).
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const [part, name] of [[invalid, 'invalid'], [fields, 'fields'], [find, 'find'], [keep, 'keep']] as const) await shot(part, `${name}-1280-forced-colors`);
 });
