@@ -5,6 +5,7 @@ import {
   CAMPAIGN_PAGE_SIZE,
   CAMPAIGN_SORTS,
   CAMPAIGN_STATUSES,
+  IMAGE_HOSTS,
   MESSAGE_BODY_MAX,
   PREVIEW_TEXT_MAX,
   TEST_SEND_MAX_ADDRESSES,
@@ -66,10 +67,11 @@ const testBody = z.strictObject({
   rowNo: z.number().int().min(2).optional(),
 });
 
-// The preview document's own policy: no scripts, no connections, no forms; images over https, data:
-// and from APP_ORIGIN (the crest; plain http locally); the theme's inline styles; framed only by the app.
+// The preview document's own policy: no scripts, no connections, no forms; images only from APP_ORIGIN
+// (the crest; plain http locally) and the message image hosts over https, no data: (IE-41, D-134 (6));
+// the theme's inline styles; framed only by the app.
 const previewCsp = (appOrigin: string) =>
-  `default-src 'none'; img-src https: data: ${appOrigin}; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`;
+  `default-src 'none'; img-src ${[appOrigin, ...IMAGE_HOSTS.map((h) => `https://${h}`)].join(' ')}; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`;
 
 /** MAIL_FROM → the bare address, shown fixed on the Message step (D-052; info@mail.postman.gov.sg in production, D-099). */
 const senderAddress = (mailFrom: string) => /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom;
