@@ -112,9 +112,16 @@ export const clearUpload = (campaignId: number) => uploadOf(campaignId)?.kind ==
 
 /**
  * Signs, PUTs and registers a file that passed checkFile(). Resolves 'imported' once the server has
- * it (the caller refreshes recipients), 'cancelled', or 'stopped' with the reason in the store.
+ * it, 'cancelled', or 'stopped' with the reason in the store. `onImported` (the recipients reload) runs
+ * before the upload leaves the store, so the To row goes from uploading to checking with no "Nobody
+ * yet." in between (SA-44).
  */
-export async function startUpload(campaignId: number, file: File, put = putFile): Promise<'imported' | 'cancelled' | 'stopped'> {
+export async function startUpload(
+  campaignId: number,
+  file: File,
+  put = putFile,
+  onImported?: () => Promise<unknown>,
+): Promise<'imported' | 'cancelled' | 'stopped'> {
   cancelUpload(campaignId); // one upload per campaign: a new choice replaces a running one
   let cancelled = false;
   let running: ReturnType<typeof putFile> | undefined;
@@ -134,6 +141,7 @@ export async function startUpload(campaignId: number, file: File, put = putFile)
     if (cancelled) throw new DOMException('cancelled', 'AbortError'); // cancelled after the PUT: don't register it
     const started = await api<StartedImport>('POST', `/api/campaigns/${campaignId}/imports`, { key, filename: file.name });
     imported.set(campaignId, started.id);
+    await onImported?.().catch(() => undefined); // registered either way; the row's poll catches up
     mine(null);
     return 'imported';
   } catch (err) {

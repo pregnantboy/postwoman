@@ -112,6 +112,25 @@ describe('startUpload', () => {
     expect(uploadOf(5)).toBeNull();
   });
 
+  it('keeps the upload on the row until the recipients reload lands, so it never reads "Nobody yet." (SA-44)', async () => {
+    const p = fakePut();
+    let seen: unknown = 'not called';
+    let finish!: () => void;
+    const reloaded = new Promise<void>((r) => (finish = r));
+    const done = startUpload(10, file(), p.put, async () => {
+      seen = uploadOf(10)?.kind;
+      await reloaded;
+    });
+    await tick();
+    p.settle();
+    await tick();
+    expect(seen).toBe('uploading');
+    expect(uploadOf(10)?.kind).toBe('uploading'); // still, while the reload is in flight
+    finish();
+    expect(await done).toBe('imported');
+    expect(uploadOf(10)).toBeNull();
+  });
+
   it('remembers the import it registered, once, so the To row can say it was checked', async () => {
     const p = fakePut();
     const done = startUpload(9, file(), p.put);

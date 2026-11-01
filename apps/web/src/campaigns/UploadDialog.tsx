@@ -40,10 +40,11 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
     chosen.current = true;
     onClose();
     announce(`Uploading ${file.name}.`);
-    if ((await startUpload(draft.id, file)) === 'imported') {
+    // The upload stays on the To row until the recipients reload shows the file checking.
+    await startUpload(draft.id, file, undefined, async () => {
       announce('Uploaded. Checking rows.');
       await recipients.refresh();
-    }
+    });
   }
 
   return (

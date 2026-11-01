@@ -46,11 +46,18 @@ test('upload a CSV, see it checked in the To row, review it, replace it, keep th
   await axe(page);
   await shot(page, 'upload');
 
-  // Choosing a file closes the dialog and hands focus to the To row, which shows the result.
+  // Choosing a file closes the dialog and hands focus to the To row, which shows the result. From the
+  // choice on, the row never falls back to "Nobody yet." (SA-44): a watcher records every text it shows.
+  await toRow(page).evaluate((row) => {
+    const w = window as unknown as { sawNobody: boolean };
+    w.sawNobody = false;
+    new MutationObserver(() => (w.sawNobody ||= row.textContent?.includes('Nobody yet.') ?? false)).observe(row, { subtree: true, childList: true, characterData: true });
+  });
   await fileInput(page).setInputFiles(csv('flu-oct.csv', 'Recipient,name\nann@example.com,Ann\nbob@example.com,Bob\nnot-an-email,Cat\n'));
   await expect(uploadDialog(page)).toHaveCount(0);
   await expect(toRow(page)).toBeFocused();
   await expect(toRow(page)).toContainText('2 recipients from flu-oct.csv', { timeout: 20_000 });
+  expect(await page.evaluate(() => (window as unknown as { sawNobody: boolean }).sawNobody), 'the To row read "Nobody yet." after the choice').toBe(false);
   await expect(toRow(page)).toContainText('1 row left out');
   await expect(page.getByRole('status').filter({ hasText: 'Recipients checked. 2 will receive this email.' })).toBeAttached();
   await axe(page);
