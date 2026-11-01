@@ -36,7 +36,7 @@ the foundation (fullstack-engineer) edits; the other asks them.
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| PM-3 | Independent cross-model review via an Orca Codex worker | built campaign journey; specs above; SA-37 checklist | `docs/rewrite/notes/codex-v4-review.md` | Findings triaged; each fixed, ruled out, or logged | todo |
+| PM-3 | Independent cross-model review via an Orca Codex worker | built campaign journey; specs above; SA-37 checklist | `docs/rewrite/notes/codex-v4-review.md` | Findings triaged; each fixed, ruled out, or logged | review done (6 P2, D-128); fixes in FE-76/FE-81 |
 | PM-4 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | ongoing |
 
 ## Build v4: ux-designer
