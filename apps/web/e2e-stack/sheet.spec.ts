@@ -50,7 +50,9 @@ test('pointing at the message preloads the editor without waking it', async ({ p
   await expect.poll(() => fetched.length).toBeGreaterThan(0);
   await page.waitForTimeout(500);
   // Still the idle toolbar: no pressed state until the officer uses it.
-  await expect(toolbar(page).getByRole('button', { name: 'Bold' })).not.toHaveAttribute('aria-pressed');
+  const bold = toolbar(page).getByRole('button', { name: 'Bold' });
+  await expect(bold).toBeVisible(); // so the next line can't pass on a missing button
+  await expect(bold).not.toHaveAttribute('aria-pressed');
   await expect(body(page)).toHaveText('Start');
 });
 
