@@ -570,3 +570,5 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 | One font file, no off-origin requests | agree | With a fixture holding no images; D-127 hosts load only for a body with an image |
 | IE-36 first-keys pass at afad8c9 | partly | 8/8 runs kept printable keys, but D-128 (1) (Backspace, Enter, paste, toolbar wake) reopens D-121 (1); IE-36's pass covers printable keys only |
 | D-127 pinned; allowed image loads under the real header | agree | `compose.spec.ts` image test still to run on the stack: SA-46 |
+
+**SA-45 ruled (team-lead):** both disagreements upheld. infra-expert re-runs the budgets on the final HEAD and tests every D-128 (1) input type; lazy `CampaignLayout` only if the budget breaks.
