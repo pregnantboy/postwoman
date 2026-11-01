@@ -572,3 +572,4 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 | D-127 pinned; allowed image loads under the real header | agree | `compose.spec.ts` image test still to run on the stack: SA-46 |
 
 **SA-45 ruled (team-lead):** both disagreements upheld. infra-expert re-runs the budgets on the final HEAD and tests every D-128 (1) input type; lazy `CampaignLayout` only if the budget breaks.
+| UX-49 last items (791acd6) | pass | `TestDialog.tsx`, `Review.tsx`, `Envelope.tsx`; three specs | Layout and chips only; specs add a wait for dialog opacity before shots; no assertion removed |
