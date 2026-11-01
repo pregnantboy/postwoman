@@ -1,13 +1,15 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-10-31, build of Envelope v4 started, D-120)
+## Resume here (2026-11-01, Build v4 complete, waiting for the human's review)
 
-- **State:** the human approved Envelope v4 (D-119, D-120): the compose window as a letter (`ux/redesign/envelope/campaign-v4.html`),
-  with Preview and test in one dialog (`preview-test.html`) and "Preview and test" plus "Send" side by side at the top right.
-  Gallery: https://claude.ai/artifact/Em3HNeAgTM5babwJqDSjPH. A fresh team builds it from the "Build v4" tables below.
-- **Gate:** app code allowed (D-120). Still ask the human before starting or stopping the local stack. No push, no PR.
-- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; PM address `team-lead`.
-  The Orca Codex worker (PM-3) does an independent review at the end.
+- **State:** Envelope v4 is built and reviewed at 9a840f3 (last code commit de4d079). Every Build v4 task is done: UX-46..UX-50,
+  FE-72..FE-81, SA-42..SA-46, IE-36..IE-40, PM-3 (Codex review, 6 P2s fixed per D-128). Re-critique 33/40 (D-130; target >26).
+  SA-46: stack e2e 50 passed, 1 skipped (screenshots on request); unit 672/672; mocked web e2e 36/36; budgets green.
+- **Gate:** the phase stops here for the human's review (kickoff). No push, no PR. Ask before starting or stopping the local stack.
+- **Open:** Q-I18 (officers per egress IP, sizes WAF limits); infra.md §13 Pulumi items for the human; S-033 server image-host
+  check (P0, next sprint); a real screen-reader pass; migration 0009 and the worker image not yet applied on the local stack;
+  untracked `.hallmark/` render folders to delete or keep.
+- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2 (all idle); PM address `team-lead`.
 
 # Build v4 (D-120): build the Envelope campaign journey
 
@@ -77,7 +79,7 @@ the foundation (fullstack-engineer) edits; the other asks them.
 | SA-43 | Review fullstack-engineer's ranges | FE-72..FE-76 commits | checklist log; messages | Pass/fail per item with file:line; no behaviour change outside the decisions | todo |
 | SA-44 | Review fullstack-engineer-2's ranges | FE-78..FE-81 commits | same | Same; D-106 gate, D-086 gating, problem rule parity verified in tests | todo |
 | SA-45 | Cross-review IE-36 and IE-39 | infra-expert's findings | message to infra-expert and the PM | Agree or disagree per point; disagreements to the PM | todo |
-| SA-46 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant shown by a passing test | todo |
+| SA-46 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant shown by a passing test | done (bca855e: stack 50 passed, 1 skipped; unit 672/672) |
 
 ## Build v4: infra-expert
 
