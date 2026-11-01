@@ -5,7 +5,7 @@ import type { Element, Node } from 'cheerio';
 // Structure after legacy legacy/shared/src/theme/email-theme.mustache and index.ts (preheader,
 // masthead, body, footer); the look is Envelope. Server-only, on its own subpath
 // (@postwoman/templating/theme), like template() (P-11).
-// Email clients to check by hand, with what degrades where: docs/rewrite/ux/mockups/email-preview.html.
+// Email clients to check by hand, with what degrades where: the "UX-53" section of docs/rewrite/ux/redesign/envelope/README.md.
 
 // cheerio rc.10 is CommonJS: Node's ESM loader only sees module.exports, as the default export.
 const cheerio = cheerioDefault as unknown as typeof import('cheerio');

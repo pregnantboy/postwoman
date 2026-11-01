@@ -11,7 +11,7 @@ import { FieldText } from './Envelope.js';
  */
 export function Letter({ fromName, preview, src, className }: { fromName: string | null; preview: EmailPreview; src: string; className?: string }) {
   return (
-    <div className={`rounded-[calc(var(--radius)*1.4)] border border-border bg-background p-4 ${className ?? ''}`}>
+    <div className={`rounded-lg border border-border bg-background p-4 ${className ?? ''}`}>
       {/* Sender, then subject, then preheader, each on its own line (status.html mail__from; no middots). */}
       <p className="mb-2 grid text-sm">
         <strong>{fromName ?? 'Your sender name'}</strong>
@@ -24,7 +24,7 @@ export function Letter({ fromName, preview, src, className }: { fromName: string
       </p>
       {/* A sandboxed frame without scripts can't be measured, so it can't size to the email: it has a
           max height and scrolls inside (UX-31 M1). */}
-      <iframe key={src} src={src} sandbox="" title="Email preview" className="h-[24rem] w-full rounded-[11px] border border-border bg-[#f6f1e7]" />
+      <iframe key={src} src={src} sandbox="" title="Email preview" className="h-[24rem] w-full rounded-lg border border-border bg-background" />
     </div>
   );
 }
