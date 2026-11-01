@@ -94,9 +94,9 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | FE-88 | Build S-033 | SA-47 as ruled by `team-lead`; `IMAGE_HOSTS` | `apps/api/`, `packages/contracts`, `packages/templating`, tests | Every path rejects a foreign host and accepts each allowed one; error code in contracts; the "moves to config" comment fixed; API caller int test; message to fullstack-engineer with the error code for FE-85 | done (1f2f086, 7dfa3e6, 72ea5d8, 501a08a) |
 | FE-89 | Preview CSP per IE-41 | IE-41 as ruled | `apps/api/src/campaigns.ts`, `test-send.int.test.ts` | Directive matches the ruling; tests pinned | done (48ac669; Q-031 closed) |
 | FE-90 | Buildability check of UX-53 and the review parts | `email.html`, `review-parts.html`; theme snapshot tests | message to ux-designer and `team-lead` | Each part mapped to `theme/index.ts`; risks named with options | done (A and B buildable) |
-| FE-91 | Recipients review parts in Envelope | UX-51 §3 swap list, `recipients.html#review*` (after PM-6); D-133 (6) dead link | `recipients/Review.tsx`, `ReviewPanel.tsx`, `UploadDialog.tsx`, tests | Per mockup or audit at 1280 and 320; e2e, axe, screenshots | built (2dce0e9; Preview frame follow-up pending) |
+| FE-91 | Recipients review parts in Envelope | UX-51 §3 swap list, `recipients.html#review*` (after PM-6); D-133 (6) dead link | `recipients/Review.tsx`, `ReviewPanel.tsx`, `UploadDialog.tsx`, tests | Per mockup or audit at 1280 and 320; e2e, axe, screenshots | built (2dce0e9, 35078f9; in re-review) |
 | FE-92 | Citizen email theme | `email.html` (after PM-6) | `packages/templating/src/theme/`, snapshots | Matches the mockup; masthead, preheader, unsubscribe kept; snapshot and fake-inbox render checked; FE-93 covers fixes | done (6442dff; in review) |
-| FE-93 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing; gates green | todo |
+| FE-93 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing; gates green | built (3973eb1; in re-review) |
 
 # Build v4 (D-120): build the Envelope campaign journey
 
