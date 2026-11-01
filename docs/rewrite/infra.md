@@ -471,8 +471,8 @@ CSV cell, not only the officer, picks which host sees the officer's IP. Legacy's
 substitution (`legacy/shared/src/templating/template-client.ts:179`) and has a host check
 (`legacy/shared/src/templating/xss-options.ts:157-166`), but no server client enables it
 (`legacy/backend/src/email/services/email-template.service.ts:22`, `legacy/worker/src/core/loaders/message-worker/email.class.ts:14`;
-corrected after SA-47). SA-47 closes the gap in the renderer (ADR 0005, row R: a foreign `img src` is emptied after
-fields are filled), and this CSP is the preview's second line. The directive becomes (FE-89):
+corrected after SA-47). SA-47 closes the gap in the renderer (ADR 0005, row R: an `<img>` with a foreign `src` is removed
+whole after fields are filled), and this CSP is the preview's second line. The directive becomes (FE-89):
 
 ```
 default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
@@ -485,8 +485,8 @@ default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for
 - `data:` is dropped: SA-47 rejects `data:` image URIs in bodies (note §3) and the theme has none. `data:` leaks
   nothing, but Gmail does not show `data:` images, so a preview that did would misstate the inbox.
 - `http:` images stay blocked, as now (an `https://` source never matches `http:`).
-- Bodies saved before S-033 are not rescanned (D-132 (3)): once ADR 0005's row R lands, a foreign image's `src` is
-  emptied in the preview (SA-49), so it neither loads nor shows as a fetch; test-send and send refuse it, and the
+- Bodies saved before S-033 are not rescanned (D-132 (3)): once ADR 0005's row R lands, a foreign image is removed
+  from the preview (SA-49, e6e80d5), so nothing is fetched; test-send and send refuse it, and the
   officer's explanation is the `image_host_not_allowed` blocker on Review. The CSP stays as defence in depth if R regresses.
 - SA-49 (system-architect) agreed with all points.
 - FE-89 pins the whole directive in `apps/api/src/test-send.int.test.ts:328`:
@@ -1095,7 +1095,7 @@ put ids in the log line as plain properties.
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
 | `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
-| `images_dropped` (count, S-033 proposed, IE-42) | worker-send, once per chunk: images the renderer emptied (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (campaign id and count, no host, no URL) when an officer asks why an image is missing |
+| `images_dropped` (count, S-033 proposed, IE-42) | worker-send, once per chunk: images the renderer removed (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (campaign id, run id and count, no host, no URL; note I5) when an officer asks why an image is missing |
 | `job_failed` (count) | worker-send and worker-jobs (alarm on both `service` values), BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
