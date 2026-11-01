@@ -41,6 +41,8 @@ export function createSendWorker({
         if (m) classes[m] = (classes[m] ?? 0) + n!;
       }
       for (const [cls, n] of Object.entries(classes)) metric(logger, 'worker-send', 'send_result', n, { class: cls }, { runId, chunkNo });
+      // S-033 row R (IE-42, note I5): the count only; a row value's host can be personal, so no host or URL.
+      if (result.imagesDropped) metric(logger, 'worker-send', 'images_dropped', result.imagesDropped, {}, { runId, chunkNo });
       if (result.stop) logger.warn({ runId, chunkNo, stop: result.stop, classes: result.classes }, 'chunk stopped early');
       if (result.finished) {
         logger.info({ runId }, 'run done');

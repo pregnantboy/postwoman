@@ -147,6 +147,21 @@ describe('worker-send', () => {
     }
   });
 
+  it('S-033 row R: images the renderer removed are one images_dropped count per chunk, with no host or URL (IE-42)', { timeout: 120_000 }, async () => {
+    const s = await stack();
+    try {
+      const { run, campaign } = await sent(3);
+      await q(`UPDATE email_templates SET body_html = '<p>Dear {{name}}</p><img src="https://evil.example/x.png">' WHERE campaign_id = $1`, [campaign]);
+      await delivery.enqueueMaterialise(s.jobs, run);
+      await until(async () => (await runState(run)) === 'done');
+      const lines = logs.filter((l) => l.event === 'images_dropped');
+      expect(lines.map((l) => [l.images_dropped, l.runId])).toEqual([[3, run]]);
+      expect(JSON.stringify(logs)).not.toContain('evil.example');
+    } finally {
+      await s.close();
+    }
+  });
+
   it('SES throttling backs off through the limiter and never fails a row (R23)', { timeout: 120_000 }, async () => {
     const s = await stack();
     try {
