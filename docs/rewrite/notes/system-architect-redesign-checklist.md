@@ -599,3 +599,5 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 | 6 | pass | `TestDialog.tsx:62`, `:226-229` | `rememberAddresses` guarded, after the result; unit and stack tests with a throwing `setItem` still show "Test sent" |
 | D-130 (3) | pass | `SendDialog.tsx`, `RunStatus.tsx`, `ReviewPanel.tsx` | Type tokens only |
 | 1 native edits refused (fcc689d) | pass | `MessageView.tsx` `IdleBody` native `beforeinput` listener, `onDrop` | Every native edit except a composing IME is refused; drops blocked; e2e selects text and presses Delete, Cut, Undo during a held load: unchanged during and after (fails without the listener); IME test still green. D-128 (1)-(6) all pass |
+
+**D-128 (4) fallback copy approved (team-lead):** "Something on the campaign changed. Check it and try again." (with a full stop); lands in the last FE-81 commit with the preview-failed row line. SA-46 runs on the final HEAD team-lead names.
