@@ -105,6 +105,8 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
     e.preventDefault();
     if (text) add({ text });
   };
+  // Composed text (an IME) arrives whole at compositionend (D-129).
+  const composed = (text: string) => text && add({ text });
   // A toolbar button pressed before the editor exists runs once it does (D-128 (1)).
   const command = (label: string) => add({ command: label.split(':')[0]! });
 
@@ -116,7 +118,7 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   const problem = (f: Field) => (typing === f ? undefined : fixes.find((b) => b.field === f));
   const emptyBody = !!message.bodyHtml && !textOf(message.bodyHtml);
   const bodyError = typing === 'bodyHtml' ? undefined : (problem('bodyHtml')?.text ?? (problem('subject') || problem('previewText') ? undefined : fixes.find((b) => !b.field)?.text));
-  const idle = <IdleBody html={message.bodyHtml ?? ''} known={fields} readOnly={readOnly} onWake={wake} onKey={keep} onPaste={paste} onCommand={command} describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined} />;
+  const idle = <IdleBody html={message.bodyHtml ?? ''} known={fields} readOnly={readOnly} onWake={wake} onKey={keep} onPaste={paste} onComposed={composed} onCommand={command} describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined} />;
   return (
     <div onPointerEnter={() => void load()}>
       <MessageRow label="Subject" htmlFor="subject">
@@ -258,6 +260,8 @@ const IDLE: { label: string; glyph: ReactNode; sep?: boolean }[] = [
   { label: 'Table', glyph: <TableIcon /> },
 ];
 
+const PLACEHOLDER = 'Write your email. Type {{ to add a field from your file, like {{name}}.';
+
 /** The saved body drawn as the editor draws it, with fields as chips; focusable, so using it loads the editor. */
 function IdleBody({
   html,
@@ -266,6 +270,7 @@ function IdleBody({
   onWake,
   onKey,
   onPaste,
+  onComposed,
   onCommand,
   describedBy,
 }: {
@@ -275,6 +280,7 @@ function IdleBody({
   onWake: () => void;
   onKey: (e: KeyboardEvent) => void;
   onPaste: (e: ClipboardEvent) => void;
+  onComposed: (text: string) => void;
   onCommand: (label: string) => void;
   describedBy?: string;
 }) {
@@ -285,8 +291,9 @@ function IdleBody({
         <div role="toolbar" aria-label="Message formatting" className="rte-toolbar flex flex-wrap items-center gap-0.5 border-b border-border bg-background px-10 py-2 max-sm:px-4"
           onFocus={onWake}
           onPointerDown={onWake}
-          // Typing into the toolbar before it loads lands in the text, as it did; Enter and Space still press the button.
-          onKeyDown={(e) => e.key !== ' ' && e.key !== 'Enter' && onKey(e)}
+          // Letters typed on the toolbar before it loads land in the text, as they did; Enter and Space still
+          // press the button, and Backspace on a button deletes nothing.
+          onKeyDown={(e) => !['Enter', ' ', 'Backspace'].includes(e.key) && onKey(e)}
         >
           {IDLE.map((item, i) => [
             item.sep && <span key={`s${i}`} className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />,
@@ -316,7 +323,18 @@ function IdleBody({
           onPointerDown={onWake}
           onKeyDown={onKey}
           onPaste={onPaste}
-          {...(body ? { dangerouslySetInnerHTML: { __html: body } } : { children: 'Write your email. Type {{ to add a field from your file, like {{name}}.' })}
+          // Editable only so an IME can compose here (browsers compose only in editable elements, D-129): the
+          // keys above are taken before they edit, other input is refused, and what a composition leaves in
+          // the DOM is put back once its text is in the buffer.
+          contentEditable={!readOnly}
+          suppressContentEditableWarning
+          onBeforeInput={(e) => !(e.nativeEvent as InputEvent).isComposing && e.preventDefault()}
+          onCompositionEnd={(e) => {
+            onComposed(e.data);
+            if (body) e.currentTarget.innerHTML = body;
+            else e.currentTarget.textContent = PLACEHOLDER;
+          }}
+          {...(body ? { dangerouslySetInnerHTML: { __html: body } } : { children: PLACEHOLDER })}
         />
       </div>
     </div>

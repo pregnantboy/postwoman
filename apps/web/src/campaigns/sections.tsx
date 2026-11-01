@@ -37,9 +37,10 @@ export function FieldRow({
       className={cn('border-b border-border focus:outline-2 focus:-outline-offset-2 focus:outline-ring', className)}
     >
       <div className="grid min-h-14 grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-10 py-3 max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-y-1 max-sm:px-4">
-        <h2 id={`sec-${section}-h`} className="text-sm font-normal tracking-normal text-muted-foreground">
+        {/* The leading row: its label navy 600 and "Next" under it, no tint (D-130 (2)). */}
+        <h2 id={`sec-${section}-h`} className={cn('text-sm tracking-normal', next ? 'font-semibold text-primary' : 'font-normal text-muted-foreground')}>
           {SECTION_NAMES[section]}
-          {next && <span className="block text-xs font-semibold text-primary">Next</span>}
+          {next && <span className="block text-sm font-semibold text-primary">Next</span>}
         </h2>
         <div className="min-w-0 [overflow-wrap:anywhere]">
           {children}

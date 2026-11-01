@@ -131,12 +131,13 @@ function DraftPage() {
                 </Button>
               )}
             </div>
-            <TestLine />
+            {/* The Send reason first, then the test line (D-130 (1)). */}
             {known && whyNoSend && (
               <p id="send-why" className="max-w-[22rem] text-sm font-semibold">
                 {whyNoSend}
               </p>
             )}
+            <TestLine />
             {known && !whyNoSend && (
               <p id="send-hint" className="sr-only">
                 You'll see a summary before anything is sent.

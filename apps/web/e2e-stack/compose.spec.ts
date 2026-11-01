@@ -69,6 +69,25 @@ test('Enter, Backspace and a paste before the editor loads apply in order (D-128
   await expect(body).toBeFocused();
 });
 
+test('text composed with an IME while the editor loads is kept (D-129)', async ({ page }) => {
+  const release = await heldEditor(page);
+  await signIn(page);
+  await page.goto(`/campaigns/${await draftWith(page, '<p>Start</p>')}`);
+  const body = page.getByRole('textbox', { name: 'Message' });
+  await body.focus();
+  // A real composition through Chromium's input pipeline: compositionstart/update, then the committed text.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 });
+  await cdp.send('Input.imeSetComposition', { text: 'nihao', selectionStart: 5, selectionEnd: 5 });
+  await cdp.send('Input.insertText', { text: '你好' });
+  await expect(body).toHaveText('Start'); // nothing half-applied while it loads
+  await expect(page.getByText('Loading editor…')).toBeVisible();
+  release();
+  await toolbarReady(page);
+  await expect(body).toHaveText('Start你好');
+  await expect(body).toBeFocused();
+});
+
 test('a toolbar button pressed before the editor loads runs once it does (D-128 (1))', async ({ page }) => {
   const release = await heldEditor(page);
   await signIn(page);
@@ -79,6 +98,18 @@ test('a toolbar button pressed before the editor loads runs once it does (D-128 
   await expect(page.getByRole('toolbar', { name: 'Message formatting' }).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.type(' bold');
   await expect(page.getByRole('textbox', { name: 'Message' }).locator('strong')).toHaveText(' bold');
+});
+
+test('letters typed on the idle toolbar land in the text; Backspace there deletes nothing', async ({ page }) => {
+  const release = await heldEditor(page);
+  await signIn(page);
+  await page.goto(`/campaigns/${await draftWith(page, '<p>Start</p>')}`);
+  await page.getByRole('toolbar', { name: 'Message formatting' }).getByRole('button', { name: /^Text style/ }).focus();
+  await page.keyboard.type('abc');
+  await page.keyboard.press('Backspace');
+  release();
+  await toolbarReady(page);
+  await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('Startabc');
 });
 
 test('the editor becoming ready never takes focus from where the officer moved on (D-128 (2))', async ({ page }) => {
