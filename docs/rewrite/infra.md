@@ -482,7 +482,8 @@ default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for
   so the two can't drift. Exact hosts, no wildcards: matches legacy's exact `hostname` lookup.
 - `<APP_ORIGIN>` stays, for the crest at `/email/*` (`packages/templating/src/theme/index.ts:167`); it is `http://`
   locally, and the prod hostname is still open (Q-I4), so it is not assumed to be one of the five.
-- `data:` is dropped: SA-47 rejects `data:` image URIs in bodies (note §3) and the theme has none. `data:` leaks
+- `data:` is dropped: SA-47's predicate fails `data:` image URIs (note §3), so they block test-send and send and the
+  renderer removes them (D-134; save still accepts them), and the theme has none. `data:` leaks
   nothing, but Gmail does not show `data:` images, so a preview that did would misstate the inbox.
 - `http:` images stay blocked, as now (an `https://` source never matches `http:`).
 - Bodies saved before S-033 are not rescanned (D-132 (3)): once ADR 0005's row R lands, a foreign image is removed
@@ -1095,7 +1096,7 @@ put ids in the log line as plain properties.
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
 | `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
-| `images_dropped` (count, S-033 proposed, IE-42) | worker-send, once per chunk: images the renderer removed (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (campaign id, run id and count, no host, no URL; note I5) when an officer asks why an image is missing |
+| `images_dropped` (count, S-033, IE-42, D-134) | worker-send, once per chunk: images the renderer removed (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (campaign id, run id and count, no host, no URL; note I5) when an officer asks why an image is missing |
 | `job_failed` (count) | worker-send and worker-jobs (alarm on both `service` values), BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
