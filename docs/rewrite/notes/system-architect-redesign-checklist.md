@@ -670,7 +670,7 @@ editor dialogs: `apps/web/e2e/editor.spec.ts:255-337`; lazy editor: `apps/web/e2
 | J1 | J13, D-058 | Every sign-in answer keeps its meaning and its place (field error above the input, `role="alert"`, focus, `aria-invalid`); "contact us" is the configured contact URL | `signin.spec.ts:58-206` | pass: every pinned sentence is in `signin.html` |
 | J2 | J13 | Busy buttons stay focusable with `aria-disabled` and send one request; no auto-submit; no `maxlength` on the code | `signin.spec.ts:113,144` | pass |
 | J3 | J13 | Resend wait comes from the server, is the button's description, and its end is announced; an expiry the server didn't send isn't guessed | `signin.spec.ts:206,241` | pass |
-| J4 | PM change 1 | Times on sign-in say SGT | `signin.spec.ts:152` pins `… [ap]m\.$` | if ruled: the test changes in the same commit as the copy |
+| J4 | D-135 (1), D-136 (2) | Times on sign-in and in the session dialogs say SGT | `signin.spec.ts:152`, `session-timeout.spec.ts:55,93` | ruled: FE-84 changes copy and specs in one commit |
 | J5 | PM change 2 | Resent and already-sent lines are visible and still announced once (one live region, not a visible copy plus an sr-only one) | `signin.spec.ts:234` | build check |
 | J6 | PM change 3 | Code input not forced to capitals; the client still upper-cases before sending (`apps/web/src/auth/LoginPage.tsx:171`) | `signin.spec.ts:144` | pass |
 | J7 | D-128, `RichTextEditor.tsx:585` | Link and image dialogs stay native modal `<dialog>`, Cancel/Escape return focus (text after a click, button after a key), nothing inserted | `editor.spec.ts:255-337` | pass (the static mock uses `role="dialog"` + inert `main`; the build keeps `<dialog>`) |
