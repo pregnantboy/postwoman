@@ -272,8 +272,18 @@ name a third time (From line, letterhead, footer); the letterhead's "via Postman
 what's off-system and nothing else. B is there because the human prefers to see whole options, and because a
 named sender at the top is the one trust cue logos used to give (D-052 moved agency logos below the cut).
 
-**Size:** `email.html` is 7.3 kB for this typical body (B 7.7 kB), far under Gmail's 102 kB clip; the theme adds
-about 4.5 kB around any body. Long pasted Word tables are what reach the clip.
+**Size (IE-44, infra.md §1.2 (9)):** `email.html` is 7.4 kB for this typical body (B 7.8 kB). The theme around the
+body is about 6.0 kB (B 6.4 kB), which leaves about 95 kB for a body before Gmail's 102 kB clip. Two things reach the
+clip sooner than length suggests. Text outside basic Latin (Chinese, Tamil) takes 3 bytes per character. Each stored
+table cell carries about 75 bytes of inline style before any text.
+
+**Build notes (FE-90, SA-50):**
+- The preheader is the theme's `preheaderOf` (the officer's preview text, or else the body's text cut at the last
+  space within 200 characters); `_gen/email.py` computes it the same way. Nothing about it changes.
+- Cell padding stays the stored inline `0.5rem` on editor tables: the theme's `6px 10px` reaches only cells without
+  inline padding. There is no `!important` on padding, so an officer's own padding is kept.
+- B: `fromName` is escaped like the footer, and the row is left out when it is null or blank after trimming. The
+  plain-text part gets no letterhead line, because the From line already carries the name (proposed, for the PM).
 
 **Dark shots are simulated:** the email declares `color-scheme: light`, so Chrome renders it light. The `dark` shots
 apply a full invert and hue rotation with images inverted back, which is roughly what Gmail iOS and Outlook.com do.
@@ -291,10 +301,11 @@ phone.
 |---|---|---|---|
 | Gmail web (Chrome) | light | as `email-light-600` | Clips at 102 kB ("View entire message" hides the footer and Unsubscribe); `<style>` is kept, so warm table borders |
 | Gmail iOS / Android | light and dark | as `email-light-320`; dark roughly as `email-dark-320` | iOS fully inverts, Android partly; the masthead grey turns dark grey. With a non-Gmail account in the Gmail app, `<style>` is dropped: blue table borders, heading sizes from the client |
-| Outlook desktop (Windows) | light | square corners, Arial everywhere (forced by the `mso` style), fixed 600 px | Wide officer images can overflow (no `max-width`); heading margins differ |
+| Outlook desktop (Windows) | light | square corners, Arial everywhere (forced by the `mso` style), fixed 600 px | Wide officer images can overflow (Word ignores the stored `width="100%"`); heading margins differ; Word may prefer the stored inline blue table borders over the `!important` rule, so tables stay blue as today |
 | Outlook web and new Outlook | light and dark | as `email-light-600` | Dark mode partly inverts; the officer's own text colours can lose contrast |
 | Apple Mail (macOS) | light and dark | as `email-light-600` in both | none expected: it honours `color-scheme: light` |
 | iOS Mail | light and dark | as `email-light-320` in both | Phone numbers become links (format-detection is a hint only) |
+| Gmail web, a long Chinese or Tamil letter | light | the footer and Unsubscribe are visible, not behind "View entire message" | 3 bytes per character reach the 102 kB clip sooner |
 | Any client, images blocked | light | the crest is gone; the masthead sentence stays | Officer images show their alt text |
 
 ## UX-52: sign-in, the message editor and the error pages (D-133)

@@ -5,7 +5,6 @@ from common import OUT
 
 CREST = '../../../../../apps/web/public/email/sg-crest-red-32.png'  # the app serves it at /email/ (D-085 (2))
 SUBJECT = 'Your free flu jab is ready, Tan Ah Kow'
-PREHEADER = 'Dear Tan Ah Kow, Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.'
 SENDER = 'Ministry of Health'
 # The test-suite body (theme/index.test.ts), plus a table as the editor stores it (table.ts newTable: legacy's
 # inline #b5c4ff borders), because officers do insert tables and the theme must cope with that inline style.
@@ -23,6 +22,19 @@ BODY = (
     '<p>To change your appointment, visit <a href="https://www.healthhub.sg" target="_blank">HealthHub</a> or call '
     '6123 4567.</p><p>Ministry of Health</p>'
 )
+
+
+def preheader_of(html):
+    """As the theme's preheaderOf (theme/index.ts:97): the body as one line of text, cut at the last space within 200 characters."""
+    import re
+    t = ' '.join(re.sub(r'<[^>]+>', '', re.sub(r'</?(p|h\d|ul|ol|li|table|tbody|tr|th|td)\b[^>]*>', ' ', html)).split())
+    if len(t) <= 200:
+        return t
+    cut = 200 if t[200] == ' ' else t[:200].rindex(' ')
+    return t[:cut]
+
+
+PREHEADER = preheader_of(BODY)  # no preview text in this sample, so the body's start
 NOTICE = ('This email may contain confidential or legally privileged information and any unauthorised use, retention, or '
           'disclosure is prohibited. If you are not the intended recipient, please delete it and notify the sender immediately.')
 SPACER = ' '.join(['&#8199;&#65279;&#847;'] * 20)
