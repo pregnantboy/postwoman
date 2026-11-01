@@ -602,3 +602,40 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 
 **D-128 (4) fallback copy approved (team-lead):** "Something on the campaign changed. Check it and try again." (with a full stop); lands in the last FE-81 commit with the preview-failed row line. SA-46 runs on the final HEAD team-lead names.
 | Failed preview picker (617dc08) | pass | `TestDialog.tsx` `stopped` | With the preview failed and no row: no "Loading the first recipient…", Find `aria-disabled` and inert; test gate unchanged. Still to land: `TestDialog.tsx:242` fallback lacks the approved full stop (`SendDialog.tsx:46` has it) |
+
+## SA-46 final invariants sweep (2026-11-01, main tree at 9a840f3 = de4d079 + docs; no code change after de4d079)
+
+**Runs (mine):** stack e2e serially against the vite on :3000 (main tree, proxy to api :3002; S3 CORS allows only :5173 and :3000): **50 passed, 1 skipped** (`screenshots.spec.ts`, opt-in by `SCREENSHOTS`), 3.2 min. Unit 672/672; mocked web e2e 36/36 (bundle test: home JS 146.3 kB gzip, CSS 10.2 kB, fonts 75.1 kB); typecheck and lint clean. Int suite not re-run by me (it starts its own containers): no api/core/contracts change since the last green int run reported in SA-44 (208 passed). A first run against my own vite on :5199 was void (S3 CORS refused the uploads, then the sign-in limit tripped); team-lead cleared `rl:*` (117 keys) and the second run hit no limit.
+
+**Stack state:** api container rebuilt for D-127; worker on an older image (no worker change this phase); migration 0009 (index only) not applied to the stack DB, so nothing here depends on it (its plan test is in the int suite).
+
+| Rows | Shown by (all passed in the runs above) |
+|---|---|
+| A1 (To first; message landing) | `draft.spec.ts:31` (Send + Enter → `#sec-to`); `send-focus.spec.ts` (`#msg-flag-subject`, body) |
+| A2, A3, A4 | `draft.spec.ts:31` (`#test-line` forms); `send.spec.ts:40` (summary description, Send `default` vs Preview and test `outline`); `send.spec.ts:360` (Changed since … SGT) |
+| A5 | `draft.spec.ts:31` (blocked) and `send.spec.ts:283` (ready): no Send until recipients are known |
+| A6 | `draft.spec.ts:31` (Preview and test live; dialog nofile note, "Fields show as {{name}}…", `{{name}}` preview); `test-send.spec.ts:279` |
+| A7, A8, A9 | `recipients.spec.ts:255`; `test-send.spec.ts:249`; `ux-states.spec.ts:108`, `:158` |
+| A10, A11 | `draft.spec.ts:140`, `:175` (conflict, read-only sheet, Preview and test unavailable); `draft.spec.ts:128`, `message.spec.ts:18`, `send.spec.ts:384` (save failure copy) |
+| A12 | `run-status.spec.ts:59`, `:156` |
+| B1-B4 | `recipients.spec.ts:42`, `:177` (counts, keep repeated survives a reload, invalid rows and download, field check, Find) |
+| C1-C18 | `send.spec.ts:40`, `:100`, `:184`, `:266`, `:283`, `:360`, `:384`, `:409` |
+| D1-D8, F3 | `test-send.spec.ts:53`, `:155` (5-address cap, rate limit, refused address in two fields, other failure, conflict, row 3) |
+| E1-E6, E8-E10 | `run-status.spec.ts:59`, `:118`, `:132`, `:144`, `:156`; E10 page/list agreement both ways |
+| E7 | no test (polling hook untouched since Sprint 6; accepted at SA-37) |
+| F1, F2 | `draft.spec.ts:31`; `campaigns.spec.ts:22` |
+| F4 | `forget.spec.ts:10` |
+| F5 | review check: no Stop, duplicate, help link or bounce guide in the build |
+| H1, H2, H4 (home) | mocked `e2e/editor.spec.ts` bundle test |
+| H3, H6 | `apps/api/src/app.test.ts`, `spa.test.ts` (unit, 672 green) |
+| H4 (campaign page), H11, H12 | `send.spec.ts:409` (fonts 75.1 kB in 1 file, own origins only) |
+| H5, H7, H8 | review checks at 9a840f3: `git diff --diff-filter=MD b106de5 HEAD -- apps/web/public/email/` empty; email theme untouched; `public/` changes are font licence files only |
+| H9 | every stack test runs with reduced motion (config) |
+| H10 | review check (SA-44 11c39fb): counts not animated, focus moves not delayed |
+| D-121, D-128 (1), (2), D-129 | `compose.spec.ts:15`, `:50`, `:72`, `:91`, `:113`, `:125`, `:137` |
+| D-127 | `compose.spec.ts:151` (image under the real CSP); `app.test.ts` img-src pin |
+| D-128 (3)-(6) | `test-send.spec.ts:155`, `:279`; `recipients.spec.ts:132`; unit `PreviewTest.test.ts`, `uploadStore.test.ts` |
+| Upload, sign-in | `upload.spec.ts:7`; `login.spec.ts:9`, `:76` |
+| D-128 (4) copy | `TestDialog.tsx:242` and `SendDialog.tsx:46` both read "Something on the campaign changed. Check it and try again." (unit `SendDialog.test.ts:32`) |
+
+**Open:** none for the build. Outside it: S-033 server-side image-host check (P0, next sprint); migration 0009 to apply on the stack DB when the human next rebuilds.
