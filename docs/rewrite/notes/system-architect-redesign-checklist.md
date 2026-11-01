@@ -558,3 +558,15 @@ Three of these went past my reviews: 3 (I passed f7f148a without checking that a
 | 4 | fullstack-engineer-2 | 409 `test_blocked` renders the response's blockers at once, even if both reloads fail; review counts refreshed explicitly; e2e with failing reloads |
 | 5 | fullstack-engineer-2 | From POST /imports on, no Cancel upload and the leave prompt isn't "cancel the upload"; To row shows "Checking…"; test delays /imports and asserts no Cancel |
 | 6 | fullstack-engineer-2 | Saving addresses can't change the result: `setItem` guarded; unit test with a throwing storage shows success |
+
+### SA-45 cross-review of IE-36 and IE-39 (infra.md §1.2 (7), (8); 4fcaa3d..032130d)
+
+| Point | Verdict | Note |
+|---|---|---|
+| D-075 budgets on every route at d440d58 | agree | Home JS 146.2 kB, CSS 10.2 kB, fonts 75.1 kB on every page, all < budget; measured where D-111 (2) says |
+| Measured at d440d58 is final | disagree | D-128 (1)-(6) and FE-76/FE-81 land after it; the editor-buffer work may touch the entry chunk with 3.8 kB of headroom. Re-run the bundle test on the final HEAD before IE-39 closes |
+| Home headroom 3.8 kB with `CampaignLayout` in the entry chunk | agree, option to PM | The page now has a loading skeleton (A5), so D-111 (7)'s lazy `CampaignLayout` no longer risks a flash; it is the cheap lever if any fix crosses 150 kB |
+| Idle-preloaded editor (142.4 kB) on every draft page; none on sent | agree | D-121's ruled trade-off; dropping the idle preload (keep hover and first use) is the right lever if VDI users report lag |
+| One font file, no off-origin requests | agree | With a fixture holding no images; D-127 hosts load only for a body with an image |
+| IE-36 first-keys pass at afad8c9 | partly | 8/8 runs kept printable keys, but D-128 (1) (Backspace, Enter, paste, toolbar wake) reopens D-121 (1); IE-36's pass covers printable keys only |
+| D-127 pinned; allowed image loads under the real header | agree | `compose.spec.ts` image test still to run on the stack: SA-46 |
