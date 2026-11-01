@@ -5,28 +5,29 @@ import { xss } from './xss-options.js';
 // remote resource (SA-47 §2); a tag or attribute that loads a URL added to XSS_EMAIL_OPTION must be
 // checked here too (I6).
 
-const srcOf = (tag: string) => {
+// Every src, since the sanitiser keeps a repeated one and clients differ on which wins (SA-48); none is ''.
+const srcsOf = (tag: string) => {
   const space = tag.search(/\s/);
-  let src = '';
+  const srcs: string[] = [];
   if (space !== -1) {
     xss.parseAttr(tag.slice(space + 1, -1), (name, value) => {
-      if (name.toLowerCase() === 'src') src = xss.friendlyAttrValue(value).trim();
+      if (name.toLowerCase() === 'src') srcs.push(xss.friendlyAttrValue(value).trim());
       return '';
     });
   }
-  return src;
+  return srcs.length ? srcs : [''];
 };
 
-/** The HTML with each <img> whose src `keep` refuses removed whole; everything else byte for byte. */
+/** The HTML with each <img> where `keep` refuses any of its srcs removed whole; everything else byte for byte. */
 export function filterImages(html: string, keep: (src: string) => boolean): string {
   return xss.filterXSS(html, {
     allowCommentTag: true,
     escapeHtml: (s) => s,
-    onTag: (tag, raw, { isClosing }) => (tag === 'img' && !isClosing && !keep(srcOf(raw)) ? '' : raw),
+    onTag: (tag, raw, { isClosing }) => (tag === 'img' && !isClosing && !srcsOf(raw).map(keep).every(Boolean) ? '' : raw),
   });
 }
 
-/** Every <img> src in the HTML, as the browser reads it ('' for none). */
+/** Every <img> src in the HTML (each one, if an <img> repeats it), as the browser reads it ('' for none). */
 export function imageSrcs(html: string): string[] {
   const out: string[] = [];
   filterImages(html, (src) => {

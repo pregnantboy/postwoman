@@ -150,6 +150,11 @@ describe('template: image hosts (S-033 row R)', () => {
       n: 1,
     });
   });
+  it('an <img> with a repeated src is removed if any src is foreign, in either order (SA-48)', () => {
+    for (const body of ['<img src="https://evil.example/p.png" src="https://file.go.gov.sg/a.png">', '<img src="https://file.go.gov.sg/a.png" src="https://evil.example/p.png">']) {
+      expect(dropped(`<p>a</p>${body}`, {})).toEqual({ html: '<p>a</p>', n: 1 });
+    }
+  });
   it('a self-closing foreign <img /> is removed too', () => {
     expect(dropped('<p>a</p><img src="https://evil.example/p.png" /><img src="https://file.go.gov.sg/a.png" />', {})).toEqual({ html: '<p>a</p><img src="https://file.go.gov.sg/a.png" />', n: 1 });
   });

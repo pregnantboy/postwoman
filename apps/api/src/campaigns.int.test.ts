@@ -367,6 +367,8 @@ describe('S-033 allowed image hosts: save keeps, test blocks', () => {
     ['an entity-encoded foreign host', img('https://&#101;vil.com/x.png'), 'evil.com'],
     ['leading spaces', img('  https://evil.com/x.png'), 'evil.com'],
     ['an image inside a stripped tag', '<p>Hi</p><iframe><img src="https://evil.com/x.png"></iframe>', 'evil.com'],
+    ['a repeated src, foreign first', '<p>Hi</p><img src="https://evil.com/x.png" src="https://file.go.gov.sg/a.png">', 'evil.com'],
+    ['a repeated src, foreign last', '<p>Hi</p><img src="https://file.go.gov.sg/a.png" src="https://evil.com/x.png">', 'evil.com'],
     ['one foreign image among allowed ones', img('https://file.go.gov.sg/a.png') + img('https://evil.com/x.png'), 'evil.com'],
   ])('S-033: %s saves, then blocks test-send', async (_label, bodyHtml, host) => {
     const { call, id, res } = await save(bodyHtml);

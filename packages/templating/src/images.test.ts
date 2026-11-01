@@ -10,4 +10,8 @@ describe('imageSrcs (S-033, SA-47 I4)', () => {
       'https://x.example/s.png',
     ]);
   });
+  it('reads a repeated src in both orders, since clients differ on which wins (SA-48)', () => {
+    expect(imageSrcs('<img src="https://evil.example/p.png" src="https://file.go.gov.sg/a.png">')).toEqual(['https://evil.example/p.png', 'https://file.go.gov.sg/a.png']);
+    expect(imageSrcs('<img src="https://file.go.gov.sg/a.png" src="https://evil.example/p.png">')).toEqual(['https://file.go.gov.sg/a.png', 'https://evil.example/p.png']);
+  });
 });
