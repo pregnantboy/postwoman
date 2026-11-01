@@ -501,7 +501,7 @@ modulepreloaded chunk; a plain `pnpm --filter @postwoman/web build` folds it int
 | Sign-in (`auth/LoginPage.tsx`, static import at `routes.tsx:2`) | entry `index-*.js` (home) | home JS 146.3 kB (entry 69.8, `CampaignLayout` 59.6, `input` 16.5, runtime 0.4) | 150 | **3.7 kB** for all of S-132 on `/` |
 | Sign-in styles | `index-*.css` (home) | 10.2 kB | 15 | 4.8 kB |
 | Sign-in fonts | `/login` loads `bricolage-grotesque-latin-opsz` only | 75.1 kB | 150 | 74.9 kB, but a glyph outside basic Latin pulls `latin-ext` (30.0) or `vietnamese` (12.7) |
-| Editor toolbar, image and link dialogs (`editor/RichTextEditor.tsx`) | lazy `RichTextEditor-*.js` | 142.5 kB | none (test only asserts the editor route adds > 100) | uncapped |
+| Editor toolbar, image and link dialogs (`editor/RichTextEditor.tsx`) | lazy `RichTextEditor-*.js` | 142.5 kB | 150 (D-133 (8), from FE-85) | 7.5 kB |
 | `editor/editor.css` | lazy CSS chunk with `CampaignPage` (`MessageView.tsx:27`); named `editor-*.css` in the harness build, `CampaignPage-*.css` in prod | 0.9 kB | none (home CSS only) | uncapped |
 | Recipients review (`recipients/Review.tsx`, `ReviewPanel`, `UploadDialog`, `RunStatus`) | lazy `CampaignPage-*.js` | 26.6 kB | none | uncapped |
 | Citizen email theme | server-rendered (`packages/templating`) | n/a | Gmail clip 102 kB (IE-44) | IE-44 |
@@ -510,7 +510,8 @@ modulepreloaded chunk; a plain `pnpm --filter @postwoman/web build` folds it int
   `useRecipients.js` only; if it ever imports from `Review.tsx`, Review's code moves into the budgeted set.
 - Anything the sign-in page imports that `/campaigns` doesn't already use lands on `/`: no icon library or component
   dependency (D-132 (8)); a new illustration goes in CSS or as an inline SVG of a few hundred bytes.
-- The lazy editor and campaign-page chunks have no D-075 number. Sent to `team-lead` as a gap.
+- Editor chunk cap: 150 kB gzip in the bundle test (D-133 (8), added in FE-85). The campaign-page chunks still have no
+  D-075 number.
 
 ## 2. Accounts and environments
 
