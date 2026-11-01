@@ -3,9 +3,8 @@
 ## Resume here (2026-11-01, S-132 + S-033 phase started, D-132)
 
 - **State:** Phase S-132 + S-033 kicked off from `docs/rewrite/S132-KICKOFF.md`; plan and rulings in D-132. Build v4 is accepted (D-131).
-- **Now:** S-033 build (FE-88, FE-89) per D-134; PM-6: the human reviews signin/editor/errors/email mockups (D-135).
-- **Gate:** the human sees the S-132 mockups and the citizen email design (Envelope Mockups artifact) before any S-132 code. S-033 code
-  needs no gate. Ask before starting or stopping the local stack. No push, no PR.
+- **Now:** S-033 done (D-136). S-132 build under way after the human's go-ahead with email A: FE-84, FE-85, FE-91, FE-92; then UX-54, UX-55, IE-45, SA-52.
+- **Gate:** passed (D-136). Ask before stopping the local stack. No push, no PR.
 - **Stack:** refreshed and running (human OK 2026-11-01): api :3002, worker on the new image, migration 0009 applied, inbox :8005.
 - **Open:** Q-I18; infra.md §13 Pulumi items; a real screen-reader pass;
   untracked `.hallmark/` folders.
@@ -42,14 +41,14 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | PM-5 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | ongoing |
-| PM-6 | Human gate on the S-132 mockups and the email design | UX-52, UX-53, FE-82, FE-90, SA-50, IE-44 | Envelope Mockups artifact republished | Human go-ahead (or changes) logged before any S-132 code | waiting on the human (artifact v14 published) |
+| PM-6 | Human gate on the S-132 mockups and the email design | UX-52, UX-53, FE-82, FE-90, SA-50, IE-44 | Envelope Mockups artifact republished | Human go-ahead (or changes) logged before any S-132 code | done (D-136: go, email A) |
 
 ## S-132 + S-033: system-architect
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | SA-47 | S-033 design note | D-006, D-127, D-132; `packages/contracts/src/index.ts:24`; `apps/api/src/campaigns.ts`; `packages/templating/src/xss-options.ts`; `apps/web/src/editor/sanitise.ts`; legacy server-side image check (grep `legacy/backend` for allowed image sources) | `docs/rewrite/notes/system-architect-s033.md` (ADR if the rule is architectural) | Names every path that saves or sends a body (UI save, API callers, test-send, send) and where the check sits; rules on `data:` URIs, on relative and protocol-relative URLs, on hosts' subdomains and on `http:`; error code and copy proposed; legacy cited; sent to IE-42 and `team-lead` | done (3cf3dec, e6e80d5; ADR 0005; D-134) |
-| SA-48 | Review S-033 and preview CSP commits | FE-88, FE-89 commits | messages | Pass/fail per item with file:line; tests prove each path in SA-47 rejects a foreign host and accepts each allowed one | todo |
+| SA-48 | Review S-033 and preview CSP commits | FE-88, FE-89 commits | messages | Pass/fail per item with file:line; tests prove each path in SA-47 rejects a foreign host and accepts each allowed one | done (pass at 72ea5d8) |
 | SA-49 | Cross-review IE-41 | infra-expert's IE-41 ruling | message to infra-expert and `team-lead` | Agree or disagree per point (incl. `data:` and the app origin in the preview CSP) | done (agrees with IE-41) |
 | SA-50 | Drift check of the S-132 mockups | UX-52, UX-53; checklist; D-052 (sign-in), D-128/D-129 (lazy editor), S-034 | messages; checklist additions for sign-in, editor dialogs, email | Every safety behaviour and copy meaning kept or a deliberate change sent to `team-lead`; new invariants added to the checklist | done (checklist I da1bf5b, J d5ca591) |
 | SA-51 | Review S-132 build ranges | FE-83..FE-86, FE-91..FE-93 commits | messages | Pass/fail with file:line; no behaviour change outside the decisions | in progress (FE-83 pass) |
@@ -92,8 +91,8 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | FE-87 | Test-only commits for S-033 paths | SA-47 draft; `apps/api/src/campaigns.ts`, test-send and send routes | failing-first tests (skipped or marked) | Tests for each save and send path exist before the check is added | done (7c47113; rejections skipped until FE-88) |
-| FE-88 | Build S-033 | SA-47 as ruled by `team-lead`; `IMAGE_HOSTS` | `apps/api/`, `packages/contracts`, `packages/templating`, tests | Every path rejects a foreign host and accepts each allowed one; error code in contracts; the "moves to config" comment fixed; API caller int test; message to fullstack-engineer with the error code for FE-85 | todo |
-| FE-89 | Preview CSP per IE-41 | IE-41 as ruled | `apps/api/src/campaigns.ts`, `test-send.int.test.ts` | Directive matches the ruling; tests pinned | todo |
+| FE-88 | Build S-033 | SA-47 as ruled by `team-lead`; `IMAGE_HOSTS` | `apps/api/`, `packages/contracts`, `packages/templating`, tests | Every path rejects a foreign host and accepts each allowed one; error code in contracts; the "moves to config" comment fixed; API caller int test; message to fullstack-engineer with the error code for FE-85 | done (1f2f086, 7dfa3e6, 72ea5d8, 501a08a) |
+| FE-89 | Preview CSP per IE-41 | IE-41 as ruled | `apps/api/src/campaigns.ts`, `test-send.int.test.ts` | Directive matches the ruling; tests pinned | done (48ac669; Q-031 closed) |
 | FE-90 | Buildability check of UX-53 and the review parts | `email.html`, `review-parts.html`; theme snapshot tests | message to ux-designer and `team-lead` | Each part mapped to `theme/index.ts`; risks named with options | done (A and B buildable) |
 | FE-91 | Recipients review parts in Envelope | UX-51 §3 swap list, `recipients.html#review*` (after PM-6); D-133 (6) dead link | `recipients/Review.tsx`, `ReviewPanel.tsx`, `UploadDialog.tsx`, tests | Per mockup or audit at 1280 and 320; e2e, axe, screenshots | todo |
 | FE-92 | Citizen email theme | `email.html` (after PM-6) | `packages/templating/src/theme/`, snapshots | Matches the mockup; masthead, preheader, unsubscribe kept; snapshot and fake-inbox render checked; FE-93 covers fixes | todo |
