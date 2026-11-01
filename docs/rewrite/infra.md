@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.24: IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.25: IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -485,11 +485,21 @@ default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for
 - `data:` is dropped: SA-47 rejects `data:` image URIs in bodies (note §3) and the theme has none. `data:` leaks
   nothing, but Gmail does not show `data:` images, so a preview that did would misstate the inbox.
 - `http:` images stay blocked, as now (an `https://` source never matches `http:`).
-- Bodies saved before S-033 are not rescanned (D-132 (3)): a foreign image shows broken in the preview, which is
-  honest, because test-send and send refuse it. The officer's explanation is S-033's error on Review, not the broken image.
+- Bodies saved before S-033 are not rescanned (D-132 (3)): once ADR 0005's row R lands, a foreign image's `src` is
+  emptied in the preview (SA-49), so it neither loads nor shows as a fetch; test-send and send refuse it, and the
+  officer's explanation is the `image_host_not_allowed` blocker on Review. The CSP stays as defence in depth if R regresses.
+- SA-49 (system-architect) agreed with all points.
 - FE-89 pins the whole directive in `apps/api/src/test-send.int.test.ts:328`:
   `img-src https://pw.example.gov.sg https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg;`.
 - **For the human's Pulumi:** nothing; the api sets the header.
+
+*IE-44, citizen email (UX-53 at 7a16483, `ux/redesign/envelope/email.html`).* Pass. Size: A is 7.3 kB, B 7.7 kB; the
+theme around the body is about 6.0 kB (A) or 6.4 kB (B), so a body has about 95 kB of UTF-8 HTML before Gmail's 102 kB clip.
+Text outside basic Latin (Chinese, Tamil) is 3 bytes a character, and each stored table cell costs about 75 bytes of
+inline style before its text, so a long pasted table or a long non-Latin letter is what clips. `MESSAGE_BODY_MAX` (1M
+characters) is far above the clip. Images: only the crest, same name under `/email/` (D-111 (3) holds); no web
+fonts, no `@import`; `<style>` 1.1 kB. Risks for the human's client check: Outlook desktop may keep the stored inline
+blue borders over the `!important` rule; one-click unsubscribe headers stay with S-070 (§6, D-098 (5)).
 
 *IE-43, budget baseline.* The gate is the bundle test (`apps/web/e2e/editor.spec.ts:285`), which builds with
 `VITE_EDITOR_HARNESS=1` (`apps/web/playwright.config.ts:18`). That build splits `CampaignLayout` into its own
@@ -1795,3 +1805,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-01 | infra-expert (IE-39 close); SA-45 | final HEAD de4d079 | Bundle test and per-route table re-run after D-128, D-129, FE-76/FE-81 | v0.22: §1.2 (8) final numbers (home JS 146.3 kB gzip, CSS 10.2, fonts 75.1 on every page, own origin only); lazy-editor hand-off 7 cases pass; IE-39 closed |
 | 2026-11-01 | infra-expert (IE-41, IE-43) | d21d225 | Preview `img-src` after S-033; budget baseline for S-132 | v0.23: §1.2 (9) preview CSP narrowed to `APP_ORIGIN` plus `IMAGE_HOSTS`, `data:` follows SA-47 (FE-89); baseline: home JS 146.3 kB with the harness flag (3.7 kB headroom), CSS 10.2, fonts 75.1; editor and review chunks lazy and unbudgeted. §1 CSP row and D-127 passage updated |
 | 2026-11-01 | infra-expert (IE-42) | SA-47 note, ADR 0005 at 3cf3dec | S-033 cross-review | v0.24: §1.2 (9) legacy citation corrected (the server never enabled the host check), preview `img-src` drops `data:`; §7.1 `images_dropped` proposed |
+| 2026-11-01 | infra-expert (IE-44); SA-49 | UX-53 at 7a16483 | Citizen email size, images, fonts, dark mode, Outlook | v0.25: §1.2 (9) IE-44 pass (7.3 kB, about 95 kB body headroom to Gmail's clip); SA-49 agreed with IE-41, pre-S-033 images emptied by R |
