@@ -351,7 +351,7 @@ beside it. Use a different email is a link. The code input is 600, spaced 0.2em,
     allowed". The client finds it by checking each `<img>` against `IMAGE_HOSTS`.
   - Send: "Fix the flagged section first: Message.".
 - **S-033, `rejected-send`:** a body stored before S-033. It looks the same, with SA-47's blocker copy and the
-  ordinary saved line. Both states depend on the PM's ruling on checking at save versus only at test and send.
+  ordinary saved line. Both states depend on the PM's ruling on checking at save versus only at test and send. The mockup draws one `#msg-flag-body` per state; the build has one element whose text changes (SA-50).
 
 **Errors.** Signed in: the top bar, then the h1 at title size and the sentence. Campaign not found adds a secondary
 "Go to campaigns" button. The load error is `campaign-v4.html#load-error`'s danger note with Try again; its
