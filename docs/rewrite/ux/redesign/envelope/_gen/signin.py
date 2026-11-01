@@ -57,7 +57,7 @@ def field(fid, label, hint, errs, typ, values, extra, states):
         name = f' id="{fid}"' if i == 0 else f' aria-label="{label}"'
         out += f'<input class="{cls}"{name} type="{typ}" value="{v}" aria-describedby="{fid}-hint"{extra}{ds(sts)}>'
     for s, (_, v) in errs.items():
-        out += f'<input class="{cls}" type="{typ}" aria-label="{label}" value="{v}" aria-invalid="true" aria-describedby="{fid}-err-{s} {fid}-hint"{extra}{ds([s])}>'
+        out += f'<input class="{cls}" type="{typ}" aria-label="{label}" value="{v}" aria-invalid="true" aria-describedby="{fid}-hint {fid}-err-{s}"{extra}{ds([s])}>'
     return out + '</div>'
 
 

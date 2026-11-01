@@ -346,12 +346,12 @@ beside it. Use a different email is a link. The code input is 600, spaced 0.2em,
 - **S-033, `rejected-save`:** the server refused the save (`image_host_not_allowed`, SA-47 §5-§6).
   - The saved line becomes the danger line "Your changes aren't saved: fix the image flagged in your message.",
     never "Check your connection" (D-133 (3)).
-  - SA-47's save copy, naming the host, sits above the body (`#msg-flag-body`, the body's `aria-describedby`).
+  - SA-47's save copy, naming the host, sits above the body (built as `#msg-flag-message`, the body's `aria-describedby`, so 8g's focus works; `#msg-flag-body` stays the empty-body flag, FE-82).
   - The image itself is drawn as a dashed danger box, "Image from evil.example", with the accessible name ", not
     allowed". The client finds it by checking each `<img>` against `IMAGE_HOSTS`.
   - Send: "Fix the flagged section first: Message.".
 - **S-033, `rejected-send`:** a body stored before S-033. It looks the same, with SA-47's blocker copy and the
-  ordinary saved line. Both states depend on the PM's ruling on checking at save versus only at test and send. The mockup draws one `#msg-flag-body` per state; the build has one element whose text changes (SA-50).
+  ordinary saved line. Both states depend on the PM's ruling on checking at save versus only at test and send. The mockup draws one flag per state; the build has one element whose text changes (SA-50).
 
 **Errors.** Signed in: the top bar, then the h1 at title size and the sentence. Campaign not found adds a secondary
 "Go to campaigns" button. The load error is `campaign-v4.html#load-error`'s danger note with Try again; its

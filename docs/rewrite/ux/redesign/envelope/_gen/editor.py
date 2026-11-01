@@ -78,7 +78,7 @@ def by_look(table, wrap):
 
 
 toolbars = by_look(TOOLBARS, lambda h, sts: f'<div class="tbwrap" data-show="{" ".join(sts)}">{h}</div>')
-BAD_ATTRS = ' aria-describedby="msg-flag-body" aria-invalid="true"'
+BAD_ATTRS = ' aria-describedby="msg-flag-message" aria-invalid="true"'
 
 
 def body_block(h, sts):
@@ -95,7 +95,7 @@ FLAG = {
     'rejected-save': f'Remove the image from evil.example. Images can only come from {HOSTS}, at an address starting with https://.',
     'rejected-send': f'Replace an image: images can only come from {HOSTS}.',
 }
-flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-body" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())
+flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())
 
 SAVED = f'<span class="muted saved" data-hide="rejected-save">{CHECK}Saved at 10:51 am SGT</span><span class="save-err" role="alert" data-show="rejected-save">{WARN}Your changes aren’t saved: fix the image flagged in your message.</span>'
 LIVE = ' '.join(s for s in STATES if s not in REJECTED)

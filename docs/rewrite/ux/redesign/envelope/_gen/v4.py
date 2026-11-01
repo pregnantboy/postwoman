@@ -168,7 +168,8 @@ TOOLBARS = {s: toolbar(UNAVAILABLE, INSERT_WHY + (TIP if s == 'field-unavailable
             toolbar(' aria-expanded="true"', MENU) if s == 'field-menu' else toolbar() for s in DRAFT}
 TOOLBARS['conflict'] = ''
 for s_ in IDLE:
-    t = TOOLBARS[s_].replace('<div class="toolbar"', '<div class="toolbar toolbar--idle"').replace('aria-pressed="true"', 'aria-pressed="false"')
+    # Inert until it loads (D-121 (1), FE-82): no pressed or unavailable state on any button.
+    t = TOOLBARS[s_].replace('<div class="toolbar"', '<div class="toolbar toolbar--idle"').replace(' aria-pressed="true"', '').replace(' aria-pressed="false"', '').replace(' aria-disabled="true"', '')
     TOOLBARS[s_] = t.replace('Insert field</button>', 'Insert field</button>' + ('<span class="tb-loading" role="status">Loading editor…</span>' if s_ == 'editor-loading' else ''))  # read-only: no toolbar, as RichTextEditor does when readOnly
 
 
