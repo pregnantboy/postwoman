@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { CampaignDraft, EmailPreview, TestSendResult } from '@postwoman/contracts';
+import { IMAGE_HOSTS, type CampaignDraft, type EmailPreview, type TestSendResult } from '@postwoman/contracts';
 import { AppError, createDb, createRedis, createSesMailer, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
 import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -395,5 +395,30 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     const sent = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
     expect([sent.status, (await read(sent)).code]).toEqual([409, 'not_editable']);
     expect(mail).toHaveLength(0);
+  });
+});
+
+// S-033 (D-132 (3)): test-send checks the stored body again, so a body saved before the check can't
+// go out. It is stored with SQL, since the save route will refuse it. FE-88 unskips the rejection and
+// adds the status and error code SA-47 rules.
+describe('S-033 allowed image hosts on test-send', () => {
+  it('S-033: sends a body with an image from every allowed host', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api, { bodyHtml: BODY + IMAGE_HOSTS.map((h) => `<img src="https://${h}/a.png">`).join('') });
+    await readyFile(id);
+    expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'] })).status).toBe(200);
+    for (const h of IMAGE_HOSTS) expect(mail[0]!.html).toContain(`src="https://${h}/a.png"`);
+  });
+
+  it.skip('S-033: a stored body with a foreign image is not sent: no mail, no test hash, no audit', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    await q(`UPDATE email_templates SET body_html = $2 WHERE campaign_id = $1`, [id, `${BODY}<img src="https://evil.com/x.png">`]);
+    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
+    expect(res.ok).toBe(false);
+    expect(mail).toHaveLength(0);
+    expect(await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id])).toEqual([{ last_test_sent_hash: null }]);
+    expect(await audits(id)).toEqual([]);
   });
 });

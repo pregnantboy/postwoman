@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { CampaignListPage } from '@postwoman/contracts';
+import { IMAGE_HOSTS, type CampaignListPage } from '@postwoman/contracts';
 import { createDb, createRedis, createWriterDb, identity, loadConfig, runMigrations } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -313,4 +313,52 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     expect(((await res.json()) as { message: unknown }).message).toEqual({ subject: 'ab', previewText: null, bodyHtml: '<p>cd</p>', fromName: 'ef', replyTo: 'g@x.gov.sg' });
     expect((await call('GET', `/api/campaigns?q=${encodeURIComponent('a\u0000')}`)).status).toBe(400);
   });
+});
+
+// S-033 (D-132 (2), (3)): the body is checked for image hosts where it is saved. This route is also
+// the API caller's path, since nothing but the editor checks before it. FE-87 wrote these first;
+// FE-88 unskips the rejections and adds the status and error code SA-47 rules.
+describe('S-033 allowed image hosts on save', () => {
+  const img = (src: string) => `<p>Dear {{name}}</p><img src="${src}" alt="Poster">`;
+  async function save(bodyHtml: string) {
+    const call = await as(a);
+    const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft', kind: 'standard' })).json()) as { id: number };
+    return { id, res: await call('PUT', `/api/campaigns/${id}/message`, { version: 1, bodyHtml }) };
+  }
+
+  it.each(IMAGE_HOSTS)('S-033: saves an image from %s', async (host) => {
+    const { res } = await save(img(`https://${host}/poster.png`));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { message: { bodyHtml: string } }).message.bodyHtml).toContain(`src="https://${host}/poster.png"`);
+  });
+
+  it('S-033: saves a body with no image, and one with every allowed host', async () => {
+    expect((await save('<p>No pictures</p>')).res.status).toBe(200);
+    expect((await save(IMAGE_HOSTS.map((h) => img(`https://${h}/a.png`)).join(''))).res.status).toBe(200);
+  });
+
+  // Each src survives the sanitiser as a foreign host (checked against xss@1.0.13), so the check must
+  // read the sanitised body: an entity-encoded host is decoded, and an <img> inside a stripped tag stays.
+  it.skip.each([
+    ['a foreign host', img('https://evil.com/x.png')],
+    ['an allowed host as a prefix', img('https://file.go.gov.sg.evil.com/x.png')],
+    ['an allowed host as userinfo', img('https://file.go.gov.sg@evil.com/x.png')],
+    ['a protocol-relative foreign host', img('//evil.com/x.png')],
+    ['an entity-encoded foreign host', img('https://&#101;vil.com/x.png')],
+    ['leading spaces', img('  https://evil.com/x.png')],
+    ['an image inside a stripped tag', '<iframe><img src="https://evil.com/x.png"></iframe>'],
+    ['one foreign image among allowed ones', img('https://file.go.gov.sg/a.png') + img('https://evil.com/x.png')],
+  ])('S-033: rejects %s and stores nothing', async (_label, bodyHtml) => {
+    const { id, res } = await save(bodyHtml);
+    expect(res.ok).toBe(false);
+    expect(await q(`SELECT c.version, t.body_html FROM campaigns c JOIN email_templates t ON t.campaign_id = c.id WHERE c.id = $1`, [id])).toEqual([{ version: 1, body_html: null }]);
+  });
+
+  // Inputs whose answer is SA-47's ruling (D-132 (3)).
+  it.todo('S-033: data: image URIs, per SA-47');
+  it.todo('S-033: relative src (/x.png), and protocol-relative to an allowed host, per SA-47');
+  it.todo('S-033: http: on an allowed host, per SA-47');
+  it.todo('S-033: subdomains of an allowed host, and an allowed host in upper case, per SA-47');
+  it.todo('S-033: {{field}} and cid: image sources, which the sanitiser keeps, per SA-47');
+  it.todo('S-033: hosts the editor also allows outside IMAGE_HOSTS (api-staging.postman.gov.sg, localhost:4000), per SA-47');
 });
