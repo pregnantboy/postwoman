@@ -148,7 +148,7 @@ function DraftPage() {
 
         <div className="border-t border-border">
           <FromSection next={next === 'from'} fixes={fixes('from')} open={from.open} focus={from.focus} onOpenChange={(open, focus) => setFrom({ open, focus })} />
-          <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions />}>
+          <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions next={next === 'to'} />}>
             <RecipientsLine />
           </FieldRow>
           {/* Subject, Preview text, the toolbar and the body: one landing named Message (DESIGN.md, D-123). */}
