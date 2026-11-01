@@ -102,7 +102,7 @@ does not use) loses nothing.
 
 Inputs: each of the five hosts over https (accept); `https://evil.example/p.png`; `https://x.file.go.gov.sg/p.png`;
 `http://file.go.gov.sg/p.png`; `https://file.go.gov.sg:8443/p.png`; `https://file.go.gov.sg:443/p.png` (accept: `URL.host` drops the default port, as the CSP does, IE-42); `https://file.go.gov.sg@evil.example/p.png`; `//evil.example/p.png`;
-`/p.png`; `data:image/png;base64,iVBO`; `https&#58;//evil.example/p.png`; `{{photo}}` (accept at T/N); `cid:logo` (accept).
+`/p.png`; `data:image/png;base64,iVBO`; `https&#58;//evil.example/p.png`; `<img src="https://evil.example/p.png" src="https://file.go.gov.sg/a.png">` and the reverse order (both blocked and removed: every `src` on an `<img>` must pass, since browsers take the first and other parsers may not; SA-48); `{{photo}}` (accept at T/N); `cid:logo` (accept).
 
 | Path | Test |
 |---|---|
