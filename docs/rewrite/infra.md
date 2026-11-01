@@ -1640,9 +1640,12 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **Build v4 (Envelope redesign, IE-40):** two new WAF rate-based rules on the web ACL (§1 "DNS, certificates, edge":
   per session `IP + __Host-pw_sess` 3,000/5 min on `/api/` except `/api/auth/`; site-wide per IP 50,000/5 min), in
   Count mode first, and WAF logging to a CloudWatch log group named `aws-waf-logs-postwoman-<env>` (the prefix is
-  required) with the §2 log retention (14 / 30 / 400 days), encrypted with the `logs` CMK, and **redacted fields**
-  `cookie`, `authorization` and `referer` (single headers) so session cookies and citizen URLs never reach the WAF
-  logs (the app logger redacts the same three, `apps/api/src/app.ts`); Q-I18 decides the final site-wide number. Everything else in the
+  required) with the §2 log retention (14 / 30 / 400 days), encrypted with the `logs` CMK. Set **web ACL data
+  protection** (substitution, so the value reads `REDACTED`; it applies to logs and sampled requests alike, unlike
+  logging-only field redaction, which covers only the components rules match on) for the `cookie`, `authorization`
+  and `referer` headers and the query string, so session cookies and citizen URLs (`/unsubscribe/v1?r=<email>`)
+  never reach WAF logs or the console's samples (the app logger redacts the same headers and drops the query,
+  `apps/api/src/app.ts`); rules still match on the unmasked request. Q-I18 decides the final site-wide number. Everything else in the
   redesign is in the image: the CSP (`img-src` adds the five image hosts, D-127; the canary can also check
   `img-src 'self' data: https://file.go.gov.sg`), the `/email/*` day-long cache (D-111 (3)) and the fonts. Storybook
   is dev-only and never deployed (D-116, D-125).
