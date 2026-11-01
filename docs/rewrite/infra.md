@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.23: S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.24: IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -467,9 +467,12 @@ preload of the editor is included where it fires. Each dialog was confirmed open
 
 *IE-41, preview CSP: narrow.* The preview renders the body **with a spreadsheet row**, and the sanitiser keeps an
 `<img src>` that is exactly one keyword (`packages/templating/src/xss-options.ts:12,51`). So under `img-src https:` a
-CSV cell, not only the officer, picks which host sees the officer's IP. Legacy closes this by sanitising after
-substitution (`legacy/shared/src/templating/template-client.ts:179`), so its host check
-(`legacy/shared/src/templating/xss-options.ts:157-166`) sees the filled-in URL. The directive becomes (FE-89):
+CSV cell, not only the officer, picks which host sees the officer's IP. Legacy's shared code sanitises after
+substitution (`legacy/shared/src/templating/template-client.ts:179`) and has a host check
+(`legacy/shared/src/templating/xss-options.ts:157-166`), but no server client enables it
+(`legacy/backend/src/email/services/email-template.service.ts:22`, `legacy/worker/src/core/loaders/message-worker/email.class.ts:14`;
+corrected after SA-47). SA-47 closes the gap in the renderer (ADR 0005, row R: a foreign `img src` is emptied after
+fields are filled), and this CSP is the preview's second line. The directive becomes (FE-89):
 
 ```
 default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
@@ -479,16 +482,13 @@ default-src 'none'; img-src <APP_ORIGIN> https://file.go.gov.sg https://file.for
   so the two can't drift. Exact hosts, no wildcards: matches legacy's exact `hostname` lookup.
 - `<APP_ORIGIN>` stays, for the crest at `/email/*` (`packages/templating/src/theme/index.ts:167`); it is `http://`
   locally, and the prod hostname is still open (Q-I4), so it is not assumed to be one of the five.
-- `data:` is dropped **if SA-47 rejects `data:` image URIs in bodies**, and kept otherwise. The theme has no `data:`
-  images, so it serves only officer bodies. `data:` leaks nothing, but Gmail does not show `data:` images, so a
-  preview that does misstates the inbox. Today `xss`'s default `safeAttrValue` keeps `data:image/` on `src`, so an API
-  caller can store one.
+- `data:` is dropped: SA-47 rejects `data:` image URIs in bodies (note §3) and the theme has none. `data:` leaks
+  nothing, but Gmail does not show `data:` images, so a preview that did would misstate the inbox.
 - `http:` images stay blocked, as now (an `https://` source never matches `http:`).
 - Bodies saved before S-033 are not rescanned (D-132 (3)): a foreign image shows broken in the preview, which is
   honest, because test-send and send refuse it. The officer's explanation is S-033's error on Review, not the broken image.
 - FE-89 pins the whole directive in `apps/api/src/test-send.int.test.ts:328`:
-  `img-src https://pw.example.gov.sg https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg;`
-  (plus ` data:` before the `;` if SA-47 keeps it).
+  `img-src https://pw.example.gov.sg https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg;`.
 - **For the human's Pulumi:** nothing; the api sets the header.
 
 *IE-43, budget baseline.* The gate is the bundle test (`apps/web/e2e/editor.spec.ts:285`), which builds with
@@ -1085,6 +1085,7 @@ put ids in the log line as plain properties.
 | `ses_events` (count) | ingest, per batch | `type` (`eventType`, or `other`), `kind` (`campaign`, `otp`, `test`) | `type=Bounce, kind=otp` > 50 per hour (the §7 Login row) |
 | `ses_event_unmatched` (count) | ingest, a `delivery_id` with no row (deleted, SA-30 P-13) | — | > 10 in 15 min → warn (bad tags, or events for redacted rows) |
 | `ses_event_unexpected_state` (count) | ingest, an event for a `queued`, `failed` or `unsent` row (SA-30 P-13, E18) | — | > 0 → warn: a call classed `not_sent_transient` was in fact sent |
+| `images_dropped` (count, S-033 proposed, IE-42) | worker-send, once per chunk: images the renderer emptied (ADR 0005, row R) | — | None. Ops reads it with the per-chunk log line (campaign id and count, no host, no URL) when an officer asks why an image is missing |
 | `job_failed` (count) | worker-send and worker-jobs (alarm on both `service` values), BullMQ `failed` event after the last attempt | `queue` (`send`, `jobs`), `job` (name) | > 0 per 5 min → warn. Failed jobs are removed at once (`removeOnFail: true`, SA-30 P-4, P-6), so Redis holds nothing to count; the log line is the record |
 
 SES's own `AWS/SES` metrics (`Reputation.BounceRate`, `Reputation.ComplaintRate`, `Send`, `Bounce`) keep the alarms in
@@ -1793,3 +1794,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-01 | infra-expert (IE-39, IE-40) | HEAD d440d58 | Final D-075 budgets on every route and dialog; infra.md in step with Build v4 | v0.21: §1.2 (8) all budgets pass (home JS 146.2 kB, CSS 10.2, fonts 75.1 on every page); §1.2 (7) afad8c9 fix verified; §1 CSP row names D-127; §1 WAF: per-session (IP + `__Host-pw_sess`, 3,000/5 min) and site-wide per-IP (50,000/5 min) rate rules, Count first; Q-I18 shared egress IPs for the human to confirm |
 | 2026-11-01 | infra-expert (IE-39 close); SA-45 | final HEAD de4d079 | Bundle test and per-route table re-run after D-128, D-129, FE-76/FE-81 | v0.22: §1.2 (8) final numbers (home JS 146.3 kB gzip, CSS 10.2, fonts 75.1 on every page, own origin only); lazy-editor hand-off 7 cases pass; IE-39 closed |
 | 2026-11-01 | infra-expert (IE-41, IE-43) | d21d225 | Preview `img-src` after S-033; budget baseline for S-132 | v0.23: §1.2 (9) preview CSP narrowed to `APP_ORIGIN` plus `IMAGE_HOSTS`, `data:` follows SA-47 (FE-89); baseline: home JS 146.3 kB with the harness flag (3.7 kB headroom), CSS 10.2, fonts 75.1; editor and review chunks lazy and unbudgeted. §1 CSP row and D-127 passage updated |
+| 2026-11-01 | infra-expert (IE-42) | SA-47 note, ADR 0005 at 3cf3dec | S-033 cross-review | v0.24: §1.2 (9) legacy citation corrected (the server never enabled the host check), preview `img-src` drops `data:`; §7.1 `images_dropped` proposed |
