@@ -527,7 +527,13 @@ function LoadingSheet({ slow }: { slow: boolean }) {
           {row}
           {row}
         </div>
-        <Skeleton className="h-12 rounded-none" />
+        <div className="flex gap-2 border-b border-border bg-background px-10 py-3 max-sm:px-4">
+          <Skeleton className="h-6 w-24" />
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="size-6" />
+          ))}
+          <Skeleton className="ml-auto h-6 w-28 rounded-full" />
+        </div>
         <div className="grid gap-3 px-10 py-6 max-sm:px-4">
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="h-4 w-5/6" />
