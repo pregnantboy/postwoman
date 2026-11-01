@@ -252,6 +252,90 @@ test('image dialog: allowed hosts only, alt text or decorative', async ({ page }
   await expect(saved(page)).toHaveText('<p>Logo: <img src="https://file.go.gov.sg/crest.png" alt width="100%" height="auto"></p>');
 });
 
+// FE-83: the dialog states FE-85 restyles. Each is modal, an empty or partial answer is an error on its field
+// with focus there, and Cancel puts focus back where it was, changing nothing: the text after a click (toolbar
+// clicks never take focus from it), the button after a key press.
+const modal = (page: Page) => page.locator('dialog').evaluate((d) => d.matches(':modal'));
+
+test('link dialog: modal, empty address is an error, Cancel after a click goes back to the text', async ({ page }) => {
+  await type(page, 'Go ');
+  const before = await saved(page).textContent();
+  await page.getByRole('button', { name: 'Link' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add link' });
+  expect(await modal(page)).toBe(true);
+  await expect(dialog.getByRole('textbox', { name: 'Link text' })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Link text' })).toHaveAccessibleDescription('Leave blank to show the address');
+  await dialog.getByRole('button', { name: 'Insert link' }).click();
+  const url = dialog.getByRole('textbox', { name: 'Web address' });
+  await expect(url).toBeFocused();
+  await expect(url).toHaveAttribute('aria-invalid', 'true');
+  await expect(url).toHaveAccessibleDescription('Or a field, such as {{link}} Enter a web address or a field.');
+  await axe(page);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(text(page)).toBeFocused();
+  await expect(saved(page)).toHaveText(before!);
+});
+
+test('link dialog on a link: Edit link, Save link, Remove link', async ({ page }) => {
+  await type(page, 'Go ');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.getByRole('dialog', { name: 'Add link' }).getByRole('textbox', { name: 'Web address' }).fill('https://www.gov.sg');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowLeft'); // caret inside the link: the dialog edits the whole link
+  await page.keyboard.press('ControlOrMeta+k');
+  const dialog = page.getByRole('dialog', { name: 'Edit link' });
+  await expect(dialog.getByRole('textbox', { name: 'Link text' })).toHaveCount(0);
+  await expect(dialog.getByRole('textbox', { name: 'Web address' })).toHaveValue('https://www.gov.sg');
+  await expect(dialog.getByRole('textbox', { name: 'Web address' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Save link' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove link' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(saved(page)).toHaveText('<p>Go https://www.gov.sg</p>');
+  await expect(text(page)).toBeFocused();
+});
+
+test('image dialog: modal, each error on its field, a field-only address, Escape after a key press goes back to the button', async ({ page }) => {
+  await type(page, 'Logo: ');
+  const before = await saved(page).textContent();
+  await page.getByRole('button', { name: 'Image' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Add image' });
+  expect(await modal(page)).toBe(true);
+  const src = dialog.getByRole('textbox', { name: 'Image address' });
+  const alt = dialog.getByRole('textbox', { name: 'Alt text' });
+  await expect(src).toBeFocused();
+  await expect(src).toHaveAccessibleDescription('Upload the image to file.go.gov.sg and paste its link here');
+  await expect(alt).toHaveAccessibleDescription("What the image shows, for people who can't see it");
+  // Both empty: both fields say so, focus on the first.
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await expect(src).toBeFocused();
+  await expect(src).toHaveAccessibleDescription(/Enter the image address\.$/);
+  await expect(alt).toHaveAttribute('aria-invalid', 'true');
+  await expect(alt).toHaveAccessibleDescription(/Describe the image, or tick "The image is decorative"\.$/);
+  await axe(page);
+  await src.fill('file.go.gov.sg/crest.png');
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await expect(src).toHaveAccessibleDescription(/Enter the full image address, starting with https:\/\/\.$/);
+  // Decorative: the alt text field can't be used.
+  await dialog.getByRole('checkbox', { name: 'The image is decorative (no alt text)' }).check();
+  await expect(alt).toBeDisabled();
+  await dialog.getByRole('checkbox', { name: 'The image is decorative (no alt text)' }).uncheck();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Image' })).toBeFocused();
+  await expect(saved(page)).toHaveText(before!);
+
+  // A field as the whole address is allowed (legacy utils/image.ts), as is a link to the image.
+  await page.getByRole('button', { name: 'Image' }).click();
+  await src.fill('{{photo}}');
+  await alt.fill('Your photo');
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(saved(page)).toHaveText('<p>Logo: <img src="{{photo}}" alt="Your photo" width="100%" height="auto"></p>');
+  await expect(text(page)).toBeFocused();
+});
+
 // S-031s finding 6 / T8: what the editor route adds over the home page, measured in Chromium.
 // vite preview serves uncompressed, so gzip is computed here from the bytes the browser loaded.
 test('editor route bundle size', async ({ browser }) => {
@@ -310,5 +394,7 @@ test('the default build has no /editor harness', async () => {
   );
   // D-116, IE-37: Storybook is dev-only and never in the app bundle.
   expect(js.toLowerCase(), 'no Storybook in the web build').not.toContain('storybook');
+  // D-121 (1): the editor chunk loads on first use, so the page never preloads it.
+  expect(readFileSync(join(out, 'index.html'), 'utf8'), 'no modulepreload of the editor').not.toContain('RichTextEditor');
   rmSync(out, { recursive: true });
 });
