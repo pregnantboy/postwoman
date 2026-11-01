@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.20: §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts.** v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.21: Build v4 as built (IE-39, IE-40, HEAD d440d58): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -67,7 +67,7 @@ the static `web` SPA.
 
 | Component | Legacy (IE-1) | AWS service and settings | Why |
 |---|---|---|---|
-| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml`. CSP: `font-src 'self'` (fonts are self-hosted, D-073 / FE-25), `connect-src 'self' <uploads origin>` (§1.1). **As built (S-014):** `apps/api/src/spa.ts` mounts `apps/web/dist` after helmet and every router: hashed `/assets/*` get `public, max-age=31536000, immutable`, `index.html` and other files `no-cache`; `/api`, `/v1`, `/assets`, `/email` and `/health` never fall through to `index.html`; production refuses to start without the build (`apps/api/src/main.ts`). Email images (the crest) are served from `/email/*` on `APP_ORIGIN` with `Cross-Origin-Resource-Policy: cross-origin`, because mail clients load them. The email preview is its own document, `GET /api/campaigns/:id/preview.html` in a sandboxed iframe, with its own CSP `default-src 'none'; img-src https: data: <APP_ORIGIN>; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` (`apps/api/src/campaigns.ts`): scripts, fetches and forms are all off; images from any https host load as they will in the inbox, which reveals the officer's IP to those hosts until S-033 limits image hosts. There is no CloudFront or ALB response-header policy to keep in sync (D-027). **Follow-up:** tighten `style-src` from helmet's default (`'self' https: 'unsafe-inline'`). The editor stores inline `style` attributes (alignment, colour), so the candidate is `style-src-elem 'self'` plus `style-src-attr 'unsafe-inline'`; check it against TipTap and the preview iframe before switching | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
+| `web` (officer + citizen SPA) | Amplify Hosting (`legacy/amplify.yml`) | **Served by the `api` container** (D-027) (Express static, built into the image), behind the ALB + regional WAF. Security headers (HSTS, CSP, X-Frame-Options, nosniff) set by Express (helmet), replacing `legacy/customHttp.yml`. CSP: `font-src 'self'` (fonts are self-hosted, D-073 / FE-25), `img-src 'self' data:` plus the five message image hosts (D-127, from `IMAGE_HOSTS` in `packages/contracts/src/index.ts`), `connect-src 'self' <uploads origin>` (§1.1). **As built (S-014):** `apps/api/src/spa.ts` mounts `apps/web/dist` after helmet and every router: hashed `/assets/*` get `public, max-age=31536000, immutable`, `index.html` and other files `no-cache`; `/api`, `/v1`, `/assets`, `/email` and `/health` never fall through to `index.html`; production refuses to start without the build (`apps/api/src/main.ts`). Email images (the crest) are served from `/email/*` on `APP_ORIGIN` with `Cross-Origin-Resource-Policy: cross-origin`, because mail clients load them. The email preview is its own document, `GET /api/campaigns/:id/preview.html` in a sandboxed iframe, with its own CSP `default-src 'none'; img-src https: data: <APP_ORIGIN>; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` (`apps/api/src/campaigns.ts`): scripts, fetches and forms are all off; images from any https host load as they will in the inbox, which reveals the officer's IP to those hosts until S-033 limits image hosts. There is no CloudFront or ALB response-header policy to keep in sync (D-027). **Follow-up:** tighten `style-src` from helmet's default (`'self' https: 'unsafe-inline'`). The editor stores inline `style` attributes (alignment, colour), so the candidate is `style-src-elem 'self'` plus `style-src-attr 'unsafe-inline'`; check it against TipTap and the preview iframe before switching | Citizen URLs (unsubscribe tokens, protected-email unlock) are personal-data-adjacent and live in inboxes for years. With CloudFront, TLS terminates at global edges and standard logs record the query string. With the ALB, everything stays in `ap-southeast-1`, and there is no OAC, no `us-east-1` certificate and no edge caveat. The edge buys little: officers and most citizens are in Singapore |
 | `api` (Express 5, D-037: officer routes, public API `/v1`, citizen routes; transactional email sent synchronously) | Elastic Beanstalk Docker + a second "callback" EB environment (`legacy/.github/workflows/deploy-eb.yml:71-216`) | ECS on Fargate, behind a public ALB with a regional AWS WAF | No public provider callbacks exist any more, so one service is enough |
 | `worker` (BullMQ Pro `send` and `jobs` workers, SQS consumer for SES events) | ECS Fargate sender/logger (`legacy/README.md:247-260`), bee-queue in the API (`legacy/backend/src/core/loaders/upload-queue.loader.ts`), SST crons (`legacy/sst/stacks/MyStack.ts`) | ECS on Fargate. **One image, two ECS services** (agreed, architecture v3) selected by command: `worker-send` (the `send` queue) and `worker-jobs` (the `jobs` queue + SQS ingest) | Separate scaling: `send` scales on backlog, while `jobs` has memory-heavy imports and exports. A 1M-row import cannot starve sending. IAM is also tighter (§4.3). ADR 0002 is unchanged: still one deployable |
 | Queue + TTL store (BullMQ Pro; sessions, OTPs, rate limits) | Postgres `job_queue` (`legacy/docs/sending.md`), five Redis stores (`legacy/backend/src/core/config.ts:421-447,711-735`) | **ElastiCache for Redis OSS 7.1, node-based**, cluster mode **disabled**. Prod: 1 primary + 1 replica in two AZs, Multi-AZ with automatic failover. TLS in transit, at-rest encryption with the `data` CMK, RBAC user. Parameter group: **`maxmemory-policy noeviction`** | BullMQ requires `noeviction`, because an evicted key is a lost job or lock. Node-based lets us set it. I could not confirm ElastiCache Serverless supports `noeviction`, so Serverless is not used. Cluster mode is off, so no `{hash-tag}` queue prefix is needed (add one if cluster mode is ever enabled). **Engine (shared wording with architecture.md):** "ElastiCache for Redis OSS 7.1 until BullMQ Pro's Valkey support is confirmed (Q-017), then Valkey." I could not verify the vendor's Valkey statement (vendor docs are outside what I can fetch). Valkey is about 20% cheaper per node, and the switch is an engine change with no app change |
@@ -80,7 +80,7 @@ the static `web` SPA.
 | Secrets | One shared Secrets Manager JSON dumped to `.env` (`legacy/backend/docker-entrypoint.sh:4`) | Secrets Manager, one secret per purpose, injected by ECS (§5) | |
 | Scheduled jobs | SST Lambdas + Cronitor (`legacy/sst/stacks/MyStack.ts`) | BullMQ job schedulers in the `jobs` queue (architecture §4.1). Each job emits a success metric; the alarm treats missing data as breaching | No extra runtime. Jobs no longer call the public API with an API key (`legacy/sst/packages/core/src/util/email.ts:18-20`) |
 | Images | One ECR repo shared by all environments (`legacy/.github/workflows/deploy-worker.yml:137`) | ECR per environment account, immutable tags, scan on push | |
-| DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP, unsubscribe and protected-email unlock. OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` with path prefix `/api/auth/` (OTP send `/api/auth/otp`, verify `/api/auth/login`; logout shares the prefix at low volume), action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. A looser site-wide per-IP rule backs it up. Both run in Count mode in staging before Block. Shield Standard | §11 item 9 covers the legacy hostnames |
+| DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP, unsubscribe and protected-email unlock. OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` with path prefix `/api/auth/` (OTP send `/api/auth/otp`, verify `/api/auth/login`; logout shares the prefix at low volume), action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. Two looser rules back it up, sized for officers who share a government egress IP (IE-40, **assumption Q-I18**): (a) **per officer session**: custom keys IP + cookie `__Host-pw_sess` (`apps/api/src/auth.ts:28`), scope-down path prefix `/api/` and not `/api/auth/`, 300-s window, limit **3,000** (10 requests/s for five minutes; a busy v4 officer makes about 300-400: autosave at most 1/s while typing, `apps/web/src/campaigns/useDraftSave.ts:11`, status polling every 5 s, preview and find per click), so it only catches a runaway tab or script; requests without the cookie aren't counted by this rule (WAF counts a request only when every key is present), which is why (b) exists; (b) **per source IP, site-wide**: 300-s window, limit **50,000** (about 167 requests/s from one IP; allows about 100 busy officers behind one agency proxy at about 400 each plus citizens behind mobile carrier NAT on the unsubscribe and unlock routes). (b) is only a flood backstop; app limits and (a) do the fine work. Same 429 JSON body. All rules run in Count mode in staging and for the first two weeks in prod, with WAF logs (`aws-waf-logs-*` CloudWatch log group, `ap-southeast-1`) queried for the top source IPs and sessions per 5 min before switching to Block; if the busiest real IP exceeds half of (b)'s limit, raise (b) rather than lower anything else. Shield Standard | §11 item 9 covers the legacy hostnames |
 | Uptime | Pingdom | CloudWatch Synthetics | §7 |
 
 ### 1.1 Browser CSV upload path (S-040, IE-20)
@@ -407,7 +407,9 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
     Home JS 146.9 kB gzip, CSS 10.3 kB, fonts 75.1 kB.
   - fail, sent to fullstack-engineer: typing fast through the load lost 1-3 characters in 3 of 6 runs
     (`apps/web/src/campaigns/MessageView.tsx:70-75`: the hand-off to the editor runs in a `useEffect` after the focused
-    idle body unmounts). Fix and an e2e that types through the load to follow.
+    idle body unmounts). Fixed in afad8c9 (`useLayoutEffect` hand-off, synchronous `view.focus()`): 8 of 8 runs at 6x
+    CPU throttle, the editor chunk delayed 600 ms, 10 ms per key, kept every key; `apps/web/e2e-stack/compose.spec.ts`
+    pins it on a production build.
 - **Officer images in the message (D-127, amends D-111 (1) for `img-src` only).** Under the real CSP, images from the
   allowed hosts were blocked on the compose sheet (`img-src 'self' data:`), in both the read-only body and the editor;
   the preview iframe (own CSP, `img-src https:`) and sent emails were fine. No test caught it: the web e2e runs on
@@ -417,7 +419,31 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
   the CSP follows it), pinned in `apps/api/src/app.test.ts`, with a stack e2e under the real CSP. `font-src` and
   `style-src` are unchanged. The officer's browser contacts those hosts only when a message holds an image from them,
   so the H4 same-origin check runs on a body without images, and a second fixture with one allowed image expects that
-  host and no other. **For the human's Pulumi:** nothing; the CSP is set by the api (helmet), not by the ALB.
+  host and no other. **For the human's Pulumi:** nothing; the CSP is set by the api (helmet), not by the ALB. Verified at afad8c9: an
+  allowed image loads on the sheet under the real header with no violation.
+
+**8. Final budgets, Build v4 (IE-39, HEAD d440d58, 2026-11-01).** Clean worktree, `pnpm build`, `vite preview`,
+Chromium with a mocked API and a Latin-only fixture; each page held 1.5 s after network idle, so the D-121 idle
+preload of the editor is included where it fires. Each dialog was confirmed open by its title.
+
+| Page | JS gzip (raw) | of which editor | CSS gzip | Fonts | Requests | D-075 |
+|---|---|---|---|---|---|---|
+| `/` (bundle test) | 146.2 kB | none | 10.2 kB | n/a | own origin | pass: JS < 150, CSS < 15 |
+| `/login` | 144.7 kB (455 kB) | none | 10.2 kB | 75.1 kB | own origin | pass: fonts < 150 |
+| `/campaigns` (list) | 144.7 kB | none | 10.2 kB | 75.1 kB | own origin | no own budget |
+| `/campaigns/:id` (draft), and with `#preview`, `#upload`, `#review` or the send dialog open | 323.1 kB (1,033 kB) | 142.4 kB, idle preload | 11.1 kB | 75.1 kB | own origin | pass: fonts < 150 (D-111 (2)) |
+| `/campaigns/:id` (sent: status page) | 180.7 kB (574 kB) | none (no preload when read-only) | 11.1 kB | 75.1 kB | own origin | no own budget |
+
+- One font file loads on every page: `bricolage-grotesque-latin-opsz` (75.1 kB); the dialogs' display sizes use the
+  same variable file, so opening them adds nothing. The dialogs are in the `CampaignPage` chunk, so opening one adds
+  no JS either.
+- `CampaignLayout` is no longer its own chunk; its code is in the entry chunk (132.3 kB gzip), and `index.html`
+  modulepreloads only the runtime and `input`. Home JS headroom is 3.8 kB: the next sizeable dependency on `/` needs
+  a lazy route first (D-111 (7) still applies).
+- `/campaigns/:id` without the editor is 180.7 kB; the idle preload adds the editor about a second after the page is
+  usable (D-121), so first paint doesn't wait for it, but a low-powered laptop still parses about 1 MB of JS per
+  campaign-page visit. This is the D-121 trade-off, not a budget breach; if officers on virtual desktops report lag,
+  dropping the idle preload (keeping hover and first use) is a one-line change.
 
 ## 2. Accounts and environments
 
@@ -1382,7 +1408,7 @@ finishes Sent, possibly past 25 min (sweep tail). `reconciler_reenqueued` and `r
 | NAT gateways | 45 | 45 | 100 | 1 / 1 / 2; low egress |
 | VPC interface endpoints | 0 | 0 | 115 | 6 × 2 AZs |
 | S3 | 5 | 5 | 25 | Attachments, growing from zero; 500 GB assumed after the first year |
-| AWS WAF (regional) | 15 | 15 | 25 | 1 web ACL, ~8 rules, ~5 M requests |
+| AWS WAF (regional) | 15 | 15 | 25 | 1 web ACL, ~10 rules (IE-40 adds the session and site-wide rate rules), ~5 M requests; WAF logs to CloudWatch add little at this volume |
 | SES | 1 | 5 | 1,100 | 11 M emails × $0.10 per 1,000; no dedicated IPs; tenants not included |
 | SNS + SQS | 1 | 2 | 25 | ~25 M events/month (no `SEND`) |
 | KMS + Secrets Manager | 8 | 8 | 10 | 3 CMKs, ~8 secrets |
@@ -1611,6 +1637,13 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
   hashed `/assets/*` and `no-cache` on `index.html`; a synthetic canary on `/`
   checks the `Content-Security-Policy` header contains `font-src 'self'`.
+- **Build v4 (Envelope redesign, IE-40):** two new WAF rate-based rules on the web ACL (§1 "DNS, certificates, edge":
+  per session `IP + __Host-pw_sess` 3,000/5 min on `/api/` except `/api/auth/`; site-wide per IP 50,000/5 min), in
+  Count mode first, and WAF logging to a CloudWatch log group named `aws-waf-logs-postwoman-<env>` (the prefix is
+  required) with the same retention as the ALB logs; Q-I18 decides the final site-wide number. Everything else in the
+  redesign is in the image: the CSP (`img-src` adds the five image hosts, D-127; the canary can also check
+  `img-src 'self' data: https://file.go.gov.sg`), the `/email/*` day-long cache (D-111 (3)) and the fonts. Storybook
+  is dev-only and never deployed (D-116, D-125).
 - **Checklist:** every §1 row, §3 SG flow, §4.3 role, §5 secret, §6 SES item, §7 alarm and §9
   parameter value.
 
@@ -1637,6 +1670,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | [Q-013] | BullMQ Pro licence for government production | Cost line §10 |
 | Q-I15 (D-046) | *Answered (D-051):* Aurora PostgreSQL ≥ 17.10; the human installs pg_partman (§9); passwords in the DB URLs with TLS, no IAM DB auth for now; same user names everywhere | — |
 | Q-I14 [Q-022] | *Withdrawn:* legacy-hosted logos (D-045) | — |
+| Q-I18 | How many officers reach Postwoman from one public IP (GSIB or agency internet gateways, proxies, virtual-desktop egress), and do those gateways keep the client IP in `X-Forwarded-For`? IE-40 assumes up to about 100 busy officers behind one IP and keys on the source IP only (a forwarded header can be spoofed) | Sizes the site-wide per-IP WAF rule (§1, limit 50,000 per 5 min). Too low blocks a whole agency mid-campaign; the Count-mode period in prod measures it before Block |
 
 ## 15. Review log
 
@@ -1680,3 +1714,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-10-30 | infra-expert (IE-33) | `apps/web/DESIGN.md` at d37894a (Envelope, D-114) | Fonts, texture, shadows and motion, external requests, email | v0.18: §1.2 (2) Bricolage sizes (wght 40.4 / opsz 75.1 KiB latin, alternatives not additive), `opsz.css` recommended to match the approved screens; display latin-only rule dormant with one family. §1.2 (4) texture: CSP unchanged, composited, forced colours hidden, VDI assumption; colour transitions on controls allowed. §1.2 (6) checks updated. Email theme untouched |
 | 2026-11-01 | infra-expert (IE-36, IE-37, IE-38) | FE-73 at 09765c9; SA-42; D-121 | Budgets on `/login` and `/campaigns/:id` with dialogs, fonts, CSP, Storybook delivery; SA-42 ops review | v0.19: §1.2 (7) as built. All pass. IE-38: four ops points agreed by system-architect (a276f5c); D-121 (editor on first use, orphaned FE-62 work to FE-73) |
 | 2026-11-01 | infra-expert; PM D-127 | FE-75 part B at e143ac7 | D-121 (1) lazy editor and first input; CSP under real headers | v0.20: lazy load pass; first-input fail sent to fullstack-engineer; officer images blocked by `img-src`, ruled D-127 (five hosts added, amends D-111 (1) for `img-src` only). §1.2 (3) and (7) updated |
+| 2026-11-01 | infra-expert (IE-39, IE-40) | HEAD d440d58 | Final D-075 budgets on every route and dialog; infra.md in step with Build v4 | v0.21: §1.2 (8) all budgets pass (home JS 146.2 kB, CSS 10.2, fonts 75.1 on every page); §1.2 (7) afad8c9 fix verified; §1 CSP row names D-127; §1 WAF: per-session (IP + `__Host-pw_sess`, 3,000/5 min) and site-wide per-IP (50,000/5 min) rate rules, Count first; Q-I18 shared egress IPs for the human to confirm |
