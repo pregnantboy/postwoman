@@ -47,7 +47,7 @@ the foundation (fullstack-engineer) edits; the other asks them.
 | UX-47 | Message-on-the-sheet spec | D-120 (1); old `MessageView.tsx` behaviour; `ux/mockups/campaign-page.html` editor states | `campaign-v4.html` states + DESIGN.md section | Read-only first paint and the "Loading editor…" state (D-121 (1)), toolbar, fields insert, unknown-field warning, save states, autosave failure, and keyboard order drawn and written down | todo |
 | UX-48 | Review the foundation and Storybook stories | FE-73 commits; Storybook | findings to fullstack-engineer and the PM | Tokens, type, paper texture and primitives match DESIGN.md in every story; pass/fail with file:line | todo |
 | UX-49 | Review each built surface | FE-74, FE-75, FE-78..FE-80 screenshots in `apps/web/ux-review/` | findings to the author and the PM | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | todo |
-| UX-50 | Re-critique | built app | `apps/web/.impeccable/critique/<ts>__src-campaigns.md` | `/impeccable critique apps/web/src/campaigns` above 26/40; every P0/P1 sent to the PM | todo |
+| UX-50 | Re-critique | built app | `apps/web/.impeccable/critique/<ts>__src-campaigns.md` | `/impeccable critique apps/web/src/campaigns` above 26/40; every P0/P1 sent to the PM | done (33/40, be0731a, D-130) |
 
 ## Build v4: fullstack-engineer (foundation, list, campaign page)
 
