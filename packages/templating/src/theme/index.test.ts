@@ -118,6 +118,17 @@ describe('renderEmail (S-034)', () => {
     expect(new Set(urls)).toEqual(new Set(['pw.postman.gov.sg', 'www.healthhub.sg', 'localhost:3000']));
   });
 
+  it('a stored editor table keeps its HTML; the theme warms its inline blue borders where <style> is kept (D-136, D-133 (7))', () => {
+    const table = '<table style="border: solid 1px #b5c4ff; border-collapse: collapse;"><tbody><tr style="border: solid 1px #b5c4ff;"><th style="border: solid 1px #b5c4ff; padding: 0.5rem;"><p>Day</p></th></tr></tbody></table>';
+    const body = emailRenderer.template(table, row);
+    const { html } = renderEmail(fields({ body }));
+    expect(body).toContain('#b5c4ff');
+    expect(html).toContain(body);
+    expect(html).toContain('.pw-body td, .pw-body th, .pw-body tr, .pw-body table { border-color: #e2d8c6 !important; }');
+    expect(html).toContain('.pw-body th { background-color: #efe8da; font-weight: 600; }');
+    expect(html).toContain('.pw-body li p, .pw-body td p, .pw-body th p { margin: 0; }');
+  });
+
   it('no sender name: "Sent via Postman"', () => {
     expect(renderEmail(fields({ fromName: ' ' })).text).toContain('Sent via Postman, the official tool');
   });

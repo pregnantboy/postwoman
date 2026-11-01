@@ -1,9 +1,9 @@
 import cheerioDefault from 'cheerio';
 import type { Element, Node } from 'cheerio';
 
-// The citizen email theme (S-034, D-072, D-085, D-087): docs/rewrite/ux/mockups/email.html as code.
+// The citizen email theme (S-034, D-072, D-085, D-087): docs/rewrite/ux/redesign/envelope/email.html (A, D-136) as code.
 // Structure after legacy legacy/shared/src/theme/email-theme.mustache and index.ts (preheader,
-// masthead, body, footer); the look is Postmark. Server-only, on its own subpath
+// masthead, body, footer); the look is Envelope. Server-only, on its own subpath
 // (@postwoman/templating/theme), like template() (P-11).
 // Email clients to check by hand, with what degrades where: docs/rewrite/ux/mockups/email-preview.html.
 
@@ -134,17 +134,19 @@ export function renderEmail(fields: EmailThemeFields): ThemedEmail {
     :root { color-scheme: light; supported-color-schemes: light; }
     .pw-body p { margin: 0 0 16px; }
     .pw-body > :first-child { margin-top: 0; }
-    .pw-body h1, .pw-body h2, .pw-body h4 { font-family: Fraunces, Georgia, 'Times New Roman', serif; font-weight: 600; color: #221d17; margin: 24px 0 12px; }
-    .pw-body h1 { font-size: 28px; line-height: 36px; }
-    .pw-body h2 { font-size: 22px; line-height: 30px; }
-    .pw-body h4 { font-size: 18px; line-height: 26px; }
+    .pw-body h1, .pw-body h2, .pw-body h4 { font-family: Fraunces, Georgia, 'Times New Roman', serif; font-weight: 600; color: #221d17; margin: 28px 0 12px; }
+    .pw-body h1 { font-size: 28px; line-height: 34px; }
+    .pw-body h2 { font-size: 23px; line-height: 30px; }
+    .pw-body h4 { font-size: 19px; line-height: 26px; }
     .pw-body ul, .pw-body ol { margin: 0 0 16px; padding-left: 24px; }
     .pw-body li { margin: 0 0 4px; }
-    .pw-body li p { margin: 0; }
+    .pw-body li p, .pw-body td p, .pw-body th p { margin: 0; }
     .pw-body a { color: #1f2f5c; text-decoration: underline; }
     .pw-body img { max-width: 100%; height: auto; }
-    .pw-body table { border-collapse: collapse; max-width: 100%; }
-    .pw-body td, .pw-body th { border: 1px solid #e2d8c6; padding: 6px 8px; vertical-align: top; }
+    .pw-body table { border-collapse: collapse; max-width: 100%; margin: 0 0 16px; }
+    .pw-body td, .pw-body th, .pw-body tr, .pw-body table { border-color: #e2d8c6 !important; }
+    .pw-body td, .pw-body th { border: 1px solid #e2d8c6; padding: 6px 10px; vertical-align: top; text-align: left; }
+    .pw-body th { background-color: #efe8da; font-weight: 600; }
   </style>
 </head>
 <body style="margin: 0; padding: 0; word-spacing: normal; background-color: #f6f1e7;">
@@ -160,9 +162,9 @@ export function renderEmail(fields: EmailThemeFields): ThemedEmail {
           <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
           <div style="max-width: 600px; margin: 0 auto;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
-              style="background-color: #fffcf6; border: 1px solid #e2d8c6; border-radius: 11px; border-collapse: separate; overflow: hidden;" bgcolor="#fffcf6">
+              style="background-color: #fffcf6; border: 1px solid #e2d8c6; border-radius: 6px; border-collapse: separate; overflow: hidden;" bgcolor="#fffcf6">
               <tr>
-                <td style="background-color: #f0f0f0; border-radius: 11px 11px 0 0; padding: 6px 24px; font-size: 13px; line-height: 18px; color: #333333;" bgcolor="#f0f0f0">
+                <td style="background-color: #f0f0f0; border-radius: 6px 6px 0 0; padding: 6px 24px; font-size: 13px; line-height: 18px; color: #333333;" bgcolor="#f0f0f0">
                   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
                     <td style="padding-right: 8px; vertical-align: middle;" valign="middle"><img src="${escape(fields.assetOrigin)}/email/sg-crest-red-32.png" width="16" height="16" alt="" style="display: block; width: 16px; height: 16px; border: 0;"></td>
                     <td style="vertical-align: middle; font-size: 13px; line-height: 18px; color: #333333;" valign="middle">Singapore Government emails are sent from .gov.sg addresses</td>
