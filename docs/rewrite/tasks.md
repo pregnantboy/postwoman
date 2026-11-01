@@ -6,8 +6,9 @@
 - **Now:** S-033 design (SA-47) then build (FE-88); S-132 audit (UX-51) then mockups (UX-52, UX-53) and buildability (FE-82, FE-90).
 - **Gate:** the human sees the S-132 mockups and the citizen email design (Envelope Mockups artifact) before any S-132 code. S-033 code
   needs no gate. Ask before starting or stopping the local stack. No push, no PR.
-- **Open:** Q-I18; infra.md §13 Pulumi items; a real screen-reader pass; migration 0009 and the worker image not yet applied on the
-  local stack; untracked `.hallmark/` folders.
+- **Stack:** refreshed and running (human OK 2026-11-01): api :3002, worker on the new image, migration 0009 applied, inbox :8005.
+- **Open:** Q-I18; infra.md §13 Pulumi items; a real screen-reader pass;
+  untracked `.hallmark/` folders.
 - **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; PM address `team-lead`.
 
 # S-132 + S-033 (D-132): remaining surfaces in Envelope, server-side image hosts
