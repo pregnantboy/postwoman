@@ -154,6 +154,7 @@ describe('template: image hosts (S-033 row R)', () => {
     for (const body of ['<img src="https://evil.example/p.png" src="https://file.go.gov.sg/a.png">', '<img src="https://file.go.gov.sg/a.png" src="https://evil.example/p.png">']) {
       expect(dropped(`<p>a</p>${body}`, {})).toEqual({ html: '<p>a</p>', n: 1 });
     }
+    expect(dropped('<img src="https://a.example/p.png" src="https://b.example/p.png">', {}).n).toBe(1); // one count per image
   });
   it('a self-closing foreign <img /> is removed too', () => {
     expect(dropped('<p>a</p><img src="https://evil.example/p.png" /><img src="https://file.go.gov.sg/a.png" />', {})).toEqual({ html: '<p>a</p><img src="https://file.go.gov.sg/a.png" />', n: 1 });

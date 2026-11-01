@@ -23,7 +23,7 @@ export function filterImages(html: string, keep: (src: string) => boolean): stri
   return xss.filterXSS(html, {
     allowCommentTag: true,
     escapeHtml: (s) => s,
-    onTag: (tag, raw, { isClosing }) => (tag === 'img' && !isClosing && !srcsOf(raw).map(keep).every(Boolean) ? '' : raw),
+    onTag: (tag, raw, { isClosing }) => (tag === 'img' && !isClosing && !srcsOf(raw).every(keep) ? '' : raw),
   });
 }
 
