@@ -536,3 +536,11 @@ My run at 8577baa: typecheck and lint clean. e2e results are the author's. Inter
 | Panel status region | pass | `ReviewPanel.tsx` | Own `role="status"`, since the page's is hidden under the panel |
 | A10 conflict | note | | No assertion that "Preview and test" is unavailable in a conflict (DESIGN.md); add to `draft.spec.ts`'s conflict test |
 | B2, A10 tests (6755740) | pass | `recipients.spec.ts`; `draft.spec.ts` conflict test | Reload with `#review` keeps the box ticked; "Preview and test" `aria-disabled`, described "Load the latest version first." in a conflict. SA-44 complete |
+
+### SA-44, fullstack-engineer-2, 4613827 and d440d58 (UX-49 fixes)
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| "Recipients checked" said for a quick file | pass | `recipients/upload.ts` `takeImported`; `UploadDialog.tsx`; `uploadStore.test.ts` | The row announces the import this browser registered even if it never saw it checking; said once; unit test |
+| "Nobody yet." after a first upload | minor fail | `upload.ts` `startUpload` (`mine(null)` before the caller's `recipients.refresh()`); `e2e-stack/campaign.ts` `upload()` | The helper now waits past it, but the officer still sees the To row drop back to "Nobody yet." with Upload recipients (and Send's "To send: add recipients.") between registering the import and the next recipients load. Keep the row in its uploading/checking look until that refresh lands (e.g. clear the store after the refresh), and assert in the e2e that "Nobody yet." never shows after the choice |
+| Visual changes, `ux-states.spec.ts` | pass | | Styling and state shots only; no assertion dropped (`test-send.spec.ts` change is the helper) |
