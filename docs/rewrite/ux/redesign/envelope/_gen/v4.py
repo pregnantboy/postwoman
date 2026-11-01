@@ -261,9 +261,9 @@ body = f'''<main id="main" class="container">
           <button class="btn btn--primary" type="button" aria-describedby="send-hint" data-show="{LIVE}">{PLANE}Send</button>
           <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{LIVE} loading">{PLANE}Send</button>
         </div>
-        <p class="tool__line" id="test-line" data-hide="loading"><span data-hide="tested stale">No test sent yet. Recommended.</span><span class="done" data-show="tested">{CHECK}Tested 10:53 am SGT, row 2</span><span data-show="stale">Changed since your last test (10:42 am SGT)</span></p>
         <p class="visually-hidden" id="send-hint" data-show="{LIVE}">You’ll see a summary before anything is sent.</p>
         <p class="tool__line why" id="send-why" data-hide="{LIVE} loading">{why}</p>
+        <p class="tool__line" id="test-line" data-hide="loading"><span data-hide="tested stale">No test sent yet. Recommended.</span><span class="done" data-show="tested">{CHECK}Tested 10:53 am SGT, row 2</span><span data-show="stale">Changed since your last test (10:42 am SGT)</span></p>
       </div>
     </header>
 
@@ -345,7 +345,8 @@ CSS = '''  .back { display: inline-block; color: var(--color-muted); margin-bott
   .hf__row:has(.from-edit) { align-items: start; } .hf__row:has(.from-edit) .hf__label { padding-top: var(--space-2xs); }
   .todo { color: var(--color-ink-2); }
   .busy { color: var(--color-accent); font-weight: 600; }
-  .next-word { display: block; color: var(--color-accent); font-weight: 600; font-size: var(--text-xs); }
+  .next-word { display: block; color: var(--color-accent); font-weight: 600; font-size: var(--text-sm); }
+  .hf__label:has(.next-word) { color: var(--color-accent); font-weight: 600; }
   .pill { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-kraft); }
   .row-err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); color: var(--color-bad); font-weight: 600; font-size: var(--text-sm); }
   .row-err .icon { margin-top: var(--space-2xs); }

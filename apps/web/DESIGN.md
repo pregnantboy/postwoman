@@ -298,10 +298,10 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
 - **Campaign page (D-119, D-120; `ux/redesign/envelope/campaign-v4.html`, every state):** one sheet, max 60rem,
   centred, on the textured page; a 6 px kraft strip along its top edge. Back link above it. Inside, top to bottom:
   - **Title bar:** a two-column grid. Left: the title and the stamp badge (row 1), then the saved line and Rename
-    (row 2). Right, spanning both rows: "Preview and test" then Send, side by side, with the test line under them
-    (D-123: "No test sent yet. Recommended.", "Changed since your last test (10:42 am SGT)", or "Tested 10:53 am SGT, row
-    2" in success; `#test-line`),
-    then Send's reason in ink 600 when Send is unavailable (`#send-why`).
+    (row 2). Right, spanning both rows: "Preview and test" then Send, side by side; under them Send's reason in ink 600
+    when Send is unavailable (`#send-why`, first because it blocks, D-130), then the test line (D-123: "No test sent
+    yet. Recommended.", "Changed since your last test (10:42 am SGT)", or "Tested 10:53 am SGT, row 2" in success;
+    `#test-line`).
   - **Header fields:** From, To, Subject, Preview text. Each row is `7rem minmax(0, 1fr) auto`: the label in muted
     0.875rem, the value, the actions (small buttons, right-aligned). 1 px rules between rows.
   - **Toolbar** on paper, then the **message body** on card paper, min 18rem high, then "Changes save as you type."
@@ -402,7 +402,8 @@ instant), active (1 px down), unavailable, loading, error and success where they
 - **Secondary** (card, 1 px rule strong, 40 px): Go back, Refresh now, Choose file.
 - **Header field actions** (small, 32 px with a 44 px hit area, right-aligned, left-aligned under 40rem): Upload
   recipients, Review, Upload a different file, Cancel upload, Keep flu-oct.csv, Add sender, Edit sender. **Next:** the
-  leading field's button gets a 2 px navy outline and navy text, never a fill, and its label gets a navy "Next".
+  leading field's button gets a 2 px navy outline and navy text, never a fill, and its label turns navy 600 with "Next"
+  under it at 0.875rem (D-130). No row tint.
 - **Small** (32 px with a 44 px hit area): the pager arrows, Close on the review panel, Copy subject, and "Tell us how
   this went".
 - **Quiet** (text only, muted): Rename.
