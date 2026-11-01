@@ -287,7 +287,7 @@ measured from the package's woff2, KiB):
 
 **3. Images, icons and illustrations.**
 
-The tighter limit here is the JS budget (about 5 kB headroom, D-111 (7)), not the font budget: anything imported into TSX as a component becomes
+The tighter limit here is the JS budget (about 5 kB headroom, D-111 (7); 3.8 kB after Build v4, see (8)), not the font budget: anything imported into TSX as a component becomes
 bundle bytes.
 
 | Asset | Format | Where it lives and how it is served | Budget it counts against |
@@ -363,7 +363,8 @@ app's fonts, tokens or assets:
   `body::before`/`::after` layers.
 - The round-3 mockup `<head>`s load Google Fonts (`campaign.html:8-9`, `confirm.html:8-9`, `status.html:8-9`). Only
   `app.css` is reference code; the heads are not ported. The HAR check below catches it.
-- `Content-Security-Policy` on `/` unchanged (`font-src 'self'`, `img-src 'self' data:`, `style-src` not widened).
+- `Content-Security-Policy` on `/`: `font-src 'self'` and `style-src` unchanged; `img-src 'self' data:` plus exactly the five
+  message image hosts (D-127, which amends D-111 (1) for `img-src` only).
 - The HAR for `/login` and a campaign page has no request to a host other than our origin and the S3 upload origin,
   and in particular no external stylesheet: `style-src` still allows `https:`, so a remote `<link>` or `@import` would
   load even though its fonts are blocked (SA-38).
@@ -424,7 +425,8 @@ and a Latin-only fixture (D-111 (2)). JS and CSS are gzip of the bytes the brows
 
 **8. Final budgets, Build v4 (IE-39, HEAD d440d58, 2026-11-01).** Clean worktree, `pnpm build`, `vite preview`,
 Chromium with a mocked API and a Latin-only fixture; each page held 1.5 s after network idle, so the D-121 idle
-preload of the editor is included where it fires. Each dialog was confirmed open by its title.
+preload of the editor is included where it fires. Each dialog was confirmed open by its title ("Preview and test",
+"Upload a different file", "Recipients", "Send this campaign now?"), and the sent campaign by its status heading `#run-h`.
 
 | Page | JS gzip (raw) | of which editor | CSS gzip | Fonts | Requests | D-075 |
 |---|---|---|---|---|---|---|
@@ -1641,10 +1643,13 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   per session `IP + __Host-pw_sess` 3,000/5 min on `/api/` except `/api/auth/`; site-wide per IP 50,000/5 min), in
   Count mode first, and WAF logging to a CloudWatch log group named `aws-waf-logs-postwoman-<env>` (the prefix is
   required) with the §2 log retention (14 / 30 / 400 days), encrypted with the `logs` CMK. Set **web ACL data
-  protection** (substitution, so the value reads `REDACTED`; it applies to logs and sampled requests alike, unlike
-  logging-only field redaction, which covers only the components rules match on) for the `cookie`, `authorization`
-  and `referer` headers and the query string, so session cookies and citizen URLs (`/unsubscribe/v1?r=<email>`)
-  never reach WAF logs or the console's samples (the app logger redacts the same headers and drops the query,
+  protection** (it applies to logs and sampled requests alike, unlike logging-only field redaction, which covers only
+  the components rules match on): the single cookie `__Host-pw_sess` **hashed** (AWS then hashes the whole cookie
+  header, including in the `RateBasedRule` key values of full logs, so ops can still see "one session hit 3,000"
+  without a replayable session ID); the `authorization` and `referer` headers and the query string **substituted**
+  (`REDACTED`; query-string protection covers every argument and the rate-rule lists too). AWS docs:
+  `waf/latest/developerguide/data-protection-limitations.html`. This keeps session cookies and citizen URLs (`/unsubscribe/v1?r=<email>`)
+  out of WAF logs and the console's samples (the app logger redacts the same headers and drops the query,
   `apps/api/src/app.ts`); rules still match on the unmasked request. Q-I18 decides the final site-wide number. Everything else in the
   redesign is in the image: the CSP (`img-src` adds the five image hosts, D-127; the canary can also check
   `img-src 'self' data: https://file.go.gov.sg`), the `/email/*` day-long cache (D-111 (3)) and the fonts. Storybook
