@@ -317,7 +317,7 @@ three. Audit and the reasons for each change: `s132-audit.md`. There is no `revi
 | Screen | File | States |
 |---|---|---|
 | Sign-in | `signin.html` | Email step: `email`, `email-empty`, `email-format`, `email-not-gov`, `sending`, `send-failed`, the notices `notice-idle`, `notice-absolute`, `notice-other`, `signed-out`. Code step: `code` (resend wait), `code-ready`, `code-empty`, `code-format`, `code-wrong`, `code-expired`, `rate-limited`, `signin-failed`, `signing-in`, `resent`, `already-sent` |
-| Message editor | `editor.html` | Toolbar: `toolbar` (Bold pressed, its focus tip), `toolbar-table` (the Table group row; Merge and Split unavailable), `unavailable-tip` (the reason shown on Increase indent), `menu-style`, `menu-colour`, `editor-loading`. Dialogs: `link-add`, `link-edit`, `link-error`, `image-add`, `image-host` (host outside the allow-list), `image-format`, `image-alt`, `image-decorative`, `table-add`, `table-error`. S-033: `rejected-save`, `rejected-send` |
+| Message editor | `editor.html` | Toolbar: `toolbar` (Bold pressed, its focus tip), `toolbar-table` (the Table group row; Merge and Split unavailable), `unavailable-tip` (the reason shown on Increase indent), `menu-style`, `menu-colour`, `editor-loading`. Dialogs: `link-add`, `link-edit`, `link-error`, `image-add`, `image-host` (host outside the allow-list), `image-format`, `image-alt`, `image-decorative`, `table-add`, `table-error`. S-033: `image-flagged` (D-134) |
 | Errors | `errors.html` | `notfound-in` (signed-in shell, D-133 (2)), `notfound-out` (masthead shell), `error`, `campaign-missing`, `load-error`, `session-error` |
 
 **Sign-in.** The signed-out shell is unchanged: the masthead, the wordmark, one 28rem column and the compact footer.
@@ -343,15 +343,16 @@ beside it. Use a different email is a link. The code input is 600, spaced 0.2em,
   - fields with the error above the input;
   - the 20 px checkbox in a 44 px row;
   - a footer on card with Cancel, then the primary. At 320 the footer stacks, with the primary on top.
-- **S-033, `rejected-save`:** the server refused the save (`image_host_not_allowed`, SA-47 §5-§6).
-  - The saved line becomes the danger line "Your changes aren't saved: fix the image flagged in your message.",
-    never "Check your connection" (D-133 (3)).
-  - SA-47's save copy, naming the host, sits above the body (built as `#msg-flag-message`, the body's `aria-describedby`, so 8g's focus works; `#msg-flag-body` stays the empty-body flag, FE-82).
-  - The image itself is drawn as a dashed danger box, "Image from evil.example", with the accessible name ", not
-    allowed". The client finds it by checking each `<img>` against `IMAGE_HOSTS`.
+- **S-033, `image-flagged` (D-134):** save never rejects. A body with an image from outside the allow-list saves
+  like any draft ("Saved at 10:51 am SGT") and becomes a message problem that blocks test and send.
+  - D-134 (4)'s flag sits above the body, naming the host: "Replace the image from evil.example. Images can only come
+    from …, at an address starting with https://." It is built as `#msg-flag-message`, the body's
+    `aria-describedby`, so 8g's focus works. `#msg-flag-body` stays the empty-body flag (FE-82). The mockup draws one
+    flag per state; the build has one element whose text changes (SA-50).
+  - The image is drawn as a dashed danger box, "Image from evil.example", with the accessible name ", not allowed".
+    This also stops the browser fetching it. The client finds it with the shared `isAllowedImageSrc` (SA-50 J9).
   - Send: "Fix the flagged section first: Message.".
-- **S-033, `rejected-send`:** a body stored before S-033. It looks the same, with SA-47's blocker copy and the
-  ordinary saved line. Both states depend on the PM's ruling on checking at save versus only at test and send. The mockup draws one flag per state; the build has one element whose text changes (SA-50).
+  - The same state covers a body stored before S-033.
 
 **Errors.** Signed in: the top bar, then the h1 at title size and the sentence. Campaign not found adds a secondary
 "Go to campaigns" button. The load error is `campaign-v4.html#load-error`'s danger note with Try again; its
@@ -368,7 +369,9 @@ failure has no bar and no masthead, because the session is unknown.
 4. The image dialog's host error: "This image is on evil.example. Images can only come from file.go.gov.sg,
    file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg." It replaces "Use an image from …, …." and
    matches SA-47's wording.
-5. New: "Your changes aren't saved: fix the image flagged in your message." and the "Image from <host>" placeholder.
-   SA-47's two proposed sentences are used as they are.
+5. The "Image from <host>" placeholder (the flag copy is D-134 (4)'s).
 6. "Something went wrong" gains Try again (it reloads the page). Campaign not found's inline link becomes a
    button below the sentence.
+
+Ruled in D-135: all six accepted (item 3 provided codes compare case-insensitively, FE-84 checks); the toolbars keep
+lucide icons at 16 px.

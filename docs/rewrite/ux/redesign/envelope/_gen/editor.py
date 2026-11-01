@@ -1,5 +1,5 @@
 """UX-52: the message editor on the compose sheet. Toolbar states (pressed, tooltip, unavailable reason, table group,
-menus, Loading editor…), the link, image and table dialogs, and the S-033 image rejection on save and before send.
+menus, Loading editor…), the link, image and table dialogs, and an image from a host outside the allow-list (S-033, D-134).
 The page around it is campaign-v4.html's ready state; the toolbar, body and dialogs are the editor's own.
 Importing v4 regenerates campaign-v4.html unchanged."""
 from common import *
@@ -10,8 +10,9 @@ STATES = ['toolbar', 'toolbar-table', 'unavailable-tip', 'menu-style', 'menu-col
           'link-add', 'link-edit', 'link-error',
           'image-add', 'image-host', 'image-format', 'image-alt', 'image-decorative',
           'table-add', 'table-error',
-          'rejected-save', 'rejected-send']
-REJECTED = ['rejected-save', 'rejected-send']
+          'image-flagged']
+# D-134 (1): save never rejects; a foreign image saves and becomes a message problem that blocks test and send.
+REJECTED = ['image-flagged']
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 HOSTS = 'file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg'
 
@@ -91,13 +92,12 @@ def body_block(h, sts):
 
 bodies = by_look(BODIES, body_block)
 
-FLAG = {
-    'rejected-save': f'Remove the image from evil.example. Images can only come from {HOSTS}, at an address starting with https://.',
-    'rejected-send': f'Replace an image: images can only come from {HOSTS}.',
+FLAG = {  # D-134 (4), one copy function in contracts
+    'image-flagged': f'Replace the image from evil.example. Images can only come from {HOSTS}, at an address starting with https://.',
 }
 flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())
 
-SAVED = f'<span class="muted saved" data-hide="rejected-save">{CHECK}Saved at 10:51 am SGT</span><span class="save-err" role="alert" data-show="rejected-save">{WARN}Your changes aren’t saved: fix the image flagged in your message.</span>'
+SAVED = f'<span class="muted saved">{CHECK}Saved at 10:51 am SGT</span>'
 LIVE = ' '.join(s for s in STATES if s not in REJECTED)
 HEADER_ROWS = f'''<section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Edit sender</button></div></div></section>
       <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review">Review</a><a class="btn btn--sm" href="recipients.html#upload-replace">Upload a different file</a></div></div></section>'''
@@ -214,7 +214,7 @@ CSS = v4.CSS + '''
   .input[readonly] { background: var(--color-paper-3); }
   @media (max-width: 40rem) { .sheet__foot .end { width: 100%; } }'''
 
-page('editor.html', 'Flu jab reminder, Oct 2026', 'The message editor (UX-52): toolbar states, the link, image and table dialogs, and the S-033 image rejection.', STATES, 'toolbar',
+page('editor.html', 'Flu jab reminder, Oct 2026', 'The message editor (UX-52): toolbar states, the link, image and table dialogs, and a flagged image from a host outside the allow-list (S-033, D-134).', STATES, 'toolbar',
      body.replace('{inert_main}', ''), CSS)
 # Dialog states: the page behind is inert, as showModal() makes it.
 h = open(OUT + 'editor.html').read()
