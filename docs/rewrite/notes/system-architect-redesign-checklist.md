@@ -654,7 +654,7 @@ radius, heading scale, cell `<p>` margins, and table border colour and header fi
 | I4 | theme test | `fromName` is escaped wherever it's shown (footer, and B's letterhead if chosen) | `theme/index.test.ts:103-106` | B: FE-92 adds the letterhead to that test, and leaves the row out when `fromName` is blank, as drawn |
 | I5 | H8, D-085 (3) | No `@font-face`, `@import`, CSS variables or non-PNG images; no web font loaded | none | pass (grep of both files: 0). Add a theme unit assertion in FE-92, since this phase touches the theme (H8's condition) |
 | I6 | D-127, S-033 | The theme adds no image but the crest; officer images are only what S-033 allows | S-033 tests (FE-88) | pass |
-| I7 | rendering | The stored body is inserted as is; the theme's `<style>` may restyle it (`!important` border colour only), never rewrite it, so preview, test and send stay byte-identical for one row | `test-send.ts` `themedFor` one chain | pass. A table drawn without borders stays borderless (`border-color` adds no border) |
+| I7 | rendering | The stored body is inserted as is; the theme's `<style>` may restyle it (`!important` border colour only), never rewrite it, so preview, test and send stay byte-identical for one row | `test-send.ts` `themedFor` one chain | pass. The `!important` override changes colour only; cells with no inline border get the theme's 1 px border, as before FE-92 (`theme/index.ts` keeps it; the mockup dropped it) |
 | I8 | a11y | `role="article"`, `lang`, layout tables `role="presentation"`, `color-scheme: light` | snapshot | pass |
 
 **For the PM (B only):** the letterhead shows the sender name a third time and adds "via Postman" text; whether the text part gets a
