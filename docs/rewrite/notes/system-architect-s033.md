@@ -1,5 +1,8 @@
 # S-033 design note: server-side image-host allow-list (SA-47)
 
+**Ruled in D-134 (2026-11-01):** save never rejects (D-067 stands); test, send and render check; row images dropped; copy per D-134 (4);
+fullstack-engineer-2 owns `packages/core`, the contracts additions and `apps/web/src/campaigns/blockers.ts`. Sections below are updated to the ruling.
+
 Owner: system-architect. Cross-review: infra-expert (IE-42). Rules on: `team-lead` (PM). Builds: fullstack-engineer-2 (FE-87, FE-88).
 Inputs: D-006, D-127, D-132 (2)-(4); backlog S-033; legacy inventory F-21. ADR: `docs/rewrite/adr/0005-image-hosts-enforced-in-the-renderer.md`.
 
@@ -54,22 +57,22 @@ save path.
 
 ## 4. Every path that saves or sends a body, and where the check sits
 
-The check goes in `packages/core`, next to the sanitiser, not in the route, so every route that calls core gets it (today only the
+The blocker goes in `packages/core`, not in the route, so every route that calls core gets it (today only the
 session route; a `/v1` campaign API does not exist yet and would call the same core function).
 
 | # | Path | Entry | Check | Result |
 |---|---|---|---|---|
-| S | Save (UI autosave and any API caller) | `PUT /api/campaigns/:id/message` (`apps/api/src/campaigns.ts:128-136`) → `saveMessage` (`packages/core/src/campaigns/index.ts:195-246`) | After `filterXSS` builds `clean.bodyHtml` (`:205`), before the transaction: if any `img src` in the **sanitised** body fails the predicate, throw. | 400 `image_host_not_allowed` (§5). Nothing is saved: no version bump, so no conflict follows. |
+| S | Save (UI autosave and any API caller) | `PUT /api/campaigns/:id/message` (`apps/api/src/campaigns.ts:128-136`) → `saveMessage` (`packages/core/src/campaigns/index.ts:195-246`) | **No check (D-134 (1)).** The body is sanitised and saved like any draft (D-067). | 200; the image is a message problem shown by the blocker. |
 | T | Test send | `POST /api/campaigns/:id/test-send` → `draftBlockers` (`packages/core/src/campaigns/test-send.ts:183`) | New message blocker in `messageBlockers` (`packages/core/src/campaigns/blockers.ts:23-33`). | 409 `test_blocked` with `{ code: 'image_host_not_allowed' }` in `blockers`. |
 | N | Send (now or scheduled) | `POST /api/campaigns/:id/send` → `draftBlockers` (`packages/core/src/campaigns/send.ts:45`) | The same blocker (one line covers T and N). | 409 `send_blocked`. Covers a body stored before S-033 (D-132 (3): no backfill). A scheduled campaign is no longer a draft, so its body can't change after this check. |
 | R | Render, every recipient: test, preview, worker | `themedFor` (`test-send.ts:94-104`) → `emailRenderer.template()` (`packages/templating/src/template.ts:32-42`); worker at `packages/core/src/delivery/send.ts:150` | Inside `TemplateRenderer.template()`'s sanitise (after fields are filled): an `img src` that fails the predicate (with the `{{field}}` exception **off**) removes the whole `<img>` element (xss `onTag` returning `''`), so no request is made and no empty box of the set width shows (IE-42). | The email goes out without that image. See ADR 0005. |
 
-Why R is needed: `<img src="{{photo}}">` passes S, T and N, and the row then supplies `https://tracker.example/p.png`; a field value
+Why R is needed: `<img src="{{photo}}">` passes T and N, and the row then supplies `https://tracker.example/p.png`; a field value
 can also hold a whole `<img>` tag, since `template()` inserts values unescaped and then sanitises (`template-client.ts:56`,
 `template.ts:41`). Without R, a recipient file is a way round S-033. Because preview uses the same chain, the officer sees the gap in
 the preview and the test before sending.
 
-How S, T and N read the sources: from the sanitised HTML with xss's own parser (a `FilterXSS` pass whose `onTagAttr` collects `img src`
+How T and N read the sources: from the sanitised HTML with xss's own parser (a `FilterXSS` pass whose `onTagAttr` collects `img src`
 after `xss.friendlyAttrValue`), not a regex, so `https&#58;//evil.example`, `HTTPS://EVIL.EXAMPLE` and `&#x68;ttps://` are judged as the
 browser reads them. Do not throw `TemplateError` for this: `parses()` would report it as `template_invalid` and `fieldsOf` swallows it.
 
@@ -77,41 +80,34 @@ The app CSP (`app.ts:71`) is unchanged. The preview CSP is IE-41's; with R in pl
 `cid:` or the crest at `APP_ORIGIN` (`theme/index.ts:167`), so narrowing `img-src` to those (and dropping `data:`, which the theme
 does not use) loses nothing.
 
-## 5. Error code and copy (proposed; copy is the PM's)
+## 5. Error code and copy (D-134 (4))
 
-- Code `image_host_not_allowed`, one code for the save error and the blocker. Added to `TestBlockerCode` (`packages/contracts/src/test-send.ts`), so
-  `SendBlockerCode` inherits it (`packages/contracts/src/send.ts:20-24`).
-- Save, 400, `ApiErrorBody` with `fields: [{ path: 'bodyHtml', message }]` (same shape as other officer validation errors,
-  `apps/api/src/app.ts:134`). `message`, naming the first offending host (or "an image that isn't a web address" for `data:`/relative):
-  > Remove the image from evil.example. Images can only come from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg, at an address starting with https://.
-- Blocker copy in `apps/web/src/campaigns/blockers.ts` (section `message`, kind `fix`, field `bodyHtml`), worded as its fix (J5):
-  > Replace an image: images can only come from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg
-- Editor image dialog (today "Use an image from …", `RichTextEditor.tsx:88`): the same list sentence, so the three say the same thing.
+- Code `image_host_not_allowed`, a message blocker only. Added to `TestBlockerCode` (`packages/contracts/src/test-send.ts`), so
+  `SendBlockerCode` inherits it (`packages/contracts/src/send.ts:20-24`). Test-send answers 409 `test_blocked`, send 409 `send_blocked`.
+- Copy comes from one function in contracts. Flag on the message: "Replace the image from <host>. Images can only come from file.go.gov.sg,
+  file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg, at an address starting with https://." (for `data:` or relative:
+  "an image that isn't a web address"). Send's reason: "Fix the flagged section first: Message." The image dialog uses the same list
+  sentence; an allowed host over `http:` gets "Enter the full image address, starting with https://."
 
-## 6. Consequences and points for `team-lead`
+## 6. Consequences (as ruled, D-134)
 
-1. **Exception to D-067** ("drafts save any value"): S refuses the whole save, subject and sender included, as D-132 (2)-(3) rule.
-   The UI can still reach it: pasting web content with an `https` image from another site keeps the `<img>` (tiptap Image parses any
-   non-`data:` `img[src]`), and every autosave then fails until it's removed. So the editor should drop (or flag) foreign images on
-   paste and on load, with the predicate, and the failed-save alert must show the server's message. That is in `apps/web/src/editor/`
-   (fullstack-engineer, FE-85); I am not ruling it, only flagging it. Alternative if the PM prefers D-067: no check at S, only T, N and
-   R (the safety outcome is the same: no foreign image reaches a citizen, the compose sheet's CSP blocks it, R strips it from the preview).
-2. **Row values (R) drop, not fail.** A recipient whose value points elsewhere gets the email without the image. The other option is to
-   fail that delivery (shown in the run's failures). Dropping is simpler and the preview shows it; it's a product call.
-3. **File split gap.** S, T and N live in `packages/core`, which D-132 (7) doesn't assign. The web blocker is in
-   `apps/web/src/campaigns/blockers.ts` and the dialog in `apps/web/src/editor/`. Please assign.
-4. `http:` and `data:` images that the editor accepts today (`http:` only) become save errors: FE-85 aligns the dialog.
+1. D-067 stands: a draft with a foreign image saves. The editor flags it (dashed "Image from <host>" box, which also stops the browser
+   fetching it) using `isAllowedImageSrc`, so it flags exactly what the blocker blocks (checklist J9).
+2. Row values (R) are dropped, whole `<img>`, counted per worker chunk (`images_dropped`), never the host.
+3. Owners: fullstack-engineer-2 for `packages/core` (blocker, render check), the contracts predicate and copy function, and
+   `apps/web/src/campaigns/blockers.ts`; fullstack-engineer uses them in `editor/` and `MessageView.tsx` (FE-85).
+4. `http:` and `data:` images become problems: FE-85 aligns the dialog.
 
 ## 7. Test matrix for FE-87/FE-88 (SA-48 checks it)
 
 Inputs: each of the five hosts over https (accept); `https://evil.example/p.png`; `https://x.file.go.gov.sg/p.png`;
 `http://file.go.gov.sg/p.png`; `https://file.go.gov.sg:8443/p.png`; `https://file.go.gov.sg:443/p.png` (accept: `URL.host` drops the default port, as the CSP does, IE-42); `https://file.go.gov.sg@evil.example/p.png`; `//evil.example/p.png`;
-`/p.png`; `data:image/png;base64,iVBO`; `https&#58;//evil.example/p.png`; `{{photo}}` (accept at S/T/N); `cid:logo` (accept).
+`/p.png`; `data:image/png;base64,iVBO`; `https&#58;//evil.example/p.png`; `{{photo}}` (accept at T/N); `cid:logo` (accept).
 
 | Path | Test |
 |---|---|
 | Predicate | Unit table over all inputs, in `packages/contracts`. |
-| S | Int test on `PUT .../message` as an API caller (raw body, no editor): 400 `image_host_not_allowed`, `fields[0].path === 'bodyHtml'`, version unchanged; each allowed host saves. |
+| S | Int test on `PUT .../message` as an API caller (raw body, no editor): a foreign image **saves** (200, version bumped, body stored sanitised); FE-87's rejection tests become this (D-134 (1)). |
 | T, N | Int tests with a body written to the DB directly (a pre-S-033 draft): test-send and send return 409 with the blocker; an allowed host passes. |
 | R | `template()` unit tests: `{{photo}}` with a foreign value, and a value holding `<img src="https://evil.example/p.png">`, render without a foreign `src`; an allowed-host value keeps it. Preview int test: the HTML has no foreign `src`. |
 | CSP | `app.test.ts` still pins `img-src` from `IMAGE_HOSTS`. |
@@ -120,10 +116,10 @@ Inputs: each of the five hosts over https (accept); `https://evil.example/p.png`
 ## 8. Invariants (added to the checklist for SA-52)
 
 - I1 No email (test or campaign) contains an `img src` outside `IMAGE_HOSTS` over https, `cid:` excepted (R).
-- I2 A body with a foreign image can't be saved through the API (S) and can't be tested or sent (T, N).
+- I2 A body with a foreign image saves (D-067) but can't be tested or sent (T, N), through the UI or the API.
 - I3 One predicate, shared by server, blockers and editor.
 - I4 The check reads sources as the browser does (entities decoded, URL parser).
-- I5 Ops (IE-42): S, T and N log once per request with the campaign id and the host (the officer's own body), never the full URL. R logs
+- I5 Ops (IE-42): T and N log once per request with the campaign id and the host (the officer's own body), never the full URL. R logs
   no host (a row value's host can be personal): one line per worker chunk with campaign id, run id and count, and the `images_dropped`
   metric (infra.md §7.1).
 - I6 A new URL-loading tag or attribute in `XSS_EMAIL_OPTION` extends this check.

@@ -1,12 +1,12 @@
-# ADR 0005: Image hosts are enforced in the email renderer, not only on save
+# ADR 0005: Image hosts are enforced in the email renderer, not only on the stored body
 
-- Status: **proposed** (2026-11-01, SA-47), pending `team-lead`'s ruling on the S-033 note
+- Status: **accepted** (2026-11-01, D-134)
 - Owner: system-architect. Reviewer: infra-expert (IE-42)
-- Related: D-006, D-127, D-132; `docs/rewrite/notes/system-architect-s033.md` (rule, paths, tests)
+- Related: D-006, D-127, D-132, D-134; `docs/rewrite/notes/system-architect-s033.md` (rule, paths, tests)
 
 ## Context
 
-S-033 makes the server reject message bodies with images outside `IMAGE_HOSTS` (`packages/contracts/src/index.ts:24`). Legacy only
+S-033 makes the server block test and send of message bodies with images outside `IMAGE_HOSTS` (`packages/contracts/src/index.ts:24`). Legacy only
 checked in the browser: `filterImageSources` (`legacy/shared/src/templating/xss-options.ts:148-176`) is never enabled on the server
 (`legacy/backend/src/email/services/email-template.service.ts:22`, `legacy/worker/src/core/loaders/message-worker/email.class.ts:14`).
 
@@ -17,8 +17,8 @@ reach citizens after the body passed every save and send check.
 
 ## Decision
 
-The rule is one predicate (`isAllowedImageSrc`, `packages/contracts`). It is applied (a) on save and as a test/send blocker to the
-officer's stored body, and (b) inside `TemplateRenderer.template()`'s sanitise, after fields are filled, where an `<img>` whose `src` fails
+The rule is one predicate (`isAllowedImageSrc`, `packages/contracts`). It is applied (a) as a test/send blocker to the officer's
+stored body (no check on save, D-134 (1)), and (b) inside `TemplateRenderer.template()`'s sanitise, after fields are filled, where an `<img>` whose `src` fails
 is removed whole (an emptied `src` would leave an empty box; IE-42). (b) is the one chain behind the preview, the test and every worker send (`themedFor`, `packages/core/src/campaigns/test-send.ts:94`),
 so no rendered email can load an image from elsewhere, whatever the row holds.
 
