@@ -169,8 +169,8 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
-| S-130 | New visual system with Impeccable | A new visual world chosen with the human from 2-3 whole-screen directions (Impeccable new-work); recorded in `apps/web/DESIGN.md` (replacing the interim issues file); bolder, more modern and more intuitive than Postmark while keeping the gov.sg masthead rules, plain voice and WCAG 2.2 AA | P1 | UX, Human | M | todo (next phase) |
-| S-131 | Redesigned campaign journey | Campaign list, campaign page, test dialog, send dialog and status page rebuilt in the new system; every issue in `apps/web/DESIGN.md` "Known issues" fixed or explicitly ruled out; Send stays primary (D-108); all safety behaviour unchanged; e2e, axe and budgets green; re-critique scores higher than 26/40 | P1 | FE, UX | L | todo (next phase) |
+| S-130 | New visual system with Impeccable | A new visual world chosen with the human from 2-3 whole-screen directions (Impeccable new-work); recorded in `apps/web/DESIGN.md` (replacing the interim issues file); bolder, more modern and more intuitive than Postmark while keeping the gov.sg masthead rules, plain voice and WCAG 2.2 AA | P1 | UX, Human | M | done (Envelope, D-119/D-120) |
+| S-131 | Redesigned campaign journey | Campaign list, campaign page, test dialog, send dialog and status page rebuilt in the new system; every issue in `apps/web/DESIGN.md` "Known issues" fixed or explicitly ruled out; Send stays primary (D-108); all safety behaviour unchanged; e2e, axe and budgets green; re-critique scores higher than 26/40 | P1 | FE, UX | L | done (D-131; 33/40) |
 | S-132 | Redesigned sign-in, editor, recipients review and citizen email | The remaining surfaces moved to the new system, including the citizen email theme (S-034) | P1 | FE, UX | L | todo (next phase) |
 
 ---
