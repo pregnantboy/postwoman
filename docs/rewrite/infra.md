@@ -1917,7 +1917,12 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      - New secret `UNSUBSCRIBE_TOKEN_KEYS` (§5), `postwoman/<env>/unsubscribe-token-keys`, injected into api,
        worker-send and worker-jobs. `protect`, `retainOnDelete`, a deny-delete resource policy, offline escrow, no
        automatic rotation.
-     - No new route, port or listener: the page and the one-click POST are api routes on the existing ALB rule.
+     - No new route, port or listener. Every `/unsubscribe*` path (page GET, its form POSTs, the one-click POST,
+       `/unsubscribe/test`, and the page's stylesheet and paper texture, FE-103) is answered by the api. The ALB has one
+       target group for everything (D-027), so no path rule is needed. There is no CloudFront.
+     - WAF data protection substitutes the query string for every request in the web ACL, so `?t=` is masked on all
+       of these paths with no extra setting (§13 Build v4).
+     - The two static assets carry no token, so they can be cached; `no-store` is only for the token pages.
      - WAF: no unsubscribe rate rule (§1.3 item 3). Before `Block`, check WAF logs for managed-rule matches on
        `POST /unsubscribe`.
      - ALB access logs stay off.
