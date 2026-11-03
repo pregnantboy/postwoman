@@ -613,7 +613,14 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
   - leave JSON, `index.html`, the report stream and the unsubscribe token pages uncompressed. Static files hold no
     secrets, so there is no BREACH exposure.
 
-  Nothing changes in Pulumi. IE-52 rechecks the wire size of home JS once FE-99 lands.
+  Nothing changes in Pulumi.
+
+  **Built in 404f5aa (FE-99); checked for IE-52.**
+  - The build writes `.br` and `.gz` beside each hashed JS, CSS and SVG asset; woff2 is left alone (already
+    compressed).
+  - `apps/api/src/spa.ts` picks the variant by `Accept-Encoding`; `spa.test.ts` passes (5 tests).
+  - Home JS on the wire, the three scripts in a plain build's `index.html`: **457.9 kB raw → 125.9 kB br, 145.5 kB
+    gzip**. That is within D-075's 150 kB and matches fullstack-engineer's figures.
 
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
