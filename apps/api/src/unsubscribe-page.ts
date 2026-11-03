@@ -16,6 +16,7 @@ export type PageState =
   | 'subscribed'
   | 'back-failed'
   | 'error'
+  | 'load-failed'
   | 'invalid'
   | 'rate-limited'
   | 'test';
@@ -47,6 +48,7 @@ const TITLES: Record<PageState, string> = {
   'back-failed': 'You’re unsubscribed',
   subscribed: 'You’re subscribed again',
   error: 'Something went wrong',
+  'load-failed': 'We couldn’t load this page',
   invalid: 'This link doesn’t work',
   'rate-limited': 'Too many tries',
   test: 'This is a test email',
@@ -133,6 +135,13 @@ ${url ? `<a class="btn btn--primary btn--lg btn--block" href="${escape(url)}">Tr
 <h1>Something went wrong</h1>
 ${errorNote('We couldn’t unsubscribe you. Try again in a few minutes.')}
 ${url ? `${hidden(url, 'unsubscribe')}<button class="btn btn--primary btn--lg btn--block" type="submit">Try again</button></form>` : ''}
+</div>`;
+    case 'load-failed':
+      // The GET failed before anything was pressed: Try again only reloads, never unsubscribes (SA-57, FE-105).
+      return `<div class="card">
+<h1>We couldn’t load this page</h1>
+${errorNote('Try again in a few minutes.')}
+${url ? `<a class="btn btn--primary btn--lg btn--block" href="${escape(url)}">Try again</a>` : ''}
 </div>`;
     case 'test':
       return `<div class="card">

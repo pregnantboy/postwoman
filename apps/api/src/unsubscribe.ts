@@ -46,7 +46,7 @@ const text = (res: Response, status: number, body: string) => res.status(status)
 const isLimited = (err: unknown): err is { extra: { retryAfterSeconds: number } } =>
   typeof (err as { extra?: { retryAfterSeconds?: unknown } })?.extra?.retryAfterSeconds === 'number';
 /** The page a failed action answers with: nothing was changed (one transaction per action, SA-53 §5). */
-const FAILED: Record<Action | 'show', PageState> = { show: 'error', unsubscribe: 'error', reason: 'reason-failed', resubscribe: 'back-failed' };
+const FAILED: Record<Action | 'show', PageState> = { show: 'load-failed', unsubscribe: 'error', reason: 'reason-failed', resubscribe: 'back-failed' };
 
 export function unsubscribeRoutes(
   app: Express,

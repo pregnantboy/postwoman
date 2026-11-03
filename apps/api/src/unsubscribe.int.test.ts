@@ -208,7 +208,14 @@ describe('/unsubscribe when Redis or the database fails: a page, never JSON (SA-
   it('the database down: GET and each action answer their failure page; one-click a 500 in text', async () => {
     const s = await broken({ db: deadDb });
     try {
-      expect(await state(await fetch(`${s.at}/unsubscribe?t=${token()}`))).toEqual([500, 'error']);
+      // A failed GET only offers a reload: no form, so nothing can unsubscribe from it (FE-105).
+      const t = token();
+      const shown = await fetch(`${s.at}/unsubscribe?t=${t}`);
+      const page = await shown.text();
+      expect([shown.status, /data-state="([^"]+)"/.exec(page)?.[1]]).toEqual([500, 'load-failed']);
+      expect(page).toContain('<title>We couldn’t load this page - Postman</title>');
+      expect(page).not.toMatch(/<form|name="action"/);
+      expect(page).toContain(`<a class="btn btn--primary btn--lg btn--block" href="/unsubscribe?t=${t}">Try again</a>`);
       expect(await state(await post(s.at, token(), { action: 'unsubscribe' }))).toEqual([500, 'error']);
       expect(await state(await post(s.at, token(), { action: 'resubscribe' }))).toEqual([500, 'back-failed']);
       const reason = await post(s.at, token(), { action: 'reason', reason: 'other', other: 'Too many' });
