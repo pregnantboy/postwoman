@@ -7,6 +7,7 @@ import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style'
 import StarterKit from '@tiptap/starter-kit';
 import { Plugin, type EditorState } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
+import { flaggedImage } from './flagged-image.js';
 import { cellStyle, ROW_STYLE } from './word-paste.js';
 
 // Editor schema for legacy-compatible HTML (D-020, S-031s). It keeps what legacy's draft-js
@@ -105,6 +106,16 @@ const LegacyImage = Image.extend({
     return {
       ...this.parent?.(),
       'data-link': { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-link') },
+    };
+  },
+  // A foreign image shows as the flagged box, not fetched (S-033); saved HTML still comes from renderHTML.
+  addNodeView() {
+    return ({ node, HTMLAttributes }) => {
+      const flagged = flaggedImage(document, String(node.attrs.src ?? ''));
+      if (flagged) return { dom: flagged };
+      const img = document.createElement('img');
+      for (const [name, value] of Object.entries(HTMLAttributes)) if (value != null) img.setAttribute(name, String(value));
+      return { dom: img };
     };
   },
 }).configure({ inline: true });

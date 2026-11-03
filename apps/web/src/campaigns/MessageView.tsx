@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EditorHandle, Early, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
 import '../editor/editor.css';
+import { flaggedImage } from '../editor/flagged-image.js';
 import { textOf, type Blocker } from './blockers.js';
 import { useDraft, type Field } from './CampaignLayout.js';
 
@@ -363,6 +364,11 @@ function drawn(html: string, known: string[]): string {
   doc.querySelectorAll('script, style, link, meta, base, iframe, object, embed, form, input, button').forEach((el) => el.remove());
   doc.querySelectorAll('*').forEach((el) => {
     for (const a of [...el.attributes]) if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name);
+  });
+  // A foreign image is the editor's flagged box, never fetched (S-033).
+  doc.querySelectorAll('img').forEach((img) => {
+    const flagged = flaggedImage(doc, img.getAttribute('src') ?? '');
+    if (flagged) img.replaceWith(flagged);
   });
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];

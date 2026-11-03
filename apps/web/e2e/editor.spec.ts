@@ -340,6 +340,24 @@ test('image dialog: modal, each error on its field, a field-only address, Escape
   await expect(text(page)).toBeFocused();
 });
 
+test('an image from outside the allowed hosts shows as the flagged box, is never fetched, and is kept as written (S-033)', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => r.url().includes('evil.example') && asked.push(r.url()));
+  await type(page, 'Logo: ');
+  await text(page).evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<img src="https://evil.example/poster.png" alt="Poster">');
+    data.setData('text/plain', '');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const box = text(page).getByRole('img', { name: 'Image from evil.example, not allowed' });
+  await expect(box).toBeVisible();
+  await expect(box).toHaveText('Image from evil.example');
+  await expect(saved(page)).toContainText('<img src="https://evil.example/poster.png" alt="Poster"');
+  await axe(page);
+  expect(asked).toEqual([]);
+});
+
 // S-031s finding 6 / T8: what the editor route adds over the home page, measured in Chromium.
 // vite preview serves uncompressed, so gzip is computed here from the bytes the browser loaded.
 test('editor route bundle size', async ({ browser }) => {

@@ -166,3 +166,30 @@
     padding-inline: 1rem;
   }
 }
+
+/* S-033 flagged image (editor.html#image-flagged): a dashed danger box in place of an image from outside
+   IMAGE_HOSTS; flaggedImage() in flagged-image.ts makes it. */
+.img-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 6rem;
+  max-width: 100%;
+  padding: 0 1.5rem;
+  border: 1.5px dashed var(--danger);
+  border-radius: 4px;
+  background: var(--danger-muted);
+  color: var(--danger);
+  font-weight: 600;
+  vertical-align: middle;
+}
+.img-flag svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+@media (forced-colors: active) {
+  .img-flag {
+    border: 2px dashed CanvasText;
+  }
+}
