@@ -731,7 +731,7 @@ every pass is a first-run pass):**
 
 **Open:** none for S-132 or S-033. Two invariants stay review checks rather than tests: S-033 I5 for test/send logging and I6.
 
-## K. P0 wave 1: unsubscribe, footer, run control (SA-56, 2026-11-03; UX-57 mockups at c14068b; SA-53/SA-54 as provisionally ruled)
+## K. P0 wave 1: unsubscribe, footer, run control (SA-56, 2026-11-03; UX-57 mockups at c14068b; SA-53/SA-54 as ruled in D-147)
 
 Builders: fullstack-engineer-2 (K1-K12, FE-101/102/104), fullstack-engineer (K13-K22, FE-95/96/98). Notes:
 `system-architect-wave1-suppression.md`, `system-architect-wave1-engine.md`. Main's pending ruling makes the page plain api-served HTML
@@ -769,7 +769,7 @@ re-checked.
 | K15 | SA-54 §3.3 | The stop job sets `finished_at` only when nothing is `queued` or `sending`. Expired leases become `unconfirmed`. The reconciler re-adds a lost stop job. A stopped run never becomes `done` | `reconcile.int.test.ts` "is left alone" and `send.int.test.ts` "is never finished" (FE-94) change by design |
 | K16 | SA-54 §4, D-022 | Resume makes a retry run over `unsent` + `failed` only, never `unconfirmed`, and re-checks the blacklist and suppressions. It is refused while stopping and after redaction | none yet |
 | K17 | SA-54 §4 | A stopped or halted run never resumes unasked: only the resume route creates a retry run | none yet |
-| K18 | SA-54 §5, D-146 | Halt at H > 10 and H × 20 > S since the run's baseline (5%, pending log). `OnAccountSuppressionList` bounces are left out of H | none yet |
+| K18 | SA-54 §5, D-146 | Halt at H > 10 and H × 20 > S since the run's baseline (5%, D-147 (5)). `OnAccountSuppressionList` bounces are left out of H | none yet |
 | K19 | SA-54 §3.1, Q-E1 | Stop while materialising is 409. Stop and Resume are owner-only and CSRF-checked, and audited | none yet |
 | K20 | SA-54 §6 | The report streams from the reader in keyset pages and includes `skipped_*` rows. Every cell goes through `csvCell`. After redaction it's 410 | none yet (FE-96) |
 | K21 | SA-54 §7 | Redaction deletes `deliveries` and `import_rows` only, 30 days after the latest run's `finished_at` (stopped included). Never `suppressions` or `email_blacklist` | none yet |
