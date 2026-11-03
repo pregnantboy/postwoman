@@ -33,6 +33,11 @@ export const campaignRuns = pgTable(
     progressAt: tstz(),
     materialisedAt: tstz(),
     finishedAt: tstz(),
+    // When Stop was confirmed or the run halted (S-055, S-057; SA-54 §2).
+    stoppedAt: tstz(),
+    // The campaign's hard bounces and accepted rows when the run began: the halt counts from here (SA-54 §5).
+    haltBaseHard: integer().notNull().default(0),
+    haltBaseSent: integer().notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
@@ -85,6 +90,8 @@ export const deliveries = pgTable(
     sentAt: tstz(),
     deliveredAt: tstz(),
     openedAt: tstz(),
+    // When status last changed, for the report's Time column (S-062). Not indexed, so updates stay HOT.
+    statusAt: tstz(),
   },
   (t) => [
     primaryKey({ columns: [t.id, t.queuedAt] }),
@@ -129,6 +136,8 @@ export const campaignStatsShards = pgTable(
     skippedUnsubscribed: counter(),
     invalid: counter(),
     unconfirmed: counter(),
+    // Hard bounces as events, less SES account-suppression-list ones: the auto-halt's H (S-057, SA-54 §5).
+    hardBounced: counter(),
   },
   (t) => [
     primaryKey({ columns: [t.campaignId, t.shard] }),

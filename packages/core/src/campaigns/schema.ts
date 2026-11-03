@@ -29,6 +29,9 @@ export const campaigns = pgTable(
     updatedAt: createdAt(),
     sentAt: tstz(), // set when sending starts; the list sorts by it (S-020)
     deletedAt: tstz(),
+    // Recipient data deleted 30 days after the last run finished (S-062, SA-54 §7); the digest's marker.
+    redactedAt: tstz(),
+    reportExpiryNotifiedAt: tstz(),
     createdAt: createdAt(),
   },
   (t) => [
