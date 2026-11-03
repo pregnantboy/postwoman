@@ -142,24 +142,27 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
 /**
  * One batch of a Resume's retry run (SA-54 §4, D-146 (d)): the campaign's next 10k `unsent` and `failed` rows
  * after `last` (spreadsheet order, on the unique key) move to this run, re-checked against the blacklist and
- * unsubscribes exactly as Review classifies them (`classifiedRows`, by row number): now `skipped_*`, or
+ * unsubscribes with `classifiedRows`' joins, on the batch's own addresses (joining classifiedRows itself
+ * hashed the whole import for every batch: quadratic on a 1M-row resume, SA-57): now `skipped_*`, or
  * `queued` with this run's chunk numbers. `unconfirmed`, accepted and bounced rows stay as they are (D-022).
  * Moved rows are no longer unsent or failed, so a re-run after a crash finds only what's left; `last` only
  * saves rescanning in one execution. Locked in id order, as the ingest and the result write lock them.
  */
 async function requeueBatch(tx: Tx, runId: number, run: Run, last: number, chunkSize: number): Promise<{ n: number; last: number }> {
-  const classified = recipients.classifiedRows(Number(run.import_id), Number(run.owner_user_id));
   const { rows } = await tx.execute(sql`
     WITH f AS (SELECT id, created_at FROM campaign_runs WHERE campaign_id = ${run.campaign_id} AND kind = 'initial'),
     pick AS (
       SELECT d.id FROM deliveries d, f WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.import_row_no > ${last}
         AND d.status IN ('unsent', 'failed') ORDER BY d.import_row_no LIMIT ${BATCH_ROWS}),
     o AS (
-      SELECT d.id, d.queued_at, d.status AS old, d.import_row_no FROM deliveries d, f
+      SELECT d.id, d.queued_at, d.status AS old, d.import_row_no, d.recipient FROM deliveries d, f
       WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.id IN (SELECT id FROM pick) ORDER BY d.id FOR UPDATE OF d),
     cls AS (
-      SELECT o.*, CASE c.status WHEN 'blacklisted' THEN 'skipped_blacklisted' WHEN 'unsubscribed' THEN 'skipped_unsubscribed' ELSE 'queued' END AS new
-      FROM o LEFT JOIN (${classified}) c ON c.row_no = o.import_row_no),
+      SELECT o.*, CASE WHEN b.recipient_normalised IS NOT NULL THEN 'skipped_blacklisted' WHEN s.id IS NOT NULL THEN 'skipped_unsubscribed' ELSE 'queued' END AS new
+      FROM o
+      LEFT JOIN email_blacklist b ON b.recipient_normalised = o.recipient
+      LEFT JOIN suppressions s ON s.scope_type = 'officer' AND s.scope_id = ${run.owner_user_id} AND s.lifted_at IS NULL AND s.recipient_normalised = o.recipient
+        AND EXISTS (SELECT 1 FROM suppression_policy p WHERE p.campaign_target_type = 'import' AND p.records_scope = 'officer' AND p.enforced)),
     num AS (
       SELECT cls.*, CASE WHEN new = 'queued' THEN (${run.queued_count} + count(*) FILTER (WHERE new = 'queued') OVER (ORDER BY import_row_no) - 1) / ${chunkSize} ELSE -1 END AS chunk
       FROM cls)
