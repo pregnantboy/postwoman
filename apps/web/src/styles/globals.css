@@ -87,6 +87,7 @@
   --muted-foreground: #645a4c;
   --accent: #e8ecf5;
   --accent-foreground: #1f2f5c;
+  --accent-border: #c9d3ea; /* the field chip's edge on the accent wash */
   --destructive: #a12a1c;
   --destructive-foreground: #fffcf6;
   --border: #e2d8c6;

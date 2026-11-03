@@ -1,6 +1,6 @@
 /* RichTextEditor: only what Tailwind classes can't reach (the ProseMirror content and node-view DOM,
-   the tooltip's :has() rules, forced colours). Postmark tokens from styles/globals.css
-   (visual-design.md §3, §7). Toolbar buttons are 32 px, above the 24 px minimum (WCAG 2.5.8). */
+   the tooltip's :has() rules, forced colours). Envelope tokens from styles/globals.css
+   (apps/web/DESIGN.md). Toolbar buttons are 32 px, above the 24 px minimum (WCAG 2.5.8). */
 .rte-item {
   position: relative;
 }
@@ -49,20 +49,25 @@
 .rte-body .tiptap:focus-visible {
   /* Inside the frame, so the rounded card doesn't clip the ring. */
   outline-offset: -3px;
-  border-radius: 0 0 calc(var(--radius) * 1.4) calc(var(--radius) * 1.4);
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 .rte-body .tiptap > * + * {
   margin-top: 1rem;
 }
+.rte-body h1,
+.rte-body h2,
+.rte-body h4 {
+  font-weight: 600;
+}
+/* The citizen email's heading sizes (packages/templating theme, D-143), so the officer writes what is sent. */
 .rte-body h1 {
-  font-size: 1.875rem;
+  font-size: 1.75rem;
 }
 .rte-body h2 {
-  font-size: 1.5rem;
+  font-size: 1.4375rem;
 }
 .rte-body h4 {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: 1.1875rem;
 }
 .rte-body ul {
   list-style: disc;
@@ -97,13 +102,13 @@
   outline-offset: -2px;
 }
 
-/* FieldToken (visual-design.md §7): blue-wash chip, navy 600; unknown: danger, dashed. */
+/* FieldToken (DESIGN.md): blue-wash chip, navy 600; unknown: danger, dashed. */
 .field-token {
   display: inline-flex;
   align-items: center;
   padding: 0 0.375rem;
-  border: 1px solid #c9d3ea;
-  border-radius: calc(var(--radius) * 0.6);
+  border: 1px solid var(--accent-border);
+  border-radius: 4px; /* --radius-sm */
   background: var(--accent);
   color: var(--primary);
   font-size: 0.9375em;
