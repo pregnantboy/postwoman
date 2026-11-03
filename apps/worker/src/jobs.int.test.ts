@@ -101,7 +101,7 @@ describe('jobs worker', () => {
     }
   });
 
-  it('schedules the reconciler (every minute), partition maintenance (hourly), and redaction (SGT); a maintenance run heartbeats (FE-50, IE-25, S-062)', { timeout: 60_000 }, async () => {
+  it('schedules the reconciler (every minute), partition maintenance (hourly), redaction and the report digest (SGT); a maintenance run heartbeats (FE-50, IE-25, S-062)', { timeout: 60_000 }, async () => {
     const connection = createRedis(redisUrl, { blocking: true });
     const producer = createRedis(redisUrl);
     const jobs = createJobsQueue(producer);
@@ -123,6 +123,7 @@ describe('jobs worker', () => {
         ['partition-maintenance', 3_600_000],
         ['reconciler', 60_000],
         ['redaction', '0 3 * * * Asia/Singapore'],
+        ['report-digest', '0 9 * * 1 Asia/Singapore'],
       ]);
       await jobs.add(PARTITION_JOB, {}, { removeOnComplete: true });
       await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'partition_maintenance'));
@@ -135,6 +136,7 @@ describe('jobs worker', () => {
       await jobs.removeJobScheduler('reconciler');
       await jobs.removeJobScheduler('partition-maintenance');
       await jobs.removeJobScheduler('redaction');
+      await jobs.removeJobScheduler('report-digest');
       await jobs.close();
       await send.close();
       connection.disconnect();

@@ -50,7 +50,7 @@ describe('loadConfig', () => {
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
     ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS'],
-    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, APP_ORIGIN'],
+    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
@@ -65,6 +65,7 @@ describe('loadConfig', () => {
       MAIL_FROM: 'info@mail.postman.gov.sg',
       RECIPIENT_ALLOWLIST: '*@simulator.amazonses.com',
       SES_CONFIGURATION_SET_TRACKING: 'pw-staging-tracking',
+      SES_CONFIGURATION_SET_NO_TRACKING: 'pw-staging-no-tracking', // the report digest (S-062)
       SES_EVENTS_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/111122223333/provider-events',
       APP_ORIGIN: 'https://postwoman.postman.gov.sg',
       UNSUBSCRIBE_TOKEN_KEYS: KEYS, // every campaign email's link (S-070)

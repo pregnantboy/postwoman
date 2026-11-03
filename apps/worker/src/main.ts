@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, createJobsQueue, createRedis, createSendQueue, createUploadSource, delivery, loadConfig } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig } from '@postwoman/core';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
 import { createSendWorker } from './send.js';
@@ -31,6 +31,8 @@ const workers = ROLES[role].map((queue) =>
         imports: { db, pool, uploads: createUploadSource(config) },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
         reconcile: { db, jobs: jobsQueue, send: sendQueue },
+        // The report digest: rl:ses:other on its own client, not the blocking one (S-062).
+        retention: { mailer: createSesMailer(config, createRedis(config.REDIS_URL)), appOrigin: config.APP_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST },
         logger,
       })
     : createSendWorker({

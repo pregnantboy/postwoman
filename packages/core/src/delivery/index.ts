@@ -9,3 +9,4 @@ export { problemsSql, runHasProblems, runStatus } from './run-status.js';
 export { enqueueStop, haltIfOver, HALT_HARD_BOUNCE_ONE_IN, HALT_MIN_HARD_BOUNCES, resumeCampaign, STOP_JOB, stopCampaign, stopRun, type StopDeps } from './control.js';
 export { report, REPORT_COLUMNS, reportCells, type ReportRow } from './report.js';
 export { redact, REDACTION_JOB } from './retention.js';
+export { REPORT_DIGEST_JOB, sendReportDigest } from './digest.js';

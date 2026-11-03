@@ -112,7 +112,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // Required in every AWS environment; production sets `*` only once S-070 has landed (D-101 (1)).
   { key: 'RECIPIENT_ALLOWLIST', services: ['api', 'worker'], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
   { key: 'SES_CONFIGURATION_SET_TRACKING', services: ['worker'], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
-  { key: 'SES_CONFIGURATION_SET_NO_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_NO_TRACKING !== 'pw-local-no-tracking' },
+  { key: 'SES_CONFIGURATION_SET_NO_TRACKING', services: ['api', 'worker'], ok: (c) => c.SES_CONFIGURATION_SET_NO_TRACKING !== 'pw-local-no-tracking' },
   // Citizens follow these links, so production must name its own https origin. worker-send puts it in every email (IE-25).
   { key: 'APP_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },

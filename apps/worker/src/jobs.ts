@@ -5,7 +5,7 @@ import { metric } from './metrics.js';
 
 /**
  * The `jobs` queue worker (worker-jobs, arch §4.3): imports, materialise, the reconciler, stop-run and
- * the nightly redaction (S-055, S-062); the rest join as they land. Job data carries ids only; logs name the job, never rows or
+ * the nightly redaction and weekly report digest (S-055, S-062); the rest join as they land. Job data carries ids only; logs name the job, never rows or
  * file names (IE-21).
  */
 export function createJobsWorker({
@@ -13,12 +13,15 @@ export function createJobsWorker({
   imports,
   materialise,
   reconcile,
+  retention,
   logger,
 }: {
   connection: Redis;
   imports: recipients.ImportDeps;
   materialise: delivery.MaterialiseDeps;
   reconcile: delivery.ReconcileDeps;
+  /** The report digest's mail; absent, the digest isn't processed (tests that don't need it). */
+  retention?: Omit<Parameters<typeof delivery.sendReportDigest>[0], 'db'>;
   logger: Logger;
 }) {
   const worker = new WorkerPro(
@@ -36,6 +39,11 @@ export function createJobsWorker({
         const redacted = await delivery.redact(reconcile.db);
         if (redacted.length) logger.info({ campaigns: redacted.length }, 'recipient data deleted after 30 days');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'redaction' });
+      }
+      if (job.name === delivery.REPORT_DIGEST_JOB && retention) {
+        const sent = await delivery.sendReportDigest({ db: reconcile.db, ...retention });
+        if (sent) logger.info({ officers: sent }, 'report digest sent');
+        return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'report_digest' });
       }
       if (job.name === PARTITION_JOB) {
         // pg_partman makes the coming deliveries/delivery_events partitions ahead (arch §5.2, infra.md §9).
@@ -64,7 +72,7 @@ export const PARTITION_JOB = 'partition_maintenance';
 /**
  * BullMQ job schedulers (arch §7.2), one per type, upserted when a jobs-role worker starts: the
  * reconciler every minute (SA-30 P-10), partition maintenance every hour (its heartbeat alarms after 2 h),
- * and redaction at 03:00 SGT (infra.md §1.3 item 7).
+ * redaction at 03:00 and the report digest Mondays 09:00, in SGT (infra.md §1.3 item 7).
  */
 export async function scheduleJobs(jobs: JobsQueue) {
   const opts = { removeOnComplete: true, removeOnFail: true };
@@ -72,6 +80,7 @@ export async function scheduleJobs(jobs: JobsQueue) {
   await jobs.upsertJobScheduler('reconciler', { every: 60_000 }, { name: delivery.RECONCILE_JOB, opts });
   await jobs.upsertJobScheduler('partition-maintenance', { every: 3_600_000 }, { name: PARTITION_JOB, opts });
   await jobs.upsertJobScheduler('redaction', sgt('0 3 * * *'), { name: delivery.REDACTION_JOB, opts });
+  await jobs.upsertJobScheduler('report-digest', sgt('0 9 * * 1'), { name: delivery.REPORT_DIGEST_JOB, opts });
 }
 
 /** One tick plus its metrics (infra.md §7.1); the heartbeat only after it succeeded, so a missing one alarms. */
