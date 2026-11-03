@@ -84,7 +84,7 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | FE-83 | Test-only commits before any restyle | checklist; existing sign-in and editor tests | test commits | Every sign-in and editor invariant without a test gets one against the current UI; no product code changed; all green | done (6f631a1, d5330d0, acc5e59) |
 | FE-84 | Sign-in in Envelope | `signin.html` (after PM-6) | `apps/web/src/auth/`, tests | Per mockup at 1280 and 320; every state; no new dependency in the sign-in route; e2e, axe, screenshots; budgets measured | done (d8a6b81, 39cab9d, 61d3919; SA-51 and UX-54 pass; D-138 fixes in FE-86) |
 | FE-85 | Editor toolbar, image and link dialogs in Envelope | `editor.html` (after PM-6); D-128, D-129; FE-88's error code | `apps/web/src/editor/`, `MessageView.tsx`, tests | Per mockup; image dialog shows the S-033 rejection; lazy-editor handoff e2e still green; e2e, axe, screenshots | done (e17d84f, 3859914, a7da076, 4be9b3f, c6120a6; SA-51 and UX-54 harness pass; full stack run 57 pass at c6120a6; D-140 items in FE-86) |
-| FE-86 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `team-lead`; lint, typecheck, unit, stack e2e and budgets green | todo |
+| FE-86 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `team-lead`; lint, typecheck, unit, stack e2e and budgets green | built (61d3919, 1cf9595, 1f05cc3, 851bf89, 2c61b9a, 634c01a; full stack run 57 pass at 634c01a; in SA-51 and UX-54 review) |
 
 ## S-132 + S-033: fullstack-engineer-2 (S-033, email, review parts)
 
