@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.25: IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.26: IE-45 final S-132 budgets at eda32a7, all pass (§1.2 (10)).** v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -523,6 +523,26 @@ modulepreloaded chunk; a plain `pnpm --filter @postwoman/web build` folds it int
   dependency (D-132 (8)); a new illustration goes in CSS or as an inline SVG of a few hundred bytes.
 - Editor chunk cap: 150 kB gzip in the bundle test (D-133 (8), added in FE-85). The campaign-page chunks still have no
   D-075 number.
+
+**10. Final budgets, S-132 (IE-45, at eda32a7, after FE-84, FE-85, FE-91..FE-93).** Clean copy of the commit (`git archive`,
+so FE-86's uncommitted edits are excluded), `VITE_EDITOR_HARNESS=1 vite build`, gzip as the bundle test computes it
+(Node `gzipSync`, KiB). Build only; no stack e2e.
+
+| Budget | Measured | Limit | Headroom | Was (d21d225) |
+|---|---|---|---|---|
+| Home JS (`index.html` modulepreloads: entry 69.9, `CampaignLayout` 59.7, shared `src` 17.2, runtime 0.4) | 147.2 kB | 150 (D-075) | **2.8 kB** | 146.3 |
+| Home CSS (`index-*.css`) | 10.1 kB | 15 (D-075) | 4.9 kB | 10.2 |
+| Fonts (`/login`): `bricolage-grotesque-latin-opsz` only | 75.1 kB | 150 (D-075, D-111 (2)) | 74.9 kB | 75.1 |
+| Editor chunk (`RichTextEditor-*.js`, lazy, not preloaded) | 142.5 kB | 150 (D-133 (8)) | 7.5 kB | 142.5 |
+
+- All four pass. Lazy, unbudgeted: `CampaignPage` 26.8 kB (holds `Review.tsx`), the shared `flagged-image` chunk
+  1.7 kB JS and 1.0 kB CSS (`editor.css` and the S-033 flag styles, loaded with the campaign page).
+- `Review.tsx` is outside `CampaignLayout`'s graph: its strings are only in `CampaignPage-*.js`; `CampaignLayout`
+  imports `recipients/upload.ts` and `useRecipients.ts`, which import `api.js` and contract types only.
+- Sign-in route: `LoginPage.tsx` imports only `@/lib/utils` (`cn`) and `shell.js` (`PaperCard`, already on `/`); no
+  package change in `apps/web/package.json`. Its source and `shell.tsx` use no character outside the latin subset's
+  `unicode-range`, so `/login` still loads one font file (the three woff2 files are byte-identical to d21d225).
+- Home JS has 2.8 kB left: the next sizeable addition to `/` needs a lazy route first (D-111 (7)).
 
 ## 2. Accounts and environments
 
@@ -1807,3 +1827,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-01 | infra-expert (IE-41, IE-43) | d21d225 | Preview `img-src` after S-033; budget baseline for S-132 | v0.23: §1.2 (9) preview CSP narrowed to `APP_ORIGIN` plus `IMAGE_HOSTS`, `data:` follows SA-47 (FE-89); baseline: home JS 146.3 kB with the harness flag (3.7 kB headroom), CSS 10.2, fonts 75.1; editor and review chunks lazy and unbudgeted. §1 CSP row and D-127 passage updated |
 | 2026-11-01 | infra-expert (IE-42) | SA-47 note, ADR 0005 at 3cf3dec | S-033 cross-review | v0.24: §1.2 (9) legacy citation corrected (the server never enabled the host check), preview `img-src` drops `data:`; §7.1 `images_dropped` proposed |
 | 2026-11-01 | infra-expert (IE-44); SA-49 | UX-53 at 7a16483 | Citizen email size, images, fonts, dark mode, Outlook | v0.25: §1.2 (9) IE-44 pass (7.3 kB, about 95 kB body headroom to Gmail's clip); SA-49 agreed with IE-41, pre-S-033 images emptied by R |
+| 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
