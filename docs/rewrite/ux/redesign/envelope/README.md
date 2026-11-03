@@ -402,7 +402,7 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 | `back-failed` | Danger note: "We couldn't subscribe you back. You're still unsubscribed. Try again in a few minutes." |
 | `already` | A second visit after unsubscribing: "You're already unsubscribed", same as `unsubscribed` |
 | `invalid` | A bad or cut-off token (tokens never expire, SA-53): "This link doesn't work", no sender name (the token didn't resolve), what to do instead |
-| `rate-limited` | 429: "Too many tries", danger note with the time from Retry-After ("Try again after 4:12 pm SGT", as sign-in), Try again (reloads the link) |
+| `rate-limited` | 429: "Too many tries", danger note ("Wait a few minutes, then try again."), Try again (reloads the link) |
 | `error` | The unsubscribe POST failed: "We couldn't unsubscribe you. Try again in a few minutes.", Try again (POSTs again) |
 | `test` | `/unsubscribe/test`, the fixed page test emails link to (no token, no write): "This is a test email", info note; no button |
 
@@ -421,8 +421,8 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
   `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`. The email uses system fonts too.
 - **Weight (measured, one `<style>` holding every rule the page's states use, 10.3 kB, 3.1 kB gzip):** 13.4 to 16.1 kB
   per state, 4.4 to 5.1 kB gzip, plus the 1 kB crest PNG. The paper texture is two `data:` SVGs (0.7 kB).
-- **CSP:** the inline `<style>` needs its hash (or a nonce) in `style-src`; the texture needs `img-src data:` (or drop the
-  texture and keep the plain paper colour); the wordmark and icons are inline SVG; no `script-src` at all.
+- **CSP:** the inline `<style>` needs its hash (or a nonce) in `style-src`; the texture is served as a same-origin file under
+  `/unsubscribe/` rather than `data:` (PM), so `img-src` stays `self`; the wordmark and icons are inline SVG; no `script-src` at all.
 - **Each outcome sets its own `<title>`** ("You're unsubscribed - Postman", "This link doesn't work - Postman", …). On a
   full page load no live region fires, so the title and the h1 are what a screen reader hears first. The mockup has
   one title for all states.
@@ -445,7 +445,7 @@ grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 r
 
 **Assumptions, now answered by SA-53:** all hold. Scope is the one officer account that created the campaign; tokens
 and subscribe-back never expire, so only `invalid` exists; the GET knows `already`; test emails use `/unsubscribe/test`;
-the 429 carries Retry-After, and the PM ruled to show its time, "Try again after 4:12 pm SGT"; a failed POST writes nothing (one
+the 429 keeps "a few minutes" (it carries Retry-After, but the PM ruled to keep the plain wording); a failed POST writes nothing (one
 transaction per action). The original list:
 1. Scope: officer scope in wave 1 (D-146 (4)). So the page doesn't promise "no more emails from Ministry of Health":
    another officer at the same agency can still send. Drawn: "the Ministry of Health team that sent this one". Officer
@@ -474,8 +474,8 @@ transaction per action). The original list:
    getting emails from the Ministry of Health team that sent you this one." (replaces "Excellent choice!").
 5. Errors: "This link doesn't work" / "It may be incomplete, or only part of it was copied. Nothing was changed." /
    "To unsubscribe, use the Unsubscribe link in the latest email you got. Or reply to that email and ask the sender to
-   stop emailing you."; "Too many tries" / "Too many requests came from your network. Try again after 4:12 pm SGT."
-   (the time from Retry-After); "Something went wrong" / "We couldn't unsubscribe you. Try again in a few minutes."; "We couldn't send your
+   stop emailing you."; "Too many tries" / "Too many requests came from your network. Wait a few minutes, then try
+   again."; "Something went wrong" / "We couldn't unsubscribe you. Try again in a few minutes."; "We couldn't send your
    reason. You're still unsubscribed. Try again, or leave it."; "We couldn't subscribe you back. You're still
    unsubscribed. Try again in a few minutes."
 6. Test: "This is a test email" / "Unsubscribe links in test emails don't change anything. People who get the real
