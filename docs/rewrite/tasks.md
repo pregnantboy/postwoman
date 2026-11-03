@@ -1,8 +1,8 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-11-03, S-132 + S-033 phase built; awaiting the human's review)
+## Resume here (2026-11-03, S-132 + S-033 phase accepted, D-145)
 
-- **State:** S-033 and S-132 are built and reviewed. Every task in the phase table is done. SA-52 passed at af36ae9 (code 634c01a): stack e2e 57/0, mocked e2e 62, unit 712, int 241, all first-run passes (1d80a63).
+- **State:** S-033 and S-132 are done and accepted by the human (D-145). Every task in the phase table is done. SA-52 passed at af36ae9 (code 634c01a): stack e2e 57/0, mocked e2e 62, unit 712, int 241, all first-run passes (1d80a63).
 - **Decisions:** D-132..D-144. D-144 sets the test-scope tiers for future phases.
 - **Budgets:** home JS 147.2 of 150 kB (D-142: more than about 1 kB on `/` needs a lazy route first), CSS 10.1/15, fonts 75.1/150, editor chunk 142.5/150.
 - **Stack:** running (api :3002, inbox :8005, web :3000 from fullstack-engineer). Ask before stopping it. No push, no PR.
