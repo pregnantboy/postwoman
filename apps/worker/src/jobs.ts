@@ -41,8 +41,10 @@ export function createJobsWorker({
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'redaction' });
       }
       if (job.name === delivery.REPORT_DIGEST_JOB && retention) {
-        const sent = await delivery.sendReportDigest({ db: reconcile.db, ...retention });
+        const { sent, failed } = await delivery.sendReportDigest({ db: reconcile.db, ...retention });
         if (sent) logger.info({ officers: sent }, 'report digest sent');
+        // Counts only: an officer's address never goes in a log (IE-21). They're left for next Monday.
+        if (failed) logger.error({ officers: failed }, 'report digest: some sends failed');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'report_digest' });
       }
       if (job.name === PARTITION_JOB) {

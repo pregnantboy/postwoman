@@ -59,7 +59,7 @@ describe('report digest (SA-54 §7, D-147 (8))', () => {
     await q(`UPDATE campaigns SET redacted_at = now() WHERE name = 'Gone'`);
     const theirs = await finished(b, 'Other officer', 20);
 
-    expect(await sendReportDigest(deps({ exact: ['a@moh.gov.sg'], domains: [] }))).toBe(1);
+    expect(await sendReportDigest(deps({ exact: ['a@moh.gov.sg'], domains: [] }))).toEqual({ sent: 1, failed: 0 });
     expect(mails).toHaveLength(1);
     const [mail] = mails;
     expect(mail).toMatchObject({ to: 'a@moh.gov.sg', displayName: 'Postman', subject: 'Your Postman delivery reports will be deleted soon', tags: { kind: 'report_digest' } });
@@ -72,9 +72,18 @@ describe('report digest (SA-54 §7, D-147 (8))', () => {
     expect((await q(`SELECT report_expiry_notified_at IS NOT NULL AS n FROM campaigns WHERE id = $1`, [theirs]))[0].n).toBe(false);
 
     mails = [];
-    expect(await sendReportDigest(deps())).toBe(1); // only the other officer is left to tell
+    expect(await sendReportDigest(deps())).toEqual({ sent: 1, failed: 0 }); // only the other officer is left to tell
     expect(mails.map((m) => m.to)).toEqual(['b@other.gov.sg']);
     mails = [];
-    expect(await sendReportDigest(deps())).toBe(0);
+    expect(await sendReportDigest(deps())).toEqual({ sent: 0, failed: 0 });
+  });
+
+  it("one officer's failed send doesn't stop the others; theirs stays unmarked for next week (SA-57)", async () => {
+    const mine = await finished(a, 'Mine', 20);
+    await finished(b, 'Theirs', 20);
+    const flaky = { send: async (m: Mail) => (m.to === 'a@moh.gov.sg' ? Promise.reject(new Error('ses_busy')) : void mails.push(m)) };
+    expect(await sendReportDigest({ ...deps(), mailer: flaky })).toEqual({ sent: 1, failed: 1 });
+    expect(mails.map((m) => m.to)).toEqual(['b@other.gov.sg']);
+    expect((await q(`SELECT report_expiry_notified_at IS NULL AS open FROM campaigns WHERE id = $1`, [mine]))[0].open).toBe(true);
   });
 });
