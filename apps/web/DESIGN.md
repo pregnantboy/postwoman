@@ -633,8 +633,8 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
   "Emails already sent can't be taken back. You can stop again."
 - **Halted:** shown at once; "Halted: too many emails bounced", the reason with the run's numbers, and a warning note
   "What to do next" with two ordered steps: download the report and filter for Bounced; resume to the rest if the file
-  is right, "If not, leave this campaign stopped and send a new campaign with a corrected file." Download report is the primary, Resume secondary; while the stop job runs
-  (halting) Resume is unavailable with "You can resume in a few seconds, once the last emails finish."
+  is right, "If not, leave this campaign stopped and send a new campaign with a corrected file." Download report is
+  the primary, Resume secondary; while the stop job runs (halting) Resume is unavailable with "You can resume in a few seconds, once the last emails finish."
 - **Errors:** a real error answer keeps the sheet open with the danger note ("Sending carries on." / "Nothing was
   sent."). No reply closes the sheet, refetches, and focuses an info note "We didn't hear back. Check the status below
   before trying again." A 409 race closes and refetches with no error.
