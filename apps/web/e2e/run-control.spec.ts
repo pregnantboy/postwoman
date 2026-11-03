@@ -97,6 +97,7 @@ async function shot(page: Page, name: string, { full = true } = {}) {
 test('Sending: Stop sending opens the sheet with Keep sending focused; Escape keeps sending, focus back on Stop', async ({ page }) => {
   await page7(page, runOf('running', SENDING));
   await expect(heading(page)).toHaveText('Sending: 1,250 of 4,812 done');
+  await expect(page.getByRole('row', { name: /^Waiting to send Waiting its turn\. 3,562$/ })).toBeVisible(); // UX-60: the report's word
   const stop = page.getByRole('button', { name: 'Stop sending' });
   await axe(page);
   await shot(page, 'sending');
@@ -233,6 +234,7 @@ test('Halting: why, what to do next, Download report primary, Resume unavailable
   await expect(page.getByText('Postman stopped sending at 10:59 am SGT because 14 of the 240 emails sent so far bounced.', { exact: false })).toBeVisible();
   await expect(page.getByText('What to do next')).toBeVisible();
   await expect(page.getByText('resume sending to the other 4,572 recipients', { exact: false })).toBeVisible();
+  await expect(page.getByText("If not, leave this campaign stopped and send a new campaign with a corrected file.", { exact: false })).toBeVisible(); // UX-60
   await expect(page.getByRole('link', { name: 'Download report' })).toHaveClass(/bg-primary/);
   const resume = page.getByRole('button', { name: 'Resume sending' });
   await expect(resume).toHaveAttribute('aria-disabled', 'true');

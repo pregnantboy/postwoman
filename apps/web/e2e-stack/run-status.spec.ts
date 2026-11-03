@@ -87,7 +87,7 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   sql(`UPDATE campaign_stats_shards SET accepted = 1 WHERE campaign_id = ${id}`);
   await page.waitForTimeout(6_000); // past one 5 s poll
   expect(await spoken.evaluate((node) => node?.isConnected)).toBe(true);
-  await expect(page.getByRole('row', { name: /Not sent yet .* 2$/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Waiting to send .* 2$/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Total .*3$/ })).toBeVisible();
   // D-102 (8): the Failed row's words (SA-37 E3).
   await expect(page.getByRole('row', { name: /^Failed / })).toContainText("Postman couldn't send it, or the email service refused it. It didn't reach the recipient.");
@@ -101,7 +101,7 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await expect(banner(page)).toHaveText('Sent to 2 of 3', { timeout: 10_000 });
   await expect(live(page)).toHaveText('Sending finished. Sent to 2 of 3.');
   await expect(page.getByText('1 bounced. What each means is below.')).toBeVisible();
-  await expect(page.getByRole('row', { name: /Not sent yet/ })).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Waiting to send/ })).toHaveCount(0);
   await expect(page.getByRole('row', { name: /^Delivered .* 2$/ })).toBeVisible(); // opened counts as delivered
   await expect(page.getByRole('link', { name: 'Tell us how this went' })).toHaveAttribute('href', /^https:\/\/form\.gov\.sg\/.*=e2e-/);
   await axe(page);

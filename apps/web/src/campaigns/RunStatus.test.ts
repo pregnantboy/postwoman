@@ -13,14 +13,14 @@ describe('status rows (D-102 (7))', () => {
   it('fold opened into Delivered and every not-sent status into Failed, so the rows add up to Total', () => {
     const r = rows(run('running', 100, { accepted: 10, delivered: 20, opened: 5, bounced: 3, complained: 1, rejected: 2, failed: 1, invalid: 1, unconfirmed: 2 }));
     const byLabel = Object.fromEntries(r.table.map(([label, , count]) => [label, count]));
-    expect(byLabel).toEqual({ Delivered: 25, 'Waiting for a result': 10, 'Not sent yet': 55, Bounced: 3, 'Reported as spam': 1, Failed: 4, Unconfirmed: 2 });
+    expect(byLabel).toEqual({ Delivered: 25, 'Waiting for a result': 10, 'Waiting to send': 55, Bounced: 3, 'Reported as spam': 1, Failed: 4, Unconfirmed: 2 });
     expect(r.table.reduce((sum, [, , count]) => sum + count, 0)).toBe(100);
     expect(r.done).toBe(45); // Sending: 45 of 100 done
     expect(r.sentTo).toBe(36); // accepted + delivered + opened + complained
   });
 
-  it('drop "Not sent yet" once Sent', () => {
-    expect(rows(run('done', 2, { delivered: 2 })).table.map(([label]) => label)).not.toContain('Not sent yet');
+  it('drop "Waiting to send" once Sent', () => {
+    expect(rows(run('done', 2, { delivered: 2 })).table.map(([label]) => label)).not.toContain('Waiting to send');
   });
 });
 

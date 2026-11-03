@@ -55,7 +55,7 @@ export function lookOf(r: CampaignRunStatus) {
 /**
  * The mockup's rows (D-102 (7), (8)): opened folds into Delivered, every other not-sent status into Failed. Held
  * rows (`unsent`) get their own Not sent row once a run has stopped or halted, or has any (D-148 (4): display only;
- * the list's problem rule still counts them as failed). "Not sent yet" shows while anything is still being sent.
+ * the list's problem rule still counts them as failed). "Waiting to send" shows while anything is still being sent.
  */
 export function rows(r: CampaignRunStatus) {
   const c = r.counts;
@@ -72,7 +72,7 @@ export function rows(r: CampaignRunStatus) {
     table: [
       ['Delivered', "The recipient's email provider accepted it.", delivered],
       ['Waiting for a result', "Handed over for delivery. The recipient's email provider hasn't replied yet.", c.accepted],
-      ...(phase === 'sending' || phase === 'starting' || r.notFinished > 0 ? [['Not sent yet', 'Waiting its turn.', r.notFinished] as const] : []),
+      ...(phase === 'sending' || phase === 'starting' || r.notFinished > 0 ? [['Waiting to send', 'Waiting its turn.', r.notFinished] as const] : []),
       ...(notSent ? [['Not sent', 'Held when sending stopped. Resume sends these.', c.unsent] as const] : []),
       ['Bounced', "The address doesn't exist or the mailbox refused it. Postman won't email this address again.", c.bounced],
       ['Reported as spam', "Delivered, then the recipient marked it as spam. Postman won't email them again.", c.complained],
@@ -397,7 +397,7 @@ export function RunStatusPage() {
                           <li>Download the report and filter the Status column for Bounced, to see which addresses bounced.</li>
                           <li>
                             If the rest of your file is right, resume sending to the other {n(r.toResume)} recipients. Postman won't email the bounced addresses again, so they're
-                            skipped.
+                            skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.
                           </li>
                         </ol>
                       </AlertDescription>
