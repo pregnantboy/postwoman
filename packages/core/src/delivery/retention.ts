@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { DbWriter } from '../db/index.js';
+import { type DbWriter, withTx } from '../db/index.js';
 
 // Retention (S-062, D-022; SA-54 §7, D-147 (6)): recipient data is deleted 30 days after a campaign's last
 // run finished (for a stopped or halted run, from the stop job's finished_at). Legacy: isCampaignRedacted
@@ -17,16 +17,35 @@ export const due = (within: number) => sql`
   WHERE c.status IN ('sent', 'stopped', 'halted') AND c.redacted_at IS NULL AND c.deleted_at IS NULL
     AND r.finished_at < now() - make_interval(days => ${KEEP_DAYS - within})`;
 
+const STOP_HOUR_SGT = 5; // D-147 (9): no new campaign after 05:00 SGT; the rest wait for the next night
+const sgtHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Singapore' }).format(d));
+
 /**
- * jobs:redaction, nightly: deletes each due campaign's `deliveries` and `import_rows` in 10k-row
- * transactions, then sets `redacted_at`. Counts, suppressions, the blacklist and the audit log stay.
- * Resumable: a crash leaves the rest for the next night. Returns the campaigns redacted.
+ * jobs:redaction, nightly (SA-54 §7). Per campaign: lock it, re-check it's still due (a Resume in the meantime
+ * makes it `sending`), set `redacted_at` and commit, so Resume answers 409 and the report 410 from then on;
+ * then delete its `deliveries` and `import_rows` in 10k-row statements. Campaigns marked on an earlier night
+ * with rows left (a crash, or the time budget mid-way) are finished first. Starts no campaign at or after
+ * 05:00 SGT. Counts, suppressions, the blacklist and the audit log stay. Returns the campaigns finished.
  */
-export async function redact(db: DbWriter): Promise<number[]> {
-  const campaigns = (await db.execute(due(0))).rows as { id: string }[];
+export async function redact(db: DbWriter, now: () => Date = () => new Date()): Promise<number[]> {
+  // import_rows go last, so a campaign with any left may still have deliveries too.
+  const halfDone = sql`
+    SELECT c.id FROM campaigns c WHERE c.redacted_at > now() - make_interval(days => ${KEEP_DAYS})
+      AND EXISTS (SELECT 1 FROM imports i JOIN import_rows r ON r.import_id = i.id WHERE i.campaign_id = c.id)`;
+  const campaigns = (await db.execute(sql`${halfDone} UNION ALL SELECT id FROM (${due(0)}) d`)).rows as { id: string }[];
   const done: number[] = [];
   for (const { id } of campaigns) {
+    if (sgtHour(now()) >= STOP_HOUR_SGT) break;
     const campaignId = Number(id);
+    const marked = await withTx(db, async (tx) => {
+      const { rows } = await tx.execute(sql`SELECT redacted_at FROM campaigns WHERE id = ${campaignId} FOR UPDATE`);
+      if ((rows[0] as { redacted_at: Date | null } | undefined)?.redacted_at) return true;
+      const still = await tx.execute(sql`SELECT 1 FROM (${due(0)}) d WHERE d.id = ${campaignId}`);
+      if (!still.rows.length) return false;
+      await tx.execute(sql`UPDATE campaigns SET redacted_at = now() WHERE id = ${campaignId}`);
+      return true;
+    });
+    if (!marked) continue;
     const first = (await db.execute(sql`SELECT id, created_at::text AS q FROM campaign_runs WHERE campaign_id = ${campaignId} AND kind = 'initial'`)).rows[0] as
       | { id: string; q: string }
       | undefined;
@@ -47,7 +66,6 @@ export async function redact(db: DbWriter): Promise<number[]> {
         if (!rowCount) break;
       }
     }
-    await db.execute(sql`UPDATE campaigns SET redacted_at = now() WHERE id = ${campaignId}`);
     done.push(campaignId);
   }
   return done;

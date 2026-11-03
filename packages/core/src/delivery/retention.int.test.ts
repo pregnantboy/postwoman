@@ -50,6 +50,8 @@ const rowsOf = async (campaign: number) => ({
   redacted: (await q(`SELECT redacted_at IS NOT NULL AS r FROM campaigns WHERE id = $1`, [campaign]))[0].r,
 });
 
+const night = () => new Date('2026-11-04T03:00:00+08:00');
+
 describe('redaction (SA-54 §7)', () => {
   it("deletes a campaign's recipient rows 30 days after its run finished, stopped and halted ones too, and keeps the counts", async () => {
     const old = await finished(a, 'Old', 31);
@@ -58,10 +60,45 @@ describe('redaction (SA-54 §7)', () => {
     const recent = await finished(a, 'Recent', 29);
     const stopping = await finished(a, 'Still stopping', 31, 'stopped');
     await q(`UPDATE campaign_runs SET finished_at = NULL WHERE campaign_id = $1`, [stopping]); // the 30 days start at finished_at
-    expect((await redact(app.db)).sort()).toEqual([old, stopped, halted].sort());
+    expect((await redact(app.db, night)).sort()).toEqual([old, stopped, halted].sort());
     for (const c of [old, stopped, halted]) expect(await rowsOf(c)).toEqual({ deliveries: 0, importRows: 0, redacted: true });
     for (const c of [recent, stopping]) expect(await rowsOf(c)).toEqual({ deliveries: 3, importRows: 3, redacted: false });
     expect((await q(`SELECT sum(accepted)::int n FROM campaign_stats_shards WHERE campaign_id = $1`, [old]))[0].n).toBe(3);
-    expect(await redact(app.db)).toEqual([]); // done once
+    expect(await redact(app.db, night)).toEqual([]); // done once
+  });
+
+  it('starts no campaign at or after 05:00 SGT (D-147 (9)); the rest wait for the next night', async () => {
+    const [first, second] = [await finished(a, 'One', 31), await finished(a, 'Two', 31)];
+    let calls = 0;
+    // 04:59 for the first campaign, 05:00 by the second.
+    const clock = () => new Date(calls++ === 0 ? '2026-11-04T04:59:00+08:00' : '2026-11-04T05:00:00+08:00');
+    const done = await redact(app.db, clock);
+    expect(done).toHaveLength(1);
+    const left = done[0] === first ? second : first;
+    expect(await rowsOf(left)).toEqual({ deliveries: 3, importRows: 3, redacted: false });
+    expect(await redact(app.db, night)).toEqual([left]);
+  });
+
+  it('a Resume racing the night is left alone: re-checked under the campaign lock, never marked (SA-57)', async () => {
+    const resumed = await finished(a, 'Resumed', 31, 'stopped');
+    // Resume holds the campaign lock (control.ts resumeCampaign) while redaction has already listed it.
+    const resume = await app.pool.connect();
+    await resume.query('BEGIN');
+    await resume.query(`SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE`, [resumed]);
+    const night$ = redact(app.db, night);
+    await new Promise((r) => setTimeout(r, 200)); // redaction is now waiting on the lock
+    await resume.query(`UPDATE campaigns SET status = 'sending' WHERE id = $1`, [resumed]);
+    await resume.query('COMMIT');
+    resume.release();
+    expect(await night$).toEqual([]);
+    expect(await rowsOf(resumed)).toEqual({ deliveries: 3, importRows: 3, redacted: false });
+  });
+
+  it('finishes a campaign marked on an earlier night with rows left (a crash after the mark)', async () => {
+    const half = await finished(a, 'Half', 31);
+    await q(`UPDATE campaigns SET redacted_at = now() - interval '1 day' WHERE id = $1`, [half]);
+    await q(`DELETE FROM deliveries WHERE campaign_id = $1 AND import_row_no = 2`, [half]);
+    expect(await redact(app.db, night)).toEqual([half]);
+    expect(await rowsOf(half)).toEqual({ deliveries: 0, importRows: 0, redacted: true });
   });
 });
