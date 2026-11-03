@@ -394,6 +394,10 @@ test('editor route bundle size', async ({ browser }) => {
   expect(fonts, 'home page fonts').toBeGreaterThan(0);
   expect(fonts, 'home page fonts (D-075)').toBeLessThan(150 * 1024);
   expect(gz, 'editor route JS, gzip').toBeGreaterThan(100 * 1024);
+  // D-133 (8): the lazy editor chunk has its own cap, so S-132 can't grow it unseen.
+  const chunk = added.filter(([name]) => /\/RichTextEditor-[^/]*\.js$/.test(name));
+  expect(chunk, 'one RichTextEditor chunk').toHaveLength(1);
+  expect(gzipSync(chunk[0]![1]).length, 'editor chunk, gzip (D-133 (8))').toBeLessThan(150 * 1024);
   // SA-37 H4: no font CDN, remote stylesheet, image or analytics; every request stays on our origin.
   expect([...origins]).toEqual([new URL(test.info().project.use.baseURL!).origin]);
 });
