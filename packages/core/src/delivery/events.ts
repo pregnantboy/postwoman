@@ -134,6 +134,8 @@ export interface ApplyResult {
   unmatched: number;
   /** Events for a row SES never accepted from us (E18). */
   unexpectedState: number;
+  /** Campaigns with a hard bounce in this batch, for the halt check (S-057). */
+  hardBounced: number[];
 }
 
 interface Row {
@@ -155,7 +157,7 @@ export function applyEvents(db: DbWriter, events: SesEvent[]): Promise<ApplyResu
 }
 
 async function applyInTx(tx: Tx, events: SesEvent[]): Promise<ApplyResult> {
-  const result: ApplyResult = { unmatched: 0, unexpectedState: 0 };
+  const result: ApplyResult = { unmatched: 0, unexpectedState: 0, hardBounced: [] };
 
   // Blacklist first, for every event, campaign or not (OTP and test mail too, D-101 (3)); first reason wins.
   const black = events.flatMap((e) => e.blacklist.map((b) => ({ ...b, source: e.providerEventId })));
@@ -217,6 +219,7 @@ async function applyInTx(tx: Tx, events: SesEvent[]): Promise<ApplyResult> {
 
   // In memory per row, in the order the events happened; one UPDATE per changed row.
   const changed = new Map<number, { row: Row; old: string; patch: Record<string, unknown> }>();
+  const hard = new Map<number, number>();
   for (const e of known.filter((k) => fresh.has(k.providerEventId)).sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())) {
     const row = byKey.get(key(e.deliveryId!, e.runId))!;
     const c = changed.get(row.id) ?? { row, old: row.status, patch: {} };
@@ -230,6 +233,9 @@ async function applyInTx(tx: Tx, events: SesEvent[]): Promise<ApplyResult> {
     if (!row.sent_at) c.patch.sent_at = row.sent_at = e.mailTimestamp;
     if (next !== 'same') {
       c.patch.status = row.status = next;
+      c.patch.status_at = e.occurredAt;
+      // The halt counts hard bounces, less those from SES's account-level suppression list (D-147 (5)): they blacklist only.
+      if (next === 'bounced' && e.errorCode === 'hard_bounce' && e.errorDetail !== 'Permanent/OnAccountSuppressionList') hard.set(row.campaign_id, (hard.get(row.campaign_id) ?? 0) + 1);
       if (next === 'delivered') c.patch.delivered_at = e.occurredAt;
       if (next === 'opened') c.patch.opened_at = e.occurredAt;
       if (e.errorCode) c.patch.error_code = e.errorCode;
@@ -244,6 +250,7 @@ async function applyInTx(tx: Tx, events: SesEvent[]): Promise<ApplyResult> {
     await tx.execute(sql`UPDATE deliveries SET ${sets} WHERE id = ${row.id} AND queued_at = ${row.queued_at}`);
     if (patch.status) counted.set(row.campaign_id, [...(counted.get(row.campaign_id) ?? []), { old, new: row.status }]);
   }
-  for (const [campaignId, changes] of counted) await applyStatusDeltas(tx, campaignId, changes);
+  for (const [campaignId, changes] of counted) await applyStatusDeltas(tx, campaignId, changes, hard.get(campaignId));
+  result.hardBounced = [...hard.keys()];
   return result;
 }

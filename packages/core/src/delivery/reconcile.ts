@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { type DbWriter, withTx } from '../db/index.js';
+import type { DbWriter } from '../db/index.js';
 import type { JobsQueue, SendQueue } from '../queues.js';
+import { enqueueStop, haltIfOver, sweepExpired } from './control.js';
 import { enqueueChunks, enqueueMaterialise } from './materialise.js';
 import { finishRun } from './send.js';
-import { applyStatusDeltas, type StatusChange } from './stats.js';
 
 // The reconciler (arch §6.5, SA-30 P-10, IE-26): one `jobs` scheduler tick a minute. Postgres is
 // authoritative; this brings BullMQ back in line with it without scanning every run every minute.
@@ -15,6 +15,7 @@ export const RECONCILE_JOB = 'reconcile';
 const STALL_MS = 2 * 60_000;
 const MATERIALISE_GRACE_MS = 60_000; // a materialise job older than this with no progress is re-added (P-10 (1))
 const MATERIALISE_STALLED_MS = 5 * 60_000; // counts as stalled for the gauge (IE-26)
+const STOP_GRACE_MS = 60_000; // a stop job older than this with the run still stopping is re-added (SA-54 §3.3)
 
 const COUNTED = sql`coalesce(sum(accepted + delivered + opened + bounced + complained + rejected + failed + unsent + skipped_blacklisted + skipped_unsubscribed + invalid + unconfirmed), 0)::bigint`;
 
@@ -36,12 +37,14 @@ export interface ReconcileResult {
   unconfirmed: number;
   /** Runs this tick finished, for run_unconfirmed_pct. */
   finished: number[];
+  /** Runs this tick halted on hard bounces (S-057). */
+  halted: number[];
 }
 
 export async function reconcile(deps: ReconcileDeps): Promise<ReconcileResult> {
   const { db } = deps;
   const stallMs = deps.stallMs ?? STALL_MS;
-  const out: ReconcileResult = { running: 0, stalled: 0, reenqueued: 0, unconfirmed: 0, finished: [] };
+  const out: ReconcileResult = { running: 0, stalled: 0, reenqueued: 0, unconfirmed: 0, finished: [], halted: [] };
 
   // (1) Materialise jobs lost after the send committed; a live job dedupes on its id.
   const materialising = (
@@ -54,48 +57,41 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileResult> {
     if (r.stalled) out.stalled++;
   }
 
+  // (1b) Stop jobs lost after a Stop or halt committed: the run would stay Stopping for good. A live job dedupes.
+  const stopping = (
+    await db.execute(sql`
+      SELECT id FROM campaign_runs WHERE status IN ('stopped', 'halted') AND finished_at IS NULL
+        AND stopped_at < now() - ${`${STOP_GRACE_MS} milliseconds`}::interval`)
+  ).rows as { id: string }[];
+  for (const r of stopping) await enqueueStop(deps.jobs, Number(r.id));
+
   // (2) Running runs: progress probe from the counters (no deliveries scan).
   const runs = (
     await db.execute(sql`
-      SELECT r.id, r.progress, r.progress_at < now() - ${`${stallMs} milliseconds`}::interval AS idle,
+      SELECT r.id, r.campaign_id, r.progress, r.progress_at < now() - ${`${stallMs} milliseconds`}::interval AS idle,
         (SELECT ${COUNTED} FROM campaign_stats_shards s WHERE s.campaign_id = r.campaign_id) AS counted
       FROM campaign_runs r WHERE r.status = 'running'`)
-  ).rows as { id: string; progress: string; idle: boolean | null; counted: string }[];
+  ).rows as { id: string; campaign_id: string; progress: string; idle: boolean | null; counted: string }[];
   out.running = runs.length;
+  // The halt check the ingest makes, again: two batches at once can each miss the crossing (SA-54 §5 (2)).
+  out.halted = await haltIfOver(db, runs.map((r) => Number(r.campaign_id)));
+  for (const runId of out.halted) await enqueueStop(deps.jobs, runId);
+  const halted = new Set(out.halted);
   for (const r of runs) {
     const runId = Number(r.id);
+    if (halted.has(runId)) continue;
     if (r.counted !== r.progress || r.idle === null) {
       await db.execute(sql`UPDATE campaign_runs SET progress = ${r.counted}, progress_at = now() WHERE id = ${runId}`);
       continue;
     }
     if (!r.idle) continue;
     out.stalled++;
-    out.unconfirmed += await sweep(db, runId);
+    out.unconfirmed += await sweepExpired(db, runId);
     out.reenqueued += await readdChunks(deps, runId);
     if (await finishRun(db, runId)) out.finished.push(runId);
     else await db.execute(sql`UPDATE campaign_runs SET progress_at = now() WHERE id = ${runId}`); // next look in another STALL_MS
   }
   return out;
-}
-
-/**
- * `sending` rows of the run past their lease become `unconfirmed`, never `queued` (arch §6.5, §7.1). Rows are
- * locked in id order, as the ingest and the result write lock them, so they can't deadlock.
- */
-async function sweep(db: DbWriter, runId: number): Promise<number> {
-  return withTx(db, async (tx) => {
-    const { rows } = await tx.execute(sql`
-      WITH o AS (
-        SELECT id, queued_at, status AS old, campaign_id FROM deliveries
-        WHERE active_run_id = ${runId} AND status = 'sending' AND lease_until < now()
-        ORDER BY id FOR UPDATE)
-      UPDATE deliveries d SET status = 'unconfirmed', lease_until = NULL FROM o
-      WHERE d.id = o.id AND d.queued_at = o.queued_at
-      RETURNING o.old, d.status AS new, o.campaign_id`);
-    const changed = rows as unknown as (StatusChange & { campaign_id: string })[];
-    if (changed.length) await applyStatusDeltas(tx, Number(changed[0]!.campaign_id), changed);
-    return changed.length;
-  });
 }
 
 /** Re-adds a job for every chunk of the run that still has `queued` rows and has no job (P-10 (2b)). */

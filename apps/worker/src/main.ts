@@ -52,7 +52,7 @@ const workers = ROLES[role].map((queue) =>
 );
 const events =
   jobsRole && config.SES_EVENTS_QUEUE_URL
-    ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger })
+    ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger, jobs: jobsQueue })
     : null;
 if (jobsRole) await scheduleJobs(jobsQueue); // the reconciler and partition maintenance
 logger.info({ role, queues: ROLES[role], sesEvents: !!events }, 'worker started');

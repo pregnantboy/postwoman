@@ -40,9 +40,12 @@ export function statusDeltas(changes: StatusChange[]): Record<string, number> {
   return Object.fromEntries(Object.entries(out).filter(([, n]) => n !== 0));
 }
 
-/** One upsert on a random shard for one statement's changed rows; nothing when nothing counted moved. */
-export async function applyStatusDeltas(tx: Tx, campaignId: number, changes: StatusChange[]): Promise<void> {
-  const deltas = Object.entries(statusDeltas(changes));
+/**
+ * One upsert on a random shard for one statement's changed rows; nothing when nothing counted moved.
+ * `hardBounced` adds to the event counter behind the auto-halt (SA-54 §5), which no status can tell apart.
+ */
+export async function applyStatusDeltas(tx: Tx, campaignId: number, changes: StatusChange[], hardBounced = 0): Promise<void> {
+  const deltas = Object.entries({ ...statusDeltas(changes), ...(hardBounced ? { hard_bounced: hardBounced } : {}) });
   if (!deltas.length) return;
   // Column names come only from COUNTED, never from input.
   const cols = sql.raw(deltas.map(([c]) => c).join(', '));

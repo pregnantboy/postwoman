@@ -62,14 +62,18 @@ export interface ChunkResult {
   finished: boolean;
   /** Images the renderer removed from this chunk's emails (S-033 row R), for images_dropped (IE-42). */
   imagesDropped: number;
+  /** The run was stopped or halted mid-chunk: this job's last SendEmail start minus `stopped_at` (stop_latency_ms, D-147 (6)). */
+  stopLatencyMs?: number;
 }
 
 type Claimed = { id: string; attempt: number; recipient: string; params: Record<string, string> };
 type Outcome = { cls: SendClass | 'not_allowlisted'; messageId?: string; code?: string; detail?: string };
 type RunInfo = { status: string; campaign_id: string; owner_email: string } & Record<'subject' | 'preview_text' | 'body_html' | 'from_name' | 'reply_to', string | null>;
 
-const runStatus = async (db: DbWriter, runId: number) =>
-  ((await db.execute(sql`SELECT status FROM campaign_runs WHERE id = ${runId}`)).rows[0] as { status: string } | undefined)?.status;
+const runState = async (db: DbWriter, runId: number) =>
+  (await db.execute(sql`SELECT status, extract(epoch FROM stopped_at) * 1000 AS stopped_ms FROM campaign_runs WHERE id = ${runId}`)).rows[0] as
+    | { status: string; stopped_ms: string | null }
+    | undefined;
 
 /**
  * Sends one chunk. `lastAttempt` is the job's (P-7: job.attemptsMade + 1 >= attempts): a not-sent
@@ -102,6 +106,8 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
   const outcomes = new Map<string, Outcome>();
   const dropped = { n: 0 };
   let stop: ChunkStop | null = null;
+  let stoppedMs: number | null = null;
+  let lastCall = 0;
   let next = 0;
   const t0 = clock.now();
   const spacing = 1000 / deps.chunkSize;
@@ -111,10 +117,17 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
       const i = next++;
       const row = rows[i];
       if (!row) return;
-      if (i > 0 && i % STATUS_CHECK_EVERY === 0 && (await runStatus(db, runId)) !== 'running') stop ??= 'stopped';
+      if (i > 0 && i % STATUS_CHECK_EVERY === 0) {
+        const now = await runState(db, runId);
+        if (now?.status !== 'running') {
+          stop ??= 'stopped';
+          stoppedMs ??= now?.stopped_ms ? Number(now.stopped_ms) : null;
+        }
+      }
       const wait = t0 + i * spacing - clock.now();
       if (wait > 0) await clock.sleep(wait);
       if (stop) return;
+      lastCall = Math.max(lastCall, Date.now());
       outcomes.set(row.id, await sendOne(deps, run, message, runId, row, dropped));
       const cls = outcomes.get(row.id)!.cls;
       if (cls === 'throttled' || cls === 'account_blocked' || cls === 'not_sent_transient') stop ??= cls;
@@ -142,7 +155,9 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
   const campaignId = Number(run.campaign_id);
   await retryWrite(() => withTx(db, (tx) => writeResults(tx, { runId, chunkNo, campaignId, finals, requeue })));
   const finished = await finishIfDone(db, runId, campaignId);
-  return { classes, stop, finished, imagesDropped: dropped.n };
+  const result: ChunkResult = { classes, stop, finished, imagesDropped: dropped.n };
+  if (stoppedMs !== null && lastCall) result.stopLatencyMs = Math.max(0, lastCall - stoppedMs);
+  return result;
 }
 
 async function sendOne(deps: SendDeps, run: RunInfo, message: CampaignMessage, runId: number, row: Claimed, dropped: { n: number }): Promise<Outcome> {
@@ -179,6 +194,10 @@ async function writeResults(
   input: { runId: number; chunkNo: number; campaignId: number; finals: (Outcome & { id: string; attempt: number; status: string })[]; requeue: { id: string; attempt: number }[] },
 ) {
   const { runId, chunkNo } = input;
+  // The run first (FOR SHARE, against the Stop UPDATE): once it isn't running, rows that would go back to
+  // `queued` go to `unsent`, so none is stranded behind a stop job that already passed this chunk (SA-54 §3.2).
+  const run = (await tx.execute(sql`SELECT status FROM campaign_runs WHERE id = ${runId} FOR SHARE`)).rows[0] as { status: string } | undefined;
+  const held = run?.status !== 'running';
   // Every row this write may touch, locked first and in id order, as the ingest locks them: no deadlock (SA-34).
   const ids = JSON.stringify([...input.finals, ...input.requeue].map((r) => r.id));
   await tx.execute(sql`
@@ -195,7 +214,7 @@ async function writeResults(
         WHERE d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status IN ('sending', 'unconfirmed')
         ORDER BY d.id FOR UPDATE OF d)
       UPDATE deliveries d SET status = u.status, provider_message_id = coalesce(u.mid, d.provider_message_id),
-        sent_at = CASE WHEN u.status = 'accepted' THEN now() ELSE d.sent_at END,
+        sent_at = CASE WHEN u.status = 'accepted' THEN now() ELSE d.sent_at END, status_at = now(),
         error_class = u.cls, error_code = u.code, error_detail = u.detail, lease_until = NULL
       FROM o JOIN u ON u.id = o.id
       WHERE d.id = o.id AND d.queued_at = o.queued_at
@@ -203,12 +222,14 @@ async function writeResults(
     await applyStatusDeltas(tx, input.campaignId, rows as unknown as StatusChange[]);
   }
   if (input.requeue.length) {
-    // `sending` → `queued` moves no counter (neither is counted).
+    // `sending` → `queued` moves no counter (neither is counted); `sending` → `unsent` does.
     const data = JSON.stringify(input.requeue.map((r) => ({ id: r.id, attempt: r.attempt })));
-    await tx.execute(sql`
-      UPDATE deliveries d SET status = 'queued', lease_until = NULL
+    const { rows } = await tx.execute(sql`
+      UPDATE deliveries d SET status = ${held ? 'unsent' : 'queued'}, lease_until = NULL, status_at = ${held ? sql`now()` : sql`d.status_at`}
       FROM jsonb_to_recordset(${data}::jsonb) AS u(id bigint, attempt int)
-      WHERE d.id = u.id AND d.attempt = u.attempt AND d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status = 'sending'`);
+      WHERE d.id = u.id AND d.attempt = u.attempt AND d.active_run_id = ${runId} AND d.chunk_no = ${chunkNo} AND d.status = 'sending'
+      RETURNING 'sending' AS old, d.status AS new`);
+    await applyStatusDeltas(tx, input.campaignId, rows as unknown as StatusChange[]);
   }
 }
 

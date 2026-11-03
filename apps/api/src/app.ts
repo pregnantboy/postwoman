@@ -11,6 +11,7 @@ import { recipientRoutes } from './recipients.js';
 import { runRoutes } from './run.js';
 import { sendRoutes } from './send.js';
 import { serveSpa } from './spa.js';
+import { unsubscribeRoutes } from './unsubscribe.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
@@ -90,9 +91,10 @@ export function createApp({
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
     campaignRoutes(app, auth);
-    runRoutes(app, auth.db);
+    runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
     if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST });
+    unsubscribeRoutes(app, { db: auth.db, redis: auth.redis, tokenKeys: auth.config.UNSUBSCRIBE_TOKEN_KEYS });
   }
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.

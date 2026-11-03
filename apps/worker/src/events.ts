@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DeleteMessageBatchCommand, ReceiveMessageCommand, type Message, type SQSClient } from '@aws-sdk/client-sqs';
 import type { Logger } from 'pino';
-import { delivery, type DbWriter } from '@postwoman/core';
+import { delivery, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 // The SES events consumer on worker-jobs (S-060; infra.md §6.2; SA-30 P-13, E5, E11, E18). Four long-poll
@@ -22,6 +22,8 @@ export interface EventsDeps {
   sqs: SQSClient;
   queueUrl: string;
   logger: Logger;
+  /** For the stop job of a run the halt check halts (S-057). */
+  jobs: JobsQueue;
 }
 
 /** Starts the receive loops; `stop` aborts the long polls, lets batches in hand finish, and resolves. */
@@ -75,11 +77,13 @@ export async function handleBatch(deps: EventsDeps, messages: Message[]) {
 
   const handled: typeof parsed = [];
   const totals = { unmatched: 0, unexpectedState: 0 };
+  const hardBounced: number[] = [];
   const apply = async (batch: typeof parsed) => {
     const r = await delivery.applyEvents(db, batch.map((p) => p.event));
     handled.push(...batch);
     totals.unmatched += r.unmatched;
     totals.unexpectedState += r.unexpectedState;
+    hardBounced.push(...r.hardBounced);
   };
   if (parsed.length) {
     try {
@@ -91,6 +95,19 @@ export async function handleBatch(deps: EventsDeps, messages: Message[]) {
           logger.error({ eventType: p.event.type, messageId: p.event.messageId, deliveryId: p.event.deliveryId, ...safe(e) }, 'ses events: event left on the queue'),
         );
       }
+    }
+  }
+
+  // Auto-halt (S-057, SA-54 §5 (1)) after the ingest committed. A failure here loses nothing: the reconciler checks every minute.
+  if (hardBounced.length) {
+    try {
+      for (const runId of await delivery.haltIfOver(db, hardBounced)) {
+        await delivery.enqueueStop(deps.jobs, runId);
+        logger.warn({ runId }, 'run halted on hard bounces');
+        metric(logger, 'worker-jobs', 'runs_halted', 1, {}, { runId });
+      }
+    } catch (err) {
+      logger.error(safe(err), 'ses events: halt check failed, the reconciler will retry');
     }
   }
 

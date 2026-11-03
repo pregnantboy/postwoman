@@ -1,0 +1,228 @@
+import { startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createDb, createWriterDb, runMigrations, type SendQueue } from '../index.js';
+import { haltIfOver, materialise, resumeCampaign, stopCampaign, stopRun } from './index.js';
+
+// Stop, auto-halt and resume (S-055, S-057; SA-54 §3-§5, D-147) against real Postgres; the send queue is a recorder.
+let pgc: TestPostgres;
+let app: ReturnType<typeof createDb>;
+let owner: number;
+let other: number;
+const q = async (text: string, params: unknown[] = []) => (await app.pool.query(text, params)).rows;
+
+let deleted: string[];
+let chunks: string[];
+const send = {
+  addBulk: async (jobs: { opts: { jobId: string } }[]) => void chunks.push(...jobs.map((j) => j.opts.jobId)),
+  deleteGroup: async (g: string) => void deleted.push(g),
+} as unknown as SendQueue;
+
+beforeAll(async () => {
+  pgc = await startPostgres();
+  const m = createWriterDb({ DATABASE_URL: pgc.url('migrator_user'), DB_POOL_MAX: 1 });
+  await runMigrations(m.db);
+  await m.end();
+  const url = pgc.url('server_user');
+  app = createDb({ DATABASE_URL: url, DATABASE_READ_URL: url, DB_POOL_MAX: 4, DB_READ_POOL_MAX: 1 });
+  [{ id: owner }, { id: other }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
+});
+
+afterAll(async () => {
+  await app?.end();
+  await pgc?.container.stop();
+});
+
+beforeEach(() => {
+  deleted = [];
+  chunks = [];
+});
+
+/** A sending campaign with a running run of `n` recipients in chunks of 50. */
+async function running(n: number) {
+  const [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Flu', 'sending') RETURNING id`, [owner]);
+  const [{ id: importId }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, $2, 'f.csv', 'ready', '{recipient}') RETURNING id`, [
+    campaign,
+    `campaigns/${campaign}/${crypto.randomUUID()}.csv`,
+  ]);
+  await q(`INSERT INTO import_rows (import_id, row_no, recipient_normalised) SELECT $1, g, 'c' || $3 || 'r' || g || '@example.com' FROM generate_series(2, $2 + 1) g`, [
+    importId,
+    n,
+    campaign,
+  ]);
+  const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id) VALUES ($1, 'initial', $2) RETURNING id`, [campaign, importId]);
+  await materialise({ db: app.db, send, chunkSize: 50 }, Number(run));
+  return { campaign: Number(campaign), run: Number(run) };
+}
+const by = { id: 0, ip: '203.0.113.9' };
+const as = (id: number) => ({ owner: { id }, ip: by.ip });
+const statuses = async (run: number) =>
+  Object.fromEntries((await q(`SELECT status, count(*)::int n FROM deliveries WHERE first_run_id = $1 GROUP BY status`, [run])).map((r) => [r.status, r.n]));
+const shards = async (campaign: number) =>
+  (await q(`SELECT coalesce(sum(unsent), 0)::int unsent, coalesce(sum(unconfirmed), 0)::int unconfirmed, coalesce(sum(accepted), 0)::int accepted FROM campaign_stats_shards WHERE campaign_id = $1`, [campaign]))[0];
+const audits = async (campaign: number) => await q(`SELECT action, actor_user_id, actor_ip, details FROM audit_log WHERE resource_id = $1::text ORDER BY id`, [campaign]);
+/** Rows `accepted` with counters, as the send path leaves them; and `hard` of them bounced hard. */
+async function sentSome(campaign: number, run: number, accepted: number, hard = 0) {
+  await q(`UPDATE deliveries SET status = 'accepted' WHERE first_run_id = $1 AND import_row_no < $2 + 2`, [run, accepted]);
+  await q(`UPDATE deliveries SET status = 'bounced', error_code = 'hard_bounce' WHERE first_run_id = $1 AND import_row_no < $2 + 2`, [run, hard]);
+  await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, accepted, bounced, hard_bounced) VALUES ($1, 3, $2, $3, $3)
+    ON CONFLICT (campaign_id, shard) DO UPDATE SET accepted = EXCLUDED.accepted, bounced = EXCLUDED.bounced, hard_bounced = EXCLUDED.hard_bounced`, [campaign, accepted - hard, hard]);
+}
+
+describe('Stop (SA-54 §3.1)', () => {
+  it('a running run: stopped with stopped_at, the campaign stopped, audited; a second Stop changes nothing', async () => {
+    const { campaign, run } = await running(100);
+    expect(await stopCampaign(app.db, { campaignId: campaign, ...as(owner) })).toEqual({ runId: run, stopped: true });
+    expect(await q(`SELECT status, stopped_at IS NOT NULL AS at, finished_at FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: 'stopped', at: true, finished_at: null }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'stopped' }]);
+    expect(await audits(campaign)).toEqual([{ action: 'campaign.stopped', actor_user_id: String(owner), actor_ip: by.ip, details: { runId: run } }]);
+    expect(await stopCampaign(app.db, { campaignId: campaign, ...as(owner) })).toEqual({ runId: run, stopped: false });
+    expect(await audits(campaign)).toHaveLength(1);
+  });
+
+  it('Starting is 409 not_stoppable_yet (D-147 (6)), a finished run 409 already_finished, another officer 404', async () => {
+    const { campaign, run } = await running(10);
+    await q(`UPDATE campaign_runs SET status = 'materialising' WHERE id = $1`, [run]);
+    await expect(stopCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'not_stoppable_yet' });
+    await q(`UPDATE campaign_runs SET status = 'done' WHERE id = $1`, [run]);
+    await expect(stopCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'already_finished' });
+    await expect(stopCampaign(app.db, { campaignId: campaign, ...as(other) })).rejects.toMatchObject({ status: 404 });
+    expect(await audits(campaign)).toEqual([]);
+  });
+});
+
+describe('the stop job (SA-54 §3.3)', () => {
+  it('queued rows become unsent, expired leases unconfirmed; while a call holds a row it retries; then finished_at, groups dropped', async () => {
+    const { campaign, run } = await running(500); // 10 chunks
+    await sentSome(campaign, run, 5);
+    await q(`UPDATE deliveries SET status = 'sending', attempt = 1, lease_until = now() - interval '1 second' WHERE first_run_id = $1 AND import_row_no BETWEEN 10 AND 12`, [run]);
+    await q(`UPDATE deliveries SET status = 'sending', attempt = 1, lease_until = now() + interval '3 minutes' WHERE first_run_id = $1 AND import_row_no = 20`, [run]);
+    await stopCampaign(app.db, { campaignId: campaign, ...as(owner) });
+
+    await expect(stopRun({ db: app.db, send }, run)).rejects.toThrow('1 rows still being sent');
+    expect(await statuses(run)).toEqual({ accepted: 5, unconfirmed: 3, sending: 1, unsent: 491 });
+    expect(await shards(campaign)).toEqual({ accepted: 5, unconfirmed: 3, unsent: 491 });
+    expect((await q(`SELECT count(*)::int n FROM deliveries WHERE first_run_id = $1 AND status IN ('unsent', 'unconfirmed') AND status_at IS NULL`, [run]))[0].n).toBe(0);
+    expect(await q(`SELECT finished_at FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ finished_at: null }]);
+
+    // The call in flight finishes (its result write, as send.ts would), and the retry finishes the run.
+    await q(`UPDATE deliveries SET status = 'accepted' WHERE first_run_id = $1 AND import_row_no = 20`, [run]);
+    await q(`UPDATE campaign_stats_shards SET accepted = accepted + 1 WHERE campaign_id = $1 AND shard = 3`, [campaign]);
+    expect(await stopRun({ db: app.db, send }, run)).toEqual({ finished: true });
+    expect((await q(`SELECT finished_at IS NOT NULL AS f, status FROM campaign_runs WHERE id = $1`, [run]))[0]).toEqual({ f: true, status: 'stopped' });
+    expect(deleted).toEqual([String(run), String(run), String(run)]);
+    // Idempotent: a redelivered job does nothing.
+    expect(await stopRun({ db: app.db, send }, run)).toEqual({ finished: false });
+  });
+
+  it('does nothing for a running or done run', async () => {
+    const { run } = await running(10);
+    expect(await stopRun({ db: app.db, send }, run)).toEqual({ finished: false });
+    expect(await statuses(run)).toEqual({ queued: 10 });
+  });
+});
+
+describe('auto-halt (S-057, D-147 (5)): H > 10 and 20H > S', () => {
+  it.each([
+    [10, 10, false], // H must be over 10
+    [11, 220, false], // 5% exactly is not over
+    [11, 219, true],
+  ])('%i hard bounces in %i accepted: halted %s', async (hard, accepted, halts) => {
+    const { campaign, run } = await running(300);
+    await sentSome(campaign, run, accepted, hard);
+    expect(await haltIfOver(app.db, [campaign, campaign])).toEqual(halts ? [run] : []);
+    expect((await q(`SELECT status, stopped_at IS NOT NULL AS at FROM campaign_runs WHERE id = $1`, [run]))[0]).toEqual({ status: halts ? 'halted' : 'running', at: halts });
+    expect((await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign]))[0].status).toBe(halts ? 'halted' : 'sending');
+    expect(await audits(campaign)).toEqual(halts ? [{ action: 'campaign.halted', actor_user_id: null, actor_ip: null, details: { runId: run, hardBounces: hard, sent: accepted } }] : []);
+  });
+
+  it('only a running run halts, and a retry run counts from its own baseline', async () => {
+    const { campaign, run } = await running(300);
+    await sentSome(campaign, run, 100, 20);
+    await q(`UPDATE campaign_runs SET status = 'stopped' WHERE id = $1`, [run]);
+    expect(await haltIfOver(app.db, [campaign])).toEqual([]);
+    // A retry run made with the sums now as its baseline: 20 old bounces don't count.
+    await q(`UPDATE campaign_runs SET status = 'done' WHERE id = $1`, [run]);
+    const [{ id: retry }] = await q(
+      `INSERT INTO campaign_runs (campaign_id, kind, status, import_id, recipient_count, halt_base_hard, halt_base_sent) SELECT campaign_id, 'retry', 'running', import_id, recipient_count, 20, 100 FROM campaign_runs WHERE id = $1 RETURNING id`,
+      [run],
+    );
+    expect(await haltIfOver(app.db, [campaign])).toEqual([]);
+    await q(`UPDATE campaign_stats_shards SET hard_bounced = hard_bounced + 11 WHERE campaign_id = $1 AND shard = 3`, [campaign]);
+    expect(await haltIfOver(app.db, [campaign])).toEqual([Number(retry)]);
+  });
+});
+
+describe('Resume (SA-54 §4)', () => {
+  it('only once stopped and finished stopping, and not after the 30 days; then a retry run with the total and the baselines', async () => {
+    const { campaign, run } = await running(100);
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'not_resumable' });
+    await sentSome(campaign, run, 40, 12);
+    await stopCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'still_stopping' });
+    await stopRun({ db: app.db, send }, run);
+    await q(`UPDATE campaigns SET redacted_at = now() WHERE id = $1`, [campaign]);
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'report_deleted' });
+    await q(`UPDATE campaigns SET redacted_at = NULL WHERE id = $1`, [campaign]);
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(other) })).rejects.toMatchObject({ status: 404 });
+
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    expect(await q(`SELECT kind, status, recipient_count, halt_base_hard, halt_base_sent FROM campaign_runs WHERE id = $1`, [runId])).toEqual([
+      { kind: 'retry', status: 'materialising', recipient_count: 100, halt_base_hard: 12, halt_base_sent: 40 },
+    ]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+    expect((await audits(campaign)).at(-1)).toEqual({ action: 'campaign.resumed', actor_user_id: String(owner), actor_ip: by.ip, details: { runId, fromRunId: run } });
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ code: 'not_resumable' });
+  });
+});
+
+describe('the retry run (SA-54 §4, D-146 (b)(d))', () => {
+  it('re-queues unsent and failed rows in fresh chunks, skips anyone blacklisted or unsubscribed since, leaves unconfirmed and sent rows alone', async () => {
+    const { campaign, run } = await running(120);
+    await sentSome(campaign, run, 10, 1); // rows 2-11 sent, row 2 bounced hard
+    await q(`UPDATE deliveries SET status = 'unconfirmed' WHERE first_run_id = $1 AND import_row_no = 12`, [run]);
+    await q(`UPDATE deliveries SET status = 'failed', error_class = 'rejected_permanent' WHERE first_run_id = $1 AND import_row_no IN (13, 14)`, [run]);
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, unconfirmed, failed) VALUES ($1, 5, 1, 2)`, [campaign]);
+    await stopCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    await stopRun({ db: app.db, send }, run); // rows 15-121 unsent (107)
+    const address = (row: number) => `c${campaign}r${row}@example.com`;
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ($1, 'hard_bounce')`, [address(13)]);
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, source_campaign_id, via) VALUES ('officer', $1, $2, $3, 'link')`, [owner, address(20), campaign]);
+
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    chunks = [];
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    const byRow = async (row: number) => (await q(`SELECT status, active_run_id, chunk_no FROM deliveries WHERE first_run_id = $1 AND import_row_no = $2`, [run, row]))[0];
+    expect(await byRow(2)).toEqual({ status: 'bounced', active_run_id: String(run), chunk_no: 0 });
+    expect(await byRow(12)).toMatchObject({ status: 'unconfirmed', active_run_id: String(run) });
+    expect(await byRow(13)).toEqual({ status: 'skipped_blacklisted', active_run_id: String(runId), chunk_no: -1 });
+    expect(await byRow(14)).toEqual({ status: 'queued', active_run_id: String(runId), chunk_no: 0 });
+    expect(await byRow(20)).toMatchObject({ status: 'skipped_unsubscribed', chunk_no: -1 });
+    // Row 14 (failed) and 107 unsent, less the unsubscribed row 20: 107 rows in chunks 0-2 of the new run.
+    expect(await q(`SELECT chunk_no, count(*)::int n FROM deliveries WHERE active_run_id = $1 AND status = 'queued' GROUP BY chunk_no ORDER BY chunk_no`, [runId])).toEqual([
+      { chunk_no: 0, n: 50 },
+      { chunk_no: 1, n: 50 },
+      { chunk_no: 2, n: 7 },
+    ]);
+    expect(await q(`SELECT status, queued_count, chunk_count, recipient_count FROM campaign_runs WHERE id = $1`, [runId])).toEqual([
+      { status: 'running', queued_count: 107, chunk_count: 3, recipient_count: 120 },
+    ]);
+    expect(chunks).toEqual([0, 1, 2].map((c) => `send-${runId}-${c}`));
+    // Counters are the rows (R30): nothing counted twice, queued rows uncounted.
+    const [counted] = await q(`SELECT sum(unsent)::int unsent, sum(failed)::int failed, sum(skipped_blacklisted)::int sb, sum(skipped_unsubscribed)::int su FROM campaign_stats_shards WHERE campaign_id = $1`, [campaign]);
+    expect(counted).toEqual({ unsent: 0, failed: 0, sb: 1, su: 1 });
+    // A redelivered materialise job does nothing more.
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    expect((await q(`SELECT queued_count FROM campaign_runs WHERE id = $1`, [runId]))[0].queued_count).toBe(107);
+  });
+
+  it('nobody left to retry (all skipped since): the retry run is done and the campaign sent', async () => {
+    const { campaign, run } = await running(2);
+    await stopCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    await stopRun({ db: app.db, send }, run);
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) SELECT recipient, 'complaint' FROM deliveries WHERE first_run_id = $1`, [run]);
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [runId])).toEqual([{ status: 'done' }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
+  });
+});

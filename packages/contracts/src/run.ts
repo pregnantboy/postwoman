@@ -1,7 +1,11 @@
 // Run status (S-051 minimal post-send status, D-098 (2), D-102; SA-30 P-9, E15). S-061 grows it into live progress.
 
-/** `campaign_runs.status`: materialising shows Starting, running Sending, done Sent (UX-32). */
-export type RunState = 'materialising' | 'running' | 'stopped' | 'halted' | 'done';
+/**
+ * `campaign_runs.status`: materialising shows Starting, running Sending, done Sent (UX-32). `stopping` is
+ * derived, never stored: stopped, with the stop job still marking rows (SA-54 §2). A halted run reads
+ * `halted` at once; its counts settle under it.
+ */
+export type RunState = 'materialising' | 'running' | 'stopping' | 'stopped' | 'halted' | 'done';
 
 /** Current-status counts summed over the 16 stats shards (P-9). `queued` and `sending` aren't counted. */
 export interface RunCounts {
@@ -37,6 +41,14 @@ export interface CampaignRunStatus {
   /** When the send was confirmed, ISO 8601. */
   startedAt: string;
   finishedAt: string | null;
+  /** When Stop was confirmed or the run halted, ISO 8601 (S-055, S-057). */
+  stoppedAt: string | null;
+  /** Resume is open: stopped or halted, finished stopping, recipients not yet deleted (SA-54 §4). */
+  canResume: boolean;
+  /** A halted run's hard bounces and the emails SES accepted since it started: the rule's H and S (D-147 (5)). */
+  halt: { hardBounces: number; sent: number } | null;
+  /** The report (S-062): kept until 30 days after the latest run finished (null while sending); deletedAt once deleted. */
+  report: { until: string | null; deletedAt: string | null };
   /** The server's clock when read, for "Updated hh:mm:ss" (UX-32). */
   asOf: string;
 }

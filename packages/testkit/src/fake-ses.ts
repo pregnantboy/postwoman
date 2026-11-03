@@ -56,6 +56,8 @@ interface ThrottleHook {
   maxPerSecond?: number;
   /** Every SendEmail fails with the daily-quota error (SA-30 P-11 classifies it `account_blocked`). */
   dailyQuotaExceeded?: boolean;
+  /** Accepted calls answer this many ms after they're recorded: a slow SES for the Stop measurement (SA-54 §3.4). */
+  latencyMs?: number;
 }
 
 const MAX_MESSAGES = 1000; // ponytail: in-memory, oldest dropped; enough for local dev
@@ -120,14 +122,17 @@ export function createFakeSes(options: FakeSesOptions = {}): {
       } catch {
         return json(res, 400, { message: 'invalid JSON' });
       }
-      const { maxPerSecond, dailyQuotaExceeded } = body;
+      const { maxPerSecond, dailyQuotaExceeded, latencyMs } = body;
       if (maxPerSecond !== undefined && !(Number.isInteger(maxPerSecond) && (maxPerSecond as number) >= 0)) {
         return json(res, 400, { message: 'maxPerSecond must be a non-negative integer or absent' });
       }
       if (dailyQuotaExceeded !== undefined && typeof dailyQuotaExceeded !== 'boolean') {
         return json(res, 400, { message: 'dailyQuotaExceeded must be a boolean or absent' });
       }
-      throttle = { maxPerSecond: maxPerSecond as number | undefined, dailyQuotaExceeded };
+      if (latencyMs !== undefined && !(Number.isInteger(latencyMs) && (latencyMs as number) >= 0)) {
+        return json(res, 400, { message: 'latencyMs must be a non-negative integer or absent' });
+      }
+      throttle = { maxPerSecond: maxPerSecond as number | undefined, dailyQuotaExceeded, latencyMs: latencyMs as number | undefined };
       window = { second: 0, count: 0 };
       return json(res, 200, throttle);
     }
@@ -175,7 +180,8 @@ export function createFakeSes(options: FakeSesOptions = {}): {
       if (seenDeliveryIds.has(deliveryId)) stats.duplicateDeliveryIds.push(deliveryId);
       else seenDeliveryIds.add(deliveryId);
     }
-    json(res, 200, { MessageId: message.messageId });
+    if (throttle.latencyMs) setTimeout(() => json(res, 200, { MessageId: message.messageId }), throttle.latencyMs);
+    else json(res, 200, { MessageId: message.messageId });
     // Real SES publishes events only through a configuration set's event destinations (infra.md §6).
     if (message.configurationSet) events.add(...sesEvents(message));
   }

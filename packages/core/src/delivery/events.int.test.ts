@@ -174,7 +174,7 @@ describe('applyEvents', () => {
       ...eventsFor('gone@example.com', { delivery_id: '999999', run_id: String(r.run) }),
       ...eventsFor('wrongrun@example.com', { delivery_id: String(r.ids[0]), run_id: '999999' }),
     ]);
-    expect(result).toEqual({ unmatched: 2, unexpectedState: 2 });
+    expect(result).toEqual({ unmatched: 2, unexpectedState: 2, hardBounced: [] });
     expect(await statuses(r.campaign)).toEqual(['queued', 'failed']);
     await countersHold(r.campaign);
   });
@@ -185,5 +185,27 @@ describe('applyEvents', () => {
     const occurredAt = new Date(Date.now() - 60 * 24 * 3600_000);
     await applyEvents(app.db, [{ ...e!, occurredAt, providerEventId: `Delivery:x:${occurredAt.toISOString()}` }]);
     expect(await statuses(r.campaign)).toEqual(['delivered']);
+  });
+  // S-057 (SA-54 §5, D-147 (5)): the halt's hard-bounce counter, and when each row last changed for the report (S-062).
+  it('counts hard bounces for the halt, but not soft ones or SES account-suppression-list ones; stamps status_at with the event time', async () => {
+    const r = await run([
+      { to: 'bounce@simulator.amazonses.com', status: 'accepted' },
+      { to: 'suppressionlist@simulator.amazonses.com', status: 'accepted' },
+      { to: 'bounce+acct@simulator.amazonses.com', status: 'accepted' },
+      { to: 'transientbounce@simulator.amazonses.com', status: 'accepted' },
+    ]);
+    const [account] = eventsFor('bounce+acct@simulator.amazonses.com', tags(r, 2));
+    const [hard] = eventsFor('bounce@simulator.amazonses.com', tags(r, 0));
+    const result = await applyEvents(app.db, [
+      hard!,
+      ...eventsFor('suppressionlist@simulator.amazonses.com', tags(r, 1)), // global list (Permanent/Suppressed): counts
+      { ...account!, errorDetail: 'Permanent/OnAccountSuppressionList' },
+      ...eventsFor('transientbounce@simulator.amazonses.com', tags(r, 3)),
+    ]);
+    expect(result.hardBounced).toEqual([r.campaign]);
+    expect(await statuses(r.campaign)).toEqual(['bounced', 'bounced', 'bounced', 'bounced']);
+    expect((await q(`SELECT sum(hard_bounced)::int n FROM campaign_stats_shards WHERE campaign_id = $1`, [r.campaign]))[0].n).toBe(2);
+    expect(await q(`SELECT status_at FROM deliveries WHERE id = $1`, [r.ids[0]])).toEqual([{ status_at: hard!.occurredAt }]);
+    await countersHold(r.campaign);
   });
 });

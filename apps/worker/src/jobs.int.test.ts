@@ -101,7 +101,7 @@ describe('jobs worker', () => {
     }
   });
 
-  it('schedules the reconciler (every minute) and partition maintenance (hourly); a maintenance run heartbeats (FE-50, IE-25)', { timeout: 60_000 }, async () => {
+  it('schedules the reconciler (every minute), partition maintenance (hourly), and redaction (SGT); a maintenance run heartbeats (FE-50, IE-25, S-062)', { timeout: 60_000 }, async () => {
     const connection = createRedis(redisUrl, { blocking: true });
     const producer = createRedis(redisUrl);
     const jobs = createJobsQueue(producer);
@@ -119,9 +119,10 @@ describe('jobs worker', () => {
       await scheduleJobs(jobs);
       await scheduleJobs(jobs); // upserted, not duplicated, on every start
       const schedulers = await jobs.getJobSchedulers();
-      expect(schedulers.map((j) => [j.key, j.every]).sort()).toEqual([
+      expect(schedulers.map((j) => [j.key, j.every ?? `${j.pattern} ${j.tz}`]).sort()).toEqual([
         ['partition-maintenance', 3_600_000],
         ['reconciler', 60_000],
+        ['redaction', '0 3 * * * Asia/Singapore'],
       ]);
       await jobs.add(PARTITION_JOB, {}, { removeOnComplete: true });
       await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'partition_maintenance'));
@@ -133,6 +134,7 @@ describe('jobs worker', () => {
       await worker.close();
       await jobs.removeJobScheduler('reconciler');
       await jobs.removeJobScheduler('partition-maintenance');
+      await jobs.removeJobScheduler('redaction');
       await jobs.close();
       await send.close();
       connection.disconnect();

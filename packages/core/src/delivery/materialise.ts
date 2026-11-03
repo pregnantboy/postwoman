@@ -54,14 +54,14 @@ export async function enqueueChunks(queue: SendQueue, runId: number, chunkNos: n
   }
 }
 
-type Run = { status: string; campaign_id: string; import_id: string; queued_count: number; owner_user_id: string; keep_duplicates: boolean };
+type Run = { status: string; kind: string; campaign_id: string; import_id: string; queued_count: number; owner_user_id: string; keep_duplicates: boolean };
 /** The run's created_at, read in SQL: a JS Date would drop its microseconds. */
 const runCreatedAt = (runId: number) => sql`(SELECT created_at FROM campaign_runs WHERE id = ${runId})`;
 
 /** The run, locked, so two materialise executions of one run take turns (a redelivered stalled job). */
 async function lockRun(tx: Tx, runId: number): Promise<Run | undefined> {
   const { rows } = await tx.execute(sql`
-    SELECT r.status, r.campaign_id, r.import_id, r.queued_count, c.owner_user_id, c.keep_duplicates
+    SELECT r.status, r.kind, r.campaign_id, r.import_id, r.queued_count, c.owner_user_id, c.keep_duplicates
     FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ${runId} FOR UPDATE OF r`);
   return rows[0] as Run | undefined;
 }
@@ -84,10 +84,15 @@ export interface MaterialiseDeps {
  */
 export async function materialise(deps: MaterialiseDeps, runId: number): Promise<void> {
   const { db, chunkSize } = deps;
-  for (;;) {
+  for (let after = 0; ; ) {
     const inserted = await withTx(db, async (tx) => {
       const run = await lockRun(tx, runId);
       if (run?.status !== 'materialising') return 0;
+      if (run.kind === 'retry') {
+        const moved = await requeueBatch(tx, runId, run, after, chunkSize);
+        after = moved.last;
+        return moved.n;
+      }
       const { rows } = await tx.execute(sql`
         SELECT coalesce(max(import_row_no), 0)::int AS last FROM deliveries WHERE first_run_id = ${runId} AND queued_at = ${runCreatedAt(runId)}`);
       const { last } = rows[0] as { last: number };
@@ -132,4 +137,39 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
   });
   // After the commit (arch §6.5); a crash here is healed by the reconciler (P-10).
   if (chunks) await enqueueChunks(deps.send, runId, Array.from({ length: chunks }, (_, i) => i));
+}
+
+/**
+ * One batch of a Resume's retry run (SA-54 §4, D-146 (d)): the campaign's next 10k `unsent` and `failed` rows
+ * after `last` (spreadsheet order, on the unique key) move to this run, re-checked against the blacklist and
+ * unsubscribes exactly as Review classifies them (`classifiedRows`, by row number): now `skipped_*`, or
+ * `queued` with this run's chunk numbers. `unconfirmed`, accepted and bounced rows stay as they are (D-022).
+ * Moved rows are no longer unsent or failed, so a re-run after a crash finds only what's left; `last` only
+ * saves rescanning in one execution. Locked in id order, as the ingest and the result write lock them.
+ */
+async function requeueBatch(tx: Tx, runId: number, run: Run, last: number, chunkSize: number): Promise<{ n: number; last: number }> {
+  const classified = recipients.classifiedRows(Number(run.import_id), Number(run.owner_user_id));
+  const { rows } = await tx.execute(sql`
+    WITH f AS (SELECT id, created_at FROM campaign_runs WHERE campaign_id = ${run.campaign_id} AND kind = 'initial'),
+    pick AS (
+      SELECT d.id FROM deliveries d, f WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.import_row_no > ${last}
+        AND d.status IN ('unsent', 'failed') ORDER BY d.import_row_no LIMIT ${BATCH_ROWS}),
+    o AS (
+      SELECT d.id, d.queued_at, d.status AS old, d.import_row_no FROM deliveries d, f
+      WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.id IN (SELECT id FROM pick) ORDER BY d.id FOR UPDATE OF d),
+    cls AS (
+      SELECT o.*, CASE c.status WHEN 'blacklisted' THEN 'skipped_blacklisted' WHEN 'unsubscribed' THEN 'skipped_unsubscribed' ELSE 'queued' END AS new
+      FROM o LEFT JOIN (${classified}) c ON c.row_no = o.import_row_no),
+    num AS (
+      SELECT cls.*, CASE WHEN new = 'queued' THEN (${run.queued_count} + count(*) FILTER (WHERE new = 'queued') OVER (ORDER BY import_row_no) - 1) / ${chunkSize} ELSE -1 END AS chunk
+      FROM cls)
+    UPDATE deliveries d SET status = num.new, active_run_id = ${runId}, chunk_no = num.chunk, lease_until = NULL, status_at = CASE WHEN num.new = 'queued' THEN NULL ELSE now() END
+    FROM num WHERE d.id = num.id AND d.queued_at = num.queued_at
+    RETURNING num.old, d.status AS new, d.import_row_no`);
+  const changed = rows as unknown as (StatusChange & { import_row_no: number })[];
+  if (!changed.length) return { n: 0, last };
+  const queued = changed.filter((c) => c.new === 'queued').length;
+  await tx.execute(sql`UPDATE campaign_runs SET queued_count = queued_count + ${queued} WHERE id = ${runId}`);
+  await applyStatusDeltas(tx, Number(run.campaign_id), changed);
+  return { n: changed.length, last: Math.max(...changed.map((c) => c.import_row_no)) };
 }

@@ -154,6 +154,17 @@ describe('events, throttle and stats (FE-53)', () => {
     await send('citizen@example.com', '1');
   });
 
+  it('latency hook: the call is recorded at once and answered later (a slow SES for the Stop measurement, SA-54 §3.4)', async () => {
+    expect((await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{"latencyMs":-5}' })).status).toBe(400);
+    await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{"latencyMs":300}' });
+    const t0 = Date.now();
+    await send('slow@example.com', '1');
+    await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{}' });
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(300);
+    const [m] = (await (await fetch(`${sesBase}/messages`)).json()) as StoredMessage[];
+    expect(Date.parse(m!.receivedAt) - t0).toBeLessThan(300);
+  });
+
   it('caps a rate per second', async () => {
     await fetch(`${sesBase}/hooks/throttle`, { method: 'PUT', body: '{"maxPerSecond":3}' });
     const results = await Promise.allSettled(Array.from({ length: 6 }, (_, i) => send('a@example.com', String(i))));

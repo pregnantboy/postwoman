@@ -13,6 +13,7 @@ let added: string[];
 let live: Set<string>;
 const send = {
   addBulk: async (jobs: { opts: { jobId: string } }[]) => void added.push(...jobs.map((j) => j.opts.jobId)),
+  deleteGroup: async () => undefined,
   getJob: async (id: string) => (live.has(id) ? { id } : undefined),
 } as unknown as SendQueue;
 const jobs = { add: async (_n: string, _d: unknown, o: { jobId: string }) => void added.push(o.jobId) } as unknown as JobsQueue;
@@ -96,20 +97,32 @@ describe('reconciler', () => {
     expect(await statuses(r)).toEqual({ sending: 50 });
   });
 
-  // FE-94, before S-055/S-057 (SA-54): a stopped or halted run is never resumed or finished by the reconciler.
-  // What happens to its expired leases is SA-54's to rule, so it isn't pinned here.
-  it.each(['stopped', 'halted'])('a %s run is left alone: not probed, no chunk re-added, not finished, even long idle', async (state) => {
+  // A stopped or halted run is never resumed or finished by the reconciler (FE-94); it only re-adds a lost stop job (SA-54 §3.3).
+  it.each(['stopped', 'halted'])('a %s run: only its lost stop job comes back, after a minute; never probed, re-chunked or finished', async (state) => {
     const { run: r, campaign } = await run(100);
-    await q(`UPDATE campaign_runs SET status = $2, progress_at = now() - interval '1 hour' WHERE id = $1`, [r, state]);
-    expect(await reconcile(deps)).toEqual({ running: 0, stalled: 0, reenqueued: 0, unconfirmed: 0, finished: [] });
-    expect(added).toEqual([]);
-    expect(await statuses(r)).toEqual({ queued: 100 });
-    expect(await q(`SELECT status, finished_at FROM campaign_runs WHERE id = $1`, [r])).toEqual([{ status: state, finished_at: null }]);
-    // Nothing queued or sending left: still not finished.
-    await q(`UPDATE deliveries SET status = 'failed' WHERE first_run_id = $1`, [r]);
+    await q(`UPDATE campaign_runs SET status = $2, stopped_at = now(), progress_at = now() - interval '1 hour' WHERE id = $1`, [r, state]);
+    expect(await reconcile(deps)).toEqual({ running: 0, stalled: 0, reenqueued: 0, unconfirmed: 0, finished: [], halted: [] });
+    expect(added).toEqual([]); // the stop job added by the route is still live
+    await q(`UPDATE campaign_runs SET stopped_at = now() - interval '2 minutes' WHERE id = $1`, [r]);
     await reconcile(deps);
+    expect(added).toEqual([`stop-${r}`]);
+    expect(await statuses(r)).toEqual({ queued: 100 });
+    // Once the stop job has finished it, nothing more, even with nothing queued or sending.
+    added = [];
+    await q(`UPDATE deliveries SET status = 'failed' WHERE first_run_id = $1`, [r]);
+    await q(`UPDATE campaign_runs SET finished_at = now() WHERE id = $1`, [r]);
+    await reconcile(deps);
+    expect(added).toEqual([]);
     expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [r])).toEqual([{ status: state }]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+  });
+
+  it('halts a running run over the bounce rule, as the ingest would have (SA-54 §5 (2)), and adds its stop job', async () => {
+    const { run: r, campaign } = await run(300);
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, accepted, bounced, hard_bounced) VALUES ($1, 0, 189, 11, 11)`, [campaign]);
+    expect(await reconcile(deps)).toMatchObject({ running: 1, halted: [r] });
+    expect(added).toEqual([`stop-${r}`]);
+    expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [r])).toEqual([{ status: 'halted' }]);
   });
 
   it('a materialise job lost after the send committed is re-added after a minute; stalled after five (P-10 (1), IE-26)', async () => {

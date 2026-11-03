@@ -44,6 +44,8 @@ export function createSendWorker({
       // S-033 row R (IE-42, note I5): the count only; a row value's host can be personal, so no host or URL.
       if (result.imagesDropped) metric(logger, 'worker-send', 'images_dropped', result.imagesDropped, {}, { runId, chunkNo });
       if (result.stop) logger.warn({ runId, chunkNo, stop: result.stop, classes: result.classes }, 'chunk stopped early');
+      // D-147 (6): this job's last SES call after the Stop or halt; the 5 s p95 alarm reads it (infra.md §1.3 item 9).
+      if (result.stopLatencyMs !== undefined) metric(logger, 'worker-send', 'stop_latency_ms', result.stopLatencyMs, {}, { runId, chunkNo });
       if (result.finished) {
         logger.info({ runId }, 'run done');
         metric(logger, 'worker-send', 'run_unconfirmed_pct', await delivery.unconfirmedPct(send.db, runId), {}, { runId });

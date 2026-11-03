@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createFakeSes, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type DbWriter, type SendQueue } from '../index.js';
-import { createCampaignSes, finishIfDone, finishRun, materialise, sendChunk, type SendDeps } from './index.js';
+import { createCampaignSes, finishIfDone, finishRun, materialise, sendChunk, stopRun, type SendDeps } from './index.js';
 
 // The send processor against real Postgres and the fake SES over HTTP (SA-30 R13-R22, R30, R31; P-8, P-9).
 let pgc: TestPostgres;
@@ -13,7 +13,7 @@ let owner: number;
 let fake: ReturnType<typeof createFakeSes>;
 let endpoint: string;
 const q = async (text: string, params: unknown[] = []) => (await app.pool.query(text, params)).rows;
-const recorder = { addBulk: async () => undefined } as unknown as SendQueue;
+const recorder = { addBulk: async () => undefined, deleteGroup: async () => undefined } as unknown as SendQueue;
 let campaigns: number[] = [];
 
 beforeAll(async () => {
@@ -53,7 +53,7 @@ afterEach(async () => {
       [c],
     );
     const [shards] = await q(
-      `SELECT sum(accepted)::int accepted, sum(delivered)::int delivered, sum(failed)::int failed, sum(unconfirmed)::int unconfirmed, sum(bounced)::int bounced
+      `SELECT sum(accepted)::int accepted, sum(delivered)::int delivered, sum(failed)::int failed, sum(unconfirmed)::int unconfirmed, sum(bounced)::int bounced, sum(unsent)::int unsent
        FROM campaign_stats_shards WHERE campaign_id = $1`,
       [c],
     );
@@ -169,20 +169,39 @@ describe('send processor', () => {
     return ses;
   };
 
-  // FE-94, before S-055/S-057 (SA-54): what Stop and Halt build on today. The run is re-read every 10 messages (R21).
-  it.each(['stopped', 'halted'])('a run %s mid-chunk sends no more after the next check: the rest back to queued, the run not finished', async (state) => {
+  // Stop and halt (S-055, S-057; SA-54 §3.2, D-147 (6)). The run is re-read every 10 messages (R21); once it isn't
+  // running, the rows the write would have put back to `queued` go to `unsent` (FE-94 pinned `queued` before).
+  it.each(['stopped', 'halted'])('a run %s mid-chunk sends no more after the next check: the rest unsent, the latency reported, the run not finished', async (state) => {
     const { run, campaign } = await running(50);
-    const ses = sesCalling(async (n) => n === 5 && q(`UPDATE campaign_runs SET status = $2 WHERE id = $1`, [run, state]));
+    const ses = sesCalling(async (n) => n === 5 && q(`UPDATE campaign_runs SET status = $2, stopped_at = now() WHERE id = $1`, [run, state]));
     const result = await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: false });
-    expect(result).toEqual({ classes: { accepted: 10, not_attempted: 40 }, stop: 'stopped', finished: false, imagesDropped: 0 });
+    expect(result).toMatchObject({ classes: { accepted: 10, not_attempted: 40 }, stop: 'stopped', finished: false, imagesDropped: 0 });
+    // Calls 5-10 went out after the Stop, 20 ms apart at C = 50: about 100 ms (D-147 (6): within about 200 ms).
+    // Postgres's clock against the test's, so only the bound.
+    expect(result.stopLatencyMs).toBeLessThan(1_000);
     expect(fake.messages).toHaveLength(10);
-    expect(await statuses(run)).toEqual({ accepted: 10, queued: 40 });
-    expect(await q(`SELECT DISTINCT lease_until FROM deliveries WHERE first_run_id = $1 AND status = 'queued'`, [run])).toEqual([{ lease_until: null }]);
+    expect(await statuses(run)).toEqual({ accepted: 10, unsent: 40 });
+    expect(await q(`SELECT DISTINCT lease_until, status_at IS NOT NULL AS at FROM deliveries WHERE first_run_id = $1 AND status = 'unsent'`, [run])).toEqual([{ lease_until: null, at: true }]);
     expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: state }]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
   });
 
-  it.each(['stopped', 'halted'])('a %s run is never finished, even with every row counted (P-10 finish is for running runs only)', async (state) => {
+  it('the stop job passing a chunk before its result write strands nothing: the write sees the run stopped (SA-54 §3.2 race)', async () => {
+    const { run, campaign } = await running(50);
+    const ses = sesCalling(async (n) => {
+      if (n !== 3) return;
+      await q(`UPDATE campaign_runs SET status = 'stopped', stopped_at = now() WHERE id = $1`, [run]);
+      // The stop job runs now: no queued rows in this chunk (all claimed), three calls hold rows, so it retries.
+      await expect(stopRun({ db: app.db, send: recorder }, run)).rejects.toThrow('still being sent');
+    });
+    await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: false });
+    expect(await statuses(run)).toEqual({ accepted: 10, unsent: 40 });
+    expect(await stopRun({ db: app.db, send: recorder }, run)).toEqual({ finished: true });
+    expect(await q(`SELECT status, finished_at IS NOT NULL AS f FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: 'stopped', f: true }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]); // the route sets `stopped`; not called here
+  });
+
+  it.each(['stopped', 'halted'])('a %s run is never `done`, even with every row counted (P-10 finish is for running runs only)', async (state) => {
     const { run, campaign } = await running(3);
     // Every row goes out, then the run leaves `running` before the chunk's finish check.
     const ses = sesCalling(async (n) => n === 3 && q(`UPDATE campaign_runs SET status = $2 WHERE id = $1`, [run, state]));
@@ -270,18 +289,10 @@ describe('send processor', () => {
   it('a row an event already moved is left alone by the result write (P-8 revised, R20)', async () => {
     const { run, campaign } = await running(5);
     campaigns = []; // the stand-in event below writes no counter, so R30 doesn't apply here
-    let moved = false;
-    const clock = {
-      now: () => Date.now(),
-      sleep: async (ms: number) => {
-        if (!moved) {
-          moved = true; // between the claim and the result write, as the ingest may (P-8)
-          await q(`UPDATE deliveries SET status = 'delivered' WHERE first_run_id = $1 AND import_row_no = 2`, [run]);
-        }
-        await sleep(ms);
-      },
-    };
-    await sendChunk(deps({ clock, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: false });
+    // Between the claim and the result write, as the ingest may (P-8). On the SES call, not a pacing sleep:
+    // under load the pacing can have no wait left, and the event would never land (FE-95 full-suite flake).
+    const ses = sesCalling(async (n) => n === 1 && q(`UPDATE deliveries SET status = 'delivered' WHERE first_run_id = $1 AND import_row_no = 2`, [run]));
+    await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: false });
     expect(await q(`SELECT status, sent_at, provider_message_id FROM deliveries WHERE first_run_id = $1 AND import_row_no = 2`, [run])).toEqual([
       { status: 'delivered', sent_at: null, provider_message_id: null },
     ]);

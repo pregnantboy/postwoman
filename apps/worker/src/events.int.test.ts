@@ -1,11 +1,13 @@
 import type { AddressInfo } from 'node:net';
 import { GetQueueAttributesCommand, SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
-import { createDb, createWriterDb, runMigrations } from '@postwoman/core';
+import { createDb, createWriterDb, runMigrations, type JobsQueue } from '@postwoman/core';
 import { createFakeSes, startElasticMq, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startEventsConsumer } from './events.js';
+
+const jobs = { add: async () => undefined } as unknown as JobsQueue; // the halt check's stop job
 
 // FE-54 end to end: fake SES → ElasticMQ provider-events → the consumer → Postgres (infra.md §6.2, E5, E11).
 let pgc: TestPostgres;
@@ -69,7 +71,7 @@ it('applies events from the queue, deletes them, leaves an unreadable one, and s
 
   const logs: string[] = [];
   const logger = pino({ level: 'debug' }, { write: (line: string) => void logs.push(line) });
-  const consumer = startEventsConsumer({ db: app.db, sqs, queueUrl: mq.queueUrl('provider-events'), logger }, 2);
+  const consumer = startEventsConsumer({ db: app.db, sqs, queueUrl: mq.queueUrl('provider-events'), logger, jobs }, 2);
   await until(async () => (await q(`SELECT array_agg(status ORDER BY id) s FROM deliveries`))[0].s.join() === 'delivered,bounced');
   expect((await q(`SELECT recipient_normalised FROM email_blacklist`)).map((r) => r.recipient_normalised)).toEqual(['bounce@simulator.amazonses.com']);
 

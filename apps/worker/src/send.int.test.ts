@@ -56,7 +56,7 @@ afterEach(async () => {
     SELECT c.id,
       (SELECT coalesce(jsonb_object_agg(status, n), '{}') FROM (SELECT status, count(*)::int n FROM deliveries WHERE campaign_id = c.id AND status NOT IN ('queued', 'sending') GROUP BY status) x) AS rows,
       (SELECT jsonb_strip_nulls(jsonb_build_object('accepted', nullif(sum(accepted), 0), 'failed', nullif(sum(failed), 0), 'unconfirmed', nullif(sum(unconfirmed), 0))) FROM campaign_stats_shards WHERE campaign_id = c.id) AS counted,
-      (SELECT coalesce(sum(recipient_count), 0)::int FROM campaign_runs WHERE campaign_id = c.id) - (SELECT count(*)::int FROM deliveries WHERE campaign_id = c.id AND status IN ('queued', 'sending'))
+      (SELECT coalesce(sum(recipient_count), 0)::int FROM campaign_runs WHERE campaign_id = c.id AND kind = 'initial') - (SELECT count(*)::int FROM deliveries WHERE campaign_id = c.id AND status IN ('queued', 'sending'))
         - (SELECT coalesce(sum(accepted + failed + unconfirmed), 0)::int FROM campaign_stats_shards WHERE campaign_id = c.id) AS gap
     FROM campaigns c`);
   for (const r of rows) {
@@ -230,6 +230,36 @@ describe('worker-send', () => {
       expect(fake.messages).toHaveLength(0);
       expect(await statuses(run)).toEqual({ queued: 60 });
       expect(await runState(run)).toBe(state);
+    } finally {
+      await s.close();
+    }
+  });
+
+  // S-055 end to end (SA-54 §3, §4): Stop holds the rest, the stop job finishes the run, Resume sends the rest once.
+  it('Stop mid-run, then Resume: every recipient gets exactly one email', { timeout: 120_000 }, async () => {
+    const s = await stack();
+    try {
+      const { campaign, run } = await sent(2000);
+      await delivery.enqueueMaterialise(s.jobs, run);
+      await until(async () => ((await statuses(run)).accepted ?? 0) >= 200);
+      const officer = { owner: { id: owner }, ip: null };
+      await delivery.stopCampaign(app.db, { campaignId: campaign, ...officer });
+      await delivery.enqueueStop(s.jobs, run);
+      await until(async () => (await q(`SELECT finished_at FROM campaign_runs WHERE id = $1`, [run]))[0].finished_at !== null);
+      const held = await statuses(run);
+      expect(held.queued ?? 0).toBe(0);
+      expect(held.sending ?? 0).toBe(0);
+      expect((held.accepted ?? 0) + (held.unsent ?? 0)).toBe(2000);
+      expect(held.unsent).toBeGreaterThan(0);
+      expect(fake.messages).toHaveLength(held.accepted!); // nothing reached SES unrecorded
+      expect(logs.filter((l) => l.event === 'stop_latency_ms').every((l) => (l.stop_latency_ms as number) < 5_000)).toBe(true);
+
+      const { runId } = await delivery.resumeCampaign(app.db, { campaignId: campaign, ...officer });
+      await delivery.enqueueMaterialise(s.jobs, runId);
+      await until(async () => (await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign]))[0].status === 'sent');
+      expect(await statuses(run)).toEqual({ accepted: 2000 });
+      expect(await stats()).toMatchObject({ accepted: 2000, duplicateDeliveryIds: [] });
+      expect(await runState(runId)).toBe('done');
     } finally {
       await s.close();
     }
