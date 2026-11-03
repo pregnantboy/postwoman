@@ -1,0 +1,150 @@
+"""UX-57 (S-070, D-022, D-146 (4)): the citizen unsubscribe page. Signed-out shell with the gov.sg masthead (V-6).
+Legacy: legacy/frontend/src/components/unsubscribe/Unsubscribe.tsx (reason before, then "Proceed to unsubscribe";
+"Excellent choice!" on subscribe back; one "Invalid unsubscribe request" error). New: unsubscribe first, the reason
+is optional and asked after (D-022). Every action is a plain <form method="post">, so it works without JS or cookies
+and each result is a full page of its own (SA-56). Copy is new; the README lists it."""
+from common import MARK, INFO, CHECK, SPIN
+from signedout import page
+
+STATES = ['landing', 'busy', 'unsubscribed', 'reason', 'reason-error', 'reason-thanks', 'reason-failed', 'resubscribing',
+          'subscribed', 'back-failed', 'already', 'invalid', 'rate-limited', 'error', 'test']
+SENDER = 'Ministry of Health'
+TOKEN = '/u/7kQ2xVb9'  # opaque token (S-070); never the citizen's address
+ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
+ds = lambda sts: f' data-show="{" ".join(sts)}"'
+
+OUT = ['unsubscribed', 'reason', 'reason-error', 'reason-thanks', 'reason-failed', 'resubscribing', 'back-failed', 'already']
+FORM_STATES = ['unsubscribed', 'reason', 'reason-error', 'reason-failed']
+SCOPE = f'You won’t get more emails through Postman from the {SENDER} team that sent this one.'
+
+REASONS = [
+    ('none', 'I don’t want these emails any more'),
+    ('never', 'I never signed up for these emails'),
+    ('inappropriate', 'The emails are inappropriate'),
+    ('spam', 'The emails look like spam'),
+    ('other', 'Another reason'),
+]
+
+
+def radios():
+    """Nothing picked in `unsubscribed`; "Another reason" picked, its box open, in the other form states."""
+    out = ''.join(f'<label class="check radio"><input type="radio" name="reason" value="{v}"><span>{t}</span></label>' for v, t in REASONS[:-1])
+    v, t = REASONS[-1]
+    out += f'<label class="check radio"{ds(["unsubscribed"])}><input type="radio" name="reason" value="{v}"><span>{t}</span></label>'
+    out += f'<label class="check radio"{ds(FORM_STATES[1:])}><input type="radio" name="reason" value="{v}" checked><span>{t}</span></label>'
+    return out
+
+
+def other_box():
+    return f'''<div class="field-row other"{ds(['reason', 'reason-error', 'reason-failed'])}>
+          <label for="other">Tell us more</label>
+          <p class="hint" id="other-hint">Up to 500 characters. Don’t include personal details.</p>
+          <p class="err" id="other-err" role="alert"{ds(['reason-error'])}>{ALERT}<span>Write your reason, or choose another option.</span></p>
+          <textarea class="input" id="other" name="other" rows="3" maxlength="500" aria-describedby="other-hint"{ds(['reason', 'reason-failed'])}>You email me twice a week.</textarea>
+          <textarea class="input" rows="3" maxlength="500" aria-label="Tell us more" aria-invalid="true" aria-describedby="other-err other-hint"{ds(['reason-error'])}></textarea>
+        </div>'''
+
+
+body = f'''<main id="main" class="so">
+  <div class="so__col">
+    <p class="wordmark so__mark">{MARK}Postman</p>
+
+    <form class="card" method="post" action="{TOKEN}"{ds(['landing', 'busy'])}>
+      <h1>Unsubscribe from these emails?</h1>
+      <p>You’ll stop getting emails from the {SENDER} team that sent you this one. Other government emails aren’t affected.</p>
+      <button class="btn btn--primary btn--lg btn--block" type="submit"{ds(['landing'])}>Unsubscribe</button>
+      <button class="btn btn--primary btn--lg btn--block is-busy" type="submit" aria-disabled="true"{ds(['busy'])}>{SPIN}Unsubscribing…</button>
+      <p class="muted small">Changed your mind? Close this page. Nothing changes until you press Unsubscribe.</p>
+    </form>
+
+    <div class="card"{ds(OUT)}>
+      <div class="done" role="status"><span class="tick">{CHECK}</span><h1 tabindex="-1"{ds([s for s in OUT if s != 'already'])}>You’re unsubscribed</h1><h1 tabindex="-1"{ds(['already'])}>You’re already unsubscribed</h1></div>
+      <p>{SCOPE}</p>
+
+      <form class="reason" method="post" action="{TOKEN}/reason" novalidate{ds(FORM_STATES)}>
+        <div class="note note--error" role="alert"{ds(['reason-failed'])}>{ALERT}<p>We couldn’t send your reason. You’re still unsubscribed. Try again, or leave it.</p></div>
+        <fieldset>
+          <legend>Tell us why <span class="muted">(optional)</span></legend>
+          <p class="hint">It helps {SENDER} send better emails. You don’t have to answer.</p>
+          {radios()}
+        </fieldset>
+        {other_box()}
+        <button class="btn btn--primary" type="submit">Send reason</button>
+      </form>
+      <p class="note note--ok"{ds(['reason-thanks'])}>{CHECK}<span>Thanks for telling us.</span></p>
+
+      <form class="back" method="post" action="{TOKEN}/resubscribe"{ds([s for s in OUT if s != 'resubscribing'])}>
+        <div class="note note--error" role="alert"{ds(['back-failed'])}>{ALERT}<p>We couldn’t subscribe you back. You’re still unsubscribed. Try again in a few minutes.</p></div>
+        <p class="muted small">Unsubscribed by mistake?</p>
+        <button class="btn btn--sm" type="submit">Subscribe me back</button>
+      </form>
+      <div class="back"{ds(['resubscribing'])}>
+        <p class="muted small">Unsubscribed by mistake?</p>
+        <button class="btn btn--sm is-busy-sm" type="button" aria-disabled="true">{SPIN}Subscribing you back…</button>
+      </div>
+    </div>
+
+    <form class="card" method="post" action="{TOKEN}"{ds(['subscribed'])}>
+      <div class="done" role="status"><span class="tick">{CHECK}</span><h1 tabindex="-1">You’re subscribed again</h1></div>
+      <p>You’ll keep getting emails from the {SENDER} team that sent you this one.</p>
+      <button class="btn btn--sm" type="submit">Unsubscribe</button>
+    </form>
+
+    <div class="card"{ds(['invalid'])}>
+      <h1>This link doesn’t work</h1>
+      <p>It may be out of date, or only part of it was copied. Nothing was changed.</p>
+      <p>To unsubscribe, use the Unsubscribe link in the latest email you got. Or reply to that email and ask the sender to stop emailing you.</p>
+    </div>
+
+    <div class="card"{ds(['rate-limited'])}>
+      <h1>Too many tries</h1>
+      <div class="note note--error" role="alert">{ALERT}<p>Too many requests came from your network. Wait a few minutes, then try again.</p></div>
+      <a class="btn btn--primary btn--lg btn--block" href="{TOKEN}">Try again</a>
+    </div>
+
+    <div class="card"{ds(['error'])}>
+      <h1>Something went wrong</h1>
+      <div class="note note--error" role="alert">{ALERT}<p>We couldn’t unsubscribe you. Try again in a few minutes.</p></div>
+      <form method="post" action="{TOKEN}"><button class="btn btn--primary btn--lg btn--block" type="submit">Try again</button></form>
+    </div>
+
+    <div class="card"{ds(['test'])}>
+      <h1>This is a test email</h1>
+      <div class="note">{INFO}<p>Unsubscribe links in test emails don’t change anything. People who get the real email can unsubscribe from it.</p></div>
+    </div>
+
+    <p class="tagline muted">Postman is how Singapore government agencies email the public.</p>
+  </div>
+</main>'''
+
+CSS = '''  .card { display: grid; gap: var(--space-md); justify-items: start; }
+  .card h1 { margin-bottom: 0; }
+  .card > p, .card form > p { max-width: 60ch; }
+  .card > form:not(.reason):not(.back) { display: contents; }
+  .btn--block { width: 100%; }
+  .is-busy[aria-disabled="true"] { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-accent-ink); cursor: progress; }
+  .is-busy-sm[aria-disabled="true"] { cursor: progress; }
+  .so__mark { margin: 0; }
+  .small { font-size: var(--text-sm); }
+  /* The outcome line: a tick in the ok tone beside the h1, so it isn't colour alone */
+  .done { display: flex; align-items: center; gap: var(--space-sm); }
+  .done .tick { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--color-ok-soft); border: var(--rule-hair) solid var(--color-ok-rule); color: var(--color-ok); }
+  .done h1:focus { outline: none; }
+  /* The optional reason, ruled off below the outcome */
+  .reason { display: grid; gap: var(--space-sm); justify-items: start; width: 100%; padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+  .reason fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0; }
+  .reason legend { font-weight: 600; padding: 0; }
+  .reason .hint { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-3xs) 0 var(--space-2xs); }
+  .radio { font-weight: 400; align-items: start; padding-block: var(--space-2xs); min-height: 44px; }
+  .radio input { margin-top: var(--space-3xs); flex: none; }
+  .other { width: 100%; }
+  .other textarea { min-height: 5.5rem; padding-block: var(--space-xs); resize: vertical; }
+  .field-row .err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); }
+  .field-row .err .icon { margin-top: var(--space-3xs); }
+  .note--ok { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; }
+  .back { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); width: 100%; padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+  .back .note { flex-basis: 100%; }
+  .tagline { text-align: center; font-size: var(--text-sm); }'''
+
+page('unsubscribe.html', 'Unsubscribe', 'The citizen unsubscribe page (UX-57, S-070): every state, signed out with the gov.sg masthead.',
+     STATES, 'landing', body, CSS)
