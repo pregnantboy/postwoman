@@ -163,7 +163,7 @@ test('another tab saved first: nothing is overwritten, the officer copies and lo
   await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('From the other tab');
   await expect(page.getByRole('textbox', { name: 'Subject' })).not.toHaveAttribute('readonly', '');
   await expect(page.getByRole('heading', { level: 1, name: 'Two tabs' })).toBeFocused();
-  await expect(page.getByRole('status').filter({ hasText: 'Loaded the version saved at' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Loaded the version saved at' })).toHaveText(/^Loaded the version saved at \d{1,2}:\d{2} [ap]m SGT\.$/);
   await expect(page.getByRole('region', { name: 'Your earlier changes (not saved)' })).toContainText('From this tab');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('region', { name: 'Your earlier changes (not saved)' })).toBeHidden();

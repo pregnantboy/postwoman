@@ -382,7 +382,7 @@ function Conflict({
       setLoadFailed(false);
       setLoaded(latest.updatedAt);
       onLoaded(latest);
-      setStatus(`Loaded the version saved at ${clock(new Date(latest.updatedAt).getTime())}.`);
+      setStatus(`Loaded the version saved at ${clock(new Date(latest.updatedAt).getTime())} SGT.`);
       document.querySelector<HTMLElement>('main h1')?.focus();
     } catch {
       setLoadFailed(true);
