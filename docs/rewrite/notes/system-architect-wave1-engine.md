@@ -55,7 +55,7 @@ stateDiagram-v2
   |---|---|---|---|---|
   | `materialising` | Starting | — | — | — |
   | `running` | Sending | yes | — | — (PM ruling: no Download while sending) |
-  | `stopped`, no `finished_at` | Stopping | — | — | yes |
+  | `stopped`, no `finished_at` | Stopping | — | — | — (UX-58 mockup, as built in 02a209a) |
   | `stopped` | Stopped | — | yes | yes |
   | `halted`, no `finished_at` | Halted, counts still settling | — | — | yes |
   | `halted` | Halted, with H and S and the next steps (§5) | — | yes | yes |
