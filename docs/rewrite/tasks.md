@@ -1,13 +1,12 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-11-01, S-132 + S-033 phase started, D-132)
+## Resume here (2026-11-03, S-132 + S-033 phase built; awaiting the human's review)
 
-- **State:** Phase S-132 + S-033 kicked off from `docs/rewrite/S132-KICKOFF.md`; plan and rulings in D-132. Build v4 is accepted (D-131).
-- **Now:** S-033 done (D-136). S-132 build under way after the human's go-ahead with email A: FE-84, FE-85, FE-91, FE-92; then UX-54, UX-55, IE-45, SA-52.
-- **Gate:** passed (D-136). Ask before stopping the local stack. No push, no PR.
-- **Stack:** refreshed and running (human OK 2026-11-01): api :3002, worker on the new image, migration 0009 applied, inbox :8005.
-- **Open:** Q-I18; infra.md §13 Pulumi items; a real screen-reader pass;
-  untracked `.hallmark/` folders.
+- **State:** S-033 and S-132 are built and reviewed. Every task in the phase table is done. SA-52 passed at af36ae9 (code 634c01a): stack e2e 57/0, mocked e2e 62, unit 712, int 241, all first-run passes (1d80a63).
+- **Decisions:** D-132..D-144. D-144 sets the test-scope tiers for future phases.
+- **Budgets:** home JS 147.2 of 150 kB (D-142: more than about 1 kB on `/` needs a lazy route first), CSS 10.1/15, fonts 75.1/150, editor chunk 142.5/150.
+- **Stack:** running (api :3002, inbox :8005, web :3000 from fullstack-engineer). Ask before stopping it. No push, no PR.
+- **Open:** Q-I18; S-070 one-click unsubscribe before any citizen send; S-133 Gmail size warning; a real screen-reader pass; the human's email-client check for S-034; untracked `.hallmark/` folders; S-033 I5/I6 are review checks, not tests.
 - **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2; PM address `team-lead`.
 
 # S-132 + S-033 (D-132): remaining surfaces in Envelope, server-side image hosts
@@ -40,7 +39,7 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| PM-5 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | ongoing |
+| PM-5 | Rulings and decision log | messages from the team | `decisions.md` | Every disagreement settled and logged | done (D-132..D-144) |
 | PM-6 | Human gate on the S-132 mockups and the email design | UX-52, UX-53, FE-82, FE-90, SA-50, IE-44 | Envelope Mockups artifact republished | Human go-ahead (or changes) logged before any S-132 code | done (D-136: go, email A) |
 
 ## S-132 + S-033: system-architect
@@ -52,7 +51,7 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | SA-49 | Cross-review IE-41 | infra-expert's IE-41 ruling | message to infra-expert and `team-lead` | Agree or disagree per point (incl. `data:` and the app origin in the preview CSP) | done (agrees with IE-41) |
 | SA-50 | Drift check of the S-132 mockups | UX-52, UX-53; checklist; D-052 (sign-in), D-128/D-129 (lazy editor), S-034 | messages; checklist additions for sign-in, editor dialogs, email | Every safety behaviour and copy meaning kept or a deliberate change sent to `team-lead`; new invariants added to the checklist | done (checklist I da1bf5b, J d5ca591) |
 | SA-51 | Review S-132 build ranges | FE-83..FE-86, FE-91..FE-93 commits | messages | Pass/fail with file:line; no behaviour change outside the decisions | done (every S-132 range passes) |
-| SA-52 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test | todo |
+| SA-52 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test | done (1d80a63 at af36ae9; 57/0 stack, first-run) |
 
 ## S-132 + S-033: infra-expert
 
