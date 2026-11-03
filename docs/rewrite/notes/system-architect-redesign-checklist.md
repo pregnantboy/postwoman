@@ -50,7 +50,7 @@ Paths below are under `apps/web/`.
 |---|---|---|---|---|
 | C1 | D-009 | Confirm names campaign, From (with "via Postman"), subject, count **and** file ("3 from flu-oct.csv"), and Starts "Now" | `send.spec.ts:71` (asserts the `definition` list in order) | covered (see PM note P1 on "channel") |
 | C2 | J5 | Opens with focus on Go back (the safe choice); Escape returns to Send with focus on Send | `send.spec.ts:70`, `:75-77` | covered |
-| C3 | D-009 | "Once sending starts, you can't stop it or take emails back." is shown beside the buttons | `send.spec.ts:72` | covered |
+| C3 | D-009, D-148 | "Emails already sent can't be taken back. You can stop the rest." is shown beside the buttons (changed from "…you can't stop it…" once Stop exists, 4b95bcb) | `e2e-stack/send.spec.ts:66` | covered |
 | C4 | D-106 (2), (5) | No current test: a note ("No test sent yet." / "Message changed since your last test.") and an unticked "Send without a test" box; the dialog's description includes the note | `send.spec.ts:281-290`, `:328-343` | covered |
 | C5 | D-106 (5) | Unticked, Send is `aria-disabled` and described "Tick the box to continue."; pressing it **makes no request**, shows the reason and focuses the box (`aria-invalid`) | `send.spec.ts:294-305` (counts POSTs = 0) | covered |
 | C6 | D-106 (3) | Ticked, the request carries `sendWithoutTest: true`; the box is unticked again on every open | `send.spec.ts:307-320` | covered |
@@ -650,7 +650,7 @@ radius, heading scale, cell `<p>` margins, and table border colour and header fi
 |---|---|---|---|---|
 | I1 | D-085 | Masthead first and always on, text "Singapore Government emails are sent from .gov.sg addresses", crest from `${assetOrigin}/email/sg-crest-red-32.png` | `theme/index.test.ts:113` + snapshot | pass (A, B) |
 | I2 | P-16, D-091 | Preheader = preview text if set, else the body's text cut at 200 characters on a space (`preheaderOf`); then the zero-width spacer | snapshot | pass. The mockup hard-codes its preheader (`_gen/email.py:8`); FE-92 keeps `preheaderOf`, not the mock's text |
-| I3 | S-034 | Footer: `sentBy()`, `FOOTER_NOTICE`, Unsubscribe link to the per-recipient `unsubLink`, `BUILT_BY`, all verbatim; the text part carries the same lines | snapshot | pass |
+| I3 | S-034, D-148 | Footer: `sentBy()`, then "Don't want emails like this? Unsubscribe" to the per-recipient `unsubLink` (moved before the notice, 9a427cd), `FOOTER_NOTICE`, `BUILT_BY`, all verbatim; the text part carries the same lines | snapshot | pass |
 | I4 | theme test | `fromName` is escaped wherever it's shown (footer, and B's letterhead if chosen) | `theme/index.test.ts:103-106` | B: FE-92 adds the letterhead to that test, and leaves the row out when `fromName` is blank, as drawn |
 | I5 | H8, D-085 (3) | No `@font-face`, `@import`, CSS variables or non-PNG images; no web font loaded | none | pass (grep of both files: 0). Add a theme unit assertion in FE-92, since this phase touches the theme (H8's condition) |
 | I6 | D-127, S-033 | The theme adds no image but the crest; officer images are only what S-033 allows | S-033 tests (FE-88) | pass |
@@ -774,3 +774,5 @@ re-checked.
 | K20 | SA-54 §6 | The report streams from the reader in keyset pages and includes `skipped_*` rows. Every cell goes through `csvCell`. After redaction it's 410 | none yet (FE-96) |
 | K21 | SA-54 §7 | Redaction deletes `deliveries` and `import_rows` only, 30 days after the latest run's `finished_at` (stopped included). Never `suppressions` or `email_blacklist` | none yet |
 | K22 | SA-54 §2 | The status page shows each run state as the SA-54 table says (Starting, Sending, Stopping, Stopped, Halted, Sent). `phaseOf` no longer maps stopped or halted to Sending | `run-status.spec.ts` (FE-98) |
+| K23 | D-148, FE-104 | The page has no script and no inline style (CSP `default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`). "Tell us more" is hidden by CSS `:has()` inside `@supports`, so a browser without `:has()` always shows it: it fails open and needs no JS | `unsubscribe.int.test.ts` (greps for inline style and script) |
+| K24 | FE-104 | A Redis or DB failure never shows the citizen JSON. Each action fails to its own page (`error`, `reason-failed` keeping the text, `back-failed`); one-click gets a 500 in text; logs carry no error object | `unsubscribe.int.test.ts` "Redis down", "database down" |
