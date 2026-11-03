@@ -3,7 +3,7 @@
 ## Resume here (2026-11-03, P0 wave 1 started, D-146)
 
 - **State:** P0 wave 1 (safe to send to citizens) is planned below and the team is spawned. No real citizen campaign before wave 1 is done. Wave 2 (S-032, S-042, S-043, S-054, S-061, S-072, S-080, S-082) is planned here only after wave 1 lands.
-- **Decisions:** D-146 (phase plan and scope rulings), D-147 (design rulings: plain-HTML unsubscribe page, 5% halt). D-144 test tiers apply.
+- **Decisions:** D-146 (phase plan and scope rulings), D-147 (design rulings: plain-HTML unsubscribe page, 5% halt), D-148 (go-ahead for wave 1 screens). D-144 test tiers apply.
 - **Budgets:** home JS 147.2 of 150 kB (D-142), CSS 10.1/15, fonts 75.1/150, editor chunk 142.5/150.
 - **Stack:** state unknown at the start of this phase. Check `docker compose ps`; ask `main` (the PM), who asks the human, before starting or stopping it.
 - **Open:** Q-032 (import legacy's SES suppression list) bears on S-063; S-133 Gmail size warning; a real screen-reader pass; the human's email-client check for S-034; untracked `.hallmark/` folders.
@@ -83,7 +83,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
 | PM-7 | Rulings and decision log | SA-53, SA-54, IE-47 and their cross-reviews; messages | `decisions.md` | Each note ruled before its build starts; every disagreement settled and logged objectively | ongoing (D-146, D-147) |
-| PM-8 | Human gate on the wave 1 mockups | UX-57 (first), UX-58; FE-97, FE-103, SA-56, IE-50 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the unsubscribe page, footer or status-page states | shown to the human (Envelope Mockups v15); waiting for go-ahead |
+| PM-8 | Human gate on the wave 1 mockups | UX-57 (first), UX-58; FE-97, FE-103, SA-56, IE-50 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the unsubscribe page, footer or status-page states | done (D-148: go, as drawn) |
 | PM-9 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md` (stop is now possible; unsubscribe built), `legacy-inventory.md` | Statuses and AC match what was built | todo |
 | PM-10 | Plan wave 2 | wave 1 outcome | `tasks.md` wave 2 tables | Written after wave 1 lands, not before | todo |
 
@@ -127,7 +127,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | FE-95 | Build S-055 and S-057 engine | SA-54 as ruled by `main`; migration `0011` after fullstack-engineer-2's `0010` | `apps/worker/`, `packages/core/src/delivery/`, `apps/api/src/run.ts`, tests | API and worker only, no status-page UI: Stop holds within 5 s p95 (measured on the stack as SA-54 says); Resume; halt at > 10 and > 10% hard bounces; audit rows; unit and int tests; one stack run per batch | in progress (9cebd28 migration 0011; rest uncommitted) |
 | FE-96 | Build S-062 report export and retention | SA-54, IE-47 as ruled | `packages/core/src/delivery/report*.ts`, api report route, nightly jobs, tests | CSV with recipient, status, reason, time, incl. `skipped_*` rows; streams 1M rows; recipient data deleted 30 days after sending; weekly digest; no UI yet | in progress (D-147) |
 | FE-97 | Buildability check of UX-58 | `status.html`; IE-49 | message to ux-designer and `main` | Each state mapped to code and API; anything unbuildable or over budget named with an option | done (all buildable; PM rulings sent) |
-| FE-98 | Status page in Envelope (after PM-8) | `status.html` as approved | `RunStatus.tsx`, `StatusBadge.tsx`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | todo |
+| FE-98 | Status page in Envelope (after PM-8) | `status.html` as approved | `RunStatus.tsx`, `StatusBadge.tsx`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | in progress (D-148) |
 | FE-99 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; lint, typecheck, unit, stack e2e and budgets green | todo |
 
 ## Wave 1: fullstack-engineer-2 (S-070, S-063, S-053; unsubscribe page, footer)
@@ -138,7 +138,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | FE-101 | Build S-063 and S-053 | SA-53 as ruled; migration `0010` | `packages/core/src/delivery/events.ts`, `classify.ts`, `materialise.ts`, `packages/core/src/suppression/`, tests | Hard bounces and complaints blacklist; blacklisted and unsubscribed recipients written as `skipped_*` rows at materialise; review panel counts unchanged or as ruled; int tests; one stack run per batch | done (6f0afec, 8fdfcd1, 7f96653; SA-57 pass on the first two) |
 | FE-102 | Build S-070 server half | SA-53, IE-47 as ruled | `apps/api/src/` unsubscribe routes, `packages/core/src/suppression/`, send path headers, `packages/contracts/`, tests | Opaque per-delivery tokens; `List-Unsubscribe` and `List-Unsubscribe-Post` on every campaign email; POST works without JS or cookies; officer-scope suppression written and audited; subscribe-back lifts it; per-IP 429; placeholder link gone; no page UI yet | in progress |
 | FE-103 | Buildability check of UX-57 | `unsubscribe.html`, `email.html` footer; IE-49 | message to ux-designer and `main` | Each state mapped to code; lazy-route plan; footer mapped to `theme/index.ts`; risks named with options | done (all states buildable as api HTML; PM rulings sent) |
-| FE-104 | Unsubscribe page and footer (after PM-8) | `unsubscribe.html`, `email.html` as approved; D-147 (1) | api route + plain-HTML template, `packages/templating/src/theme/`, tests | Served by the api with no JS (D-147); every state at 1280 and 320; works at 320 with no sign-in; snapshot and fake-inbox render checked; mocked e2e, axe, screenshots | todo |
+| FE-104 | Unsubscribe page and footer (after PM-8) | `unsubscribe.html`, `email.html` as approved; D-147 (1) | api route + plain-HTML template, `packages/templating/src/theme/`, tests | Served by the api with no JS (D-147); every state at 1280 and 320; works at 320 with no sign-in; snapshot and fake-inbox render checked; mocked e2e, axe, screenshots | in progress (D-148) |
 | FE-105 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing to `main`; gates green | todo |
 
 # S-132 + S-033 (D-132): remaining surfaces in Envelope, server-side image hosts
