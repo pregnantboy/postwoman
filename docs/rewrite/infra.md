@@ -606,7 +606,14 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
   `express.static` serves files as they are (`apps/api/src/spa.ts`), the ALB doesn't compress, and there is no
   CloudFront (D-027). So an officer's browser downloads the raw bytes: about 459 kB of home JS, not the 147.2 kB gzip
   that D-075 budgets. The budgets are still the right yardstick, but the wire size is about 3 times higher. This dates
-  from S-014, not wave 1; option to `main` (IE-51).
+  from S-014, not wave 1. **Ruled (`main`, after IE-51): option (a), compress static assets only**, in FE-99
+  (fullstack-engineer) before the combined stack run:
+  - precompress `.br` and `.gz` at build;
+  - serve them for `/assets/*` with `Content-Encoding` and `Vary: Accept-Encoding`, the raw file as fallback;
+  - leave JSON, `index.html`, the report stream and the unsubscribe token pages uncompressed. Static files hold no
+    secrets, so there is no BREACH exposure.
+
+  Nothing changes in Pulumi. IE-52 rechecks the wire size of home JS once FE-99 lands.
 
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
