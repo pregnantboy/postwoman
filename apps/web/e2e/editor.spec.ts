@@ -322,9 +322,13 @@ test('image dialog: modal, each error on its field, a field-only address, Escape
   await src.fill('file.go.gov.sg/crest.png');
   await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(src).toHaveAccessibleDescription(/Enter the full image address, starting with https:\/\/\.$/);
-  // Decorative: the alt text field can't be used.
+  // Decorative: the alt text field can't be used, and its error goes, since ticking is the fix (D-140 (1)).
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await expect(alt).toHaveAttribute('aria-invalid', 'true');
   await dialog.getByRole('checkbox', { name: 'The image is decorative (no alt text)' }).check();
   await expect(alt).toBeDisabled();
+  await expect(alt).not.toHaveAttribute('aria-invalid');
+  await expect(dialog.getByText(/Describe the image/)).toHaveCount(0);
   await dialog.getByRole('checkbox', { name: 'The image is decorative (no alt text)' }).uncheck();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

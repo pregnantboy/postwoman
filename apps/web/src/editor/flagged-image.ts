@@ -4,9 +4,10 @@ import { imageHost, isAllowedImageSrc } from '@postwoman/contracts';
 // in the editor and the idle body, never fetched. Stored HTML is untouched; the message flag says how to fix it.
 // Kept out of extensions.ts so the idle body (CampaignLayout's chunk) doesn't pull in the editor.
 
-/** The box for `src`, or null if a message may load it. */
+/** The box for `src`, or null if a message may load it or it is empty. */
 export function flaggedImage(doc: Document, src: string): HTMLElement | null {
-  if (isAllowedImageSrc(src.trim())) return null;
+  // An empty src loads nothing, and the blocker skips it too (blockers.ts imageProblemOf), so no box (D-140 (3)).
+  if (!src.trim() || isAllowedImageSrc(src.trim())) return null;
   const host = imageHost(src.trim());
   const text = host ? `Image from ${host}` : 'Image without a web address';
   const box = doc.createElement('span');

@@ -725,7 +725,16 @@ function ImageDialog({ editor, at, close }: { editor: Editor; at: At; close: (in
       <FieldInput name="src" label="Image address" hint={`Upload the image to ${IMAGE_HOSTS[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
       {/* Unavailable but still focusable, so its hint is heard (editor.html#image-decorative). */}
       <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} readOnly={decorative} aria-disabled={decorative || undefined} />
-      <Check id="rte-decorative" label="The image is decorative (no alt text)" checked={decorative} onChange={(e) => setDecorative(e.target.checked)} />
+      <Check
+        id="rte-decorative"
+        label="The image is decorative (no alt text)"
+        checked={decorative}
+        onChange={(e) => {
+          setDecorative(e.target.checked);
+          // Ticking it is the fix the alt error asks for, so the error goes (D-140 (1)).
+          if (e.target.checked) setErrors((was) => ({ ...was, alt: null }));
+        }}
+      />
       <FieldInput name="link" label="Link to (optional)" hint="Where the image goes when clicked: a web address or a field" />
     </Dialog>
   );
