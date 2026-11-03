@@ -65,9 +65,12 @@ const STYLES = [
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform);
 
-/** Toolbar button (visual-design.md §7): 32 px, 6 px radius; pressed blue wash + navy; unavailable muted. */
+/**
+ * Toolbar button (editor.html): 32 px, 4 px radius, 16 px icons at weight 400, the same as the idle toolbar
+ * (MessageView.tsx IdleBody) so nothing moves when the editor wakes (D-133 (6)); pressed navy wash + navy.
+ */
 const TB =
-  'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-md border border-transparent text-sm font-medium text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent [&_svg]:size-[18px] [&_svg]:shrink-0';
+  'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-md border border-transparent text-sm text-foreground hover:bg-muted aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent [&_svg]:size-4 [&_svg]:shrink-0';
 const FIELD_ONLY = /^{{\s*\w+\s*}}$/;
 
 /** Field-only URLs stay as typed (legacy RichTextEditor.tsx:104-123); bare hosts get https://. */
@@ -398,7 +401,8 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
   const render = (item: Item, i: number) => {
       const props = {
         'data-tb': '',
-        className: item.outline ? cn(buttonVariants({ variant: 'outline', size: 'sm', unavailable: !!item.unavailable })) : cn(TB, (item.wide || i >= first) && 'px-2'),
+        // Insert field in navy, as idle (D-133 (6)); muted when it can't be used.
+        className: item.outline ? cn(buttonVariants({ variant: 'outline', size: 'sm', unavailable: !!item.unavailable }), !item.unavailable && 'text-primary') : cn(TB, (item.wide || i >= first) && 'px-2'),
         tabIndex: i === current ? 0 : -1,
         onFocus: () => {
           setActive(i);
@@ -546,7 +550,8 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss, 
         <ul
           role="menu"
           aria-label={String(button['aria-label']).split(':')[0]}
-          className={cn('absolute top-full z-20 mt-1 min-w-48 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg', end ? 'right-0' : 'left-0')}
+          // editor.html menus: card paper, the strong rule, 6 px radius, the letter shadow.
+          className={cn('absolute top-full z-20 mt-1 min-w-56 rounded-lg border border-input bg-card p-1 text-card-foreground shadow-letter', end ? 'right-0' : 'left-0')}
           ref={list}
           onKeyDown={onMenuKey}
         >
@@ -557,7 +562,7 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss, 
                 role={radio ? 'menuitemradio' : 'menuitem'}
                 aria-checked={radio ? !!it.checked : undefined}
                 tabIndex={-1}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:font-semibold focus-visible:text-primary aria-checked:font-semibold aria-checked:text-primary"
+                className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:text-primary aria-checked:font-semibold aria-checked:text-primary"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   it.run();
@@ -571,7 +576,7 @@ function MenuButton({ button, glyph, why, items, disabled, autoOpen, onDismiss, 
             </li>
           ))}
           {hint && (
-            <li role="none" aria-hidden="true" className="mt-1 border-t border-border px-2.5 pt-1.5 text-xs text-muted-foreground">
+            <li role="none" aria-hidden="true" className="mt-1 border-t border-border px-2 pt-1 text-xs text-muted-foreground">
               {hint}
             </li>
           )}
@@ -597,21 +602,22 @@ function Dialog({ title, submit, close, onSubmit, children }: { title: string; s
   return (
     <dialog
       ref={ref}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-border bg-popover p-6 text-popover-foreground shadow-lg backdrop:bg-foreground/45"
+      // Drawn as the app's sheet (editor.html dialogs, D-133): paper with a card footer, the sheet shadow, a
+      // transparent border that forced colours draws, and the sheet-in motion (instant under reduced motion).
+      className="m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-[34rem] overflow-y-auto rounded-lg border border-transparent bg-background p-0 text-foreground shadow-sheet animate-sheet-in backdrop:bg-foreground/45"
       aria-labelledby="rte-dialog-title"
       onCancel={(e) => {
         e.preventDefault();
         close();
       }}
     >
-      <form onSubmit={send} noValidate className="grid gap-4">
-        {/* Same as the app's DialogTitle (components/ui/dialog.tsx). */}
-        <h2 id="rte-dialog-title" className="font-display text-[1.75rem] leading-9 font-semibold">
+      <form onSubmit={send} noValidate>
+        <h2 id="rte-dialog-title" className="px-10 pt-6 pb-3 text-sheet font-semibold max-sm:px-4">
           {title}
         </h2>
-        {children}
-        {/* Safe button first, then the action (visual-design.md §7 Dialog). Enter still submits. */}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="grid gap-4 px-10 pt-3 pb-6 max-sm:px-4">{children}</div>
+        {/* Safe button first, then the action; at 320 they stack with the action on top. Enter still submits. */}
+        <div className="flex flex-wrap justify-end gap-3 border-t border-border bg-card px-10 py-4 max-sm:flex-col-reverse max-sm:px-4">
           <button type="button" className={cn(buttonVariants({ variant: 'outline' }))} onClick={close}>
             Cancel
           </button>
@@ -634,12 +640,14 @@ function FieldInput({ name, label, error, hint, ...rest }: { name: string; label
   );
 }
 
-/** Native checkbox, navy, 18 px, label to the right (visual-design.md §7). */
+/** Native checkbox, navy, 20 px in a 44 px row, label to the right (editor.html `.check`). */
 function Check({ id, label, ...rest }: { id: string; label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <div className="flex items-center gap-2">
-      <input id={id} type="checkbox" className="size-[18px] accent-primary" {...rest} />
-      <label htmlFor={id}>{label}</label>
+    <div className="flex min-h-11 items-center gap-3">
+      <input id={id} type="checkbox" className="size-5 cursor-pointer accent-primary" {...rest} />
+      <label htmlFor={id} className="cursor-pointer font-semibold">
+        {label}
+      </label>
     </div>
   );
 }
@@ -715,7 +723,8 @@ function ImageDialog({ editor, at, close }: { editor: Editor; at: At; close: (in
   return (
     <Dialog title="Add image" submit="Insert image" close={() => close(false)} onSubmit={onSubmit}>
       <FieldInput name="src" label="Image address" hint={`Upload the image to ${IMAGE_HOSTS[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
-      <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} disabled={decorative} />
+      {/* Unavailable but still focusable, so its hint is heard (editor.html#image-decorative). */}
+      <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} readOnly={decorative} aria-disabled={decorative || undefined} />
       <Check id="rte-decorative" label="The image is decorative (no alt text)" checked={decorative} onChange={(e) => setDecorative(e.target.checked)} />
       <FieldInput name="link" label="Link to (optional)" hint="Where the image goes when clicked: a web address or a field" />
     </Dialog>

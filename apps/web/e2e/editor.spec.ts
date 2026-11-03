@@ -12,7 +12,8 @@ import { gzipSync } from 'node:zlib';
 const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Message formatting' });
 const text = (page: Page) => page.getByRole('textbox', { name: 'Message' });
 const saved = (page: Page) => page.getByTestId('saved-html');
-const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+// After any entrance motion settles (the dialogs' sheet-in), so axe doesn't measure a fading colour.
+const axe = async (page: Page) => (await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))), expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]));
 
 /** Replaces the content with typed text, caret at the end. */
 async function type(page: Page, content: string) {

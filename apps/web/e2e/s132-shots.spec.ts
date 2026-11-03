@@ -141,3 +141,87 @@ test('error pages', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await shoot(page, 'errors-error');
 });
+
+// The editor's own states on the /editor harness (test build only). The sheet (idle toolbar, Loading editor…,
+// the flag above the body) is shot on the campaign page in e2e-stack/screenshots.spec.ts.
+test('editor: toolbar, menus and dialogs', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const text = page.getByRole('textbox', { name: 'Message' });
+  const dialog = page.getByRole('dialog');
+  const open = async (name: string) => {
+    await page.keyboard.press('Escape');
+    await text.click();
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(dialog).toBeVisible();
+  };
+  await page.goto('/editor');
+  // The harness's saved-HTML readout is one long line; wrapped so the page reflows at 320 like the app.
+  await page.addStyleTag({ content: 'pre { white-space: pre-wrap; word-break: break-all; }' });
+  await text.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+b');
+  await page.getByRole('button', { name: 'Bold' }).focus();
+  await shoot(page, 'editor-toolbar');
+  await page.getByRole('button', { name: 'Increase indent' }).focus();
+  await shoot(page, 'editor-unavailable-tip');
+  await page.getByRole('button', { name: /^Text style/ }).click();
+  await shoot(page, 'editor-menu-style');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Text colour/ }).click();
+  await shoot(page, 'editor-menu-colour');
+  await page.keyboard.press('Escape');
+
+  await text.click();
+  await page.keyboard.press('End');
+  await open('Link');
+  await shoot(page, 'editor-link-add');
+  await dialog.getByRole('button', { name: 'Insert link' }).click();
+  await shoot(page, 'editor-link-error');
+  await dialog.getByRole('textbox', { name: 'Web address' }).fill('https://www.healthhub.sg');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(dialog).toBeVisible();
+  await shoot(page, 'editor-link-edit');
+
+  await open('Image');
+  await shoot(page, 'editor-image-add');
+  const src = dialog.getByRole('textbox', { name: 'Image address' });
+  await src.fill('https://evil.example/poster.png');
+  await dialog.getByRole('textbox', { name: 'Alt text' }).fill('Flu jab poster');
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await shoot(page, 'editor-image-host');
+  await src.fill('flu-poster.png');
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await shoot(page, 'editor-image-format');
+  await src.fill('https://file.go.gov.sg/flu-poster-2026.png');
+  await dialog.getByRole('textbox', { name: 'Alt text' }).fill('');
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await shoot(page, 'editor-image-alt');
+  await dialog.getByRole('checkbox', { name: /decorative/ }).check();
+  await shoot(page, 'editor-image-decorative');
+
+  await page.keyboard.press('Escape');
+  await text.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('Clinic hours');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await shoot(page, 'editor-table-add');
+  await dialog.getByRole('spinbutton', { name: 'Rows' }).fill('30');
+  await dialog.getByRole('button', { name: 'Insert table' }).click();
+  await shoot(page, 'editor-table-error');
+  await dialog.getByRole('spinbutton', { name: 'Rows' }).fill('3');
+  await dialog.getByRole('button', { name: 'Insert table' }).click();
+  await expect(page.getByRole('group', { name: 'Table' })).toBeVisible();
+  await shoot(page, 'editor-toolbar-table');
+
+  await text.evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<p><img src="https://evil.example/poster.png" alt="Poster"></p>');
+    data.setData('text/plain', '');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await shoot(page, 'editor-image-flagged-box');
+});
