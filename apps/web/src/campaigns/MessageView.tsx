@@ -20,7 +20,7 @@ import {
   TableIcon,
   UnderlineIcon,
 } from 'lucide-react';
-import { IMAGE_HOSTS, PREVIEW_TEXT_MAX } from '@postwoman/contracts';
+import { PREVIEW_TEXT_MAX } from '@postwoman/contracts';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EditorHandle, Early, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
@@ -182,7 +182,6 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
             labelledBy="msg-body-label"
             describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined}
             fields={fields}
-            imageHosts={[...IMAGE_HOSTS]}
           />
         </div>
       )}

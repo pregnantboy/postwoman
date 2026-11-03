@@ -242,7 +242,11 @@ test('image dialog: allowed hosts only, alt text or decorative', async ({ page }
   await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(src).toBeFocused();
   await expect(src).toHaveAttribute('aria-invalid', 'true');
-  await expect(src).toHaveAccessibleDescription(/Use an image from file\.go\.gov\.sg/);
+  await expect(src).toHaveAccessibleDescription(/This image is on example\.com\. Images can only come from file\.go\.gov\.sg, .* or api\.postman\.gov\.sg, at an address starting with https:\/\/\.$/);
+  // An allowed host over http: is refused too (S-033, D-134 (3)).
+  await src.fill('http://file.go.gov.sg/crest.png');
+  await dialog.getByRole('button', { name: 'Insert image' }).click();
+  await expect(src).toHaveAccessibleDescription(/Enter the full image address, starting with https:\/\/\.$/);
   await src.fill('https://file.go.gov.sg/crest.png');
   await dialog.getByRole('textbox', { name: 'Alt text' }).fill('');
   await dialog.getByRole('button', { name: 'Insert image' }).click();

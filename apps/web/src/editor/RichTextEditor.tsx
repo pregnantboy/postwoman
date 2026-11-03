@@ -21,6 +21,7 @@ import {
   TableIcon,
   UnderlineIcon,
 } from 'lucide-react';
+import { IMAGE_HOSTS, IMAGE_HOSTS_RULE, imageHost, isAllowedImageSrc } from '@postwoman/contracts';
 import { Field } from '@/components/field';
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -76,17 +77,17 @@ export function linkHref(input: string): string {
   return `https://${url}`;
 }
 
-/** Error text, or null if the image URL is a field or on an allowed host (legacy utils/image.ts). The server checks again (S-033). */
-export function imageSrcError(src: string, hosts: string[]): string | null {
-  if (FIELD_ONLY.test(src.trim())) return null;
-  let url: URL;
-  try {
-    url = new URL(src.trim());
-  } catch {
-    return 'Enter the full image address, starting with https://.';
-  }
-  if (!/^https?:$/.test(url.protocol) || !hosts.includes(url.host)) return `Use an image from ${hosts.join(', ')}.`;
-  return null;
+/**
+ * The image dialog's error for an address, or null if a message may use it: the shared S-033 rule (https on
+ * one of IMAGE_HOSTS, or a field), so the dialog refuses exactly what test and send refuse (D-134, SA-47 J9).
+ */
+export function imageSrcError(src: string): string | null {
+  const value = src.trim();
+  if (isAllowedImageSrc(value)) return null;
+  const host = /^https?:\/\//i.test(value) ? imageHost(value) : undefined;
+  // Not a web address, or an allowed host over http:.
+  if (!host || (IMAGE_HOSTS as readonly string[]).includes(host)) return 'Enter the full image address, starting with https://.';
+  return `This image is on ${host}. ${IMAGE_HOSTS_RULE}`;
 }
 
 interface Props {
@@ -97,8 +98,6 @@ interface Props {
   labelledBy: string;
   /** Recipient columns for Insert field. */
   fields: string[];
-  /** Allowed image hosts (`URL.host`, so with port), from server config. */
-  imageHosts: string[];
   /** id of error text for the message, if any. */
   describedBy?: string;
   /** Sets aria-invalid; defaults to whether describedBy is set. */
@@ -127,7 +126,7 @@ export interface EditorHandle {
 }
 
 
-export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref, onReady, onSheet = false }: Props) {
+export function RichTextEditor({ value, onChange, labelledBy, fields, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref, onReady, onSheet = false }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -265,7 +264,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, imageHosts
         {said}
       </p>
       {editor && dialog === 'link' && <LinkDialog editor={editor} at={selection.current} close={close} />}
-      {editor && dialog === 'image' && <ImageDialog editor={editor} at={selection.current} hosts={imageHosts} close={close} />}
+      {editor && dialog === 'image' && <ImageDialog editor={editor} at={selection.current} close={close} />}
       {editor && dialog === 'table' && <TableDialog editor={editor} at={selection.current} close={close} />}
     </div>
   );
@@ -683,14 +682,14 @@ function LinkDialog({ editor, at, close }: { editor: Editor; at: At; close: (ins
   );
 }
 
-function ImageDialog({ editor, at, hosts, close }: { editor: Editor; at: At; hosts: string[]; close: (inserted: boolean) => void }) {
+function ImageDialog({ editor, at, close }: { editor: Editor; at: At; close: (inserted: boolean) => void }) {
   const [errors, setErrors] = useState<{ src?: string | null; alt?: string | null }>({});
   const [decorative, setDecorative] = useState(false);
   const onSubmit = (form: FormData) => {
     const src = String(form.get('src')).trim();
     const alt = decorative ? '' : String(form.get('alt')).trim();
     const next = {
-      src: src ? imageSrcError(src, hosts) : 'Enter the image address.',
+      src: src ? imageSrcError(src) : 'Enter the image address.',
       alt: !decorative && !alt ? 'Describe the image, or tick "The image is decorative".' : null,
     };
     setErrors(next);
@@ -715,7 +714,7 @@ function ImageDialog({ editor, at, hosts, close }: { editor: Editor; at: At; hos
   };
   return (
     <Dialog title="Add image" submit="Insert image" close={() => close(false)} onSubmit={onSubmit}>
-      <FieldInput name="src" label="Image address" hint={`Upload the image to ${hosts[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
+      <FieldInput name="src" label="Image address" hint={`Upload the image to ${IMAGE_HOSTS[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
       <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} disabled={decorative} />
       <Check id="rte-decorative" label="The image is decorative (no alt text)" checked={decorative} onChange={(e) => setDecorative(e.target.checked)} />
       <FieldInput name="link" label="Link to (optional)" hint="Where the image goes when clicked: a web address or a field" />
