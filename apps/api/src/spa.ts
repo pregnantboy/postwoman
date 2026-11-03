@@ -11,8 +11,8 @@ const NO_CACHE = 'no-cache';
 /** Images linked from sent emails (D-111 (3)): a day, not immutable, because their names aren't hashes. */
 const EMAIL = 'public, max-age=86400';
 
-/** Paths that are never the SPA: the JSON 404 answers them, not index.html (/email/: images in emails). */
-const NOT_SPA = /^\/(api|v1|assets|email)(\/|$)|^\/health$/;
+/** Paths that are never the SPA: the JSON 404 answers them, not index.html (/email/: images in emails; /unsubscribe: the api's citizen page, D-147). */
+const NOT_SPA = /^\/(api|v1|assets|email|unsubscribe)(\/|$)|^\/health$/;
 
 /** Static files from `dir`, then index.html for client routes (GET and HEAD only). */
 export function serveSpa(dir: string) {

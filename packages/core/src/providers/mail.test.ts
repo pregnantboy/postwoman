@@ -82,4 +82,13 @@ describe('buildEmail', () => {
     expect(built.Content!.Simple!.Body).toEqual({ Html: { Data: 'h', Charset: 'UTF-8' } });
     expect(buildEmail('donotreply@mail.example.sg', { to: 'a@moh.gov.sg', subject: 's', html: 'h' }).FromEmailAddress).toBe('donotreply@mail.example.sg');
   });
+
+  it('headers go in Content.Simple.Headers, only when given (S-070 List-Unsubscribe)', () => {
+    const headers = { 'List-Unsubscribe': '<https://pw.example.gov.sg/unsubscribe?t=abc>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+    expect(buildEmail(MAIL_FROM, { ...mail, headers }).Content!.Simple!.Headers).toEqual([
+      { Name: 'List-Unsubscribe', Value: '<https://pw.example.gov.sg/unsubscribe?t=abc>' },
+      { Name: 'List-Unsubscribe-Post', Value: 'List-Unsubscribe=One-Click' },
+    ]);
+    expect(buildEmail(MAIL_FROM, mail).Content!.Simple!).not.toHaveProperty('Headers');
+  });
 });

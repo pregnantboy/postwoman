@@ -5,7 +5,7 @@ import { AppError } from '@postwoman/core';
  * One CloudWatch EMF log line per count (infra §7 alarms), through pino; no metrics library.
  * Namespace Postwoman, dimension service=api (+ limiter). Never an email or IP.
  */
-export function metric(req: Request, name: 'otp_sent' | 'test_sent' | 'rate_limited' | 'ses_busy', dims: { limiter?: string } = {}) {
+export function metric(req: Request, name: 'otp_sent' | 'test_sent' | 'rate_limited' | 'ses_busy' | 'unsubscribe_rate_limited', dims: { limiter?: string } = {}) {
   const dimensions = ['service', ...Object.keys(dims)];
   req.log.info(
     {

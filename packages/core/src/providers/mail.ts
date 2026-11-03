@@ -17,6 +17,8 @@ export interface Mail {
   displayName?: string;
   replyTo?: string | null;
   tags?: Record<string, string>;
+  /** Extra headers; campaign mail only, for List-Unsubscribe (S-070). */
+  headers?: Record<string, string>;
 }
 
 export interface Mailer {
@@ -73,6 +75,7 @@ export function buildEmail(mailFrom: string, mail: Mail): SendEmailCommandInput 
       Simple: {
         Subject: utf8(mail.subject),
         Body: { Html: utf8(mail.html), ...(mail.text !== undefined && { Text: utf8(mail.text) }) },
+        ...(mail.headers && { Headers: Object.entries(mail.headers).map(([Name, Value]) => ({ Name, Value })) }),
       },
     },
     EmailTags: Object.entries(mail.tags ?? {}).map(([Name, Value]) => ({ Name, Value })),
