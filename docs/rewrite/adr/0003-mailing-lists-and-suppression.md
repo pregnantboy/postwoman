@@ -64,6 +64,12 @@
      `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058). One-click is a no-UI POST
      (`via='one_click'`). The browser link opens the page with reason and "subscribe me back"
      (sets `lifted_at`) (F-55).
+   - **Amended by D-147 (2026-11-03, SA-53 §3-§4):**
+     - One URL, `/unsubscribe?t=`, goes in the footer and in `List-Unsubscribe`. A GET renders a plain-HTML page from the
+       api and changes nothing. A POST with the page's `action` field is `via='link'`; any other POST body is RFC 8058
+       one-click.
+     - The token is `keyId | iv | AES-256-GCM(JSON {scope, scopeId, campaignId, deliveryId, recipient})`, base64url,
+       with **no expiry**. The key id lets old keys keep verifying after a rotation.
 8. **Officer controls:** officers see suppressed recipients per list and for their one-off campaigns,
    with reason and date. They cannot lift a suppression the citizen created. Only the citizen can,
    via "subscribe me back". The weekly digest (F-56) lists new suppressions per scope.

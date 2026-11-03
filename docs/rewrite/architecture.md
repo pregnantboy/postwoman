@@ -449,7 +449,7 @@ Sending
   in the same transaction, so a replay can't double count; a single shard may go negative, only sums are read.
   `queued` and `sending` aren't counted: "not finished" = `campaign_runs.recipient_count` − the counted sum. The run
   status read (`GET /api/campaigns/:id/run`, `delivery/run-status.ts`) is the latest run plus the 16 shard rows, on the
-  writer, never `deliveries`. Retry runs (S-056) will need a campaign-wide total instead of the run's.
+  writer, never `deliveries`. A retry run's `recipient_count` is the campaign total (D-147), so these reads stay right.
 
 Transactional
 - `transactional_emails(...)` and `transactional_email_recipients(email_id, email, kind 'cc'|'bcc', error_code)`,
@@ -728,13 +728,17 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
        `failed` instead (SA-30 P-7); a throttle never counts as an attempt;
      - stop: complete.
      Re-claimed rows pass through the limiter again, so retries never bypass the SES rate (FE-2 2.3).
-- **Stop sending (G-03, D-022).** Run -> `stopped`, `pauseGroup(runId)`, then a stop job marks every
-  remaining `queued` row of the run as **`unsent`**. In-flight chunks stop at their next status check
-  (step 5). **Resume = retry:** a new `retry` run takes the `unsent` + `failed` rows (`unconfirmed`
-  excluded by default, D-022). It sets their `active_run_id`, renumbers chunks, sets them `queued`,
-  then enqueues fresh jobs under the new run's group. The old group is never resumed, so stranded
-  completed jobs don't matter (FE-2 A2). **Auto-halt (F-48)** is the same with status `halted`, plus
-  an email to the officer with next steps.
+- **Stop sending (G-03, D-022; D-147, design in `notes/system-architect-wave1-engine.md`).** Stop is accepted only when the
+  run is `running` (409 while materialising). In one transaction the run becomes `stopped` with `stopped_at` and the
+  campaign `stopped`. In-flight chunks stop at their next status check, about 200 ms (step 3). A result write that
+  finds the run no longer `running` writes **`unsent`** where it would have requeued. A `stop-<runId>` job runs
+  `deleteGroup(runId)`, marks every remaining `queued` row `unsent`, sweeps expired leases to `unconfirmed`, and sets
+  `finished_at` once nothing is `queued` or `sending`; the reconciler re-adds it if lost. **Resume = retry:** a new `retry`
+  run, allowed once `finished_at` is set and before redaction, takes the `unsent` + `failed` rows (`unconfirmed` excluded,
+  D-022). It re-checks the blacklist and suppressions (`skipped_*`), sets the rest's `active_run_id`, renumbers chunks,
+  sets them `queued`, then enqueues fresh jobs under the new run's group. Its `recipient_count` is the campaign total. The
+  old group is never resumed (FE-2 A2). **Auto-halt (F-48)** is the same path with status `halted`, set by the system
+  (6.4). The officer sees it on the status page; an email waits for S-058 (D-147 (5)).
 
 Why no ops table: legacy copied rows into `*_ops` tables to keep the working set small
 (`legacy/docs/sending.md`). Here the working set is the BullMQ chunk jobs. `deliveries` is touched only
@@ -781,8 +785,11 @@ lose updates (FE-1 5.1; SA-1 section 6 on `log_job_email`).
     unless `not-spam`, including complaints with no feedback type (D-101 (4); legacy read `bouncedRecipients` for both,
     `legacy/backend/src/email/utils/callback/parsers/ses.ts:221-229`); test and OTP mail too (D-101 (3)); a
     suppression-list bounce is a `bounced` hard bounce. `normaliseEmail`, first reason wins, `source_event_id` kept.
-- Auto-halt check after bounce batches (S-057, not built): hard bounces > 10 and > 10 % of processed
-  (`legacy/backend/src/email/utils/callback/query.ts`).
+- Auto-halt (S-057, D-147 (5)): after an ingest batch with a hard bounce commits, and in the reconciler's per-minute
+  probe, a `running` run halts when **H > 10 and H × 20 > S** (more than 5%). H counts hard bounces since the run's
+  baseline, from the new shard counter `hard_bounced`; `OnAccountSuppressionList` bounces are left out. S counts rows
+  SES accepted since the baseline. Legacy halted at 10% over every message with a status
+  (`legacy/backend/src/email/utils/callback/query.ts:139-212`); SES reviews the shared account at 5%.
 - Unknown rows: deleted with a metric (as built); unreadable messages go to the DLQ.
 
 ### 6.5 Keeping BullMQ and Postgres consistent

@@ -2,7 +2,7 @@
 
 Owner: system-architect. Cross-review: infra-expert (IE-48). Rules on: `main` (PM-7). Builds: fullstack-engineer-2 (FE-100..FE-105).
 Stories: S-070, S-063, S-053 (report half). Inputs: ADR 0003, D-013, D-022, D-098 (4)(5), D-146 (a)(c), infra.md §1.3 (IE-47 draft).
-Status: **draft for ruling.** Open choices are in §10 with a recommendation each. ADR 0003 §7 is amended only after the ruling (§9).
+Status: **ruled in D-147 (2026-11-03).** The sections below are updated to the ruling. ADR 0003 §7 is amended to match.
 
 ## 1. What legacy did
 
@@ -55,9 +55,10 @@ AAD = "pw-unsub"
   mean one row per email kept forever: 1M rows for each 1M campaign.
 - **Lifetime: none.** The link works for as long as its key is kept. Gmail and Yahoo expect a working link, and the only
   thing a token can do is unsubscribe or resubscribe one address for one officer.
-- **Keys.** `UNSUBSCRIBE_TOKEN_KEYS` (Secrets Manager, infra.md §5) holds `<id>:<base64 32 bytes>` pairs, comma-separated.
+- **Keys.** `UNSUBSCRIBE_TOKEN_KEYS` (Secrets Manager, infra.md §5; on the api and on every worker task, worker-jobs included, D-147 (9)) holds `<id>:<base64 32 bytes>` pairs, comma-separated.
   The highest id mints new tokens; every listed id still verifies. Rotating means adding a new id and keeping the old
-  one, because removing an id kills every link minted with it. Production config refuses to start api or worker
+  one, because removing an id kills every link minted with it. A failed `readToken` never logs the token or its plaintext,
+  because the plaintext holds the address. Production config refuses to start api or worker
   without it (as `OTP_HMAC_KEY` does, arch §8.2).
 - **Mint and read.** The worker mints one token per row in `sendOne` (`send.ts:148`), so the run query gains
   `c.owner_user_id`. The scope is the `records_scope` that `suppression_policy` gives the campaign's `target_type`.
@@ -69,24 +70,25 @@ AAD = "pw-unsub"
 
 ## 4. URLs, headers and who serves them
 
-**Recommended: one URL** for the footer link, the header and the one-click POST:
-`${APP_ORIGIN}/unsubscribe?t=<token>`.
+**One URL** serves the footer link, the header, the page and the one-click POST: `${APP_ORIGIN}/unsubscribe?t=<token>`.
+**The page is plain HTML from the api, with no JS** (D-147 (1)). The citizen downloads about 10 kB instead of about 222 kB,
+and nothing touches the web budget. It amends D-146's lazy SPA route.
 
-| Request | Served by | Does |
-|---|---|---|
-| `GET /unsubscribe?t=` | SPA fallback (`apps/api/src/spa.ts`), lazy route `apps/web/src/unsubscribe/` | Shows the landing page. **Changes nothing**: link scanners and safe-link proxies GET every link (RFC 8058 §3.1) |
-| `POST /unsubscribe?t=` | api `route()` outside `/api/`, `auth: 'public'`, registered before `serveSpa` | RFC 8058 one-click. Acts on the token, whatever the body (`List-Unsubscribe=One-Click` form or multipart). No cookie, no CSRF header, no JS. Answers 200 `text/plain`, never a redirect. A repeat is 200 |
-| `GET /api/unsubscribe?t=` | api, JSON | The page's state: `{ unsubscribed: boolean, senderName }` (`senderName` is the campaign's `from_name`, which UX-57 shows: "the Ministry of Health team") |
-| `POST /api/unsubscribe` `{t}` | api, JSON + CSRF header | The page's Unsubscribe button (`via='link'`) |
-| `PUT /api/unsubscribe/reason` `{t, reason, detail?}` | api | The optional reason (§5) |
-| `POST /api/unsubscribe/resubscribe` `{t}` | api | "Subscribe me back" (§5) |
-| `GET /unsubscribe/test` | SPA | The test-email state (UX-57 `test`); no API call, as legacy (`Unsubscribe.tsx:48-50`) |
+| Request | Does |
+|---|---|
+| `GET /unsubscribe?t=` | Renders the landing page, or `already`, `invalid` or the 429 page. **Changes nothing**: link scanners and safe-link proxies GET every link (RFC 8058 §3.1) |
+| `POST /unsubscribe?t=` with `action=unsubscribe`, `reason` or `resubscribe` | The page's own forms (`via='link'`). Each answer is the next state as a full page (UX-57 states, minus `busy` and `resubscribing`) |
+| `POST /unsubscribe?t=` with any other body (`List-Unsubscribe=One-Click`, multipart, empty) | RFC 8058 one-click (`via='one_click'`). No cookie, no CSRF, no JS. 200 `text/plain`, never a redirect. A repeat is 200 |
+| `GET /unsubscribe/test` | A fixed page for test emails (UX-57 `test`): no token, no write, as legacy (`Unsubscribe.tsx:48-50`) |
 
-- **Why one URL.** Some clients open the `List-Unsubscribe` URL in a browser (a GET) instead of POSTing. With one URL,
-  they land on the page. IE-47 drafted `POST /unsubscribe/one-click?t=`, which works too, but then the SPA must also
-  route a GET of `/unsubscribe/one-click` to the page. Host and path are IE-47's call; SA-55 raises this there.
-- **Outside `/api/`.** route.ts enforces the CSRF header only under `/api/` (`apps/api/src/route.ts:98`), and the form
-  body is already parsed app-wide (`apps/api/src/app.ts:75`). No change to the CSRF rule.
+- **Routes.** Both are api `route()`s outside `/api/`, with `auth: 'public'`. `spa.ts`'s `NOT_SPA` gains `unsubscribe`, so the
+  SPA never answers these paths. route.ts enforces the CSRF header only under `/api/` (`apps/api/src/route.ts:98`), and
+  the form body is already parsed app-wide (`apps/api/src/app.ts:75`).
+- **No CSRF token:** there is no cookie, and the token is the capability; whoever holds it can POST anyway.
+- **Template.** One server template (fullstack-engineer-2, `apps/api/src/unsubscribe*`) with the masthead (as `<details>`,
+  checklist K (b)) and the footer copied from the app. It runs under the app CSP; inline styles are allowed by helmet's
+  default `style-src`. `senderName` (the campaign's `from_name`, the officer's free text) is HTML-escaped. The page never
+  shows the recipient's address. Headers: `Cache-Control: no-store`, `X-Robots-Tag: noindex` (IE-47).
 - **Token in the query, not the path.** The app logger and WAF logs drop the query (infra.md §1.3 items 1 and 4). UX-57's
   `/u/<short>` action is illustrative only.
 - **Headers on every campaign email**, through `buildEmail`'s `Content.Simple.Headers` (`packages/core/src/providers/mail.ts:73`):
@@ -105,7 +107,7 @@ All writes run on the writer (arch §5.4) in one `withTx`, with the audit row in
 hold `{ campaignId, deliveryId, scopeType }` and never the address (§8.3); `resource_type='suppression'`, and
 `resource_id` is the row id. `actor_ip` is the citizen's `req.ip`.
 
-- **Unsubscribe** (page `via='link'`, one-click `via='one_click'`):
+- **Unsubscribe** (page form `action=unsubscribe` gives `via='link'`; any other POST body gives `via='one_click'`):
   `INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, source_campaign_id, via) VALUES (…)
   ON CONFLICT (scope_type, scope_id, recipient_normalised) WHERE lifted_at IS NULL DO NOTHING RETURNING id`.
   - A new row writes an audit row: `citizen.unsubscribed` or `citizen.one_click_unsubscribed`.
@@ -125,8 +127,12 @@ hold `{ campaignId, deliveryId, scopeType }` and never the address (§8.3); `res
   allows that. Only the citizen can lift a suppression (ADR 0003 §8).
 - **Timing.** An unsubscribe affects campaigns materialised after it. A campaign that is already sending keeps its rows,
   as in legacy. The citizen has already received that campaign's email, which is the one they are unsubscribing from.
-- **Errors.** A token that fails to decrypt gives 400 `invalid_link` (UX-57 `invalid`). There is no `expired` state,
-  because tokens don't expire.
+- **Errors.** A token that fails to decrypt renders the `invalid` page with status 400. There is no `expired` state,
+  because tokens don't expire. A failed write rolls back whole, so the `error`, `reason-failed` and `back-failed` pages
+  mean nothing changed.
+- **No re-check at send time (D-147 (4)).** The worker does not re-check the blacklist or suppressions after materialise.
+  An address blacklisted or unsubscribed by another campaign while this run sends (at most about 48 minutes at 1M) can
+  still get this run's email, as in legacy. Resume re-checks (SA-54 §4).
 
 ## 6. Per-IP limits (S-070)
 
@@ -135,13 +141,14 @@ existing `rate_limited` code and the `unsubscribe_rate_limited` metric (infra.md
 
 | Key | Limit | Counts |
 |---|---|---|
-| `rl:unsub:ip:<ip>` | 300 per 15 min | Every `/api/unsubscribe*` call. Loose enough for citizens behind mobile-carrier NAT after a large campaign |
-| `rl:unsub:bad:ip:<ip>` | 30 per 15 min | Invalid tokens only, on the page API **and** on one-click |
+| `rl:unsub:ip:<ip>` | 300 per 15 min | Every page action (GET and form POSTs of `/unsubscribe`). Loose enough for citizens behind mobile-carrier NAT after a large campaign |
+| `rl:unsub:bad:ip:<ip>` | 30 per 15 min | Invalid tokens only, on the page **and** on one-click |
 
 - **Valid one-click POSTs are never per-IP limited.** Gmail and Yahoo POST from shared egress IPs, so a tight limit
   would silently drop real unsubscribes (infra.md §1.3 item 3).
 - Guessing a token is not a threat: an AES-GCM tag can't be forged. The limits protect the database from floods.
-- Page loads are static and never limited.
+- Over the limit, the page answers 429 with UX-57's `rate-limited` page and `Retry-After`. Ops alarm when
+  `unsubscribe_rate_limited` stays above 0 for 15 min, which would mean 300 is too tight behind carrier NAT (D-147 (9)).
 
 ## 7. Global blacklist (S-063)
 
@@ -154,9 +161,10 @@ existing `rate_limited` code and the `unsubscribe_rate_limited` metric (infra.md
 - **Campaign sends:** already skipped at materialise; §8 adds the rows.
 - **Review panel:** unchanged. It already counts `blacklisted` live (`review.ts:24`).
 - **Test sends (new):** refuse a blacklisted address before calling SES, per address, like `not_allowlisted`
-  (`test-send.ts:172-174`). The API answers 400 `blacklisted` on `body.to.N`. Sending again would re-bounce or re-complain,
-  which hurts the shared domain. The copy and a dialog state are open (§10 Q3). Ops can delete an officer's own address
-  from `email_blacklist` by audited SQL.
+  (`test-send.ts:172-174`). The API answers 400 `blacklisted` on `body.to.N`, with "Postman can't email this address. It
+  bounced or was marked as spam before." (D-147 (3)). Sending again would re-bounce or re-complain, which hurts the shared
+  domain. `test-send.ts` belongs to fullstack-engineer-2. Ops can delete an officer's own address from `email_blacklist`
+  by audited SQL.
 - **Transactional API:** waits for S-082 (D-146 (c)).
 
 ## 8. Skipped rows at materialise (S-053)
@@ -205,14 +213,16 @@ RETURNING status
   columns already exist (`packages/core/src/delivery/schema.ts:57-58,127-128`).
 - **No new index.** The review join and the report join use `suppressions_active_key` (the scope plus address, partial
   on `lifted_at IS NULL`). Materialise joins the `email_blacklist` primary key.
-- After the ruling, ADR 0003 §7 is amended: one URL, the token gains `deliveryId` and a key id, and there is no expiry.
+- ADR 0003 §7 is amended to match (D-147): one URL, the token gains `deliveryId` and a key id, and there is no expiry.
 
-## 10. Open choices for `main`
+## 10. Rulings (D-147)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Q1 | One-click URL | (a) one URL, `/unsubscribe?t=` for GET page and POST; (b) IE-47's `/unsubscribe/one-click?t=` for the POST and the header | **(a)**: a client that GETs the header URL lands on the page; one SPA route. (b) is fine if the SPA also routes `/unsubscribe/one-click`. IE-47 owns host and path |
-| Q2 | Test-email link | (a) keep `/unsubscribe/test`, no headers (legacy); (b) a real token flagged `test` | **(a)**: UX-57 already draws `test`; no new token kind |
-| Q3 | Test send to a blacklisted address | (a) refuse per address, 400 `blacklisted`, copy e.g. "Postman can't email this address: it bounced or reported spam before."; (b) send anyway | **(a)**: a second bounce or complaint hurts the shared domain. Adds one dialog state (ux-designer). `packages/core/src/campaigns/test-send.ts` is in neither engineer's D-146 split: **who owns it?** |
-| Q4 | Q-032: legacy's SES suppression list | (a) import addresses and reason into Postwoman's **SES** account-level list (`CreateImportJob`) before the first citizen send, not into our tables; (b) start empty | **(a)**, if the human accepts it against D-045. SES then drops sends to those addresses, and the bounce enters `email_blacklist` lazily through the ingest. It is the human's call (open since 2026-10-28). It interacts with the halt count: see SA-54 Q-E3 |
-| Q5 | What the page names | (a) `senderName` (the campaign's From name), as UX-57 draws; (b) nothing | **(a)**: it is already in the email the citizen holds |
+| # | Question | Ruled |
+|---|---|---|
+| Q1 | One-click URL | One URL, `/unsubscribe?t=`, for the page, its forms and one-click; token in the query |
+| Q2 | Test-email link | Fixed `/unsubscribe/test` page, no token, no headers |
+| Q3 | Test send to a blacklisted address | Refused per address before SES, with the copy in §7 |
+| Q4 | Q-032 (legacy's SES suppression list) | With the human. IE-48: an imported address isn't in `email_blacklist`, so Review counts it as will-receive and the report shows it Bounced, not Skipped, on first contact |
+| Q5 | What the page names | The sender's From name, escaped; never the recipient's address |
+| — | Page technology | Plain api HTML, no JS (§4) |
+| — | Send-path re-check | None; the window is accepted (§5) |

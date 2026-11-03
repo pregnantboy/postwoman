@@ -3,7 +3,7 @@
 Owner: system-architect. Cross-review: infra-expert (IE-48). Rules on: `main` (PM-7). Builds: fullstack-engineer (FE-94..FE-99).
 Stories: S-055, S-057, S-062. Inputs: arch §6.1-§6.5, §7; D-022, D-098 (3), D-124 (9), D-146 (b)(d)(e)(f); infra.md §1.3 (IE-47 draft);
 SA-53 (`notes/system-architect-wave1-suppression.md`, whose §8 adds `queued_count` and the skipped rows this note relies on).
-Status: **draft for ruling.** Open choices are in §9 with a recommendation each.
+Status: **ruled in D-147 (2026-11-03).** The sections below are updated to the ruling; §9 lists it.
 
 ## 1. What legacy did
 
@@ -48,6 +48,20 @@ stateDiagram-v2
   state the stop job is still marking rows and in-flight SES calls are finishing. `GET …/run` returns `status: 'stopping'`
   for a stopped run with no `finished_at`. A halted run reads `halted` at once (the officer didn't act; counts settle
   under it). Resume is offered only once `finished_at` is set.
+- **What the status page shows** (D-147; UX-58 and FE-98 build to this; `RunStatus.tsx`'s `phaseOf` stops mapping
+  stopped and halted to Sending):
+
+  | Run | Shows | Stop | Resume | Report |
+  |---|---|---|---|---|
+  | `materialising` | Starting | — | — | — |
+  | `running` | Sending | yes | — | yes |
+  | `stopped`, no `finished_at` | Stopping | — | — | yes |
+  | `stopped` | Stopped | — | yes | yes |
+  | `halted`, no `finished_at` | Halted, counts still settling | — | — | yes |
+  | `halted` | Halted, with H and S and the next steps (§5) | — | yes | yes |
+  | `done` | Sent, or Sent with problems (D-124 (9)) | — | — | yes |
+
+  After redaction: no Resume and no report; the page says the report was deleted after 30 days.
 - **New column `campaign_runs.stopped_at`**, set in the transaction that stops or halts the run. It drives the "Stopped at …
   SGT" line and the 5 s measurement (§3.4).
 
@@ -136,8 +150,9 @@ side and both retry (job retry, job backoff); no row is lost.
 - **Unit test** (fake clock, `send.int.test.ts`): after the run is set `stopped` mid-chunk, the job starts at most
   `STATUS_CHECK_EVERY + inflight` more calls, and every unattempted row ends `unsent`. The same test covers the §3.2 race:
   the stop job runs before the chunk's result write.
-- **Production:** worker metric `stop_latency_ms` = last `SendEmail` start for the run minus `stopped_at`, logged when the
-  stop job finishes (infra.md §1.3 item 9).
+- **Production** (IE-48, D-147 (6)): each chunk job emits `stop_latency_ms` itself when it sees its run is no longer
+  `running`. It reads `stopped_at` and emits its own last `SendEmail` start minus `stopped_at`, or 0 if it started no
+  call after it. There is no shared state and no scan. The alarm is p95 > 5 s (infra.md §1.3 item 9).
 
 ## 4. Resume (S-055, D-022, D-146 (d))
 
@@ -179,8 +194,9 @@ If the checks pass:
 
 ## 5. Auto-halt (S-057)
 
-**Rule.** It halts when **H > 10 and H × 10 > S**, which is legacy's thresholds and its strict comparisons
-(`query.ts:165-168`):
+**Rule (D-147 (5)).** It halts when **H > 10 and H × 20 > S**: more than 10 hard bounces **and** more than 5%. That keeps
+legacy's strict comparisons (`query.ts:165-168`) but halves legacy's 10%, because SES reviews the shared account at
+5% (infra.md §7). A halt is recoverable with Resume, and the baseline below stops a resumed run re-halting.
 - **H** = hard bounces since this run started;
 - **S** = rows SES accepted since this run started: `accepted + delivered + opened + bounced + complained + rejected`.
   Skipped, unsent, failed and unconfirmed rows never reached a mailbox, so they are left out.
@@ -189,9 +205,11 @@ If the checks pass:
 - **Why a new counter.** A soft bounce also makes a row `bounced` (`packages/core/src/delivery/events.ts:117`), so the
   `bounced` column can't tell the two apart. Add a counter `campaign_stats_shards.hard_bounced`. The ingest
   (`events.ts:241-247`) adds +1 when a row moves into `bounced` with `error_code = 'hard_bounce'`.
-- **Suppression-list bounces.** Excluded by default: `errorDetail` `Permanent/Suppressed` and
-  `Permanent/OnAccountSuppressionList`, §9 Q-E3. They still blacklist.
-- **Constants.** `HALT_MIN_HARD_BOUNCES = 10` and `HALT_HARD_BOUNCE_ONE_IN = 10` are code constants, not config: nobody
+- **Account-level suppression-list bounces** (`errorDetail` `Permanent/OnAccountSuppressionList`) are left out of H.
+  SES doesn't count them in `Reputation.BounceRate` (IE-48). They still blacklist. **Global-list bounces
+  (`Permanent/Suppressed`) count**: SES still tries those addresses, and their bounces do count. Legacy counted every
+  `Hard bounce`.
+- **Constants.** `HALT_MIN_HARD_BOUNCES = 10` and `HALT_HARD_BOUNCE_ONE_IN = 20` are code constants, not config: nobody
   has asked to tune them.
 
 **Per run, with a baseline.**
@@ -211,7 +229,9 @@ If the checks pass:
 
 **What the officer sees** (UX-58). The status page shows the run Halted, with H and S. Next steps: download the report,
 which has the bounced rows; the bounced addresses are already blacklisted, so other campaigns skip them; Resume sends to
-the rest (D-146 (b)). Whether the officer also gets an email is §9 Q-E2.
+the rest (D-146 (b)). The report is the full CSV; the next step tells the officer to filter the Status column for
+Bounced (D-147 (7)). **No email** to the officer in wave 1: it comes with S-058 (D-147 (5), amends arch §6.2). Ops get the
+`run_halted` notification.
 
 ## 6. Report CSV (S-062)
 
@@ -259,8 +279,11 @@ reusing S-041's streaming and `csvCell` (`apps/api/src/recipients.ts:135-160`, `
 - `redacted_at IS NULL`;
 - the latest run's `finished_at < now() − 30 days`.
 
-For a stopped or halted campaign that is never resumed, the 30 days count from the stop job's `finished_at` (IE-47's
-question). From then on it can't be resumed (§4).
+For a stopped or halted campaign that is never resumed, the 30 days count from the stop job's `finished_at` (D-147 (6)).
+That is seconds after the run's last send. From then on it can't be resumed (§4).
+
+*Time budget* (IE-48, D-147 (9)): the job starts no new campaign after 05:00 SGT and carries on the next night, so a
+backlog never runs into office hours. It emits its heartbeat every night, even when nothing is due.
 
 *What it deletes:*
 - `deliveries` rows of the campaign, keyset on `(first_run_id, queued_at, import_row_no)`, 10k per transaction;
@@ -279,8 +302,8 @@ Then it sets `campaigns.redacted_at = now()`.
 - **Why a marker.** Legacy recomputed a 7-14 day window each week (`redaction-digest/helper.ts:59-62`), so a missed or
   retried run skipped a campaign or emailed twice. With the marker, a crash between the send and the mark gives at most
   one duplicate.
-- **Allowlist.** It is exempt from `RECIPIENT_ALLOWLIST`, like OTP mail: it only goes to signed-up officers (IE-47's
-  question).
+- **Allowlist.** It goes through `RECIPIENT_ALLOWLIST`, like every outbound email except the sign-in code (D-147 (8)). In
+  staging, an officer outside the allowlist gets no digest.
 - **Copy:** the PM's.
 
 ## 8. Migration `0011` (fullstack-engineer, after `0010`)
@@ -301,15 +324,19 @@ Then it sets `campaigns.redacted_at = now()`.
   - `RunCounts` is unchanged.
 - **Ownership.** `events.ts` and `materialise.ts` are shared files (D-146 (5)). The `hard_bounced` increment and the
   `status_at` writes in `events.ts` are announced to fullstack-engineer-2. The halt check (§5 (1)) needs the jobs queue in
-  the ingest loop (`apps/worker/src/events.ts`), which is fullstack-engineer-2's track and not on the shared list.
-  That change is announced too, or `main` assigns it.
+  the ingest loop (`apps/worker/src/events.ts`), which is now a shared file too (D-147 (10)): announce the change.
 
-## 9. Open choices for `main`
+## 9. Rulings (D-147)
 
-| # | Question | Options | Recommendation |
-|---|---|---|---|
-| Q-E1 | Stop while the run is Starting (materialising, under about 15 s for 1M rows) | (a) 409 `not_stoppable_yet`, and Stop shows only once Sending; (b) accept: materialise carries on but writes rows `unsent` and enqueues nothing | **(a)**: no SES call happens before chunks are enqueued, so nothing is at risk; (b) rewrites both of materialise's status guards (`materialise.ts:88,108`) |
-| Q-E2 | Tell the officer about a halt by email | (a) status page only in wave 1, email with S-058; (b) a short halt email now through `rl:ses:other` | **(a)**: a halt only stops sending, so nothing harmful waits on the officer; S-058 builds the officer-mail template once (D-146 (f)). arch §6.2's "plus an email" is amended to match |
-| Q-E3 | Count SES suppression-list bounces toward the halt | (a) exclude `Permanent/Suppressed` and `OnAccountSuppressionList` from H (they still blacklist); (b) count every hard bounce, as legacy | **(a)**: SES doesn't count them in `Reputation.BounceRate` (infra.md §6), and with Q-032 (a) imported addresses would otherwise halt good campaigns. Legacy counted all `Hard bounce` |
-| Q-E4 | "Download bounced addresses" after a halt | (a) the full report (filter Status in Excel); (b) a second, bounced-only download | **(a)**: one download, one route |
-| Q-E5 | UX-58 "Download report: preparing" | Not needed with a streamed CSV (IE-47 item 6) | Drop it; keep "ready" and "deleted after 30 days" |
+| # | Question | Ruled |
+|---|---|---|
+| Q-E1 | Stop while Starting | 409 `not_stoppable_yet`; Stop shows only once Sending |
+| Q-E2 | Halt email | None in wave 1, it comes with S-058; arch §6.2 amended |
+| Q-E3 | Suppression-list bounces in H | Only `OnAccountSuppressionList` is left out; `Suppressed` counts (IE-48) |
+| Q-E4 | Bounced download | The full report; the halt's next step says to filter Status for Bounced |
+| Q-E5 | "Preparing" report state | Dropped |
+| — | Halt rate | > 10 and > 5% (H × 20 > S), not legacy's 10% |
+| — | 30-day clock for stopped or halted | The stop job's `finished_at` |
+| — | Digest and the allowlist | Through the allowlist |
+| — | `stop_latency_ms` | Emitted per chunk job (§3.4) |
+| — | `apps/worker/src/events.ts` | Joins the shared-files list (D-147 (10)) |
