@@ -15,7 +15,7 @@ SENT = '9d 9e 9e-problems 9f stopped halted halting'
 MEANING = [
     ('delivered', 'Delivered', 'The recipient’s email provider accepted it.', False),
     ('accepted', 'Waiting for a result', 'Handed over for delivery. The recipient’s email provider hasn’t replied yet.', False),
-    ('queued', 'Not sent yet', 'Waiting its turn.', False),
+    ('queued', 'Waiting to send', 'Waiting its turn.', False),
     ('unsent', 'Not sent', 'Held when sending stopped. Resume sends these.', False),
     ('bounced', 'Bounced', 'The address doesn’t exist or the mailbox refused it. Postman won’t email this address again.', True),
     ('complained', 'Reported as spam', 'Delivered, then the recipient marked it as spam. Postman won’t email them again.', True),
@@ -105,7 +105,7 @@ body = f'''<main id="main" class="container">
         <p data-show="halting halted">Postman stopped sending at 10:59 am SGT because 14 of the 240 emails sent so far bounced. More than 1 in 20 bouncing usually means the addresses in your file are old or mistyped.</p>
         <div class="note note--warn next" data-show="halting halted">{WARN}<div><p><strong>What to do next</strong></p><ol>
           <li>Download the report and filter the Status column for Bounced, to see which addresses bounced.</li>
-          <li>If the rest of your file is right, resume sending to the other 4,572 recipients. Postman won’t email the bounced addresses again, so they’re skipped.</li>
+          <li>If the rest of your file is right, resume sending to the other 4,572 recipients. Postman won’t email the bounced addresses again, so they’re skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.</li>
         </ol></div></div>
         <div class="acts" data-show="{REPORT_OK}">
           <button class="btn btn--primary" type="button" data-show="stopped">Resume sending</button>

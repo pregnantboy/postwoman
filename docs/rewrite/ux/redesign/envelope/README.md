@@ -545,6 +545,8 @@ attributes); nothing in the dialog changed except the new state.
   sheet closes onto a page still saying "Sending", with nothing telling the officer why.
 - "Not sent" is a status-page row only; the list's "Sent with problems" rule is unchanged (main, FE-97 (5)).
 - FE-97 (4): a report download that fails (429, 410) shows only the browser's own failed download; accepted.
+- UX-60 rulings: the queued row reads "Waiting to send" (was "Not sent yet"), matching the report CSV; "Not sent"
+  stays for rows held by Stop. Halted step 2 gains the corrected-file road.
 - As built (FE-98, accepted): "Stopped: sent to N" uses the same count as "Sent to N" (accepted, delivered, complained),
   so the mockup's 1,262 reads 1,254 in the app; the side "Report" reads "Available" while halting (the date exists
   once the stop job finishes); Starting after a Resume has no count.
@@ -567,7 +569,8 @@ attributes); nothing in the dialog changed except the new state.
    bounced. More than 1 in 20 bouncing usually means the addresses in your file are old or mistyped." "What to do
    next": "Download the report and filter the Status column for Bounced, to see which addresses bounced." / "If the
    rest of your file is right, resume sending to the other 4,572 recipients. Postman won't email the bounced addresses
-   again, so they're skipped." / "You can resume in a few seconds, once the last emails finish."
+   again, so they're skipped. If not, leave this campaign stopped and send a new campaign with a corrected file." (UX-60,
+   ruled) / "You can resume in a few seconds, once the last emails finish."
 6. Report: "Download report", the availability line, "Downloading <file>. A large file can take a minute.", the
    deleted line, "Recipient details were deleted 30 days after sending.", and the "Not sent" row.
 7. **Send sheet (`confirm.html`, all states):** "Once sending starts, you can't stop it or take emails back." becomes

@@ -632,7 +632,8 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
   (already sent, unconfirmed) and Skipped (unsubscribed, bounced or reported spam since sending started) as facts;
   "Emails already sent can't be taken back. You can stop again."
 - **Halted:** shown at once; "Halted: too many emails bounced", the reason with the run's numbers, and a warning note
-  "What to do next" with two ordered steps. Download report is the primary, Resume secondary; while the stop job runs
+  "What to do next" with two ordered steps: download the report and filter for Bounced; resume to the rest if the file
+  is right, "If not, leave this campaign stopped and send a new campaign with a corrected file." Download report is the primary, Resume secondary; while the stop job runs
   (halting) Resume is unavailable with "You can resume in a few seconds, once the last emails finish."
 - **Errors:** a real error answer keeps the sheet open with the danger note ("Sending carries on." / "Nothing was
   sent."). No reply closes the sheet, refetches, and focuses an info note "We didn't hear back. Check the status below
@@ -641,7 +642,7 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
   every recipient and what happened to their email. Available until <date>." (the latest run's finish plus 30 days).
   After deletion: "The report and every recipient's details were deleted on <date>, 30 days after sending. The counts
   below stay." The preview's row line and "N left out when you reviewed it" go.
-- **Counts table:** a "Not sent" row ("Held when sending stopped. Resume sends these."), status page only; in Stopped
+- **Counts table:** the queued row is "Waiting to send" (as the report CSV); a "Not sent" row ("Held when sending stopped. Resume sends these."), status page only; in Stopped
   and Halted the Failed row adds "Resume tries these again."
 
 ### Preview sheet (in Preview and test)
