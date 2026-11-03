@@ -587,7 +587,7 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
 | Editor chunk (`RichTextEditor-*.js`) | 142.5 kB | 150 (D-133 (8)) | 7.5 kB | 142.5 |
 
 - All four pass. Stop, Resume, Halted and the report landed in the lazy `CampaignPage` chunk: 29.7 kB, up from 26.9,
-  unbudgeted. The entry and `CampaignLayout` chunk hashes are unchanged from b6718d2.
+  unbudgeted. `CampaignLayout`'s chunk hash is unchanged from b6718d2; the entry's hash changed but its size didn't (69.9 kB).
 - **Citizen unsubscribe page** (api-served HTML, D-147 (1); `apps/api/src/unsubscribe-page.ts`,
   `apps/api/public/unsubscribe/`). No JS and no web font. Bytes as sent, since there is no compression (next point):
 
@@ -604,7 +604,7 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
   (`apps/api/src/unsubscribe.ts:38`).
 - **Finding: nothing in the serving path compresses responses.** The api has no compression middleware,
   `express.static` serves files as they are (`apps/api/src/spa.ts`), the ALB doesn't compress, and there is no
-  CloudFront (D-027). So an officer's browser downloads the raw bytes: about 456 kB of home JS, not the 147.2 kB gzip
+  CloudFront (D-027). So an officer's browser downloads the raw bytes: about 459 kB of home JS, not the 147.2 kB gzip
   that D-075 budgets. The budgets are still the right yardstick, but the wire size is about 3 times higher. This dates
   from S-014, not wave 1; option to `main` (IE-51).
 
