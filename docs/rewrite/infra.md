@@ -1930,8 +1930,14 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      (the S-055 bound). `run_halted` > 0 notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
   4. **S-062 report and retention:**
      - api target group deregistration delay **120 s** and api `stopTimeout` 120 s (streamed reports, §1.3 item 6).
-     - worker-jobs gains `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` and `ses:SendEmail` on that set's
-       ARN (weekly digest, through `RECIPIENT_ALLOWLIST`).
+     - **Both worker services** get `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`: production config now
+       requires it of the `worker` service (`packages/core/src/config.ts:102`, FE-96), and both roles run as that
+       service. worker-send carries it unused, as worker-jobs carries the tracking set.
+     - worker-jobs gets `ses:SendEmail` on the identity and the no-tracking set's ARN with
+       `ses:FromAddress = info@mail.postman.gov.sg`. It sends the weekly digest through `rl:ses:other` and
+       `RECIPIENT_ALLOWLIST`. worker-send's grant is unchanged.
+     - Schedules live in the app (BullMQ job schedulers, `Asia/Singapore`): `redaction` at 03:00 daily and
+       `report-digest` on Mondays at 09:00. Pulumi creates no EventBridge rule.
      - Heartbeat alarms: `redaction` missing > 26 h, `report-digest` missing > 8 days.
      - The `exports` bucket and its grants are not needed by wave 1.
   5. **Deploy order:** `migrate` (`0010`, `0011`), then worker-jobs, worker-send, api (as Sprint 6 item 6). All three
