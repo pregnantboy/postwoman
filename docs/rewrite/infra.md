@@ -548,6 +548,40 @@ so FE-86's uncommitted edits are excluded), `VITE_EDITOR_HARNESS=1 vite build`, 
 - Home JS has 2.8 kB left. D-142: anything adding more than about 1 kB gzip to `/` first needs a lazy route, or names
   what it removes.
 
+**11. Wave 1 budget baseline (IE-49, at b6718d2, 2026-11-03).** Same method as (10): `VITE_EDITOR_HARNESS=1` build,
+Node `gzipSync`, KiB. A plain `pnpm --filter @postwoman/web build` gives the same figures except that `CampaignLayout`
+folds into the entry (entry 128.1 kB, home 145.7).
+
+| Budget | Measured | Limit | Headroom |
+|---|---|---|---|
+| Home JS (entry 69.9, `CampaignLayout` 59.7, shared `src` 17.2, runtime 0.4) | 147.2 kB | 150 (D-075) | **2.8 kB** |
+| Home CSS (`index-*.css`) | 10.1 kB | 15 | 4.9 kB |
+| Fonts (`bricolage-grotesque-latin-opsz` only) | 75.1 kB | 150 | 74.9 kB |
+| Editor chunk (`RichTextEditor-*.js`) | 142.5 kB | 150 (D-133 (8)) | 7.5 kB |
+
+*Where the status page lands.* `RunStatus.tsx` is imported only by `CampaignPage.tsx:11` (lazy, `routes.tsx`) and
+`SendDialog.tsx:14` (also inside `CampaignPage`), so it is in the lazy `CampaignPage-*.js` chunk (26.9 kB, unbudgeted).
+Stop, Resume, Halted and Download add nothing to `/` as long as:
+- their code stays in `RunStatus.tsx` or new files that only it imports. `RunStatus` imports `useDraft` from
+  `CampaignLayout` (already on `/`); the reverse import would pull the status page onto `/`;
+- the report download is a plain link to the api (`<a href download>`), with no CSV or file-saver library on the client;
+- `StatusBadge.tsx` (on `/` via `CampaignsPage`) only gains labels for the new states: about 0.1 kB.
+- Polling for Stopping and Halted reuses `RunStatus`'s existing fetch, not a new hook in `CampaignLayout`.
+
+*Citizen unsubscribe page: lazy route from its first commit (D-146).* Plan for FE-104 and FE-103:
+- One `lazy: () => import('./unsubscribe/UnsubscribePage.js')` entry in `routes.tsx` beside `login`, **outside**
+  `RequireSession` (no session call, no redirect to sign-in). The `routes.tsx` line is about 0.1 kB on `/`.
+- The page imports only `shell.js` (signed-out masthead, `PaperCard`), `components/ui/` parts already on `/`, and a
+  `fetch` to the api. Nothing from `CampaignLayout`, `Review.tsx`, the editor or `@postwoman/templating`; any new
+  contract schema it needs lives in its own module so it is tree-shaken into the page's chunk, not the entry.
+- Cost to a citizen: the entry, the preloaded `CampaignLayout` and fonts download before the page chunk: about
+  147 kB JS + 75 kB font on a phone. No D-075 budget covers this route; it is the price of one SPA. If that is too
+  much, the cheaper path is the api serving the GET page as plain HTML (no JS, like the RFC 8058 POST must be).
+  Not proposed now; the lazy route is ruled.
+- The one-click POST (RFC 8058) is an api route with no page and no JS (SA-53, §6), so it costs nothing here.
+- The bundle test should assert the page's chunk name is absent from `index.html` modulepreloads, as it does for
+  the editor (`apps/web/e2e/editor.spec.ts:429`).
+
 ## 2. Accounts and environments
 
 **Accounts.** One AWS account per environment: `postwoman-dev`, `postwoman-staging`, `postwoman-prod`.
