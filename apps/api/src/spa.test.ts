@@ -75,6 +75,7 @@ describe('built web app (S-014)', () => {
     }
     expect((await get('/', 'br')).headers.get('content-encoding')).toBeNull();
     expect((await get('/assets/..%2Findex.html', 'br')).headers.get('content-encoding')).toBeNull();
+    expect([400, 404]).toContain((await get('/assets/%E0', 'br')).status); // a malformed escape isn't a server error (SA-57)
   });
 
   it('never answers /api, /v1, /health or a missing asset with index.html', async () => {

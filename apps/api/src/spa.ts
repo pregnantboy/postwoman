@@ -25,7 +25,12 @@ function precompressed(dir: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.path.startsWith('/assets/')) return next();
     res.setHeader('Vary', 'Accept-Encoding'); // raw or not, a cache must key on it
-    const file = join(dir, decodeURIComponent(req.path));
+    let file: string;
+    try {
+      file = join(dir, decodeURIComponent(req.path));
+    } catch {
+      return next(); // a malformed escape (/assets/%E0): express.static answers it, not a 500 (SA-57)
+    }
     const encoding = req.acceptsEncodings('br', 'gzip');
     const ext = encoding === 'br' ? '.br' : encoding === 'gzip' ? '.gz' : null;
     if (!ext || !file.startsWith(assets) || !existsSync(file + ext)) return next();
