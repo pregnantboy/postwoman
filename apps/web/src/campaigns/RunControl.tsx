@@ -185,7 +185,8 @@ export function StopDialog({
           {n(sentSoFar)} of {n(total)}
         </dd>
       </dl>
-      <div id="stop-d" className="space-y-2">
+      {/* mt: the facts list's m-0 cancels the body's space-y gap (UX-59). */}
+      <div id="stop-d" className="mt-3 space-y-2">
         <p>Postman holds every email it hasn't handed over yet. Emails already sent can't be taken back.</p>
         <p>You can resume later. Resume sends to everyone not sent yet.</p>
       </div>

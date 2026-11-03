@@ -31,6 +31,7 @@ const stoppedRun = (over: Over = {}) =>
 const haltedRun = (finished: boolean) =>
   runOf('halted', HALTED, {
     stoppedAt: iso(T0 + 3 * MIN),
+    asOf: iso(T0 + 3 * MIN + (finished ? 15_000 : 2_000)),
     halt: { hardBounces: 14, sent: 240 },
     ...(finished && { finishedAt: iso(T0 + 3 * MIN + 13_000), canResume: true, report: { until: '2026-11-29T02:59:13.000Z', deletedAt: null } }),
   });
@@ -106,6 +107,9 @@ test('Sending: Stop sending opens the sheet with Keep sending focused; Escape ke
   await expect(sheet.getByRole('definition')).toHaveText(['Flu jab reminder, Oct 2026', '1,250 of 4,812']); // handed over so far, as the heading's "done"
   await axe(page);
   await shot(page, 'stop-confirm', { full: false });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await shot(page, 'stop-confirm-forced', { full: false });
+  await page.emulateMedia({ forcedColors: 'none' });
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(stop).toBeFocused();
@@ -238,6 +242,12 @@ test('Halting: why, what to do next, Download report primary, Resume unavailable
   await expect(page.getByRole('term').filter({ hasText: 'Halted' })).toBeVisible();
   await axe(page);
   await shot(page, 'halting');
+  // UX-59: the unavailable Resume shows its ring on keyboard focus (DESIGN.md: :focus on aria-disabled).
+  await page.getByRole('link', { name: 'Download report' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(resume).toBeFocused();
+  await page.evaluate(() => document.activeElement?.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: `${dir}/fe98-halting-resume-focus-1280x720.png` });
 
   state.run = haltedRun(true);
   await poll(page);
@@ -246,6 +256,10 @@ test('Halting: why, what to do next, Download report primary, Resume unavailable
   await expect(resume).not.toHaveClass(/bg-primary/);
   await axe(page);
   await shot(page, 'halted');
+  // Forced colours (D-138): the postmark ring, the warn note and Resume.
+  await page.emulateMedia({ forcedColors: 'active' });
+  await shot(page, 'halted-forced');
+  await page.emulateMedia({ forcedColors: 'none' });
   await resume.click();
   await expect(page.getByRole('alertdialog', { name: 'Resume sending?' }).getByRole('button', { name: 'Send to 4,572 recipients' })).toBeVisible();
 });
