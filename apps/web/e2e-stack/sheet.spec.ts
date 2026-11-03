@@ -107,3 +107,42 @@ test('a read-only draft keeps the editor unloaded: no toolbar, aria-readonly, no
   await expect(body(page)).toHaveText('Start');
   expect(fetched).toEqual([]);
 });
+
+test('nothing in the toolbar moves when the editor wakes (D-133 (6))', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await quiet(page);
+  await page.route(/\/RichTextEditor[-.][^/]*$/, async (r) => (await held, r.continue()));
+  await signIn(page);
+  await page.mouse.move(0, 0);
+  await page.goto(`/campaigns/${await draft(page, '<p>Start</p>')}`);
+  await body(page).waitFor();
+  const boxes = () =>
+    toolbar(page)
+      .getByRole('button')
+      .evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }));
+  const idle = await boxes();
+  await body(page).focus();
+  release();
+  await expect(toolbar(page).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
+  expect(await boxes()).toEqual(idle);
+});
+
+test('an image from outside the allowed hosts: the flagged box before and after the editor loads, the flag, and Send held (S-033)', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => r.url().includes('evil.example') && asked.push(r.url()));
+  await quiet(page);
+  await signIn(page);
+  await page.mouse.move(0, 0);
+  await page.goto(`/campaigns/${await draft(page, '<p>Poster:</p><p><img src="https://evil.example/poster.png" alt="Poster"></p>')}`);
+  const box = body(page).getByRole('img', { name: 'Image from evil.example, not allowed' });
+  await expect(box).toBeVisible(); // the idle body
+  const flag = page.locator('#msg-flag-message');
+  await expect(flag).toHaveText(/^Replace the image from evil\.example\. Images can only come from .* at an address starting with https:\/\/\.$/);
+  await expect(body(page)).toHaveAttribute('aria-describedby', 'msg-flag-message');
+  await expect(page.getByText('Fix the flagged section first: Message.')).toBeVisible();
+  await body(page).focus();
+  await expect(toolbar(page).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(box).toBeVisible(); // the live editor
+  expect(asked).toEqual([]);
+});

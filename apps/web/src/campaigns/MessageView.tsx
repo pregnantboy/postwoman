@@ -232,7 +232,8 @@ function Loading({ show, children }: { show: boolean; children: ReactNode }) {
   }, [show]);
   return (
     <div className="relative">
-      <p role="status" className="absolute top-12 right-10 text-xs text-muted-foreground max-sm:right-4">
+      {/* Under the toolbar at its end; on a narrow screen the toolbar wraps, so at the body's foot instead. */}
+      <p role="status" className="absolute top-12 right-10 text-xs text-muted-foreground max-sm:top-auto max-sm:right-4 max-sm:bottom-2">
         {slow ? 'Loading editor…' : ''}
       </p>
       {children}
@@ -241,12 +242,12 @@ function Loading({ show, children }: { show: boolean; children: ReactNode }) {
 }
 
 // The toolbar's buttons in the editor's order, inert (no pressed or unavailable look) until it loads.
-const IDLE: { label: string; glyph: ReactNode; sep?: boolean }[] = [
-  { label: 'Text style: Normal text', glyph: <>Normal text<ChevronDownIcon /></> },
+const IDLE: { label: string; glyph: ReactNode; sep?: boolean; wide?: boolean }[] = [
+  { label: 'Text style: Normal text', glyph: <>Normal text<ChevronDownIcon /></>, wide: true },
   { label: 'Bold', glyph: <BoldIcon />, sep: true },
   { label: 'Italic', glyph: <ItalicIcon /> },
   { label: 'Underline', glyph: <UnderlineIcon /> },
-  { label: 'Text colour: Default', glyph: <><BaselineIcon /><ChevronDownIcon /></> },
+  { label: 'Text colour: Default', glyph: <><BaselineIcon /><ChevronDownIcon /></>, wide: true },
   { label: 'Align left', glyph: <AlignLeftIcon />, sep: true },
   { label: 'Align centre', glyph: <AlignCenterIcon /> },
   { label: 'Align right', glyph: <AlignRightIcon /> },
@@ -308,7 +309,7 @@ function IdleBody({
         >
           {IDLE.map((item, i) => [
             item.sep && <span key={`s${i}`} className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />,
-            <button key={i} type="button" tabIndex={i === 0 ? 0 : -1} aria-label={item.label} onClick={() => onCommand(item.label)} className="inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-sm px-2 text-sm text-ink-soft [&_svg]:size-4">
+            <button key={i} type="button" tabIndex={i === 0 ? 0 : -1} aria-label={item.label} onClick={() => onCommand(item.label)} className={cn('inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-sm border border-transparent text-sm text-ink-soft [&_svg]:size-4', item.wide && 'px-2')}>
               <span aria-hidden="true" className="contents">
                 {item.glyph}
               </span>
