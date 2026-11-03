@@ -18,6 +18,9 @@ describe('StatusBadge (D-110 (3a), D-117 (1))', () => {
     expect(word(html('sending', true))).toBe('Sending');
     expect(word(html('draft', true))).toBe('Draft');
     expect(html('halted', null)).toMatch(/text-danger/);
+    // FE-94: the words Stop and Halt will show in the list (S-055, S-057).
+    expect(word(html('halted', true))).toBe('Halted');
+    expect(word(html('stopped', true))).toBe('Stopped');
   });
 
   it('every icon is hidden from screen readers; the word carries the status', () => {

@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// FE-94 (SA-37 E7, D-102 (6)): the status page's polling pace, api mocked and the page's clock controlled.
+// Every 5 s while Sending, every 60 s for 24 h after Sent, then never; paused while the tab is hidden and
+// polled at once when it's shown. Pinned before S-055/S-057 add Stopping, Stopped and Halted (FE-98).
+
+const T0 = new Date('2026-11-03T10:00:00+08:00').getTime();
+const iso = (ms: number) => new Date(ms).toISOString();
+const counts = { accepted: 1, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
+
+/** Campaign 7, sent; GET /run answers with `run.status` and `run.finishedAt`, `asOf` from the page clock unless set. Returns the run polls. */
+async function sending(page: Page) {
+  const run = { status: 'running' as 'running' | 'done', finishedAt: null as string | null, asOf: null as string | null };
+  const polls: number[] = [];
+  await page.clock.install({ time: T0 - 1_000 });
+  await page.clock.pauseAt(T0); // only runFor moves time, so each pace is exact
+  await page.route('/api/**', (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route('/api/auth/session', (r) => r.fulfill({ json: { user: { id: 1, email: 'tan_ah_kow@agency.gov.sg' } } }));
+  await page.route('/api/campaigns/7', (r) =>
+    r.fulfill({
+      json: {
+        id: 7, name: 'Flu jab reminder', kind: 'standard', status: 'sending', version: 2, updatedAt: iso(T0),
+        message: { fromName: 'Ministry of Health', subject: 'Your flu jab', previewText: null, bodyHtml: '<p>Hello</p>', replyTo: null },
+        sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'tan_ah_kow@agency.gov.sg',
+        lastTest: { status: 'none', sentAt: null, to: [], rowNo: null },
+      },
+    }),
+  );
+  await page.route('/api/campaigns/7/run', async (r) => {
+    const now = await page.evaluate(() => Date.now());
+    polls.push(now);
+    const done = run.status === 'done';
+    await r.fulfill({
+      json: { runId: 1, status: run.status, recipientCount: 3, counts: done ? { ...counts, accepted: 0, delivered: 3 } : counts, problems: done ? false : null, notFinished: done ? 0 : 2, startedAt: iso(T0), finishedAt: run.finishedAt, asOf: run.asOf ?? iso(now) },
+    });
+  });
+  await page.goto('/campaigns/7');
+  await expect(page.getByRole('heading', { level: 2, name: 'Sending: 1 of 3 done' })).toBeVisible();
+  return { run, polls };
+}
+
+/** After `ms` on the page clock, the run has been polled `n` times in all. */
+async function after(page: Page, polls: number[], ms: number, n: number) {
+  await page.clock.runFor(ms);
+  await expect.poll(() => polls.length).toBe(n);
+  await page.waitForTimeout(100); // and no extra one is on its way
+  expect(polls).toHaveLength(n);
+}
+
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+
+test('every 5 s while Sending, every 60 s after Sent, and never once 24 h have passed since Sent', async ({ page }) => {
+  const { run, polls } = await sending(page);
+  expect(polls).toHaveLength(1);
+  await after(page, polls, 4_900, 1);
+  await after(page, polls, 100, 2);
+  await after(page, polls, 5_000, 3);
+
+  run.status = 'done';
+  run.finishedAt = iso(T0 + 10_000);
+  await after(page, polls, 5_000, 4);
+  await expect(page.getByRole('heading', { level: 2, name: 'Sent to 3 of 3' })).toBeVisible();
+  await after(page, polls, 59_000, 4);
+  await after(page, polls, 1_000, 5);
+
+  // The server's clock says more than 24 h since Sent: this answer is the last poll.
+  run.asOf = iso(T0 + 10_000 + 24 * 3_600_000 + 1);
+  await after(page, polls, 60_000, 6);
+  await after(page, polls, 10 * 60_000, 6);
+});
+
+test('a hidden tab stops polling; showing it polls at once, then at the usual pace', async ({ page }) => {
+  const { polls } = await sending(page);
+  await setHidden(page, true);
+  await after(page, polls, 60_000, 1);
+  await setHidden(page, false);
+  await expect.poll(() => polls.length).toBe(2);
+  await after(page, polls, 5_000, 3);
+});
