@@ -56,6 +56,9 @@ upload, and the real delivery state is shown, never an optimistic one.
   with confirmation, sending status with delivery, bounce and complaint counts, citizen email theme.
 - Planned (backlog): schedule, stop, retry, report export, unsubscribe page, mailing lists,
   password-protected email, programmatic API, documentation site (S-103), analytics (S-104).
+- Images in a message load only from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg
+  or api.postman.gov.sg over https (S-033, D-134). A draft with any other image still saves; test
+  and send are held with the host named, and an image a field fills in from elsewhere is removed.
 - Constraints: all times shown in Singapore time and labelled; recipient data deleted 30 days after
   sending (D-022); no recipient data, message content or officer emails in analytics or logs.
 - Terminology: "campaign", "recipients file", "field" (a `{{name}}` placeholder), "test",
