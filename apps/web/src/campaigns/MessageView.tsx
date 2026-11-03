@@ -21,6 +21,7 @@ import {
   UnderlineIcon,
 } from 'lucide-react';
 import { PREVIEW_TEXT_MAX } from '@postwoman/contracts';
+import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EditorHandle, Early, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
@@ -233,7 +234,7 @@ function Loading({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <div className="relative">
       {/* Under the toolbar at its end; on a narrow screen the toolbar wraps, so at the body's foot instead. */}
-      <p role="status" className="absolute top-12 right-10 text-xs text-muted-foreground max-sm:top-auto max-sm:right-4 max-sm:bottom-2">
+      <p role="status" className="absolute top-[3.75rem] right-10 text-xs text-muted-foreground max-sm:top-auto max-sm:right-4 max-sm:bottom-2">
         {slow ? 'Loading editor…' : ''}
       </p>
       {children}
@@ -261,6 +262,8 @@ const IDLE: { label: string; glyph: ReactNode; sep?: boolean; wide?: boolean }[]
   { label: 'Table', glyph: <TableIcon /> },
 ];
 
+/** The live Insert field's reason when there are no fields (RichTextEditor.tsx Toolbar); sheet.spec checks they agree. */
+const NO_FIELDS = 'Choose recipients to see their fields, or type {{field}}';
 const PLACEHOLDER = 'Write your email. Type {{ to add a field from your file, like {{name}}.';
 
 /** The saved body drawn as the editor draws it, with fields as chips; focusable, so using it loads the editor. */
@@ -315,11 +318,26 @@ function IdleBody({
               </span>
             </button>,
           ])}
-          <button type="button" tabIndex={-1} aria-label="Insert field" onClick={() => onCommand('Insert field')} className="ml-auto inline-flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 text-sm font-semibold text-primary max-sm:ml-0 [&_svg]:size-4">
+          {/* Insert field shows its real state, as the live one does (D-141): with no checked file it is unavailable,
+              with the live button's reason, so nothing changes when the editor wakes. The other buttons stay inert. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Insert field"
+            aria-disabled={!known.length || undefined}
+            aria-describedby={known.length ? undefined : 'idle-insert-why'}
+            onClick={() => onCommand('Insert field')}
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm', unavailable: !known.length }), known.length && 'text-primary', 'ml-auto max-sm:ml-0')}
+          >
             <BracesIcon aria-hidden="true" />
             Insert field
             <ChevronDownIcon aria-hidden="true" />
           </button>
+          {!known.length && (
+            <span id="idle-insert-why" hidden>
+              {NO_FIELDS}
+            </span>
+          )}
         </div>
       )}
       <div className="rte-body">

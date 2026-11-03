@@ -68,8 +68,14 @@ test("the idle toolbar is the editor's, in the same order, drawn inert; the idle
   await body(page).waitFor();
   const idle = await names();
   expect(idle).toHaveLength(17);
-  // Inert, never the unavailable look (checklist D-121 (1)): no pressed or unavailable state, one Tab stop.
-  await expect(toolbar(page).locator('[aria-pressed], [aria-disabled]')).toHaveCount(0);
+  // Inert, never the unavailable look (checklist D-121 (1), J8): no pressed state, one Tab stop, and only Insert
+  // field shows its real state (D-141): with no checked file, unavailable with the live button's reason.
+  const reason = 'Choose recipients to see their fields, or type {{field}}';
+  await expect(toolbar(page).locator('[aria-pressed]')).toHaveCount(0);
+  await expect(toolbar(page).locator('[aria-disabled]')).toHaveCount(1);
+  const insert = toolbar(page).getByRole('button', { name: 'Insert field' });
+  await expect(insert).toHaveAttribute('aria-disabled', 'true');
+  await expect(insert).toHaveAccessibleDescription(reason);
   await expect(toolbar(page).locator('button[tabindex="0"]')).toHaveCount(1);
   await expect(body(page)).toHaveAttribute('aria-multiline', 'true');
   await expect(body(page)).toHaveAttribute('tabindex', '0');
@@ -79,6 +85,9 @@ test("the idle toolbar is the editor's, in the same order, drawn inert; the idle
   release();
   await expect(toolbar(page).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
   expect(await names()).toEqual(idle);
+  // The live Insert field says the same, so nothing flips on wake (D-141).
+  await expect(insert).toHaveAttribute('aria-disabled', 'true');
+  await expect(insert).toHaveAccessibleDescription(reason);
 });
 
 test('a read-only draft keeps the editor unloaded: no toolbar, aria-readonly, nothing fetched on focus', async ({ page, context }) => {
