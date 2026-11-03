@@ -96,6 +96,22 @@ describe('reconciler', () => {
     expect(await statuses(r)).toEqual({ sending: 50 });
   });
 
+  // FE-94, before S-055/S-057 (SA-54): a stopped or halted run is never resumed or finished by the reconciler.
+  // What happens to its expired leases is SA-54's to rule, so it isn't pinned here.
+  it.each(['stopped', 'halted'])('a %s run is left alone: not probed, no chunk re-added, not finished, even long idle', async (state) => {
+    const { run: r, campaign } = await run(100);
+    await q(`UPDATE campaign_runs SET status = $2, progress_at = now() - interval '1 hour' WHERE id = $1`, [r, state]);
+    expect(await reconcile(deps)).toEqual({ running: 0, stalled: 0, reenqueued: 0, unconfirmed: 0, finished: [] });
+    expect(added).toEqual([]);
+    expect(await statuses(r)).toEqual({ queued: 100 });
+    expect(await q(`SELECT status, finished_at FROM campaign_runs WHERE id = $1`, [r])).toEqual([{ status: state, finished_at: null }]);
+    // Nothing queued or sending left: still not finished.
+    await q(`UPDATE deliveries SET status = 'failed' WHERE first_run_id = $1`, [r]);
+    await reconcile(deps);
+    expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [r])).toEqual([{ status: state }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+  });
+
   it('a materialise job lost after the send committed is re-added after a minute; stalled after five (P-10 (1), IE-26)', async () => {
     const { run: fresh } = await run(10, { materialised: false });
     const { run: lost } = await run(10, { materialised: false });

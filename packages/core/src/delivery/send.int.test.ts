@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { createFakeSes, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type DbWriter, type SendQueue } from '../index.js';
-import { createCampaignSes, materialise, sendChunk, type SendDeps } from './index.js';
+import { createCampaignSes, finishIfDone, finishRun, materialise, sendChunk, type SendDeps } from './index.js';
 
 // The send processor against real Postgres and the fake SES over HTTP (SA-30 R13-R22, R30, R31; P-8, P-9).
 let pgc: TestPostgres;
@@ -158,6 +158,40 @@ describe('send processor', () => {
     expect(await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false })).toEqual({ classes: {}, stop: null, finished: false, imagesDropped: 0 });
     expect(fake.messages).toHaveLength(0);
     expect(await statuses(run)).toEqual({ queued: 5 });
+  });
+
+  /** A campaign SES client that runs `onCall(n)` before its n-th SendEmail (1-based). */
+  const sesCalling = (onCall: (n: number) => Promise<unknown>) => {
+    const ses = createCampaignSes({ SES_ENDPOINT: endpoint, SEND_JOB_CONCURRENCY: 1, SEND_INFLIGHT_PER_JOB: 1 });
+    const send = ses.send.bind(ses);
+    let calls = 0;
+    ses.send = (async (cmd: never) => (await onCall(++calls), send(cmd))) as typeof ses.send;
+    return ses;
+  };
+
+  // FE-94, before S-055/S-057 (SA-54): what Stop and Halt build on today. The run is re-read every 10 messages (R21).
+  it.each(['stopped', 'halted'])('a run %s mid-chunk sends no more after the next check: the rest back to queued, the run not finished', async (state) => {
+    const { run, campaign } = await running(50);
+    const ses = sesCalling(async (n) => n === 5 && q(`UPDATE campaign_runs SET status = $2 WHERE id = $1`, [run, state]));
+    const result = await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: false });
+    expect(result).toEqual({ classes: { accepted: 10, not_attempted: 40 }, stop: 'stopped', finished: false, imagesDropped: 0 });
+    expect(fake.messages).toHaveLength(10);
+    expect(await statuses(run)).toEqual({ accepted: 10, queued: 40 });
+    expect(await q(`SELECT DISTINCT lease_until FROM deliveries WHERE first_run_id = $1 AND status = 'queued'`, [run])).toEqual([{ lease_until: null }]);
+    expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: state }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+  });
+
+  it.each(['stopped', 'halted'])('a %s run is never finished, even with every row counted (P-10 finish is for running runs only)', async (state) => {
+    const { run, campaign } = await running(3);
+    // Every row goes out, then the run leaves `running` before the chunk's finish check.
+    const ses = sesCalling(async (n) => n === 3 && q(`UPDATE campaign_runs SET status = $2 WHERE id = $1`, [run, state]));
+    expect(await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: false })).toMatchObject({ stop: null, finished: false });
+    expect(await statuses(run)).toEqual({ accepted: 3 });
+    expect(await finishIfDone(app.db, run, campaign)).toBe(false);
+    expect(await finishRun(app.db, run)).toBe(false);
+    expect(await q(`SELECT status, finished_at FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: state, finished_at: null }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
   });
 
   it('paces a chunk over about a second with at most `inflight` calls at once (R17, SA-31)', async () => {

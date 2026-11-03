@@ -216,6 +216,25 @@ describe('worker-send', () => {
     }
   });
 
+  // FE-94, before S-055/S-057 (SA-54): a chunk job whose run isn't running completes quietly, with no retry.
+  it.each(['stopped', 'halted'])('a %s run: its chunk jobs complete with nothing sent, no retry, every row still queued', { timeout: 60_000 }, async (state) => {
+    const s = await stack();
+    try {
+      const { run } = await sent(60);
+      const recorder = { addBulk: async () => undefined } as unknown as typeof s.send;
+      await delivery.materialise({ db: app.db, send: recorder, chunkSize: 50 }, run);
+      await q(`UPDATE campaign_runs SET status = $2 WHERE id = $1`, [run, state]);
+      await delivery.enqueueChunks(s.send, run, [0, 1]);
+      await until(async () => !(await s.send.getJob(`send-${run}-0`)) && !(await s.send.getJob(`send-${run}-1`))); // removeOnComplete
+      expect(logs.filter((l) => l.msg === 'job failed')).toEqual([]);
+      expect(fake.messages).toHaveLength(0);
+      expect(await statuses(run)).toEqual({ queued: 60 });
+      expect(await runState(run)).toBe(state);
+    } finally {
+      await s.close();
+    }
+  });
+
   it('not sent: rows go back to queued and the job retries; on its last attempt they fail (P-7: attemptsMade counts finished attempts)', { timeout: 120_000 }, async () => {
     const s = await stack(500, 'http://127.0.0.1:1'); // nothing listens: ECONNREFUSED, the request never went out
     try {

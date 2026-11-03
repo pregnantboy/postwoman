@@ -51,6 +51,9 @@ async function campaign(name: string, status: RunState | null, recipients = 0, c
 const CASES: [name: string, status: RunState | null, recipients: number, counts: Partial<RunCounts>, problems: boolean | null][] = [
   ['no run', null, 0, {}, null],
   ['not done', 'running', 100, { failed: 5, complained: 1 }, null],
+  // FE-94: a stopped or halted run is not done, so no Sent-with-problems flag either way (the badge says Stopped or Halted).
+  ['stopped', 'stopped', 100, { delivered: 40, failed: 5, complained: 1 }, null],
+  ['halted', 'halted', 100, { delivered: 40, bounced: 11 }, null],
   ['clean', 'done', 100, { delivered: 100 }, false],
   ['bounced under 2%', 'done', 51, { delivered: 50, bounced: 1 }, false],
   ['bounced at 2%', 'done', 50, { delivered: 49, bounced: 1 }, true],
