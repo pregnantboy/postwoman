@@ -404,6 +404,7 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 | `invalid` | A bad or cut-off token (tokens never expire, SA-53): "This link doesn't work", no sender name (the token didn't resolve), what to do instead |
 | `rate-limited` | 429: "Too many tries", danger note ("Wait a few minutes, then try again."), Try again (reloads the link) |
 | `error` | The unsubscribe POST failed: "We couldn't unsubscribe you. Try again in a few minutes.", Try again (POSTs again) |
+| `load-failed` | FE-105 (main's ruling): the GET itself failed, before anything was pressed: "We couldn't load this page", danger note "Try again in a few minutes.", Try again is a link (a GET) back to the same URL, never a form. `error` is now only a failed unsubscribe POST |
 | `test` | `/unsubscribe/test`, the fixed page test emails link to (no token, no write): "This is a test email", info note; no button |
 
 **Build notes (for FE-103):**
@@ -431,6 +432,8 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 - One primary per state. The tick beside the outcome h1 is decorative; the h1's words carry the outcome.
 - FE-103: the build has one "Tell us more" `<textarea name="other" id="other">` in every state, with `aria-invalid` and the
   error in its `aria-describedby` only in `reason-error`. The mockup draws two (one per look); both carry `name="other"`.
+- "Tell us more" shows only once "Another reason" is checked (CSS `:has()`, FE-104). Browsers without `:has()` always
+  show it; nothing breaks (progressive enhancement, ruled by main).
 - FE-103: a reason POST after the citizen resubscribed in another tab (409 `not_unsubscribed`, SA-53 §5) renders
   `subscribed` with no extra note: the page states the truth (they're subscribed), and the lost reason doesn't matter
   to them.

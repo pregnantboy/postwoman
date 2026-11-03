@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unsubscribe - Postman</title>
 <meta name="description" content="The citizen unsubscribe page (UX-57, S-070): every state, signed out with the gov.sg masthead.">
-<meta name="states" content="landing identify unsubscribed reason reason-error reason-none reason-thanks reason-failed subscribed back-failed already invalid rate-limited error test">
+<meta name="states" content="landing identify unsubscribed reason reason-error reason-none reason-thanks reason-failed subscribed back-failed already invalid rate-limited error load-failed test">
 
 <link rel="stylesheet" href="./app.css">
 <style>
@@ -29,6 +29,7 @@
   .card { display: grid; gap: var(--space-md); justify-items: start; }
   .card h1 { margin-bottom: 0; }
   .card > p, .card form > p { max-width: 60ch; }
+  .card > .note { justify-self: stretch; }
   .card > form:not(.reason):not(.back) { display: contents; }
   .btn--block { width: 100%; }
   /* D-147: system fonts, no web font (the app's Bricolage latin file is 77 kB, about 5x this page) */
@@ -141,6 +142,12 @@
       <h1>Something went wrong</h1>
       <div class="note note--error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>We couldn’t unsubscribe you. Try again in a few minutes.</p></div>
       <form method="post" action="/unsubscribe?t=7kQ2xVb9"><input type="hidden" name="action" value="unsubscribe"><button class="btn btn--primary btn--lg btn--block" type="submit">Try again</button></form>
+    </div>
+
+    <div class="card" data-show="load-failed">
+      <h1>We couldn’t load this page</h1>
+      <div class="note note--error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>Try again in a few minutes.</p></div>
+      <a class="btn btn--primary btn--lg btn--block" href="/unsubscribe?t=7kQ2xVb9">Try again</a>
     </div>
 
     <div class="card" data-show="test">

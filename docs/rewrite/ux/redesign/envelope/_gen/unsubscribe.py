@@ -9,7 +9,7 @@ from common import MARK, INFO, CHECK
 from signedout import page, CREST
 
 STATES = ['landing', 'identify', 'unsubscribed', 'reason', 'reason-error', 'reason-none', 'reason-thanks', 'reason-failed',
-          'subscribed', 'back-failed', 'already', 'invalid', 'rate-limited', 'error', 'test']
+          'subscribed', 'back-failed', 'already', 'invalid', 'rate-limited', 'error', 'load-failed', 'test']
 SENDER = 'Ministry of Health'
 TOKEN = '/unsubscribe?t=7kQ2xVb9'  # opaque token (S-070); never the citizen's address
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
@@ -106,6 +106,12 @@ body = f'''<main id="main" class="so">
       <form method="post" action="{TOKEN}"><input type="hidden" name="action" value="unsubscribe"><button class="btn btn--primary btn--lg btn--block" type="submit">Try again</button></form>
     </div>
 
+    <div class="card"{ds(['load-failed'])}>
+      <h1>We couldn’t load this page</h1>
+      <div class="note note--error" role="alert">{ALERT}<p>Try again in a few minutes.</p></div>
+      <a class="btn btn--primary btn--lg btn--block" href="{TOKEN}">Try again</a>
+    </div>
+
     <div class="card"{ds(['test'])}>
       <h1>This is a test email</h1>
       <div class="note">{INFO}<p>Unsubscribe links in test emails don’t change anything. People who get the real email can unsubscribe from it.</p></div>
@@ -118,6 +124,7 @@ body = f'''<main id="main" class="so">
 CSS = '''  .card { display: grid; gap: var(--space-md); justify-items: start; }
   .card h1 { margin-bottom: 0; }
   .card > p, .card form > p { max-width: 60ch; }
+  .card > .note { justify-self: stretch; }
   .card > form:not(.reason):not(.back) { display: contents; }
   .btn--block { width: 100%; }
   /* D-147: system fonts, no web font (the app's Bricolage latin file is 77 kB, about 5x this page) */
