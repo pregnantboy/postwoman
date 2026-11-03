@@ -719,9 +719,15 @@ its alarm treats missing data as breaching.
 
 **9. Metrics (EMF, no IaC needed; alarms are §13).**
 - api: `unsubscribe{via=link|one_click, result}` and `unsubscribe_rate_limited`.
-- worker: `run_stopped`, `run_halted`, and `stop_latency_ms`. `stop_latency_ms` is emitted by each chunk job when it
-  sees its run stopped: its last `SendEmail` start minus `campaign_runs.stopped_at`, or 0 if it made no call after
-  (D-147 (6)).
+- worker-send: `stop_latency_ms`, with no dimensions (`runId` and `chunkNo` are properties). A chunk job emits it when
+  it sees its run stopped or halted mid-chunk: its last `SendEmail` start minus `campaign_runs.stopped_at`. A job that
+  finds the run already stopped at its start makes no call and emits nothing (D-147 (6); a053127).
+- worker-jobs: `runs_halted`, with no dimensions (property `runId`), from the ingest halt check and the reconciler
+  backstop. There is also `job_heartbeat{job=redaction|report_digest}`, emitted on each successful run, including a
+  run with nothing due.
+- Jobs: `stop-run` on the `jobs` queue (`jobId` `stop-<runId>`, 40 attempts, 5 s fixed backoff; the reconciler
+  re-adds it after 1 min). The report CSV allows at most 2 streams per api task, then `429 rate_limited` with
+  `Retry-After: 60`.
 - No address, token or campaign name in any log line or dimension.
 
 ## 2. Accounts and environments
@@ -1932,7 +1938,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        whether 300/15 min is too tight behind carrier NAT.
   2. **S-063 blacklist, S-053 skipped rows:** nothing (data only; events already published, §6).
   3. **S-055 stop and resume, S-057 halt:** nothing new to deploy. Alarm on `stop_latency_ms` p95 > 5 s over 5 min
-     (the S-055 bound). `run_halted` > 0 notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
+     (the S-055 bound; worker-send, no dimensions). `runs_halted` > 0 (worker-jobs) notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
   4. **S-062 report and retention:**
      - api target group deregistration delay **120 s** and api `stopTimeout` 120 s (streamed reports, §1.3 item 6).
      - **Both worker services** get `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`: production config now
@@ -1943,7 +1949,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        `RECIPIENT_ALLOWLIST`. worker-send's grant is unchanged.
      - Schedules live in the app (BullMQ job schedulers, `Asia/Singapore`): `redaction` at 03:00 daily and
        `report-digest` on Mondays at 09:00. Pulumi creates no EventBridge rule.
-     - Heartbeat alarms: `redaction` missing > 26 h, `report-digest` missing > 8 days.
+     - Heartbeat alarms on `job_heartbeat{job=redaction}` missing > 26 h and `job_heartbeat{job=report_digest}` missing
+       > 8 days (worker-jobs). Missing data is breaching. The digest is its own commit (b2598f3) in case it moves to wave 2.
      - The `exports` bucket and its grants are not needed by wave 1.
   5. **Deploy order:** `migrate` (`0010`, `0011`), then worker-jobs, worker-send, api (as Sprint 6 item 6). All three
      refuse to start in production without `UNSUBSCRIBE_TOKEN_KEYS`, so the secret goes in first.
