@@ -63,7 +63,7 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
   await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
   // The envelope (From, Replies go to, To), then Campaign, Subject, Last test and Starts (confirm.html, FE-69).
   await expect(dialog.getByRole('definition')).toHaveText(['Ministry of Health via Postman', /@/, '3 recipients from flu-oct.csv', name, `Flu jab for {{name}}, ${name}`, /^\d{1,2}:\d{2} [ap]m SGT to .+, using row 2$/, 'Now']);
-  await expect(dialog.getByText("Once sending starts, you can't stop it or take emails back.")).toBeVisible();
+  await expect(dialog.getByText("Emails already sent can't be taken back. You can stop the rest.")).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Tell us how this went' })).toHaveCount(0); // SA-37 E8
   await axe(page);
   await page.screenshot({ path: `${dir}/fe55-confirm-1280x720.png` });

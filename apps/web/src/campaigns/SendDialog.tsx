@@ -302,7 +302,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-border bg-card px-8 py-4 max-sm:flex-col max-sm:items-stretch max-sm:px-4">
           {single ? (
             <>
-              <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:ml-0 max-sm:max-w-none max-sm:text-left">Once sending starts, you can't stop it or take emails back.</p>
+              <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:ml-0 max-sm:max-w-none max-sm:text-left">Emails already sent can't be taken back. You can stop the rest.</p>
               <Button type="button" size="lg" onClick={single.run}>
                 {single.label}
               </Button>
@@ -312,7 +312,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
               <Button ref={goBack} type="button" variant="outline" size="lg" className="max-sm:order-3" unavailable={busy} aria-disabled={busy || undefined} onClick={() => !busy && back()}>
                 Go back
               </Button>
-              <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:order-1 max-sm:ml-0 max-sm:max-w-none max-sm:text-left">Once sending starts, you can't stop it or take emails back.</p>
+              <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:order-1 max-sm:ml-0 max-sm:max-w-none max-sm:text-left">Emails already sent can't be taken back. You can stop the rest.</p>
               {failure?.kind !== 'allowlist' && (
                 <Button
                   type="button"
