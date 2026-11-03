@@ -74,7 +74,7 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | UX-53 | Citizen email design | `packages/templating/src/theme/index.ts` and its snapshot; S-034; D-115 (4); `ux/mockups/email-preview.html` | `docs/rewrite/ux/redesign/envelope/email.html` + `shots/` (desktop 600 px and mobile 320, light and dark) | Table-layout email HTML; masthead rule, preheader, unsubscribe footer kept; font stacks unchanged; email-client checklist (Gmail, Outlook desktop and web, Apple Mail, iOS) written for the human | done (7a16483, dfd5dd2; A or B at PM-6) |
 | UX-54 | Review each built surface | screenshots in `apps/web/ux-review/` for FE-84, FE-85, FE-91, FE-92 | findings to the author and `team-lead` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | done (FE-84..FE-86, FE-91..FE-93 pass) |
 | UX-55 | Critique each surface | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on sign-in, editor and review parts; every P0/P1 sent to `team-lead` | done (350adfb; D-143) |
-| UX-56 | DESIGN.md sections for the new surfaces | UX-52, UX-53, build outcome | `apps/web/DESIGN.md` | Sign-in, editor dialogs and email theme described as built | todo |
+| UX-56 | DESIGN.md sections for the new surfaces | UX-52, UX-53, build outcome | `apps/web/DESIGN.md` | Sign-in, editor dialogs and email theme described as built | done (59336e7) |
 
 ## S-132 + S-033: fullstack-engineer (sign-in, editor)
 
