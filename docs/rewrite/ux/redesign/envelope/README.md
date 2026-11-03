@@ -545,6 +545,9 @@ attributes); nothing in the dialog changed except the new state.
   sheet closes onto a page still saying "Sending", with nothing telling the officer why.
 - "Not sent" is a status-page row only; the list's "Sent with problems" rule is unchanged (main, FE-97 (5)).
 - FE-97 (4): a report download that fails (429, 410) shows only the browser's own failed download; accepted.
+- As built (FE-98, accepted): "Stopped: sent to N" uses the same count as "Sent to N" (accepted, delivered, complained),
+  so the mockup's 1,262 reads 1,254 in the app; the side "Report" reads "Available" while halting (the date exists
+  once the stop job finishes); Starting after a Resume has no count.
 - Not drawn: Stopped and Halted chips on the list (FE-70's shared chip, words pinned in FE-94); the 409
   `report_deleted` Resume after 30 days (Resume hides once the report is deleted).
 
