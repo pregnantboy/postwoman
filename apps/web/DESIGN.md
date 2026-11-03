@@ -574,6 +574,18 @@ muted.
 - **Session check failed:** the signed-out card with no masthead (the session is unknown), the danger note and a
   primary Try again; the compact footer.
 
+### Citizen unsubscribe page (`/unsubscribe?t=`; S-070, UX-57, FE-104, D-147, D-148; `ux/redesign/envelope/unsubscribe.html`)
+Plain HTML from the api, no JS, one stylesheet and the paper texture as same-origin files under `/unsubscribe/`, system
+fonts (no web font). The signed-out shell: the gov.sg masthead with "How to identify" as a `<details>`, the wordmark as
+text (not a link), one 28rem card with the kraft edge, the tagline "Postman is how Singapore government agencies email
+the public.", the footer. GET never unsubscribes; every action is a form POST with a hidden `action`, answered by the
+next state as a full page with its own `<title>`. States: landing (one primary Unsubscribe), unsubscribed and already
+(tick and h1, the scope sentence, the optional reason form with Send reason as the primary, then "Unsubscribed by
+mistake?" and Subscribe me back), the reason errors and thanks, subscribed, back-failed, error (failed POST), load-failed
+(failed GET, Try again only reloads), invalid, rate-limited and the fixed `/unsubscribe/test`. "Tell us more" shows once
+"Another reason" is checked (`:has()`; older browsers always show it). The citizen's address is never shown; a blank
+sender name drops out of the sentences. Notes in the card stretch to its width.
+
 ### Upload dialog (`/campaigns/:id#upload`)
 Opened by Upload recipients or Upload a different file. A `role="dialog"` sheet titled "Upload recipients" (or
 "Upload a different file", with the note that the current file stays until the new one is checked). It holds the
@@ -608,7 +620,29 @@ shared component (FE-70).
 ### Postmark (outcome)
 Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (warning) "Sent with problems, 30 Oct
 2026, 11:04 am SGT". Sent (success) for 9d and for 9e below the D-110 (3a) threshold (D-111 (6)). Starting (navy)
-"Starting". Nobody left (9f) uses Sent.
+"Starting". Nobody left (9f) uses Sent. Stopping (navy) "Stopping, <date>, <time>"; Stopped and Halted (warning)
+"Stopped" or "Halted" with the stop time (UX-58, FE-98).
+
+### Stop, Resume, Halted and the report (S-055, S-057, S-062; UX-58, FE-98; `ux/redesign/envelope/status.html`)
+- **Stop sending:** a secondary button with the square icon under the progress line, only while Sending (never while
+  Starting). It opens an alertdialog sheet: "Stop sending?", the campaign and "Sent so far", what Stop holds and that
+  Resume exists; Keep sending, then the primary Stop sending. Then Stopping (no Resume), then Stopped: "Stopped: sent
+  to N of M" (the same sent count as "Sent to"), Resume sending as the primary, Download report secondary.
+- **Resume:** the send sheet's envelope with the count of everyone not sent yet and emails that failed; Left out
+  (already sent, unconfirmed) and Skipped (unsubscribed, bounced or reported spam since sending started) as facts;
+  "Emails already sent can't be taken back. You can stop again."
+- **Halted:** shown at once; "Halted: too many emails bounced", the reason with the run's numbers, and a warning note
+  "What to do next" with two ordered steps. Download report is the primary, Resume secondary; while the stop job runs
+  (halting) Resume is unavailable with "You can resume in a few seconds, once the last emails finish."
+- **Errors:** a real error answer keeps the sheet open with the danger note ("Sending carries on." / "Nothing was
+  sent."). No reply closes the sheet, refetches, and focuses an info note "We didn't hear back. Check the status below
+  before trying again." A 409 race closes and refetches with no error.
+- **Report:** Download report is a plain `<a download>` on Sent, Stopped and Halted, with "The report is a CSV file of
+  every recipient and what happened to their email. Available until <date>." (the latest run's finish plus 30 days).
+  After deletion: "The report and every recipient's details were deleted on <date>, 30 days after sending. The counts
+  below stay." The preview's row line and "N left out when you reviewed it" go.
+- **Counts table:** a "Not sent" row ("Held when sending stopped. Resume sends these."), status page only; in Stopped
+  and Halted the Failed row adds "Resume tries these again."
 
 ### Preview sheet (in Preview and test)
 The email preview drawn as a sheet of paper inside the Preview and test dialog: card paper, a 1 px rule, a slight
