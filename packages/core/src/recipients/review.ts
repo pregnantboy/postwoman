@@ -67,6 +67,13 @@ export async function eligibleCount(
   return { eligible: r.eligible, notAllowlisted: r.outside };
 }
 
+/** Which of these normalised addresses are on the global blacklist (S-063). */
+export async function blacklisted(db: DbWriter, addresses: string[]): Promise<Set<string>> {
+  const { rows } = await db.execute(sql`
+    SELECT recipient_normalised FROM email_blacklist WHERE recipient_normalised IN (SELECT jsonb_array_elements_text(${JSON.stringify(addresses)}::jsonb))`);
+  return new Set((rows as { recipient_normalised: string }[]).map((r) => r.recipient_normalised));
+}
+
 interface ReadyImport {
   id: number;
   filename: string;

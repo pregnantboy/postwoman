@@ -200,15 +200,20 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     }
   });
 
-  // FE-101 failing-first (S-063, D-146 (c)): today a blacklisted test address is still sent to. Response shape is SA-53's to rule.
-  it.skip('S-063: a blacklisted test address is not sent to', async () => {
+  it('a blacklisted test address is refused per address before SES, owner only; nothing is sent (S-063, D-147 (3))', async () => {
     const api = await as(a);
     const { id, version } = await draft(api);
     await readyFile(id);
     await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('lim.wl@moh.gov.sg', 'complaint')`);
     try {
-      await testSend(api, id, { version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'] });
-      expect(mail.map((m) => m.to)).not.toContain('lim.wl@moh.gov.sg');
+      const res = await testSend(api, id, { version, to: ['a@moh.gov.sg', 'Lim.WL@moh.gov.sg'] });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as { code: string; fields: unknown };
+      const message = "Postman can't email this address. It bounced or was marked as spam before.";
+      expect(body).toMatchObject({ code: 'blacklisted', fields: [{ path: 'body.to.1', message }] });
+      expect(mail).toEqual([]);
+      // Another officer learns nothing about the blacklist: 404 first.
+      expect((await testSend(await as(b), id, { version, to: ['lim.wl@moh.gov.sg'] })).status).toBe(404);
     } finally {
       await q(`DELETE FROM email_blacklist`);
     }

@@ -152,6 +152,7 @@ export interface TestSendDeps {
 }
 
 const NOT_ALLOWLISTED = "This test environment can't send to this address. Use an address on its allowlist."; // D-102 (10)
+const BLACKLISTED = "Postman can't email this address. It bounced or was marked as spam before."; // D-147 (3)
 
 /**
  * Sends the draft at `version` to up to 5 addresses, one SES message each (D12), filled from one
@@ -182,6 +183,12 @@ export async function sendTest(
       updatedAt: draft.updatedAt.toISOString(),
     });
   }
+
+  // Never to a blacklisted address: another send would bounce or be marked as spam again (S-063, SA-53 §7).
+  // After the ownership check, so only the owner learns which of their addresses are on it.
+  const black = await recipients.blacklisted(db, addresses);
+  const refused = addresses.flatMap((a, i) => (black.has(a) ? [{ path: `body.to.${i}`, message: BLACKLISTED }] : []));
+  if (refused.length) throw new AppError(400, 'blacklisted', BLACKLISTED, refused);
 
   const { blockers, fields, state } = await draftBlockers(db, input.campaignId, draft.message, 'test');
   let row: Row | null = null;
