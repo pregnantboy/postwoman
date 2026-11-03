@@ -1938,7 +1938,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        whether 300/15 min is too tight behind carrier NAT.
   2. **S-063 blacklist, S-053 skipped rows:** nothing (data only; events already published, §6).
   3. **S-055 stop and resume, S-057 halt:** nothing new to deploy. Alarm on `stop_latency_ms` p95 > 5 s over 5 min
-     (the S-055 bound; worker-send, no dimensions). `runs_halted` > 0 (worker-jobs) notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
+     (the S-055 bound; worker-send, no dimensions; missing data is not breaching, because most periods have no Stop). `runs_halted` > 0 (worker-jobs) notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
   4. **S-062 report and retention:**
      - api target group deregistration delay **120 s** and api `stopTimeout` 120 s (streamed reports, §1.3 item 6).
      - **Both worker services** get `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`: production config now
