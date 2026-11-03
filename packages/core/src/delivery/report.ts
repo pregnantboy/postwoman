@@ -117,7 +117,7 @@ async function readPage(reader: Db, campaignId: number, ownerId: number, runId: 
     try {
       const { rows } = await reader.execute(sql`
         SELECT d.import_row_no AS row_no, d.recipient, d.status, d.error_class, d.error_code, d.error_detail,
-          to_char(coalesce(d.status_at, d.queued_at) AT TIME ZONE 'Asia/Singapore', 'YYYY-MM-DD HH24:MI:SS') AS at,
+          to_char(coalesce(d.status_at, d.sent_at, d.queued_at) AT TIME ZONE 'Asia/Singapore', 'YYYY-MM-DD HH24:MI:SS') AS at,
           s.reason AS unsub_reason, s.reason_detail AS unsub_detail, s.id IS NOT NULL AS unsubscribed
         FROM deliveries d
         LEFT JOIN suppressions s ON s.scope_type = 'officer' AND s.scope_id = ${ownerId} AND s.recipient_normalised = d.recipient

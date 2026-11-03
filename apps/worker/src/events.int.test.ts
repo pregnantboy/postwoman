@@ -2,10 +2,10 @@ import type { AddressInfo } from 'node:net';
 import { GetQueueAttributesCommand, SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { createDb, createWriterDb, runMigrations, type JobsQueue } from '@postwoman/core';
-import { createFakeSes, startElasticMq, startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { createFakeSes, sesEvents, startElasticMq, startPostgres, type StoredMessage, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { startEventsConsumer } from './events.js';
+import { handleBatch, startEventsConsumer } from './events.js';
 
 const jobs = { add: async () => undefined } as unknown as JobsQueue; // the halt check's stop job
 
@@ -90,4 +90,33 @@ it('applies events from the queue, deletes them, leaves an unreadable one, and s
   expect(text).toContain('"ses_events":1'); // EMF counts per type
   expect(text).toContain('unreadable message left on the queue');
   expect(text).not.toMatch(/ok@example\.com|bounce@simulator/); // never a body or an address in the logs
+});
+
+// S-057 (SA-54 §5 (1)): an ingest batch that crosses the bounce rule halts the run and adds its stop job.
+it('a batch of hard bounces over the rule halts the running run and adds stop-<run>', async () => {
+  const [{ id: owner }] = await q(`INSERT INTO users (email) VALUES ('halt@moh.gov.sg') RETURNING id`);
+  const [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Halt', 'sending') RETURNING id`, [owner]);
+  const [{ id: imp }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, 'k2', 'f.csv', 'ready', '{recipient}') RETURNING id`, [campaign]);
+  const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, status, import_id, recipient_count) VALUES ($1, 'initial', 'running', $2, 100) RETURNING id`, [campaign, imp]);
+  const ids = (
+    await q(
+      `INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, status, queued_at)
+       SELECT $1, $2, $2, 0, g, 'bounce+' || g || '@simulator.amazonses.com', 'accepted', (SELECT created_at FROM campaign_runs WHERE id = $2) FROM generate_series(2, 13) g RETURNING id`,
+      [campaign, run],
+    )
+  ).map((r) => String(r.id));
+  await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, accepted) VALUES ($1, 0, 12)`, [campaign]);
+  // 11 hard bounces of 12 accepted: H > 10 and 20H > S.
+  const bodies = ids.slice(0, 11).map((id, i) => {
+    const m = { messageId: crypto.randomUUID(), receivedAt: new Date().toISOString(), from: 'f', to: [`bounce+${i + 2}@simulator.amazonses.com`], cc: [], bcc: [], replyTo: [], subject: 's', headers: [], configurationSet: 'pw-local-tracking',
+      tags: [{ Name: 'delivery_id', Value: id }, { Name: 'run_id', Value: String(run) }] } satisfies StoredMessage;
+    return JSON.stringify(sesEvents(m)[0]);
+  });
+  const added: string[] = [];
+  const recorder = { add: async (_n: string, _d: unknown, o: { jobId: string }) => void added.push(o.jobId) } as unknown as JobsQueue;
+  const stub = { send: async () => ({}) } as unknown as SQSClient;
+  await handleBatch({ db: app.db, sqs: stub, queueUrl: 'q', logger: pino({ level: 'silent' }), jobs: recorder }, bodies.map((Body, i) => ({ MessageId: String(i), ReceiptHandle: String(i), Body })));
+  expect(added).toEqual([`stop-${run}`]);
+  expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: 'halted' }]);
+  expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'halted' }]);
 });
