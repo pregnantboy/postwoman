@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unsubscribe - Postman</title>
 <meta name="description" content="The citizen unsubscribe page (UX-57, S-070): every state, signed out with the gov.sg masthead.">
-<meta name="states" content="landing busy unsubscribed reason reason-error reason-thanks reason-failed resubscribing subscribed back-failed already invalid rate-limited error test">
+<meta name="states" content="landing busy unsubscribed reason reason-error reason-none reason-thanks reason-failed resubscribing subscribed back-failed already invalid rate-limited error test">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -49,6 +49,7 @@
   .radio input { margin-top: var(--space-3xs); flex: none; }
   .other { width: 100%; }
   .other textarea { min-height: 5.5rem; padding-block: var(--space-xs); resize: vertical; }
+  .reason .err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); color: var(--color-bad); font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-2xs); }
   .field-row .err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); }
   .field-row .err .icon { margin-top: var(--space-3xs); }
   .note--ok { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; }
@@ -76,16 +77,17 @@
       <p class="muted small">Changed your mind? Close this page. Nothing changes until you press Unsubscribe.</p>
     </form>
 
-    <div class="card" data-show="unsubscribed reason reason-error reason-thanks reason-failed resubscribing back-failed already">
-      <div class="done" role="status"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 tabindex="-1" data-show="unsubscribed reason reason-error reason-thanks reason-failed resubscribing back-failed">You’re unsubscribed</h1><h1 tabindex="-1" data-show="already">You’re already unsubscribed</h1></div>
+    <div class="card" data-show="unsubscribed reason reason-error reason-none reason-none reason-thanks reason-failed resubscribing back-failed already">
+      <div class="done"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 tabindex="-1" data-show="unsubscribed reason reason-error reason-none reason-none reason-thanks reason-failed resubscribing back-failed">You’re unsubscribed</h1><h1 tabindex="-1" data-show="already">You’re already unsubscribed</h1></div>
       <p>You won’t get more emails through Postman from the Ministry of Health team that sent this one.</p>
 
-      <form class="reason" method="post" action="/u/7kQ2xVb9/reason" novalidate data-show="unsubscribed reason reason-error reason-failed">
+      <form class="reason" method="post" action="/u/7kQ2xVb9/reason" novalidate data-show="unsubscribed reason-none reason reason-error reason-failed">
         <div class="note note--error" role="alert" data-show="reason-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>We couldn’t send your reason. You’re still unsubscribed. Try again, or leave it.</p></div>
         <fieldset>
           <legend>Tell us why <span class="muted">(optional)</span></legend>
           <p class="hint">It helps Ministry of Health send better emails. You don’t have to answer.</p>
-          <label class="check radio"><input type="radio" name="reason" value="none"><span>I don’t want these emails any more</span></label><label class="check radio"><input type="radio" name="reason" value="never"><span>I never signed up for these emails</span></label><label class="check radio"><input type="radio" name="reason" value="inappropriate"><span>The emails are inappropriate</span></label><label class="check radio"><input type="radio" name="reason" value="spam"><span>The emails look like spam</span></label><label class="check radio" data-show="unsubscribed"><input type="radio" name="reason" value="other"><span>Another reason</span></label><label class="check radio" data-show="reason reason-error reason-failed"><input type="radio" name="reason" value="other" checked><span>Another reason</span></label>
+          <p class="err" role="alert" data-show="reason-none"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Choose a reason, or leave this. You’re already unsubscribed.</span></p>
+          <label class="check radio"><input type="radio" name="reason" value="none"><span>I don’t want these emails any more</span></label><label class="check radio"><input type="radio" name="reason" value="never"><span>I never signed up for these emails</span></label><label class="check radio"><input type="radio" name="reason" value="inappropriate"><span>The emails are inappropriate</span></label><label class="check radio"><input type="radio" name="reason" value="spam"><span>The emails look like spam</span></label><label class="check radio" data-show="unsubscribed reason-none"><input type="radio" name="reason" value="other"><span>Another reason</span></label><label class="check radio" data-show="reason reason-error reason-failed"><input type="radio" name="reason" value="other" checked><span>Another reason</span></label>
         </fieldset>
         <div class="field-row other" data-show="reason reason-error reason-failed">
           <label for="other">Tell us more</label>
@@ -98,7 +100,7 @@
       </form>
       <p class="note note--ok" data-show="reason-thanks"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Thanks for telling us.</span></p>
 
-      <form class="back" method="post" action="/u/7kQ2xVb9/resubscribe" data-show="unsubscribed reason reason-error reason-thanks reason-failed back-failed already">
+      <form class="back" method="post" action="/u/7kQ2xVb9/resubscribe" data-show="unsubscribed reason reason-error reason-none reason-none reason-thanks reason-failed back-failed already">
         <div class="note note--error" role="alert" data-show="back-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>We couldn’t subscribe you back. You’re still unsubscribed. Try again in a few minutes.</p></div>
         <p class="muted small">Unsubscribed by mistake?</p>
         <button class="btn btn--sm" type="submit">Subscribe me back</button>
@@ -110,7 +112,7 @@
     </div>
 
     <form class="card" method="post" action="/u/7kQ2xVb9" data-show="subscribed">
-      <div class="done" role="status"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 tabindex="-1">You’re subscribed again</h1></div>
+      <div class="done"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 tabindex="-1">You’re subscribed again</h1></div>
       <p>You’ll keep getting emails from the Ministry of Health team that sent you this one.</p>
       <button class="btn btn--sm" type="submit">Unsubscribe</button>
     </form>

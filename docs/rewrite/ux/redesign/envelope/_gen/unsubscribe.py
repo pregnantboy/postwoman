@@ -6,15 +6,15 @@ and each result is a full page of its own (SA-56). Copy is new; the README lists
 from common import MARK, INFO, CHECK, SPIN
 from signedout import page
 
-STATES = ['landing', 'busy', 'unsubscribed', 'reason', 'reason-error', 'reason-thanks', 'reason-failed', 'resubscribing',
+STATES = ['landing', 'busy', 'unsubscribed', 'reason', 'reason-error', 'reason-none', 'reason-thanks', 'reason-failed', 'resubscribing',
           'subscribed', 'back-failed', 'already', 'invalid', 'rate-limited', 'error', 'test']
 SENDER = 'Ministry of Health'
 TOKEN = '/u/7kQ2xVb9'  # opaque token (S-070); never the citizen's address
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 ds = lambda sts: f' data-show="{" ".join(sts)}"'
 
-OUT = ['unsubscribed', 'reason', 'reason-error', 'reason-thanks', 'reason-failed', 'resubscribing', 'back-failed', 'already']
-FORM_STATES = ['unsubscribed', 'reason', 'reason-error', 'reason-failed']
+OUT = ['unsubscribed', 'reason', 'reason-error', 'reason-none', 'reason-none', 'reason-thanks', 'reason-failed', 'resubscribing', 'back-failed', 'already']
+FORM_STATES = ['unsubscribed', 'reason-none', 'reason', 'reason-error', 'reason-failed']
 SCOPE = f'You won’t get more emails through Postman from the {SENDER} team that sent this one.'
 
 REASONS = [
@@ -30,8 +30,8 @@ def radios():
     """Nothing picked in `unsubscribed`; "Another reason" picked, its box open, in the other form states."""
     out = ''.join(f'<label class="check radio"><input type="radio" name="reason" value="{v}"><span>{t}</span></label>' for v, t in REASONS[:-1])
     v, t = REASONS[-1]
-    out += f'<label class="check radio"{ds(["unsubscribed"])}><input type="radio" name="reason" value="{v}"><span>{t}</span></label>'
-    out += f'<label class="check radio"{ds(FORM_STATES[1:])}><input type="radio" name="reason" value="{v}" checked><span>{t}</span></label>'
+    out += f'<label class="check radio"{ds(FORM_STATES[:2])}><input type="radio" name="reason" value="{v}"><span>{t}</span></label>'
+    out += f'<label class="check radio"{ds(FORM_STATES[2:])}><input type="radio" name="reason" value="{v}" checked><span>{t}</span></label>'
     return out
 
 
@@ -58,7 +58,7 @@ body = f'''<main id="main" class="so">
     </form>
 
     <div class="card"{ds(OUT)}>
-      <div class="done" role="status"><span class="tick">{CHECK}</span><h1 tabindex="-1"{ds([s for s in OUT if s != 'already'])}>You’re unsubscribed</h1><h1 tabindex="-1"{ds(['already'])}>You’re already unsubscribed</h1></div>
+      <div class="done"><span class="tick">{CHECK}</span><h1 tabindex="-1"{ds([s for s in OUT if s != 'already'])}>You’re unsubscribed</h1><h1 tabindex="-1"{ds(['already'])}>You’re already unsubscribed</h1></div>
       <p>{SCOPE}</p>
 
       <form class="reason" method="post" action="{TOKEN}/reason" novalidate{ds(FORM_STATES)}>
@@ -66,6 +66,7 @@ body = f'''<main id="main" class="so">
         <fieldset>
           <legend>Tell us why <span class="muted">(optional)</span></legend>
           <p class="hint">It helps {SENDER} send better emails. You don’t have to answer.</p>
+          <p class="err" role="alert"{ds(['reason-none'])}>{ALERT}<span>Choose a reason, or leave this. You’re already unsubscribed.</span></p>
           {radios()}
         </fieldset>
         {other_box()}
@@ -85,7 +86,7 @@ body = f'''<main id="main" class="so">
     </div>
 
     <form class="card" method="post" action="{TOKEN}"{ds(['subscribed'])}>
-      <div class="done" role="status"><span class="tick">{CHECK}</span><h1 tabindex="-1">You’re subscribed again</h1></div>
+      <div class="done"><span class="tick">{CHECK}</span><h1 tabindex="-1">You’re subscribed again</h1></div>
       <p>You’ll keep getting emails from the {SENDER} team that sent you this one.</p>
       <button class="btn btn--sm" type="submit">Unsubscribe</button>
     </form>
@@ -139,6 +140,7 @@ CSS = '''  .card { display: grid; gap: var(--space-md); justify-items: start; }
   .radio input { margin-top: var(--space-3xs); flex: none; }
   .other { width: 100%; }
   .other textarea { min-height: 5.5rem; padding-block: var(--space-xs); resize: vertical; }
+  .reason .err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); color: var(--color-bad); font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-2xs); }
   .field-row .err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); }
   .field-row .err .icon { margin-top: var(--space-3xs); }
   .note--ok { display: grid; grid-template-columns: auto minmax(0, 1fr); width: 100%; }

@@ -395,6 +395,7 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 | `unsubscribed` | Tick and h1 "You're unsubscribed", the scope sentence, then the optional reason (four options and "Another reason"; Send reason is the one primary), then "Unsubscribed by mistake?" with Subscribe me back (small secondary) |
 | `reason` | "Another reason" chosen, its "Tell us more" box filled |
 | `reason-error` | "Another reason" chosen and the box empty: "Write your reason, or choose another option." above the box |
+| `reason-none` | Send reason with nothing chosen: "Choose a reason, or leave this. You're already unsubscribed." above the options |
 | `reason-thanks` | The reason form is replaced by "Thanks for telling us."; Subscribe me back stays |
 | `reason-failed` | Danger note above the reason: "We couldn't send your reason. You're still unsubscribed. Try again, or leave it." |
 | `resubscribing` | Subscribe me back busy: "Subscribing you back…" |
@@ -411,10 +412,13 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
   Send reason, Subscribe me back and Try again are each a plain `<form method="post">` to the token's URL, and each
   result is a full page that stands on its own: the h1 says the outcome. JS may enhance it (busy states, keep focus),
   but nothing depends on it. The mail client's RFC 8058 one-click POST skips the page entirely.
+- **Each outcome sets its own `<title>`** ("You're unsubscribed - Postman", "This link doesn't work - Postman", …). On a
+  full page load no live region fires, so the title and the h1 are what a screen reader hears first. The mockup has
+  one title for all states.
 - **The citizen's address is never shown,** masked or not. The page shows only the sender name the token resolves to.
 - The wordmark is text, not a link: on this host its target would be the officer sign-in.
-- One primary per state. The outcome h1 carries the tick in the ok tone as well, so the outcome isn't shown by colour
-  alone. It is `tabindex="-1"` for the enhanced (JS) path to focus.
+- One primary per state. The tick beside the outcome h1 is decorative; the h1's words carry the outcome. The h1 is
+  `tabindex="-1"` for the enhanced (JS) path to focus.
 - The radios are 20 px in 44 px rows (`.check`). The "Tell us more" box is a 500-character `<textarea>`, with the
   error above it as on every input.
 - Under the card, in muted: "Postman is how Singapore government agencies email the public." It replaces sign-in's
@@ -422,17 +426,23 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 
 **Email footer.** The Unsubscribe link moves up from below the confidentiality sentence. It now sits right after
 "Sent by …", as "Don't want emails like this? Unsubscribe", so citizens don't have to read past the legal text to find
-it. The link has 12 px of padding above and below (a 44 px tap area on phones) without changing the line height. The
+it. The link has 12 px of padding above and below (a 44 px tap area on phones), offset by a -12 px margin. Outlook
+desktop (Word) and maybe Outlook.com drop the negative margin, so there the line is 24 px taller; harmless, for IE-50 to
+note. The
 plain-text part (`theme/index.ts:118`) should match: `Don't want emails like this? Unsubscribe: <link>`. `email.html`
 grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 reviews them with SA-53's ruling.
 
 **Assumptions until SA-53 is ruled** (asked of system-architect):
 1. Scope: officer scope in wave 1 (D-146 (4)). So the page doesn't promise "no more emails from Ministry of Health":
-   another team at the same agency can still send. It promises only "the Ministry of Health team that sent this one".
+   another officer at the same agency can still send. Drawn: "the Ministry of Health team that sent this one". Officer
+   scope is one account, not a team, so even this is slightly wide; the narrowest true form is "whoever sent you this
+   one" or "the sender of this email" (for the PM).
 2. An expired link gets the same page as an invalid one.
 3. The page can tell on GET that the token has already been used to unsubscribe (`already`).
 4. Test-send links carry a test token that changes nothing (`test`), as legacy's `version === 'test'` does.
 5. The 429 page doesn't know the retry time, so it says "a few minutes".
+6. A failed unsubscribe POST wrote no suppression, so `error` can say "We couldn't unsubscribe you". If SA-53 can't
+   promise that, the line becomes "Something went wrong. Try again in a few minutes." (the retry is idempotent).
 
 **New copy for the PM** (all of it is new; legacy's strings are listed above):
 1. Landing: "Unsubscribe from these emails?" / "You'll stop getting emails from the Ministry of Health team that sent
@@ -441,7 +451,7 @@ grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 r
 2. "You're unsubscribed" / "You're already unsubscribed" / "You won't get more emails through Postman from the
    Ministry of Health team that sent this one."
 3. Reason: "Tell us why (optional)" / "It helps Ministry of Health send better emails. You don't have to answer." The
-   options, in plain words: "I don't want these emails any more", "I never signed up for these emails", "The emails
+   empty-submit error "Choose a reason, or leave this. You're already unsubscribed." The options, in plain words: "I don't want these emails any more", "I never signed up for these emails", "The emails
    are inappropriate", "The emails look like spam" (legacy: "…are spam and should be reported"; nothing reports
    them, so "and should be reported" is dropped) and "Another reason" with "Tell us more", "Up to 500 characters.
    Don't include personal details." and the error "Write your reason, or choose another option." Button "Send
