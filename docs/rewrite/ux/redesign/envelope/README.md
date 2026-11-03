@@ -402,7 +402,7 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 | `back-failed` | Danger note: "We couldn't subscribe you back. You're still unsubscribed. Try again in a few minutes." |
 | `already` | A second visit after unsubscribing: "You're already unsubscribed", same as `unsubscribed` |
 | `invalid` | A bad or cut-off token (tokens never expire, SA-53): "This link doesn't work", no sender name (the token didn't resolve), what to do instead |
-| `rate-limited` | 429: "Too many tries", danger note, Try again (reloads the link) |
+| `rate-limited` | 429: "Too many tries", danger note with the time from Retry-After ("Try again after 4:12 pm SGT", as sign-in), Try again (reloads the link) |
 | `error` | The unsubscribe POST failed: "We couldn't unsubscribe you. Try again in a few minutes.", Try again (POSTs again) |
 | `test` | `/unsubscribe/test`, the fixed page test emails link to (no token, no write): "This is a test email", info note; no button |
 
@@ -445,7 +445,7 @@ grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 r
 
 **Assumptions, now answered by SA-53:** all hold. Scope is the one officer account that created the campaign; tokens
 and subscribe-back never expire, so only `invalid` exists; the GET knows `already`; test emails use `/unsubscribe/test`;
-the 429 keeps "a few minutes" (SA-53 has Retry-After, but SA advises keeping it); a failed POST writes nothing (one
+the 429 carries Retry-After, and the PM ruled to show its time, "Try again after 4:12 pm SGT"; a failed POST writes nothing (one
 transaction per action). The original list:
 1. Scope: officer scope in wave 1 (D-146 (4)). So the page doesn't promise "no more emails from Ministry of Health":
    another officer at the same agency can still send. Drawn: "the Ministry of Health team that sent this one". Officer
@@ -474,8 +474,8 @@ transaction per action). The original list:
    getting emails from the Ministry of Health team that sent you this one." (replaces "Excellent choice!").
 5. Errors: "This link doesn't work" / "It may be incomplete, or only part of it was copied. Nothing was changed." /
    "To unsubscribe, use the Unsubscribe link in the latest email you got. Or reply to that email and ask the sender to
-   stop emailing you."; "Too many tries" / "Too many requests came from your network. Wait a few minutes, then try
-   again."; "Something went wrong" / "We couldn't unsubscribe you. Try again in a few minutes."; "We couldn't send your
+   stop emailing you."; "Too many tries" / "Too many requests came from your network. Try again after 4:12 pm SGT."
+   (the time from Retry-After); "Something went wrong" / "We couldn't unsubscribe you. Try again in a few minutes."; "We couldn't send your
    reason. You're still unsubscribed. Try again, or leave it."; "We couldn't subscribe you back. You're still
    unsubscribed. Try again in a few minutes."
 6. Test: "This is a test email" / "Unsubscribe links in test emails don't change anything. People who get the real
@@ -497,7 +497,7 @@ opens from (`EXPAND` in the generator).
 | `stop-failed` | Danger note: "We couldn't stop sending. Sending carries on." Primary Try again |
 | `stopping` | Postmark "Stopping", h2 "Stopping…", in-flight emails finishing; counts show the Not sent row filling. No Resume (409 `still_stopping`) |
 | `stopped` | Postmark "Stopped", h2 "Stopped: sent to 1,262 of 4,812", "3,550 emails weren't sent." Primary Resume sending, secondary Download report |
-| `resume-confirm` | "Resume sending?" sheet, the send sheet's envelope: To "3,550 recipients, not sent yet"; Left out (already sent, unconfirmed, D-022); Skipped (unsubscribed or bounced since); "Send to 3,550 recipients" |
+| `resume-confirm` | "Resume sending?" sheet, the send sheet's envelope: To "3,550 recipients", "Everyone not sent yet, and emails that failed" (D-147 (6)); Left out (already sent, unconfirmed, D-022); Skipped "Anyone who unsubscribed, bounced or reported spam since sending started"; "Send to 3,550 recipients" |
 | `resume-failed` | Danger note: "We couldn't resume sending. Nothing was sent." Try again |
 | `halting` | Halted at once (SA-54 §2), counts settling: "What to do next" warning note; Download report primary; Resume unavailable with "You can resume in a few seconds, once the last emails finish." |
 | `halted` | As `halting` with Resume available (secondary). The halt is on the status page only (Q-E2 (a)) |
@@ -507,12 +507,14 @@ opens from (`EXPAND` in the generator).
 Sent, Stopped and Halted all carry Download report (a plain `<a href download>`, no JS, streamed; no "preparing"
 state, Q-E5) with "The report is a CSV file of every recipient and what happened to their email. Available until 29 Nov
 2026." The side facts gain Stopped or Halted times and "Report: Until 29 Nov 2026". The counts table gains a "Not
-sent" row ("Held when sending stopped. Resume sends these.", the report's word for `unsent`).
+sent" row ("Held when sending stopped. Resume sends these.", the report's word for `unsent`); in Stopped and Halted the Failed
+row adds "Resume tries these again." The "Until <date>" is the latest run's finished_at + 30 days: it moves after a
+Resume, and there is no date while a run is sending (SA-56).
 
 `preview-test.html` gains `refused-blocked`: a test address on the blacklist, with "Postman can't email this address. It
-bounced or was marked as spam before." above the field, as `refused`. It was edited in place: regenerating
-`preview.py` now redraws the backdrop from a newer `campaign-v4.html` (toolbar `aria-pressed` drift), so the generator
-has the state but the committed HTML wasn't regenerated.
+bounced or was marked as spam before." above the field, as `refused`. The file is regenerated from `_gen/preview.py`, so
+its inert backdrop now matches the current `campaign-v4.html` (the toolbar lost stray `aria-pressed`/`aria-disabled`
+attributes); nothing in the dialog changed except the new state.
 
 **Build notes:**
 - One primary per state: Resume sending when Stopped; Download report when Halted, because checking the bounces comes

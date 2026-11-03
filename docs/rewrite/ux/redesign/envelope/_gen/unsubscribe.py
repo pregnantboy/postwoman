@@ -96,7 +96,7 @@ body = f'''<main id="main" class="so">
 
     <div class="card"{ds(['rate-limited'])}>
       <h1>Too many tries</h1>
-      <div class="note note--error" role="alert">{ALERT}<p>Too many requests came from your network. Wait a few minutes, then try again.</p></div>
+      <div class="note note--error" role="alert">{ALERT}<p>Too many requests came from your network. Try again after 4:12 pm SGT.</p></div>
       <a class="btn btn--primary btn--lg btn--block" href="{TOKEN}">Try again</a>
     </div>
 

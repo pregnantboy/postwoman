@@ -31,7 +31,8 @@ STOPPED = dict(delivered=1248, accepted=6, unsent=3550, bounced=6, complained=0,
 HALTED = dict(delivered=210, accepted=16, unsent=4572, bounced=14, complained=0, failed=0, unconfirmed=0)
 
 
-def tbody(c, show):
+def tbody(c, show, resume=False):
+    """resume: Stopped and Halted, where Resume retries Failed rows too (D-147 (6))."""
     rows = ''
     for k, label, means, problem in MEANING:
         if k not in c:
@@ -39,6 +40,8 @@ def tbody(c, show):
         n = c[k]
         cls = 'warn' if problem and n else ('zero' if not n else '')
         icon = WARN if cls == 'warn' else ''
+        if resume and k == 'failed':
+            means += ' Resume tries these again.'
         rows += f'<tr class="{cls}"><th scope="row">{icon}{label}</th><td class="means wide">{means}</td><td class="n">{n:,}</td></tr>'
     rows += f'<tr class="total"><th scope="row">Total</th><td class="wide"></td><td class="n">{sum(c.values()):,}</td></tr>'
     return f'<tbody data-show="{show}">{rows}</tbody>'
@@ -129,7 +132,7 @@ body = f'''<main id="main" class="container">
         <table class="tbl">
           <caption class="visually-hidden">What happened to each email, with the number of emails in each state</caption>
           <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col" class="n">Emails</th></tr></thead>
-          {tbody(SENDING, '9b 9c')}{tbody(CLEAN, '9d')}{tbody(BELOW, '9e')}{tbody(PROB, '9e-problems')}{tbody(STOPPING, 'stopping')}{tbody(STOPPED, 'stopped')}{tbody(HALTED, 'halting halted')}
+          {tbody(SENDING, '9b 9c')}{tbody(CLEAN, '9d')}{tbody(BELOW, '9e')}{tbody(PROB, '9e-problems')}{tbody(STOPPING, 'stopping')}{tbody(STOPPED, 'stopped', True)}{tbody(HALTED, 'halting halted', True)}
         </table>
       </div>
 
@@ -194,13 +197,13 @@ body = f'''<main id="main" class="container">
           <p class="stamp stamp--live" aria-hidden="true">Starts<small>now</small></p>
           <dl class="envelope__to">
             <dt class="lbl">To</dt>
-            <dd><strong class="count">3,550 <small>recipients</small></strong><p>not sent yet, from flu-oct.csv</p></dd>
+            <dd><strong class="count">3,550 <small>recipients</small></strong><p>Everyone not sent yet, and emails that failed</p></dd>
           </dl>
         </div>
         <dl class="facts">
           <dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
           <dt>Left out</dt><dd>1,262 already sent, and 2 unconfirmed (they may have arrived)</dd>
-          <dt>Skipped</dt><dd>Anyone who unsubscribed or bounced since you stopped</dd>
+          <dt>Skipped</dt><dd>Anyone who unsubscribed, bounced or reported spam since sending started</dd>
           <dt>Starts</dt><dd>Now</dd>
         </dl>
       </div>
