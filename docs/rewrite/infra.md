@@ -639,7 +639,8 @@ Limits are in Redis `rl:*` keys through `hit()` (`packages/core/src/identity/lim
 - **Valid one-click POSTs are never per-IP limited.** Gmail, Yahoo and Outlook POST from their own servers, so one
   provider IP carries many citizens' unsubscribes.
 - **Valid GETs aren't limited either.** Link scanners and safe-link proxies GET every link in bulk. A GET is one token
-  decrypt plus a primary-key read.
+  decrypt plus two indexed reads (the sender name by `campaign_id`, and `suppressions_active_key` for the
+  "already" state; SA-55).
 - **No WAF rate rule for unsubscribe.** The §1 edge row planned one; it is dropped. A WAF block can't show the 429 page
   and would hit provider IPs first. The app limiter plus the site-wide backstop (b) cover it.
 - **WAF managed common rules:** `NoUserAgent_HEADER` and the body-size rules could block a provider's POST. Before prod
