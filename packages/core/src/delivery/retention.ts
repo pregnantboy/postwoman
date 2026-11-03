@@ -30,7 +30,7 @@ const sgtHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: 'nu
 export async function redact(db: DbWriter, now: () => Date = () => new Date()): Promise<number[]> {
   // import_rows go last, so a campaign with any left may still have deliveries too.
   const halfDone = sql`
-    SELECT c.id FROM campaigns c WHERE c.redacted_at > now() - make_interval(days => ${KEEP_DAYS})
+    SELECT c.id FROM campaigns c WHERE c.redacted_at IS NOT NULL
       AND EXISTS (SELECT 1 FROM imports i JOIN import_rows r ON r.import_id = i.id WHERE i.campaign_id = c.id)`;
   const campaigns = (await db.execute(sql`${halfDone} UNION ALL SELECT id FROM (${due(0)}) d`)).rows as { id: string }[];
   const done: number[] = [];
