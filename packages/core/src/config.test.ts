@@ -3,6 +3,8 @@ import { loadConfig } from './config.js';
 
 const DATABASE_URL = 'postgres://server_user:pw@db.example:5432/postwoman';
 
+const KEYS = `2:${Buffer.alloc(32, 7).toString('base64')}`;
+
 describe('loadConfig', () => {
   it('applies defaults', () => {
     expect(loadConfig({ DATABASE_URL })).toMatchObject({ NODE_ENV: 'development', LOG_LEVEL: 'info', PORT: 3000, DB_POOL_MAX: 10, DB_READ_POOL_MAX: 5 });
@@ -47,7 +49,7 @@ describe('loadConfig', () => {
 
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
-    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY'],
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS'],
     ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, APP_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
@@ -65,6 +67,7 @@ describe('loadConfig', () => {
       SES_CONFIGURATION_SET_TRACKING: 'pw-staging-tracking',
       SES_EVENTS_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/111122223333/provider-events',
       APP_ORIGIN: 'https://postwoman.postman.gov.sg',
+      UNSUBSCRIBE_TOKEN_KEYS: KEYS, // every campaign email's link (S-070)
     };
     // ElasticMQ is local only (IE-25).
     expect(() => loadConfig({ ...worker, SQS_ENDPOINT: 'http://sqs:9324' }, 'worker')).toThrow('Invalid config: SQS_ENDPOINT');
@@ -87,8 +90,13 @@ describe('loadConfig', () => {
       TRUST_PROXY_HOPS: '1',
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',
       APP_ORIGIN: 'https://postwoman.postman.gov.sg/',
+      UNSUBSCRIBE_TOKEN_KEYS: KEYS,
     };
     expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem', APP_ORIGIN: 'https://postwoman.postman.gov.sg' });
+    // S-070: the local token key never reaches production, even beside a real one; the format is checked everywhere.
+    expect(() => loadConfig({ ...prod, UNSUBSCRIBE_TOKEN_KEYS: undefined })).toThrow('Invalid config: UNSUBSCRIBE_TOKEN_KEYS');
+    expect(() => loadConfig({ ...prod, UNSUBSCRIBE_TOKEN_KEYS: `${KEYS},1:bG9jYWwtb25seS11bnN1YnNjcmliZS10b2tlbi1rZXk=` })).toThrow('Invalid config: UNSUBSCRIBE_TOKEN_KEYS');
+    expect(() => loadConfig({ DATABASE_URL, UNSUBSCRIBE_TOKEN_KEYS: '2:short' })).toThrow('Invalid config: UNSUBSCRIBE_TOKEN_KEYS');
     // Citizens follow APP_ORIGIN links: production names its own https origin (P-11).
     expect(() => loadConfig({ ...prod, APP_ORIGIN: 'http://postwoman.postman.gov.sg' })).toThrow('Invalid config: APP_ORIGIN');
     expect(() => loadConfig({ ...prod, APP_ORIGIN: undefined })).toThrow('Invalid config: APP_ORIGIN');

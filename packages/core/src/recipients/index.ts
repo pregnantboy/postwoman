@@ -7,6 +7,8 @@ import { type DbWriter, withTx } from '../db/index.js';
 import { AppError } from '../errors.js';
 import { imports, mailingLists } from './schema.js';
 
+export { UNSUBSCRIBE_REASONS } from './schema.js';
+
 export { blacklisted, classifiedRows, csvCell, downloadRows, eligibleCount, eligibleRecipients, materialisedRecipients, recipientRow, recipientRows, review, ROWS_LIMIT } from './review.js';
 export { abandonImport, enqueueImport, failImport, IMPORT_JOB, lockCampaignImports, runImport, type ImportDeps } from './import.js';
 

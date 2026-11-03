@@ -1,8 +1,18 @@
 import { z } from 'zod';
 import { parseAllowlist, validAllowlist } from './allowlist.js';
+import { parseTokenKeys } from './suppression/token.js';
 
 // No query string at all (D-053): node-postgres lets URL params override app config, so
 // `?sslmode=no-verify` would turn off certificate checks and `?options=` would beat DB_OPTIONS.
+const LOCAL_TOKEN_KEYS = '1:bG9jYWwtb25seS11bnN1YnNjcmliZS10b2tlbi1rZXk=';
+const validTokenKeys = (v: string) => {
+  try {
+    return !!parseTokenKeys(v);
+  } catch {
+    return false;
+  }
+};
+
 const dbUrl = z.url({ protocol: /^postgres(ql)?$/ }).refine((u) => !u.includes('?'));
 
 // The one config schema for every app (FE-5 rule 4). Legacy had two diverging schemas:
@@ -74,6 +84,9 @@ const schema = z.object({
   SQS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
+  // Unsubscribe token keys (S-070, SA-53 §3): `<id>:<base64 32 bytes>`, comma-separated; the highest id mints,
+  // every id verifies, so rotating adds an id and keeps the old. api and every worker task. The default is local only.
+  UNSUBSCRIBE_TOKEN_KEYS: z.string().refine(validTokenKeys, 'expected <id 1-255>:<base64 32 bytes>, comma-separated').default(LOCAL_TOKEN_KEYS),
   // OTP limits (D-054 (2), D-056 global ceiling, PROPOSED until Q-012).
   OTP_EMAIL_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
   OTP_EMAIL_FAILS_PER_HOUR: z.coerce.number().int().min(1).default(10),
@@ -109,6 +122,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // else every officer shares the ALB's IP bucket
   { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
+  { key: 'UNSUBSCRIBE_TOKEN_KEYS', services: ['api', 'worker'], ok: (c) => !c.UNSUBSCRIBE_TOKEN_KEYS.includes(LOCAL_TOKEN_KEYS) },
   // Local S3 stand-in settings (infra.md §1.1).
   { key: 'S3_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.S3_ENDPOINT },
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
