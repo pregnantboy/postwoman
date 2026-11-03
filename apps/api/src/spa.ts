@@ -1,4 +1,5 @@
-import { join, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { extname, join, sep } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { middleware } from './route.js';
 
@@ -14,7 +15,28 @@ const EMAIL = 'public, max-age=86400';
 /** Paths that are never the SPA: the JSON 404 answers them, not index.html (/email/: images in emails; /unsubscribe: the api's citizen page, D-147). */
 const NOT_SPA = /^\/(api|v1|assets|email|unsubscribe)(\/|$)|^\/health$/;
 
-/** Static files from `dir`, then index.html for client routes (GET and HEAD only). */
+/**
+ * IE-51 (a): a hashed asset as the .br or .gz the web build wrote beside it, when the browser takes one (D-075's
+ * budgets are gzip; this makes the wire match). Static assets only: no JSON, index.html, report CSV or token pages,
+ * so no secret is ever compressed beside attacker text (BREACH). Without a match, express.static sends the raw file.
+ */
+function precompressed(dir: string) {
+  const assets = join(dir, 'assets') + sep;
+  return (req: Request, res: Response, next: NextFunction) => {
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.path.startsWith('/assets/')) return next();
+    res.setHeader('Vary', 'Accept-Encoding'); // raw or not, a cache must key on it
+    const file = join(dir, decodeURIComponent(req.path));
+    const encoding = req.acceptsEncodings('br', 'gzip');
+    const ext = encoding === 'br' ? '.br' : encoding === 'gzip' ? '.gz' : null;
+    if (!ext || !file.startsWith(assets) || !existsSync(file + ext)) return next();
+    res.setHeader('Content-Encoding', encoding as string);
+    res.setHeader('Cache-Control', IMMUTABLE);
+    res.type(extname(file)); // the original's type, not the .br's
+    res.sendFile(file + ext, (err) => err && next(err));
+  };
+}
+
+/** Static files from `dir` (assets precompressed where the browser allows), then index.html for client routes (GET and HEAD only). */
 export function serveSpa(dir: string) {
   const files = express.static(dir, {
     index: false, // `/` goes through the fallback, so it gets the same no-cache header
@@ -31,5 +53,5 @@ export function serveSpa(dir: string) {
     res.setHeader('Cache-Control', NO_CACHE);
     res.sendFile(join(dir, 'index.html'), (err) => err && next(err));
   };
-  return [middleware(files), middleware(fallback)];
+  return [middleware(precompressed(dir)), middleware(files), middleware(fallback)];
 }
