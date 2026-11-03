@@ -62,7 +62,7 @@ and worker: `docker compose build ses` then `docker compose up -d --no-deps --fo
 | IE-42 | Cross-review SA-47 | SA-47 note | message to system-architect and `team-lead` | Agree or disagree per point; anything ops-facing (logging of rejected hosts without content, metrics) added | done (a9b2982) |
 | IE-43 | Budget baseline for S-132 | `pnpm --filter @postwoman/web build`; `LoginPage.tsx`, `editor/editor.css`, `RichTextEditor.tsx` | `infra.md` + message to both engineers | States which chunk the sign-in page and `editor.css` land in, current sizes, and the headroom each S-132 surface has against D-075 | done (03df8b2; editor chunk cap D-133 (8)) |
 | IE-44 | Email deliverability review of UX-53 | `email.html` mockup; `packages/templating/src/theme/index.ts`; D-111 (3), D-115 (4) | message to ux-designer and `team-lead` | Size under Gmail's clip (102 kB) for a typical body; no remote fonts; images only from `/email/*` with new names; dark-mode and Outlook risks named | done (b2de7f6; A 7.3 kB, B 7.7 kB) |
-| IE-45 | Final budgets on every route | build after FE-84, FE-85, FE-91 | `infra.md` | All D-075 budgets green, or a concrete overage and option to `team-lead` | todo |
+| IE-45 | Final budgets on every route | build after FE-84, FE-85, FE-91 | `infra.md` | All D-075 budgets green, or a concrete overage and option to `team-lead` | done at eda32a7 (403ad5e; all four pass; re-measure after FE-86) |
 | IE-46 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | todo |
 
 ## S-132 + S-033: ux-designer
