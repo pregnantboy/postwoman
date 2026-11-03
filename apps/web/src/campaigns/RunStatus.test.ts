@@ -1,6 +1,6 @@
 import type { CampaignRunStatus, RunCounts } from '@postwoman/contracts';
 import { describe, expect, it } from 'vitest';
-import { changeSaid, lastTestLine, lookOf, problemSentence, rows } from './RunStatus.js';
+import { changeSaid, lastTestLine, lookOf, phaseOf, problemSentence, rows } from './RunStatus.js';
 
 const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
 const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
@@ -73,5 +73,38 @@ describe('lastTestLine (confirm.html, status.html; SGT)', () => {
     expect(lastTestLine({ status: 'none', sentAt: null, to: [], rowNo: null })).toBe('None');
     expect(lastTestLine({ status: 'changed', sentAt: at, to: ['a@b.sg'], rowNo: 2 })).toBe('10:42 am SGT, before the last change');
     expect(lastTestLine({ status: 'current', sentAt: at, to: ['a@b.sg', 'c@d.sg'], rowNo: 2 })).toBe('10:42 am SGT to a@b.sg and c@d.sg, using row 2');
+  });
+});
+
+// Stop, halt and resume (S-055, S-057; UX-58, D-148 (4)).
+describe('held runs', () => {
+  const held = (status: CampaignRunStatus['status'], counts: Partial<RunCounts>, over: Partial<CampaignRunStatus> = {}) => ({ ...run(status, 100, counts), ...over });
+  it('phases: Stopping, Stopped, Halting until the stop job finishes, then Halted', () => {
+    expect(phaseOf(held('stopping', {}))).toBe('stopping');
+    expect(phaseOf(held('stopped', {}, { finishedAt: '2026-11-03T02:00:00Z' }))).toBe('stopped');
+    expect(phaseOf(held('halted', {}))).toBe('halting');
+    expect(phaseOf(held('halted', {}, { finishedAt: '2026-11-03T02:00:00Z' }))).toBe('halted');
+    expect(lookOf(held('stopping', {})).word).toBe('Stopping');
+    expect(lookOf(held('stopped', {})).word).toBe('Stopped');
+    expect(lookOf(held('halted', {}))).toMatchObject({ word: 'Halted', variant: 'warning' });
+  });
+
+  it('a Not sent row of its own, out of Failed; Failed says Resume retries it; rows still add up to Total', () => {
+    const r = rows(held('stopped', { delivered: 40, unsent: 50, failed: 3, skippedBlacklisted: 2, unconfirmed: 5 }, { finishedAt: 'x' }));
+    const byLabel = Object.fromEntries(r.table.map(([label, , count]) => [label, count]));
+    expect(byLabel).toEqual({ Delivered: 40, 'Waiting for a result': 0, 'Not sent': 50, Bounced: 0, 'Reported as spam': 0, Failed: 5, Unconfirmed: 5 });
+    expect(r.table.find(([label]) => label === 'Failed')![1]).toMatch(/Resume tries these again\.$/);
+    expect(r.table.reduce((sum, [, , count]) => sum + count, 0)).toBe(100);
+    expect(r.toResume).toBe(53); // unsent and failed, not skipped (D-147 (6))
+    // While sending, unsent stays in Failed (D-102 (7)) and there's no Not sent row.
+    expect(rows(run('running', 10, { accepted: 2 })).table.map(([label]) => label)).not.toContain('Not sent');
+  });
+
+  it('announces Stopping, Stopped, the halt, and when Resume opens', () => {
+    expect(changeSaid('sending', held('stopping', {}))).toBe('Stopping.');
+    expect(changeSaid('stopping', held('stopped', { delivered: 40, unsent: 60 }, { finishedAt: 'x' }))).toBe('Sending stopped. Sent to 40 of 100.');
+    expect(changeSaid('sending', held('halted', {}))).toBe('Sending halted: too many emails bounced.');
+    expect(changeSaid('halting', held('halted', {}, { finishedAt: 'x', canResume: true }))).toBe('You can resume sending now.');
+    expect(changeSaid('halted', held('halted', {}, { finishedAt: 'x', canResume: true }))).toBeNull();
   });
 });

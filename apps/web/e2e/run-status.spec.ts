@@ -10,7 +10,7 @@ const counts = { accepted: 1, delivered: 0, opened: 0, bounced: 0, complained: 0
 
 /** Campaign 7, sent; GET /run answers with `run.status` and `run.finishedAt`, `asOf` from the page clock unless set. Returns the run polls. */
 async function sending(page: Page) {
-  const run = { status: 'running' as 'running' | 'done', finishedAt: null as string | null, asOf: null as string | null };
+  const run = { status: 'running' as 'running' | 'done' | 'stopping' | 'stopped', finishedAt: null as string | null, asOf: null as string | null };
   const polls: number[] = [];
   await page.clock.install({ time: T0 - 1_000 });
   await page.clock.pauseAt(T0); // only runFor moves time, so each pace is exact
@@ -30,8 +30,14 @@ async function sending(page: Page) {
     const now = await page.evaluate(() => Date.now());
     polls.push(now);
     const done = run.status === 'done';
+    const stopped = run.status === 'stopping' || run.status === 'stopped';
+    const c = done ? { ...counts, accepted: 0, delivered: 3 } : stopped ? { ...counts, unsent: 2 } : counts;
     await r.fulfill({
-      json: { runId: 1, status: run.status, recipientCount: 3, counts: done ? { ...counts, accepted: 0, delivered: 3 } : counts, problems: done ? false : null, notFinished: done ? 0 : 2, startedAt: iso(T0), finishedAt: run.finishedAt, asOf: run.asOf ?? iso(now) },
+      json: {
+        runId: 1, status: run.status, recipientCount: 3, counts: c, problems: done ? false : null, notFinished: done || stopped ? 0 : 2, startedAt: iso(T0),
+        finishedAt: run.finishedAt, stoppedAt: stopped ? iso(T0) : null, canResume: run.status === 'stopped', halt: null,
+        report: { until: run.finishedAt && iso(Date.parse(run.finishedAt) + 30 * 86_400_000), deletedAt: null }, asOf: run.asOf ?? iso(now),
+      },
     });
   });
   await page.goto('/campaigns/7');
@@ -80,4 +86,18 @@ test('a hidden tab stops polling; showing it polls at once, then at the usual pa
   await setHidden(page, false);
   await expect.poll(() => polls.length).toBe(2);
   await after(page, polls, 5_000, 3);
+});
+
+test('Stopping polls every 5 s; once Stopped it slows to every 60 s, like Sent (FE-98)', async ({ page }) => {
+  const { run, polls } = await sending(page);
+  run.status = 'stopping';
+  await after(page, polls, 5_000, 2);
+  await expect(page.getByRole('heading', { level: 2, name: 'Stopping…' })).toBeVisible();
+  await after(page, polls, 5_000, 3);
+  run.status = 'stopped';
+  run.finishedAt = iso(T0 + 10_000);
+  await after(page, polls, 5_000, 4);
+  await expect(page.getByRole('heading', { level: 2, name: 'Stopped: sent to 1 of 3' })).toBeVisible();
+  await after(page, polls, 59_000, 4);
+  await after(page, polls, 1_000, 5);
 });

@@ -1,5 +1,5 @@
 import type { Express } from 'express';
-import type { CampaignRunStatus } from '@postwoman/contracts';
+import { reportFilename, type CampaignRunStatus } from '@postwoman/contracts';
 import { AppError, delivery, recipients, type Db, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
 import { noBody, noQuery, route } from './route.js';
@@ -36,8 +36,7 @@ export function runRoutes(app: Express, { db, dbRead, jobs }: { db: DbWriter; db
       streams++;
       try {
         const found = await delivery.report(db, dbRead, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null });
-        const stamp = found.asOf.toLocaleString('sv-SE', { timeZone: 'Asia/Singapore' }).slice(0, 16).replace(/\D/g, '');
-        const name = `${found.name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'campaign'}-report-${stamp}.csv`;
+        const name = reportFilename(found.name, found.asOf);
         res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
         const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
         res.write(line(delivery.REPORT_COLUMNS));

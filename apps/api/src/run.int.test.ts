@@ -176,7 +176,7 @@ it('report.csv: every recipient row in spreadsheet order with status words, reas
   expect(res.status).toBe(200);
   expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
   expect(res.headers.get('cache-control')).toBe('no-store');
-  expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="Flu-jab-Oct-report-\d{12}\.csv"$/);
+  expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="flu-jab-oct-report-\d{1,2}-[a-z]{3}-\d{4}-\d{4}\.csv"$/);
   const lines = (await res.text()).split('\r\n');
   expect(lines[0]).toBe('Row,Recipient,Status,Reason,Time (SGT),Unsubscribed,Unsubscribe reason');
   expect(lines[1]).toBe('2,ok@example.com,Delivered,,2026-11-03 09:59:30,yes,I never signed up for these emails');

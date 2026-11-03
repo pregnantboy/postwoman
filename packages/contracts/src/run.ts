@@ -52,3 +52,17 @@ export interface CampaignRunStatus {
   /** The server's clock when read, for "Updated hh:mm:ss" (UX-32). */
   asOf: string;
 }
+
+/**
+ * The report's file name (S-062, UX-58): "flu-jab-reminder-oct-2026-report-30-oct-2026-1120.csv", the campaign name
+ * and when it was taken, in SGT. The api sends it; the page names the same file while it downloads.
+ */
+export function reportFilename(name: string, at: Date): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'campaign';
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Singapore' })
+      .formatToParts(at)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${slug}-report-${p.day}-${p.month!.toLowerCase()}-${p.year}-${p.hour}${p.minute}.csv`;
+}

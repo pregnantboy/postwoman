@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { failedCount, type CampaignRunStatus, type EmailPreview, type LastTest } from '@postwoman/contracts';
-import { ArrowLeftIcon, CircleCheckIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
+import { failedCount, reportFilename, type CampaignRunStatus, type EmailPreview, type LastTest } from '@postwoman/contracts';
+import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, OctagonPauseIcon, SendIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { api, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
@@ -11,10 +12,12 @@ import { useDraft } from './CampaignLayout.js';
 import { Envelope, EnvelopeFrom, EnvelopeTo, FieldText, Postmark } from './Envelope.js';
 import { Letter } from './Preview.js';
 import { leftOutCount } from '../recipients/Review.js';
+import { ResumeDialog, StopDialog, type ControlOutcome } from './RunControl.js';
 
 // The read-only page after Send (S-051 minimal status, D-098 (2), D-102; mockups/campaign-page.html 9a-9f,
 // components.md RunStatus, accessibility.md "Send and status"). Counts are the run status API's
-// current-status counters (SA-30 P-9); S-061 grows this into live progress.
+// current-status counters (SA-30 P-9); S-061 grows this into live progress. Stop, Resume, the halt and
+// the report (S-055, S-057, S-062; status.html UX-58 states, D-148).
 
 const n = (x: number) => x.toLocaleString('en-SG');
 const SENDING_POLL_MS = 5_000;
@@ -22,9 +25,19 @@ const SENT_POLL_MS = 60_000;
 const SENT_POLL_FOR_MS = 24 * 60 * 60_000; // bounces and complaints arrive after Sent
 const SLOW_START_MS = 2 * 60_000;
 
-type Phase = 'starting' | 'sending' | 'sent' | 'none';
-const phaseOf = (r: CampaignRunStatus): Phase =>
-  r.status === 'materialising' ? 'starting' : r.status === 'done' ? (r.recipientCount === 0 ? 'none' : 'sent') : 'sending';
+type Phase = 'starting' | 'sending' | 'sent' | 'none' | 'stopping' | 'stopped' | 'halting' | 'halted';
+/** Halting is a halted run the stop job hasn't finished: counts still settling, Resume not yet open (SA-54 §2). */
+export const phaseOf = (r: CampaignRunStatus): Phase => {
+  switch (r.status) {
+    case 'materialising': return 'starting';
+    case 'done': return r.recipientCount === 0 ? 'none' : 'sent';
+    case 'stopping': return 'stopping';
+    case 'stopped': return 'stopped';
+    case 'halted': return r.finishedAt ? 'halted' : 'halting';
+    default: return 'sending';
+  }
+};
+const HELD = new Set<Phase>(['stopping', 'stopped', 'halting', 'halted']);
 
 /**
  * The page's outcome word and tone. "Sent with problems" is the server's flag (D-117 (1), D-124 (8)), the
@@ -33,24 +46,37 @@ const phaseOf = (r: CampaignRunStatus): Phase =>
 export function lookOf(r: CampaignRunStatus) {
   const phase = phaseOf(r);
   if (phase === 'starting' || phase === 'sending') return { variant: 'progress' as const, Icon: SendIcon, word: phase === 'starting' ? 'Starting' : 'Sending' };
+  if (phase === 'stopping') return { variant: 'progress' as const, Icon: SquareIcon, word: 'Stopping' };
+  if (phase === 'stopped') return { variant: 'warning' as const, Icon: SquareIcon, word: 'Stopped' };
+  if (phase === 'halting' || phase === 'halted') return { variant: 'warning' as const, Icon: OctagonPauseIcon, word: 'Halted' };
   return r.problems ? { variant: 'warning' as const, Icon: TriangleAlertIcon, word: 'Sent with problems' } : { variant: 'success' as const, Icon: CircleCheckIcon, word: 'Sent' };
 }
 
-/** The mockup's rows (D-102 (7), (8)): opened folds into Delivered, every other not-sent status into Failed. */
+/**
+ * The mockup's rows (D-102 (7), (8)): opened folds into Delivered, every other not-sent status into Failed. Held
+ * rows (`unsent`) get their own Not sent row once a run has stopped or halted, or has any (D-148 (4): display only;
+ * the list's problem rule still counts them as failed). "Not sent yet" shows while anything is still being sent.
+ */
 export function rows(r: CampaignRunStatus) {
   const c = r.counts;
+  const phase = phaseOf(r);
   const delivered = c.delivered + c.opened;
-  const failed = failedCount(c);
+  const notSent = HELD.has(phase) || c.unsent > 0;
+  const failed = failedCount(c) - (notSent ? c.unsent : 0);
+  const resumable = phase === 'stopped' || phase === 'halted' || phase === 'halting';
   return {
     sentTo: c.accepted + delivered + c.complained,
     done: r.recipientCount - r.notFinished,
+    /** What Resume sends to (D-147 (6)): everyone not sent yet, and emails that failed. */
+    toResume: c.unsent + c.failed,
     table: [
       ['Delivered', "The recipient's email provider accepted it.", delivered],
       ['Waiting for a result', "Handed over for delivery. The recipient's email provider hasn't replied yet.", c.accepted],
-      ...(phaseOf(r) === 'sent' ? [] : [['Not sent yet', 'Waiting its turn.', r.notFinished] as const]),
+      ...(phase === 'sending' || phase === 'starting' || r.notFinished > 0 ? [['Not sent yet', 'Waiting its turn.', r.notFinished] as const] : []),
+      ...(notSent ? [['Not sent', 'Held when sending stopped. Resume sends these.', c.unsent] as const] : []),
       ['Bounced', "The address doesn't exist or the mailbox refused it. Postman won't email this address again.", c.bounced],
       ['Reported as spam', "Delivered, then the recipient marked it as spam. Postman won't email them again.", c.complained],
-      ['Failed', "Postman couldn't send it, or the email service refused it. It didn't reach the recipient.", failed],
+      ['Failed', `Postman couldn't send it, or the email service refused it. It didn't reach the recipient.${resumable ? ' Resume tries these again.' : ''}`, failed],
       ['Unconfirmed', "Handed over, but no result came back, so it may have arrived. Postman doesn't send these again, so nobody gets it twice.", c.unconfirmed],
     ] as const,
     problems: { bounced: c.bounced, failed, unconfirmed: c.unconfirmed, complained: c.complained },
@@ -82,16 +108,30 @@ export function lastTestLine(t: LastTest): string {
 
 const heading = (r: CampaignRunStatus) => {
   const { sentTo, done } = rows(r);
-  return { starting: 'Starting…', sending: `Sending: ${n(done)} of ${n(r.recipientCount)} done`, sent: `Sent to ${n(sentTo)} of ${n(r.recipientCount)}`, none: 'Nobody was left to send to' }[phaseOf(r)];
+  const halted = 'Halted: too many emails bounced';
+  return {
+    starting: 'Starting…',
+    sending: `Sending: ${n(done)} of ${n(r.recipientCount)} done`,
+    sent: `Sent to ${n(sentTo)} of ${n(r.recipientCount)}`,
+    none: 'Nobody was left to send to',
+    stopping: 'Stopping…',
+    stopped: `Stopped: sent to ${n(sentTo)} of ${n(r.recipientCount)}`,
+    halting: halted,
+    halted,
+  }[phaseOf(r)];
 };
 
-/** What the page's status region says when the state changes (UX-34): never counts as they tick. */
+/** What the page's status region says when the state changes (UX-34, UX-58): never counts as they tick. */
 export function changeSaid(from: Phase, r: CampaignRunStatus): string | null {
   const to = phaseOf(r);
   if (from === to) return null;
   if (to === 'sending') return 'Sending started.';
   if (to === 'sent') return `Sending finished. Sent to ${n(rows(r).sentTo)} of ${n(r.recipientCount)}.`;
   if (to === 'none') return 'Finished. Nobody was left to send to, so no emails were sent.';
+  if (to === 'stopping') return 'Stopping.';
+  if (to === 'stopped') return `Sending stopped. Sent to ${n(rows(r).sentTo)} of ${n(r.recipientCount)}.`;
+  if (to === 'halting' || (to === 'halted' && from !== 'halting')) return 'Sending halted: too many emails bounced.';
+  if (to === 'halted') return r.canResume ? 'You can resume sending now.' : null;
   return null;
 }
 
@@ -110,10 +150,11 @@ function useRun(campaignId: number, announce: (text: string) => void) {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
+    // Finished (Sent, or Stopped or Halted with the stop job done): the slow pace for 24 h, for late results.
     const pace = () => {
       const r = last.current;
-      if (!r || r.status !== 'done') return SENDING_POLL_MS;
-      return r.finishedAt && Date.parse(r.asOf) - Date.parse(r.finishedAt) > SENT_POLL_FOR_MS ? null : SENT_POLL_MS;
+      if (!r || !r.finishedAt || (r.status !== 'done' && r.status !== 'stopped' && r.status !== 'halted')) return SENDING_POLL_MS;
+      return Date.parse(r.asOf) - Date.parse(r.finishedAt) > SENT_POLL_FOR_MS ? null : SENT_POLL_MS;
     };
     const poll = async () => {
       clearTimeout(timer);
@@ -158,6 +199,10 @@ const dateTime = (iso: string) =>
     .format(new Date(iso))
     .replace(/^(\w+),/, '$1'); // "Wed 28 Oct 2026, 10:56 am"
 
+/** The postmark's time: the start while Starting or Sending, the Stop or halt, or the finish once done. */
+const postmarkAt = (r: CampaignRunStatus, phase: Phase) =>
+  HELD.has(phase) ? r.stoppedAt! : phase === 'sent' || phase === 'none' ? (r.finishedAt ?? r.asOf) : r.startedAt;
+
 const day = (iso: string) => new Intl.DateTimeFormat('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' }).format(new Date(iso));
 const sameDay = (a: string, b: string) => day(a) === day(b);
 
@@ -181,6 +226,62 @@ export function RunStatusPage() {
     }
   }, [run, state]);
   const ended = run?.finishedAt ?? run?.asOf;
+  const held = phase !== null && HELD.has(phase);
+  const deleted = run?.report.deletedAt ?? null;
+  const reportOk = !deleted && (phase === 'sent' || phase === 'stopped' || phase === 'halting' || phase === 'halted');
+
+  // Stop and Resume (S-055). After either, the page refreshes and focus goes to the heading; with no reply,
+  // a note says so under it instead (FE-97 (b)); a 409 race just refreshes (D-148 (4)).
+  const [dialog, setDialog] = useState<'stop' | 'resume' | null>(null);
+  const [noReply, setNoReply] = useState(false);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const focusAfter = useRef<string | null>(null);
+  const takeFocus = () => {
+    const id = focusAfter.current;
+    focusAfter.current = null;
+    return id;
+  };
+  const settled = (o: ControlOutcome) => {
+    focusAfter.current = o === 'noreply' ? 'run-noreply' : 'run-h';
+    setNoReply(o === 'noreply');
+    setDialog(null);
+    refreshNow();
+  };
+  const open = (d: 'stop' | 'resume') => {
+    setNoReply(false);
+    setDialog(d);
+  };
+  const resumeButton = (variant: 'default' | 'outline') =>
+    phase === 'halting' ? (
+      <>
+        <Button type="button" variant="outline" unavailable aria-disabled="true" aria-describedby="resume-why">
+          Resume sending
+        </Button>
+        <p id="resume-why" className="text-sm text-muted-foreground">
+          You can resume in a few seconds, once the last emails finish.
+        </p>
+      </>
+    ) : (
+      run?.canResume && (
+        <Button type="button" variant={variant} onClick={() => open('resume')}>
+          Resume sending
+        </Button>
+      )
+    );
+  const download = run && (
+    <Button asChild variant={phase === 'halting' || phase === 'halted' ? 'default' : 'outline'}>
+      <a
+        href={`/api/campaigns/${draft.id}/report.csv`}
+        download
+        onClick={() => {
+          setDownloading(reportFilename(draft.name, new Date()));
+          announce('Downloading the report.');
+        }}
+      >
+        Download report
+      </a>
+    </Button>
+  );
 
   return (
     <>
@@ -209,17 +310,17 @@ export function RunStatusPage() {
                 </dl>
               ) : (
                 <EnvelopeTo size="page" count={run && run.status !== 'materialising' ? run.recipientCount : (review?.counts.willReceive ?? 0)}>
-                  <ToLines />
+                  <ToLines deleted={!!deleted} />
                 </EnvelopeTo>
               )}
               {run && look && (
                 <Postmark tone={look.variant === 'warning' ? 'warn' : look.variant === 'success' ? 'ok' : 'live'} title={look.word}>
-                  {/* When: the start while Starting or Sending ("from" while Sending), the finish once done. */}
+                  {/* When: the start while Starting or Sending ("from" while Sending), the Stop or halt, or the finish once done. */}
                   <span>
-                    {day(phase === 'sent' || phase === 'none' ? ended! : run.startedAt)}
+                    {day(postmarkAt(run, phase!))}
                     <br />
                     {phase === 'sending' ? 'from ' : ''}
-                    {clock(Date.parse(phase === 'sent' || phase === 'none' ? ended! : run.startedAt))} SGT
+                    {clock(Date.parse(postmarkAt(run, phase!)))} SGT
                   </span>
                 </Postmark>
               )}
@@ -231,6 +332,14 @@ export function RunStatusPage() {
               <h2 id="run-h" tabIndex={-1} className="text-sheet">
                 {heading(run)}
               </h2>
+              {noReply && (
+                <Alert variant="info" id="run-noreply" tabIndex={-1}>
+                  <InfoIcon aria-hidden="true" />
+                  <AlertDescription>
+                    <p>We didn't hear back. Check the status below before trying again.</p>
+                  </AlertDescription>
+                </Alert>
+              )}
               {phase === 'starting' &&
                 (Date.parse(run.asOf) - Date.parse(run.startedAt) > SLOW_START_MS ? (
                   <p>
@@ -239,7 +348,8 @@ export function RunStatusPage() {
                   </p>
                 ) : (
                   <>
-                    <p>Postman has your campaign and is getting {review ? `${n(review.counts.willReceive)} emails` : 'the emails'} ready. Sending begins in a few seconds.</p>
+                    {/* After a Resume some already went, so no count from the review. */}
+                    <p>Postman has your campaign and is getting {review && r.done === 0 ? `${n(review.counts.willReceive)} emails` : 'the emails'} ready. Sending begins in a few seconds.</p>
                     <p>You can leave this page. Sending carries on.</p>
                   </>
                 ))}
@@ -254,7 +364,69 @@ export function RunStatusPage() {
                     {n(r.done)} of {n(run.recipientCount)} done
                   </progress>
                   <p>Started at {clock(Date.parse(run.startedAt))} SGT. You can leave this page. Sending carries on.</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-3">
+                    <Button type="button" variant="outline" onClick={() => open('stop')}>
+                      <SquareIcon aria-hidden="true" />
+                      Stop sending
+                    </Button>
+                  </div>
                 </>
+              )}
+              {phase === 'stopping' && (
+                <p>You stopped sending at {clock(Date.parse(run.stoppedAt!))} SGT. No new emails go out. Emails already handed over are finishing, which takes a few seconds.</p>
+              )}
+              {phase === 'stopped' && (
+                <p>
+                  You stopped sending at {clock(Date.parse(run.stoppedAt!))} SGT.
+                  {run.counts.unsent > 0 && ` ${n(run.counts.unsent)} ${run.counts.unsent === 1 ? "email wasn't" : "emails weren't"} sent.`}
+                  {run.canResume && ' Resume sending to send them.'}
+                </p>
+              )}
+              {(phase === 'halting' || phase === 'halted') && run.halt && (
+                <>
+                  <p>
+                    Postman stopped sending at {clock(Date.parse(run.stoppedAt!))} SGT because {n(run.halt.hardBounces)} of the {n(run.halt.sent)} emails sent so far bounced. More
+                    than 1 in 20 bouncing usually means the addresses in your file are old or mistyped.
+                  </p>
+                  {!deleted && (
+                    <Alert variant="warning">
+                      <TriangleAlertIcon aria-hidden="true" />
+                      <AlertDescription>
+                        <p className="font-semibold">What to do next</p>
+                        <ol className="mt-1 list-decimal space-y-1 pl-5">
+                          <li>Download the report and filter the Status column for Bounced, to see which addresses bounced.</li>
+                          <li>
+                            If the rest of your file is right, resume sending to the other {n(r.toResume)} recipients. Postman won't email the bounced addresses again, so they're
+                            skipped.
+                          </li>
+                        </ol>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </>
+              )}
+              {reportOk && (
+                <>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {phase === 'stopped' && resumeButton('default')}
+                    {download}
+                    {(phase === 'halting' || phase === 'halted') && resumeButton('outline')}
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    The report is a CSV file of every recipient and what happened to their email.{run.report.until && ` Available until ${day(run.report.until)}.`}
+                  </p>
+                  {downloading && (
+                    <p className="flex items-start gap-2 text-sm">
+                      <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+                      <span>Downloading {downloading}. A large file can take a minute.</span>
+                    </p>
+                  )}
+                </>
+              )}
+              {deleted && (
+                <p className="text-sm text-muted-foreground">
+                  The report and every recipient's details were deleted on {day(deleted)}, 30 days after sending. The counts below stay.
+                </p>
               )}
               {phase === 'sent' && (
                 <>
@@ -278,7 +450,7 @@ export function RunStatusPage() {
             </section>
           )}
 
-          {run && r && (phase === 'sending' || phase === 'sent') && (
+          {run && r && (phase === 'sending' || phase === 'sent' || held) && (
             <div className="overflow-hidden rounded-lg border border-border bg-card">
               <table className="w-full text-left">
                 <caption className="sr-only">What happened to each email, with the number of emails in each state</caption>
@@ -327,7 +499,7 @@ export function RunStatusPage() {
             </div>
           )}
 
-          <SentLetter />
+          <SentLetter deleted={!!deleted} />
         </div>
 
         <aside aria-label="Details" className="space-y-4 lg:sticky lg:top-4">
@@ -342,6 +514,18 @@ export function RunStatusPage() {
               <>
                 <dt>Started</dt>
                 <dd>{dateTime(run.startedAt)} SGT</dd>
+              </>
+            )}
+            {run && held && (
+              <>
+                <dt>{phase === 'halting' || phase === 'halted' ? 'Halted' : 'Stopped'}</dt>
+                <dd>{sameDay(run.startedAt, run.stoppedAt!) ? `${clock(Date.parse(run.stoppedAt!))} SGT` : `${dateTime(run.stoppedAt!)} SGT`}</dd>
+              </>
+            )}
+            {run && (reportOk || deleted) && (
+              <>
+                <dt>Report</dt>
+                <dd>{deleted ? `Deleted ${day(deleted)}` : run.report.until ? `Until ${day(run.report.until)}` : 'Available'}</dd>
               </>
             )}
             {run && (phase === 'sent' || phase === 'none') && (
@@ -368,27 +552,44 @@ export function RunStatusPage() {
           )}
         </aside>
       </div>
+      {run && r && (
+        <>
+          <StopDialog open={dialog === 'stop'} sentSoFar={r.done} total={run.recipientCount} onClose={() => setDialog(null)} onDone={settled} focusAfter={takeFocus} />
+          <ResumeDialog
+            open={dialog === 'resume'}
+            count={r.toResume}
+            sent={r.sentTo}
+            unconfirmed={run.counts.unconfirmed}
+            onClose={() => setDialog(null)}
+            onDone={settled}
+            focusAfter={takeFocus}
+          />
+        </>
+      )}
     </>
   );
 }
 
 const PROBLEM_ROWS = new Set(['Bounced', 'Reported as spam', 'Failed', 'Unconfirmed']);
 
-/** "from flu-oct.csv" and "390 left out when you reviewed it" (D-102 (5): no "fewer than" this sprint). */
-function ToLines() {
+/**
+ * "from flu-oct.csv" and "390 left out when you reviewed it" (D-102 (5): no "fewer than" this sprint). Once the
+ * recipients are deleted the review counts are gone, so the left-out line goes too (D-148 (4)).
+ */
+function ToLines({ deleted }: { deleted: boolean }) {
   const { review } = useDraft().recipients;
   if (!review) return null;
   const leftOut = leftOutCount(review.counts, review.keepDuplicates);
   return (
     <>
       <span className="block">from {review.filename}</span>
-      {leftOut > 0 && <span className="block">{n(leftOut)} left out when you reviewed it</span>}
+      {leftOut > 0 && !deleted && <span className="block">{n(leftOut)} left out when you reviewed it</span>}
     </>
   );
 }
 
-/** "What you sent": the email as the first recipient got it, drawn as the letter (D-117 (7)). */
-function SentLetter() {
+/** "What you sent": the email as the first recipient got it, drawn as the letter (D-117 (7)); no row once deleted. */
+function SentLetter({ deleted }: { deleted: boolean }) {
   const { draft, message, revision } = useDraft();
   const [preview, setPreview] = useState<EmailPreview | null>(null);
   const [failed, setFailed] = useState(false);
@@ -410,10 +611,14 @@ function SentLetter() {
         <h2 id="wys-h" className="text-section font-semibold">
           What you sent
         </h2>
-        {preview?.row && (
-          <p className="text-sm text-ink-soft">
-            As row {n(preview.row.rowNo)} saw it, {preview.row.recipient}
-          </p>
+        {deleted ? (
+          <p className="text-sm text-ink-soft">Recipient details were deleted 30 days after sending.</p>
+        ) : (
+          preview?.row && (
+            <p className="text-sm text-ink-soft">
+              As row {n(preview.row.rowNo)} saw it, {preview.row.recipient}
+            </p>
+          )
         )}
       </div>
       {failed && !preview ? (
