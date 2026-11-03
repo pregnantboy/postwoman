@@ -55,6 +55,24 @@ typography:
     fontWeight: 400
     lineHeight: 1.45
     letterSpacing: "0em"
+  small:
+    fontFamily: "Bricolage Grotesque Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 400
+    lineHeight: 1.4
+    letterSpacing: "0em"
+  sheet-title:
+    fontFamily: "Bricolage Grotesque Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.728rem"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+  wordmark:
+    fontFamily: "Bricolage Grotesque Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.44rem"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "-0.03em"
 rounded:
   field: "4px"
   card: "6px"
@@ -139,7 +157,7 @@ components:
 Status: **approved direction** (D-114, human 2026-10-30), replacing the interim file and the Postmark composition
 (D-071). The colours are Postmark's, unchanged. Product truth: `PRODUCT.md`. Decisions: `docs/rewrite/decisions.md`.
 Reference screens: `docs/rewrite/ux/redesign/round-3/envelope/` (the round-3 record) and the full state set in
-`docs/rewrite/ux/redesign/envelope/` (UX-43). Critique: `.impeccable/critique/2026-10-30T07-28-40Z__envelope.md`
+`docs/rewrite/ux/redesign/envelope/` (UX-43; sign-in, editor, errors and the citizen email added in S-132, UX-52/53). Critique: `.impeccable/critique/2026-10-30T07-28-40Z__envelope.md`
 (34/40, up from 26/40).
 
 ## Overview
@@ -284,11 +302,12 @@ It replaces Inter and Fraunces (D-114 keeps it unless the human says otherwise).
 |---|---|---|---|
 | Count | 3.583rem (2.488rem in the sheet, 2.986rem on status) | 700, -0.04em | the To count on the envelope, "4,812 recipients" |
 | Title | 2.074rem | 600, -0.025em | the page h1 (campaign name), the status headline |
-| Sheet title | 1.728rem | 600 | "Send this campaign now?" |
+| Sheet title | 1.728rem | 600 | "Send this campaign now?", every dialog title, the sign-in card's h1 |
 | Section | 1.2rem | 600 | Test, Send, the letter's subject line |
 | Body | 1rem / 1.55 | 400 | everything else, never smaller in running text |
 | Label | 0.875rem | 400, muted | dt labels (From, To, Subject), help, "Saved at 10:51 am SGT" |
-| Small | 0.75rem | 400 | the stamp's second line, the Recommended tag |
+| Small | 0.75rem | 400 | the stamp's second line, the Recommended tag, toolbar tooltips, "Loading editor…" |
+| Wordmark | 1.44rem (signed-out pages; 1.2rem in the top bar) | 700, -0.03em | "Postman" beside the mark |
 
 Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2) with no fluid type.
 
@@ -387,7 +406,8 @@ instant), active (1 px down), unavailable, loading, error and success where they
   2 px navy underline, also on `/campaigns/:id`, V-7), and at the right the officer's email and "Sign out". Under
   40rem the email hides and Sign out stays.
 - **Masthead:** the gov.sg masthead appears only on signed-out and citizen-facing pages, above everything (V-6,
-  D-077). It is never on the officer's signed-in screens.
+  D-077). It is never on the officer's signed-in screens. Its greys (`#f0f0f0`, `#333`, `#555`) and 0.8125rem text are
+  gov.sg's spec, not ours (`shell.tsx`), and stay outside the palette.
 - **Footer:** on the paper below the content, 1 px rule above, muted 0.875rem: Contact us, Terms of Use, Privacy
   Policy, Report Vulnerability, and "Built by" the OGP logo (D-077, `Footer.tsx`). Links are underlined in muted and
   turn navy on hover.
@@ -408,6 +428,9 @@ instant), active (1 px down), unavailable, loading, error and success where they
   this went".
 - **Quiet** (text only, muted): Rename.
 - An `<a>` styled as a button never shows an underline.
+- **Forced colours (D-138):** an unavailable button draws its text and border in `GrayText`, so it doesn't look
+  pressable; the link variant has no border (`border-0`), so it doesn't draw a box. Busy buttons keep the ordinary
+  focus ring.
 
 ### Compose window (D-119, D-120; UX-46)
 Every state below is drawn in `campaign-v4.html#<state>` with renders in `shots/campaign-v4-<state>-{1280,320}.jpg`.
@@ -455,7 +478,11 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
   44 px hit area; pressed toggles are navy soft with navy icons; unavailable ones are muted with `aria-disabled` and
   their reason (`rte-why-*`). The visible tooltip shows the label and shortcut, and **when the button is unavailable it
   shows the reason too** (today the reason is screen-reader only). The table group appears as a second toolbar row
-  when the caret is in a table. Link, Image and Table keep their own dialogs, restyled by the tokens, not redrawn.
+  when the caret is in a table, labelled "Table:", with Merge and Split unavailable with their reasons until they
+  apply. Icons are lucide at 16 px, labels 400 (D-135 (2)); the idle and live toolbars share every size. Menus (Text
+  style, Text colour with the officer palette as swatches, Insert field) are card paper, a 1 px rule-strong edge, 6 px
+  radius and the letter shadow; the checked item is navy 600 with a tick. Tooltips are ink on card at 0.75rem 400 with a
+  4 px radius. Link, Image and Table open the editor dialogs (below).
 - **Fields.** Typing `{{` or pressing Insert field opens a menu of the file's columns (`field-menu`), with the
   hint "Arrow keys to choose, Enter to insert, Escape to close." The chosen field becomes a chip (navy soft, navy
   600, 4 px radius) and "Field name inserted." is announced. With no checked file, Insert field is unavailable with
@@ -470,6 +497,15 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
   Send: "Fix the flagged section first: Message."
 - **No text** (`body-empty`): a body with only an image or blank lines shows "Your message has no text we can send. Add
   some text." above the body (`#msg-flag-body`, the body's `aria-describedby`). Send: "To send: add a message."
+- **Headings in the body** match the citizen email's sizes (D-143): Large, Medium and Small heading are 1.75rem,
+  1.4375rem and 1.1875rem (28, 23 and 19 px) at 600, in the app family; Preview and test shows the email's own face.
+- **Image from outside the allow-list** (`image-flagged`, S-033, D-134, D-139): saving never refuses it. The image is
+  drawn in the body as a dashed danger box (danger text on danger soft, 1.5 px dashed danger edge, circle-alert icon),
+  "Image from evil.example", or "Image without a web address" for `data:` and relative sources, so the browser never
+  fetches it. The flag above the toolbar (`#msg-flag-message`, the body's `aria-describedby`) is D-134 (4)'s sentence:
+  "Replace the image from <host>. Images can only come from file.go.gov.sg, file.for.sg, file.for.edu.sg,
+  postman.gov.sg or api.postman.gov.sg, at an address starting with https://." The saved line stays ordinary. Send:
+  "Fix the flagged section first: Message." The check is the shared `isAllowedImageSrc`.
 - **Empty draft** (`new`): Subject empty; body placeholder "Write your email. Type {{ to add a field from your file,
   like {{name}}."
 - **Saving.** Every field autosaves (D-067); there is no Save for the message. The title bar shows "Saving…" then
@@ -481,11 +517,15 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
   the editor will draw it (same padding, chips and type), so nothing moves when it wakes. It is a focusable
   `role="textbox"` named "Message" (`tabindex="0"`, not `aria-readonly`: it becomes editable on use). The toolbar is
   drawn in full and in place, with its roving Tab stop, but **inert**: every button in ink soft, no pressed states (the
-  caret isn't anywhere yet), no hover fill, and never the unavailable look, so it doesn't flash from grey to live.
+  caret isn't anywhere yet), no hover fill, no `aria-pressed` and no `aria-disabled`, so nothing flashes from grey to
+  live. **Insert field is the exception (D-141):** its availability depends on the file, not the caret, so it shows its
+  real state from the start, navy with the file's columns, or the unavailable look with its reason and tooltip when
+  there's no checked file.
   The first focus, click or keypress in the body or toolbar loads the editor; the input isn't lost (focus lands in the
   editor at the same caret point, or at the end, and a typed key or pressed command applies once it's ready).
 - **Loading editor** (`editor-loading`): the same quiet look plus one muted 0.75rem line, "Loading editor…", just
-  under the toolbar's right end, in a `role="status"`. Show it only if the load takes over 300 ms. No spinner, no
+  below the toolbar's edge at the right (at the body's foot under 40rem, where the wrapped toolbar would cover it), in a
+  `role="status"`. Show it only if the load takes over 300 ms. No spinner, no
   skeleton and no overlay on the letter; the body stays as it is.
 - **Page loading:** the toolbar and body are skeletons only while the draft itself loads (`loading`).
 - **Keyboard order:** Skip link, top bar, Back to campaigns, Rename, Preview and test, Send, From's action, To's
@@ -493,6 +533,46 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
   nest with the indent buttons, accessibility.md 2.1.2). In toolbar menus, choosing a field returns focus to the text; choosing a style or colour, or Escape, returns it to the menu's button (Escape from a menu opened by typing `{{` returns to the text).
 - **Focus on arrival:** none is moved on page load (the page opens on its title as any route does). A link that names
   a message field (for example from the review panel's "edit the message") focuses that field.
+
+### Editor dialogs: Link, Image, Table (UX-52, FE-85; `ux/redesign/envelope/editor.html`)
+A native `<dialog>` opened with `showModal()` (never `close()`d, so the caret returns where it was,
+`RichTextEditor.tsx`), drawn as the app's sheet: max 34rem, 6 px radius, `--shadow-sheet`, the transparent
+forced-colours border, the sheet-in motion. Title at sheet-title size; the body on paper with the fields; the footer on
+card with Cancel then the primary (Insert link, Save link, Insert image, Insert table). Under 40rem the footer stacks
+with the primary on top. Fields: label 600, hint muted, the error above the input with the circle-alert icon,
+`aria-describedby` hint then error. Checkboxes are 20 px navy in a 44 px row.
+- **Link:** Link text (only with no selection) and Web address ("Or a field, such as {{link}}"); Edit link adds Remove
+  link (small secondary). Empty address: "Enter a web address or a field."
+- **Image:** Image address ("Upload the image to file.go.gov.sg and paste its link here"), Alt text, "The image is
+  decorative (no alt text)", Link to (optional). A host outside the allow-list: "This image is on <host>. Images can
+  only come from …, at an address starting with https://."; an allowed host on `http:` or no address: "Enter the full
+  image address, starting with https://."; no alt: "Describe the image, or tick "The image is decorative"." Ticking
+  decorative clears the alt error and shows the alt input as unavailable (paper deep, `aria-disabled`, readonly,
+  `GrayText` in forced colours, D-140).
+- **Table:** Rows and Columns (1 to 20, "Enter a number from 1 to 20."), "First row is a header row".
+
+### Sign-in (`/login`; UX-52, FE-84; `ux/redesign/envelope/signin.html`)
+The signed-out shell: masthead, the wordmark (1.44rem) over one 28rem column, the compact footer. The card is card
+paper, a 1 px rule, no shadow, with the compose sheet's 6 px kraft strip along its top (D-133 (1)); kraft is otherwise
+the envelope's. The h1 ("Sign in", "Check your email") is sheet-title size. One primary at a time, full width at 48 px:
+Get code, then Sign in; busy it stays navy with a spinner and "Sending code…" or "Signing in…", `aria-disabled`.
+Errors sit above the input (`role="alert"`, focus moves to the field) and are cleared when the next request starts
+(D-138). The code input is 600, spaced 0.2em, never forced to capitals. Under the primary: "Resend code" (small
+secondary; unavailable with "You can ask for a new code in 23 s" during the wait) and "Use a different email" (link).
+The resent and already-sent lines show visibly above the field, through one live region (D-135 (1)). Times say SGT.
+The four signed-out notices are the info note above the card, focused on arrival. The tagline sits under the card in
+muted.
+
+### Error and not-found pages (UX-52, FE-84; `ux/redesign/envelope/errors.html`)
+- **Not found:** h1 "Page not found", "Check the address, or go to the home page." A signed-in officer gets the
+  signed-in shell (soft session check, no redirect on 401, D-135 (3)); anyone else gets the signed-out shell with the
+  sign-in card.
+- **Something went wrong** (a route crash): the signed-out card with the danger note and a primary Try again.
+- **Campaign not found:** signed-in shell, Back to campaigns, the h1, the sentence and a secondary "Go to campaigns".
+- **Campaign load error:** Back to campaigns, then the danger note with a small Try again (as `campaign-v4.html#load-error`);
+  the h1 "Campaign" is visually hidden.
+- **Session check failed:** the signed-out card with no masthead (the session is unknown), the danger note and a
+  primary Try again; the compact footer.
 
 ### Upload dialog (`/campaigns/:id#upload`)
 Opened by Upload recipients or Upload a different file. A `role="dialog"` sheet titled "Upload recipients" (or
@@ -512,7 +592,11 @@ the four counts and the opened invalid-rows table (Row, recipient, Why we can't 
 file."), Keep repeated addresses with its save error, Fields in your message (found, empty rows, missing), "Other
 columns in your file, not used in the message", and "Check a few recipients" with Find a recipient and the first 5.
 At 320 the counts come first, and the long tables (invalid rows, the first 5) are collapsed behind their View
-buttons. **Focus:** opens on the panel's heading; Tab stays inside; Escape, Close and Done close it and return focus to Review
+buttons. As built (FE-91..FE-93): table rows stack under 40rem with visible "Row", "Status" and column prefixes;
+a table card that can scroll sideways is a labelled, focusable region. In Fields in your message, found is a success
+check, empty a warning triangle, and missing a danger circle-alert, so they differ by shape. "Keep repeated
+addresses" is a card (card paper, 1 px rule, 6 px radius, 16 px padding) with a 20 px navy checkbox in a 44 px row, the
+label 600, the hint muted and its save error inside. **Focus:** opens on the panel's heading; Tab stays inside; Escape, Close and Done close it and return focus to Review
 recipients; Back in the browser closes it (the hash is history).
 
 ### Stamp (status)
@@ -577,6 +661,25 @@ CSS only: `transform` and `opacity`, plus colour transitions (background, border
 rise), `--ease-paper`. Under `prefers-reduced-motion: reduce` every transition is 0.01 ms
 at the token level. Counts and progress never animate. No transition delays a focus move the tests pin (Go back on
 open, the alert on failure, `#run-h` after Send). No blur and no animated texture.
+
+## Citizen email (S-034, UX-53, D-136; `packages/templating/src/theme/index.ts`)
+
+Option A, Quiet, as built (FE-92). Table-layout email HTML with inline styles, one `<style>` block and an Outlook
+(`mso`) 600 px wrapper; not `app.css`. Paper ground `#f6f1e7`; the letter is card `#fffcf6` with a 1 px `#e2d8c6`
+rule and a 6 px radius (square in Outlook desktop). Top to bottom: the hidden preheader (the officer's preview text, or
+the body's first 200 characters cut at a space, D-091) and its zero-width spacer; the gov.sg masthead row (crest from
+`/email/sg-crest-red-32.png`, "Singapore Government emails are sent from .gov.sg addresses", on gov.sg grey); the
+body; then, outside the card, the footer in muted 13 px centred ("Sent by <sender> via Postman, …", the confidentiality
+sentence, Unsubscribe in navy 600, "Built by Open Government Products"). No logos, no letterhead, no web fonts.
+- **Fonts (D-115 (4), unchanged):** body `Inter, -apple-system, … Arial` at 16/24; headings `Fraunces, Georgia, …`
+  at 600, 28/34, 23/30 and 19/26 px with 28 px above and 12 below. Neither web font loads, so citizens see the system
+  sans and Georgia headings; Outlook desktop forces Arial.
+- **Tables:** stored tables keep their inline legacy blue (`#b5c4ff`); the theme's `<style>` sets every body table's
+  border colour to `#e2d8c6 !important`, header cells on paper deep at 600, cell paragraphs without margins, and a
+  default 1 px border so pasted tables without borders keep their grid. Where a client drops `<style>`, the blue shows.
+- `color-scheme: light`; Gmail apps and Outlook.com still recolour in dark mode. Size: about 6 kB around any body,
+  about 95 kB left before Gmail's 102 kB clip (S-133 will warn on Review).
+- The hand checklist for real clients is in `docs/rewrite/ux/redesign/envelope/README.md` (UX-53).
 
 ## Known issues ledger
 
