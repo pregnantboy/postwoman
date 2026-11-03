@@ -526,6 +526,10 @@ attributes); nothing in the dialog changed except the new state.
 - A halted campaign's Resume uses the same Resume sheet (count 4,572); not drawn separately.
 - FE-97 (3): a 409 race (Stop just as the run finishes, `already_finished`; Resume after another tab resumed,
   `not_resumable`) closes the sheet and refetches, with no error: the page's new state says what happened.
+- No reply (ruled by main): the sheet closes and the page refetches its real state; the failed sheets show only for a
+  real error answer. `stop-noreply` adds one note so the case where the Stop didn't land isn't silent: without it the
+  sheet closes onto a page still saying "Sending", with nothing telling the officer why.
+- "Not sent" is a status-page row only; the list's "Sent with problems" rule is unchanged (main, FE-97 (5)).
 - FE-97 (4): a report download that fails (429, 410) shows only the browser's own failed download; accepted.
 - Not drawn: Stopped and Halted chips on the list (FE-70's shared chip, words pinned in FE-94); the 409
   `report_deleted` Resume after 30 days (Resume hides once the report is deleted).
