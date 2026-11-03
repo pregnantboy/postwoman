@@ -1,12 +1,12 @@
 """UX-43g (D-119): Preview and test in one dialog over the v4 compose page. Hash #preview."""
 from common import *
 
-STATES = ['saving', 'save-failed', 'loading', 'ready', 'multi', 'max', 'find', 'nomatch', 'invalid', 'refused', 'sending', 'sent', 'partial', 'failed', 'rate', 'rate-none',
+STATES = ['saving', 'save-failed', 'loading', 'ready', 'multi', 'max', 'find', 'nomatch', 'invalid', 'refused', 'refused-blocked', 'sending', 'sent', 'partial', 'failed', 'rate', 'rate-none',
           'nofields', 'nofile', 'missing', 'nobody', 'blocked']
 main, bcss = behind('campaign-v4.html')
 main = main.replace('<main class="container" inert>', '<main class="container" inert>')
 
-PICKER = 'saving save-failed loading ready multi max find nomatch invalid refused sending sent partial failed rate rate-none missing blocked'
+PICKER = 'saving save-failed loading ready multi max find nomatch invalid refused refused-blocked sending sent partial failed rate rate-none missing blocked'
 NOPICK = 'nofields nofile nobody'
 BLOCKED = 'nofile missing nobody blocked save-failed'
 WAIT = 'saving loading'
@@ -70,8 +70,9 @@ body = main + f'''
         <fieldset class="addrs" aria-describedby="to-hint">
           <legend>Send the test to</legend>
           <p class="hint" id="to-hint">Up to 5 email addresses. We remember them on this browser.</p>
-          <div data-hide="invalid refused">{addr(1, 'officer@example.gov.sg', False)}</div>
+          <div data-hide="invalid refused refused-blocked">{addr(1, 'officer@example.gov.sg', False)}</div>
           <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">This test environment can’t send to this address. Use an address on its allowlist.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
+          <div data-show="refused-blocked"><div class="addr"><label for="ab">Address 1</label><p class="err" id="ab-e">Postman can’t email this address. It bounced or was marked as spam before.</p><div class="addr__row"><input class="input" id="ab" type="email" value="tan.wei@example.gov.sg" aria-invalid="true" aria-describedby="ab-e"></div></div></div>
           <div data-show="invalid"><div class="addr"><label for="ai">Address 1</label><p class="err" id="ai-e">Enter an email address in the format name@example.com.</p><div class="addr__row"><input class="input" id="ai" type="email" value="officer@example" aria-invalid="true" aria-describedby="ai-e"></div></div></div>
           <div data-show="multi max partial rate">{addr(2, 'lim.mei@example.gov.sg')}{addr(3, 'ops-team@example.gov.sg')}</div>
           <div data-show="max">{addr(4, 'tan.wei@example.gov.sg')}{addr(5, 'comms@example.gov.sg')}</div>
@@ -79,7 +80,7 @@ body = main + f'''
           <p class="muted" data-show="max">You’ve added 5 addresses, the most for one test.</p>
         </fieldset>
         <div class="pt__send">
-          <button class="btn btn--primary" type="button" data-show="ready find nomatch invalid refused failed rate-none"><span data-hide="{ROW3}">Send test of row 2</span><span data-show="{ROW3}">Send test of row 3</span></button>
+          <button class="btn btn--primary" type="button" data-show="ready find nomatch invalid refused refused-blocked failed rate-none"><span data-hide="{ROW3}">Send test of row 2</span><span data-show="{ROW3}">Send test of row 3</span></button>
           <button class="btn btn--primary" type="button" data-show="multi rate partial">Send test of row 2 to 3 addresses</button>
           <button class="btn btn--primary" type="button" data-show="max">Send test of row 2 to 5 addresses</button>
           <button class="btn btn--primary" type="button" data-show="nofields">Send test</button>

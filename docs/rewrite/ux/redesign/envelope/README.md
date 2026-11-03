@@ -469,3 +469,68 @@ grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 r
    email can unsubscribe from it."
 7. Tagline: "Postman is how Singapore government agencies email the public."
 8. Email footer: "Don't want emails like this? Unsubscribe", moved above the confidentiality sentence.
+
+## UX-58: stop, resume, halt and the report on the status page (S-055, S-057, S-062)
+
+Drawn on `status.html` from `_gen/status.py` (shots `shots/status-<state>-{1280,320}.jpg`), following SA-54
+(`docs/rewrite/notes/system-architect-wave1-engine.md`) and the PM's provisional rulings. Hallmark `sloplint --scope app`:
+0 FAIL, 0 WARN on `status.html`, `confirm.html` and `preview-test.html`. Each dialog is drawn over the page state it
+opens from (`EXPAND` in the generator).
+
+| State | What the officer sees |
+|---|---|
+| `9b`, `9c` | Sending gains a secondary "Stop sending" (square icon) under the progress line. Not shown while Starting (SA-54 Q-E1 (a): 409 `not_stoppable_yet`) |
+| `stop-confirm` | "Stop sending?" sheet: Campaign, "Sent so far 1,250 of 4,812", what Stop does, that Resume exists. Keep sending, then the primary Stop sending |
+| `stop-failed` | Danger note: "We couldn't stop sending. Sending carries on." Primary Try again |
+| `stopping` | Postmark "Stopping", h2 "Stopping…", in-flight emails finishing; counts show the Not sent row filling. No Resume (409 `still_stopping`) |
+| `stopped` | Postmark "Stopped", h2 "Stopped: sent to 1,262 of 4,812", "3,550 emails weren't sent." Primary Resume sending, secondary Download report |
+| `resume-confirm` | "Resume sending?" sheet, the send sheet's envelope: To "3,550 recipients, not sent yet"; Left out (already sent, unconfirmed, D-022); Skipped (unsubscribed or bounced since); "Send to 3,550 recipients" |
+| `resume-failed` | Danger note: "We couldn't resume sending. Nothing was sent." Try again |
+| `halting` | Halted at once (SA-54 §2), counts settling: "What to do next" warning note; Download report primary; Resume unavailable with "You can resume in a few seconds, once the last emails finish." |
+| `halted` | As `halting` with Resume available (secondary). The halt is on the status page only (Q-E2 (a)) |
+| `report-downloading` | After clicking Download report: "Downloading <file>.csv. A large file can take a minute." (`role="status"`) |
+| `report-deleted` | 30 days after sending: no Download; "The report and every recipient's details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay."; the preview loses its row line; side "Report: Deleted 29 Nov 2026" |
+
+Sent, Stopped and Halted all carry Download report (a plain `<a href download>`, no JS, streamed; no "preparing"
+state, Q-E5) with "The report is a CSV file of every recipient and what happened to their email. Available until 29 Nov
+2026." The side facts gain Stopped or Halted times and "Report: Until 29 Nov 2026". The counts table gains a "Not
+sent" row ("Held when sending stopped. Resume sends these.", the report's word for `unsent`).
+
+`preview-test.html` gains `refused-blocked`: a test address on the blacklist, with "Postman can't email this address. It
+bounced or was marked as spam before." above the field, as `refused`. It was edited in place: regenerating
+`preview.py` now redraws the backdrop from a newer `campaign-v4.html` (toolbar `aria-pressed` drift), so the generator
+has the state but the committed HTML wasn't regenerated.
+
+**Build notes:**
+- One primary per state: Resume sending when Stopped; Download report when Halted, because checking the bounces comes
+  first. Stop sending is secondary; the dialog's primary is the Stop.
+- Stop, Resume and their failures are `alertdialog` sheets as the send confirmation, with the same 320 footer order.
+- The status line's announcements gain "Stopping.", "Sending stopped. Sent to 1,262 of 4,812.", "Sending halted: too
+  many emails bounced.", "You can resume sending now." and "Downloading the report.".
+- A halted campaign's Resume uses the same Resume sheet (count 4,692); not drawn separately.
+- Not drawn: Stopped and Halted chips on the list (FE-70's shared chip, words pinned in FE-94); the 409
+  `report_deleted` Resume after 30 days (Resume hides once the report is deleted).
+
+**Copy for the PM:**
+1. "Stop sending", "Stop sending?", "Sent so far", "Postman holds every email it hasn't handed over yet. Emails already
+   sent can't be taken back.", "You can resume later. Resume sends to everyone not sent yet.", "Keep sending", "We
+   couldn't stop sending. Sending carries on. Check your connection, then try again."
+2. "Stopping…", "You stopped sending at 10:58 am SGT. No new emails go out. Emails already handed over are finishing,
+   which takes a few seconds."
+3. "Stopped: sent to 1,262 of 4,812", "You stopped sending at 10:58 am SGT. 3,550 emails weren't sent. Resume sending
+   to send them.", "Resume sending".
+4. "Resume sending?", "not sent yet, from flu-oct.csv", "Left out: 1,262 already sent, and 2 unconfirmed (they may have
+   arrived)", "Skipped: Anyone who unsubscribed or bounced since you stopped", "Emails already sent can't be taken back.
+   You can stop again.", "We couldn't resume sending. Nothing was sent." The count on the button can be a little higher
+   than what goes out (SA-54 §4); the Skipped line says why.
+5. "Halted: too many emails bounced", "Postman stopped sending at 10:59 am SGT because 14 of the 120 emails sent so far
+   bounced. More than 1 in 10 bouncing usually means the addresses in your file are old or mistyped." "What to do
+   next": "Download the report and filter the Status column for Bounced, to see which addresses bounced." / "If the
+   rest of your file is right, resume sending to the other 4,692 recipients. Postman won't email the bounced addresses
+   again, so they're skipped." / "You can resume in a few seconds, once the last emails finish."
+6. Report: "Download report", the availability line, "Downloading <file>. A large file can take a minute.", the
+   deleted line, "Recipient details were deleted 30 days after sending.", and the "Not sent" row.
+7. **Send sheet (`confirm.html`, all states):** "Once sending starts, you can't stop it or take emails back." becomes
+   "Emails already sent can't be taken back. You can stop the rest." The old line is untrue once Stop exists; the app
+   has it at `SendDialog.tsx:305,315`. `PRODUCT.md` also says sending can't be stopped (D-098).
+8. Test dialog: "Postman can't email this address. It bounced or was marked as spam before." (given by the PM).
