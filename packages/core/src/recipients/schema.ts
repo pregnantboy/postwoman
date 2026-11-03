@@ -5,6 +5,9 @@ import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { campaigns } from '../campaigns/schema.js';
 import { users } from '../identity/schema.js';
 
+/** The unsubscribe page's reason codes (UX-57 radios; SA-53 §5). The PM owns the words. */
+export const UNSUBSCRIBE_REASONS = ['none', 'never', 'inappropriate', 'spam', 'other'] as const;
+
 // architecture.md §5.1 Lists and suppression; ADR 0003; scopes per D-022, D-036.
 export const mailingLists = pgTable('mailing_lists', {
   id: id(),
@@ -87,6 +90,7 @@ export const suppressions = pgTable(
     recipientNormalised: text().notNull(),
     sourceCampaignId: ref().references(() => campaigns.id),
     reason: text(), // optional, asked after unsubscribing (D-022)
+    reasonDetail: text(), // only for `other`, trimmed (SA-53 §5)
     via: text().notNull(),
     createdAt: createdAt(),
     digestSentAt: tstz(),
@@ -95,6 +99,8 @@ export const suppressions = pgTable(
   (t) => [
     check('suppressions_scope_type_check', isIn(t.scopeType, ['list', 'officer'])),
     check('suppressions_via_check', isIn(t.via, ['link', 'one_click'])),
+    check('suppressions_reason_check', isIn(t.reason, UNSUBSCRIBE_REASONS)),
+    check('suppressions_reason_detail_check', sql`char_length(${t.reasonDetail}) <= 500`),
     // One active suppression per scope and address.
     uniqueIndex('suppressions_active_key')
       .on(t.scopeType, t.scopeId, t.recipientNormalised)

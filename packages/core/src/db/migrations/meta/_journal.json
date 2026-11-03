@@ -71,6 +71,13 @@
       "when": 1793433391106,
       "tag": "0009_campaign_runs_latest_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793708412686,
+      "tag": "0010_suppression",
+      "breakpoints": true
     }
   ]
 }
