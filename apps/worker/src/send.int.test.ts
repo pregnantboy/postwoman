@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, delivery, runMigrations } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, delivery, runMigrations, suppression } from '@postwoman/core';
 import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -80,7 +80,7 @@ async function stack(rate = 500, sesEndpoint = endpoint) {
       queue: send,
       config,
       logger,
-      send: { db: app.db, ses: delivery.createCampaignSes(config), mailFrom: 'info@mail.postman.gov.sg', appOrigin: 'https://pw.example.gov.sg', configurationSet: 'pw-local-tracking', allowlist: null, chunkSize: 50, inflight: 10 },
+      send: { db: app.db, ses: delivery.createCampaignSes(config), mailFrom: 'info@mail.postman.gov.sg', appOrigin: 'https://pw.example.gov.sg', tokenKeys: suppression.parseTokenKeys(`1:${Buffer.alloc(32, 1).toString('base64')}`), configurationSet: 'pw-local-tracking', allowlist: null, chunkSize: 50, inflight: 10 },
     }),
   ];
   return {

@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, suppression } from '@postwoman/core';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
 import { createSendWorker } from './send.js';
@@ -45,6 +45,7 @@ const workers = ROLES[role].map((queue) =>
           ses: delivery.createCampaignSes(config),
           mailFrom: config.MAIL_FROM,
           appOrigin: config.APP_ORIGIN,
+          tokenKeys: suppression.parseTokenKeys(config.UNSUBSCRIBE_TOKEN_KEYS),
           configurationSet: config.SES_CONFIGURATION_SET_TRACKING,
           allowlist: config.RECIPIENT_ALLOWLIST,
           chunkSize: config.SEND_CHUNK_SIZE,

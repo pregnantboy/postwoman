@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createFakeSes, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, createWriterDb, runMigrations, type DbWriter, type SendQueue } from '../index.js';
+import { createDb, createWriterDb, runMigrations, suppression, type DbWriter, type SendQueue } from '../index.js';
 import { createCampaignSes, finishIfDone, finishRun, materialise, sendChunk, stopRun, type SendDeps } from './index.js';
 
 // The send processor against real Postgres and the fake SES over HTTP (SA-30 R13-R22, R30, R31; P-8, P-9).
@@ -64,11 +64,13 @@ afterEach(async () => {
   }
 });
 
+const tokenKeys = suppression.parseTokenKeys(`1:${Buffer.alloc(32, 1).toString('base64')}`);
 const deps = (over: Partial<SendDeps> = {}): SendDeps => ({
   db: app.db,
   ses: createCampaignSes({ SES_ENDPOINT: endpoint, SEND_JOB_CONCURRENCY: 2, SEND_INFLIGHT_PER_JOB: 10 }),
   mailFrom: 'info@mail.postman.gov.sg',
   appOrigin: 'https://pw.example.gov.sg',
+  tokenKeys,
   configurationSet: 'pw-local-tracking',
   allowlist: null,
   chunkSize: 50,
@@ -98,7 +100,7 @@ const statuses = async (run: number) =>
 const stats = async () => (await (await fetch(`${endpoint}/stats`)).json()) as { accepted: number; duplicateDeliveryIds: string[] };
 
 describe('send processor', () => {
-  it('sends a chunk through the test-send chain: tags, config set, sender, placeholder unsubscribe, then accepted with the message id (R13-R16)', async () => {
+  it('sends a chunk through the test-send chain: tags, config set, sender, then accepted with the message id (R13-R16)', async () => {
     const { run, campaign } = await running(50);
     const result = await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false });
     expect(result).toEqual({ classes: { accepted: 50 }, stop: null, finished: true, imagesDropped: 0 });
@@ -114,16 +116,12 @@ describe('send processor', () => {
       { Name: 'kind', Value: 'campaign' },
     ]);
     expect(msg.html).toContain('Dear N2');
-    // D-098 (5): the placeholder link and no List-Unsubscribe headers until S-070.
-    expect(msg.html).toContain('href="https://pw.example.gov.sg/unsubscribe/test"');
-    expect(msg.headers.filter((h) => /list-unsubscribe/i.test(h.Name))).toEqual([]);
     // The last chunk finished the run (P-10, R31).
     expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: 'done' }]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
   });
 
-  // FE-102 failing-first (S-070, RFC 8058): token format and host are SA-53's to rule.
-  it.skip('S-070: every campaign email has its own unsubscribe link and the one-click List-Unsubscribe headers; no placeholder', async () => {
+  it('S-070: every campaign email has its own unsubscribe link and the one-click List-Unsubscribe headers; no placeholder (SA-53 §3-§4)', async () => {
     const { run } = await running(2);
     await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false });
     const links = new Set<string>();
@@ -134,6 +132,19 @@ describe('send processor', () => {
       const url = /<(https:[^>]+)>/.exec(header('list-unsubscribe') ?? '')?.[1];
       expect(url).toBeDefined();
       expect(url).not.toContain(m.to[0]); // opaque: no address in the URL
+      expect(url).toMatch(/^https:\/\/pw\.example\.gov\.sg\/unsubscribe\?t=[A-Za-z0-9_-]+$/);
+      // The footer and the text part carry the same URL (IE-50 (4)).
+      expect(m.html).toContain(`href="${url}"`);
+      expect(m.text).toContain(url);
+      // The token names this delivery, its campaign and the officer's scope.
+      const [row] = await q(`SELECT d.id, d.campaign_id, c.owner_user_id FROM deliveries d JOIN campaigns c ON c.id = d.campaign_id WHERE d.recipient = $1 AND d.first_run_id = $2`, [m.to[0], run]);
+      expect(suppression.readToken(tokenKeys, new URL(url!).searchParams.get('t'))).toEqual({
+        scopeType: 'officer',
+        scopeId: Number(row.owner_user_id),
+        campaignId: Number(row.campaign_id),
+        deliveryId: Number(row.id),
+        recipient: m.to[0],
+      });
       links.add(url!);
     }
     expect(links.size).toBe(2); // per delivery
