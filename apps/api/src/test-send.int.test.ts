@@ -184,6 +184,36 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect([invalid.status, (await read(invalid)).code]).toEqual([404, 'row_not_found']);
   });
 
+  it('a blacklisted or unsubscribed row is 404, and the default row skips them (S-063, ADR-0003)', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('tan.ah.kow@example.com', 'hard_bounce')`);
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via) VALUES ('officer', $1, 'lim.mei@example.com', 'link')`, [a]);
+    try {
+      for (const rowNo of [3, 4]) expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'], rowNo })).status).toBe(404);
+      await q(`DELETE FROM suppressions`);
+      expect((await read(await testSend(api, id, { version, to: ['a@moh.gov.sg'] }))).row).toEqual({ rowNo: 4, recipient: 'lim.mei@example.com' });
+    } finally {
+      await q(`DELETE FROM email_blacklist`);
+      await q(`DELETE FROM suppressions`);
+    }
+  });
+
+  // FE-101 failing-first (S-063, D-146 (c)): today a blacklisted test address is still sent to. Response shape is SA-53's to rule.
+  it.skip('S-063: a blacklisted test address is not sent to', async () => {
+    const api = await as(a);
+    const { id, version } = await draft(api);
+    await readyFile(id);
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('lim.wl@moh.gov.sg', 'complaint')`);
+    try {
+      await testSend(api, id, { version, to: ['a@moh.gov.sg', 'lim.wl@moh.gov.sg'] });
+      expect(mail.map((m) => m.to)).not.toContain('lim.wl@moh.gov.sg');
+    } finally {
+      await q(`DELETE FROM email_blacklist`);
+    }
+  });
+
   it('no file: sends if the message has no fields (no row), else "Add recipients first" (D-086)', async () => {
     const api = await as(a);
     const plain = await draft(api, { subject: 'Hello', bodyHtml: '<p>No fields here.</p>' });

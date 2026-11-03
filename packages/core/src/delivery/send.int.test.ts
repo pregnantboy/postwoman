@@ -122,6 +122,23 @@ describe('send processor', () => {
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
   });
 
+  // FE-102 failing-first (S-070, RFC 8058): token format and host are SA-53's to rule.
+  it.skip('S-070: every campaign email has its own unsubscribe link and the one-click List-Unsubscribe headers; no placeholder', async () => {
+    const { run } = await running(2);
+    await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false });
+    const links = new Set<string>();
+    for (const m of fake.messages) {
+      expect(m.html).not.toContain('/unsubscribe/test');
+      const header = (name: string) => m.headers.find((h) => h.Name.toLowerCase() === name)?.Value;
+      expect(header('list-unsubscribe-post')).toBe('List-Unsubscribe=One-Click');
+      const url = /<(https:[^>]+)>/.exec(header('list-unsubscribe') ?? '')?.[1];
+      expect(url).toBeDefined();
+      expect(url).not.toContain(m.to[0]); // opaque: no address in the URL
+      links.add(url!);
+    }
+    expect(links.size).toBe(2); // per delivery
+  });
+
   it('S-033 row R: a foreign image a row value adds is removed and counted; the email still goes (D-134 (2))', async () => {
     const { run, campaign } = await running(3);
     await q(`UPDATE email_templates SET body_html = '<p>Dear {{name}}</p><img src="https://file.go.gov.sg/a.png">' WHERE campaign_id = $1`, [campaign]);

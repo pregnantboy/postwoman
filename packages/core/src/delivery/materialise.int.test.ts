@@ -151,6 +151,34 @@ describe('jobs:materialise', () => {
     expect((await q(`SELECT count(*)::int AS n FROM deliveries WHERE first_run_id = $1`, [run]))[0].n).toBe((await layoutOk(run)).n);
   });
 
+  it("leaves out the officer's own unsubscribes since Review; a lifted one or another officer's still gets it (ADR-0003, D-022)", async () => {
+    const { run } = await sendingRun(4); // rows 2..5, r3 blacklisted
+    const [{ id: other }] = await q(`INSERT INTO users (email) VALUES ($1) RETURNING id`, [`${crypto.randomUUID()}@moh.gov.sg`]);
+    await q(
+      `INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via, lifted_at) VALUES
+        ('officer', $1, 'r2@example.com', 'link', NULL), ('officer', $1, 'r4@example.com', 'link', now()), ('officer', $2, 'r5@example.com', 'link', NULL)`,
+      [owner, other],
+    );
+    await materialise(deps(), run);
+    expect((await q(`SELECT recipient FROM deliveries WHERE first_run_id = $1 ORDER BY import_row_no`, [run])).map((r) => r.recipient)).toEqual(['r4@example.com', 'r5@example.com']);
+    // Today nothing writes a skipped_* row: the left-out recipients have no row at all (S-053 report half not built).
+    expect(await q(`SELECT 1 FROM deliveries WHERE first_run_id = $1 AND status LIKE 'skipped_%'`, [run])).toEqual([]);
+    expect((await q(`SELECT recipient_count FROM campaign_runs WHERE id = $1`, [run]))[0].recipient_count).toBe(2);
+  });
+
+  // FE-101 failing-first (S-053 report half): shape beyond this is SA-53's to rule.
+  it.skip('S-053: blacklisted and unsubscribed recipients are written as skipped_* rows at materialise, never in a send chunk', async () => {
+    const { run } = await sendingRun(4); // rows 2..5, r3 blacklisted
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via) VALUES ('officer', $1, 'r2@example.com', 'link')`, [owner]);
+    await materialise(deps(), run);
+    expect(await q(`SELECT recipient, status FROM deliveries WHERE first_run_id = $1 AND status LIKE 'skipped_%' ORDER BY import_row_no`, [run])).toEqual([
+      { recipient: 'r2@example.com', status: 'skipped_unsubscribed' },
+      { recipient: 'r3@example.com', status: 'skipped_blacklisted' },
+    ]);
+    const sent = await q(`SELECT recipient FROM deliveries WHERE first_run_id = $1 AND status = 'queued' ORDER BY import_row_no`, [run]);
+    expect(sent.map((r) => r.recipient)).toEqual(['r4@example.com', 'r5@example.com']);
+  });
+
   // IE-27: the cost at the design target. `MATERIALISE_1M=1 pnpm vitest run --project int packages/core/src/delivery/materialise.int.test.ts`
   it.skipIf(!process.env.MATERIALISE_1M)('1M rows: timed', { timeout: 600_000 }, async () => {
     const { run, eligible } = await sendingRun(1_000_000);

@@ -305,6 +305,14 @@ describe('recipient review (S-041, SA-23 P-3, R16-R20)', () => {
     await q(`DELETE FROM email_blacklist WHERE recipient_normalised = 'bob@example.com'`);
   });
 
+  it('a lifted unsubscribe gets the email again; blacklisted outranks unsubscribed (ADR-0003, D-022)', async () => {
+    await seed();
+    await q(`UPDATE suppressions SET lifted_at = now() WHERE recipient_normalised = 'unsub@example.com'`);
+    expect((await reviewOf()).counts).toMatchObject({ willReceive: 4, unsubscribed: 0 });
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via) VALUES ('officer', $1, 'bounced@example.com', 'one_click')`, [a]);
+    expect((await reviewOf()).counts).toMatchObject({ willReceive: 4, unsubscribed: 0, blacklisted: 2 });
+  });
+
   it('keep repeated addresses: saved as an absolute value, drafts only, no version bump; counts follow', async () => {
     await seed();
     const call = await as(a);
