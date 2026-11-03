@@ -28,7 +28,7 @@ BELOW = dict(delivered=4778, accepted=22, bounced=12, complained=0, failed=0, un
 PROB = dict(delivered=4770, accepted=24, bounced=12, complained=1, failed=3, unconfirmed=2)
 STOPPING = dict(delivered=1200, accepted=54, unsent=3550, bounced=6, complained=0, failed=0, unconfirmed=2)
 STOPPED = dict(delivered=1248, accepted=6, unsent=3550, bounced=6, complained=0, failed=0, unconfirmed=2)
-HALTED = dict(delivered=96, accepted=10, unsent=4692, bounced=14, complained=0, failed=0, unconfirmed=0)
+HALTED = dict(delivered=210, accepted=16, unsent=4572, bounced=14, complained=0, failed=0, unconfirmed=0)
 
 
 def tbody(c, show):
@@ -98,10 +98,10 @@ body = f'''<main id="main" class="container">
         <div class="acts" data-show="9b 9c"><button class="btn" type="button">{STOP}Stop sending</button></div>
         <p data-show="stopping">You stopped sending at 10:58 am SGT. No new emails go out. Emails already handed over are finishing, which takes a few seconds.</p>
         <p data-show="stopped">You stopped sending at 10:58 am SGT. 3,550 emails weren’t sent. Resume sending to send them.</p>
-        <p data-show="halting halted">Postman stopped sending at 10:59 am SGT because 14 of the 120 emails sent so far bounced. More than 1 in 10 bouncing usually means the addresses in your file are old or mistyped.</p>
+        <p data-show="halting halted">Postman stopped sending at 10:59 am SGT because 14 of the 240 emails sent so far bounced. More than 1 in 20 bouncing usually means the addresses in your file are old or mistyped.</p>
         <div class="note note--warn next" data-show="halting halted">{WARN}<div><p><strong>What to do next</strong></p><ol>
           <li>Download the report and filter the Status column for Bounced, to see which addresses bounced.</li>
-          <li>If the rest of your file is right, resume sending to the other 4,692 recipients. Postman won’t email the bounced addresses again, so they’re skipped.</li>
+          <li>If the rest of your file is right, resume sending to the other 4,572 recipients. Postman won’t email the bounced addresses again, so they’re skipped.</li>
         </ol></div></div>
         <div class="acts" data-show="{REPORT_OK}">
           <button class="btn btn--primary" type="button" data-show="stopped">Resume sending</button>

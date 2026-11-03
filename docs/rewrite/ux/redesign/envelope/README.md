@@ -391,34 +391,44 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 | State | What the citizen sees |
 |---|---|
 | `landing` | "Unsubscribe from these emails?", the scope sentence, one primary Unsubscribe, "Nothing changes until you press Unsubscribe." |
-| `busy` | Unsubscribe busy: spinner, "Unsubscribing…", `aria-disabled` |
+| `identify` | `landing` with the masthead's "How to identify" open (a `<details>`, legacy `Banner.tsx` copy) |
 | `unsubscribed` | Tick and h1 "You're unsubscribed", the scope sentence, then the optional reason (four options and "Another reason"; Send reason is the one primary), then "Unsubscribed by mistake?" with Subscribe me back (small secondary) |
 | `reason` | "Another reason" chosen, its "Tell us more" box filled |
 | `reason-error` | "Another reason" chosen and the box empty: "Write your reason, or choose another option." above the box |
 | `reason-none` | Send reason with nothing chosen: "Choose a reason, or leave this. You're already unsubscribed." above the options |
 | `reason-thanks` | The reason form is replaced by "Thanks for telling us."; Subscribe me back stays |
 | `reason-failed` | Danger note above the reason: "We couldn't send your reason. You're still unsubscribed. Try again, or leave it." |
-| `resubscribing` | Subscribe me back busy: "Subscribing you back…" |
 | `subscribed` | Tick and "You're subscribed again", "You'll keep getting emails from the … team that sent you this one.", and a small Unsubscribe |
 | `back-failed` | Danger note: "We couldn't subscribe you back. You're still unsubscribed. Try again in a few minutes." |
 | `already` | A second visit after unsubscribing: "You're already unsubscribed", same as `unsubscribed` |
-| `invalid` | Bad, cut-off or expired token: "This link doesn't work", no sender name (the token didn't resolve), what to do instead |
+| `invalid` | A bad or cut-off token (tokens never expire, SA-53): "This link doesn't work", no sender name (the token didn't resolve), what to do instead |
 | `rate-limited` | 429: "Too many tries", danger note, Try again (reloads the link) |
 | `error` | The unsubscribe POST failed: "We couldn't unsubscribe you. Try again in a few minutes.", Try again (POSTs again) |
-| `test` | A link from a test email: "This is a test email", info note; no button |
+| `test` | `/unsubscribe/test`, the fixed page test emails link to (no token, no write): "This is a test email", info note; no button |
 
 **Build notes (for FE-103):**
-- **It works without JS or cookies (SA-56).** GET never unsubscribes, because link scanners follow links. Unsubscribe,
-  Send reason, Subscribe me back and Try again are each a plain `<form method="post">` to the token's URL, and each
-  result is a full page that stands on its own: the h1 says the outcome. JS may enhance it (busy states, keep focus),
-  but nothing depends on it. The mail client's RFC 8058 one-click POST skips the page entirely.
+- **Plain HTML from the api, no JS (D-147).** GET never unsubscribes, because link scanners follow links. Unsubscribe,
+  Send reason, Subscribe me back and Try again are each a plain `<form method="post" action="/unsubscribe?t=…">` with a
+  hidden `action` of `unsubscribe`, `reason` or `resubscribe`, and the answer is the next state as a full page: the h1
+  says the outcome. There are no busy states; the browser's own loading shows. The mail client's RFC 8058 one-click
+  POST skips the page entirely. The mockup's hash switch is its only script.
+- **URLs:** `${APP_ORIGIN}/unsubscribe?t=<token>` everywhere, the token in the query so logs drop it (SA-53, IE-50).
+  Test emails link to `/unsubscribe/test`.
+- **Masthead:** "How to identify" is a `<details>`/`<summary>`, so it opens with no JS (SA-56 (b)). The panel copy is
+  legacy's (`legacy/frontend/src/components/landing/banner/Banner.tsx`).
+- **Fonts: system fonts, no web font.** The app's Bricolage Grotesque latin file is 77 kB, about five times this
+  page; a glyph subset can't cover free-text sender names. The page sets `--font-display` to
+  `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`. The email uses system fonts too.
+- **Weight (measured, one `<style>` holding every rule the page's states use, 10.3 kB, 3.1 kB gzip):** 13.4 to 16.1 kB
+  per state, 4.4 to 5.1 kB gzip, plus the 1 kB crest PNG. The paper texture is two `data:` SVGs (0.7 kB).
+- **CSP:** the inline `<style>` needs its hash (or a nonce) in `style-src`; the texture needs `img-src data:` (or drop the
+  texture and keep the plain paper colour); the wordmark and icons are inline SVG; no `script-src` at all.
 - **Each outcome sets its own `<title>`** ("You're unsubscribed - Postman", "This link doesn't work - Postman", …). On a
   full page load no live region fires, so the title and the h1 are what a screen reader hears first. The mockup has
   one title for all states.
 - **The citizen's address is never shown,** masked or not. The page shows only the sender name the token resolves to.
 - The wordmark is text, not a link: on this host its target would be the officer sign-in.
-- One primary per state. The tick beside the outcome h1 is decorative; the h1's words carry the outcome. The h1 is
-  `tabindex="-1"` for the enhanced (JS) path to focus.
+- One primary per state. The tick beside the outcome h1 is decorative; the h1's words carry the outcome.
 - The radios are 20 px in 44 px rows (`.check`). The "Tell us more" box is a 500-character `<textarea>`, with the
   error above it as on every input.
 - Under the card, in muted: "Postman is how Singapore government agencies email the public." It replaces sign-in's
@@ -429,11 +439,14 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 it. The link has 12 px of padding above and below (a 44 px tap area on phones), offset by a -12 px margin. Outlook
 desktop (Word) ignores both on an inline link, so there it is a plain link; Outlook.com may drop the margin, making the
 line 24 px taller (IE-50: harmless). Check Gmail's tap area and the muted footer text in dark mode in the client check.
-The mockup URLs (`/u/<token>`) are placeholders: IE-50 recommends the token in the query (`?t=`), pending SA-53. The
+The link is `${APP_ORIGIN}/unsubscribe?t=<token>` (SA-53). The
 plain-text part (`theme/index.ts:118`) should match: `Don't want emails like this? Unsubscribe: <link>`. `email.html`
 grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 reviews them with SA-53's ruling.
 
-**Assumptions until SA-53 is ruled** (asked of system-architect):
+**Assumptions, now answered by SA-53:** all hold. Scope is the one officer account that created the campaign; tokens
+and subscribe-back never expire, so only `invalid` exists; the GET knows `already`; test emails use `/unsubscribe/test`;
+the 429 keeps "a few minutes" (SA-53 has Retry-After, but SA advises keeping it); a failed POST writes nothing (one
+transaction per action). The original list:
 1. Scope: officer scope in wave 1 (D-146 (4)). So the page doesn't promise "no more emails from Ministry of Health":
    another officer at the same agency can still send. Drawn: "the Ministry of Health team that sent this one". Officer
    scope is one account, not a team, so even this is slightly wide; the narrowest true form is "whoever sent you this
@@ -459,7 +472,7 @@ grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 r
    reason"; then "Thanks for telling us."
 4. "Unsubscribed by mistake?" / "Subscribe me back" (kept from legacy) / "You're subscribed again" / "You'll keep
    getting emails from the Ministry of Health team that sent you this one." (replaces "Excellent choice!").
-5. Errors: "This link doesn't work" / "It may be out of date, or only part of it was copied. Nothing was changed." /
+5. Errors: "This link doesn't work" / "It may be incomplete, or only part of it was copied. Nothing was changed." /
    "To unsubscribe, use the Unsubscribe link in the latest email you got. Or reply to that email and ask the sender to
    stop emailing you."; "Too many tries" / "Too many requests came from your network. Wait a few minutes, then try
    again."; "Something went wrong" / "We couldn't unsubscribe you. Try again in a few minutes."; "We couldn't send your
@@ -507,7 +520,7 @@ has the state but the committed HTML wasn't regenerated.
 - Stop, Resume and their failures are `alertdialog` sheets as the send confirmation, with the same 320 footer order.
 - The status line's announcements gain "Stopping.", "Sending stopped. Sent to 1,262 of 4,812.", "Sending halted: too
   many emails bounced.", "You can resume sending now." and "Downloading the report.".
-- A halted campaign's Resume uses the same Resume sheet (count 4,692); not drawn separately.
+- A halted campaign's Resume uses the same Resume sheet (count 4,572); not drawn separately.
 - Not drawn: Stopped and Halted chips on the list (FE-70's shared chip, words pinned in FE-94); the 409
   `report_deleted` Resume after 30 days (Resume hides once the report is deleted).
 
@@ -523,10 +536,10 @@ has the state but the committed HTML wasn't regenerated.
    arrived)", "Skipped: Anyone who unsubscribed or bounced since you stopped", "Emails already sent can't be taken back.
    You can stop again.", "We couldn't resume sending. Nothing was sent." The count on the button can be a little higher
    than what goes out (SA-54 §4); the Skipped line says why.
-5. "Halted: too many emails bounced", "Postman stopped sending at 10:59 am SGT because 14 of the 120 emails sent so far
-   bounced. More than 1 in 10 bouncing usually means the addresses in your file are old or mistyped." "What to do
+5. "Halted: too many emails bounced", "Postman stopped sending at 10:59 am SGT because 14 of the 240 emails sent so far
+   bounced. More than 1 in 20 bouncing usually means the addresses in your file are old or mistyped." "What to do
    next": "Download the report and filter the Status column for Bounced, to see which addresses bounced." / "If the
-   rest of your file is right, resume sending to the other 4,692 recipients. Postman won't email the bounced addresses
+   rest of your file is right, resume sending to the other 4,572 recipients. Postman won't email the bounced addresses
    again, so they're skipped." / "You can resume in a few seconds, once the last emails finish."
 6. Report: "Download report", the availability line, "Downloading <file>. A large file can take a minute.", the
    deleted line, "Recipient details were deleted 30 days after sending.", and the "Not sent" row.

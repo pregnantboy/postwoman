@@ -125,7 +125,7 @@ def email(name, lh):
               <tr>
                 <td align="center" style="padding: 24px 24px 8px; font-size: 13px; line-height: 20px; color: #645a4c; text-align: center;">
                   <p style="margin: 0 0 12px;">Sent by {SENDER} via Postman, the official tool government agencies use to email the public.</p>
-                  <p style="margin: 0 0 12px;">Don’t want emails like this? <a href="https://postman.gov.sg/u/7kQ2xVb9" style="display: inline-block; padding: 12px 4px; margin: -12px 0; color: #1f2f5c; text-decoration: underline; font-weight: 600;">Unsubscribe</a></p>
+                  <p style="margin: 0 0 12px;">Don’t want emails like this? <a href="https://postman.gov.sg/unsubscribe?t=7kQ2xVb9" style="display: inline-block; padding: 12px 4px; margin: -12px 0; color: #1f2f5c; text-decoration: underline; font-weight: 600;">Unsubscribe</a></p>
                   <p style="margin: 0 0 12px;">{NOTICE}</p>
                   <p style="margin: 0;">Built by Open Government Products</p>
                 </td>

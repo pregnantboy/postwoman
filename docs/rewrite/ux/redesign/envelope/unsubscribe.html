@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unsubscribe - Postman</title>
 <meta name="description" content="The citizen unsubscribe page (UX-57, S-070): every state, signed out with the gov.sg masthead.">
-<meta name="states" content="landing busy unsubscribed reason reason-error reason-none reason-thanks reason-failed resubscribing subscribed back-failed already invalid rate-limited error test">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<meta name="states" content="landing identify unsubscribed reason reason-error reason-none reason-thanks reason-failed subscribed back-failed already invalid rate-limited error test">
+
 <link rel="stylesheet" href="./app.css">
 <style>
   /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
@@ -32,8 +31,17 @@
   .card > p, .card form > p { max-width: 60ch; }
   .card > form:not(.reason):not(.back) { display: contents; }
   .btn--block { width: 100%; }
-  .is-busy[aria-disabled="true"] { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-accent-ink); cursor: progress; }
-  .is-busy-sm[aria-disabled="true"] { cursor: progress; }
+  /* D-147: system fonts, no web font (the app's Bricolage latin file is 77 kB, about 5x this page) */
+  :root { --font-display: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .masthead__how { display: block; width: 100%; color: inherit; border: 0; padding: 0; background: none; text-decoration: none; }
+  .masthead__how summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; cursor: pointer; list-style: none; }
+  .masthead__how summary::-webkit-details-marker { display: none; }
+  .masthead__how summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .masthead__link { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+  .masthead__how[open] .masthead__link span { display: inline-block; transform: rotate(180deg); }
+  .masthead__panel { display: grid; gap: var(--space-sm); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); padding-block: var(--space-sm) var(--space-md); max-width: 60rem; }
+  .masthead__panel strong { display: block; }
+  .masthead__panel a { color: var(--color-accent); }
   .so__mark { margin: 0; }
   .small { font-size: var(--text-sm); }
   /* The outcome line: a tick in the ok tone beside the h1, so it isn't colour alone */
@@ -61,27 +69,31 @@
 <body data-default="landing">
 <a class="skip" href="#main">Skip to main content</a>
 <header class="masthead">
-  <div class="container"><span class="masthead__id"><img src="../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
-    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+  <div class="container"><details class="masthead__how" data-hide="identify"><summary><span class="masthead__id"><img src="../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span><span class="masthead__link">How to identify <span aria-hidden="true">▾</span></span></summary><div class="masthead__panel">
+        <p><strong>Official website links end with .gov.sg</strong>Government agencies communicate via .gov.sg websites (e.g. go.gov.sg/open). <a href="https://go.gov.sg/trusted-sites">Trusted websites</a></p>
+        <p><strong>Secure websites use HTTPS</strong>Look for a lock or https:// as an added precaution. Share sensitive information only on official, secure websites.</p>
+      </div></details><details class="masthead__how" open data-show="identify"><summary><span class="masthead__id"><img src="../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span><span class="masthead__link">How to identify <span aria-hidden="true">▾</span></span></summary><div class="masthead__panel">
+        <p><strong>Official website links end with .gov.sg</strong>Government agencies communicate via .gov.sg websites (e.g. go.gov.sg/open). <a href="https://go.gov.sg/trusted-sites">Trusted websites</a></p>
+        <p><strong>Secure websites use HTTPS</strong>Look for a lock or https:// as an added precaution. Share sensitive information only on official, secure websites.</p>
+      </div></details></div>
 </header>
 
 <main id="main" class="so">
   <div class="so__col">
     <p class="wordmark so__mark"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</p>
 
-    <form class="card" method="post" action="/u/7kQ2xVb9" data-show="landing busy">
+    <form class="card" method="post" action="/unsubscribe?t=7kQ2xVb9" data-show="landing identify"><input type="hidden" name="action" value="unsubscribe">
       <h1>Unsubscribe from these emails?</h1>
       <p>You’ll stop getting emails from the Ministry of Health team that sent you this one. Other government emails aren’t affected.</p>
-      <button class="btn btn--primary btn--lg btn--block" type="submit" data-show="landing">Unsubscribe</button>
-      <button class="btn btn--primary btn--lg btn--block is-busy" type="submit" aria-disabled="true" data-show="busy"><span class="spinner" aria-hidden="true"></span>Unsubscribing…</button>
+      <button class="btn btn--primary btn--lg btn--block" type="submit">Unsubscribe</button>
       <p class="muted small">Changed your mind? Close this page. Nothing changes until you press Unsubscribe.</p>
     </form>
 
-    <div class="card" data-show="unsubscribed reason reason-error reason-none reason-none reason-thanks reason-failed resubscribing back-failed already">
-      <div class="done"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 tabindex="-1" data-show="unsubscribed reason reason-error reason-none reason-none reason-thanks reason-failed resubscribing back-failed">You’re unsubscribed</h1><h1 tabindex="-1" data-show="already">You’re already unsubscribed</h1></div>
+    <div class="card" data-show="unsubscribed reason reason-error reason-none reason-thanks reason-failed back-failed already">
+      <div class="done"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 data-show="unsubscribed reason reason-error reason-none reason-thanks reason-failed back-failed">You’re unsubscribed</h1><h1 data-show="already">You’re already unsubscribed</h1></div>
       <p>You won’t get more emails through Postman from the Ministry of Health team that sent this one.</p>
 
-      <form class="reason" method="post" action="/u/7kQ2xVb9/reason" novalidate data-show="unsubscribed reason-none reason reason-error reason-failed">
+      <form class="reason" method="post" action="/unsubscribe?t=7kQ2xVb9" novalidate data-show="unsubscribed reason-none reason reason-error reason-failed"><input type="hidden" name="action" value="reason">
         <div class="note note--error" role="alert" data-show="reason-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>We couldn’t send your reason. You’re still unsubscribed. Try again, or leave it.</p></div>
         <fieldset>
           <legend>Tell us why <span class="muted">(optional)</span></legend>
@@ -100,39 +112,35 @@
       </form>
       <p class="note note--ok" data-show="reason-thanks"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Thanks for telling us.</span></p>
 
-      <form class="back" method="post" action="/u/7kQ2xVb9/resubscribe" data-show="unsubscribed reason reason-error reason-none reason-none reason-thanks reason-failed back-failed already">
+      <form class="back" method="post" action="/unsubscribe?t=7kQ2xVb9" data-show="unsubscribed reason reason-error reason-none reason-thanks reason-failed back-failed already"><input type="hidden" name="action" value="resubscribe">
         <div class="note note--error" role="alert" data-show="back-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>We couldn’t subscribe you back. You’re still unsubscribed. Try again in a few minutes.</p></div>
         <p class="muted small">Unsubscribed by mistake?</p>
         <button class="btn btn--sm" type="submit">Subscribe me back</button>
       </form>
-      <div class="back" data-show="resubscribing">
-        <p class="muted small">Unsubscribed by mistake?</p>
-        <button class="btn btn--sm is-busy-sm" type="button" aria-disabled="true"><span class="spinner" aria-hidden="true"></span>Subscribing you back…</button>
-      </div>
     </div>
 
-    <form class="card" method="post" action="/u/7kQ2xVb9" data-show="subscribed">
-      <div class="done"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1 tabindex="-1">You’re subscribed again</h1></div>
+    <form class="card" method="post" action="/unsubscribe?t=7kQ2xVb9" data-show="subscribed"><input type="hidden" name="action" value="unsubscribe">
+      <div class="done"><span class="tick"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><h1>You’re subscribed again</h1></div>
       <p>You’ll keep getting emails from the Ministry of Health team that sent you this one.</p>
       <button class="btn btn--sm" type="submit">Unsubscribe</button>
     </form>
 
     <div class="card" data-show="invalid">
       <h1>This link doesn’t work</h1>
-      <p>It may be out of date, or only part of it was copied. Nothing was changed.</p>
+      <p>It may be incomplete, or only part of it was copied. Nothing was changed.</p>
       <p>To unsubscribe, use the Unsubscribe link in the latest email you got. Or reply to that email and ask the sender to stop emailing you.</p>
     </div>
 
     <div class="card" data-show="rate-limited">
       <h1>Too many tries</h1>
       <div class="note note--error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>Too many requests came from your network. Wait a few minutes, then try again.</p></div>
-      <a class="btn btn--primary btn--lg btn--block" href="/u/7kQ2xVb9">Try again</a>
+      <a class="btn btn--primary btn--lg btn--block" href="/unsubscribe?t=7kQ2xVb9">Try again</a>
     </div>
 
     <div class="card" data-show="error">
       <h1>Something went wrong</h1>
       <div class="note note--error" role="alert"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>We couldn’t unsubscribe you. Try again in a few minutes.</p></div>
-      <form method="post" action="/u/7kQ2xVb9"><button class="btn btn--primary btn--lg btn--block" type="submit">Try again</button></form>
+      <form method="post" action="/unsubscribe?t=7kQ2xVb9"><input type="hidden" name="action" value="unsubscribe"><button class="btn btn--primary btn--lg btn--block" type="submit">Try again</button></form>
     </div>
 
     <div class="card" data-show="test">

@@ -27,8 +27,9 @@ CSS = '''  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
   @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }'''
 
 
-def page(name, title, desc, states, default, body, css='', shells=None):
-    """shells: {'out': states with the masthead, 'in': states with the signed-in bar}; default all signed out."""
+def page(name, title, desc, states, default, body, css='', shells=None, masthead=MASTHEAD, font=FONT):
+    """shells: {'out': states with the masthead, 'in': states with the signed-in bar}; default all signed out.
+    masthead, font: the plain-HTML unsubscribe page passes its own (a <details> masthead, no web font)."""
     shells = shells or {'out': states, 'in': []}
     show = lambda sts: f' data-show="{" ".join(sts)}"' if sts != states else ''
     bar = BAR.replace('{inert}', show(shells['in'])) if shells['in'] else ''
@@ -40,7 +41,7 @@ def page(name, title, desc, states, default, body, css='', shells=None):
 <title>{title} - Postman</title>
 <meta name="description" content="{desc}">
 <meta name="states" content="{' '.join(states)}">
-{FONT}
+{font}
 <link rel="stylesheet" href="./app.css">
 <style>
 {CSS}
@@ -49,7 +50,7 @@ def page(name, title, desc, states, default, body, css='', shells=None):
 </head>
 <body data-default="{default}">
 <a class="skip" href="#main">Skip to main content</a>
-{MASTHEAD.replace('{show}', show(shells['out'])) if shells['out'] else ''}
+{masthead.replace('{show}', show(shells['out'])) if shells['out'] else ''}
 {bar}
 {body}
 {FOOT.replace('{inert}', '')}
