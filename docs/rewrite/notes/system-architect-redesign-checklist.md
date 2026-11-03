@@ -730,3 +730,47 @@ every pass is a first-run pass):**
 | Preview CSP (D-134 (6)) | `test-send.int.test.ts:330` (whole `img-src`) |
 
 **Open:** none for S-132 or S-033. Two invariants stay review checks rather than tests: S-033 I5 for test/send logging and I6.
+
+## K. P0 wave 1: unsubscribe, footer, run control (SA-56, 2026-11-03; UX-57 mockups at c14068b; SA-53/SA-54 as provisionally ruled)
+
+Builders: fullstack-engineer-2 (K1-K12, FE-101/102/104), fullstack-engineer (K13-K22, FE-95/96/98). Notes:
+`system-architect-wave1-suppression.md`, `system-architect-wave1-engine.md`. Main's pending ruling makes the page plain api-served HTML
+with no JS (SA-53 answer to main); the rows below assume it.
+
+**UX-57 drift (`unsubscribe.html`, `email.html` footer).** These pass on meaning, apart from four items:
+- (a) The `invalid` card says "It may be out of date". Links never expire (SA-53 §3), so the sentence suggests something false. Suggest
+  "It may be incomplete, or only part of it was copied." README row `invalid` also says "expired". Copy is ux-designer's and the PM's.
+- (b) The masthead's "How to identify" is a `<button aria-expanded>`, which does nothing without JS. Build it as `<details><summary>`.
+- (c) Form actions `/u/7kQ2xVb9[/reason|/resubscribe]` and the footer's `postman.gov.sg/u/…` are illustrative. The build uses
+  `${APP_ORIGIN}/unsubscribe?t=…` for everything, and the forms carry `action=unsubscribe|reason|resubscribe`.
+- (d) The `busy` and `resubscribing` states need JS. With plain HTML, the browser's own loading replaces them, and the focus moves
+  (`h1 tabindex=-1`) become per-state `<title>`s, which UX-57 already has.
+
+**Wave 2 note:** the scope sentence ("won't get more emails through Postman from the … team that sent this one") holds for the officer
+scope only. When lists land (S-042/S-043), a list unsubscribe has list scope and scopes don't cross (ADR 0003 §6), so this copy must be
+re-checked.
+
+| # | Decision | Invariant | Test |
+|---|---|---|---|
+| K1 | SA-53 §4, RFC 8058 | A GET of `/unsubscribe?t=` never writes. Link scanners can open it safely | none yet (FE-102) |
+| K2 | SA-53 §4, IE-47 | A POST of `/unsubscribe?t=` with `List-Unsubscribe=One-Click` (or any body without `action`) unsubscribes with no cookie, no CSRF header and no JS. 200, never a redirect; a repeat is 200 | none yet (FE-102) |
+| K3 | SA-53 §4 | Every campaign email carries `List-Unsubscribe: <…/unsubscribe?t=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, with the same URL as the HTML and text footers. Test and OTP mail carry neither | none yet (FE-102; fake SES stores headers) |
+| K4 | SA-53 §3 | The token holds no readable address. It decrypts only with a listed key id. A tampered or truncated token is `invalid`, and nothing logs its plaintext | none yet (`suppression/token.test.ts`) |
+| K5 | SA-53 §5, ADR 0003 | Unsubscribe writes one active `('officer', owner)` suppression. Again is a no-op, with no second audit row | none yet |
+| K6 | SA-53 §5 | Subscribe me back sets `lifted_at`; unsubscribing again makes a new row. Only the citizen can lift it | none yet |
+| K7 | SA-53 §5, D-022 | The reason is optional and comes after unsubscribing. Codes are a closed set; `reason_detail` ≤ 500 characters and `other` only | none yet |
+| K8 | SA-53 §6 | `rl:unsub:ip` limits page actions at 300/15 min. Invalid tokens are limited at 30/15 min. A valid one-click POST is never per-IP limited | none yet |
+| K9 | SA-53 §5, §8.3 | Audit rows (`citizen.*`) hold no address | none yet |
+| K10 | SA-53 §7, D-146 (c) | A test send refuses a blacklisted address per address before SES (400 `blacklisted`) | none yet (FE-100/101) |
+| K11 | SA-53 §8, S-053 | Materialise writes blacklisted and unsubscribed rows as `skipped_*` with `chunk_no = -1`, counted on the shards. `chunk_count` = ceil(`queued_count`/C) | none yet (FE-101) |
+| K12 | SA-53 §4, I4 | The page escapes `senderName` (the officer's free text) and never shows the recipient's address | none yet (FE-104) |
+| K13 | SA-54 §3.2, S-055 | No SES call for a run later than 5 s after `stopped_at` (p95 over 20 stack cycles, none > 15 s) | none yet (FE-95 `stop` stack spec). Today: `send.int.test.ts` "a run %s mid-chunk" (FE-94) |
+| K14 | SA-54 §3.2 | Once the run isn't `running`, every row the result write would put back to `queued` becomes `unsent`. No `queued` row survives a finished stop | FE-94's mid-chunk test changes from `queued` to `unsent` by design |
+| K15 | SA-54 §3.3 | The stop job sets `finished_at` only when nothing is `queued` or `sending`. Expired leases become `unconfirmed`. The reconciler re-adds a lost stop job. A stopped run never becomes `done` | `reconcile.int.test.ts` "is left alone" and `send.int.test.ts` "is never finished" (FE-94) change by design |
+| K16 | SA-54 §4, D-022 | Resume makes a retry run over `unsent` + `failed` only, never `unconfirmed`, and re-checks the blacklist and suppressions. It is refused while stopping and after redaction | none yet |
+| K17 | SA-54 §4 | A stopped or halted run never resumes unasked: only the resume route creates a retry run | none yet |
+| K18 | SA-54 §5, D-146 | Halt at H > 10 and H × 20 > S since the run's baseline (5%, pending log). `OnAccountSuppressionList` bounces are left out of H | none yet |
+| K19 | SA-54 §3.1, Q-E1 | Stop while materialising is 409. Stop and Resume are owner-only and CSRF-checked, and audited | none yet |
+| K20 | SA-54 §6 | The report streams from the reader in keyset pages and includes `skipped_*` rows. Every cell goes through `csvCell`. After redaction it's 410 | none yet (FE-96) |
+| K21 | SA-54 §7 | Redaction deletes `deliveries` and `import_rows` only, 30 days after the latest run's `finished_at` (stopped included). Never `suppressions` or `email_blacklist` | none yet |
+| K22 | SA-54 §2 | The status page shows each run state as the SA-54 table says (Starting, Sending, Stopping, Stopped, Halted, Sent). `phaseOf` no longer maps stopped or halted to Sending | `run-status.spec.ts` (FE-98) |
