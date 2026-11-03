@@ -80,7 +80,9 @@ Nothing new is needed for the hold itself; the worker already does it (`packages
 stop job has already passed that chunk, those rows would be stranded as `queued` in a stopped run. So `writeResults`
 first reads `SELECT status FROM campaign_runs WHERE id = $run FOR SHARE`. That lock serialises it against the Stop
 `UPDATE`.
-- If the run is not `running`, unattempted rows go to **`unsent`** (status `sending` → `unsent`, counted, with deltas).
+- If the run is not `running`, **every row the write would have returned to `queued`** goes to **`unsent`** instead:
+  unattempted, throttled, account-blocked and non-final `not_sent_transient` rows (`send.ts:129-140`). The move is
+  `sending` → `unsent`, counted, with deltas. A throttle during Stop must not strand rows.
 - If the run is `running`, they go back to `queued` as now.
 - Either way, no `queued` row survives the stop job. Either the write committed first, and the stop job (added after
   Stop's commit) sees its rows, or Stop committed first, and the write sees `stopped`.
@@ -100,7 +102,10 @@ longer than the 180 s lease. `removeOnComplete` and `removeOnFail: true`. One fu
 4. If the counters still show unfinished rows (`recipient_count − counted > 0`, 16 shard rows, no scan), the job
    **throws**, and BullMQ retries it in 5 s. In-flight calls finish within the 15 s request timeout; a dead worker's rows
    wait out the lease.
-5. When none are left: `UPDATE campaign_runs SET finished_at = now() WHERE id = $run AND finished_at IS NULL`.
+5. When none are left: `UPDATE campaign_runs SET finished_at = now() WHERE id = $run AND finished_at IS NULL`, then
+   `deleteGroup` once more. A Stop that lands between materialise's `running` commit and its `enqueueChunks`
+   (`materialise.ts:116-122`) can add the chunk jobs after step 1. Those jobs are no-ops, but they would still take
+   limiter slots.
 
 **Reconciler:** it also re-adds `stop-<runId>` for runs that are `stopped` or `halted`, have `finished_at IS NULL`, and
 were stopped more than a minute ago (`reconcile.ts:46-55`, the same pattern as materialise). Today it looks only at
@@ -295,7 +300,9 @@ Then it sets `campaigns.redacted_at = now()`.
     halted runs, `halt: { hardBounces, sent }`;
   - `RunCounts` is unchanged.
 - **Ownership.** `events.ts` and `materialise.ts` are shared files (D-146 (5)). The `hard_bounced` increment and the
-  `status_at` writes in `events.ts` are announced to fullstack-engineer-2.
+  `status_at` writes in `events.ts` are announced to fullstack-engineer-2. The halt check (§5 (1)) needs the jobs queue in
+  the ingest loop (`apps/worker/src/events.ts`), which is fullstack-engineer-2's track and not on the shared list.
+  That change is announced too, or `main` assigns it.
 
 ## 9. Open choices for `main`
 
