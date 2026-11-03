@@ -77,8 +77,9 @@ const live = (page: Page) => page.locator('p[role="status"]').first();
 const poll = (page: Page) => page.clock.fastForward(5_000);
 
 async function axe(page: Page) {
-  // A sheet fading in has text at part opacity, which axe reads as low contrast: wait for it to settle.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // A sheet fading in has text at part opacity, which axe reads as low contrast: wait for it to settle. A
+  // cancelled animation's `finished` rejects (AbortError), so it counts as settled.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('iframe[title="Email preview"]').analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((x) => x.target.join(' ')).join(', ')}`)).toEqual([]);
 }
