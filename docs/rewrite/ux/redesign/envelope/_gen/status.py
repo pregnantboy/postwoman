@@ -4,8 +4,8 @@ from common import *
 # page state they open from (EXPAND), so the page behind them is the real one.
 STATES = ['loading', 'firstfail', '9a', '9a-slow', '9b', '9c', '9d', '9e', '9e-problems', '9f',
           'stop-confirm', 'stop-failed', 'stopping', 'stopped', 'resume-confirm', 'resume-failed', 'halting', 'halted',
-          'report-downloading', 'report-deleted']
-EXPAND = {'9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
+          'report-downloading', 'report-deleted', 'stop-noreply']
+EXPAND = {'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
 DIALOG = 'stop-confirm stop-failed resume-confirm resume-failed'
 STOP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
@@ -66,7 +66,7 @@ body = f'''<main id="main" class="container">
         <div class="envelope__to" data-hide="9f">
           <span class="lbl">To</span>
           <strong class="count">4,812 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p><p>390 left out when you reviewed it</p>
+          <p>from flu-oct.csv</p><p data-hide="report-deleted">390 left out when you reviewed it</p>
         </div>
         <div class="envelope__to" data-show="9f">
           <span class="lbl">To</span>
@@ -91,6 +91,7 @@ body = f'''<main id="main" class="container">
         <h2 data-show="9e-problems">Sent to 4,795 of 4,812</h2>
         <h2 data-show="9f">Nobody was left to send to</h2>
         <h2 data-show="stopping">Stopping…</h2>
+        <div class="note" id="noreply" tabindex="-1" data-show="stop-noreply">{INFO}<p>We didn’t hear back. Check the status below before trying again.</p></div>
         <h2 data-show="stopped">Stopped: sent to 1,262 of 4,812</h2>
         <h2 data-show="halting halted">Halted: too many emails bounced</h2>
 

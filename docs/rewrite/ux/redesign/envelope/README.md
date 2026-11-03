@@ -502,7 +502,8 @@ opens from (`EXPAND` in the generator).
 | `halting` | Halted at once (SA-54 §2), counts settling: "What to do next" warning note; Download report primary; Resume unavailable with "You can resume in a few seconds, once the last emails finish." |
 | `halted` | As `halting` with Resume available (secondary). The halt is on the status page only (Q-E2 (a)) |
 | `report-downloading` | After clicking Download report: "Downloading <file>.csv. A large file can take a minute." (`role="status"`) |
-| `report-deleted` | 30 days after sending: no Download; "The report and every recipient's details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay."; the preview loses its row line; side "Report: Deleted 29 Nov 2026" |
+| `stop-noreply` | FE-97 (2): Stop got no reply (timeout or network). The sheet closes, the run is refetched and the page shows its real state (here Stopping), with the info note "We didn't hear back. Check the status below before trying again." focused. The same note and behaviour apply to Resume with no reply. The failed sheets (`stop-failed`, `resume-failed`) are for a real error answer only |
+| `report-deleted` | 30 days after sending: no Download; "The report and every recipient's details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay."; the preview loses its row line and the envelope its "390 left out" line (FE-97 (6)); side "Report: Deleted 29 Nov 2026" |
 
 Sent, Stopped and Halted all carry Download report (a plain `<a href download>`, no JS, streamed; no "preparing"
 state, Q-E5) with "The report is a CSV file of every recipient and what happened to their email. Available until 29 Nov
@@ -523,6 +524,9 @@ attributes); nothing in the dialog changed except the new state.
 - The status line's announcements gain "Stopping.", "Sending stopped. Sent to 1,262 of 4,812.", "Sending halted: too
   many emails bounced.", "You can resume sending now." and "Downloading the report.".
 - A halted campaign's Resume uses the same Resume sheet (count 4,572); not drawn separately.
+- FE-97 (3): a 409 race (Stop just as the run finishes, `already_finished`; Resume after another tab resumed,
+  `not_resumable`) closes the sheet and refetches, with no error: the page's new state says what happened.
+- FE-97 (4): a report download that fails (429, 410) shows only the browser's own failed download; accepted.
 - Not drawn: Stopped and Halted chips on the list (FE-70's shared chip, words pinned in FE-94); the 409
   `report_deleted` Resume after 30 days (Resume hides once the report is deleted).
 
