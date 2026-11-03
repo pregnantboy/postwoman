@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.29: P0 wave 1 (D-146): IE-49 budget baseline (§1.2 (11)); IE-47 infra note, draft until SA-53 and SA-54 are ruled (§1.3, §13).** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.30: P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -43,7 +43,7 @@ Legacy facts come from `docs/rewrite/notes/infra-expert-legacy-survey.md` (IE-1)
 ## Contents
 
 1. [Component to AWS service map](#1-component-to-aws-service-map)
-   - [1.3 P0 wave 1: unsubscribe, run control, reports](#13-p0-wave-1-unsubscribe-run-control-reports-ie-47-d-146)
+   - [1.3 P0 wave 1: unsubscribe, run control, reports](#13-p0-wave-1-unsubscribe-run-control-reports-ie-47-d-146-d-147)
 2. [Accounts and environments](#2-accounts-and-environments)
 3. [Network layout](#3-network-layout)
 4. [IAM and least privilege](#4-iam-and-least-privilege)
@@ -569,129 +569,159 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
 - `StatusBadge.tsx` (on `/` via `CampaignsPage`) only gains labels for the new states: about 0.1 kB.
 - Polling for Stopping and Halted reuses `RunStatus`'s existing fetch, not a new hook in `CampaignLayout`.
 
-*Citizen unsubscribe page: lazy route from its first commit (D-146).* Plan for FE-104 and FE-103:
-- One `lazy: () => import('./unsubscribe/UnsubscribePage.js')` entry in `routes.tsx` beside `login`, **outside**
-  `RequireSession` (no session call, no redirect to sign-in). The `routes.tsx` line is about 0.1 kB on `/`.
-- The page imports only `shell.js` (signed-out masthead, `PaperCard`), `components/ui/` parts already on `/`, and a
-  `fetch` to the api. Nothing from `CampaignLayout`, `Review.tsx`, the editor or `@postwoman/templating`; any new
-  contract schema it needs lives in its own module so it is tree-shaken into the page's chunk, not the entry.
-- Cost to a citizen: the entry, the preloaded `CampaignLayout` and fonts download before the page chunk: about
-  147 kB JS + 75 kB font on a phone. No D-075 budget covers this route; it is the price of one SPA. If that is too
-  much, the cheaper path is the api serving the GET page as plain HTML (no JS, like the RFC 8058 POST must be).
-  Not proposed now; the lazy route is ruled.
-- The one-click POST (RFC 8058) is an api route with no page and no JS (SA-53, §6), so it costs nothing here.
-- The bundle test should assert the page's chunk name is absent from `index.html` modulepreloads, as it does for
-  the editor (`apps/web/e2e/editor.spec.ts:429`).
+*Citizen unsubscribe page: plain HTML from the api, not an SPA route (D-147 (1), replacing D-146's lazy route).*
+- `routes.tsx` and the web bundle don't change; nothing is added to any D-075 budget.
+- A citizen downloads the page and one small stylesheet (about 10 kB), not the entry, `CampaignLayout` and the font
+  (about 147 kB JS + 75 kB). This holds only if the page uses the system font stack; adding the Bricolage woff2 would
+  add 75 kB (§1.3 item 2).
+- There is no page chunk to keep out of `index.html`, so the bundle test needs no new assert.
 
-### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146)
+### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
-Draft until SA-53 (suppression) and SA-54 (run engine) are ruled; items that depend on them say so. Nothing here adds
-an AWS service. Legacy for comparison: unsubscribe `legacy/backend/src/core/routes/unsubscriber.routes.ts` (email in
-the URL, HMAC `h`/`v`), export `legacy/backend/src/core/services/stats.service.ts:297` (JSON streamed from the api in
-10,000-row offset pages from the replica), crons `legacy/sst/stacks/MyStack.ts:45-90`.
+As ruled in D-147 on SA-53 (`notes/system-architect-wave1-suppression.md`) and SA-54
+(`notes/system-architect-wave1-engine.md`). Nothing here adds an AWS service. Legacy for comparison: unsubscribe
+`legacy/backend/src/core/routes/unsubscriber.routes.ts` (email in the URL, HMAC `h`/`v`), export
+`legacy/backend/src/core/services/stats.service.ts:297` (JSON streamed from the api in 10,000-row offset pages from
+the replica), crons `legacy/sst/stacks/MyStack.ts:45-90`.
 
-**1. Host and paths.** Everything stays on `APP_ORIGIN`, behind the same ALB and WAF; no citizen hostname, no CloudFront
-(D-027).
-- `GET /unsubscribe?t=<token>`: the SPA (`serveSpa` returns `index.html`), lazy route per §1.2 (11). A GET changes
-  nothing, so link scanners can't unsubscribe anyone (architecture §4.2).
-- `POST /unsubscribe/one-click?t=<token>` (RFC 8058): an api route registered before `serveSpa` (static serving only
-  answers GET and HEAD, so the POST never reaches the SPA). Contract for FE-102: body
-  `List-Unsubscribe=One-Click` as `application/x-www-form-urlencoded` (already parsed, `apps/api/src/app.ts:75`;
-  RFC 8058 also allows `multipart/form-data`, so act on the token and don't require the body); no cookie, no CSRF
-  token, no `Origin` check, no JS; answer `200` directly, never a redirect; a repeat POST for the same token is `200`.
-- The page's own actions (unsubscribe, reason, subscribe me back) are JSON calls under `/api/unsubscribe/...` (path is
-  SA-53's), sending the token in the body.
-- Keep one-click **outside `/api/`**: the WAF session rule covers `/api/` and the OTP rule `/api/auth/` (§1), so the
-  one-click POST falls only under the site-wide backstop (b).
-- Token in the **query string, not the path**: WAF data protection substitutes the query string in logs and samples
+**1. Host and paths (D-147 (1)).** Everything stays on `APP_ORIGIN`, behind the same ALB and WAF: no citizen hostname,
+no CloudFront (D-027). **One URL, `/unsubscribe?t=<token>`**, for the footer link, the `List-Unsubscribe` header and
+the one-click POST. All of it is api routes registered before `serveSpa`.
+
+| Request | Answer |
+|---|---|
+| `GET /unsubscribe?t=` | The page, as plain HTML with no JS. Changes nothing, so link scanners can't unsubscribe anyone (architecture §4.2) |
+| `POST /unsubscribe?t=` with `action=unsubscribe\|reason\|resubscribe` | The page's own forms (`via='link'`). The answer is the next state as a full page |
+| `POST /unsubscribe?t=` with any other body, including `List-Unsubscribe=One-Click` | RFC 8058 one-click (`via='one_click'`): `200 text/plain`, never a redirect. A repeat is `200` |
+| `GET /unsubscribe/test` | A fixed page, no token, no headers on test mail (D-147 (1)) |
+
+- Request bodies: `application/x-www-form-urlencoded` is already parsed (`apps/api/src/app.ts:75`). RFC 8058 also
+  allows `multipart/form-data`, so one-click acts on the token and never requires the body.
+- No cookie, no CSRF token, no `Origin` check: the token is the capability (D-147 (1)). This is safe because the path is
+  outside `/api/`, where `route()` enforces the CSRF header (`apps/api/src/route.ts:98`).
+- Outside `/api/` also means the WAF session rule (`/api/`) and the OTP rule (`/api/auth/`) never see these requests;
+  only the site-wide backstop (b) does (§1).
+- **Token in the query string, not the path.** WAF data protection substitutes the query string in logs and samples
   (§13, IE-40) but not the URI path, and the app logger drops the query (`apps/api/src/app.ts:56`).
 
-**2. CSP and headers for the citizen page.** It is the same document as the officer app, so the app CSP applies
-unchanged: no new source. The page must not load message images or anything off-origin. helmet's defaults already give
-`frame-ancestors 'self'` (no clickjacking of the button), `form-action 'self'` (a no-JS form fallback can post to
-our origin) and `Referrer-Policy: no-referrer`, so the token never leaves in a `Referer` when the citizen follows
-the masthead or contact link; keep those defaults. Add for `/unsubscribe*` (page and POST):
-`Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+**2. Headers for the citizen page.** The page is its own document, like the email preview, so it gets its own CSP
+instead of the SPA's:
+
+```
+default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'
+```
+
+- No script source at all.
+- The stylesheet is a same-origin file, so there is no `'unsafe-inline'`.
+- `img-src 'self'` only if the masthead crest is an image.
+- No `font-src`, so the page uses the system font stack. This keeps it about 10 kB (§1.2 (11)). If UX wants Bricolage,
+  add `font-src 'self'` and 75 kB.
+- `frame-ancestors 'none'` stops anyone framing the button.
+- Also set on every `/unsubscribe*` response: `Cache-Control: no-store`, `X-Robots-Tag: noindex`, and
+  `Referrer-Policy: no-referrer` (helmet's default; keep it). The token then never leaves in a `Referer` when the
+  citizen follows the masthead or contact link.
+- The api HTML-escapes the sender name (D-147 (1)).
 
 **3. Real client IP and the per-IP 429.**
-- `req.ip` is already the client: the ALB appends the client address to `X-Forwarded-For` and the api trusts one hop
-  (`TRUST_PROXY_HOPS=1`, required in production, `packages/core/src/config.ts:110`; `apps/api/src/app.ts:45`).
-  ALB attributes stay at their defaults: `routing.http.xff_header_processing.mode=append`,
-  `routing.http.xff_client_port.enabled=false`. IPv4 only, so no /64 keying yet (§3).
-- **Who calls one-click:** mailbox providers (Gmail, Yahoo, Outlook) POST from their own servers, so one Google
-  egress IP can carry many citizens' unsubscribes. A tight per-IP 429 on one-click silently drops unsubscribes, and
-  nobody sees the friendly page. So: one-click is idempotent per token and has only a loose per-IP ceiling. The
-  friendly 429 (UX-57) comes from the page's actions, keyed per IP and per token. Page *loads* are static and never
-  limited. Numbers are SA-53's; they must also allow citizens behind mobile-carrier NAT.
-- Limiter store: Redis `rl:*` keys, as the OTP limiter (`rl:` is what local clean-up deletes, `tasks.md`).
-- **No separate WAF rate rule for unsubscribe.** The §1 edge row planned one; it is dropped. A WAF block can't show
-  the friendly page and would hit provider IPs first; the app limiter plus the site-wide backstop (b) cover it.
-- WAF managed common rules: `NoUserAgent_HEADER` and the body-size rules could block a provider's POST. Before prod
-  goes `Block`, query WAF logs for any managed-rule match on `/unsubscribe/one-click`; if there is one, exclude that
+- `req.ip` is already the client. The ALB appends the client address to `X-Forwarded-For`, and the api trusts one hop
+  (`TRUST_PROXY_HOPS=1`, required in production; `packages/core/src/config.ts:110`, `apps/api/src/app.ts:45`).
+- ALB attributes stay at their defaults: `routing.http.xff_header_processing.mode=append`,
+  `routing.http.xff_client_port.enabled=false`.
+- The ALB is IPv4 only, so no /64 keying yet (§3).
+
+Limits are in Redis `rl:*` keys through `hit()` (`packages/core/src/identity/limits.ts:21`; SA-53 §6):
+
+| Key | Limit | Counts |
+|---|---|---|
+| `rl:unsub:ip:<ip>` | 300 per 15 min | The page's POSTs (`action=…`). Over it, the 429 page with `Retry-After` |
+| `rl:unsub:bad:ip:<ip>` | 30 per 15 min | Undecryptable tokens only, on GET, page POSTs and one-click |
+
+- **Valid one-click POSTs are never per-IP limited.** Gmail, Yahoo and Outlook POST from their own servers, so one
+  provider IP carries many citizens' unsubscribes.
+- **Valid GETs aren't limited either.** Link scanners and safe-link proxies GET every link in bulk. A GET is one token
+  decrypt plus a primary-key read.
+- **No WAF rate rule for unsubscribe.** The §1 edge row planned one; it is dropped. A WAF block can't show the 429 page
+  and would hit provider IPs first. The app limiter plus the site-wide backstop (b) cover it.
+- **WAF managed common rules:** `NoUserAgent_HEADER` and the body-size rules could block a provider's POST. Before prod
+  switches to `Block`, query WAF logs for any managed-rule match on `POST /unsubscribe`. If there is one, exclude that
   rule for the path with a scope-down.
 
-**4. Tokens in logs.** WAF logs: query substituted (above). App logs: query and `Referer` dropped. **ALB access logs
-stay off** (they record the full URL, query included). If they are ever turned on, the bucket holds working
-unsubscribe tokens (each can unsubscribe or resubscribe one address for one officer) and gets the §11 personal-data
-treatment.
+**4. Tokens in logs.**
+- WAF logs: query substituted (item 1).
+- App logs: query and `Referer` dropped.
+- `readToken` failures never log the plaintext, which holds the address (D-147 (9)).
+- **ALB access logs stay off**, because they record the full URL, query included. If they are ever turned on, the
+  bucket holds working tokens (each can unsubscribe or resubscribe one address for one officer) and gets the §11
+  personal-data treatment.
 
-**5. Token lifetime vs retention (for SA-53).** Unsubscribe links live in inboxes for years, but `deliveries` rows
-are deleted 30 days after sending (architecture §5.2). A token that only points at a `deliveries` row stops working
-on day 31. ADR 0003's AES-GCM token carries its own `(scope, campaign, recipient)` and needs no row, so it survives
-retention. SES limits: header value at most 995 characters (`API_MessageHeader`), at most 15 headers per message
-(`API_Message`). An AES-GCM token for a 254-character address is about 420 base64url characters, so
-`List-Unsubscribe: <https://<host>/unsubscribe/one-click?t=...>` stays under 995. **Key:** the unsubscribe token key
-(§5), read by api (test sends, the citizen routes) and worker-send (campaign mail).
+**5. Token and key (SA-53 §3, D-147 (2)).**
+- **Token:** stateless AES-256-GCM with a key-id byte and no expiry. There is no token table, so links outlive the
+  30-day deletion of `deliveries` (architecture §5.2).
+- **Size:** about 150 base64url characters for a typical address, about 490 for a 254-character one. The whole
+  `List-Unsubscribe: <https://<host>/unsubscribe?t=…>` value stays under SES's 995-character limit
+  (`API_MessageHeader`; at most 15 headers per message, `API_Message`).
+- **Key:** `UNSUBSCRIBE_TOKEN_KEYS`, one secret holding comma-separated `<id>:<base64 32 bytes>` pairs (§5). The
+  highest id mints; every listed id verifies.
+  - Rotation is manual: add an id and never remove one, because removing an id kills every link minted with it.
+  - It is injected into **api** (reads tokens), **worker-send** (mints them) and **worker-jobs**, because production
+    config requires it of the `worker` service and both roles run as that service (D-147 (9)).
 
-**6. Report CSV: streamed by the api, no S3 object.** Recommend reusing S-041's streamed CSV
-(`apps/api/src/recipients.ts:135-160`: `csvCell` with the `'` prefix for `= + - @` tab CR,
-`packages/core/src/recipients/review.ts:194`; stop on `close`; wait on `drain`).
-- Auth: officer session + `ownCampaign`, a plain `GET` link (`<a href download>`, §1.2 (11)); `Cache-Control:
-  no-store`; `Content-Disposition: attachment`. Audit `campaign.report_exported` (architecture §8.3) when the stream
-  starts. After redaction: refused (410 or as SA-54 says), as legacy's `isCampaignRedacted`.
-- Reads: the **reader** in keyset pages, each its own short transaction, retrying a page on SQLSTATE 40001
-  (architecture §5.2, §5.4). The S-041 download reads from the writer; the report must not.
-- Load: at most 2 report streams per api task at once (in-process count, `429` beyond), so one officer can't hold
-  the reader pool (`DB_READ_POOL_MAX` 5). 1M rows is roughly 80-100 MB of CSV and about a minute end to end.
-- Why not S3: an exported object is a second copy of recipient data with its own lifetime. An export made on day 29
-  under the `exports` 7-day lifecycle would outlive the 30-day deletion. Streaming has no copy, no KMS key, no
-  lifecycle and no "preparing" state (UX-58 can drop it; SA-54 to confirm).
-- ALB idle timeout (60 s) is not hit while bytes flow. A rolling api deploy cuts a stream unless the api target group's
-  **deregistration delay** covers it: set **120 s**, with api `stopTimeout` 120 s, and the api closing its server on
-  SIGTERM so in-flight responses finish.
-- So in wave 1 the `exports` bucket, its IAM grants (api `GetObject`, worker-jobs `PutObject`), its CloudTrail data
-  events and its cost line are **not needed**. They stay in the plan for later list or audit exports; IE-52 checks.
+**6. Report CSV: streamed by the api, no S3 object (SA-54 §6, D-147 (7)).**
+- **Route:** `GET /api/campaigns/:id/report.csv`, officer session + `ownCampaign`, a plain link. It reuses S-041's
+  streamed CSV (`apps/api/src/recipients.ts:135-160`): `csvCell` adds the `'` prefix for `= + - @` tab and CR
+  (`packages/core/src/recipients/review.ts:194`), stops on `close` and waits on `drain`.
+- **Headers and audit:** `Cache-Control: no-store`; `Content-Disposition: attachment`; audit `campaign.report_exported`
+  before the first byte.
+- **After deletion:** `410 report_deleted` once the 30-day deletion has run.
+- **Reads:** on the **reader**, in keyset pages on the unique key `(first_run_id, import_row_no, queued_at)`. `queued_at`
+  is fixed per campaign, so each page reads one partition. Each page is its own short transaction, retried on SQLSTATE
+  40001 (architecture §5.2, §5.4).
+- **Load:** at most 2 streams per api task (in-process count, `429` beyond), so the reader pool (`DB_READ_POOL_MAX` 5)
+  is never held. 1M rows is about 80-100 MB, roughly a minute.
+- **No S3 copy:** no second copy of recipient data that could outlive the 30-day deletion, no KMS key, no lifecycle,
+  and no "preparing" state.
+- **Deploys:** the ALB idle timeout (60 s) isn't hit while bytes flow. A rolling api deploy would cut a stream, so set the
+  api target group's **deregistration delay to 120 s** and api `stopTimeout` to 120 s, with the api closing its server
+  on SIGTERM.
+- **Not needed in wave 1:** the `exports` bucket, its IAM grants (api `GetObject`, worker-jobs `PutObject`), its
+  CloudTrail data events and its cost line. They stay in the plan for later list or audit exports; IE-52 checks.
 
-**7. Scheduled jobs: BullMQ job schedulers on worker-jobs** (§1 "Scheduled jobs"; architecture §7.2), each with a
-heartbeat metric and an alarm that treats missing data as breaching. Times in `Asia/Singapore` (`tz` on the
-scheduler), so they don't move with UTC.
+**7. Scheduled jobs: BullMQ job schedulers on worker-jobs** (§1 "Scheduled jobs"; architecture §7.2; SA-54 §7). Times
+are in `Asia/Singapore` (`tz` on the scheduler). Each job emits a heartbeat on every run, even when nothing is due, and
+its alarm treats missing data as breaching.
 
 | Job | Pattern (SGT) | What | Heartbeat alarm |
 |---|---|---|---|
-| `redaction` | `0 3 * * *` (03:00 daily, off-peak) | Deletes `deliveries` and `import_rows` for campaigns whose last run finished more than 30 days ago (architecture §5.2), on the writer, in batches with short transactions (worker-jobs statement timeout 5 min, §3). Never touches `suppressions` or `email_blacklist` | missing > 26 h |
-| `report-digest` (F-95, D-146 (e)) | `0 9 * * 1` (Monday 09:00), as legacy's `cron(0 1 ? * 2 *)` UTC (`legacy/sst/stacks/MyStack.ts:47`) | Emails officers whose reports expire in 7-14 days | missing > 8 days |
+| `redaction` | `0 3 * * *` (03:00 daily) | Deletes `deliveries` and `import_rows` (10k per transaction, writer) for `sent`, `stopped` or `halted` campaigns whose latest run's `finished_at` is over 30 days ago, then sets `campaigns.redacted_at`. For a stopped or halted run, `finished_at` is set by the stop job (D-147 (6)). Never touches `suppressions`, `email_blacklist`, `audit_log` or `protected_messages`. **Time budget:** it starts no new campaign after 05:00 SGT and carries the rest to the next night (D-147 (9)) | missing > 26 h |
+| `report-digest` (F-95) | `0 9 * * 1` (Monday 09:00), as legacy's `cron(0 1 ? * 2 *)` UTC (`legacy/sst/stacks/MyStack.ts:47`) | One email per officer for campaigns redacted within 14 days and not yet notified (`campaigns.report_expiry_notified_at`) | missing > 8 days |
 
-- For SA-54: when does the 30 days start for a run that is Stopped or Halted and never resumed? If only "finished"
-  starts the clock, a stopped campaign's recipient data is kept forever.
-- The digest is officer mail sent from worker-jobs. worker-jobs then needs `SES_CONFIGURATION_SET_NO_TRACKING`
-  (it has only the tracking set today, §13), `ses:SendEmail` on that set's ARN (§4.3 already allows the identity
-  for digests), and the `rl:ses:other` bucket (§9). Whether digests are checked against `RECIPIENT_ALLOWLIST` in
-  staging, like campaign mail, or exempt, like OTP, is for SA-54 and `main`.
-- The F-56 unsubscribe digest is not in wave 1. If it is added, legacy ran it at Monday 09:30 SGT
-  (`legacy/sst/stacks/MyStack.ts:70`).
+- **What the digest needs:** it is officer mail from worker-jobs, so worker-jobs gains
+  `SES_CONFIGURATION_SET_NO_TRACKING`, `ses:SendEmail` on that set's ARN (§4.3 already allows the identity for
+  digests) and the `rl:ses:other` bucket (§9).
+- **Allowlist:** the digest goes through `RECIPIENT_ALLOWLIST` like every outbound email except the sign-in code
+  (D-147 (8)). In dev and staging it reaches only allowlisted officers.
+- **F-56 unsubscribe digest:** not in wave 1. Legacy ran it at Monday 09:30 SGT (`legacy/sst/stacks/MyStack.ts:70`).
 
 **8. SES.** No new configuration set, event type or SES feature.
-- The two RFC 8058 headers go in `SendEmail`'s `Content.Simple.Headers` (`packages/core/src/providers/mail.ts:73`;
-  limits in item 5). SESv2 `ListManagementOptions` (SES contact lists) is not used: suppression is ours (ADR 0003).
-- The blacklist (S-063) and the halt counts (S-057) use `BOUNCE` and `COMPLAINT`, already published to `ses-events`
-  (§6).
+- The two RFC 8058 headers go in `SendEmail`'s `Content.Simple.Headers` on campaign mail only
+  (`packages/core/src/providers/mail.ts:73`); test, OTP and digest mail carry none. SESv2 `ListManagementOptions`
+  (SES contact lists) is not used: suppression is ours (ADR 0003).
+- The blacklist (S-063) and the halt count (S-057) use `BOUNCE` and `COMPLAINT`, already published to `ses-events` (§6).
+- **Halt (D-147 (5)):** H > 10 and H > 5% of accepted, per run. Bounces with sub-type `OnAccountSuppressionList` blacklist
+  but don't count toward H: SES leaves them out of `Reputation.BounceRate`
+  (`docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html`). Global-list (`Suppressed`) bounces do
+  count: with the account list on, SES still attempts those addresses, and their bounces count toward the account's
+  rate (same page). 5% matches SES's review level; the §7 alarm stays at 4%.
 - **Unverified, check in staging (IE-50, §9.2):** RFC 8058 requires the DKIM signature to cover both
   `List-Unsubscribe` and `List-Unsubscribe-Post`. The Easy DKIM page doesn't list the headers SES signs. Read the
   `DKIM-Signature: h=` tag on one real staging send before prod opens the allowlist.
 
-**9. Metrics (EMF, no IaC needed; alarms are §13).** api: `unsubscribe{via=link|one_click, result}` and
-`unsubscribe_rate_limited`; worker: `run_stopped`, `run_halted`, `stop_latency_ms` (Stop confirmed to the last SES
-call for that run). No address, token or campaign name in any log line or dimension.
+**9. Metrics (EMF, no IaC needed; alarms are §13).**
+- api: `unsubscribe{via=link|one_click, result}` and `unsubscribe_rate_limited`.
+- worker: `run_stopped`, `run_halted`, and `stop_latency_ms`. `stop_latency_ms` is emitted by each chunk job when it
+  sees its run stopped: its last `SendEmail` start minus `campaign_runs.stopped_at`, or 0 if it made no call after
+  (D-147 (6)).
+- No address, token or campaign name in any log line or dimension.
 
 ## 2. Accounts and environments
 
@@ -912,7 +942,7 @@ at container start using the AWS CLI (`legacy/backend/docker-entrypoint.sh:4`,
 
 | Secret | Used by | Notes |
 |---|---|---|
-| Unsubscribe token key (AES-GCM, architecture §8; not built yet) | api, worker-send | **Irreplaceable**: losing it breaks every unsubscribe link already sent from Postwoman. 30-day recovery window, deny-delete resource policy, offline escrow copy (OGP key custody). Versioned for rotation |
+| `UNSUBSCRIBE_TOKEN_KEYS` (AES-256-GCM, comma-separated `<id>:<base64 32 bytes>`, SA-53 §3, §1.3 item 5) | api, worker-send, worker-jobs (config requires it of both worker roles, D-147 (9)) | **Irreplaceable**: losing it breaks every unsubscribe link already sent from Postwoman. 30-day recovery window, deny-delete resource policy, offline escrow copy (OGP key custody). Versioned for rotation |
 | one.gov.sg OIDC private key (`legacy/backend/src/core/config.ts:381-403`; not built yet, F-02) | api | |
 | `REDIS_URL` | api, worker-* | Plain string `rediss://<rbac user>:<percent-encoded password>@<primary endpoint>:6379`; production refuses `redis://`. Node's trust store verifies the ElastiCache certificate (no CA setting). Rotate via an RBAC user swap. Disable the ElastiCache `default` user; the app user's access string is `on ~* &* +@all` (the same string as the local TLS test, `packages/testkit/src/redis.ts`) |
 | `DATABASE_URL` (cluster endpoint) + `DATABASE_READ_URL` (reader endpoint) as `server_user` (D-050, D-051, D-053) | api, worker-* | Plain strings (not JSON; ECS `valueFrom` is the bare secret ARN): `postgresql://server_user:<percent-encoded password>@<cluster or reader endpoint>:5432/postwoman`. **No query string**: the app refuses any `?` (D-053), because URL parameters would override the app's TLS and `DB_OPTIONS`. Percent-encode the password, or generate it without `@:/?#%&=` (Q-028). `DATABASE_READ_URL` is required by api and workers |
@@ -1881,21 +1911,30 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `NotFoundException`, so nobody can sign in. A missing tracking set makes worker-send pause the `send` queue
      (`account_blocked`). worker-jobs won't start without `SES_EVENTS_QUEUE_URL`.
   7. **Before the first send to citizens:** S-070 (unsubscribe), then prod `RECIPIENT_ALLOWLIST=*` (D-098 (5), D-101).
-- **P0 wave 1 checklist for Pulumi (IE-47, draft until SA-53 and SA-54 are ruled; §1.3).** Per story:
-  1. **S-070 unsubscribe:** new secret, the unsubscribe token key (§5), `postwoman/<env>/unsubscribe-token-key`,
-     injected into api and worker-send (env name from FE-102); `protect`, `retainOnDelete`, deny-delete resource
-     policy, offline escrow. No new route, port or listener: the page and the one-click POST are on the existing ALB
-     rule. WAF: no unsubscribe rate rule (§1.3 item 3); before `Block`, check WAF logs for managed-rule matches on
-     `/unsubscribe/one-click`. ALB access logs stay off. Synthetic canary: the "unsubscribe page" canary (§7) loads
-     `/unsubscribe?t=invalid` and expects the invalid-link state, never a real token.
+- **P0 wave 1 checklist for Pulumi (IE-47, as ruled in D-147; §1.3).** Per story:
+  1. **S-070 unsubscribe:**
+     - New secret `UNSUBSCRIBE_TOKEN_KEYS` (§5), `postwoman/<env>/unsubscribe-token-keys`, injected into api,
+       worker-send and worker-jobs. `protect`, `retainOnDelete`, a deny-delete resource policy, offline escrow, no
+       automatic rotation.
+     - No new route, port or listener: the page and the one-click POST are api routes on the existing ALB rule.
+     - WAF: no unsubscribe rate rule (§1.3 item 3). Before `Block`, check WAF logs for managed-rule matches on
+       `POST /unsubscribe`.
+     - ALB access logs stay off.
+     - Synthetic canary: the "unsubscribe page" canary (§7) loads `/unsubscribe?t=invalid` and expects the
+       invalid-link page, never a real token.
+     - Alarm: `unsubscribe_rate_limited` > 0 in each of three consecutive 5-min periods (notify, not page), to learn
+       whether 300/15 min is too tight behind carrier NAT.
   2. **S-063 blacklist, S-053 skipped rows:** nothing (data only; events already published, §6).
-  3. **S-055 stop and resume, S-057 halt:** nothing new to deploy. Alarm on `stop_latency_ms` p95 > 5 s (the S-055
-     bound); `run_halted` > 0 notifies (not a page).
-  4. **S-062 report and retention:** api target group deregistration delay **120 s** and api `stopTimeout` 120 s
-     (streamed reports, §1.3 item 6). worker-jobs gains `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` and
-     `ses:SendEmail` on that set's ARN (weekly digest). Heartbeat alarms: `redaction` missing > 26 h,
-     `report-digest` missing > 8 days. The `exports` bucket and its grants are not needed by wave 1.
-  5. **Deploy order:** `migrate` (`0010`, `0011`), then worker-jobs, worker-send, api (as Sprint 6 item 6).
+  3. **S-055 stop and resume, S-057 halt:** nothing new to deploy. Alarm on `stop_latency_ms` p95 > 5 s over 5 min
+     (the S-055 bound). `run_halted` > 0 notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
+  4. **S-062 report and retention:**
+     - api target group deregistration delay **120 s** and api `stopTimeout` 120 s (streamed reports, §1.3 item 6).
+     - worker-jobs gains `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` and `ses:SendEmail` on that set's
+       ARN (weekly digest, through `RECIPIENT_ALLOWLIST`).
+     - Heartbeat alarms: `redaction` missing > 26 h, `report-digest` missing > 8 days.
+     - The `exports` bucket and its grants are not needed by wave 1.
+  5. **Deploy order:** `migrate` (`0010`, `0011`), then worker-jobs, worker-send, api (as Sprint 6 item 6). All three
+     refuse to start in production without `UNSUBSCRIBE_TOKEN_KEYS`, so the secret goes in first.
   6. **Before the first citizen send:** all of wave 1 done (D-146 (1)), the DKIM `h=` check on a staging send
      (§1.3 item 8), then prod `RECIPIENT_ALLOWLIST=*`.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
