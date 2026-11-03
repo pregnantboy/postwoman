@@ -14,6 +14,7 @@ async function shoot(page: Page, name: string) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/s132-${name}-1280.png` });
   await page.emulateMedia({ forcedColors: 'active' });
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
   await page.screenshot({ path: `${dir}/s132-${name}-1280-forced-colors.png` });
   await page.emulateMedia({ forcedColors: 'none' });
   await page.setViewportSize({ width: 320, height: 720 });

@@ -10,12 +10,20 @@ const dir = 'ux-review';
 const EMAIL = 'tan_ah_kow@moh.gov.sg';
 const sent = { email: EMAIL, expiresAt: Date.now() + 600_000, resendAfterSeconds: 30 };
 
+/**
+ * Fonts in, and any transition or entrance motion settled (not the busy spinner, which never ends), so no shot
+ * catches a colour mid-change: buttons fade their colours, also when forced colours switch on.
+ */
+const settle = (page: Page) =>
+  page.evaluate(() => Promise.all([document.fonts.ready, ...document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))]));
+
 async function shoot(page: Page, name: string) {
   mkdirSync(dir, { recursive: true });
-  await page.evaluate(() => document.fonts.ready);
+  await settle(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/s132-${name}-1280.png` });
   await page.emulateMedia({ forcedColors: 'active' });
+  await settle(page);
   await page.screenshot({ path: `${dir}/s132-${name}-1280-forced-colors.png` });
   await page.emulateMedia({ forcedColors: 'none' });
   await page.setViewportSize({ width: 320, height: 720 });
@@ -49,6 +57,7 @@ test('sign-in: email step states', async ({ page }) => {
   await shoot(page, 'signin-email-not-gov');
   await page.route('/api/auth/otp', (r) => r.fulfill({ status: 503, json: {} }));
   await getCode(page);
+  await expect(page.getByRole('alert')).toContainText("We couldn't send the code."); // the state's own answer, not the busy one
   await shoot(page, 'signin-send-failed');
   await page.unroute('/api/auth/otp');
   await page.route('/api/auth/otp', () => undefined); // never answers: the busy state
@@ -74,17 +83,18 @@ test('sign-in: code step states', async ({ page }) => {
   await code.fill('K7Q4M2');
   await signIn.click();
   await shoot(page, 'signin-code-format');
-  const answers: [string, number, object][] = [
-    ['code-wrong', 400, { code: 'otp_wrong', triesLeft: 4 }],
-    ['code-expired', 400, { code: 'otp_expired' }],
-    ['rate-limited', 429, { code: 'rate_limited', retryAfterSeconds: 600 }],
-    ['signin-failed', 500, {}],
+  const answers: [string, number, object, string][] = [
+    ['code-wrong', 400, { code: 'otp_wrong', triesLeft: 4 }, "That code didn't work."],
+    ['code-expired', 400, { code: 'otp_expired' }, 'This code has expired'],
+    ['rate-limited', 429, { code: 'rate_limited', retryAfterSeconds: 600 }, 'Too many tries.'],
+    ['signin-failed', 500, {}, "We couldn't sign you in."],
   ];
-  for (const [name, status, json] of answers) {
+  for (const [name, status, json, shown] of answers) {
     await page.unroute('/api/auth/login');
     await page.route('/api/auth/login', (r) => r.fulfill({ status, json }));
     await code.fill('k7q4m2px');
     await signIn.click();
+    await expect(page.getByRole('alert')).toContainText(shown); // shot once this state's answer is drawn (UX-54)
     await shoot(page, `signin-${name}`);
   }
   await page.clock.fastForward(31_000);
@@ -109,6 +119,7 @@ test('sign-in: code already sent', async ({ page }) => {
   await page.route('/api/auth/otp', (r) => r.fulfill({ status: 429, json: { code: 'otp_resend_wait', retryAfterSeconds: 23, expiresAt: Date.now() + 500_000 } }));
   await page.goto('/login');
   await getCode(page);
+  await expect(page.getByText(/We already sent a code to/)).toBeVisible();
   await shoot(page, 'signin-already-sent');
 });
 
@@ -199,6 +210,7 @@ test('editor: toolbar, menus and dialogs', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Insert image' }).click();
   await shoot(page, 'editor-image-alt');
   await dialog.getByRole('checkbox', { name: /decorative/ }).check();
+  await expect(dialog.getByRole('textbox', { name: 'Alt text' })).toHaveAttribute('aria-disabled', 'true');
   await shoot(page, 'editor-image-decorative');
 
   await page.keyboard.press('Escape');
