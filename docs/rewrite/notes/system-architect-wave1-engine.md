@@ -54,7 +54,7 @@ stateDiagram-v2
   | Run | Shows | Stop | Resume | Report |
   |---|---|---|---|---|
   | `materialising` | Starting | — | — | — |
-  | `running` | Sending | yes | — | yes |
+  | `running` | Sending | yes | — | — (PM ruling: no Download while sending) |
   | `stopped`, no `finished_at` | Stopping | — | — | yes |
   | `stopped` | Stopped | — | yes | yes |
   | `halted`, no `finished_at` | Halted, counts still settling | — | — | yes |

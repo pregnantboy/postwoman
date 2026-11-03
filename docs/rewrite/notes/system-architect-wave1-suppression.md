@@ -86,8 +86,8 @@ and nothing touches the web budget. It amends D-146's lazy SPA route.
   the form body is already parsed app-wide (`apps/api/src/app.ts:75`).
 - **No CSRF token:** there is no cookie, and the token is the capability; whoever holds it can POST anyway.
 - **Template.** One server template (fullstack-engineer-2, `apps/api/src/unsubscribe*`) with the masthead (as `<details>`,
-  checklist K (b)) and the footer copied from the app. It runs under the app CSP; inline styles are allowed by helmet's
-  default `style-src`. `senderName` (the campaign's `from_name`, the officer's free text) is HTML-escaped. The page never
+  checklist K (b)) and the footer copied from the app. It has its own CSP with no script source, a same-origin
+  stylesheet and system fonts (infra.md §1.3 item 2, IE-47 final). `senderName` (the campaign's `from_name`, the officer's free text) is HTML-escaped. The page never
   shows the recipient's address. Headers: `Cache-Control: no-store`, `X-Robots-Tag: noindex` (IE-47).
 - **Token in the query, not the path.** The app logger and WAF logs drop the query (infra.md §1.3 items 1 and 4). UX-57's
   `/u/<short>` action is illustrative only.
@@ -141,7 +141,7 @@ existing `rate_limited` code and the `unsubscribe_rate_limited` metric (infra.md
 
 | Key | Limit | Counts |
 |---|---|---|
-| `rl:unsub:ip:<ip>` | 300 per 15 min | Every page action (GET and form POSTs of `/unsubscribe`). Loose enough for citizens behind mobile-carrier NAT after a large campaign |
+| `rl:unsub:ip:<ip>` | 300 per 15 min | The page's form POSTs (`action=…`). Valid GETs are not limited: scanners GET every link (IE-47 final). Loose enough for citizens behind mobile-carrier NAT after a large campaign |
 | `rl:unsub:bad:ip:<ip>` | 30 per 15 min | Invalid tokens only, on the page **and** on one-click |
 
 - **Valid one-click POSTs are never per-IP limited.** Gmail and Yahoo POST from shared egress IPs, so a tight limit
