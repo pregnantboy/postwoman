@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.28: IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.29: P0 wave 1 (D-146): IE-49 budget baseline (§1.2 (11)); IE-47 infra note, draft until SA-53 and SA-54 are ruled (§1.3, §13).** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -43,6 +43,7 @@ Legacy facts come from `docs/rewrite/notes/infra-expert-legacy-survey.md` (IE-1)
 ## Contents
 
 1. [Component to AWS service map](#1-component-to-aws-service-map)
+   - [1.3 P0 wave 1: unsubscribe, run control, reports](#13-p0-wave-1-unsubscribe-run-control-reports-ie-47-d-146)
 2. [Accounts and environments](#2-accounts-and-environments)
 3. [Network layout](#3-network-layout)
 4. [IAM and least privilege](#4-iam-and-least-privilege)
@@ -80,7 +81,7 @@ the static `web` SPA.
 | Secrets | One shared Secrets Manager JSON dumped to `.env` (`legacy/backend/docker-entrypoint.sh:4`) | Secrets Manager, one secret per purpose, injected by ECS (§5) | |
 | Scheduled jobs | SST Lambdas + Cronitor (`legacy/sst/stacks/MyStack.ts`) | BullMQ job schedulers in the `jobs` queue (architecture §4.1). Each job emits a success metric; the alarm treats missing data as breaching | No extra runtime. Jobs no longer call the public API with an API key (`legacy/sst/packages/core/src/util/email.ts:18-20`) |
 | Images | One ECR repo shared by all environments (`legacy/.github/workflows/deploy-worker.yml:137`) | ECR per environment account, immutable tags, scan on push | |
-| DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP, unsubscribe and protected-email unlock. OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` with path prefix `/api/auth/` (OTP send `/api/auth/otp`, verify `/api/auth/login`; logout shares the prefix at low volume), action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. Two looser rules back it up, sized for officers who share a government egress IP (IE-40, **assumption Q-I18**): (a) **per officer session**: custom keys IP + cookie `__Host-pw_sess` (`apps/api/src/auth.ts:28`), scope-down path prefix `/api/` and not `/api/auth/`, 300-s window, limit **3,000** (10 requests/s for five minutes; a busy v4 officer makes about 300-400: autosave at most 1/s while typing, `apps/web/src/campaigns/useDraftSave.ts:11`, status polling every 5 s, preview and find per click), so it only catches a runaway tab or script; requests without the cookie aren't counted by this rule (WAF counts a request only when every key is present), which is why (b) exists; (b) **per source IP, site-wide**: 300-s window, limit **50,000** (about 167 requests/s from one IP; allows about 100 busy officers behind one agency proxy at about 400 each plus citizens behind mobile carrier NAT on the unsubscribe and unlock routes). (b) is only a flood backstop; app limits and (a) do the fine work. Same 429 JSON body. All rules run in Count mode in staging and for the first two weeks in prod, with WAF logs (`aws-waf-logs-*` CloudWatch log group, `ap-southeast-1`) queried for the top source IPs and sessions per 5 min before switching to Block; if the busiest real IP exceeds half of (b)'s limit, raise (b) rather than lower anything else. Shield Standard | §11 item 9 covers the legacy hostnames |
+| DNS, certificates, edge | Cloudflare (`legacy/docs/downtime-procedure/index.md:20`) | Route 53 (delegated subdomain), ACM in `ap-southeast-1`. AWS WAF regional on the ALB: AWS managed common, known-bad-inputs and IP-reputation rule groups, plus rate-based rules on login/OTP and protected-email unlock (unsubscribe has none: the app limits it, §1.3 item 3). OTP rule: per source IP, 300-s window, limit 300, scope-down `POST` with path prefix `/api/auth/` (OTP send `/api/auth/otp`, verify `/api/auth/login`; logout shares the prefix at low volume), action Block with a custom 429 and a JSON body (no CAPTCHA or Challenge, which break SPA `fetch`). 300 is the most the app allows one IP in 5 min (100 sends + 200 verifies per 15 min, D-054), so the app's own 429 always comes first. Two looser rules back it up, sized for officers who share a government egress IP (IE-40, **assumption Q-I18**): (a) **per officer session**: custom keys IP + cookie `__Host-pw_sess` (`apps/api/src/auth.ts:28`), scope-down path prefix `/api/` and not `/api/auth/`, 300-s window, limit **3,000** (10 requests/s for five minutes; a busy v4 officer makes about 300-400: autosave at most 1/s while typing, `apps/web/src/campaigns/useDraftSave.ts:11`, status polling every 5 s, preview and find per click), so it only catches a runaway tab or script; requests without the cookie aren't counted by this rule (WAF counts a request only when every key is present), which is why (b) exists; (b) **per source IP, site-wide**: 300-s window, limit **50,000** (about 167 requests/s from one IP; allows about 100 busy officers behind one agency proxy at about 400 each plus citizens behind mobile carrier NAT on the unsubscribe and unlock routes). (b) is only a flood backstop; app limits and (a) do the fine work. Same 429 JSON body. All rules run in Count mode in staging and for the first two weeks in prod, with WAF logs (`aws-waf-logs-*` CloudWatch log group, `ap-southeast-1`) queried for the top source IPs and sessions per 5 min before switching to Block; if the busiest real IP exceeds half of (b)'s limit, raise (b) rather than lower anything else. Shield Standard | §11 item 9 covers the legacy hostnames |
 | Uptime | Pingdom | CloudWatch Synthetics | §7 |
 
 ### 1.1 Browser CSV upload path (S-040, IE-20)
@@ -581,6 +582,116 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
 - The one-click POST (RFC 8058) is an api route with no page and no JS (SA-53, §6), so it costs nothing here.
 - The bundle test should assert the page's chunk name is absent from `index.html` modulepreloads, as it does for
   the editor (`apps/web/e2e/editor.spec.ts:429`).
+
+### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146)
+
+Draft until SA-53 (suppression) and SA-54 (run engine) are ruled; items that depend on them say so. Nothing here adds
+an AWS service. Legacy for comparison: unsubscribe `legacy/backend/src/core/routes/unsubscriber.routes.ts` (email in
+the URL, HMAC `h`/`v`), export `legacy/backend/src/core/services/stats.service.ts:297` (JSON streamed from the api in
+10,000-row offset pages from the replica), crons `legacy/sst/stacks/MyStack.ts:45-90`.
+
+**1. Host and paths.** Everything stays on `APP_ORIGIN`, behind the same ALB and WAF; no citizen hostname, no CloudFront
+(D-027).
+- `GET /unsubscribe?t=<token>`: the SPA (`serveSpa` returns `index.html`), lazy route per §1.2 (11). A GET changes
+  nothing, so link scanners can't unsubscribe anyone (architecture §4.2).
+- `POST /unsubscribe/one-click?t=<token>` (RFC 8058): an api route registered before `serveSpa` (static serving only
+  answers GET and HEAD, so the POST never reaches the SPA). Contract for FE-102: body
+  `List-Unsubscribe=One-Click` as `application/x-www-form-urlencoded` (already parsed, `apps/api/src/app.ts:75`;
+  RFC 8058 also allows `multipart/form-data`, so act on the token and don't require the body); no cookie, no CSRF
+  token, no `Origin` check, no JS; answer `200` directly, never a redirect; a repeat POST for the same token is `200`.
+- The page's own actions (unsubscribe, reason, subscribe me back) are JSON calls under `/api/unsubscribe/...` (path is
+  SA-53's), sending the token in the body.
+- Keep one-click **outside `/api/`**: the WAF session rule covers `/api/` and the OTP rule `/api/auth/` (§1), so the
+  one-click POST falls only under the site-wide backstop (b).
+- Token in the **query string, not the path**: WAF data protection substitutes the query string in logs and samples
+  (§13, IE-40) but not the URI path, and the app logger drops the query (`apps/api/src/app.ts:56`).
+
+**2. CSP and headers for the citizen page.** It is the same document as the officer app, so the app CSP applies
+unchanged: no new source. The page must not load message images or anything off-origin. helmet's defaults already give
+`frame-ancestors 'self'` (no clickjacking of the button), `form-action 'self'` (a no-JS form fallback can post to
+our origin) and `Referrer-Policy: no-referrer`, so the token never leaves in a `Referer` when the citizen follows
+the masthead or contact link; keep those defaults. Add for `/unsubscribe*` (page and POST):
+`Cache-Control: no-store` and `X-Robots-Tag: noindex`.
+
+**3. Real client IP and the per-IP 429.**
+- `req.ip` is already the client: the ALB appends the client address to `X-Forwarded-For` and the api trusts one hop
+  (`TRUST_PROXY_HOPS=1`, required in production, `packages/core/src/config.ts:110`; `apps/api/src/app.ts:45`).
+  ALB attributes stay at their defaults: `routing.http.xff_header_processing.mode=append`,
+  `routing.http.xff_client_port.enabled=false`. IPv4 only, so no /64 keying yet (§3).
+- **Who calls one-click:** mailbox providers (Gmail, Yahoo, Outlook) POST from their own servers, so one Google
+  egress IP can carry many citizens' unsubscribes. A tight per-IP 429 on one-click silently drops unsubscribes, and
+  nobody sees the friendly page. So: one-click is idempotent per token and has only a loose per-IP ceiling. The
+  friendly 429 (UX-57) comes from the page's actions, keyed per IP and per token. Page *loads* are static and never
+  limited. Numbers are SA-53's; they must also allow citizens behind mobile-carrier NAT.
+- Limiter store: Redis `rl:*` keys, as the OTP limiter (`rl:` is what local clean-up deletes, `tasks.md`).
+- **No separate WAF rate rule for unsubscribe.** The §1 edge row planned one; it is dropped. A WAF block can't show
+  the friendly page and would hit provider IPs first; the app limiter plus the site-wide backstop (b) cover it.
+- WAF managed common rules: `NoUserAgent_HEADER` and the body-size rules could block a provider's POST. Before prod
+  goes `Block`, query WAF logs for any managed-rule match on `/unsubscribe/one-click`; if there is one, exclude that
+  rule for the path with a scope-down.
+
+**4. Tokens in logs.** WAF logs: query substituted (above). App logs: query and `Referer` dropped. **ALB access logs
+stay off** (they record the full URL, query included). If they are ever turned on, the bucket holds working
+unsubscribe tokens (each can unsubscribe or resubscribe one address for one officer) and gets the §11 personal-data
+treatment.
+
+**5. Token lifetime vs retention (for SA-53).** Unsubscribe links live in inboxes for years, but `deliveries` rows
+are deleted 30 days after sending (architecture §5.2). A token that only points at a `deliveries` row stops working
+on day 31. ADR 0003's AES-GCM token carries its own `(scope, campaign, recipient)` and needs no row, so it survives
+retention. SES limits: header value at most 995 characters (`API_MessageHeader`), at most 15 headers per message
+(`API_Message`). An AES-GCM token for a 254-character address is about 420 base64url characters, so
+`List-Unsubscribe: <https://<host>/unsubscribe/one-click?t=...>` stays under 995. **Key:** the unsubscribe token key
+(§5), read by api (test sends, the citizen routes) and worker-send (campaign mail).
+
+**6. Report CSV: streamed by the api, no S3 object.** Recommend reusing S-041's streamed CSV
+(`apps/api/src/recipients.ts:135-160`: `csvCell` with the `'` prefix for `= + - @` tab CR,
+`packages/core/src/recipients/review.ts:194`; stop on `close`; wait on `drain`).
+- Auth: officer session + `ownCampaign`, a plain `GET` link (`<a href download>`, §1.2 (11)); `Cache-Control:
+  no-store`; `Content-Disposition: attachment`. Audit `campaign.report_exported` (architecture §8.3) when the stream
+  starts. After redaction: refused (410 or as SA-54 says), as legacy's `isCampaignRedacted`.
+- Reads: the **reader** in keyset pages, each its own short transaction, retrying a page on SQLSTATE 40001
+  (architecture §5.2, §5.4). The S-041 download reads from the writer; the report must not.
+- Load: at most 2 report streams per api task at once (in-process count, `429` beyond), so one officer can't hold
+  the reader pool (`DB_READ_POOL_MAX` 5). 1M rows is roughly 80-100 MB of CSV and about a minute end to end.
+- Why not S3: an exported object is a second copy of recipient data with its own lifetime. An export made on day 29
+  under the `exports` 7-day lifecycle would outlive the 30-day deletion. Streaming has no copy, no KMS key, no
+  lifecycle and no "preparing" state (UX-58 can drop it; SA-54 to confirm).
+- ALB idle timeout (60 s) is not hit while bytes flow. A rolling api deploy cuts a stream unless the api target group's
+  **deregistration delay** covers it: set **120 s**, with api `stopTimeout` 120 s, and the api closing its server on
+  SIGTERM so in-flight responses finish.
+- So in wave 1 the `exports` bucket, its IAM grants (api `GetObject`, worker-jobs `PutObject`), its CloudTrail data
+  events and its cost line are **not needed**. They stay in the plan for later list or audit exports; IE-52 checks.
+
+**7. Scheduled jobs: BullMQ job schedulers on worker-jobs** (§1 "Scheduled jobs"; architecture §7.2), each with a
+heartbeat metric and an alarm that treats missing data as breaching. Times in `Asia/Singapore` (`tz` on the
+scheduler), so they don't move with UTC.
+
+| Job | Pattern (SGT) | What | Heartbeat alarm |
+|---|---|---|---|
+| `redaction` | `0 3 * * *` (03:00 daily, off-peak) | Deletes `deliveries` and `import_rows` for campaigns whose last run finished more than 30 days ago (architecture §5.2), on the writer, in batches with short transactions (worker-jobs statement timeout 5 min, §3). Never touches `suppressions` or `email_blacklist` | missing > 26 h |
+| `report-digest` (F-95, D-146 (e)) | `0 9 * * 1` (Monday 09:00), as legacy's `cron(0 1 ? * 2 *)` UTC (`legacy/sst/stacks/MyStack.ts:47`) | Emails officers whose reports expire in 7-14 days | missing > 8 days |
+
+- For SA-54: when does the 30 days start for a run that is Stopped or Halted and never resumed? If only "finished"
+  starts the clock, a stopped campaign's recipient data is kept forever.
+- The digest is officer mail sent from worker-jobs. worker-jobs then needs `SES_CONFIGURATION_SET_NO_TRACKING`
+  (it has only the tracking set today, §13), `ses:SendEmail` on that set's ARN (§4.3 already allows the identity
+  for digests), and the `rl:ses:other` bucket (§9). Whether digests are checked against `RECIPIENT_ALLOWLIST` in
+  staging, like campaign mail, or exempt, like OTP, is for SA-54 and `main`.
+- The F-56 unsubscribe digest is not in wave 1. If it is added, legacy ran it at Monday 09:30 SGT
+  (`legacy/sst/stacks/MyStack.ts:70`).
+
+**8. SES.** No new configuration set, event type or SES feature.
+- The two RFC 8058 headers go in `SendEmail`'s `Content.Simple.Headers` (`packages/core/src/providers/mail.ts:73`;
+  limits in item 5). SESv2 `ListManagementOptions` (SES contact lists) is not used: suppression is ours (ADR 0003).
+- The blacklist (S-063) and the halt counts (S-057) use `BOUNCE` and `COMPLAINT`, already published to `ses-events`
+  (§6).
+- **Unverified, check in staging (IE-50, §9.2):** RFC 8058 requires the DKIM signature to cover both
+  `List-Unsubscribe` and `List-Unsubscribe-Post`. The Easy DKIM page doesn't list the headers SES signs. Read the
+  `DKIM-Signature: h=` tag on one real staging send before prod opens the allowlist.
+
+**9. Metrics (EMF, no IaC needed; alarms are §13).** api: `unsubscribe{via=link|one_click, result}` and
+`unsubscribe_rate_limited`; worker: `run_stopped`, `run_halted`, `stop_latency_ms` (Stop confirmed to the last SES
+call for that run). No address, token or campaign name in any log line or dimension.
 
 ## 2. Accounts and environments
 
@@ -1770,6 +1881,23 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `NotFoundException`, so nobody can sign in. A missing tracking set makes worker-send pause the `send` queue
      (`account_blocked`). worker-jobs won't start without `SES_EVENTS_QUEUE_URL`.
   7. **Before the first send to citizens:** S-070 (unsubscribe), then prod `RECIPIENT_ALLOWLIST=*` (D-098 (5), D-101).
+- **P0 wave 1 checklist for Pulumi (IE-47, draft until SA-53 and SA-54 are ruled; §1.3).** Per story:
+  1. **S-070 unsubscribe:** new secret, the unsubscribe token key (§5), `postwoman/<env>/unsubscribe-token-key`,
+     injected into api and worker-send (env name from FE-102); `protect`, `retainOnDelete`, deny-delete resource
+     policy, offline escrow. No new route, port or listener: the page and the one-click POST are on the existing ALB
+     rule. WAF: no unsubscribe rate rule (§1.3 item 3); before `Block`, check WAF logs for managed-rule matches on
+     `/unsubscribe/one-click`. ALB access logs stay off. Synthetic canary: the "unsubscribe page" canary (§7) loads
+     `/unsubscribe?t=invalid` and expects the invalid-link state, never a real token.
+  2. **S-063 blacklist, S-053 skipped rows:** nothing (data only; events already published, §6).
+  3. **S-055 stop and resume, S-057 halt:** nothing new to deploy. Alarm on `stop_latency_ms` p95 > 5 s (the S-055
+     bound); `run_halted` > 0 notifies (not a page).
+  4. **S-062 report and retention:** api target group deregistration delay **120 s** and api `stopTimeout` 120 s
+     (streamed reports, §1.3 item 6). worker-jobs gains `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` and
+     `ses:SendEmail` on that set's ARN (weekly digest). Heartbeat alarms: `redaction` missing > 26 h,
+     `report-digest` missing > 8 days. The `exports` bucket and its grants are not needed by wave 1.
+  5. **Deploy order:** `migrate` (`0010`, `0011`), then worker-jobs, worker-send, api (as Sprint 6 item 6).
+  6. **Before the first citizen send:** all of wave 1 done (D-146 (1)), the DKIM `h=` check on a staging send
+     (§1.3 item 8), then prod `RECIPIENT_ALLOWLIST=*`.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
