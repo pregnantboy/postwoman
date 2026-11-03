@@ -106,7 +106,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | IE-48 | Cross-review SA-53 and SA-54 | the two notes | messages to system-architect and `main` | Agree or disagree per point; ops items added (metrics for unsubscribes, halts, stop latency; no addresses in logs) | done (D-147) |
 | IE-49 | Budget baseline for wave 1 | `pnpm --filter @postwoman/web build`; `RunStatus.tsx`, `routes.tsx` | `infra.md` §1.2 + message to both engineers | States which chunk `RunStatus` lands in, the headroom for Stop/Resume/Halted/Download, and the lazy-route plan for the citizen page | done (ff90437) |
 | IE-50 | Email deliverability review of the footer and headers | UX-57 footer; SA-53 header ruling; `packages/templating/src/theme/index.ts` | message to ux-designer, fullstack-engineer-2, `main` | RFC 8058 and Gmail/Yahoo bulk-sender rules met (one-click POST, DKIM covers the headers); footer size and dark-mode risks named | done (footer and headers pass; DKIM coverage checked on the first staging send, infra.md §13) |
-| IE-51 | Final budgets | build after FE-98, FE-104 | `infra.md` | All D-075 budgets green, or the overage and an option to `main` | todo |
+| IE-51 | Final budgets | build after FE-98, FE-104 | `infra.md` | All D-075 budgets green, or the overage and an option to `main` | done (all budgets pass at 02a209a; compression added in 404f5aa) |
 | IE-52 | Keep infra.md in step | phase outcome | `infra.md` (§13) | Matches what was built; everything for the human's Pulumi listed per story | todo |
 
 ## Wave 1: ux-designer
@@ -115,9 +115,9 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 |---|---|---|---|---|---|
 | UX-57 | Mockups: citizen unsubscribe page and the email footer (first) | DESIGN.md; `email.html`; backlog S-070; D-022 (reason after, subscribe back); SA-53 draft; legacy unsubscribe page (`legacy/frontend/src/components/unsubscribe/Unsubscribe.tsx`); gov.sg masthead (V-6) | `docs/rewrite/ux/redesign/envelope/unsubscribe.html` and an updated `email.html` footer, via `_gen/`, + `shots/` | Every state at 1280 and 320: landing, unsubscribed, optional reason, reason thanks, subscribe me back, subscribed again, invalid or expired link, too many requests (429), error; signed-out masthead; sloplint clean; copy list for the PM; sent to `main` | done (9a31bb8, 9f162f6, 9811b15, 2a5c375); at PM-8 |
 | UX-58 | Mockups: status-page states | `status.html`; SA-54 draft; backlog S-055, S-057, S-062 | `status.html` new states + `shots/` | Stop confirm dialog, Stopping, Stopped, Resume confirm, Halted with next steps (download bounced, resume to the rest), Download report (ready, preparing, deleted after 30 days); 1280 and 320; sloplint clean; copy list; sent to `main` | done (07f40ac, 9811b15, 2560fa2); at PM-8 |
-| UX-59 | Review each built surface | screenshots in `apps/web/ux-review/` for FE-98, FE-104 | findings to the author and `main` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | FE-104 pass; FE-98 pending |
-| UX-60 | Critique the new screens | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on the unsubscribe page and the status page; every P0/P1 sent to `main` | todo |
-| UX-61 | DESIGN.md sections | build outcome | `apps/web/DESIGN.md` | Unsubscribe page and status-page states described as built | todo |
+| UX-59 | Review each built surface | screenshots in `apps/web/ux-review/` for FE-98, FE-104 | findings to the author and `main` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | done (FE-104 and FE-98 pass) |
+| UX-60 | Critique the new screens | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on the unsubscribe page and the status page; every P0/P1 sent to `main` | done (7d89a4b; unsubscribe 31/36, status 35/40; no P0/P1) |
+| UX-61 | DESIGN.md sections | build outcome | `apps/web/DESIGN.md` | Unsubscribe page and status-page states described as built | done (418d31f, 0ddb8c8) |
 
 ## Wave 1: fullstack-engineer (S-055, S-057, S-062; status page)
 
@@ -127,8 +127,8 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | FE-95 | Build S-055 and S-057 engine | SA-54 as ruled by `main`; migration `0011` after fullstack-engineer-2's `0010` | `apps/worker/`, `packages/core/src/delivery/`, `apps/api/src/run.ts`, tests | API and worker only, no status-page UI: Stop holds within 5 s p95 (measured on the stack as SA-54 says); Resume; halt at > 10 and > 10% hard bounces; audit rows; unit and int tests; one stack run per batch | built (9cebd28, a053127, 424da88, 81a383e, 34f6d66; SA-57 pass); 5 s stop waits for the stack run |
 | FE-96 | Build S-062 report export and retention | SA-54, IE-47 as ruled | `packages/core/src/delivery/report*.ts`, api report route, nightly jobs, tests | CSV with recipient, status, reason, time, incl. `skipped_*` rows; streams 1M rows; recipient data deleted 30 days after sending; weekly digest; no UI yet | built (a053127, b2598f3, bd7b309; SA-57 pass); 1M export waits for the stack run |
 | FE-97 | Buildability check of UX-58 | `status.html`; IE-49 | message to ux-designer and `main` | Each state mapped to code and API; anything unbuildable or over budget named with an option | done (all buildable; PM rulings sent) |
-| FE-98 | Status page in Envelope (after PM-8) | `status.html` as approved | `RunStatus.tsx`, `StatusBadge.tsx`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | in progress (D-148) |
-| FE-99 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; lint, typecheck, unit, stack e2e and budgets green | todo |
+| FE-98 | Status page in Envelope (after PM-8) | `status.html` as approved | `RunStatus.tsx`, `StatusBadge.tsx`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | built (02a209a, d9fbe49; SA-57 and UX-59 pass) |
+| FE-99 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; lint, typecheck, unit, stack e2e and budgets green | in progress (b7a10fe, 51e9688, 404f5aa; UX-60 copy pending) |
 
 ## Wave 1: fullstack-engineer-2 (S-070, S-063, S-053; unsubscribe page, footer)
 
