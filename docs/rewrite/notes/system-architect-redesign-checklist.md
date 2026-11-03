@@ -677,3 +677,56 @@ editor dialogs: `apps/web/e2e/editor.spec.ts:255-337`; lazy editor: `apps/web/e2
 | J8 | D-121 (1), D-141 | Editor not fetched before first use; idle toolbar = live toolbar's labels and order, one Tab stop, same boxes (no shift); no `aria-pressed` or `aria-disabled` on the idle toolbar **except Insert field**, which shows its real state (unavailable with its reason when there's no checked file) with the same ARIA as the live button (D-141) | `sheet.spec.ts` | pass at c6120a6; re-check Insert field in FE-86 |
 | J9 | SA-47 I3 | The client flags an image with the shared `isAllowedImageSrc` (https, exact host, no `data:`), not a host-only check, so it flags exactly what the server blocks; the dialog refuses `http:` (D-134 (4)) | FE-88, FE-85 | build check |
 | J10 | D-067, D-134 (1) | A draft with a foreign image saves normally (saved line unchanged); the message is flagged with the D-134 (4) copy naming the host, and Send's reason is "Fix the flagged section first: Message." | FE-88 int test (save accepts and blocks), FE-85 e2e | build check (mockup's rejected-save redrawn per D-134 (4)) |
+
+## SA-52 final invariants sweep (2026-11-03, S-132 + S-033; code at 634c01a, main tree at af36ae9 = 634c01a + docs only)
+
+**Runs (mine, one at a time, announced to both engineers, nothing else running, all under `caffeinate -dims`; no retries configured, so
+every pass is a first-run pass):**
+- Stack e2e, `--workers=1`, vite on :3000 (proxy to api :3002) after clearing only `rl:*`: **57 passed, 0 failed, 2 skipped**
+  (`s132-shots.spec.ts`, `screenshots.spec.ts`: opt-in screenshots), 3.6 min.
+- Mocked web e2e: **62 passed, 5 skipped** (opt-in screenshots). Bundle: home JS 147.2 kB gzip, CSS 10.1 kB, fonts 75.1 kB; editor chunk 142.5 kB.
+- Unit **712/712**; int **241 passed, 5 skipped** (own testkit containers, not the stack); lint and typecheck clean.
+
+**Stack state:** api and worker images built 2026-11-01 23:46; checked inside both containers that they hold the latest server code
+(FE-92 theme override, `every(keep)` from 501a08a, the `images_dropped` metric). Server code unchanged since (35078f9 is a comment).
+
+| Rows | Shown by (all passed in the runs above) |
+|---|---|
+| A1-A12, B1-B4, C1-C18, D1-D8, E1-E6, E8-E10, F1-F4, D-121, D-127, D-128, D-129 | as SA-46, same specs and lines, all re-run here: `draft.spec.ts:31,128,140,175`; `send-focus.spec.ts:10`; `send.spec.ts:40,100,184,266,283,360,384,409`; `recipients.spec.ts:42,177,255`; `test-send.spec.ts:53,155,249,279`; `run-status.spec.ts:59,118,132,144,156`; `campaigns.spec.ts:22`; `forget.spec.ts:10`; `compose.spec.ts:15-151`; `ux-states.spec.ts:108,158` |
+| B (S-132 review parts) | `review-parts.spec.ts:17` (1280 table, 320 stacked, no link fallback, axe); keep choice `recipients.spec.ts:177`, `ux-states.spec.ts:128` |
+| E7, F5, H5, H10 | review checks, unchanged from SA-46 |
+| H1, H2, H4 (home) | mocked bundle test (`e2e/editor.spec.ts:368`): home JS 147.2 kB < 150, editor chunk < 150 kB cap (D-133 (8)) |
+| H3, H6 | `apps/api/src/app.test.ts`, `spa.test.ts` (unit) |
+| H4 (campaign page), H11, H12 | `send.spec.ts:409` |
+| H7 | `git diff --diff-filter=MD b106de5 HEAD -- apps/web/public/email/` empty at af36ae9 |
+| H8, I5 | the full-document HTML snapshots (`packages/templating/src/theme/index.test.ts:24,30`): any `@font-face`, `@import`, `var(` or new image changes them |
+| H9 | stack config runs every test with reduced motion |
+| I1, I8 | `theme/index.test.ts:111` (masthead, crest, article label) and the snapshots `:24,30` (roles, `lang`, `color-scheme`) |
+| I2 | `theme/index.test.ts:75,85,95` (preheader rules) and snapshots |
+| I3 | `theme/index.test.ts:36,53,132` (text part, footer, "Sent via Postman") and snapshots |
+| I4 | `theme/index.test.ts:101` (everything but the body escaped); B not chosen (D-136), so no letterhead |
+| I6, I7 | `theme/index.test.ts:121` (stored table byte for byte, colour override only); S-033 rows below; `themedFor` is the one chain (`test-send.int.test.ts` row R test) |
+| J1-J3 | `e2e/signin.spec.ts:58,85,113,149,186,211,249,259,271` |
+| J4 | `signin.spec.ts:90,157,191`; `session-timeout.spec.ts:42,87`; stack `login.spec.ts:76` (SGT from the real server); `draft.spec.ts:140` (conflict banner and "Loaded the version saved at … SGT.") |
+| J5 | `signin.spec.ts:242` (one `role=status`, lines visible) |
+| J6 | `signin.spec.ts:149,179`; stack `login.spec.ts:9` (lower case with a space, accepted); `apps/api/src/auth.int.test.ts:90` |
+| J7 | `e2e/editor.spec.ts:211,236,265,285,303` |
+| J8 | stack `sheet.spec.ts:28,41,59,93,120` (idle Insert field the only `aria-disabled`, its description before and after wake, D-141; no shift) |
+| J9 | `apps/web/src/editor/RichTextEditor.test.ts:16-26`; `e2e/editor.spec.ts:236` (http: refused); `packages/contracts/src/images.test.ts` |
+| J10 | `apps/api/src/campaigns.int.test.ts:321-383` (saves, then blocks); stack `sheet.spec.ts:140` (flagged box idle and awake, flag, Send held, no request); `e2e/editor.spec.ts:348` |
+| Errors (D-133 (2), (6), D-135 (3)) | `e2e/errors.spec.ts:15-69`; `session-timeout.spec.ts:112` |
+| Session dialogs | `session-timeout.spec.ts:42-102` |
+
+**S-033 (note `system-architect-s033.md` §8):**
+
+| # | Shown by |
+|---|---|
+| I1 (no foreign `src` in any email) | `packages/templating/src/template.test.ts:137-159` (field value, whole `<img>` in a value, entities, repeated `src` both orders, self-closing); `test-send.int.test.ts:426` (test and preview); `packages/core/src/delivery/send.int.test.ts:125` (worker send) |
+| I2 (saves, never tested or sent) | `campaigns.int.test.ts:336-383`; `test-send.int.test.ts:405,413`; `send.int.test.ts:298,306` |
+| I3 (one predicate) | `packages/contracts/src/images.ts` used by core `blockers.ts`, `template.ts`, web `blockers.ts`, `RichTextEditor.tsx`, `flagged-image.ts` (review at SA-48/SA-51); `contracts/src/images.test.ts` |
+| I4 (read as the browser does) | `packages/templating/src/images.test.ts:5,13`; `template.test.ts:143` |
+| I5 (logs: host for T/N, count only for R) | `apps/worker/src/send.int.test.ts:150` (one count per chunk, no host or URL); T/N `logImageBlocker` (`apps/api/src/metrics.ts`) review check only |
+| I6 (a new URL-loading tag extends the check) | review check: `XSS_EMAIL_OPTION` unchanged in this phase |
+| Preview CSP (D-134 (6)) | `test-send.int.test.ts:330` (whole `img-src`) |
+
+**Open:** none for S-132 or S-033. Two invariants stay review checks rather than tests: S-033 I5 for test/send logging and I6.
