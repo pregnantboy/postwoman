@@ -39,6 +39,16 @@ export const eligibleRecipients = (importId: number, ownerId: number, keepDuplic
   sql`SELECT row_no, recipient_normalised, params FROM (${classifiedRows(importId, ownerId)}) c WHERE status IN ${receives(keepDuplicates)}`;
 
 /**
+ * The rows materialise writes (S-053, SA-53 §8): those that get the email (`queued`) and those Review
+ * left out as blacklisted or unsubscribed (`skipped_*`), so the report shows them. Invalid rows and
+ * unsent repeats are not recipients and get no row. Columns as eligibleRecipients plus `status`.
+ */
+export const materialisedRecipients = (importId: number, ownerId: number, keepDuplicates: boolean): SQL => sql`
+  SELECT row_no, recipient_normalised, params,
+    CASE status WHEN 'blacklisted' THEN 'skipped_blacklisted' WHEN 'unsubscribed' THEN 'skipped_unsubscribed' ELSE 'queued' END AS status
+  FROM (${classifiedRows(importId, ownerId)}) c WHERE status IN ('blacklisted', 'unsubscribed') OR status IN ${receives(keepDuplicates)}`;
+
+/**
  * How many rows of the import get the email now (the send's will-receive, D-009), and how many of
  * those are outside the allowlist (D-101 (2); 0 when everyone is allowed).
  */
