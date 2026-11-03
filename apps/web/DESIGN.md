@@ -620,7 +620,7 @@ no preview beside the compose window (D-119).
 An alert dialog, `role="alertdialog"`, focus on Go back when it opens, backdrop clicks ignored. Order: title, error
 (if any, `tabindex="-1"`, takes focus), the envelope (From, Replies go to, To with the count and file, a "Starts now"
 stamp), then a dl of Campaign, Subject and Last test, then the D-106 note and checkbox when there's no current test,
-then a footer with Go back, "Once sending starts, you can't stop it or take emails back." (600, ink) and Send. The
+then a footer with Go back, "Emails already sent can't be taken back. You can stop the rest." (D-148) (600, ink) and Send. The
 summary is described with `aria-describedby` on the list and the note, never inside `AlertDialogDescription` (Known
 issue 1). Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` §2.
 
