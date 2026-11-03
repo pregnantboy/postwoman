@@ -79,4 +79,8 @@ test('the masthead opens without JS; a blank sender drops the name (D-148 (2))',
   await page.getByText('How to identify').click();
   await expect(page.getByText('Official website links end with .gov.sg')).toBeVisible();
   await page.screenshot({ path: `${dir}/fe104-unsubscribe-identify-1280.png` });
+  // The open panel is what could overflow a phone (UX-59).
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.screenshot({ path: `${dir}/fe104-unsubscribe-identify-320.png`, fullPage: true });
 });
