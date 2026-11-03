@@ -1,10 +1,11 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createDb, createRedis, createWriterDb, loadConfig, runMigrations, suppression } from '@postwoman/core';
+import { createDb, createRedis, createWriterDb, loadConfig, runMigrations, suppression, type DbWriter, type Redis } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
+import { unsubscribeRoutes } from './unsubscribe.js';
 
 // The citizen unsubscribe URL against real Postgres and Redis (S-070, D-147 (1), SA-53 §4-§6). No
 // cookie and no CSRF header anywhere: a citizen and a mail client have neither.
@@ -132,9 +133,92 @@ describe('/unsubscribe (S-070)', () => {
     expect(await active()).toHaveLength(1);
   });
 
+  it('the page: same-origin stylesheet and textures (cacheable), no inline style or script, the sender escaped, never the address (D-148)', async () => {
+    await q(`DELETE FROM email_templates`);
+    await q(`INSERT INTO email_templates (campaign_id, from_name) VALUES ($1, '<b>Ministry & Co</b>')`, [campaign]);
+    const html = await (await fetch(url(token()))).text();
+    expect(html).toContain('<title>Unsubscribe from these emails? - Postman</title>');
+    expect(html).toContain('You’ll stop getting emails from the &#60;b&#62;Ministry &#38; Co&#60;/b&#62; team that sent you this one.');
+    expect(html).not.toContain('tan@example.com');
+    expect(html).not.toMatch(/<script|<style|style="/);
+    const css = /<link rel="stylesheet" href="([^"]+)">/.exec(html)![1]!;
+    expect(css).toMatch(/^\/unsubscribe\/page\.css\?v=[0-9a-f]{12}$/);
+    const sheet = await fetch(`${base}${css}`);
+    expect([sheet.status, sheet.headers.get('content-type'), sheet.headers.get('cache-control')]).toEqual([200, 'text/css; charset=utf-8', 'public, max-age=31536000, immutable']);
+    const body = await sheet.text();
+    expect(body).not.toMatch(/Bricolage|data:/); // system fonts; textures same-origin (D-147, img-src 'self')
+    for (const svg of ['fibre', 'grain']) {
+      expect(body).toContain(`/unsubscribe/${svg}.svg`);
+      const res = await fetch(`${base}/unsubscribe/${svg}.svg`);
+      expect([res.status, res.headers.get('content-type'), res.headers.get('cache-control')]).toEqual([200, 'image/svg+xml', 'public, max-age=86400']);
+    }
+    // A blank From name drops the name (D-148 (2)).
+    await q(`UPDATE email_templates SET from_name = '  ' WHERE campaign_id = $1`, [campaign]);
+    expect(await (await fetch(url(token()))).text()).toContain('You’ll stop getting emails from the team that sent you this one.');
+    const thanks = await (await form(token(), { action: 'unsubscribe' })).text();
+    expect(thanks).toContain('You won’t get more emails through Postman from the team that sent this one.');
+    expect(thanks).toContain('It helps the sender send better emails.');
+  });
+
+  it('a re-rendered reason keeps what was sent, escaped; the error is tied to the box', async () => {
+    const t = token();
+    await form(t, { action: 'unsubscribe' });
+    const html = await (await form(t, { action: 'reason', reason: 'other', other: '<i>' + 'x'.repeat(501) })).text();
+    expect(html).toContain('value="other" checked');
+    expect(html).toContain('&#60;i&#62;xxx');
+    expect(html).toContain('aria-describedby="other-err other-hint" aria-invalid="true"');
+    expect(html).toContain('Write your reason, or choose another option.');
+  });
+
   it('/unsubscribe/test is a fixed page that writes nothing; other /unsubscribe paths are not the SPA', async () => {
     expect(await state(await fetch(`${base}/unsubscribe/test`))).toEqual([200, 'test']);
     expect((await fetch(`${base}/unsubscribe/v2`)).status).toBe(404);
     expect(await active()).toEqual([]);
+  });
+});
+
+describe('/unsubscribe when Redis or the database fails: a page, never JSON (SA-57)', () => {
+  const broken = async (deps: { db?: DbWriter; redis?: Redis }) => {
+    const s = createApp({
+      logger: pino({ level: 'silent' }),
+      routes: (a) => unsubscribeRoutes(a, { db: db.db, redis, tokenKeys: config.UNSUBSCRIBE_TOKEN_KEYS, links: { contact: 'c', terms: 't', privacy: 'p' }, ...deps }),
+    }).listen(0);
+    return { at: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, close: () => s.close() };
+  };
+  const down = () => Promise.reject(new Error('down'));
+  const deadRedis = { eval: down, get: down, pttl: down } as unknown as Redis;
+  const deadDb = { execute: down, transaction: down } as unknown as DbWriter;
+  const post = (at: string, t: string, fields: Record<string, string>) =>
+    fetch(`${at}/unsubscribe?t=${t}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() });
+
+  it('Redis down: a page action is the error page and writes nothing; a bad token is still invalid; one-click still works', async () => {
+    const s = await broken({ redis: deadRedis });
+    try {
+      const res = await post(s.at, token(), { action: 'unsubscribe' });
+      expect(res.headers.get('content-type')).toMatch(/^text\/html/);
+      expect(await state(res)).toEqual([500, 'error']);
+      expect(await active()).toEqual([]);
+      expect(await state(await fetch(`${s.at}/unsubscribe?t=nope`))).toEqual([400, 'invalid']);
+      expect((await fetch(`${s.at}/unsubscribe?t=${token()}`, { method: 'POST', body: 'List-Unsubscribe=One-Click' })).status).toBe(200);
+    } finally {
+      s.close();
+    }
+  });
+
+  it('the database down: GET and each action answer their failure page; one-click a 500 in text', async () => {
+    const s = await broken({ db: deadDb });
+    try {
+      expect(await state(await fetch(`${s.at}/unsubscribe?t=${token()}`))).toEqual([500, 'error']);
+      expect(await state(await post(s.at, token(), { action: 'unsubscribe' }))).toEqual([500, 'error']);
+      expect(await state(await post(s.at, token(), { action: 'resubscribe' }))).toEqual([500, 'back-failed']);
+      const reason = await post(s.at, token(), { action: 'reason', reason: 'other', other: 'Too many' });
+      const html = await reason.text();
+      expect([reason.status, /data-state="([^"]+)"/.exec(html)?.[1]]).toEqual([500, 'reason-failed']);
+      expect(html).toContain('>Too many</textarea>');
+      const click = await fetch(`${s.at}/unsubscribe?t=${token()}`, { method: 'POST', body: 'List-Unsubscribe=One-Click' });
+      expect([click.status, click.headers.get('content-type')]).toEqual([500, 'text/plain; charset=utf-8']);
+    } finally {
+      s.close();
+    }
   });
 });

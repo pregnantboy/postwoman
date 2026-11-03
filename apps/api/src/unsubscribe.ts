@@ -1,96 +1,125 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Express, Request, Response } from 'express';
 import { z } from 'zod';
 import { suppression, type DbWriter, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 import { noBody, noParams, publicAccess, route } from './route.js';
+import { renderPage, type PageModel, type PageState } from './unsubscribe-page.js';
 
 // The citizen unsubscribe URL (S-070, D-147 (1), SA-53 §4-§6): one URL for the footer link, the
 // List-Unsubscribe header, the page and RFC 8058 one-click. Plain HTML from the api, no JS, no cookie,
 // no CSRF token: the token is the capability. GET only shows (link scanners GET every link); the
 // page's own forms POST `action=…`; any other POST is one-click. Every answer is a page (or, for
-// one-click, text), never the JSON error body. The page template itself is FE-104; until then each
-// state is a bare page carrying its name. Legacy: legacy/backend/src/core/routes/unsubscriber.routes.ts.
-
-export type PageState =
-  | 'landing'
-  | 'already'
-  | 'unsubscribed'
-  | 'reason-none'
-  | 'reason-error'
-  | 'reason-thanks'
-  | 'reason-failed'
-  | 'subscribed'
-  | 'back-failed'
-  | 'error'
-  | 'invalid'
-  | 'rate-limited'
-  | 'test';
+// one-click, text), never the JSON error body, whatever fails (SA-57). Legacy:
+// legacy/backend/src/core/routes/unsubscriber.routes.ts.
 
 const ACTIONS = ['unsubscribe', 'reason', 'resubscribe'] as const;
+type Action = (typeof ACTIONS)[number];
 // Mail clients and safe-link proxies add their own query params; a multipart one-click leaves no body.
 const anyQuery = z.looseObject({});
 const anyBody = z.unknown();
 const field = (body: unknown, key: string) => (body && typeof body === 'object' ? (body as Record<string, unknown>)[key] : undefined);
 
-function page(res: Response, status: number, state: PageState) {
-  res
-    .status(status)
-    .set({
-      'Cache-Control': 'no-store',
-      'X-Robots-Tag': 'noindex',
-      'Content-Security-Policy': "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-    })
-    .type('html')
-    .send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Unsubscribe - Postman</title></head><body><main data-state="${state}"></main></body></html>`);
-}
+// The page's stylesheet and paper textures (D-148): same-origin files, cacheable; the stylesheet's URL
+// carries its content hash, so a deploy is picked up at once. From the mockup CSS, pruned to this page.
+const DIR = new URL('../public/unsubscribe/', import.meta.url);
+const ASSETS = Object.fromEntries(
+  (
+    [
+      ['page.css', 'text/css; charset=utf-8'],
+      ['fibre.svg', 'image/svg+xml'],
+      ['grain.svg', 'image/svg+xml'],
+    ] as const
+  ).map(([name, type]) => [name, { body: readFileSync(new URL(name, DIR)), type }]),
+);
+const CSS_URL = `/unsubscribe/page.css?v=${createHash('sha256').update(ASSETS['page.css']!.body).digest('hex').slice(0, 12)}`;
+// No inline style or script anywhere; forms post only to this origin.
+const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+const NO_STORE = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 
-const text = (res: Response, status: number, body: string) => res.status(status).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).type('text/plain').send(body);
-
-/** A write failed: logged without the error itself, whose SQL parameters hold the address. */
+/** A write or a limiter failed: logged without the error itself, whose SQL parameters hold the address. */
 function failed(req: Request, err: unknown, what: string) {
   req.log.error({ errName: (err as { name?: unknown })?.name, errCode: (err as { code?: unknown })?.code }, `unsubscribe: ${what} failed`);
 }
+const text = (res: Response, status: number, body: string) => res.status(status).set(NO_STORE).type('text/plain').send(body);
+const isLimited = (err: unknown): err is { extra: { retryAfterSeconds: number } } =>
+  typeof (err as { extra?: { retryAfterSeconds?: unknown } })?.extra?.retryAfterSeconds === 'number';
+/** The page a failed action answers with: nothing was changed (one transaction per action, SA-53 §5). */
+const FAILED: Record<Action | 'show', PageState> = { show: 'error', unsubscribe: 'error', reason: 'reason-failed', resubscribe: 'back-failed' };
 
-export function unsubscribeRoutes(app: Express, { db, redis, tokenKeys }: { db: DbWriter; redis: Redis; tokenKeys: string }) {
+export function unsubscribeRoutes(
+  app: Express,
+  { db, redis, tokenKeys, links }: { db: DbWriter; redis: Redis; tokenKeys: string; links: PageModel['links'] },
+) {
   const keys = suppression.parseTokenKeys(tokenKeys);
+  const page = (res: Response, status: number, model: Omit<PageModel, 'links' | 'css'>) =>
+    res
+      .status(status)
+      .set({ ...NO_STORE, 'Content-Security-Policy': CSP })
+      .type('html')
+      .send(renderPage({ ...model, links, css: CSS_URL }));
 
-  /** Runs a limit; over it, answers the 429 (page or text) with Retry-After and returns false. */
-  const within = async (req: Request, res: Response, limit: (r: Redis, ip: string) => Promise<void>, asPage: boolean) => {
+  /** Counts against a per-IP limit; over it, answers the 429 (page or text) with Retry-After and returns false. */
+  const within = async (req: Request, res: Response, limit: (r: Redis, ip: string) => Promise<void>, asPage: boolean, url?: string) => {
     try {
       await limit(redis, req.ip ?? 'unknown');
       return true;
     } catch (err) {
-      const retry = (err as { extra?: { retryAfterSeconds?: number } }).extra?.retryAfterSeconds;
-      if (!retry) throw err;
+      if (!isLimited(err)) throw err;
       metric(req, 'unsubscribe_rate_limited');
-      res.set('Retry-After', String(retry));
-      if (asPage) page(res, 429, 'rate-limited');
+      res.set('Retry-After', String(err.extra.retryAfterSeconds));
+      if (asPage) page(res, 429, { state: 'rate-limited', url });
       else text(res, 429, 'Too many requests');
       return false;
     }
   };
-  /** Reads the token; a bad one counts against the IP and answers `invalid`. */
+  /** Reads the token; a bad one counts against the IP (best effort if Redis is down) and answers `invalid`. */
   const tokenOf = async (req: Request, res: Response, query: Record<string, unknown>, asPage: boolean) => {
     const t = suppression.readToken(keys, query.t);
     if (t) return t;
-    if (await within(req, res, suppression.limitBadToken, asPage)) {
-      if (asPage) page(res, 400, 'invalid');
+    let counted = true;
+    try {
+      counted = await within(req, res, suppression.limitBadToken, asPage);
+    } catch (err) {
+      failed(req, err, 'bad-token limit');
+    }
+    if (counted) {
+      if (asPage) page(res, 400, { state: 'invalid' });
       else text(res, 400, 'This link does not work');
     }
     return null;
   };
 
+  for (const name of Object.keys(ASSETS)) {
+    route(app, {
+      method: 'get', path: `/unsubscribe/${name}`, auth: 'public', access: publicAccess, params: noParams, query: anyQuery, body: noBody,
+      handler: (_input, _req, res) => {
+        const asset = ASSETS[name]!;
+        res.set('Cache-Control', name === 'page.css' ? 'public, max-age=31536000, immutable' : 'public, max-age=86400').type(asset.type).send(asset.body);
+      },
+    });
+  }
+
   route(app, {
     method: 'get', path: '/unsubscribe/test', auth: 'public', access: publicAccess, params: noParams, query: anyQuery, body: noBody,
     // Test emails link here: no token, nothing written (legacy Unsubscribe.tsx:48-50).
-    handler: (_input, _req, res) => page(res, 200, 'test'),
+    handler: (_input, _req, res) => page(res, 200, { state: 'test' }),
   });
 
   route(app, {
     method: 'get', path: '/unsubscribe', auth: 'public', access: publicAccess, params: noParams, query: anyQuery, body: noBody,
     handler: async ({ query }, req, res) => {
       const t = await tokenOf(req, res, query, true);
-      if (t) page(res, 200, (await suppression.isUnsubscribed(db, t)) ? 'already' : 'landing');
+      if (!t) return;
+      const url = `/unsubscribe?t=${query.t as string}`;
+      try {
+        const [unsubscribed, sender] = await Promise.all([suppression.isUnsubscribed(db, t), suppression.senderName(db, t.campaignId)]);
+        page(res, 200, { state: unsubscribed ? 'already' : 'landing', url, sender });
+      } catch (err) {
+        failed(req, err, 'show');
+        page(res, 500, { state: FAILED.show, url });
+      }
     },
   });
 
@@ -113,37 +142,30 @@ export function unsubscribeRoutes(app: Express, { db, redis, tokenKeys }: { db: 
         return text(res, 200, 'You are unsubscribed.');
       }
 
-      if (!(await within(req, res, suppression.limitPageAction, true))) return;
-      if (action === 'unsubscribe') {
-        try {
-          return page(res, 200, (await suppression.unsubscribe(db, t, 'link', ip)) === 'already' ? 'already' : 'unsubscribed');
-        } catch (err) {
-          failed(req, err, 'unsubscribe');
-          return page(res, 500, 'error');
-        }
-      }
-      if (action === 'resubscribe') {
-        try {
-          await suppression.resubscribe(db, t, ip);
-          return page(res, 200, 'subscribed');
-        } catch (err) {
-          failed(req, err, 'resubscribe');
-          return page(res, 500, 'back-failed');
-        }
-      }
-      // The optional reason (D-022): one code; "Another reason" needs its text, at most 500 characters.
-      const reason = suppression.UNSUBSCRIBE_REASONS.find((r) => r === field(body, 'reason'));
+      const url = `/unsubscribe?t=${query.t as string}`;
       const other = field(body, 'other');
-      const detail = typeof other === 'string' ? other.trim() : '';
-      if (!reason) return page(res, 400, 'reason-none');
-      if (reason === 'other' && (!detail || detail.length > 500)) return page(res, 400, 'reason-error');
+      const kept = { reason: String(field(body, 'reason') ?? ''), other: typeof other === 'string' ? other : '' };
+      let sender: string | null = null;
       try {
+        if (!(await within(req, res, suppression.limitPageAction, true, url))) return;
+        sender = await suppression.senderName(db, t.campaignId);
+        const show = (status: number, state: PageState) => page(res, status, { state, url, sender, ...kept });
+        if (action === 'unsubscribe') return show(200, (await suppression.unsubscribe(db, t, 'link', ip)) === 'already' ? 'already' : 'unsubscribed');
+        if (action === 'resubscribe') {
+          await suppression.resubscribe(db, t, ip);
+          return show(200, 'subscribed');
+        }
+        // The optional reason (D-022): one code; "Another reason" needs its text, at most 500 characters.
+        const reason = suppression.UNSUBSCRIBE_REASONS.find((r) => r === kept.reason);
+        const detail = kept.other.trim();
+        if (!reason) return show(400, 'reason-none');
+        if (reason === 'other' && (!detail || detail.length > 500)) return show(400, 'reason-error');
         const saved = await suppression.setReason(db, t, reason, reason === 'other' ? detail : null);
-        // Subscribed again in another tab, then sent the old form (SA-53 §5).
-        return saved === 'saved' ? page(res, 200, 'reason-thanks') : page(res, 409, 'subscribed');
+        // Subscribed again in another tab, then sent the old form: `subscribed`, nothing saved (D-148 (4)).
+        return saved === 'saved' ? show(200, 'reason-thanks') : show(409, 'subscribed');
       } catch (err) {
-        failed(req, err, 'reason');
-        return page(res, 500, 'reason-failed');
+        failed(req, err, action);
+        return page(res, 500, { state: FAILED[action], url, sender, ...kept });
       }
     },
   });

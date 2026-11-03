@@ -94,7 +94,12 @@ export function createApp({
     runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
     if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST });
-    unsubscribeRoutes(app, { db: auth.db, redis: auth.redis, tokenKeys: auth.config.UNSUBSCRIBE_TOKEN_KEYS });
+    unsubscribeRoutes(app, {
+      db: auth.db,
+      redis: auth.redis,
+      tokenKeys: auth.config.UNSUBSCRIBE_TOKEN_KEYS,
+      links: { contact: auth.config.CONTACT_URL, terms: auth.config.TERMS_URL, privacy: auth.config.PRIVACY_URL },
+    });
   }
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.

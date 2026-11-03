@@ -43,8 +43,8 @@ describe('renderEmail (S-034)', () => {
         'To change your appointment, visit HealthHub (https://www.healthhub.sg) or call 6123 4567.',
         'Ministry of Health',
         'Sent by Ministry of Health via Postman, the official tool government agencies use to email the public.',
+        'Don’t want emails like this? Unsubscribe: http://localhost:3000/unsubscribe/test',
         'This email may contain confidential or legally privileged information and any unauthorised use, retention, or disclosure is prohibited. If you are not the intended recipient, please delete it and notify the sender immediately.',
-        'Unsubscribe: http://localhost:3000/unsubscribe/test',
         'Built by Open Government Products',
       ].join('\n\n'),
     );

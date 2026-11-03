@@ -13,8 +13,8 @@ Ministry of Health
 
 Sent by Ministry of Health via Postman, the official tool government agencies use to email the public.
 
-This email may contain confidential or legally privileged information and any unauthorised use, retention, or disclosure is prohibited. If you are not the intended recipient, please delete it and notify the sender immediately.
+Don’t want emails like this? Unsubscribe: http://localhost:3000/unsubscribe/test
 
-Unsubscribe: http://localhost:3000/unsubscribe/test
+This email may contain confidential or legally privileged information and any unauthorised use, retention, or disclosure is prohibited. If you are not the intended recipient, please delete it and notify the sender immediately.
 
 Built by Open Government Products

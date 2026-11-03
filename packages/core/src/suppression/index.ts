@@ -76,3 +76,9 @@ const WINDOW_MS = 15 * 60_000;
 export const limitPageAction = (redis: Redis, ip: string) => hit(redis, `rl:unsub:ip:${ip}`, 300, WINDOW_MS);
 /** Invalid tokens, on the page and on one-click (SA-53 §6). */
 export const limitBadToken = (redis: Redis, ip: string) => hit(redis, `rl:unsub:bad:ip:${ip}`, 30, WINDOW_MS);
+
+/** The campaign's From name for the page's sentences, or null when blank or gone (D-148 (2)). */
+export async function senderName(db: DbWriter, campaignId: number): Promise<string | null> {
+  const { rows } = await db.execute(sql`SELECT from_name FROM email_templates WHERE campaign_id = ${campaignId}`);
+  return (rows[0] as { from_name: string | null } | undefined)?.from_name?.trim() || null;
+}

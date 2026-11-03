@@ -107,6 +107,8 @@ const FOOTER_NOTICE =
 const sentBy = (fromName: string | null) =>
   `Sent ${fromName?.trim() ? `by ${fromName.trim()} ` : ''}via Postman, the official tool government agencies use to email the public.`;
 const BUILT_BY = 'Built by Open Government Products';
+// Right after "Sent by", before the legal text; the link's padding is a 44 px tap area (UX-57, D-148).
+const UNSUBSCRIBE_ASK = 'Don’t want emails like this?';
 // Zero-width spacers so the masthead text doesn't follow the preheader into the inbox preview
 // (legacy email-theme.mustache:125-145).
 const SPACER = Array(20).fill('&#8199;&#65279;&#847;').join(' ');
@@ -115,7 +117,7 @@ const SPACER = Array(20).fill('&#8199;&#65279;&#847;').join(' ');
 export function renderEmail(fields: EmailThemeFields): ThemedEmail {
   const subject = textOf(fields.subject, false);
   const preheader = preheaderOf(fields.previewText && plainText(fields.previewText) ? fields.previewText : fields.body);
-  const text = [textOf(fields.body, true), sentBy(fields.fromName), FOOTER_NOTICE, `Unsubscribe: ${fields.unsubLink}`, BUILT_BY].join('\n\n');
+  const text = [textOf(fields.body, true), sentBy(fields.fromName), `${UNSUBSCRIBE_ASK} Unsubscribe: ${fields.unsubLink}`, FOOTER_NOTICE, BUILT_BY].join('\n\n');
   const html = `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
@@ -181,8 +183,8 @@ ${fields.body}
               <tr>
                 <td align="center" style="padding: 24px 24px 8px; font-size: 13px; line-height: 20px; color: #645a4c; text-align: center;">
                   <p style="margin: 0 0 12px;">${escape(sentBy(fields.fromName))}</p>
+                  <p style="margin: 0 0 12px;">${UNSUBSCRIBE_ASK} <a href="${escape(fields.unsubLink)}" style="display: inline-block; padding: 12px 4px; margin: -12px 0; color: #1f2f5c; text-decoration: underline; font-weight: 600;">Unsubscribe</a></p>
                   <p style="margin: 0 0 12px;">${FOOTER_NOTICE}</p>
-                  <p style="margin: 0 0 12px;"><a href="${escape(fields.unsubLink)}" style="color: #1f2f5c; text-decoration: underline; font-weight: 600;">Unsubscribe</a></p>
                   <p style="margin: 0;">${BUILT_BY}</p>
                 </td>
               </tr>
