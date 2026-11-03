@@ -429,6 +429,17 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 - **The citizen's address is never shown,** masked or not. The page shows only the sender name the token resolves to.
 - The wordmark is text, not a link: on this host its target would be the officer sign-in.
 - One primary per state. The tick beside the outcome h1 is decorative; the h1's words carry the outcome.
+- FE-103: the build has one "Tell us more" `<textarea name="other" id="other">` in every state, with `aria-invalid` and the
+  error in its `aria-describedby` only in `reason-error`. The mockup draws two (one per look); both carry `name="other"`.
+- FE-103: a reason POST after the citizen resubscribed in another tab (409 `not_unsubscribed`, SA-53 §5) renders
+  `subscribed` with no extra note: the page states the truth (they're subscribed), and the lost reason doesn't matter
+  to them.
+- FE-103: when the campaign's sender name is blank (as `sentBy()` allows), the sentences drop it: "You'll stop getting
+  emails from the team that sent you this one.", "You won't get more emails through Postman from the team that sent
+  this one.", "It helps the sender send better emails.", "You'll keep getting emails from the team that sent you this
+  one." (copy for the PM). Not drawn as its own state.
+- FE-103: the plain-text email part uses the curly apostrophe, as the HTML: "Don’t want emails like this? Unsubscribe:
+  <link>".
 - The radios are 20 px in 44 px rows (`.check`). The "Tell us more" box is a 500-character `<textarea>`, with the
   error above it as on every input.
 - Under the card, in muted: "Postman is how Singapore government agencies email the public." It replaces sign-in's

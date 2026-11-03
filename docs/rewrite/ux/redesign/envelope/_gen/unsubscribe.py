@@ -43,7 +43,7 @@ def other_box():
           <p class="hint" id="other-hint">Up to 500 characters. Don’t include personal details.</p>
           <p class="err" id="other-err" role="alert"{ds(['reason-error'])}>{ALERT}<span>Write your reason, or choose another option.</span></p>
           <textarea class="input" id="other" name="other" rows="3" maxlength="500" aria-describedby="other-hint"{ds(['reason', 'reason-failed'])}>You email me twice a week.</textarea>
-          <textarea class="input" rows="3" maxlength="500" aria-label="Tell us more" aria-invalid="true" aria-describedby="other-err other-hint"{ds(['reason-error'])}></textarea>
+          <textarea class="input" name="other" rows="3" maxlength="500" aria-label="Tell us more" aria-invalid="true" aria-describedby="other-err other-hint"{ds(['reason-error'])}></textarea>
         </div>'''
 
 
