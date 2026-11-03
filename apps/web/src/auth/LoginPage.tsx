@@ -113,6 +113,7 @@ export function LoginPage() {
 
   const sendCode = async (address: string, resend: boolean) => {
     setSending(true);
+    setError(null); // the earlier answer isn't this request's (D-138 (1))
     try {
       const sent = await api<{ email: string; expiresAt: number; resendAfterSeconds: number }>('POST', '/api/auth/otp', { email: address }, { on401: 'throw' });
       setEmail(sent.email);
@@ -165,6 +166,7 @@ export function LoginPage() {
       return fail(otp ? 'The code has 8 letters and numbers. Check your email and try again.' : 'Enter the code from your email.', 'code');
     }
     setSigningIn(true);
+    setError(null);
     try {
       await api('POST', '/api/auth/login', { email, otp }, { on401: 'throw' });
       // A session that ended without Sign out (closed tab, expired) leaves no addresses for the next officer.

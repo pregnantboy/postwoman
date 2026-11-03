@@ -17,7 +17,8 @@ const buttonVariants = cva(
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline: "border-input bg-card text-foreground hover:border-ink-soft hover:bg-muted",
         ghost: "text-muted-foreground hover:text-foreground hover:bg-muted",
-        link: "rounded-none text-primary underline underline-offset-[0.2em] hover:text-primary-hover hover:decoration-2",
+        // border-0: no transparent border for forced colours to draw as a box round a link (D-138 (2)).
+        link: "rounded-none border-0 text-primary underline underline-offset-[0.2em] hover:text-primary-hover hover:decoration-2",
       },
       size: {
         default: "h-10 px-4 text-sm",
@@ -34,7 +35,8 @@ const buttonVariants = cva(
       { variant: "link", className: "h-auto px-0" },
       {
         unavailable: true,
-        className: "border-border bg-muted text-muted-foreground shadow-none hover:border-border hover:bg-muted hover:text-muted-foreground aria-disabled:bg-muted",
+        // Forced colours drop the fill, so unavailable says so in GrayText (D-138 (2)).
+        className: "border-border bg-muted text-muted-foreground shadow-none hover:border-border hover:bg-muted hover:text-muted-foreground aria-disabled:bg-muted forced-colors:border-[GrayText] forced-colors:text-[GrayText]",
       },
     ],
     defaultVariants: {

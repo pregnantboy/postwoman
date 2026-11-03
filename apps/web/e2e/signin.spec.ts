@@ -114,9 +114,13 @@ test('busy buttons stay focusable, say why, and ignore a second press', async ({
   const otp = held((r) => r.fulfill({ json: sent }));
   await page.route('/api/auth/otp', otp.handler);
   await page.goto('/login');
+  await emailField(page).fill('someone@evilgov.sg');
+  await emailField(page).press('Enter');
+  await expect(alert(page)).toBeVisible();
   await emailField(page).fill(EMAIL);
   await emailField(page).press('Enter'); // Enter submits: a form, not a click handler
   const sending = page.getByRole('button', { name: 'Sending code…' });
+  await expect(alert(page), 'the earlier answer goes when a request starts (D-138 (1))').toHaveCount(0);
   await expect(sending).toHaveAttribute('aria-disabled', 'true');
   await expect(sending).not.toHaveAttribute('disabled');
   await sending.focus();
@@ -133,6 +137,7 @@ test('busy buttons stay focusable, say why, and ignore a second press', async ({
   await page.getByRole('button', { name: 'Sign in' }).click();
   const signingIn = page.getByRole('button', { name: 'Signing in…' });
   await expect(signingIn).toHaveAttribute('aria-disabled', 'true');
+  await expect(alert(page)).toHaveCount(0);
   await signingIn.click({ force: true });
   await codeField(page).press('Enter');
   login.release();
