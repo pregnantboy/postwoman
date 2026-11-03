@@ -542,7 +542,8 @@ so FE-86's uncommitted edits are excluded), `VITE_EDITOR_HARNESS=1 vite build`, 
 - Sign-in route: `LoginPage.tsx` imports only `@/lib/utils` (`cn`) and `shell.js` (`PaperCard`, already on `/`); no
   package change in `apps/web/package.json`. Its source and `shell.tsx` use no character outside the latin subset's
   `unicode-range`, so `/login` still loads one font file (the three woff2 files are byte-identical to d21d225).
-- Home JS has 2.8 kB left: the next sizeable addition to `/` needs a lazy route first (D-111 (7)).
+- Home JS has 2.8 kB left. D-142: anything adding more than about 1 kB gzip to `/` first needs a lazy route, or names
+  what it removes.
 
 ## 2. Accounts and environments
 
