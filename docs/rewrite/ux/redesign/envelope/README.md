@@ -427,8 +427,9 @@ unsubscribes ("Proceed to unsubscribe"). It shows a hero image, "Excellent choic
 **Email footer.** The Unsubscribe link moves up from below the confidentiality sentence. It now sits right after
 "Sent by …", as "Don't want emails like this? Unsubscribe", so citizens don't have to read past the legal text to find
 it. The link has 12 px of padding above and below (a 44 px tap area on phones), offset by a -12 px margin. Outlook
-desktop (Word) and maybe Outlook.com drop the negative margin, so there the line is 24 px taller; harmless, for IE-50 to
-note. The
+desktop (Word) ignores both on an inline link, so there it is a plain link; Outlook.com may drop the margin, making the
+line 24 px taller (IE-50: harmless). Check Gmail's tap area and the muted footer text in dark mode in the client check.
+The mockup URLs (`/u/<token>`) are placeholders: IE-50 recommends the token in the query (`?t=`), pending SA-53. The
 plain-text part (`theme/index.ts:118`) should match: `Don't want emails like this? Unsubscribe: <link>`. `email.html`
 grows by 62 bytes (7.46 kB). The List-Unsubscribe headers aren't visual; IE-50 reviews them with SA-53's ruling.
 
