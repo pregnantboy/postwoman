@@ -10,21 +10,25 @@ import type { DbWriter } from '../db/index.js';
 // the flip (arch §5.4).
 
 /**
- * `import_rows` of one import with a `status` column. Unsubscribes are those in the scope the
- * suppression policy enforces for one-off imports (ADR-0003: the officer's own, D-022).
+ * Who is left out of a send, in one place, so Review, the send (materialise) and Resume (the retry run)
+ * can't drift apart (SA-57): the global blacklist (S-063), then the unsubscribes in the scope the
+ * suppression policy enforces for one-off imports (ADR-0003: the officer's own, D-022). Join these to
+ * a query with the normalised address in `address`; SKIP_STATUS is then 'blacklisted', 'unsubscribed'
+ * or NULL. Aliases `sb` and `ss` are taken.
  */
+export const suppressionJoins = (address: SQL, ownerId: number | string): SQL => sql`
+  LEFT JOIN email_blacklist sb ON sb.recipient_normalised = ${address}
+  LEFT JOIN suppressions ss ON ss.scope_type = 'officer' AND ss.scope_id = ${ownerId} AND ss.lifted_at IS NULL
+    AND ss.recipient_normalised = ${address}
+    AND EXISTS (SELECT 1 FROM suppression_policy p WHERE p.campaign_target_type = 'import' AND p.records_scope = 'officer' AND p.enforced)`;
+export const SKIP_STATUS: SQL = sql`CASE WHEN sb.recipient_normalised IS NOT NULL THEN 'blacklisted' WHEN ss.id IS NOT NULL THEN 'unsubscribed' END`;
+
+/** `import_rows` of one import with a `status` column: invalid, then the skip rule (suppressionJoins), then duplicate. */
 export const classifiedRows = (importId: number, ownerId: number): SQL => sql`
   SELECT r.row_no, r.recipient_normalised, r.params, r.reason,
     CASE WHEN r.problem = 'invalid' THEN 'invalid'
-         WHEN b.recipient_normalised IS NOT NULL THEN 'blacklisted'
-         WHEN s.id IS NOT NULL THEN 'unsubscribed'
-         WHEN r.problem = 'duplicate' THEN 'duplicate'
-         ELSE 'ok' END AS status
-  FROM import_rows r
-  LEFT JOIN email_blacklist b ON b.recipient_normalised = r.recipient_normalised
-  LEFT JOIN suppressions s ON s.scope_type = 'officer' AND s.scope_id = ${ownerId} AND s.lifted_at IS NULL
-    AND s.recipient_normalised = r.recipient_normalised
-    AND EXISTS (SELECT 1 FROM suppression_policy p WHERE p.campaign_target_type = 'import' AND p.records_scope = 'officer' AND p.enforced)
+         ELSE coalesce(${SKIP_STATUS}, CASE WHEN r.problem = 'duplicate' THEN 'duplicate' ELSE 'ok' END) END AS status
+  FROM import_rows r ${suppressionJoins(sql`r.recipient_normalised`, ownerId)}
   WHERE r.import_id = ${importId}`;
 
 /** Statuses that get the email. */

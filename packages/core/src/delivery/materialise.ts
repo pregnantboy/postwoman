@@ -158,11 +158,9 @@ async function requeueBatch(tx: Tx, runId: number, run: Run, last: number, chunk
       SELECT d.id, d.queued_at, d.status AS old, d.import_row_no, d.recipient FROM deliveries d, f
       WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.id IN (SELECT id FROM pick) ORDER BY d.id FOR UPDATE OF d),
     cls AS (
-      SELECT o.*, CASE WHEN b.recipient_normalised IS NOT NULL THEN 'skipped_blacklisted' WHEN s.id IS NOT NULL THEN 'skipped_unsubscribed' ELSE 'queued' END AS new
-      FROM o
-      LEFT JOIN email_blacklist b ON b.recipient_normalised = o.recipient
-      LEFT JOIN suppressions s ON s.scope_type = 'officer' AND s.scope_id = ${run.owner_user_id} AND s.lifted_at IS NULL AND s.recipient_normalised = o.recipient
-        AND EXISTS (SELECT 1 FROM suppression_policy p WHERE p.campaign_target_type = 'import' AND p.records_scope = 'officer' AND p.enforced)),
+      -- Review's own skip rule (recipients.suppressionJoins), so Resume can't drift from it (SA-57).
+      SELECT o.*, coalesce('skipped_' || ${recipients.SKIP_STATUS}, 'queued') AS new
+      FROM o ${recipients.suppressionJoins(sql`o.recipient`, run.owner_user_id)}),
     num AS (
       SELECT cls.*, CASE WHEN new = 'queued' THEN (${run.queued_count} + count(*) FILTER (WHERE new = 'queued') OVER (ORDER BY import_row_no) - 1) / ${chunkSize} ELSE -1 END AS chunk
       FROM cls)

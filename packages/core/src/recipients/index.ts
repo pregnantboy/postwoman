@@ -9,7 +9,7 @@ import { imports, mailingLists } from './schema.js';
 
 export { UNSUBSCRIBE_REASONS } from './schema.js';
 
-export { blacklisted, classifiedRows, csvCell, downloadRows, eligibleCount, eligibleRecipients, materialisedRecipients, recipientRow, recipientRows, review, ROWS_LIMIT } from './review.js';
+export { blacklisted, classifiedRows, SKIP_STATUS, suppressionJoins, csvCell, downloadRows, eligibleCount, eligibleRecipients, materialisedRecipients, recipientRow, recipientRows, review, ROWS_LIMIT } from './review.js';
 export { abandonImport, enqueueImport, failImport, IMPORT_JOB, lockCampaignImports, runImport, type ImportDeps } from './import.js';
 
 /** True if the officer owns this mailing list and it isn't deleted. Pass the writer (arch §5.4). */
