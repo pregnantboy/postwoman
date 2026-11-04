@@ -82,9 +82,9 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| PM-7 | Rulings and decision log | SA-53, SA-54, IE-47 and their cross-reviews; messages | `decisions.md` | Each note ruled before its build starts; every disagreement settled and logged objectively | ongoing (D-146, D-147) |
+| PM-7 | Rulings and decision log | SA-53, SA-54, IE-47 and their cross-reviews; messages | `decisions.md` | Each note ruled before its build starts; every disagreement settled and logged objectively | ongoing (D-146 to D-149) |
 | PM-8 | Human gate on the wave 1 mockups | UX-57 (first), UX-58; FE-97, FE-103, SA-56, IE-50 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the unsubscribe page, footer or status-page states | done (D-148: go, as drawn) |
-| PM-9 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md` (stop is now possible; unsubscribe built), `legacy-inventory.md` | Statuses and AC match what was built | todo |
+| PM-9 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md` (stop is now possible; unsubscribe built), `legacy-inventory.md` | Statuses and AC match what was built | in part: statuses "built, awaiting stack run"; set done after SA-58 |
 | PM-10 | Plan wave 2 | wave 1 outcome | `tasks.md` wave 2 tables | Written after wave 1 lands, not before | todo |
 
 ## Wave 1: system-architect

@@ -45,7 +45,7 @@ upload, and the real delivery state is shown, never an optimistic one.
 - Recipients come from Excel-made CSV files of up to 1M rows and 200 MB, with personalisation
   columns used as `{{fields}}` in the message (D-022, D-083).
 - One campaign page holds the whole job as a checklist: To, From, Message, Test, then Send
-  (D-090, D-095). Sending can't be stopped once started this release (D-098).
+  (D-090, D-095). Sending can be stopped and resumed; a send halts itself on too many bounces (D-147).
 - A test send is recommended, not required; skipping it needs an explicit acknowledgement (D-106).
 - Email only, via Amazon SES (D-015). SMS, Telegram, WhatsApp and demo campaigns are dropped.
 
@@ -54,7 +54,9 @@ upload, and the real delivery state is shown, never an optimistic one.
 - Built: sign-in, campaign list, campaign page, rich-text editor with Word paste and tables,
   CSV upload and review (invalid, repeated, unsubscribed and blacklisted rows), test send, send
   with confirmation, sending status with delivery, bounce and complaint counts, citizen email theme.
-- Planned (backlog): schedule, stop, retry, report export, unsubscribe page, mailing lists,
+- Built in P0 wave 1 (D-146 to D-149, awaiting the stack run): stop and resume, auto-halt on
+  bounces, delivery report CSV, global blacklist, one-click unsubscribe with a no-JS citizen page.
+- Planned (backlog): schedule, mailing lists,
   password-protected email, programmatic API, documentation site (S-103), analytics (S-104).
 - Images in a message load only from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg
   or api.postman.gov.sg over https (S-033, D-134). A draft with any other image still saves; test

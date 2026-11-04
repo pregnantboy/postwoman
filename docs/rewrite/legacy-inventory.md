@@ -82,7 +82,7 @@ Supporting surveys (full file lists, line refs):
 | F-45 | Send rate: email fixed 225/s; SMS officer-set (default 10/s, no max); Telegram ≤ 30/s; one campaign per credential at a time | email, sms, telegram | `FE/components/common/send-rate/SendRate.tsx`, `BE/sms/routes/sms-campaign.routes.ts`, `legacy/docs/sending.md` | M | **drop** (D-015) for SMS/Telegram; email rate becomes the account-wide SES limiter (D-028) | Email was fixed at 225/s in legacy. |
 | F-46 | Schedule, reschedule, cancel scheduled campaign (returns to draft) | email, sms, telegram | `FE/components/dashboard/create/scheduling-modal/SchedulingModal.tsx`, `FE/components/common/CampaignScheduledInfo/CampaignScheduledInfo.tsx`, `BE/core/routes/campaign.routes.ts` (`/cancel`) | M | change | Show timezone (SGT); keep custom send rate on scheduled sends (today forced to 0). |
 | F-47 | Queue wait estimate when a credential is busy ("queued ahead, ~N min") | sms, telegram | `FE/components/common/progress-details/ProgressDetails.tsx` | L | **drop** (D-015) | |
-| F-48 | Auto-halt on bounces (> 10 and > 10% hard bounces) | email | `WK/core/loaders/message-worker/*`, `legacy/docs/sending.md` | M | change | Keep the safety valve; give officers a next step instead of the "contact us" dead end (UX-1). |
+| F-48 | Auto-halt on bounces (> 10 and > 10% hard bounces) | email | `WK/core/loaders/message-worker/*`, `legacy/docs/sending.md` | M | change | Keep the safety valve; give officers a next step instead of the "contact us" dead end (UX-1). Built in P0 wave 1 (S-057): halts at > 10 and > 5% (D-147 (5)), with next steps on the status page. |
 | F-49 | Completion/halt notification email (scheduled or halted campaigns only) | all | `WK/core/loaders/message-worker/index.ts#finalize` | M | rebuild | |
 
 ## 6. Tracking and reports
@@ -91,15 +91,15 @@ Supporting surveys (full file lists, line refs):
 |---|---|---|---|---|---|---|
 | F-50 | Live progress and stats (sent / error / unsent / invalid / delivered / unsubscribed), polled every 2 s | all | `FE/components/custom-hooks/use-poll-campaign-stats.ts`, `FE/components/common/progress-details/ProgressDetails.tsx`, `BE/*/routes/*-campaign.routes.ts` (`/stats`) | H | change | Fix the false "has been sent" state before first poll (UX-1). |
 | F-51 | Retry / resume errored and unsent messages | all | `FE/components/common/progress-details/ProgressDetails.tsx`, `BE/*/routes/*-campaign.routes.ts` (`/retry`) | M | rebuild | |
-| F-52 | Delivery report CSV export; expires 30 days after sending (redaction) | all | `FE/components/common/export-recipients/ExportRecipients.tsx`, `BE/core/middlewares/campaign.middleware.ts#isCampaignRedacted` | H | rebuild | 30-day retention is a data-protection rule; keep. Legacy reports are not ported (D-045). |
+| F-52 | Delivery report CSV export; expires 30 days after sending (redaction) | all | `FE/components/common/export-recipients/ExportRecipients.tsx`, `BE/core/middlewares/campaign.middleware.ts#isCampaignRedacted` | H | rebuild | 30-day retention is a data-protection rule; keep. Legacy reports are not ported (D-045). Built in P0 wave 1 (S-062): streamed CSV, plain-word statuses (D-149 (4)). |
 | F-53 | Provider delivery callbacks: SES via SNS, SendGrid (fallback), Twilio, Telegram bot, WhatsApp | all | `BE/email/routes/email-callback.routes.ts`, `BE/email/utils/callback/parsers/ses.ts`, `BE/sms/routes/sms-callback.routes.ts`, `BE/telegram/routes/telegram-callback.routes.ts`, `BE/govsg/routes/govsg-callback.routes.ts` | H | change | Postwoman: SES events only, via SNS → SQS with no public callback endpoint (D-006); fix complaint → blacklist bug (`ses.ts:221-229`, FE-1). Twilio, Telegram, WhatsApp and SendGrid callbacks dropped (D-010, D-011, D-015). |
-| F-54 | Email blacklist (hard bounces + complaints suppress future sends globally) | email | `BE/email/utils/callback/query.ts`, enqueue SQL in `BE/database/migrations/` | H | rebuild | |
+| F-54 | Email blacklist (hard bounces + complaints suppress future sends globally) | email | `BE/email/utils/callback/query.ts`, enqueue SQL in `BE/database/migrations/` | H | rebuild | Built in P0 wave 1 (S-063); test sends to a blacklisted address are refused (D-147 (3)). |
 
 ## 7. Citizen-facing
 
 | ID | Feature | Channel | Legacy code path | Weight | Disposition | Notes |
 |---|---|---|---|---|---|---|
-| F-55 | Unsubscribe page with reason + "subscribe me back"; `List-Unsubscribe` header; HMAC links | email | `FE/components/unsubscribe/Unsubscribe.tsx`, `BE/core/routes/unsubscriber.routes.ts`, `BE/core/services/unsubscriber.service.ts` | H | change | Links in already-sent emails must keep working. **Today unsubscribing does not stop future sends** (only the blacklist does). Human direction (D-013): unsubscribe is per **mailing list** (new feature M-01) and stops future sends to that list; add RFC 8058 one-click. |
+| F-55 | Unsubscribe page with reason + "subscribe me back"; `List-Unsubscribe` header; HMAC links | email | `FE/components/unsubscribe/Unsubscribe.tsx`, `BE/core/routes/unsubscriber.routes.ts`, `BE/core/services/unsubscriber.service.ts` | H | change | Links in already-sent emails must keep working. **Today unsubscribing does not stop future sends** (only the blacklist does). Human direction (D-013): unsubscribe is per **mailing list** (new feature M-01) and stops future sends to that list; add RFC 8058 one-click. Built in P0 wave 1 (S-070): one-click, no-JS citizen page, officer scope until lists land (D-146, D-147). |
 | F-56 | Weekly unsubscribe digest to officers ("use your judgment") | email | `legacy/sst/packages/functions/src/cron-jobs/unsub-digest/*` | M | change | Becomes a per-list unsubscribe digest (D-013). |
 | F-57 | Telegram subscriber bot (`/start`, share contact, `/updatenumber`, `/help`) | telegram | `BE/telegram/utils/callback/handlers/*.ts`, `BE/telegram/services/telegram-callback.service.ts` | L | **drop** (D-010) | |
 | F-58 | Public common-attachment download links | email | `BE/core/routes/common-attachment.routes.ts` | M | change | Links in sent emails must keep resolving; serve as download with safe content type. |
@@ -140,7 +140,7 @@ Supporting surveys (full file lists, line refs):
 | F-92 | In-app announcement modal (per-user dismissal) | all | `FE/components/dashboard/campaigns/announcement-modal/*`, `BE/core/routes/settings.routes.ts` (`/announcement-version`), `legacy/docs/creating-announcements.md` | L | change | Merge with F-91 into one admin-managed notice mechanism. |
 | F-93 | Post-send FormSG feedback modal | email, sms, telegram | `FE/components/common/feedback-modal/FeedbackModal.tsx` | L | change | Opens even when the send failed (UX-1). Show only after a confirmed successful send. |
 | F-94 | Navigation, guide, feature request, contact-us links | all | `FE/components/common/nav-bar/NavBar.tsx`, `FE/locales/en/messages.po` (`link.*`) | M | rebuild | |
-| F-95 | Weekly redaction digest (reports expiring in 7–14 days) | all | `legacy/sst/packages/functions/src/cron-jobs/redaction-digest/*` | M | rebuild | |
+| F-95 | Weekly redaction digest (reports expiring in 7–14 days) | all | `legacy/sst/packages/functions/src/cron-jobs/redaction-digest/*` | M | rebuild | Built in P0 wave 1 (D-149 (5)); kept in its own commit while its wave is open. |
 | F-96 | Error page | all | `FE/components/error/Error.tsx` | L | rebuild | Also fix unknown dashboard routes rendering blank (`FE/components/dashboard/Dashboard.tsx`). |
 
 ## 12. Not carried over (not officer features)
@@ -163,7 +163,7 @@ stats refresh, `PUT /settings/demo`. Evidence: `notes/product-manager-frontend-s
 | G-01 | Teams / shared campaigns / roles | Owner-only checks in `BE/core/middlewares/campaign.middleware.ts`; UX-1 | New scope, **post-MVP** (D-014). |
 | M-01 | **Mailing lists**: officers keep named recipient lists; campaigns can target a list; citizens unsubscribe per list | Legacy had managed lists and removed them (`BE/database/migrations/20230710095720-remove-managed-list.js`) | New scope from the human (D-013). Open details in Q-008. |
 | G-02 | Admin console for OGP ops (whitelist, from addresses, logos, banners, flags) | Done by scripts and FormSG today (F-05, F-80, F-81, F-91) | New scope. |
-| G-03 | Halt / pause a sending campaign | No UI; only "Halted" display (`FE/components/common/progress-details/ProgressDetails.tsx`); unused GA event `PAUSE_SENDING` | New scope, **in MVP** (D-022); officers cannot stop a wrong send today. |
+| G-03 | Halt / pause a sending campaign | No UI; only "Halted" display (`FE/components/common/progress-details/ProgressDetails.tsx`); unused GA event `PAUSE_SENDING` | New scope, **in MVP** (D-022); officers cannot stop a wrong send today. Built in P0 wave 1 (S-055): Stop and Resume (D-147 (6)). |
 
 ## Summary by weight
 
