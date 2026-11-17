@@ -862,3 +862,21 @@ citizen lifts". E7 is no longer a review check. Gaps sent to fullstack-engineer 
 | `send.spec.ts:52` (From reason) on the void run | contention | `FromSection.tsx:78-80`; helper `send.spec.ts:30` | From stays open, with its own alert, when a save fails: correct. The helper never checks From closed, so a slow or failed save showed 22 lines later. Hardening only |
 | `sheet.spec.ts:120` (toolbar moved 20 px) | contention, likely | `sheet.spec.ts:127-132` | Idle boxes measured right after `body.waitFor()`, before the page has settled; a line arriving above the sheet shifts it, not the wake. Hardening: wait for the page to settle before measuring |
 | `test-send.spec.ts:70` (empty preview) | contention | | Empty = still loading; a failed preview shows the D-128 (3) note, and no row change precedes it |
+
+### SA-58 re-check: D-152 batch (27f5499, 362d0a4, d2359fc; results 37c3cde)
+
+Author's runs at d2359fc: lint, typecheck, unit 736, int **298 passed, 5 skipped**; stack `send.spec.ts` + `sheet.spec.ts` 14 passed,
+`sheet.spec.ts --repeat-each=10` 60 passed; `MATERIALISE_1M` 13.9 s; `REPORT_1M` 1M rows, 47.9 s, api RSS +10.2 MB. I read the diffs.
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| Lock order (27f5499) | pass | `delivery/send.ts` `finishRun`; `materialise.ts` last transaction; `control.int.test.ts` "D-152: campaign before run" (two) | Both take the campaign FOR NO KEY UPDATE before the run. Every path is now campaign, run, deliveries. The tests hold Stop's locks on one connection against the real `finishRun` and `materialise`; they failed with 40P01 before the fix (author) |
+| G1 (K3) | pass | `apps/api/src/auth.int.test.ts` sign-in code; `test-send.int.test.ts` every test mail | `buildEmail` of the captured mail has no `Headers`. A fair proxy: `buildEmail` adds headers only when the mail carries them |
+| G2 (K20) | pass | `apps/api/src/run.int.test.ts` "report.csv past one page"; on demand `e2e-stack/report-1m.spec.ts` (3f3eb7e) | Routine: 20,001 rows numbered 2..40,002 step 2, exact sequence, so the keyset (not an offset) crosses two page boundaries. 1M: every row once, in order, first byte 18-115 ms |
+| G3 (K21) | pass | `packages/core/src/delivery/retention.int.test.ts` first test | The redacted campaign's suppression and a blacklist row are unchanged after redaction |
+| G4 (K23) | pass | `apps/api/src/unsubscribe.int.test.ts` first test | Whole CSP `toBe` the ruled string |
+| Resume stand-in | pass | `retention.int.test.ts` "a Resume racing the night" | Takes FOR NO KEY UPDATE, the lock Resume takes |
+| Hardening (d2359fc) | pass | `send.spec.ts` `readyCampaign`; `sheet.spec.ts` toolbar test | From closed before moving on; Send visible and fonts ready before the idle measure |
+| Full stack run at the final code | **open** | | 27f5499 changes `packages/core` (every run's finish, materialise's end), which `stop.spec.ts`, `run-status.spec.ts` and `send.spec.ts` go through. D-144 (4) and the sweep need one clean full stack run; the last was at 063a81d. Requested from fullstack-engineer at d2359fc |
+
+**Gaps G1-G4: closed.** SA-58 closes when the full stack run at d2359fc is clean.
