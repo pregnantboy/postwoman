@@ -95,8 +95,8 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | SA-54 | Run-engine design note (S-055, S-057, S-062) | arch §6.1–6.5, §7; D-022 (stop, unconfirmed), D-098 (3), D-146 (b)(d)(e); `apps/worker/src/send.ts`; `packages/core/src/delivery/send.ts`, `run-status.ts`, `reconcile.ts`, `stats.ts`; `legacy/docs/sending.md` | `docs/rewrite/notes/system-architect-wave1-engine.md` | Rules on: run states (Stopping, Stopped, Halted) and transitions; how Stop holds every message not yet handed to SES and how "no SES call later than 5 s after Stop (p95)" is measured on the stack; Resume semantics; halt thresholds (> 10 and > 10% hard bounces) and when they are evaluated; report CSV columns, the `skipped_*` rows, streaming for 1M rows; 30-day deletion job and weekly digest; data for migration `0011`; legacy cited; sent to infra-expert and `main` | done (fc21b32, b560f5e; D-147) |
 | SA-55 | Cross-review IE-47 | infra-expert's IE-47 | message to infra-expert and `main` | Agree or disagree per point | done (agrees; 6b938ed) |
 | SA-56 | Drift check of the wave 1 mockups | UX-57, UX-58; checklist; SA-53, SA-54 as ruled | messages; checklist additions (section K) | Every safety behaviour and copy meaning kept or a deliberate change sent to `main`; new invariants added (one-click POST works without JS or cookies; Stop holds within 5 s; halted runs never resume unasked; report shows skipped rows) | done (857c864, 2c4e420; items ruled by PM) |
-| SA-57 | Review wave 1 build ranges | FE-94..FE-99, FE-100..FE-105 commits | messages to the author and `main` | Pass/fail with file:line; no behaviour change outside the rulings | in progress (6f0afec, 9cebd28, 8fdfcd1 pass) |
-| SA-58 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first-run | in progress (human go 2026-11-17) |
+| SA-57 | Review wave 1 build ranges | FE-94..FE-99, FE-100..FE-105 commits | messages to the author and `main` | Pass/fail with file:line; no behaviour change outside the rulings | done (063a81d and 27f5499 reviewed, D-152) |
+| SA-58 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first-run | done (4cd56af: 0 fail, 0 gap at d2359fc; stack 59/0 in 49849e0) |
 
 ## Wave 1: infra-expert
 
@@ -128,7 +128,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | FE-96 | Build S-062 report export and retention | SA-54, IE-47 as ruled | `packages/core/src/delivery/report*.ts`, api report route, nightly jobs, tests | CSV with recipient, status, reason, time, incl. `skipped_*` rows; streams 1M rows; recipient data deleted 30 days after sending; weekly digest; no UI yet | built (a053127, b2598f3, bd7b309; SA-57 pass); 1M export waits for the stack run |
 | FE-97 | Buildability check of UX-58 | `status.html`; IE-49 | message to ux-designer and `main` | Each state mapped to code and API; anything unbuildable or over budget named with an option | done (all buildable; PM rulings sent) |
 | FE-98 | Status page in Envelope (after PM-8) | `status.html` as approved | `RunStatus.tsx`, `StatusBadge.tsx`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | built (02a209a, d9fbe49; SA-57 and UX-59 pass) |
-| FE-99 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; lint, typecheck, unit, stack e2e and budgets green | in progress (b7a10fe, 51e9688, 404f5aa; UX-60 copy pending) |
+| FE-99 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; lint, typecheck, unit, stack e2e and budgets green | done (063a81d, 27f5499; all gates green at d2359fc, 49849e0) |
 
 ## Wave 1: fullstack-engineer-2 (S-070, S-063, S-053; unsubscribe page, footer)
 
@@ -139,7 +139,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | FE-102 | Build S-070 server half | SA-53, IE-47 as ruled | `apps/api/src/` unsubscribe routes, `packages/core/src/suppression/`, send path headers, `packages/contracts/`, tests | Opaque per-delivery tokens; `List-Unsubscribe` and `List-Unsubscribe-Post` on every campaign email; POST works without JS or cookies; officer-scope suppression written and audited; subscribe-back lifts it; per-IP 429; placeholder link gone; no page UI yet | done (da9bdc0, 9b28433, 599f610; SA-57 pass) |
 | FE-103 | Buildability check of UX-57 | `unsubscribe.html`, `email.html` footer; IE-49 | message to ux-designer and `main` | Each state mapped to code; lazy-route plan; footer mapped to `theme/index.ts`; risks named with options | done (all states buildable as api HTML; PM rulings sent) |
 | FE-104 | Unsubscribe page and footer (after PM-8) | `unsubscribe.html`, `email.html` as approved; D-147 (1) | api route + plain-HTML template, `packages/templating/src/theme/`, tests | Served by the api with no JS (D-147); every state at 1280 and 320; works at 320 with no sign-in; snapshot and fake-inbox render checked; mocked e2e, axe, screenshots | built (9a427cd, 4b95bcb; SA-57 and UX-59 pass); fake-inbox render waits for the stack run |
-| FE-105 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing to `main`; gates green | in progress (66953e8, 134cc31 fixed SA-57 and UX-59 items) |
+| FE-105 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing to `main`; gates green | done (gates green at d2359fc, 49849e0) |
 
 # S-132 + S-033 (D-132): remaining surfaces in Envelope, server-side image hosts
 
