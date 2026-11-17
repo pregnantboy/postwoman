@@ -126,6 +126,9 @@ test('nothing in the toolbar moves when the editor wakes (D-133 (6))', async ({ 
   await page.mouse.move(0, 0);
   await page.goto(`/campaigns/${await draft(page, '<p>Start</p>')}`);
   await body(page).waitFor();
+  // The page has settled (Send is there, fonts are in) before the idle boxes are measured.
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const boxes = () =>
     toolbar(page)
       .getByRole('button')

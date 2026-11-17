@@ -28,6 +28,8 @@ async function readyCampaign(page: Page, name: string, rows: string[], { test: w
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await page.getByRole('button', { name: 'Save' }).click();
+  // From has closed (saved) before moving on, or Send stays held by "Save or cancel your changes to From first".
+  await expect(page.getByRole('textbox', { name: 'Sender name' })).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}}, ${name}`);
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}, your jab is ready.');
