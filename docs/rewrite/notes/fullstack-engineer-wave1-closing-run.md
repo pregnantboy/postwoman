@@ -38,7 +38,50 @@ Stop latencies printed by the stack run:
   13, 26, 12, 27, 217. p95 211 ms, max 217 ms (limit 5 s).
 - `e2e-stack/stop.spec.ts:69` (SES slowed to 2 s a call): 1951 ms.
 
-Not run: FE-96's 1M-row report export (not part of this sweep). `MATERIALISE_1M` was not set.
+The sweep itself did not run FE-96's 1M-row export or set `MATERIALISE_1M`. Both were run afterwards (next section).
+
+## 1M-row runs (PM assignment after the sweep; code at `063a81d`, stack as above)
+
+Run one at a time, one worker, under `caffeinate -dims`.
+
+**Materialise, 1M import rows (`MATERIALISE_1M=1`, `packages/core/src/delivery/materialise.int.test.ts` "1M rows:
+timed"): pass.** It ran 771,427 eligible rows (the fixture marks every tenth row invalid, every seventh a repeat, and
+one address blocked) in **13.0 s**. The whole test took 16.1 s, against its 600 s timeout. The test has no time
+threshold of its own. The earlier reference is 11.1 s locally (FE-51, infra.md §9.2), before wave 1 added the
+suppression joins in a6495f9. The test passed the first time, but its timing line didn't make my `grep`, so I
+reran it once with `--reporter=verbose` to read the number. It doesn't report memory.
+
+**Report export, 1M rows (new `apps/web/e2e-stack/report-1m.spec.ts`, opt-in with `REPORT_1M=1`): pass.** It
+signs in, seeds a finished 1M-row run by SQL (every tenth row bounced hard, every hundredth `skipped_blacklisted`,
+1,000 unsubscribed from this campaign) and downloads `report.csv` through the real api. It checks:
+- exactly 1,000,000 rows after the header;
+- every row once, in spreadsheet order;
+- 1,000 `Unsubscribed` = yes;
+- first byte under 5 s;
+- the api process's peak RSS grows by less than the file's size. A file built in memory as a JS string would
+  take twice its bytes.
+
+Results: **1,000,000 rows, 61.3 MB, 6.6 s; first byte after 18 ms; api RSS 239.4 MB before, 245.5 MB peak (+6.1 MB).**
+That is inside SA-54 §6's estimate (80-100 MB, roughly a minute).
+
+Earlier runs while I built the spec, each failure with its cause:
+1. Failed on the unsubscribed count: 999, not 1,000. Cause: the fixture's `generate_series` bounds gave 999
+   rows, my arithmetic, not the report. Rows, order and time were already right: 1M rows, 42.9 s.
+2. Failed on memory. Cause: I first sampled the container's cgroup memory and allowed half the file. That limit
+   was my own guess and the measure includes more than the api process (+47 MB on a 61 MB file). I switched to
+   the api's own RSS and the limit above.
+3. Peak `NaN`. Cause: the compose healthcheck runs a second, short-lived `node -e fetch(...)` in the api container,
+   so the probe sometimes read two RSS values. Fixed by matching `node apps/api/dist/main.js` exactly. That run:
+   1M rows in 7.9 s.
+4. Pass, with the interim probe that took the first value: 1M rows in 35.6 s, RSS 238.0 to 240.4 MB.
+5. Pass (the figures above).
+
+Each run took between 6.6 s and 42.9 s, and the first byte came within 40 ms every time. I have not pinned down
+why the time varies. Every attempt adds 1M rows to the stack's `deliveries`, so autovacuum after each seed is
+likely, but I haven't checked. The stack still holds those 5 seeded campaigns, "Report 1M" ids 3229-3233, each
+with 1M rows. I didn't delete them.
+
+With this spec, the stack suite's opt-in skips are 3 (`screenshots`, `s132-shots`, `report-1m`).
 
 ## D-075 budgets (Node zlib gzip, as the gates measure)
 
