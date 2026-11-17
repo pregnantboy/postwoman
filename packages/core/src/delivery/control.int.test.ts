@@ -1,7 +1,7 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type SendQueue } from '../index.js';
-import { haltIfOver, materialise, resumeCampaign, stopCampaign, stopRun } from './index.js';
+import { finishRun, haltIfOver, materialise, resumeCampaign, stopCampaign, stopRun } from './index.js';
 
 // Stop, auto-halt and resume (S-055, S-057; SA-54 §3-§5, D-147) against real Postgres; the send queue is a recorder.
 let pgc: TestPostgres;
@@ -104,6 +104,45 @@ describe('Stop (SA-54 §3.1)', () => {
     } finally {
       sender.release();
     }
+  });
+
+  // Stop's locks by hand (control.ts lockLatest): the campaign, then, once the other side waits, the run.
+  async function stopAgainst(campaign: number, run: number, other: () => Promise<unknown>) {
+    const stop = await app.pool.connect();
+    try {
+      await stop.query('BEGIN');
+      await stop.query(`SELECT 1 FROM campaigns WHERE id = $1 FOR NO KEY UPDATE`, [campaign]);
+      const result = other();
+      while (!(await q(`SELECT 1 FROM pg_locks WHERE NOT granted`)).length) await new Promise((r) => setTimeout(r, 10));
+      const [{ status }] = (await stop.query(`SELECT status FROM campaign_runs WHERE id = $1 FOR UPDATE`, [run])).rows;
+      await stop.query('ROLLBACK');
+      return { status: status as string, result: await result };
+    } finally {
+      stop.release();
+    }
+  }
+
+  it('does not deadlock with a run finishing as Stop is pressed (D-152: campaign before run in finishRun)', async () => {
+    const { campaign, run } = await running(10);
+    await q(`UPDATE deliveries SET status = 'accepted' WHERE first_run_id = $1`, [run]);
+    expect(await stopAgainst(campaign, run, () => finishRun(app.db, run))).toEqual({ status: 'running', result: true });
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
+  });
+
+  it('does not deadlock with a run that has nobody to send to as Stop is pressed (D-152: campaign before run in materialise)', async () => {
+    const [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Empty', 'sending') RETURNING id`, [owner]);
+    const [{ id: importId }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, $2, 'f.csv', 'ready', '{recipient}') RETURNING id`, [
+      campaign,
+      `campaigns/${campaign}/${crypto.randomUUID()}.csv`,
+    ]);
+    const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id) VALUES ($1, 'initial', $2) RETURNING id`, [campaign, importId]);
+    expect(await stopAgainst(Number(campaign), Number(run), () => materialise({ db: app.db, send, chunkSize: 50 }, Number(run)))).toEqual({
+      status: 'materialising',
+      result: undefined,
+    });
+    expect(await q(`SELECT c.status AS campaign, r.status AS run FROM campaigns c JOIN campaign_runs r ON r.campaign_id = c.id WHERE c.id = $1`, [campaign])).toEqual([
+      { campaign: 'sent', run: 'done' },
+    ]);
   });
 });
 

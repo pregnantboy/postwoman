@@ -121,6 +121,8 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
   }
 
   const chunks = await withTx(db, async (tx) => {
+    // The campaign before the run, as Stop and halt lock them (control.ts), or "nobody left" deadlocks with Stop (D-152).
+    await tx.execute(sql`SELECT 1 FROM campaigns WHERE id = (SELECT campaign_id FROM campaign_runs WHERE id = ${runId}) FOR NO KEY UPDATE`);
     const run = await lockRun(tx, runId);
     if (run?.status !== 'materialising') return 0;
     const n = run.queued_count;

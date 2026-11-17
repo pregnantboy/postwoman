@@ -281,6 +281,8 @@ export async function finishIfDone(db: DbWriter, runId: number, campaignId: numb
 /** The finish transaction (P-10): `done` only if nothing of the run is `queued` or `sending`; then the campaign is `sent`. */
 export function finishRun(db: DbWriter, runId: number): Promise<boolean> {
   return withTx(db, async (tx) => {
+    // The campaign before the run, as Stop and halt lock them (control.ts), or the two deadlock (D-152).
+    await tx.execute(sql`SELECT 1 FROM campaigns WHERE id = (SELECT campaign_id FROM campaign_runs WHERE id = ${runId}) FOR NO KEY UPDATE`);
     const { rows } = await tx.execute(sql`
       UPDATE campaign_runs SET status = 'done', finished_at = now() WHERE id = ${runId} AND status = 'running'
         AND NOT EXISTS (SELECT 1 FROM deliveries WHERE active_run_id = ${runId} AND status IN ('queued', 'sending'))
