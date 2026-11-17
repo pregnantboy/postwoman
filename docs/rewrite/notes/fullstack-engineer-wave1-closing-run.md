@@ -76,12 +76,50 @@ Earlier runs while I built the spec, each failure with its cause:
 4. Pass, with the interim probe that took the first value: 1M rows in 35.6 s, RSS 238.0 to 240.4 MB.
 5. Pass (the figures above).
 
-Each run took between 6.6 s and 42.9 s, and the first byte came within 40 ms every time. I have not pinned down
-why the time varies. Every attempt adds 1M rows to the stack's `deliveries`, so autovacuum after each seed is
-likely, but I haven't checked. The stack still holds those 5 seeded campaigns, "Report 1M" ids 3229-3233, each
-with 1M rows. I didn't delete them.
+Spread of 6.6-42.9 s across the runs (47.9 s in the D-152 rerun below): cause unknown. Not investigated for wave 1, per the PM.
 
 With this spec, the stack suite's opt-in skips are 3 (`screenshots`, `s132-shots`, `report-1m`).
+
+## D-152 batch: SA-58 gaps, lock order, test hardening
+
+Commits (hashes from `git log`):
+
+| Commit | What |
+|---|---|
+| `27f5499` | **Product fix.** `finishRun` (`packages/core/src/delivery/send.ts`) and materialise's last transaction (`materialise.ts`) lock the campaign `FOR NO KEY UPDATE` before the run, the order Stop and halt use |
+| `362d0a4` | Test-only: G1-G4, and the Resume stand-in in `retention.int.test.ts` takes `FOR NO KEY UPDATE` |
+| `d2359fc` | Test-only: `send.spec.ts` waits for From to close after Save; `sheet.spec.ts` waits for Send and fonts before measuring |
+
+- **Lock order (27f5499).** I wrote two tests in `control.int.test.ts` first. Each pins Stop's locks on one
+  connection (campaign, then run) against the real `finishRun` or `materialise`, a run with nobody to send to.
+  Before the fix, both failed with `40P01 deadlock detected` on `UPDATE campaigns SET status = 'sent'`. After it,
+  both pass: Stop gets the run, then the finish completes (a finishing run ends `done`, the campaign `sent`).
+- **G1 (K3):** `auth.int.test.ts` (sign-in code) and `test-send.int.test.ts` (every test mail) assert that
+  `buildEmail(...)` has no `Headers`. That means no List-Unsubscribe or List-Unsubscribe-Post.
+- **G2 (K20):** `run.int.test.ts` sends a 20,001-row report with row numbers 2, 4, ... 40,002 (two full pages and
+  one row). Every row comes once, in order. The 1M export above also counts.
+- **G3 (K21):** in `retention.int.test.ts`, a suppression from the redacted campaign and an `email_blacklist` row
+  are unchanged after redaction. The file's `beforeEach` now clears `suppressions` and `email_blacklist`. Its
+  first run failed because those rows outlived their test: the suppression's foreign key blocked the next
+  `DELETE FROM campaigns`.
+- **G4 (K23):** `unsubscribe.int.test.ts` asserts the whole CSP with `toBe(...)`, against the string in
+  infra.md §1.3.
+
+Results (stack rebuilt at `27f5499` first; the containers' `send.js` and `materialise.js` checked for the new lock):
+
+| Run | Result |
+|---|---|
+| Lint, typecheck | pass |
+| Unit | 736 passed in 43 files |
+| Integration, full | 298 passed, 5 skipped, 30 files (295 plus the 2 lock-order tests and G2) |
+| Stack `send.spec.ts` + `sheet.spec.ts`, 1 worker | 14 passed |
+| Stack `sheet.spec.ts`, 1 worker, `--repeat-each=10` | 60 passed |
+| `MATERIALISE_1M` | pass: 771,427 rows in 13.9 s (13.0 s before 27f5499) |
+| `REPORT_1M` | pass: 1,000,000 rows, 61.3 MB, 47.9 s, first byte 115 ms, api RSS 247.5 MB to 257.7 MB peak (+10.2 MB) |
+
+**Cleanup.** I deleted the seeded "Report 1M" campaigns 3229-3233, plus 3308, which the `REPORT_1M` rerun above
+made. I also deleted their deliveries (6,000,000), suppressions (5,999), runs, imports and email templates, in one
+transaction. Nothing else was touched. Their `audit_log` rows stay, because that log is append-only.
 
 ## D-075 budgets (Node zlib gzip, as the gates measure)
 
