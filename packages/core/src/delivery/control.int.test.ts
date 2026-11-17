@@ -88,6 +88,23 @@ describe('Stop (SA-54 §3.1)', () => {
     await expect(stopCampaign(app.db, { campaignId: campaign, ...as(other) })).rejects.toMatchObject({ status: 404 });
     expect(await audits(campaign)).toEqual([]);
   });
+
+  it('does not deadlock with a sender writing its counters (wave 1 closing run: Stop 500 "deadlock detected")', async () => {
+    const { campaign, run } = await running(10);
+    // The sender's write: the run FOR SHARE, then a shard row, whose foreign key takes KEY SHARE on the campaign.
+    const sender = await app.pool.connect();
+    try {
+      await sender.query('BEGIN');
+      await sender.query(`SELECT status FROM campaign_runs WHERE id = $1 FOR SHARE`, [run]);
+      const stop = stopCampaign(app.db, { campaignId: campaign, ...as(owner) });
+      while (!(await q(`SELECT 1 FROM pg_locks WHERE NOT granted`)).length) await new Promise((r) => setTimeout(r, 10));
+      await sender.query(`INSERT INTO campaign_stats_shards (campaign_id, shard, accepted) VALUES ($1, 0, 1)`, [campaign]);
+      await sender.query('COMMIT');
+      expect(await stop).toEqual({ runId: run, stopped: true });
+    } finally {
+      sender.release();
+    }
+  });
 });
 
 describe('the stop job (SA-54 §3.3)', () => {

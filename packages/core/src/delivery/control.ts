@@ -7,7 +7,9 @@ import { applyStatusDeltas, type StatusChange } from './stats.js';
 
 // Stop, auto-halt and resume (S-055, S-057; SA-54 §3-§5 as ruled in D-147). A stopped or halted run is
 // final: the stop job turns what's left of it into `unsent` (or `unconfirmed` for expired leases) and then
-// sets `finished_at`; Resume is a new `retry` run. Lock order everywhere: campaign, run, deliveries.
+// sets `finished_at`; Resume is a new `retry` run. Lock order everywhere: campaign, run, deliveries. The
+// campaign lock is FOR NO KEY UPDATE: a sender holding the run inserts counter rows whose foreign key takes
+// KEY SHARE on the campaign, which FOR UPDATE would block (a deadlock, found in the wave 1 closing run).
 
 export const STOP_JOB = 'stop-run';
 /** D-147 (5): halt at more than 10 hard bounces and more than 5% of what SES accepted (H > 10 and 20H > S). */
@@ -29,7 +31,7 @@ type Latest = { id: string; status: string; finished_at: Date | null };
 /** The campaign (locked, with its status), then its latest run (locked). Null: no such campaign. */
 async function lockLatest(tx: Tx, campaignId: number, ownerId: number) {
   const { rows } = await tx.execute(sql`
-    SELECT status, redacted_at FROM campaigns WHERE id = ${campaignId} AND owner_user_id = ${ownerId} AND deleted_at IS NULL FOR UPDATE`);
+    SELECT status, redacted_at FROM campaigns WHERE id = ${campaignId} AND owner_user_id = ${ownerId} AND deleted_at IS NULL FOR NO KEY UPDATE`);
   const campaign = rows[0] as { status: string; redacted_at: Date | null } | undefined;
   if (!campaign) throw new AppError(404, 'not_found', 'Not found');
   const run = (await tx.execute(sql`SELECT id, status, finished_at FROM campaign_runs WHERE campaign_id = ${campaignId} ORDER BY id DESC LIMIT 1 FOR UPDATE`)).rows[0] as
@@ -74,7 +76,7 @@ export async function haltIfOver(db: DbWriter, campaignIds: number[]): Promise<n
       WHERE r.campaign_id = ${campaignId} AND r.status = 'running' AND ${over}`);
     if (!crossing.rows.length) continue;
     await withTx(db, async (tx) => {
-      await tx.execute(sql`SELECT 1 FROM campaigns WHERE id = ${campaignId} FOR UPDATE`);
+      await tx.execute(sql`SELECT 1 FROM campaigns WHERE id = ${campaignId} FOR NO KEY UPDATE`);
       const { rows } = await tx.execute(sql`
         UPDATE campaign_runs r SET status = 'halted', stopped_at = now()
         FROM (${SUMS} WHERE campaign_id = ${campaignId}) tot

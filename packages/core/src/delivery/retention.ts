@@ -38,7 +38,7 @@ export async function redact(db: DbWriter, now: () => Date = () => new Date()): 
     if (sgtHour(now()) >= STOP_HOUR_SGT) break;
     const campaignId = Number(id);
     const marked = await withTx(db, async (tx) => {
-      const { rows } = await tx.execute(sql`SELECT redacted_at FROM campaigns WHERE id = ${campaignId} FOR UPDATE`);
+      const { rows } = await tx.execute(sql`SELECT redacted_at FROM campaigns WHERE id = ${campaignId} FOR NO KEY UPDATE`);
       if ((rows[0] as { redacted_at: Date | null } | undefined)?.redacted_at) return true;
       const still = await tx.execute(sql`SELECT 1 FROM (${due(0)}) d WHERE d.id = ${campaignId}`);
       if (!still.rows.length) return false;
