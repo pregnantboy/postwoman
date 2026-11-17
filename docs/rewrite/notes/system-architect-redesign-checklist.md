@@ -852,3 +852,13 @@ only in `send.spec.ts:66` (C3 copy, D-148) and `run-status.spec.ts` (Waiting to 
 **Result at 063a81d:** fail 0. Gaps 4 (G1-G4), each the untested half of a row whose main behaviour passes (K3, K20, K21, K23).
 Every other row above passes. Review checks, not tests: F5, H5, H7, H10, S-033 I5 and I6 (as SA-52), plus R1, R2 and K6's "only the
 citizen lifts". E7 is no longer a review check. Gaps sent to fullstack-engineer and `main`; whether they block wave 1 is the PM's call.
+
+### SA-58 add-on: 063a81d lock review and the void run's UI failures
+
+| Item | Result | Where | Note |
+|---|---|---|---|
+| Stop, halt, Resume, redaction still exclusive | pass | `control.ts:34`, `:79`; `retention.ts:41`; send-start `campaigns/send.ts:31` (FOR UPDATE) | FOR NO KEY UPDATE conflicts with itself and FOR UPDATE, only lets KEY SHARE (FK checks) through. D-149 (6): redaction marks `redacted_at` under the lock (`retention.ts:41-45`), Resume reads it under the same lock and refuses (`control.int.test.ts:173`). Minor: `retention.int.test.ts:87` stands in for Resume with FOR UPDATE, not the lock Resume takes now |
+| No path in the old (run, then campaign) order | fail, minor, predates 063a81d | `delivery/send.ts:283-290` `finishRun`; `materialise.ts:126-130` (nobody left) | Both lock the run, then update the campaign; Stop and halt lock the campaign, then the run. A deadlock at the moment a run finishes aborts one side: Stop 500 then 409 on Try again; halt re-done by the reconciler; finish or materialise retried. Nothing lost or sent twice. Fix: lock the campaign first in both. Scope sent to `main` |
+| `send.spec.ts:52` (From reason) on the void run | contention | `FromSection.tsx:78-80`; helper `send.spec.ts:30` | From stays open, with its own alert, when a save fails: correct. The helper never checks From closed, so a slow or failed save showed 22 lines later. Hardening only |
+| `sheet.spec.ts:120` (toolbar moved 20 px) | contention, likely | `sheet.spec.ts:127-132` | Idle boxes measured right after `body.waitFor()`, before the page has settled; a line arriving above the sheet shifts it, not the wake. Hardening: wait for the page to settle before measuring |
+| `test-send.spec.ts:70` (empty preview) | contention | | Empty = still loading; a failed preview shows the D-128 (3) note, and no row change precedes it |
