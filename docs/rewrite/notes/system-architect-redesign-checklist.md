@@ -793,12 +793,13 @@ cause wasn't confirmed from traces (overwritten). Stop latencies weren't recorde
 ≤ 5 s, none > 15 s, no duplicates) passed. FE-96's 1M report export was not run.
 
 **Old rows (A-J, S-033).** Same specs and lines as SA-52, re-checked at HEAD: the cited stack and mocked specs changed since af36ae9
-only in `send.spec.ts:66` (C3 copy, D-148) and `run-status.spec.ts` (Waiting to send); line anchors unchanged. Changes in standing:
+only in `send.spec.ts:66` (C3 copy, D-148) and `run-status.spec.ts` (Waiting to send); their line anchors are unchanged. Changes in standing:
 - **E7** was "no test": now `apps/web/e2e/run-status.spec.ts:62,82,91` (5 s while Sending, 60 s after Sent, none after 24 h, hidden tab,
   Stopping 5 s then 60 s).
 - **F5** is superseded for Stop (D-146, D-148 put Stop in); duplicate, help link and bounce guide stay out (review check).
 - **C3** `send.spec.ts:66` "Emails already sent can't be taken back. You can stop the rest."; **I3** footer order `theme/index.test.ts:36,53`.
-- S-033 int lines moved: test and preview `test-send.int.test.ts:448,461`; worker row R `packages/core/src/delivery/send.int.test.ts:153`.
+- `apps/api/src/test-send.int.test.ts` grew by 35 lines: preview CSP `:353` (was `:330`); S-033 I2 `:440,448` (was `:405,413`); S-033 I1
+  test and preview `:461` (was `:426`). Worker row R is now `packages/core/src/delivery/send.int.test.ts:153`.
 
 | Row | Shown by | Result |
 |---|---|---|
