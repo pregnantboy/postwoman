@@ -96,7 +96,7 @@ ses` then `docker compose up -d --no-deps --force-recreate api worker`; sign-in 
 | SA-55 | Cross-review IE-47 | infra-expert's IE-47 | message to infra-expert and `main` | Agree or disagree per point | done (agrees; 6b938ed) |
 | SA-56 | Drift check of the wave 1 mockups | UX-57, UX-58; checklist; SA-53, SA-54 as ruled | messages; checklist additions (section K) | Every safety behaviour and copy meaning kept or a deliberate change sent to `main`; new invariants added (one-click POST works without JS or cookies; Stop holds within 5 s; halted runs never resume unasked; report shows skipped rows) | done (857c864, 2c4e420; items ruled by PM) |
 | SA-57 | Review wave 1 build ranges | FE-94..FE-99, FE-100..FE-105 commits | messages to the author and `main` | Pass/fail with file:line; no behaviour change outside the rulings | in progress (6f0afec, 9cebd28, 8fdfcd1 pass) |
-| SA-58 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first-run | todo |
+| SA-58 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first-run | in progress (human go 2026-11-17) |
 
 ## Wave 1: infra-expert
 
