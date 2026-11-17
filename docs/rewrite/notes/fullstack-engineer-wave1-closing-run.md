@@ -193,3 +193,23 @@ stack and one dev server. It had 4 failures; it does not count as the gate. Use
   `localhost:5173` beside the compose web's IPv4 `127.0.0.1:5173`) is still running; stopping it was not
   permitted from my session. Anything that opens `http://localhost:5173` may reach it instead of the
   compose web. Stop it with `kill 4765` if it matters.
+
+## S-070 fake-inbox check (PM, last wave 1 item)
+
+New stack spec `apps/web/e2e-stack/unsubscribe.spec.ts`, run on the stack with `27f5499` in its images (HEAD
+`49849e0`). It uses the real send route, worker and fake SES, and covers five steps:
+
+1. A 2-recipient campaign is sent.
+2. The leaver's email has `List-Unsubscribe: <…/unsubscribe?t=…>` and
+   `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, and the footer links to the same URL.
+3. A mail client's one-click POST (`List-Unsubscribe=One-Click`, no cookie) returns 200.
+4. GET on the footer link shows "You’re already unsubscribed", with no Unsubscribe button.
+5. The same officer's next campaign to both skips the leaver: no mail, and the report says "Skipped: unsubscribed".
+   The other recipient gets the email.
+
+The link is `http://localhost:3000` on the local stack because compose leaves `APP_ORIGIN` at its default. The
+spec accepts http or https. Production requires https: the `APP_ORIGIN` production check is at
+`packages/core/src/config.ts:117`.
+
+Result, with 1 worker: `unsubscribe.spec.ts` + `send.spec.ts`, **9 passed**, first run. The new spec also
+passed on its own before that.
