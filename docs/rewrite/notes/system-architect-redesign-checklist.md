@@ -776,3 +776,78 @@ re-checked.
 | K22 | SA-54 §2 | The status page shows each run state as the SA-54 table says (Starting, Sending, Stopping, Stopped, Halted, Sent). `phaseOf` no longer maps stopped or halted to Sending | `run-status.spec.ts` (FE-98) |
 | K23 | D-148, FE-104 | The page has no script and no inline style (CSP `default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`). "Tell us more" is hidden by CSS `:has()` inside `@supports`, so a browser without `:has()` always shows it: it fails open and needs no JS | `unsubscribe.int.test.ts` (greps for inline style and script) |
 | K24 | FE-104 | A Redis or DB failure never shows the citizen JSON. Each action fails to its own page (`error`, `reason-failed` keeping the text, `back-failed`); one-click gets a 500 in text; logs carry no error object | `unsubscribe.int.test.ts` "Redis down", "database down" |
+
+## SA-58 sweep at 063a81d (P0 wave 1 closing run, 2026-11-17)
+
+**Runs (fullstack-engineer's, `docs/rewrite/notes/fullstack-engineer-wave1-closing-run.md`, all at 063a81d, images rebuilt at it):**
+lint and typecheck clean; unit **736/736**; int **295 passed, 5 skipped**; mocked web e2e **91 passed, 5 skipped**; stack e2e
+`--workers=1` **59 passed, 0 failed, 2 skipped**; D-075 budgets pass (home JS 147.2 kB, CSS 10.2 kB, fonts 75.1 kB, editor chunk
+142.5 kB). Skips are opt-in only (`MATERIALISE_1M`, `SPIKE`, `SCREENSHOTS`). No retries are configured (`apps/web/playwright.config.ts`,
+`playwright.stack.config.ts`, vitest), so every pass below is a first-run pass in that run. I ran nothing.
+
+**Before the gate run:** a mis-invoked 7-worker run at 752e0ed (void) found a real bug: Stop could 500 with `deadlock detected`
+(`stop.spec.ts:52`). Fixed in 063a81d (campaign lock `FOR NO KEY UPDATE` in `lockLatest`, `haltIfOver`, `redact`; lock order unchanged;
+I read the diff: it still serialises Stop, halt, Resume and redaction). New test `control.int.test.ts:92` reproduces the cycle (40P01
+before). The void run's other three failures (`send.spec.ts:40`, `sheet.spec.ts:120`, `test-send.spec.ts:53`) passed at 1 worker; their
+cause wasn't confirmed from traces (overwritten). Stop latencies weren't recorded in the results file; the test's own asserts (19 of 20
+≤ 5 s, none > 15 s, no duplicates) passed. FE-96's 1M report export was not run.
+
+**Old rows (A-J, S-033).** Same specs and lines as SA-52, re-checked at HEAD: the cited stack and mocked specs changed since af36ae9
+only in `send.spec.ts:66` (C3 copy, D-148) and `run-status.spec.ts` (Waiting to send); line anchors unchanged. Changes in standing:
+- **E7** was "no test": now `apps/web/e2e/run-status.spec.ts:62,82,91` (5 s while Sending, 60 s after Sent, none after 24 h, hidden tab,
+  Stopping 5 s then 60 s).
+- **F5** is superseded for Stop (D-146, D-148 put Stop in); duplicate, help link and bounce guide stay out (review check).
+- **C3** `send.spec.ts:66` "Emails already sent can't be taken back. You can stop the rest."; **I3** footer order `theme/index.test.ts:36,53`.
+- S-033 int lines moved: test and preview `test-send.int.test.ts:448,461`; worker row R `packages/core/src/delivery/send.int.test.ts:153`.
+
+| Row | Shown by | Result |
+|---|---|---|
+| A1-A12, B1-B4, C1-C18, D1-D8, E1-E6, E8-E10, F1-F4, D-121, D-127..D-129 | as SA-52 | pass |
+| E7 | mocked `e2e/run-status.spec.ts:62,82,91` | pass |
+| H1-H12, I1-I8, J1-J10, S-033 I1-I4, preview CSP | as SA-52 (H5, H7, H10, F5, S-033 I5/I6 review checks) | pass |
+| K1 GET never writes | `apps/api/src/unsubscribe.int.test.ts:62` (GET twice with a scanner query, `active()` empty) | pass |
+| K2 one-click, no cookie/CSRF/JS, 200, repeat 200 | `unsubscribe.int.test.ts:77`; mocked `e2e/unsubscribe.spec.ts:49` (JS off) | pass |
+| K3 headers on campaign mail, same URL as footers | `packages/core/src/delivery/send.int.test.ts:124`; `providers/mail.test.ts:86` | pass; negative half is a gap (G1) |
+| K4 opaque token, key ids, tampered is invalid | `packages/core/src/suppression/token.test.ts:11,20,26,41`; `unsubscribe.int.test.ts:108` | pass; "nothing logs plaintext" review check (R1) |
+| K5 one active officer row, repeat no audit | `packages/core/src/suppression/index.int.test.ts:38` | pass |
+| K6 lift, unsubscribe again = new row | `suppression/index.int.test.ts:66`; `unsubscribe.int.test.ts:90` | pass; "only the citizen lifts" review check (no officer route) |
+| K7 reason after, closed codes, ≤ 500, `other` only | `suppression/index.int.test.ts:53` (DB checks); `unsubscribe.int.test.ts:90,163`; mocked `unsubscribe.spec.ts:63` | pass |
+| K8 300/15 min page actions, 30 invalid, one-click never limited | `unsubscribe.int.test.ts:108,124` (300 seeded in the counter, not sent) | pass |
+| K9 audit rows hold no address | `suppression/index.int.test.ts:38,66` (exact `details`) | pass |
+| K10 blacklisted test address refused before SES | `apps/api/src/test-send.int.test.ts:187,203` | pass |
+| K11 `skipped_*`, `chunk_no = -1`, shards, `chunk_count` | `packages/core/src/delivery/materialise.int.test.ts:151,175`; `packages/core/src/recipients/skip.int.test.ts:27` | pass |
+| K12 sender escaped, no address | `unsubscribe.int.test.ts:136` | pass |
+| K13 no SES call > 5 s after Stop (19/20, none > 15 s) | stack `apps/web/e2e-stack/stop.spec.ts:52` (20 cycles × 5,000), `:69` (2 s SES); no deadlock `control.int.test.ts:92` | pass |
+| K14 not running → `unsent`, no `queued` survives | `delivery/send.int.test.ts:185,200`; `control.int.test.ts:111` | pass |
+| K15 `finished_at` only when empty; leases `unconfirmed`; lost stop job re-added; never `done` | `control.int.test.ts:111,134`; `reconcile.int.test.ts:101`; `delivery/send.int.test.ts:215` | pass |
+| K16 Resume: `unsent` + `failed` only, re-checks suppression; refused while stopping and after redaction | `control.int.test.ts:173,196,235`; `apps/api/src/run.int.test.ts:142`; `apps/worker/src/send.int.test.ts:239` (exactly one email each) | pass |
+| K17 never resumes unasked | `reconcile.int.test.ts:101` (never probed, re-chunked or finished); `apps/worker/src/send.int.test.ts:220` | pass |
+| K18 halt at H > 10 and 20H > S from baseline; account-list bounces out | `control.int.test.ts:142,155`; `delivery/events.int.test.ts:190`; `reconcile.int.test.ts:120`; `apps/worker/src/events.int.test.ts:96` | pass |
+| K19 Stop 409 while materialising; owner-only; CSRF; audited | `control.int.test.ts:72,82,173`; `run.int.test.ts:132`; CSRF by the shared middleware `apps/api/src/app.test.ts:158` | pass |
+| K20 report: keyset pages, `skipped_*`, `csvCell`, 410 | `run.int.test.ts:157` (4 rows, skipped row, `'=cmd` escaped, 410); `delivery/report.test.ts:26` | pass; paging past `PAGE` (G2) |
+| K21 redaction: rows only, 30 days after `finished_at`, keeps suppressions and blacklist | `packages/core/src/delivery/retention.int.test.ts:56,82,97`; schedule `apps/worker/src/jobs.int.test.ts:104` | pass; keep-half is a gap (G3) |
+| K22 status page run states | `apps/web/src/campaigns/RunStatus.test.ts:82,92,103`; mocked `e2e/run-control.spec.ts:97-280` | pass |
+| K23 no script or inline style; strict CSP; `:has()` fails open | `unsubscribe.int.test.ts:62` (`default-src 'none'`, no `script-src`), `:136`; mocked `unsubscribe.spec.ts:33` (14 states, no CSP errors under the ruled CSP), `:63` | pass; full header string not pinned server-side (G4) |
+| K24 Redis or DB down: pages, never JSON | `unsubscribe.int.test.ts:194,208` | pass; "logs carry no error object" review check (R2) |
+| S-063 blacklist from hard bounce and complaint | `delivery/events.int.test.ts:145`; `delivery/events.test.ts:30,36,41` | pass |
+| S-062 weekly digest | `packages/core/src/delivery/digest.int.test.ts:54,81` | pass |
+
+**Gaps (no test):**
+- G1 (K3): nothing asserts test or OTP mail carry no `List-Unsubscribe`. `test-send.int.test.ts:128-129` checks only the
+  `/unsubscribe/test` link; today it holds because `packages/core/src/delivery/send.ts:189` is the only caller of
+  `listUnsubscribeHeaders`. Fix: assert no headers on the test mail and on an OTP mail.
+- G2 (K20): `run.int.test.ts:157` has 4 rows; `PAGE = 10_000` (`packages/core/src/delivery/report.ts:12`) is never crossed, so the
+  keyset step (`report.ts:125`) is untested. `csvCell` is shown on one cell (`'=cmd`). Fix: a report over > 1 page (or a test-only
+  page size) asserting every row once, in order.
+- G3 (K21): `retention.int.test.ts:56` doesn't count `suppressions` or `email_blacklist` after redaction (only the comment at
+  `retention.ts:28`). Fix: two asserts that both are unchanged.
+- G4 (K23): the server's full CSP header isn't compared with the ruled string; the mocked spec copies it (`unsubscribe.spec.ts:13`).
+  Fix: `toBe(CSP)` in `unsubscribe.int.test.ts:62`.
+
+**Review checks (not testable as written, both int suites log silently):**
+- R1 (K4): no log line takes the token or address: the only log in `apps/api/src/unsubscribe.ts:43` logs `errName` and `errCode`.
+- R2 (K24): same line, no error object.
+
+**Result at 063a81d:** fail 0. Gaps 4 (G1-G4), each the untested half of a row whose main behaviour passes (K3, K20, K21, K23).
+Every other row above passes. Review checks, not tests: F5, H5, H7, H10, S-033 I5 and I6 (as SA-52), plus R1, R2 and K6's "only the
+citizen lifts". E7 is no longer a review check. Gaps sent to fullstack-engineer and `main`; whether they block wave 1 is the PM's call.
