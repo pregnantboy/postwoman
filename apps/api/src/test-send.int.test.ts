@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { IMAGE_HOSTS, type CampaignDraft, type EmailPreview, type TestSendResult } from '@postwoman/contracts';
-import { AppError, createDb, createRedis, createSesMailer, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
+import { AppError, buildEmail, createDb, createRedis, createSesMailer, createWriterDb, identity, loadConfig, runMigrations, type Mail } from '@postwoman/core';
 import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -127,6 +127,8 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect(mail[0]!.html).toContain('Dear Tan Ah Kow, your code is ready.');
     expect(mail[0]!.html).toContain('href="https://pw.example.gov.sg/unsubscribe/test"');
     expect(mail[0]!.text).toContain('Unsubscribe: https://pw.example.gov.sg/unsubscribe/test');
+    // K3 (SA-58 G1): a test email has the footer link to the test page but no List-Unsubscribe headers.
+    for (const m of mail) expect(buildEmail('donotreply@postman.gov.sg', m).Content!.Simple!.Headers).toBeUndefined();
     expect(JSON.stringify(mail)).not.toMatch(/postwoman/i); // D-092: citizens see "Postman" (SA-29 S6)
 
     const [{ last_test_sent_hash: hash }] = await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id]);

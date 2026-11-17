@@ -192,3 +192,15 @@ it('report.csv: every recipient row in spreadsheet order with status words, reas
   const gone = await call(`/api/campaigns/${campaignId}/report.csv`);
   expect([gone.status, ((await gone.json()) as { code: string }).code]).toEqual([410, 'report_deleted']);
 });
+
+it('report.csv past one page (K20, SA-58 G2): 20,001 rows with gaps in their row numbers, each once, in order', async () => {
+  const n = 20_001; // two full pages of 10,000 (report.ts PAGE) and one row more
+  const { campaignId, runId } = await sentCampaign(a, { status: 'done', recipientCount: n, finished: true });
+  await q(
+    `INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, status, queued_at)
+     SELECT $1, $2, $2, 0, 2 * g, 'r' || g || '@example.com', 'delivered', (SELECT created_at FROM campaign_runs WHERE id = $2) FROM generate_series(1, $3) g`,
+    [campaignId, runId, n],
+  );
+  const lines = (await (await (await as(a))(`/api/campaigns/${campaignId}/report.csv`)).text()).split('\r\n').slice(1, -1);
+  expect(lines.map((l) => Number(l.split(',')[0]))).toEqual(Array.from({ length: n }, (_, i) => 2 * (i + 1)));
+});

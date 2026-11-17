@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'campaigns']) await q(`DELETE FROM ${t}`);
+  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'suppressions', 'email_blacklist', 'campaigns']) await q(`DELETE FROM ${t}`);
 });
 
 /** A campaign of `owner` whose run finished `daysAgo` days ago, in `status`, with 3 recipients materialised. */
@@ -60,7 +60,18 @@ describe('redaction (SA-54 §7)', () => {
     const recent = await finished(a, 'Recent', 29);
     const stopping = await finished(a, 'Still stopping', 31, 'stopped');
     await q(`UPDATE campaign_runs SET finished_at = NULL WHERE campaign_id = $1`, [stopping]); // the 30 days start at finished_at
+    // K21 (SA-58 G3): who unsubscribed through this campaign, and who bounced, outlive its recipient data.
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, source_campaign_id, via, reason) VALUES ('officer', $1, 'r2@example.com', $2, 'link', 'spam')`, [a, old]);
+    await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('r3@example.com', 'hard_bounce') ON CONFLICT DO NOTHING`);
+    const kept = async () => ({
+      suppressions: await q(`SELECT * FROM suppressions WHERE source_campaign_id = $1`, [old]),
+      blacklist: await q(`SELECT * FROM email_blacklist WHERE recipient_normalised = 'r3@example.com'`),
+    });
+    const before = await kept();
     expect((await redact(app.db, night)).sort()).toEqual([old, stopped, halted].sort());
+    expect(await kept()).toEqual(before);
+    expect(before.suppressions).toHaveLength(1);
+    expect(before.blacklist).toHaveLength(1);
     for (const c of [old, stopped, halted]) expect(await rowsOf(c)).toEqual({ deliveries: 0, importRows: 0, redacted: true });
     for (const c of [recent, stopping]) expect(await rowsOf(c)).toEqual({ deliveries: 3, importRows: 3, redacted: false });
     expect((await q(`SELECT sum(accepted)::int n FROM campaign_stats_shards WHERE campaign_id = $1`, [old]))[0].n).toBe(3);
@@ -84,7 +95,7 @@ describe('redaction (SA-54 §7)', () => {
     // Resume holds the campaign lock (control.ts resumeCampaign) while redaction has already listed it.
     const resume = await app.pool.connect();
     await resume.query('BEGIN');
-    await resume.query(`SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE`, [resumed]);
+    await resume.query(`SELECT 1 FROM campaigns WHERE id = $1 FOR NO KEY UPDATE`, [resumed]);
     const night$ = redact(app.db, night);
     await new Promise((r) => setTimeout(r, 200)); // redaction is now waiting on the lock
     await resume.query(`UPDATE campaigns SET status = 'sending' WHERE id = $1`, [resumed]);

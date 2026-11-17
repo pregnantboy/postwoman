@@ -65,8 +65,8 @@ describe('/unsubscribe (S-070)', () => {
     expect(res.headers.get('content-type')).toMatch(/^text\/html/);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('x-robots-tag')).toBe('noindex');
-    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
-    expect(res.headers.get('content-security-policy')).not.toContain('script-src');
+    // K23 (SA-58 G4): the whole policy as ruled (infra.md §1.3), so no directive can be added or loosened unseen.
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     expect(await state(res)).toEqual([200, 'landing']);
     expect(await state(await fetch(url(t)))).toEqual([200, 'landing']);
     expect(await active()).toEqual([]);

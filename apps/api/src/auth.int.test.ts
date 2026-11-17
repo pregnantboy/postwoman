@@ -84,6 +84,8 @@ describe('OTP login (S-010)', () => {
     // D-092: the product is "Postman" in everything the officer reads (SA-29 S6).
     expect(mail[0]!.subject).toMatch(/^One-Time Password \(OTP\) for Postman - [A-Z0-9]{8}$/);
     expect(JSON.stringify(mail[0])).not.toMatch(/postwoman/i);
+    // K3 (SA-58 G1): no List-Unsubscribe or List-Unsubscribe-Post on a sign-in code; only campaign mail has them.
+    expect(buildEmail('donotreply@postman.gov.sg', mail[0]!).Content!.Simple!.Headers).toBeUndefined();
     const code = lastCode();
     expect(code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/);
 
