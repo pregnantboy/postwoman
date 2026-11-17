@@ -121,6 +121,23 @@ Results (stack rebuilt at `27f5499` first; the containers' `send.js` and `materi
 made. I also deleted their deliveries (6,000,000), suppressions (5,999), runs, imports and email templates, in one
 transaction. Nothing else was touched. Their `audit_log` rows stay, because that log is append-only.
 
+## Final full stack run at d2359fc (D-144 (4), approved by the PM)
+
+The api and worker images carry `27f5499`. HEAD was `37c3cde`, which is `d2359fc` plus this file. I cleared the
+`rl:*` keys first and ran from `apps/web` with `WEB_URL=http://localhost:3000`, under `caffeinate -dims`. There
+were no retries, and both suites passed on their first run.
+
+| Suite | Result |
+|---|---|
+| Stack (`playwright test -c playwright.stack.config.ts --workers=1`) | **59 passed, 3 skipped** (`screenshots`, `s132-shots`, `report-1m`, all opt-in), 5.4 min |
+| Mocked e2e (`pnpm --filter @postwoman/web e2e`) | **91 passed, 5 skipped** (`s132-shots`) |
+
+- `stop.spec.ts:52` (20 Stops, ms): 167, 97, 18, 192, 28, 5, 41, 36, 52, 31, 18, 15, 7, 11, 25, 5, 209, 25, 32, 50.
+  p95 192 ms, max 209 ms (limit 5 s).
+- `stop.spec.ts:69` (SES slowed to 2 s a call): 1693 ms.
+- Budgets are unchanged: home JS 147.2 kB, CSS 10.2 kB, fonts 75.1 kB (sign-in to send dialog too), editor chunk
+  142.5 kB.
+
 ## D-075 budgets (Node zlib gzip, as the gates measure)
 
 | Budget | Limit | Measured | Gate |
