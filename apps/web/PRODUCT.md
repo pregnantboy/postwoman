@@ -54,7 +54,7 @@ upload, and the real delivery state is shown, never an optimistic one.
 - Built: sign-in, campaign list, campaign page, rich-text editor with Word paste and tables,
   CSV upload and review (invalid, repeated, unsubscribed and blacklisted rows), test send, send
   with confirmation, sending status with delivery, bounce and complaint counts, citizen email theme.
-- Built in P0 wave 1 (D-146 to D-149, awaiting the stack run): stop and resume, auto-halt on
+- Built and tested in P0 wave 1 (D-146 to D-152): stop and resume, auto-halt on
   bounces, delivery report CSV, global blacklist, one-click unsubscribe with a no-JS citizen page.
 - Planned (backlog): schedule, mailing lists,
   password-protected email, programmatic API, documentation site (S-103), analytics (S-104).
