@@ -877,6 +877,12 @@ Author's runs at d2359fc: lint, typecheck, unit 736, int **298 passed, 5 skipped
 | G4 (K23) | pass | `apps/api/src/unsubscribe.int.test.ts` first test | Whole CSP `toBe` the ruled string |
 | Resume stand-in | pass | `retention.int.test.ts` "a Resume racing the night" | Takes FOR NO KEY UPDATE, the lock Resume takes |
 | Hardening (d2359fc) | pass | `send.spec.ts` `readyCampaign`; `sheet.spec.ts` toolbar test | From closed before moving on; Send visible and fonts ready before the idle measure |
-| Full stack run at the final code | **open** | | 27f5499 changes `packages/core` (every run's finish, materialise's end), which `stop.spec.ts`, `run-status.spec.ts` and `send.spec.ts` go through. D-144 (4) and the sweep need one clean full stack run; the last was at 063a81d. Requested from fullstack-engineer at d2359fc |
+| Full stack run at the final code | pass (49849e0) | | 27f5499 changes `packages/core` (every run's finish, materialise's end), which `stop.spec.ts`, `run-status.spec.ts` and `send.spec.ts` go through. D-144 (4) and the sweep need one clean full stack run; the last was at 063a81d. Requested from fullstack-engineer at d2359fc |
 
-**Gaps G1-G4: closed.** SA-58 closes when the full stack run at d2359fc is clean.
+**Gaps G1-G4: closed.**
+
+**SA-58 closed at d2359fc (code; docs since).** Final full stack run (fullstack-engineer, 49849e0, approved by the PM): images carry
+27f5499; stack **59 passed, 0 failed, 3 skipped** (opt-in `screenshots`, `s132-shots`, `report-1m`), 1 worker, first run, no
+retries; mocked e2e **91 passed, 5 skipped**; int 298 passed, 5 skipped; unit 736; budgets unchanged. Stop (K13) `stop.spec.ts:52`:
+p95 192 ms, max 209 ms over 20 cycles; `:69` with a 2 s SES 1,693 ms. Every invariant in A-K passes; fail 0, gap 0. Review checks,
+not tests: F5, H5, H7, H10, S-033 I5 and I6, R1, R2 and K6's "only the citizen lifts".
