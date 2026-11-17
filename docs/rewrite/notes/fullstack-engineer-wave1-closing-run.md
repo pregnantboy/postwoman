@@ -27,6 +27,19 @@ Skips are all opt-in: integration `materialise.int.test.ts` "1M rows" (`MATERIAL
 The mocked run prints `[WebServer] ... ECONNREFUSED /api/auth/*` lines: its vite proxies to an API that
 the mocked suite never starts; harmless.
 
+No retries: neither Playwright config nor vitest sets any, and no test reported flaky. At `063a81d` every
+gate passed on its first run; the only failures were in the mis-invoked stack run at `752e0ed` (below).
+Unit, integration and mocked e2e also passed first time at `752e0ed`, with the same counts except
+integration, which was 294 there (the new deadlock test makes 295).
+
+Stop latencies printed by the stack run:
+
+- `e2e-stack/stop.spec.ts:52` (20 Stops, ms): 182, 102, 32, 28, 17, 22, 16, 211, 34, 13, 20, 26, 25, 16, 199,
+  13, 26, 12, 27, 217. p95 211 ms, max 217 ms (limit 5 s).
+- `e2e-stack/stop.spec.ts:69` (SES slowed to 2 s a call): 1951 ms.
+
+Not run: FE-96's 1M-row report export (not part of this sweep). `MATERIALISE_1M` was not set.
+
 ## D-075 budgets (Node zlib gzip, as the gates measure)
 
 | Budget | Limit | Measured | Gate |
