@@ -886,3 +886,9 @@ Author's runs at d2359fc: lint, typecheck, unit 736, int **298 passed, 5 skipped
 retries; mocked e2e **91 passed, 5 skipped**; int 298 passed, 5 skipped; unit 736; budgets unchanged. Stop (K13) `stop.spec.ts:52`:
 p95 192 ms, max 209 ms over 20 cycles; `:69` with a 2 s SES 1,693 ms. Every invariant in A-K passes; fail 0, gap 0. Review checks,
 not tests: F5, H5, H7, H10, S-033 I5 and I6, R1, R2 and K6's "only the citizen lifts".
+
+**After closing (9650540, test only):** `apps/web/e2e-stack/unsubscribe.spec.ts` adds an end-to-end proof through the real send route,
+worker and fake SES of K2 (one-click POST, no cookie, 200), K3 (both headers, footer link the same URL) and K11 with S-053 (the same
+officer's next campaign skips the address, report "Skipped: unsubscribed", the other recipient still mailed). Author's run with
+`send.spec.ts`, 1 worker: 9 passed, first run. Reviewed: pass. The local link is http because compose leaves `APP_ORIGIN` at its
+default; production requires https (`packages/core/src/config.ts:117`). The SA-58 result above is unchanged.
