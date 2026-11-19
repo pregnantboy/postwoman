@@ -23,7 +23,7 @@ async function shot(page: Page, state: string) {
 }
 /** The To row on the campaign page, also its focus landing (DESIGN.md Compose window). */
 const toRow = (page: Page) => page.locator('#sec-to');
-const uploadDialog = (page: Page) => page.getByRole('dialog', { name: /^Upload (recipients|a different file)$/ });
+const uploadDialog = (page: Page) => page.getByRole('dialog', { name: /^(Choose|Change) recipients$/ });
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Recipients' });
 
 /** A new campaign, then its upload dialog open. */
@@ -34,15 +34,15 @@ async function uploadStep(page: Page) {
   await create.getByRole('textbox', { name: 'Campaign name' }).fill('Recipients e2e');
   await create.getByRole('button', { name: 'Create campaign' }).click();
   await expect(toRow(page)).toContainText('Nobody yet.');
-  await toRow(page).getByRole('link', { name: 'Upload recipients' }).click();
-  await expect(page.getByRole('dialog', { name: 'Upload recipients' })).toBeVisible();
+  await toRow(page).getByRole('link', { name: 'Choose recipients' }).click();
+  await expect(page.getByRole('dialog', { name: 'Choose recipients' })).toBeVisible();
 }
 const fileInput = (page: Page) => uploadDialog(page).locator('input[type=file]');
 
 test('upload a CSV, see it checked in the To row, review it, replace it, keep the old file', async ({ page }) => {
   await uploadStep(page);
-  await expect(uploadDialog(page).getByRole('button', { name: 'Choose file' })).toBeFocused(); // opens on Choose file
-  await expect(uploadDialog(page).getByText('Your file needs a column named recipient with email addresses. Add more columns')).toBeVisible();
+  await expect(uploadDialog(page).getByRole('radio', { name: 'A CSV file, for this campaign only' })).toBeFocused(); // opens on the chosen source (no lists yet: the CSV)
+  await expect(uploadDialog(page).getByText('Columns needed: recipient')).toBeVisible();
   // "Choose file" is the only tab stop for picking a file; the input is out of the tab order (2.5.7).
   await expect(fileInput(page)).toHaveAttribute('tabindex', '-1');
   await axe(page);
@@ -60,7 +60,6 @@ test('upload a CSV, see it checked in the To row, review it, replace it, keep th
   await expect(toRow(page)).toBeFocused();
   await expect(toRow(page)).toContainText('2 recipients from flu-oct.csv', { timeout: 20_000 });
   expect(await page.evaluate(() => (window as unknown as { sawNobody: boolean }).sawNobody), 'the To row read "Nobody yet." after the choice').toBe(false);
-  await expect(toRow(page)).toContainText('1 row left out');
   await expect(page.getByRole('status').filter({ hasText: 'Recipients checked. 2 will receive this email.' })).toBeAttached();
   await axe(page);
 
@@ -68,7 +67,7 @@ test('upload a CSV, see it checked in the To row, review it, replace it, keep th
   const review = toRow(page).getByRole('link', { name: 'Review' });
   await review.click();
   await expect(panel(page).getByRole('heading', { name: 'Recipients', exact: true })).toBeFocused();
-  await expect(panel(page)).toContainText('from flu-oct.csv, 3 rows');
+  await expect(panel(page)).toContainText('from flu-oct.csv');
   await axe(page);
   await shot(page, 'review');
   await panel(page).getByRole('button', { name: 'Close' }).click();
@@ -76,15 +75,15 @@ test('upload a CSV, see it checked in the To row, review it, replace it, keep th
 
   // Upload a different file from the panel: the dialog says the file in use stays until the new one is checked.
   await review.click();
-  await panel(page).getByRole('link', { name: 'Upload a different file' }).click();
-  await expect(page.getByRole('dialog', { name: 'Upload a different file' })).toContainText('This campaign keeps using flu-oct.csv until your new file is checked.');
+  await panel(page).getByRole('link', { name: 'Change recipients' }).click();
+  await expect(page.getByRole('dialog', { name: 'Change recipients' })).toContainText('flu-oct.csv stays in use until the new file is checked.');
   await axe(page);
   await shot(page, 'replace');
   // A replacement with no rows fails on the server: the To row's alert, which takes focus (still in the row).
   await fileInput(page).setInputFiles(csv('empty-v2.csv', 'recipient,name\n\n'));
   const alert = toRow(page).getByRole('alert');
-  await expect(alert).toContainText('empty-v2.csv has no recipients.', { timeout: 20_000 });
-  await expect(alert).toContainText('This campaign keeps using flu-oct.csv (2 recipients).');
+  await expect(alert).toContainText('empty-v2.csv has column names but no rows.', { timeout: 20_000 });
+  await expect(alert).toContainText('This campaign still uses flu-oct.csv.');
   await expect(alert).toBeFocused();
   await axe(page);
   await shot(page, 'err-server-no-rows');
@@ -106,8 +105,8 @@ test('errors the browser finds stay in the dialog, take focus and name the fix',
   await shot(page, 'err-excel');
 
   await fileInput(page).setInputFiles(csv('flu-oct.csv', 'Email,Name,Clinic\na@b.sg,A,Bedok\n'));
-  await expect(note).toContainText("We couldn't find a recipient column");
-  await expect(note).toContainText('Your columns are: Email, Name, Clinic.');
+  await expect(note).toContainText('No recipient column');
+  await expect(note).toContainText('Rename the email column (now “Email”) to recipient, then upload again.');
   await expect(note).toBeFocused();
   await shot(page, 'err-column');
 
@@ -122,7 +121,7 @@ test('errors the browser finds stay in the dialog, take focus and name the fix',
 test('the sample file has recipient and the officer address', async ({ page }) => {
   await uploadStep(page);
   const download = page.waitForEvent('download');
-  await uploadDialog(page).getByRole('link', { name: 'Download a sample file with your columns (CSV)' }).click();
+  await uploadDialog(page).getByRole('link', { name: 'Download a sample file' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('postman_sample.csv');
   const text = await (await file.createReadStream()).toArray();
@@ -152,7 +151,7 @@ test('the To row shows the upload with Cancel, and checking survives a reload', 
   let register!: () => void;
   const registered = new Promise<void>((r) => (register = r));
   await page.route('**/api/campaigns/*/imports', async (r) => (await registered, r.continue().catch(() => undefined)));
-  await toRow(page).getByRole('link', { name: 'Upload recipients' }).click();
+  await toRow(page).getByRole('link', { name: 'Choose recipients' }).click();
   await fileInput(page).setInputFiles(csv('quick.csv', 'recipient\na@b.sg\n'));
   await expect(toRow(page)).toContainText('Checking… quick.csv, uploaded.', { timeout: 20_000 });
   await expect(toRow(page).getByRole('button', { name: 'Cancel upload' })).toHaveCount(0);
@@ -165,10 +164,10 @@ test('the To row shows the upload with Cancel, and checking survives a reload', 
 
   // The server says a file is being checked: the To row shows the count, also after a reload.
   const checking = { id: 1, filename: 'flu-oct.csv', status: 'processing', rowCount: 7100, error: null, columns: [], emptyCounts: {}, createdAt: new Date().toISOString() };
-  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: checking, fields: ['name'] } }));
+  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { target: { type: 'import' }, ready: null, pending: checking, fields: ['name'] } }));
   await page.reload();
   await expect(toRow(page)).toContainText('Checking… flu-oct.csv, uploaded.');
-  await expect(toRow(page)).toContainText('Checking rows… 7,100 checked so far. You can keep working.');
+  await expect(toRow(page)).toContainText('Checking rows… 7,100 checked so far.');
   await expect(toRow(page).getByRole('link', { name: 'Upload a different file' })).toBeVisible();
   await axe(page);
   await shot(page, 'checking');
@@ -194,14 +193,14 @@ test('review panel: left out, invalid rows, keep repeated addresses, field check
 
   await toRow(page).getByRole('link', { name: 'Review' }).click();
   const p = panel(page);
-  await expect(p).toContainText(/Will receive this email\s*2 recipients/);
+  await expect(p).toContainText(/Will receive\s*2 recipients/);
   const leftOut = p.getByRole('region', { name: 'Left out (3)' });
   await expect(leftOut.getByRole('row', { name: /^Invalid addresses/ })).toContainText('2');
   await expect(leftOut.getByRole('row', { name: /^Repeated addresses removed/ })).toContainText('1');
-  await expect(leftOut.getByRole('row', { name: /^Unsubscribed/ })).toContainText('None in your file.');
+  await expect(leftOut.getByRole('row', { name: /^Unsubscribed/ })).toHaveText(/^Unsubscribed\s*0$/); // a zero row: its number only (UX-68 review-zero)
   await axe(page);
 
-  await p.getByRole('button', { name: 'View 2 invalid addresses' }).click();
+  await p.getByRole('button', { name: 'View the invalid addresses' }).click();
   await expect(p.getByRole('button', { name: 'Hide the invalid addresses' })).toHaveAttribute('aria-expanded', 'true');
   const invalid = p.locator('#invalid-rows');
   await expect(invalid.getByRole('row')).toHaveText([/Row\s*recipient\s*Why we can't send/, /5\s*not-an-email\s*Not a valid email address/, /6\s*empty\s*No email address/]);
@@ -260,15 +259,15 @@ test('the To row: no one can receive it; checking and failed files block sending
   const pending = (status: string) => ({
     id: 99, filename: 'v2.csv', status, rowCount: 7100, error: status === 'failed' ? 'no_rows' : null, columns: [], emptyCounts: {}, createdAt: new Date().toISOString(),
   });
-  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: pending('processing'), fields: [] } }));
+  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { target: { type: 'import' }, ready: null, pending: pending('processing'), fields: [] } }));
   await page.reload();
-  await expect(toRow(page)).toContainText('Checking rows… 7,100 checked so far. You can keep working.');
+  await expect(toRow(page)).toContainText('Checking rows… 7,100 checked so far.');
   await expect(page.getByText(/^Wait for your recipients to be checked/)).toBeVisible();
   await axe(page);
   await page.unroute('**/api/campaigns/*/recipients');
-  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { ready: null, pending: pending('failed'), fields: [] } }));
+  await page.route('**/api/campaigns/*/recipients', (route) => route.fulfill({ json: { target: { type: 'import' }, ready: null, pending: pending('failed'), fields: [] } }));
   await page.reload();
-  await expect(toRow(page).getByRole('alert')).toContainText('v2.csv has no recipients.'); // the failed file's own words
+  await expect(toRow(page).getByRole('alert')).toContainText('v2.csv has column names but no rows.'); // the failed file's own words
   await expect(page.getByText(/^Fix the flagged section first: To\./)).toBeVisible();
   await axe(page);
   await shot(page, 'to-error-rows');
@@ -284,7 +283,7 @@ test('leaving the campaign page mid-upload asks, and leaving cancels the upload 
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   await page.route('http://localhost:8333/**', async (route) => (await held, route.continue().catch(() => undefined)));
-  await toRow(page).getByRole('link', { name: 'Upload recipients' }).click();
+  await toRow(page).getByRole('link', { name: 'Choose recipients' }).click();
   await uploadDialog(page).locator('input[type=file]').setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
   await expect(toRow(page)).toContainText('Uploading…');
   await page.getByRole('link', { name: 'Back to campaigns' }).click();

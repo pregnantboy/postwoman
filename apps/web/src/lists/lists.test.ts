@@ -13,7 +13,7 @@ describe('a paste becomes a one-column CSV (SA-59 §6)', () => {
 });
 
 describe('Used by on the lists index (lists.html)', () => {
-  const use = (status: 'draft' | 'scheduled' | 'sending', name = status) => ({ id: 1, name, status, scheduledAt: null });
+  const use = (status: 'draft' | 'scheduled' | 'sending', name: string = status) => ({ id: 1, name, status, scheduledAt: null });
   it('what blocks delete first, then drafts, else Not in use', () => {
     expect(usedByText([use('draft'), use('scheduled', 'Nov')])).toBe('Scheduled: Nov');
     expect(usedByText([use('sending', 'Now')])).toBe('Sending: Now');

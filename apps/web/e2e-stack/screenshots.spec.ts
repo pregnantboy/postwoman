@@ -111,7 +111,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.keyboard.type('Dear residents, your flu vaccination is ready.');
   await expect(page.getByText(/^Saved$/)).toBeVisible();
   await capture(page, '06-campaign-page-half');
-  await focusShot(page, page.locator('#sec-to').getByRole('link', { name: 'Upload recipients' }), 'link-as-button');
+  await focusShot(page, page.locator('#sec-to').getByRole('link', { name: 'Choose recipients' }), 'link-as-button');
 
   for (let i = 2; i <= 12; i++) {
     await page.goto('/campaigns');

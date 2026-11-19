@@ -113,7 +113,9 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
     );
   };
 
-  const ready = recipients.state?.ready ?? null;
+  // A list campaign's members stand in for the file (S-043): a ready source either way.
+  const list = recipients.state?.target.type === 'list' && !recipients.state.target.deleted ? recipients.state.target : null;
+  const ready = list ? { id: -list.listId } : (recipients.state?.ready ?? null);
   const willReceive = recipients.review?.counts.willReceive ?? null;
   const usesFields = fields.length > 0;
   // The picker shows whenever there's a file anyone can receive (D-122 (8)); hidden for nofile and nobody.
@@ -184,7 +186,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
   };
 
   // With a file nobody can receive, there's no row to test even when the message has no fields.
-  const nobody = ready && willReceive === 0 ? blockers.find((b) => b.section === 'to' && b.text.startsWith('Upload a different file')) : undefined;
+  const nobody = ready && willReceive === 0 ? blockers.find((b) => b.section === 'to' && (b.text.startsWith('Upload a different file') || b.text.startsWith('Change recipients'))) : undefined;
   const gate = [...testBlockers(blockers, usesFields), ...(nobody && !testBlockers(blockers, usesFields).includes(nobody) ? [nobody] : [])];
   // The test is released only on a ready preview of the row it will use (D-128 (3)).
   const previewReady = !!preview && (row ? preview.row?.rowNo === row.rowNo : !ready);

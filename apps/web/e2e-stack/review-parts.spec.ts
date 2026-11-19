@@ -40,7 +40,7 @@ test('review parts: invalid rows, fields and find, as a table at 1280 and stacke
   await upload(page, csv('flu-oct.csv', file));
   await page.locator('#sec-to').getByRole('link', { name: 'Review' }).click();
   const p = page.getByRole('dialog', { name: 'Recipients' });
-  await p.getByRole('button', { name: 'View 1 invalid address' }).click();
+  await p.getByRole('button', { name: 'View the invalid addresses' }).click();
 
   const invalid = p.getByRole('region', { name: '1 invalid address' });
   const fields = p.getByRole('region', { name: 'Fields in your message' });

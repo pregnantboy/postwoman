@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { CircleAlertIcon, DownloadIcon, InfoIcon, UploadIcon } from 'lucide-react';
-import { IMPORT_MAX_ROWS, type ImportSummary } from '@postwoman/contracts';
+import { CircleAlertIcon, DownloadIcon, InfoIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
+import type { ImportSummary, ListSummary } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { api } from '../api.js';
 import { useContactUrl } from '../contact.js';
 import { cancelUpload, checkFile, fileSize, focusIfInTo, rowError, sampleCsv, startUpload, takeImported, useUpload, type FileProblem } from '../recipients/upload.js';
-import { leftOutCount } from '../recipients/Review.js';
+import { UploadZone } from '../recipients/UploadZone.js';
 import { useDraft } from './CampaignLayout.js';
 import { FieldChip } from './Envelope.js';
 import { NEXT } from './sections.js';
@@ -22,16 +24,54 @@ import { useTemplateCheck } from './templateCheck.js';
 const n = (x: number) => x.toLocaleString('en');
 const STILL_CHECKING_EVERY_MS = 30_000; // "still checking" is said at most this often (accessibility.md: not chatty)
 
-/** Opened by the page at `#upload`. Upload a different file when a file is in use (the title and note say so). */
+/**
+ * "Choose recipients" at `#upload` (S-043; recipients.html #choose-list..#err-*, UX-68): one of the officer's
+ * mailing lists, or a CSV file for this campaign only. A list is used at once (PUT target); a file is uploaded
+ * and checked on the To row, as before. The default is a list when the officer has one (D-155 (1)), unless the
+ * campaign already uses its own file.
+ */
 export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { draft, recipients, message, announce } = useDraft();
   const fields = useTemplateCheck(message).fields ?? recipients.state?.fields ?? [];
-  const ready = recipients.state?.ready ?? null;
+  const state = recipients.state;
+  const ready = state?.ready ?? null;
+  const target = state?.target ?? { type: 'import' as const };
+  const csvInUse = target.type === 'import' && (!!ready || state?.pending?.status === 'processing');
+  const [lists, setLists] = useState<ListSummary[] | 'loading' | 'error'>('loading');
+  const [source, setSource] = useState<'list' | 'file'>('list');
+  const [picked, setPicked] = useState<number | null>(null);
+  const [q, setQ] = useState('');
+  const [using, setUsing] = useState(false);
+  const [useError, setUseError] = useState(false);
   const [problem, setProblem] = useState<({ name: string } & FileProblem) | null>(null);
   const chosen = useRef(false);
   const chooseButton = useRef<HTMLButtonElement>(null);
+
+  const loadLists = () => {
+    setLists('loading');
+    api<ListSummary[]>('GET', '/api/lists').then(
+      (l) => {
+        setLists(l);
+        if (!l.length) {
+          setSource('file');
+          // No lists: the CSV is chosen, and focus follows it if it was on the list option.
+          requestAnimationFrame(() => {
+            if ((document.activeElement as HTMLInputElement | null)?.name === 'source') document.querySelector<HTMLInputElement>('input[name="source"][value="file"]')?.focus();
+          });
+        }
+        setPicked((p) => p ?? (target.type === 'list' ? target.listId : (l[0]?.id ?? null)));
+      },
+      () => setLists('error'),
+    );
+  };
   useEffect(() => {
-    if (open) setProblem(null);
+    if (!open) return;
+    setProblem(null);
+    setUseError(false);
+    setQ('');
+    setPicked(target.type === 'list' ? target.listId : null);
+    setSource(csvInUse ? 'file' : 'list');
+    loadLists();
   }, [open]);
 
   async function choose(file: File) {
@@ -39,6 +79,8 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
     if (found) return setProblem({ name: file.name, ...found });
     chosen.current = true;
     onClose();
+    // A list campaign going back to its own file: the target first, so the To row follows the upload.
+    if (target.type === 'list') await api('PUT', `/api/campaigns/${draft.id}/recipients/target`, { type: 'import' }).catch(() => undefined);
     announce(`Uploading ${file.name}.`);
     // The upload stays on the To row until the recipients reload shows the file checking.
     await startUpload(draft.id, file, undefined, async () => {
@@ -47,16 +89,42 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
     });
   }
 
+  const all = Array.isArray(lists) ? lists : [];
+  const pick = all.find((l) => l.id === picked) ?? null;
+  async function useList() {
+    if (!pick || using) return;
+    setUsing(true);
+    setUseError(false);
+    try {
+      await api('PUT', `/api/campaigns/${draft.id}/recipients/target`, { type: 'list', listId: pick.id });
+      chosen.current = true;
+      await recipients.refresh();
+      onClose();
+      announce(`Using the list ${pick.name}.`);
+    } catch {
+      setUseError(true);
+    } finally {
+      setUsing(false);
+    }
+  }
+
+  const term = q.trim().toLowerCase();
+  const shown = all.filter((l) => l.name.toLowerCase().includes(term));
+  const needs = fields.filter((f) => f !== 'recipient');
+  const missingIn = (cols: string[]) => needs.filter((f) => !cols.includes(f));
+  const or = (xs: string[]) => xs.reduce<ReactNode[]>((a, f, i) => [...a, i ? (i === xs.length - 1 ? ' or ' : ', ') : '', <FieldChip key={f}>{f}</FieldChip>], []);
+  const option = 'grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-input bg-muted p-4 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-accent';
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="flex max-h-[calc(100dvh-3rem)] max-w-[34rem] flex-col gap-0 overflow-hidden p-0"
+        className="flex max-h-[calc(100dvh-3rem)] max-w-[44rem] flex-col gap-0 overflow-hidden p-0 max-sm:max-h-none"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           chosen.current = false;
-          chooseButton.current?.focus();
+          document.querySelector<HTMLInputElement>('input[name="source"]:checked')?.focus();
         }}
-        // A chosen file moves focus to the To row, whose line shows the progress; otherwise focus goes back to the opener.
+        // A choice moves focus to the To row, whose line shows it; otherwise focus goes back to the opener.
         onCloseAutoFocus={(e) => {
           if (!chosen.current) return;
           e.preventDefault();
@@ -64,28 +132,147 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
         }}
       >
         <DialogHeader className="px-6 pt-6 pb-4">
-          <DialogTitle>{ready ? 'Upload a different file' : 'Upload recipients'}</DialogTitle>
-          <DialogDescription>Upload a CSV file with the people who should get this email.</DialogDescription>
+          <DialogTitle>{csvInUse || target.type === 'list' ? 'Change recipients' : 'Choose recipients'}</DialogTitle>
+          <DialogDescription className="sr-only">A mailing list, or a CSV file for this campaign only.</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-6">
-          {problem && <BrowserProblem problem={problem} keeping={ready} />}
-          {ready && (
-            <Alert>
-              <InfoIcon aria-hidden="true" />
-              <AlertDescription>
-                This campaign keeps using <strong>{ready.filename}</strong> until your new file is checked. If the new file has a problem, {ready.filename} stays.
-              </AlertDescription>
-            </Alert>
+          <fieldset className="grid gap-2 sm:grid-cols-2">
+            <legend className="sr-only">Where the recipients come from</legend>
+            <label className={option}>
+              <input type="radio" name="source" value="list" className="mt-1 size-[18px] accent-primary" checked={source === 'list'} onChange={() => setSource('list')} />
+              <span>
+                <strong>A mailing list</strong>
+                {Array.isArray(lists) && !lists.length && (
+                  <small className="block text-sm text-muted-foreground">
+                    None yet. <Link to="/lists">Create a list</Link>
+                  </small>
+                )}
+              </span>
+            </label>
+            <label className={option}>
+              <input type="radio" name="source" value="file" className="mt-1 size-[18px] accent-primary" checked={source === 'file'} onChange={() => setSource('file')} />
+              <strong>A CSV file, for this campaign only</strong>
+            </label>
+          </fieldset>
+
+          {source === 'list' ? (
+            <div className="grid gap-3">
+              <div className="grid max-w-[24rem] gap-1">
+                <label htmlFor="list-q" className="text-sm text-muted-foreground">
+                  Search your lists
+                </label>
+                <Input id="list-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+              {lists === 'loading' && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  Loading your lists…
+                </p>
+              )}
+              {lists === 'error' && (
+                <Alert variant="danger" role="alert">
+                  <CircleAlertIcon aria-hidden="true" />
+                  <AlertDescription>
+                    <p>We couldn't load your lists. Check your connection and try again.</p>
+                    <Button type="button" variant="outline" size="sm" className="mt-2" onClick={loadLists}>
+                      Try again
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+              {Array.isArray(lists) && lists.length > 0 && (
+                <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  <table role="table" className="w-full text-sm">
+                    <caption className="sr-only">Your mailing lists{needs.length ? `. Your message uses ${needs.join(', ')}.` : ''}</caption>
+                    <thead role="rowgroup" className="max-sm:hidden">
+                      <tr role="row" className="border-b border-border bg-muted text-muted-foreground">
+                        <th role="columnheader" scope="col" className="w-10 px-4 py-2">
+                          <span className="sr-only">Choose</span>
+                        </th>
+                        <th role="columnheader" scope="col" className="px-4 py-2 text-left font-normal">
+                          List
+                        </th>
+                        <th role="columnheader" scope="col" className="px-4 py-2 text-right font-normal">
+                          Recipients
+                        </th>
+                        <th role="columnheader" scope="col" className="px-4 py-2 text-left font-normal">
+                          Columns
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                      {shown.map((l) => {
+                        const miss = missingIn(l.columns);
+                        return (
+                          <tr role="row" key={l.id} className="border-b border-border last:border-0 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-2 max-sm:p-3">
+                            <td role="cell" className="px-4 py-3 align-top max-sm:row-span-3 max-sm:p-0">
+                              <input
+                                type="radio"
+                                name="list"
+                                id={`pick-${l.id}`}
+                                aria-describedby={`pick-cols-${l.id}`}
+                                className="mt-0.5 size-[18px] accent-primary"
+                                checked={picked === l.id}
+                                onChange={() => setPicked(l.id)}
+                              />
+                            </td>
+                            <th role="rowheader" scope="row" className="px-4 py-3 text-left align-top font-semibold [overflow-wrap:anywhere] max-sm:col-start-2 max-sm:p-0">
+                              <label htmlFor={`pick-${l.id}`} className="cursor-pointer">
+                                {l.name}
+                              </label>
+                            </th>
+                            <td role="cell" className="px-4 py-3 text-right align-top tabular-nums max-sm:col-start-2 max-sm:p-0 max-sm:text-left">
+                              <span className="text-muted-foreground sm:hidden">Recipients </span>
+                              {n(l.memberCount)}
+                            </td>
+                            <td role="cell" id={`pick-cols-${l.id}`} className="px-4 py-3 align-top max-sm:col-start-2 max-sm:p-0">
+                              <span className="text-muted-foreground">{l.columns.join(', ') || 'No columns yet'}</span>
+                              {miss.length > 0 && (
+                                <span className="mt-1 flex gap-1 font-semibold text-warning">
+                                  <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                                  <span>No {or(miss)} column</span>
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {useError && (
+                <p role="alert" className="font-semibold text-danger">
+                  Not saved. Check your connection and try again.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              {problem && <BrowserProblem problem={problem} keeping={ready} />}
+              {ready && target.type === 'import' && (
+                <Alert>
+                  <InfoIcon aria-hidden="true" />
+                  <AlertDescription>
+                    <strong>{ready.filename}</strong> stays in use until the new file is checked.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <ColumnsNeeded fields={needs} />
+              <UploadZone onFile={(f) => void choose(f)} button={chooseButton} />
+              <SampleLink fields={needs} email={draft.officerEmail} />
+            </div>
           )}
-          <ColumnsNeeded fields={fields} />
-          <UploadZone onFile={(f) => void choose(f)} button={chooseButton} />
-          <SampleLink fields={fields} email={draft.officerEmail} />
-          <p className="text-sm text-muted-foreground">Choosing a file starts the upload and closes this. The To row shows its progress.</p>
         </div>
         <DialogFooter className="border-t border-border px-6 py-4">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" size="lg" onClick={onClose}>
             Cancel
           </Button>
+          {source === 'list' && (Array.isArray(lists) ? lists.length > 0 : true) && (
+            <Button type="button" size="lg" unavailable={!pick} aria-disabled={!pick || using || undefined} onClick={() => void useList()}>
+              {using && <Spinner />}
+              {pick ? `Use ${pick.name}` : 'Use this list'}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -131,8 +318,25 @@ export function RecipientsLine() {
 
   if (recipients.failed && !state) return <span>We couldn't load your recipients. Check your connection, then reload the page.</span>;
   if (!state) return null;
+  // A mailing list (campaign-v4.html #list-ready); a deleted one is flagged under the row, so the value says nobody.
+  if (state.target.type === 'list' && !upload) {
+    const t = state.target;
+    if (t.deleted) return <span>Nobody yet.</span>;
+    return (
+      <span className="rounded-full bg-brand-kraft px-3 py-0.5 [box-decoration-break:clone]">
+        {review && (
+          <>
+            <strong className="tabular-nums">
+              {n(review.counts.willReceive)} {review.counts.willReceive === 1 ? 'recipient' : 'recipients'}
+            </strong>{' '}
+          </>
+        )}
+        from the list {t.name}
+      </span>
+    );
+  }
   const inUse = ready && <Count ready={ready} />;
-  const keeps = ready && ` This campaign keeps using ${ready.filename}${review ? ` (${n(review.counts.willReceive)} recipients)` : ''}.`;
+  const keeps = ready && ` This campaign still uses ${ready.filename}.`;
   const errorLine = (text: string, withContact?: boolean, after?: ReactNode) => (
     <span ref={error} role="alert" tabIndex={-1} id="to-flag-upload" className="flex items-start gap-1.5 font-semibold text-danger">
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -159,7 +363,7 @@ export function RecipientsLine() {
         <progress value={upload.pct} max={100} aria-label="Upload progress" className="h-2 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary">
           {upload.pct}%
         </progress>
-        <span className="text-sm text-muted-foreground">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span>
+        <span className="text-sm text-muted-foreground">Keep this page open until the upload finishes.</span>
       </span>
     );
   }
@@ -185,8 +389,7 @@ export function RecipientsLine() {
       <span className="grid gap-1">
         {inUse}
         <span className="tabular-nums">
-          Checking {checking.filename}… {n(checking.rowCount)} checked so far. This campaign keeps using {ready.filename}
-          {review && ` (${n(review.counts.willReceive)} recipients)`} until your new file is checked.
+          Checking {checking.filename}… Until it's checked, this campaign uses {ready.filename}.
         </span>
       </span>
     ) : (
@@ -194,7 +397,7 @@ export function RecipientsLine() {
         <span>
           <strong className="text-primary">Checking…</strong> {checking.filename}, uploaded.
         </span>
-        <span className="tabular-nums">Checking rows… {n(checking.rowCount)} checked so far. You can keep working.</span>
+        <span className="tabular-nums">Checking rows… {n(checking.rowCount)} checked so far.</span>
       </span>
     );
   }
@@ -207,27 +410,20 @@ export function RecipientsLine() {
       </span>
     );
   }
-  return inUse || <span>Nobody yet. Upload a CSV file with a column named recipient.</span>;
+  return inUse || <span>Nobody yet.</span>;
 }
 
 function Count({ ready }: { ready: ImportSummary }) {
   const { review } = useDraft().recipients;
   if (!review) return <span>{ready.filename}</span>;
   const c = review.counts;
-  const leftOut = leftOutCount(c, review.keepDuplicates);
+  // Left out is in the review, once per screen (UX-68).
   return (
-    <span>
-      <span className="rounded-full bg-brand-kraft px-3 py-0.5 [box-decoration-break:clone]">
-        <strong className="tabular-nums">
-          {n(c.willReceive)} {c.willReceive === 1 ? 'recipient' : 'recipients'}
-        </strong>{' '}
-        from {review.filename}
-      </span>
-      {leftOut > 0 && (
-        <span className="ml-2 text-sm text-muted-foreground tabular-nums">
-          {n(leftOut)} {leftOut === 1 ? 'row' : 'rows'} left out
-        </span>
-      )}
+    <span className="rounded-full bg-brand-kraft px-3 py-0.5 [box-decoration-break:clone]">
+      <strong className="tabular-nums">
+        {n(c.willReceive)} {c.willReceive === 1 ? 'recipient' : 'recipients'}
+      </strong>{' '}
+      from {review.filename}
     </span>
   );
 }
@@ -239,7 +435,8 @@ export function RecipientsActions({ next = false }: { next?: boolean } = {}) {
   const upload = useUpload(draft.id);
   const state = recipients.state;
   if (!state) return null;
-  const ready = state.ready;
+  const list = state.target.type === 'list' ? state.target : null;
+  const ready = list ? null : state.ready;
   const checking = state.pending?.status === 'processing';
   const failed = state.pending?.status === 'failed' ? state.pending : null;
   if (upload?.kind === 'uploading') {
@@ -249,7 +446,7 @@ export function RecipientsActions({ next = false }: { next?: boolean } = {}) {
       </Button>
     );
   }
-  const review = ready && (
+  const review = (ready || (list && !list.deleted)) && (
     <Button asChild variant="outline" size="sm">
       <Link to={{ hash: 'review' }}>Review</Link>
     </Button>
@@ -257,17 +454,26 @@ export function RecipientsActions({ next = false }: { next?: boolean } = {}) {
   const uploadButton = (label: string) => (
     <Button asChild variant="outline" size="sm" className={next ? NEXT : undefined}>
       <Link to={{ hash: 'upload' }}>
-        <UploadIcon aria-hidden="true" />
+        {label === 'Upload a different file' && <UploadIcon aria-hidden="true" />}
         {label}
       </Link>
     </Button>
+  );
+  if (list && !upload) return (
+    <>
+      {review}
+      {uploadButton('Change recipients')}
+    </>
   );
   if (ready && checking && !upload) return review; // the new file is being checked: Review the one in use
   // A failed replacement: Keep the file in use, or choose another (campaign-v4.html newer-failed).
   return (
     <>
       {ready && failed && !upload ? <KeepButton ready={ready} failed={failed} /> : review}
-      {uploadButton(ready || checking || failed || upload ? 'Upload a different file' : 'Upload recipients')}
+      {/* The file-error fixes keep "Upload a different file" (UX-62 copy 6); a file in use is "Change recipients". */}
+      {uploadButton(
+        !ready && !checking && !failed && !upload ? 'Choose recipients' : ready && !failed && !upload && recipients.review?.counts.willReceive !== 0 ? 'Change recipients' : 'Upload a different file',
+      )}
     </>
   );
 }
@@ -290,24 +496,16 @@ function KeepButton({ ready, failed }: { ready: ImportSummary; failed: ImportSum
   );
 }
 
+/** "Columns needed: recipient name clinic date" (recipients.html, UX-68). */
 function ColumnsNeeded({ fields }: { fields: string[] }) {
-  if (!fields.length) {
-    return (
-      <p>
-        Your file needs a column named <strong>recipient</strong> with email addresses. Add more columns if you want to personalise the message.
-      </p>
-    );
-  }
   return (
     <p>
-      Your file needs a column named <strong>recipient</strong> with email addresses, and a column for each field in your message:{' '}
-      {fields.map((f, i) => (
+      Columns needed:{' '}
+      {['recipient', ...fields].map((f) => (
         <span key={f}>
-          {i > 0 && ', '}
-          <FieldChip>{f}</FieldChip>
+          <FieldChip>{f}</FieldChip>{' '}
         </span>
       ))}
-      .
     </p>
   );
 }
@@ -317,48 +515,9 @@ function SampleLink({ fields, email }: { fields: string[]; email: string }) {
     <p className="text-sm">
       <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv(fields, email))}`} download="postman_sample.csv">
         <DownloadIcon className="mr-1 inline size-4 -translate-y-px" aria-hidden="true" />
-        Download a sample file with your columns (CSV)
+        Download a sample file
       </a>
     </p>
-  );
-}
-
-/** Drop zone with one tab stop, Choose file (2.5.7: dragging is optional); the file input is hidden. */
-function UploadZone({ onFile, button }: { onFile: (file: File) => void; button: React.Ref<HTMLButtonElement> }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
-  return (
-    <div
-      className={`rounded-lg border-2 border-dashed px-6 py-8 text-center ${over ? 'border-primary bg-accent' : 'border-input bg-background'}`}
-      onDragOver={(e) => (e.preventDefault(), setOver(true))}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        const file = e.dataTransfer.files[0];
-        if (file) onFile(file);
-      }}
-    >
-      <UploadIcon className="mx-auto mb-2 size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="mb-3">Drag a CSV file here, or</p>
-      <Button ref={button} type="button" variant="outline" onClick={() => input.current?.click()}>
-        Choose file
-      </Button>
-      <input
-        ref={input}
-        type="file"
-        accept=".csv,text/csv"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = ''; // picking the same file again still fires change
-          if (file) onFile(file);
-        }}
-      />
-      <p className="mt-3 mb-0 text-sm text-muted-foreground">CSV files only (.csv). Up to {n(IMPORT_MAX_ROWS)} rows and 200 MB.</p>
-    </div>
   );
 }
 
@@ -369,18 +528,16 @@ function BrowserProblem({ problem, keeping }: { problem: { name: string } & File
   const { name } = problem;
   const [title, body]: [string, ReactNode] =
     problem.kind === 'excel'
-      ? [`${name} is an Excel file`, 'Postman needs a CSV file. In Excel, choose File > Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.']
+      ? [`${name} is an Excel file`, 'In Excel, choose File > Save As > CSV UTF-8, then upload the new file.']
       : problem.kind === 'type'
-        ? [`${name} isn't a CSV file`, 'Upload a file that ends in .csv. To make one from a spreadsheet, choose File > Save As (or Download) and pick CSV.']
+        ? [`${name} isn't a CSV file`, 'Save your spreadsheet as CSV, then upload that file.']
         : problem.kind === 'size'
-          ? [`${name} is ${problem.mb} MB. The limit is 200 MB.`, "Delete columns your message doesn't use, or split the rows into 2 files and create a campaign for each."]
+          ? [`${name} is ${problem.mb} MB. The limit is 200 MB.`, 'Delete unused columns, or split it into 2 files.']
           : problem.kind === 'empty'
-            ? [`${name} has no recipients`, 'We found the column names but no rows under them. Check that you saved and picked the right file.']
+            ? [`${name} has no recipients`, 'Check that you saved and picked the right file.']
             : [
-                "We couldn't find a recipient column",
-                <>
-                  Your columns are: {'columns' in problem && problem.columns.join(', ')}. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.
-                </>,
+                'No recipient column',
+                <EmailColumnFix columns={'columns' in problem ? problem.columns : []} />,
               ];
   return (
     <Alert variant="danger" ref={ref} tabIndex={-1}>
@@ -391,5 +548,19 @@ function BrowserProblem({ problem, keeping }: { problem: { name: string } & File
         {keeping && <p>The campaign still uses {keeping.filename}.</p>}
       </AlertDescription>
     </Alert>
+  );
+}
+
+/** "Rename the email column (now “Email”) to recipient" when one looks like it; else the columns found. */
+function EmailColumnFix({ columns }: { columns: string[] }) {
+  const guess = columns.find((c) => /e-?mail/i.test(c));
+  return guess ? (
+    <>
+      Rename the email column (now “{guess}”) to <strong>recipient</strong>, then upload again.
+    </>
+  ) : (
+    <>
+      Your columns are: {columns.join(', ')}. Rename the column with email addresses to <strong>recipient</strong>, then upload again.
+    </>
   );
 }

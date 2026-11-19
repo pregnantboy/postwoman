@@ -169,24 +169,22 @@ describe('startUpload', () => {
   });
 });
 
-describe('rowError (campaign-v4.html to-error-*)', () => {
+describe('rowError (campaign-v4.html to-error-*, UX-68: one sentence with the fix)', () => {
   it.each([
-    ['network', 'The upload of flu-oct.csv stopped. Check your connection, then upload it again.'],
-    ['too_many_rows', "flu-oct.csv has more than 1,000,000 rows. That's the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file."],
-    ['not_utf8', 'flu-oct.csv isn\'t saved as CSV UTF-8. In Excel, choose File > Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.'],
-    ['malformed_csv', "We couldn't read flu-oct.csv. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File > Save As > CSV UTF-8, then upload the new file."],
-    ['no_rows', 'flu-oct.csv has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.'],
-    ['empty', 'flu-oct.csv has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.'],
+    ['network', 'The upload stopped. Check your connection and upload it again.'],
+    ['too_many_rows', 'flu-oct.csv has more than 1,000,000 rows. Split it into smaller files, one campaign each.'],
+    ['not_utf8', 'Save flu-oct.csv as CSV UTF-8 (in Excel: File > Save As), then upload it again.'],
+    ['malformed_csv', "We couldn't read flu-oct.csv. In Excel, choose File > Save As > CSV UTF-8, then upload it again."],
+    ['no_rows', 'flu-oct.csv has column names but no rows. Check you picked the right file.'],
+    ['empty', 'flu-oct.csv has column names but no rows. Check you picked the right file.'],
+    ['server', 'Something went wrong on our side. Upload flu-oct.csv again.'],
+    ['internal', 'Something went wrong on our side. Upload flu-oct.csv again.'],
   ] as const)('%s', (why, text) => {
     expect(rowError('flu-oct.csv', why)).toEqual({ text });
   });
 
-  it('our side, and any code it doesn\'t know, asks to contact us', () => {
-    for (const why of ['server', 'internal', 'missing_file'] as const) expect(rowError('f.csv', why).contact).toBe(true);
-  });
-
   it('names the columns it found when there is no recipient column', () => {
-    expect(rowError('f.csv', 'no_recipient_column', ['email', 'name']).text).toContain('Your columns are: email, name.');
+    expect(rowError('f.csv', 'no_recipient_column', ['email', 'name']).text).toBe('f.csv has no recipient column (its columns are email, name). Rename the email column to recipient, then upload it again.');
   });
 });
 

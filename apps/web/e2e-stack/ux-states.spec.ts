@@ -129,8 +129,8 @@ test('recipients: err-type, review-zero, review-missing, review-keep-error', asy
   await signIn(page);
   await draft(page, `Review states ${Date.now()}`, { subject: 'Hello {{name}}', body: 'At {{clinic}}' });
   const toRow = page.locator('#sec-to');
-  await toRow.getByRole('link', { name: 'Upload recipients' }).click();
-  const up = page.getByRole('dialog', { name: 'Upload recipients' });
+  await toRow.getByRole('link', { name: 'Choose recipients' }).click();
+  const up = page.getByRole('dialog', { name: 'Choose recipients' });
   await up.locator('input[type=file]').setInputFiles(csv('report.pdf', '%PDF'));
   await expect(up.locator('[data-slot=alert]').first()).toContainText("report.pdf isn't a CSV file");
   await shot(page, 'fe80-err-type');
@@ -140,7 +140,7 @@ test('recipients: err-type, review-zero, review-missing, review-keep-error', asy
   await upload(page, csv('flu-oct.csv', 'recipient,name\nann@example.com,Ann\nbob@example.com,Bob\n'));
   await toRow.getByRole('link', { name: 'Review' }).click();
   const panel = page.getByRole('dialog', { name: 'Recipients' });
-  await expect(panel.getByRole('region', { name: 'Left out (0)' })).toContainText('None. Every address can receive email.');
+  await expect(panel.getByRole('region', { name: 'Left out (0)' }).getByRole('link')).toHaveCount(0); // zero rows: numbers only (UX-68 review-zero)
   await shot(page, 'fe80-review-zero');
   const fields = panel.getByRole('region', { name: 'Fields in your message' });
   await expect(fields).toContainText('clinic missing.');
@@ -149,7 +149,7 @@ test('recipients: err-type, review-zero, review-missing, review-keep-error', asy
 
   await page.route('**/api/campaigns/*/recipients/settings', (r) => r.fulfill({ status: 500, json: { code: 'internal', message: '' } }));
   await panel.getByRole('checkbox', { name: 'Keep repeated addresses' }).check();
-  await expect(panel.getByRole('alert')).toHaveText("We couldn't save this. Check your connection and try again.");
+  await expect(panel.getByRole('alert')).toHaveText('Not saved. Check your connection and try again.');
   await expect(panel.getByRole('checkbox', { name: 'Keep repeated addresses' })).not.toBeChecked(); // back to the server's value
   await axe(page);
   await shot(page, 'fe80-review-keep-error');
@@ -161,9 +161,9 @@ test('the To row: malformed, not UTF-8, no rows, and a stopped upload (campaign-
   await draft(page, `To errors ${Date.now()}`, { subject: 'Hello', body: 'Dear resident' });
   const alert = page.locator('#sec-to').getByRole('alert');
   const cases: [string, ReturnType<typeof csv>, string][] = [
-    ['malformed', csv('flu-oct.csv', 'recipient,name\na@b.sg,"unclosed\n'), "We couldn't read flu-oct.csv. It may have a missing closing quote mark or a very long row."],
-    ['utf8', { name: 'flu-oct.csv', mimeType: 'text/csv', buffer: Buffer.from([...Buffer.from('recipient,name\na@b.sg,Caf'), 0xe9, 0x0a]) }, "flu-oct.csv isn't saved as CSV UTF-8."],
-    ['empty', csv('flu-oct.csv', 'recipient,name\n'), 'flu-oct.csv has no recipients.'],
+    ['malformed', csv('flu-oct.csv', 'recipient,name\na@b.sg,"unclosed\n'), "We couldn't read flu-oct.csv. In Excel, choose File > Save As > CSV UTF-8, then upload it again."],
+    ['utf8', { name: 'flu-oct.csv', mimeType: 'text/csv', buffer: Buffer.from([...Buffer.from('recipient,name\na@b.sg,Caf'), 0xe9, 0x0a]) }, 'Save flu-oct.csv as CSV UTF-8 (in Excel: File > Save As), then upload it again.'],
+    ['empty', csv('flu-oct.csv', 'recipient,name\n'), 'flu-oct.csv has column names but no rows.'],
   ];
   for (const [state, file, words] of cases) {
     await upload(page, file);
@@ -174,7 +174,7 @@ test('the To row: malformed, not UTF-8, no rows, and a stopped upload (campaign-
   await page.route('http://localhost:8333/**', (r) => r.abort());
   await page.locator('#sec-to').getByRole('link', { name: /^Upload (recipients|a different file)$/ }).click();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
-  await expect(alert).toHaveText('The upload of flu-oct.csv stopped. Check your connection, then upload it again.');
+  await expect(alert).toHaveText('The upload stopped. Check your connection and upload it again.');
   await axe(page);
   await shot(page, 'fe80-to-error-network');
 });

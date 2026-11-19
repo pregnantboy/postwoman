@@ -6,11 +6,13 @@ import { expect, type Page } from '@playwright/test';
 export const csv = (name: string, text: string) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) });
 
 /**
- * Uploads a file through the To row's upload dialog (#upload) and waits for checking to end: the To
+ * Uploads a file through the To row's Choose recipients dialog (#upload) and waits for checking to end: the To
  * row then shows the count (with Review), or a file error.
  */
 export async function upload(page: Page, file: ReturnType<typeof csv>) {
-  await page.locator('#sec-to').getByRole('link', { name: /^Upload (recipients|a different file)$/ }).click();
+  await page.locator('#sec-to').getByRole('link', { name: /^(Choose recipients|Change recipients|Upload a different file)$/ }).click();
+  // A CSV for this campaign, whether or not the officer has mailing lists (S-043).
+  await page.getByRole('dialog').getByRole('radio', { name: 'A CSV file, for this campaign only' }).check();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles(file);
   // Wait for the outcome, not just the end of "Uploading…": between the import starting and the next
   // recipients load the row briefly reads "Nobody yet." again.

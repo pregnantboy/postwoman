@@ -64,7 +64,7 @@ const saveBody = z
 const testBody = z.strictObject({
   version: z.number().int().positive(),
   to: z.array(z.string().max(254)).min(1).max(TEST_SEND_MAX_ADDRESSES),
-  rowNo: z.number().int().min(2).optional(),
+  rowNo: z.number().int().min(1).optional(), // 1: a list campaign numbers its members from 1 (S-043); a CSV row 1 is its header, so a 404
 });
 
 // The preview document's own policy: no scripts, no connections, no forms; images only from APP_ORIGIN
@@ -151,7 +151,7 @@ export function campaignRoutes(
   // isn't activity, so an open preview never keeps the session alive (D-054 (3)).
   route(app, {
     method: 'get', path: '/api/campaigns/:campaignId/preview', auth: 'session', access: ownCampaign, touch: false,
-    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(2).optional() }), body: noBody,
+    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(1).optional() }), body: noBody,
     handler: async ({ params, query }, req, res) => {
       const preview: EmailPreview = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res.set('Cache-Control', 'no-store').json(preview); // row params are citizen data
@@ -164,7 +164,7 @@ export function campaignRoutes(
   route(app, {
     method: 'get', path: '/api/campaigns/:campaignId/preview.html', auth: 'session', access: ownCampaign, touch: false,
     // `v` only makes the iframe reload after a save; the server ignores it.
-    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(2).optional(), v: z.string().max(40).optional() }), body: noBody,
+    params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(1).optional(), v: z.string().max(40).optional() }), body: noBody,
     handler: async ({ params, query }, req, res) => {
       const { html } = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res

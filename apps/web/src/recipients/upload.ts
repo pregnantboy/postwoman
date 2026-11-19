@@ -167,32 +167,30 @@ export async function startUpload(
 }
 
 const rows = IMPORT_MAX_ROWS.toLocaleString('en');
-const SAVE_AS_UTF8 = 'In Excel, choose File > Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.';
-const NO_ROWS = 'has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.';
 
 /**
- * The To row's error after a file was chosen, as one sentence (campaign-v4.html to-error-*): a stopped
- * upload in this browser, or the server's import error. `contact` asks for the "contact us" link after it.
+ * The To row's error after a file was chosen, as one sentence with the fix (campaign-v4.html to-error-*, UX-68):
+ * a stopped upload in this browser, or the server's import error. `contact` asks for the "contact us" link after it.
  */
 export function rowError(name: string, why: (Upload & { kind: 'stopped' })['why'] | ImportError, columns: string[] = []): { text: string; contact?: true } {
   switch (why) {
     case 'network':
-      return { text: `The upload of ${name} stopped. Check your connection, then upload it again.` };
+      return { text: 'The upload stopped. Check your connection and upload it again.' };
     case 'empty':
     case 'no_rows':
-      return { text: `${name} ${NO_ROWS}` };
+      return { text: `${name} has column names but no rows. Check you picked the right file.` };
     case 'too_many_rows':
-      return { text: `${name} has more than ${rows} rows. That's the limit for one file. Split it into files of up to ${rows} rows each, and create a campaign for each file.` };
+      return { text: `${name} has more than ${rows} rows. Split it into smaller files, one campaign each.` };
     case 'file_too_large':
-      return { text: `${name} is over 200 MB. Delete columns your message doesn't use, or split the rows into 2 files and create a campaign for each.` };
+      return { text: `${name} is over 200 MB. Delete unused columns, or split it into 2 files.` };
     case 'not_utf8':
-      return { text: `${name} isn't saved as CSV UTF-8. ${SAVE_AS_UTF8}` };
+      return { text: `Save ${name} as CSV UTF-8 (in Excel: File > Save As), then upload it again.` };
     case 'malformed_csv':
-      return { text: `We couldn't read ${name}. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File > Save As > CSV UTF-8, then upload the new file.` };
+      return { text: `We couldn't read ${name}. In Excel, choose File > Save As > CSV UTF-8, then upload it again.` };
     case 'no_recipient_column':
-      return { text: `We couldn't find a recipient column in ${name}. Your columns are: ${columns.join(', ')}. Rename the column with email addresses to recipient, save the file, and upload it again.` };
+      return { text: `${name} has no recipient column (its columns are ${columns.join(', ')}). Rename the email column to recipient, then upload it again.` };
     default: // server, missing_file, internal
-      return { text: `We couldn't check ${name}. Something went wrong on our side, not in your file. Upload it again. If it keeps happening,`, contact: true };
+      return { text: `Something went wrong on our side. Upload ${name} again.` };
   }
 }
 

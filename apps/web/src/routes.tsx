@@ -87,6 +87,9 @@ export const routes: RouteObject[] = [
           // S-080: its own chunk, so `/` loads only the nav link (D-153 (5), IE-55). Not /api-keys: that starts with /api,
           // which the dev and preview proxy (vite.config.ts) and anything else matching the api prefix would take.
           { path: 'settings/api-keys', lazy: () => import('./settings/ApiKeysPage.js') },
+          // Mailing lists (S-042): lazy, nothing on the home page (IE-55).
+          { path: 'lists', lazy: () => import('./lists/ListsPage.js') },
+          { path: 'lists/:listId', lazy: () => import('./lists/ListPage.js') },
           {
             path: 'campaigns/:campaignId',
             element: <CampaignLayout />,

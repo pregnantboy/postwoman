@@ -48,7 +48,8 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
   const { message, edit, leave, readOnly, editorKey, recipients } = useDraft();
   const { state } = useLocation() as { state: { focus?: Field } | null };
   // The file's columns, for Insert field. Before a file there are none, so no chip is flagged unknown.
-  const fields = recipients.state?.ready?.columns ?? [];
+  const st = recipients.state;
+  const fields = (st?.target.type === 'list' ? st.target.columns : st?.ready?.columns) ?? [];
   const editor = useRef<EditorHandle>(null);
   const [awake, setAwake] = useState(false);
   // The editor mounts hidden behind the idle body, which stays (and keeps taking keys) until it's ready.

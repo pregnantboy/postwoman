@@ -323,7 +323,7 @@ function Members({ list, version }: { list: ListDetail; version: number }) {
       {failed && <p role="alert" className="text-danger">We couldn't load the recipients. Check your connection and try again.</p>}
       {found && page && (
         <p role="status" className="mb-2">
-          {size ? `${found} is on this list.` : `${found} isn’t on this list.`}{' '}
+          {size ? `${found} is on this list.` : `${found} isn't on this list.`}{' '}
           <Button type="button" variant="link" className="h-auto p-0 align-baseline" onClick={() => (setFind(''), setFound(null), setAt({ query: '', from: 1 }))}>
             Clear search
           </Button>
@@ -544,7 +544,7 @@ function DeleteDialog({ open, list, onClose, onDeleted }: { open: boolean; list:
     <AlertDialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
       <AlertDialogContent className="sm:max-w-[34rem]">
         <AlertDialogHeader>
-          <AlertDialogTitle>{first ? 'You can’t delete this list yet' : `Delete ${list.name}?`}</AlertDialogTitle>
+          <AlertDialogTitle>{first ? "You can't delete this list yet" : `Delete ${list.name}?`}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="grid gap-3 text-base text-foreground">
               {problem && (
@@ -553,7 +553,7 @@ function DeleteDialog({ open, list, onClose, onDeleted }: { open: boolean; list:
                   <AlertDescription>
                     {problem === 'busy' ? (
                       <>
-                        <p className="font-semibold">This list is being updated, so it wasn’t deleted.</p>
+                        <p className="font-semibold">This list is being updated, so it wasn't deleted.</p>
                         <p>Try again in a minute, once the changes are saved.</p>
                       </>
                     ) : (
@@ -573,7 +573,7 @@ function DeleteDialog({ open, list, onClose, onDeleted }: { open: boolean; list:
               ) : (
                 <>
                   <p>
-                    This deletes the list and its {n(list.memberCount)} {list.memberCount === 1 ? 'recipient' : 'recipients'}. You can’t undo this.
+                    This deletes the list and its {n(list.memberCount)} {list.memberCount === 1 ? 'recipient' : 'recipients'}. You can't undo this.
                   </p>
                   {drafts.length > 0 && (
                     <p>

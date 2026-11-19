@@ -150,6 +150,9 @@ function AppBar({ email }: { email: string }) {
           <NavLink to="/campaigns" className={NAV}>
             Campaigns
           </NavLink>
+          <NavLink to="/lists" className={NAV}>
+            Mailing lists
+          </NavLink>
           <NavLink to="/settings/api-keys" className={NAV}>
             API keys
           </NavLink>

@@ -67,7 +67,7 @@ export function ChangeDialog({
           : found.kind === 'excel'
             ? [`${file.name} is an Excel file`, 'In Excel, choose File > Save As > CSV UTF-8, then upload the new file.']
             : found.kind === 'type'
-              ? [`${file.name} isn’t a CSV file`, 'Save your spreadsheet as CSV, then upload that file.']
+              ? [`${file.name} isn't a CSV file`, 'Save your spreadsheet as CSV, then upload that file.']
               : found.kind === 'size'
                 ? [`${file.name} is ${found.mb} MB. The limit is 200 MB.`, 'Delete unused columns, or split it into 2 files.']
                 : [`${file.name} has no recipients`, 'Check that you saved and picked the right file.'];
@@ -293,7 +293,7 @@ function Summary({ mode, list, step }: { mode: ListApplyMode; list: ListDetail; 
       </a>
     </>
   );
-  const unsub = 'Stay unsubscribed. An upload can’t subscribe someone again.';
+  const unsub = "Stay unsubscribed. An upload can't subscribe someone again.";
   const rows: [label: string, means: ReactNode, count: number, warn?: boolean][] =
     mode === 'add'
       ? [

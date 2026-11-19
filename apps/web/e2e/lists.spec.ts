@@ -200,7 +200,7 @@ test.describe('a list (lists.html #detail)', () => {
     await expect(dialog).toContainText('From 3 pasted addresses');
     const counts = dialog.getByRole('table', { name: 'What add recipients changes' });
     await expect(counts.getByRole('row', { name: /New recipients/ })).toContainText('120');
-    await expect(counts.getByRole('row', { name: /Unsubscribed from this list/ })).toContainText('Stay unsubscribed. An upload can’t subscribe someone again.');
+    await expect(counts.getByRole('row', { name: /Unsubscribed from this list/ })).toContainText("Stay unsubscribed. An upload can't subscribe someone again.");
     await expect(counts.getByRole('row', { name: /Invalid addresses/ }).getByRole('link', { name: 'Download 3 invalid rows (CSV)' })).toHaveAttribute('href', '/api/lists/1/imports/50/invalid');
     await expect(dialog).toContainText('Nothing changes until you save.');
     await expect(dialog).toContainText('After this, the list has 4,932 recipients. Columns stay the same:');
@@ -269,19 +269,19 @@ test.describe('a list (lists.html #detail)', () => {
     await page.goto('/lists/1');
     await page.getByRole('button', { name: 'Delete list' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Delete Flu jab reminders?' });
-    await expect(dialog).toContainText('This deletes the list and its 4,812 recipients. You can’t undo this.');
+    await expect(dialog).toContainText("This deletes the list and its 4,812 recipients. You can't undo this.");
     await expect(dialog).toContainText('1 draft uses this list: Flu jab reminder, Dec 2026. It will have no recipients until you choose some.');
     await check(page, 'delete');
 
     state.deleteAnswer = 409;
     state.deleteBody = { code: 'list_busy', message: '' };
     await dialog.getByRole('button', { name: 'Delete list' }).click();
-    await expect(dialog.getByRole('alert')).toContainText('This list is being updated, so it wasn’t deleted.');
+    await expect(dialog.getByRole('alert')).toContainText("This list is being updated, so it wasn't deleted.");
     await check(page, 'delete-list-busy');
 
     state.deleteBody = { code: 'list_in_use', message: '', campaigns: [{ id: 21, name: 'Flu jab reminder, Nov 2026', status: 'scheduled', scheduledAt: '2026-11-20T01:00:00.000Z' }] };
     await dialog.getByRole('button', { name: 'Try again' }).click();
-    const blocked = page.getByRole('alertdialog', { name: 'You can’t delete this list yet' });
+    const blocked = page.getByRole('alertdialog', { name: "You can't delete this list yet" });
     await expect(blocked).toContainText('Flu jab reminder, Nov 2026 is scheduled to send to this list on Fri 20 Nov 2026, 9:00 am SGT.');
     await expect(blocked.getByRole('link', { name: 'Go to Flu jab reminder, Nov 2026' })).toHaveAttribute('href', '/campaigns/21');
     await check(page, 'delete-blocked');
