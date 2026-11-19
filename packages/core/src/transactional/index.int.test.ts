@@ -161,7 +161,9 @@ describe('applyEvents (SA-61 §4.9)', () => {
     await applyEvents(app.db, [ev(id, 'Open')]);
     expect((await at(id)).status).toBe('OPENED');
     const b = await accepted();
-    await applyEvents(app.db, [ev(b, 'Bounce', { bounceType: 'Permanent', subType: 'General' }), ev(b, 'Delivery')]);
+    const r = await applyEvents(app.db, [ev(b, 'Bounce', { bounceType: 'Permanent', subType: 'General' }), ev(b, 'Delivery')]);
+    // Who sent it, for tx_hard_bounce (SA-61 §4.7).
+    expect(r.hardBounced).toStrictEqual([{ userId: user, apiKeyId: key }]);
     expect(await at(b)).toMatchObject({ status: 'BOUNCED', error_code: 'Hard bounce', error_sub_type: 'General' });
   });
 
@@ -169,7 +171,7 @@ describe('applyEvents (SA-61 §4.9)', () => {
     const id = await accepted();
     await applyEvents(app.db, [ev(id, 'Bounce', { bounceType: 'Transient', recipients: ['cc@agency.gov.sg'] })]);
     expect((await at(id)).status).toBe('ACCEPTED');
-    await applyEvents(app.db, [ev(id, 'Complaint', { feedbackType: 'abuse', subType: null })]);
+    expect((await applyEvents(app.db, [ev(id, 'Complaint', { feedbackType: 'abuse', subType: null })])).complained).toStrictEqual([{ userId: user, apiKeyId: key }]);
     expect(await at(id)).toMatchObject({ status: 'COMPLAINT', error_code: 'abuse' });
   });
 
@@ -187,7 +189,7 @@ describe('applyEvents (SA-61 §4.9)', () => {
 
   it('a row never sent (a 400 code) or missing is unmatched', async () => {
     const [{ id }] = await q(`INSERT INTO transactional_emails (user_id, recipient, params, status, error_code) VALUES ($1, 'r@agency.gov.sg', '{}', 'UNSENT', 'Error 400: Blacklisted recipient') RETURNING id::int AS id`, [user]);
-    expect(await applyEvents(app.db, [ev(id, 'Delivery'), ev(999_999, 'Delivery')])).toStrictEqual({ unmatched: 2 });
+    expect(await applyEvents(app.db, [ev(id, 'Delivery'), ev(999_999, 'Delivery')])).toStrictEqual({ unmatched: 2, hardBounced: [], complained: [] });
     expect((await at(id)).status).toBe('UNSENT');
   });
 });

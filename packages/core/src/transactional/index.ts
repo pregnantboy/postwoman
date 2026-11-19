@@ -347,9 +347,17 @@ const TX_RANK: Record<string, number> = { UNSENT: 0, ACCEPTED: 1, SENT: 2, DELIV
  * recipient; Open and Send can't tell, so they count while the row has no error. An event for an Unconfirmed row
  * is proof SES took it: it sets the real status and clears that code. The blacklist is the campaign path's.
  */
-export function applyEvents(db: DbWriter, events: TxEvent[]): Promise<{ unmatched: number }> {
+/** Who sent a row that hard-bounced or drew a complaint, for the tx_hard_bounce and tx_complaint metrics (SA-61 §4.7). */
+export interface TxSender {
+  userId: number;
+  apiKeyId: number | null;
+}
+
+export function applyEvents(db: DbWriter, events: TxEvent[]): Promise<{ unmatched: number; hardBounced: TxSender[]; complained: TxSender[] }> {
   return withTx(db, async (tx) => {
-    if (!events.length) return { unmatched: 0 };
+    const hardBounced: TxSender[] = [];
+    const complained: TxSender[] = [];
+    if (!events.length) return { unmatched: 0, hardBounced, complained };
     const data = events.map((e) => ({ pid: e.providerEventId, at: e.occurredAt.toISOString(), id: e.transactionalId, type: e.type, raw: e.raw }));
     const inserted = await tx.execute(sql`
       INSERT INTO delivery_events (provider_event_id, occurred_at, transactional_id, type, raw)
@@ -359,9 +367,10 @@ export function applyEvents(db: DbWriter, events: TxEvent[]): Promise<{ unmatche
     const fresh = new Set((inserted.rows as { provider_event_id: string }[]).map((r) => r.provider_event_id));
     const ids = [...new Set(events.map((e) => e.transactionalId))].sort((a, b) => a - b);
     const { rows } = await tx.execute(sql`
-      SELECT id::int AS id, recipient, status, error_code AS "errorCode" FROM transactional_emails
+      SELECT id::int AS id, recipient, status, error_code AS "errorCode", user_id::int AS "userId", api_key_id::int AS "apiKeyId" FROM transactional_emails
       WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::bigint) ORDER BY id FOR UPDATE`);
-    const byId = new Map((rows as { id: number; recipient: string; status: string; errorCode: string | null }[]).map((r) => [r.id, r]));
+    type Locked = { id: number; recipient: string; status: string; errorCode: string | null; userId: number; apiKeyId: number | null };
+    const byId = new Map((rows as Locked[]).map((r) => [r.id, r]));
     let unmatched = 0;
     for (const e of events.filter((x) => fresh.has(x.providerEventId)).sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())) {
       const row = byId.get(e.transactionalId);
@@ -395,7 +404,32 @@ export function applyEvents(db: DbWriter, events: TxEvent[]): Promise<{ unmatche
         UPDATE transactional_emails SET status = ${next.status}, ${next.set}${clearing ? sql`, error_code = NULL` : sql``}, updated_at = now() WHERE id = ${row.id}`);
       row.status = next.status;
       if (clearing) row.errorCode = null;
+      const sender = { userId: row.userId, apiKeyId: row.apiKeyId };
+      if (next.status === 'BOUNCED' && e.bounceType === 'Permanent') hardBounced.push(sender);
+      if (next.status === 'COMPLAINT') complained.push(sender);
     }
-    return { unmatched };
+    return { unmatched, hardBounced, complained };
   });
+}
+
+// Per-officer recipient cap (SA-61 §4.7, IE-56): 30 recipients/s with a burst of 50, beside the 10 requests/s, so one
+// integrator can't take the whole transactional SES share. A token bucket on Redis's clock; takes n or nothing and
+// returns the ms until n would be due (0 when taken). PEXPIRE on every call: no key without a TTL.
+const RCPT_RATE = 30;
+const RCPT_BURST = 50;
+const TAKE_RECIPIENTS = `
+local t = redis.call('TIME')
+local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+local n, rate, burst = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+local h = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
+local tokens = math.min(burst, (tonumber(h[1]) or burst) + (now - (tonumber(h[2]) or now)) * rate / 1000)
+local wait = 0
+if tokens >= n then tokens = tokens - n else wait = math.ceil((n - tokens) * 1000 / rate) end
+redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'ts', now)
+redis.call('PEXPIRE', KEYS[1], 10000)
+return wait`;
+
+/** Takes 1 + cc + bcc from the officer's recipient bucket; the wait in ms if it can't (the caller answers 429, no row). */
+export async function takeRecipients(redis: Redis, userId: number, n: number): Promise<number> {
+  return (await redis.eval(TAKE_RECIPIENTS, 1, `rl:tx:rcpt:${userId}`, Math.min(n, RCPT_BURST), RCPT_RATE, RCPT_BURST)) as number;
 }

@@ -90,21 +90,30 @@ export function apiKeyRoutes(app: Express, { db }: { db: DbWriter }) {
 
 /**
  * `auth: 'apiKey'`: the bearer key or 401 `unauthenticated` with legacy's message, whatever failed (SA-61 §3.1).
- * Cookies are ignored. An IP over the bad-key limit gets 429 before the database read.
+ * Cookies are ignored. A client id that failed 30 times from this IP in 15 min is refused before the database read.
  */
 export function createAuthenticateApiKey({ db, redis }: { db: DbWriter; redis: Redis }): Authenticate {
+  const refuse = () => new AppError(401, 'unauthenticated', 'Unauthenticated request. Please try again with correct authentication');
   return async (req) => {
     const from = req.ip ?? 'unknown';
-    await apiKeys.checkBadKey(redis, from);
-    const auth = await apiKeys.authenticate(db, req.get('authorization'));
+    const header = req.get('authorization');
+    const clientId = apiKeys.clientIdOf(header);
+    if (clientId && (await apiKeys.overBadKeyLimit(redis, from, clientId))) {
+      metric(req, 'api_key_auth', { result: 'limited' });
+      throw refuse();
+    }
+    const auth = await apiKeys.authenticate(db, header);
     metric(req, 'api_key_auth', { result: auth.result });
     if (auth.result !== 'ok') {
       req.log.info({ apiKeyId: auth.keyId ?? null, result: auth.result }, 'api key refused');
-      await apiKeys.limitBadKey(redis, from).catch(() => {}); // counted; this request still gets its 401
-      throw new AppError(401, 'unauthenticated', 'Unauthenticated request. Please try again with correct authentication');
+      if (clientId) await apiKeys.countBadKey(redis, from, clientId).catch(() => {}); // best effort; this request is a 401 anyway
+      throw refuse();
     }
     req.user = auth.user;
     req.apiKeyId = auth.keyId;
-    await apiKeys.recordUse(db, redis, { keyId: auth.keyId, userId: auth.user.id, ip: from });
+    // Bookkeeping, best effort (main's ruling): a Redis or DB hiccup here never fails the request.
+    await apiKeys.recordUse(db, redis, { keyId: auth.keyId, userId: auth.user.id, ip: from }).catch((err: unknown) =>
+      req.log.warn({ errName: (err as { name?: unknown })?.name, apiKeyId: auth.keyId }, 'api key: last-used bookkeeping failed'),
+    );
   };
 }

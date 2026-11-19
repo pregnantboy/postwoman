@@ -208,13 +208,20 @@ describe("auth: 'apiKey' (SA-61 §3.1)", () => {
     expect((await fetch(`${base}/v1/probe`, { headers: { cookie: `${SESSION_COOKIE}=${id}` } })).status).toBe(401);
   });
 
-  it('30 bad keys per IP in 15 min, then 429 before any lookup; a good key from another IP still works', async () => {
+  it('30 failures of one client id from an IP refuse that client id there before any lookup; other keys on the IP still work', async () => {
     const { key } = await create();
-    for (let i = 0; i < 30; i++) expect((await probe('nonsense')).status).toBe(401);
-    const limited = await probe(key);
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get('retry-after')).not.toBeNull();
-    expect(Number(await redis.get('rl:apikey:bad:ip:::ffff:127.0.0.1'))).toBe(30);
+    const other = await create();
+    const [, clientId] = key.split('_');
+    const forged = `pw_${clientId}_${'0'.repeat(64)}`;
+    for (let i = 0; i < 30; i++) expect((await probe(forged)).status).toBe(401);
+    expect(Number(await redis.get(`rl:apikey:bad:::ffff:127.0.0.1:${clientId}`))).toBe(30);
+    const limited = await probe(key); // the right secret too: refused without a read
+    expect(limited.status).toBe(401);
+    expect(logs).toContain('"result":"limited"');
+    expect((await probe(other.key)).status).toBe(200);
+    // Malformed keys cost no read and aren't counted.
+    for (let i = 0; i < 40; i++) await probe('nonsense');
+    expect(await redis.keys('rl:apikey:bad:*')).toHaveLength(1);
   });
 
   it('last_used_at is written at most once a minute', async () => {

@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import * as admin from '../admin/index.js';
 import { type DbWriter, withTx } from '../db/index.js';
-import { hit, rateLimited, type User } from '../identity/index.js';
+import { count, type User } from '../identity/index.js';
 
 // API keys (S-080, SA-61 §3, D-155 (4)). Legacy: legacy/backend/src/core/routes/api-key.routes.ts,
 // core/services/api-key.service.ts, credential.service.ts. Legacy keys don't carry over (D-045): the new key is
@@ -122,14 +122,16 @@ export async function authenticate(
   return { result: 'ok', keyId, user: { id: row.userId, email: row.email } };
 }
 
-/** A failed key counts against the IP; over 30 in 15 min it's 429 before any database read (SA-61 §3.1). */
-export const limitBadKey = (redis: Redis, ip: string) => hit(redis, `rl:apikey:bad:ip:${ip}`, 30, 15 * 60_000);
-/** Throws the 429 if the IP is already over the bad-key limit, without counting: checked before the read. */
-export async function checkBadKey(redis: Redis, ip: string): Promise<void> {
-  const key = `rl:apikey:bad:ip:${ip}`;
-  const [n, ttl] = await Promise.all([redis.get(key), redis.pttl(key)]);
-  if (Number(n) >= 30) throw rateLimited(ttl, 'ip');
-}
+// Failed well-formed keys, per IP and client id (SA-61 §3.1, IE-56): one system retrying an expired key behind a
+// shared government egress IP can't lock out the other keys on that IP. Malformed keys cost no read and aren't counted.
+const BAD_LIMIT = 30;
+const badKey = (ip: string, clientId: string) => `rl:apikey:bad:${ip}:${clientId}`;
+/** The client id of a well-formed bearer key, or null. */
+export const clientIdOf = (header: string | undefined) => KEY_PATTERN.exec(/^Bearer (\S+)$/.exec(header ?? '')?.[1] ?? '')?.[1] ?? null;
+/** Counts one failed key for this IP and client id (15 min window). */
+export const countBadKey = (redis: Redis, ip: string, clientId: string) => count(redis, badKey(ip, clientId), 15 * 60_000);
+/** True once this IP and client id have failed 30 times in the window: the caller answers 401 without a read. */
+export const overBadKeyLimit = async (redis: Redis, ip: string, clientId: string) => Number(await redis.get(badKey(ip, clientId))) >= BAD_LIMIT;
 
 /**
  * After a good key: `last_used_at` at most once a minute, outside any transaction; and the first use from

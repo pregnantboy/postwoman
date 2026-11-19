@@ -217,12 +217,22 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
     expect(await rows()).toHaveLength(0);
   });
 
-  it('#9 a body over 1 MB as multipart is 400, also when far over (truncated) (445, 460)', async () => {
-    for (const mb of [5, 15]) {
-      const res = await send({ ...VALID, body: 'a'.repeat(1024 * 1024 * mb) }, { as: 'multipart' });
-      expect(res.status).toBe(400);
-    }
+  it('#9 a body over 1 MB as multipart is 400 (445); a request over 10 MB is 413, not legacy\'s truncated 400 (460; SA-63)', async () => {
+    const res = await send({ ...VALID, body: 'a'.repeat(1024 * 1024 * 5) }, { as: 'multipart' });
+    expect(res.status).toBe(400);
+    expect(await json(res)).toStrictEqual({ code: 'api_validation', message: BODY_TOO_LARGE });
+    const big = await send({ ...VALID, body: 'a'.repeat(1024 * 1024 * 15) }, { as: 'multipart' });
+    expect(big.status).toBe(413);
+    expect(await json(big)).toStrictEqual({ code: 'payload_too_large', message: 'Request body is too large' });
     expect(mail).toHaveLength(0);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it('#9b multipart over 20 fields is 413, no row (SA-63)', async () => {
+    const extra = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`x${i}`, 'y']));
+    const res = await send({ ...VALID, ...extra }, { as: 'multipart' });
+    expect(res.status).toBe(413);
+    expect(await rows()).toHaveLength(0);
   });
 
   it('#10 an attachment with the default from is 403 unauthorized, no row (476)', async () => {
@@ -235,12 +245,10 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
 
   // #11, #13, #14 (491, 578-866): legacy accepted attachments only from an officer's own verified address. D-155 (4)
   // rules Q-A1 (a): the shared sender is the only sender, so every file part is the 403 (attachments move to S-090).
-  it('#11/#13/#14 any attachment is 403, whatever the from, size or count (D-155 (4))', async () => {
+  it('#11/#13 any attachment is 403, whatever the from or count (D-155 (4))', async () => {
     const cases: Opts['files'][] = [
       [{ name: 'invalid.exe', data: Buffer.alloc(1024 * 1024, '.') }],
       [{ name: 'hi.txt', data: Buffer.from('a') }, { name: 'hey.txt', data: Buffer.from('b') }],
-      [{ name: 'too big.txt', data: Buffer.alloc(10 * 1024 * 1024, '.') }],
-      Array.from({ length: 6 }, (_, i) => ({ name: `attachment${i + 1}`, data: Buffer.alloc(1.9 * 1024 * 1024, '.') })),
     ];
     for (const files of cases) {
       for (const from of [DEFAULT_FROM, `User <${USER_EMAIL}>`]) {
@@ -248,6 +256,16 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
         expect(res.status).toBe(403);
         expect((await json(res)).code).toBe('unauthorized');
       }
+    }
+    expect(mail).toHaveLength(0);
+  });
+
+  it('#14 attachments over 10 MB, one or together, are 413 as legacy (729, 757), from the 10 MB request cap (SA-63)', async () => {
+    for (const files of [
+      [{ name: 'too big.txt', data: Buffer.alloc(10 * 1024 * 1024, '.') }],
+      Array.from({ length: 6 }, (_, i) => ({ name: `attachment${i + 1}`, data: Buffer.alloc(1.9 * 1024 * 1024, '.') })),
+    ]) {
+      expect((await send(VALID, { as: 'multipart', files })).status).toBe(413);
     }
     expect(mail).toHaveLength(0);
   });
@@ -338,6 +356,17 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
     await new Promise((r) => setTimeout(r, 1100));
     expect((await send(VALID)).status).toBe(201);
     expect(await rows()).toHaveLength(2);
+  });
+
+  it('#17b the per-officer recipient cap: 30/s, burst 50, the same 429 and no row (SA-61 §4.7)', async () => {
+    const many = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}@agency.gov.sg`);
+    expect((await send({ ...VALID, cc: many('c', 49) })).status).toBe(201); // 50 recipients: the whole burst
+    const capped = await send(VALID);
+    expect(capped.status).toBe(429);
+    expect(await json(capped)).toStrictEqual({ code: 'rate_limit', message: 'Too many requests. Please try again later.' });
+    expect(await rows()).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 100)); // 3 tokens back at 30/s
+    expect((await send(VALID)).status).toBe(201);
   });
 
   it('#20 cc + bcc over 49 is 400 too_many_recipients, no row (legacy checkCcLimit)', async () => {

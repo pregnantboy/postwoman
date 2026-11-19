@@ -94,15 +94,35 @@ export function parseSend(raw: unknown): transactional.SendRequest {
   return { recipient, subject: b.subject, body: b.body, from, replyTo, classification, tag: (b.tag as string | undefined) || null, cc, bcc, disableTracking };
 }
 
+const MAX_FIELDS = 20; // legacy's 11 fields, repeated cc/bcc keys aside
+const MAX_MULTIPART_BYTES = 10 * 1024 * 1024; // the JSON and urlencoded limit (BODY_LIMIT, app.ts)
+const tooLarge = () => new AppError(413, 'payload_too_large', 'Request body is too large');
+
 /**
  * Multipart fields only (busboy, D-155 (4)). Each field is cut just above 1 MiB, as legacy, so an oversized body
- * gets the validation message. A file part is the 403 at once: its stream is discarded unread (L26b).
+ * gets the validation message; at most 20 fields and 10 MB in all, else 413 and nothing more is read (SA-63).
+ * A file part is the 403 at once: its stream is discarded unread (L26b).
  */
 function readMultipart(req: Request): Promise<Record<string, string | string[]>> {
   return new Promise((resolve, reject) => {
     const fields: Record<string, string | string[]> = {};
     let file = false;
-    const bb = busboy({ headers: req.headers, limits: { fieldSize: BODY_MAX + 1, fields: 100, fileSize: 0 } });
+    let bytes = 0;
+    let over = false;
+    const stop = () => {
+      if (over) return;
+      over = true;
+      req.unpipe(bb);
+      req.resume(); // drained, not kept
+      reject(tooLarge());
+    };
+    if (Number(req.get('content-length') ?? 0) > MAX_MULTIPART_BYTES) return reject(tooLarge());
+    const bb = busboy({ headers: req.headers, limits: { fieldSize: BODY_MAX + 1, fields: MAX_FIELDS, fileSize: 0 } });
+    req.on('data', (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes > MAX_MULTIPART_BYTES) stop();
+    });
+    bb.on('fieldsLimit', stop);
     bb.on('file', (_name, stream) => {
       file = true;
       stream.resume();
@@ -112,7 +132,7 @@ function readMultipart(req: Request): Promise<Record<string, string | string[]>>
       fields[name] = had === undefined ? value : [...(Array.isArray(had) ? had : [had]), value];
     });
     bb.on('close', () =>
-      file ? reject(new AppError(403, 'unauthorized', 'Attachments are not allowed for Postman default from email address')) : resolve(fields),
+      over ? undefined : file ? reject(new AppError(403, 'unauthorized', 'Attachments are not allowed for Postman default from email address')) : resolve(fields),
     );
     bb.on('error', () => reject(new AppError(400, 'malformed', 'Malformed request body')));
     req.pipe(bb);
@@ -180,6 +200,12 @@ export function transactionalRoutes(app: Express, { db, redis, mailer, allowlist
       } catch (err) {
         metric(req, 'tx_email', { result: 'invalid' });
         throw err;
+      }
+      // The per-officer recipient cap, with the request limit and before the row (SA-61 §4.7): the same 429, no row.
+      if (await transactional.takeRecipients(redis, req.user!.id, 1 + request.cc.length + request.bcc.length)) {
+        metric(req, 'rate_limited', { limiter: 'transactional_recipients' });
+        metric(req, 'tx_email', { result: 'rate_limited' });
+        throw new AppError(429, 'rate_limit', 'Too many requests. Please try again later.', undefined, { retryAfterSeconds: 1 });
       }
       try {
         const sent = await guarded(req, () =>

@@ -82,7 +82,10 @@ export async function handleBatch(deps: EventsDeps, messages: Message[]) {
     const r = await delivery.applyEvents(db, batch.map((p) => p.event));
     // Transactional API rows (S-082, SA-61 §4.9) after the blacklist above; deduped, so a retried batch is safe.
     const tx = batch.flatMap((p) => (p.event.transactionalId ? [{ ...p.event, transactionalId: p.event.transactionalId }] : []));
-    const t = tx.length ? await transactional.applyEvents(db, tx) : { unmatched: 0 };
+    const t = tx.length ? await transactional.applyEvents(db, tx) : { unmatched: 0, hardBounced: [], complained: [] };
+    // No auto-halt for API sends (IE-56): ops finds a bad integrator from these, ids as properties only.
+    for (const who of t.hardBounced) metric(deps.logger, 'worker-jobs', 'tx_hard_bounce', 1, {}, who);
+    for (const who of t.complained) metric(deps.logger, 'worker-jobs', 'tx_complaint', 1, {}, who);
     handled.push(...batch);
     totals.unmatched += r.unmatched + t.unmatched;
     totals.unexpectedState += r.unexpectedState;
