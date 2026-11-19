@@ -677,7 +677,8 @@ cross-file compression.
   The entry's only static import is the runtime; the editor chunk is unchanged at 142.5 kB.
 - The setting, for `apps/web/vite.config.ts` (fullstack-engineer's file):
   `build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'app', tags: ['$initial'] }] } } } }`.
-  Measured with a scratch config merged over the real one; the repo file is unchanged.
+  **Built in 3812cb5** (fullstack-engineer-2): bundle test passes with no assert changes; home JS 144.7 kB (5.3 kB
+  left), CSS 10.6, fonts 75.1, editor chunk 142.5. Final figures for IE-57 follow after FE-111, FE-117 and FE-122.
 - Trade-off: any change to code on `/` invalidates one 458 kB raw file instead of a part of it. That's acceptable: deploys
   already change the entry, and `/assets/*` is immutable and precompressed.
 
