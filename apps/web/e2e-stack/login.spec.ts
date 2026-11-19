@@ -84,9 +84,7 @@ test('same address again during the resend wait: no new mail, the earlier code s
   await page.reload(); // the page forgets the code's expiry
   await page.getByRole('textbox', { name: 'Email address' }).fill(email);
   await page.getByRole('button', { name: 'Get code' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'We already sent a code' })).toHaveText(
-    `We already sent a code to ${email}. Use that one.`,
-  );
+  await expect(page.getByRole('status').filter({ hasText: 'We already sent' })).toHaveText('We already sent you a code. Use that one.');
   await expect(page.getByRole('textbox', { name: 'Code' })).toBeFocused();
   await expect(page.getByText(/It works until \d{1,2}:\d{2} [ap]m SGT\./)).toBeVisible(); // from the server, not guessed
   expect(await codeFor(email)).toBe(otp);

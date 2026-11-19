@@ -252,7 +252,7 @@ test("an expiry the server didn't send isn't guessed", async ({ page }) => {
   await emailField(page).fill(EMAIL);
   await page.getByRole('button', { name: 'Get code' }).click();
   await expect(codeField(page)).toHaveAccessibleDescription(`We sent an 8-character code to ${EMAIL}.`);
-  await expect(page.getByText(`We already sent a code to ${EMAIL}. Use that one.`)).toBeVisible();
+  await expect(page.getByText('We already sent you a code. Use that one.')).toBeVisible();
   await expect(page.getByText('You can ask for a new code in 20 s')).toBeVisible();
 });
 

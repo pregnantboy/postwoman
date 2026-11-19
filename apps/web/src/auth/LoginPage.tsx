@@ -133,7 +133,8 @@ export function LoginPage() {
         setExpiresAt(err.body.expiresAt ? toLocal(err.body.expiresAt) : null);
         setNow(Date.now());
         setError(null);
-        setStatus({ text: `We already sent a code to ${address}. Use that one.`, shown: true });
+        // The code hint below names the address, so the note doesn't repeat it (UX-65).
+        setStatus({ text: 'We already sent you a code. Use that one.', shown: true });
         setStep('code');
         focusOn('code');
       } else {

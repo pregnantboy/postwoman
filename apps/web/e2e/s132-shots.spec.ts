@@ -119,7 +119,7 @@ test('sign-in: code already sent', async ({ page }) => {
   await page.route('/api/auth/otp', (r) => r.fulfill({ status: 429, json: { code: 'otp_resend_wait', retryAfterSeconds: 23, expiresAt: Date.now() + 500_000 } }));
   await page.goto('/login');
   await getCode(page);
-  await expect(page.getByText(/We already sent a code to/)).toBeVisible();
+  await expect(page.getByText('We already sent you a code. Use that one.')).toBeVisible();
   await shoot(page, 'signin-already-sent');
 });
 
