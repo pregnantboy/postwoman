@@ -17,9 +17,12 @@ export function rateLimited(retryAfterMs: number, limiter: string): AppError & {
 // Never the IP or the email hash itself.
 const limiterOf = (key: string) => (key.includes(':ip:') ? 'ip' : key.includes(':email:') ? 'email' : 'global');
 
+/** Counts one request in a fixed window; returns the count so far and the ms left in the window. */
+export const count = async (redis: Redis, key: string, windowMs: number) => (await redis.eval(HIT, 1, key, windowMs)) as [number, number];
+
 /** Counts one request; throws 429 once the window holds more than `limit`. */
 export async function hit(redis: Redis, key: string, limit: number, windowMs: number): Promise<void> {
-  const [n, ttl] = (await redis.eval(HIT, 1, key, windowMs)) as [number, number];
+  const [n, ttl] = await count(redis, key, windowMs);
   if (n > limit) throw rateLimited(ttl, limiterOf(key));
 }
 

@@ -121,7 +121,7 @@ beforeEach(async () => {
   otherKey = await makeKey(other);
 });
 
-describe.skip('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () => {
+describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () => {
   it('#1 an invalid key is 401 with legacy message (101)', async () => {
     const res = await send({}, { key: `invalid-${apiKey}` });
     expect(res.status).toBe(401);
@@ -402,7 +402,7 @@ describe.skip('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)',
   });
 });
 
-describe.skip('Idempotency-Key (SA-61 §4.5; L24, L26a)', () => {
+describe('Idempotency-Key (SA-61 §4.5; L24, L26a)', () => {
   const IDEM = { 'idempotency-key': 'order-123' };
 
   it('a replay with the same key and request returns the same row and sends once', async () => {
@@ -474,7 +474,7 @@ describe.skip('Idempotency-Key (SA-61 §4.5; L24, L26a)', () => {
   });
 });
 
-describe.skip('GET /v1/transactional/email (S-082 contract, 1132-1487)', () => {
+describe('GET /v1/transactional/email (S-082 contract, 1132-1487)', () => {
   const delivered = { recipient: 'recipient3@agency.gov.sg', status: 'DELIVERED' };
   const accepted = { recipient: 'recipient@gmail.com', status: 'ACCEPTED' };
   const sent = { recipient: 'recipient@agency.gov.sg', status: 'SENT' };
@@ -579,7 +579,7 @@ describe.skip('GET /v1/transactional/email (S-082 contract, 1132-1487)', () => {
   });
 });
 
-describe.skip('GET /v1/transactional/email/:emailId (1489-1548)', () => {
+describe('GET /v1/transactional/email/:emailId (1489-1548)', () => {
   const insert = async (userId: number) =>
     (
       await q(

@@ -15,3 +15,4 @@ export * as campaigns from './campaigns/index.js';
 export * as recipients from './recipients/index.js';
 export * as delivery from './delivery/index.js';
 export * as suppression from './suppression/index.js';
+export * as transactional from './transactional/index.js';

@@ -49,7 +49,7 @@ describe('loadConfig', () => {
 
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
-    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS'],
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, SES_CONFIGURATION_SET_TX_TRACKING, SES_CONFIGURATION_SET_TX_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS'],
     ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
@@ -85,6 +85,8 @@ describe('loadConfig', () => {
       MAIL_FROM: 'info@mail.postman.gov.sg',
       RECIPIENT_ALLOWLIST: '*',
       SES_CONFIGURATION_SET_NO_TRACKING: 'pw-prod-no-tracking',
+      SES_CONFIGURATION_SET_TX_TRACKING: 'pw-prod-tx-tracking',
+      SES_CONFIGURATION_SET_TX_NO_TRACKING: 'pw-prod-tx-no-tracking',
       CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
       TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
       PRIVACY_URL: 'https://go.gov.sg/postman-privacy',

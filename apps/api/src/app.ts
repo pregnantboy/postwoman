@@ -11,6 +11,7 @@ import { campaignRoutes } from './campaigns.js';
 import { recipientRoutes } from './recipients.js';
 import { runRoutes } from './run.js';
 import { sendRoutes } from './send.js';
+import { transactionalRoutes } from './transactional.js';
 import { serveSpa } from './spa.js';
 import { unsubscribeRoutes } from './unsubscribe.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
@@ -93,6 +94,7 @@ export function createApp({
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
     apiKeyRoutes(app, auth);
+    transactionalRoutes(app, { db: auth.db, redis: auth.redis, mailer: auth.mailer, allowlist: auth.config.RECIPIENT_ALLOWLIST });
     campaignRoutes(app, auth);
     runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });

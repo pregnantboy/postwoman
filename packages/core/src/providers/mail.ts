@@ -19,6 +19,11 @@ export interface Mail {
   tags?: Record<string, string>;
   /** Extra headers; campaign mail only, for List-Unsubscribe (S-070). */
   headers?: Record<string, string>;
+  /** Transactional API only (S-082). Every address takes an SES token: SES counts recipients, not calls (IE-54). */
+  cc?: string[];
+  bcc?: string[];
+  /** Transactional API mail (S-082): its own sub-bucket and configuration sets, which publish Send events (D-155 (4)). */
+  transactional?: { disableTracking: boolean };
 }
 
 export interface Mailer {
@@ -69,7 +74,7 @@ export function buildEmail(mailFrom: string, mail: Mail): SendEmailCommandInput 
   const utf8 = (Data: string) => ({ Data, Charset: 'UTF-8' });
   return {
     FromEmailAddress: display ? `${encodeDisplayName(display)} <${sender.address}>` : sender.address,
-    Destination: { ToAddresses: [mail.to] },
+    Destination: { ToAddresses: [mail.to], ...(mail.cc?.length && { CcAddresses: mail.cc }), ...(mail.bcc?.length && { BccAddresses: mail.bcc }) },
     ...(mail.replyTo && { ReplyToAddresses: [mail.replyTo] }),
     Content: {
       Simple: {
@@ -82,60 +87,88 @@ export function buildEmail(mailFrom: string, mail: Mail): SendEmailCommandInput 
   };
 }
 
-// Token bucket `rl:ses:other` (arch §6.2, SA-23 P-10): refills at `rate` per second up to one
-// second's worth, on Redis's clock so tasks with skewed clocks agree. Takes one token, or returns
-// how many ms until one is due. PEXPIRE on every call: no key without a TTL (noeviction).
+// Token buckets `rl:ses:other` and, for transactional mail, `rl:ses:tx` inside it (arch §6.2, SA-23 P-10,
+// SA-61 §4.7): each refills at its rate per second up to one second's worth, on Redis's clock so tasks with
+// skewed clocks agree. Takes `n` tokens from every bucket given, or none, and returns how many ms until
+// they're all due. A message can't need more than a bucket holds: n is capped at each rate. PEXPIRE on
+// every call: no key without a TTL (noeviction). ARGV: n, then one rate per key.
 const TAKE = `
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
-local rate = tonumber(ARGV[1])
-local h = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
-local tokens = tonumber(h[1]) or rate
-local ts = tonumber(h[2]) or now
-tokens = math.min(rate, tokens + (now - ts) * rate / 1000)
+local n = tonumber(ARGV[1])
 local wait = 0
-if tokens >= 1 then tokens = tokens - 1 else wait = math.ceil((1 - tokens) * 1000 / rate) end
-redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'ts', now)
-redis.call('PEXPIRE', KEYS[1], 10000)
+local state = {}
+for i, key in ipairs(KEYS) do
+  local rate = tonumber(ARGV[i + 1])
+  local h = redis.call('HMGET', key, 'tokens', 'ts')
+  local tokens = tonumber(h[1]) or rate
+  local ts = tonumber(h[2]) or now
+  tokens = math.min(rate, tokens + (now - ts) * rate / 1000)
+  local need = math.min(n, rate)
+  if tokens < need then wait = math.max(wait, math.ceil((need - tokens) * 1000 / rate)) end
+  state[i] = {tokens, need}
+end
+for i, key in ipairs(KEYS) do
+  local tokens = state[i][1]
+  if wait == 0 then tokens = tokens - state[i][2] end
+  redis.call('HSET', key, 'tokens', tostring(tokens), 'ts', now)
+  redis.call('PEXPIRE', key, 10000)
+end
 return wait`;
 export const SES_OTHER_KEY = 'rl:ses:other';
+export const SES_TX_KEY = 'rl:ses:tx';
 const MAX_WAIT_MS = 2000;
 
 /**
- * Takes one token from `rl:ses:other`, waiting up to 2 s. Then 503 `ses_busy` with Retry-After 1:
- * SES is busy, which isn't the officer's fault, so not 429. Callers count it as the ses_busy metric.
+ * Takes `n` tokens (default one) from `rl:ses:other`, and from `rl:ses:tx` too when `txRatePerS` is given,
+ * all or nothing, waiting up to 2 s. Then 503 `ses_busy` with Retry-After 1: SES is busy, which isn't the
+ * officer's fault, so not 429. Callers count it as the ses_busy metric.
  */
-export async function acquireSesToken(redis: Redis, ratePerS: number): Promise<void> {
+export async function acquireSesToken(redis: Redis, ratePerS: number, { n = 1, txRatePerS }: { n?: number; txRatePerS?: number } = {}): Promise<void> {
+  const keys = txRatePerS ? [SES_OTHER_KEY, SES_TX_KEY] : [SES_OTHER_KEY];
+  const rates = txRatePerS ? [ratePerS, txRatePerS] : [ratePerS];
   const started = Date.now();
   for (;;) {
-    const wait = (await redis.eval(TAKE, 1, SES_OTHER_KEY, ratePerS)) as number;
+    const wait = (await redis.eval(TAKE, keys.length, ...keys, n, ...rates)) as number;
     if (wait === 0) return;
     if (Date.now() - started + wait > MAX_WAIT_MS) {
       // `limiter` is the metric dimension (infra §7, IE-21), as rateLimited's; not sent to the client.
       throw Object.assign(new AppError(503, 'ses_busy', 'Email sending is busy. Try again in a moment.', undefined, { retryAfterSeconds: 1 }), {
-        limiter: 'ses_other',
+        limiter: txRatePerS ? 'ses_tx' : 'ses_other',
       });
     }
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
 }
 
+export const SES_REQUEST_TIMEOUT_MS = 10_000;
+type TxConfig = Pick<Config, 'SES_TX_RATE_PER_S' | 'SES_CONFIGURATION_SET_TX_TRACKING' | 'SES_CONFIGURATION_SET_TX_NO_TRACKING'>;
+
 /**
- * Non-campaign mail from the one Postwoman sender (D-052), one token per message. Region and
+ * Non-campaign mail from the one Postwoman sender (D-052), one token per recipient. Region and
  * credentials come from the SDK (AWS_REGION, task role); the local endpoint from config
  * (SES_ENDPOINT, D-082). maxAttempts 1: an SDK retry of SendEmail after a timeout can send twice
- * (arch §6.2, FE-2 A4); callers decide on retries.
+ * (arch §6.2, FE-2 A4); callers decide on retries. The worker's timeouts (IE-54, SA-61 §4.7): a
+ * request still open after 10 s throws, and classifySendError calls it ambiguous (L26c).
  */
 export function createSesMailer(
-  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT' | 'SES_CONFIGURATION_SET_NO_TRACKING'>,
+  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT' | 'SES_CONFIGURATION_SET_NO_TRACKING'> & Partial<TxConfig>,
   redis: Redis,
-  ses = new SESv2Client({ maxAttempts: 1, endpoint: config.SES_ENDPOINT }),
+  ses = new SESv2Client({
+    maxAttempts: 1,
+    endpoint: config.SES_ENDPOINT,
+    requestHandler: { connectionTimeout: 3_000, requestTimeout: SES_REQUEST_TIMEOUT_MS, throwOnRequestTimeout: true },
+  }),
 ): Mailer {
   return {
     async send(mail) {
-      await acquireSesToken(redis, config.SES_OTHER_RATE_PER_S);
-      // The no-tracking set: SES publishes events only for mail sent with one (infra.md §6).
-      await ses.send(new SendEmailCommand({ ...buildEmail(config.MAIL_FROM, mail), ConfigurationSetName: config.SES_CONFIGURATION_SET_NO_TRACKING }));
+      const tx = mail.transactional;
+      if (tx && !config.SES_TX_RATE_PER_S) throw new Error('createSesMailer: transactional mail needs the SES_TX_* config');
+      const n = 1 + (mail.cc?.length ?? 0) + (mail.bcc?.length ?? 0);
+      await acquireSesToken(redis, config.SES_OTHER_RATE_PER_S, { n, txRatePerS: tx ? config.SES_TX_RATE_PER_S : undefined });
+      // SES publishes events only for mail sent with a configuration set (infra.md §6).
+      const set = tx ? (tx.disableTracking ? config.SES_CONFIGURATION_SET_TX_NO_TRACKING : config.SES_CONFIGURATION_SET_TX_TRACKING) : config.SES_CONFIGURATION_SET_NO_TRACKING;
+      await ses.send(new SendEmailCommand({ ...buildEmail(config.MAIL_FROM, mail), ConfigurationSetName: set }));
     },
   };
 }

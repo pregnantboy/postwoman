@@ -42,6 +42,9 @@ const schema = z.object({
   // Sends per second for every non-campaign email (OTP, test sends, later transactional): the
   // rl:ses:other bucket, the 90/s left after campaigns at a 500/s SES quota (arch §6.2, D-028).
   SES_OTHER_RATE_PER_S: z.coerce.number().int().min(1).default(90),
+  // Transactional API recipients per second, a sub-bucket (rl:ses:tx) inside rl:ses:other, so OTP, test sends and
+  // digests keep the rest (SA-61 §4.7, D-155 (4); IE-56 sizes it). At least 50: one send may carry 50 recipients.
+  SES_TX_RATE_PER_S: z.coerce.number().int().min(50).default(60),
   // Rows per `send` job (C, arch §6.2; infra.md §9.1). Materialise and the limiter read the same value,
   // so change it only with no run in flight. A divisor of materialise's 10,000-row batch (IE-25).
   SEND_CHUNK_SIZE: z.coerce.number().int().min(1).max(1000).refine((n) => 10_000 % n === 0, 'must divide 10000').default(50),
@@ -57,6 +60,9 @@ const schema = z.object({
   SES_CONFIGURATION_SET_TRACKING: z.string().min(1).default('pw-local-tracking'),
   // OTP and test mail (api): their bounces and complaints reach the ingest and blacklist too (D-101 (3), IE-25).
   SES_CONFIGURATION_SET_NO_TRACKING: z.string().min(1).default('pw-local-no-tracking'),
+  // Transactional API mail (api): the same two sets plus Send events, so `SENT` keeps legacy's meaning (D-155 (4) Q-A2, infra.md §6).
+  SES_CONFIGURATION_SET_TX_TRACKING: z.string().min(1).default('pw-local-tx-tracking'),
+  SES_CONFIGURATION_SET_TX_NO_TRACKING: z.string().min(1).default('pw-local-tx-no-tracking'),
   // The SES events queue the ingest reads (worker-jobs, infra.md §6.2). Unset locally = no ingest; a production
   // jobs worker refuses to start without it (apps/worker/src/main.ts), or bounces would never blacklist.
   SES_EVENTS_QUEUE_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -116,6 +122,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'RECIPIENT_ALLOWLIST', services: ['api', 'worker'], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
   { key: 'SES_CONFIGURATION_SET_TRACKING', services: ['worker'], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
   { key: 'SES_CONFIGURATION_SET_NO_TRACKING', services: ['api', 'worker'], ok: (c) => c.SES_CONFIGURATION_SET_NO_TRACKING !== 'pw-local-no-tracking' },
+  { key: 'SES_CONFIGURATION_SET_TX_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_TX_TRACKING !== 'pw-local-tx-tracking' },
+  { key: 'SES_CONFIGURATION_SET_TX_NO_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_TX_NO_TRACKING !== 'pw-local-tx-no-tracking' },
   // Citizens follow these links, so production must name its own https origin. worker-send puts it in every email (IE-25).
   { key: 'APP_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
