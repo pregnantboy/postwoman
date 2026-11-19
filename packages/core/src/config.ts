@@ -50,6 +50,9 @@ const schema = z.object({
   // worker-send: chunk jobs at once per task (12, D-104), and SES calls in flight per job (infra.md §9.1).
   SEND_JOB_CONCURRENCY: z.coerce.number().int().min(1).default(12),
   SEND_INFLIGHT_PER_JOB: z.coerce.number().int().min(1).default(10),
+  // Restore guard (SA-60 L18b, IE-54): worker-jobs starts no scheduled campaign and the reconciler re-adds no
+  // send chunks, so a point-in-time restore can't re-email citizens. On first in the restore runbook.
+  SEND_STARTS_PAUSED: z.stringbool().default(false),
   // Sent as ConfigurationSetName on campaign mail, so SES publishes its events (infra.md §6).
   SES_CONFIGURATION_SET_TRACKING: z.string().min(1).default('pw-local-tracking'),
   // OTP and test mail (api): their bounces and complaints reach the ingest and blacklist too (D-101 (3), IE-25).

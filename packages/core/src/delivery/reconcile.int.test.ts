@@ -80,6 +80,13 @@ describe('reconciler', () => {
     expect((await q(`SELECT sum(unconfirmed)::int AS n FROM campaign_stats_shards WHERE campaign_id = $1`, [campaign]))[0].n).toBe(50);
   });
 
+  it('SEND_STARTS_PAUSED: a stalled run is still swept, but no send chunk is re-added (SA-60 L18b, restore guard)', async () => {
+    const { run: r } = await run(100); // chunks 0, 1
+    expect(await reconcile({ ...deps, startsPaused: true })).toMatchObject({ stalled: 1, reenqueued: 0 });
+    expect(added).toEqual([]);
+    expect(await statuses(r)).toEqual({ queued: 100 });
+  });
+
   it('a stalled run with nothing queued or sending is finished, and the campaign sent (P-10 finish, R31)', async () => {
     const { run: r, campaign } = await run(50);
     await q(`UPDATE deliveries SET status = 'sending', attempt = 1, lease_until = now() - interval '1 second' WHERE first_run_id = $1`, [r]);

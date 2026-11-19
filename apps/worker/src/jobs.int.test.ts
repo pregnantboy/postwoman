@@ -101,7 +101,7 @@ describe('jobs worker', () => {
     }
   });
 
-  it('schedules the reconciler (every minute), partition maintenance (hourly), redaction and the report digest (SGT); a maintenance run heartbeats (FE-50, IE-25, S-062)', { timeout: 60_000 }, async () => {
+  it('schedules the reconciler (every minute), scheduled starts (15 s), partition maintenance (hourly), redaction and the report digest (SGT); a maintenance run heartbeats (FE-50, IE-25, S-062)', { timeout: 60_000 }, async () => {
     const connection = createRedis(redisUrl, { blocking: true });
     const producer = createRedis(redisUrl);
     const jobs = createJobsQueue(producer);
@@ -117,13 +117,19 @@ describe('jobs worker', () => {
     });
     try {
       await scheduleJobs(jobs);
-      await scheduleJobs(jobs); // upserted, not duplicated, on every start
+      const cronNext = async () => (await jobs.getJobSchedulers()).filter((j) => j.pattern).map((j) => [j.key, j.next]);
+      const before = await cronNext();
+      // Upserted, not duplicated, on every start and every 5 minutes (SA-60 §3): the cron ones keep their next run.
+      await scheduleJobs(jobs);
+      expect(await cronNext()).toEqual(before);
+      expect((await jobs.getDelayed()).filter((j) => /redaction|report-digest/.test(j.repeatJobKey ?? ''))).toHaveLength(2);
       const schedulers = await jobs.getJobSchedulers();
       expect(schedulers.map((j) => [j.key, j.every ?? `${j.pattern} ${j.tz}`]).sort()).toEqual([
         ['partition-maintenance', 3_600_000],
         ['reconciler', 60_000],
         ['redaction', '0 3 * * * Asia/Singapore'],
         ['report-digest', '0 9 * * 1 Asia/Singapore'],
+        ['scheduled-sends', 15_000],
       ]);
       await jobs.add(PARTITION_JOB, {}, { removeOnComplete: true });
       await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'partition_maintenance'));

@@ -1,11 +1,11 @@
 import { WorkerPro, type JobPro } from '@taskforcesh/bullmq-pro';
 import type { Logger } from 'pino';
-import { delivery, JOBS_QUEUE, recipients, type JobsQueue, type Redis } from '@postwoman/core';
+import { campaigns, delivery, JOBS_QUEUE, recipients, type JobsQueue, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 /**
- * The `jobs` queue worker (worker-jobs, arch §4.3): imports, materialise, the reconciler, stop-run and
- * the nightly redaction and weekly report digest (S-055, S-062); the rest join as they land. Job data carries ids only; logs name the job, never rows or
+ * The `jobs` queue worker (worker-jobs, arch §4.3): imports, materialise, the reconciler, scheduled starts
+ * (S-054), stop-run and the nightly redaction and weekly report digest (S-055, S-062); the rest join as they land. Job data carries ids only; logs name the job, never rows or
  * file names (IE-21).
  */
 export function createJobsWorker({
@@ -30,6 +30,7 @@ export function createJobsWorker({
       if (job.name === recipients.IMPORT_JOB) return recipients.runImport(imports, (job.data as { importId: number }).importId);
       if (job.name === delivery.MATERIALISE_JOB) return delivery.materialise(materialise, (job.data as { runId: number }).runId);
       if (job.name === delivery.RECONCILE_JOB) return reconcileTick(reconcile, logger);
+      if (job.name === campaigns.SCHEDULED_SENDS_JOB) return scheduledTick(reconcile, logger);
       if (job.name === delivery.STOP_JOB) {
         const { runId } = job.data as { runId: number };
         if ((await delivery.stopRun({ db: reconcile.db, send: reconcile.send }, runId)).finished) logger.info({ runId }, 'run stopped');
@@ -72,14 +73,16 @@ export function createJobsWorker({
 export const PARTITION_JOB = 'partition_maintenance';
 
 /**
- * BullMQ job schedulers (arch §7.2), one per type, upserted when a jobs-role worker starts: the
- * reconciler every minute (SA-30 P-10), partition maintenance every hour (its heartbeat alarms after 2 h),
- * redaction at 03:00 and the report digest Mondays 09:00, in SGT (infra.md §1.3 item 7).
+ * BullMQ job schedulers (arch §7.2), one per type, upserted when a jobs-role worker starts and every 5 minutes
+ * after (main.ts), so a Redis flush heals without a restart (SA-60 §3): the reconciler every minute (SA-30
+ * P-10), scheduled starts every 15 s (S-054), partition maintenance every hour (its heartbeat alarms after
+ * 2 h), redaction at 03:00 and the report digest Mondays 09:00, in SGT (infra.md §1.3 item 7).
  */
 export async function scheduleJobs(jobs: JobsQueue) {
   const opts = { removeOnComplete: true, removeOnFail: true };
   const sgt = (pattern: string) => ({ pattern, tz: 'Asia/Singapore' });
   await jobs.upsertJobScheduler('reconciler', { every: 60_000 }, { name: delivery.RECONCILE_JOB, opts });
+  await jobs.upsertJobScheduler('scheduled-sends', { every: 15_000 }, { name: campaigns.SCHEDULED_SENDS_JOB, opts });
   await jobs.upsertJobScheduler('partition-maintenance', { every: 3_600_000 }, { name: PARTITION_JOB, opts });
   await jobs.upsertJobScheduler('redaction', sgt('0 3 * * *'), { name: delivery.REDACTION_JOB, opts });
   await jobs.upsertJobScheduler('report-digest', sgt('0 9 * * 1'), { name: delivery.REPORT_DIGEST_JOB, opts });
@@ -99,4 +102,20 @@ async function reconcileTick(deps: delivery.ReconcileDeps, logger: Logger) {
   for (const state of ['waiting', 'active', 'delayed'] as const) m(`send_${state}`, counts[state] ?? 0);
   m('job_heartbeat', 1, { job: 'reconciler' });
   if (r.stalled) logger.warn({ ...r }, 'reconciler found stalled runs');
+}
+
+/**
+ * One poll for due scheduled campaigns plus its metrics (SA-60 §3, infra.md §1.4 item 2): the lag per start,
+ * the overdue gauge every tick (0 when none), the heartbeat only after it succeeded.
+ */
+async function scheduledTick(deps: delivery.ReconcileDeps, logger: Logger) {
+  const r = await campaigns.startDue({ db: deps.db, jobs: deps.jobs, paused: !!deps.startsPaused });
+  for (const s of r.started) {
+    logger.info({ campaignId: s.campaignId, runId: s.runId }, 'scheduled campaign started');
+    metric(logger, 'worker-jobs', 'scheduled_start_lag_ms', s.lagMs, {}, { campaignId: s.campaignId });
+  }
+  if (r.skipped) logger.warn({ skipped: r.skipped }, 'scheduled starts held by a lock; next tick');
+  for (const f of r.failed) logger.error({ campaignId: f.campaignId, err: f.err }, 'scheduled start failed');
+  metric(logger, 'worker-jobs', 'scheduled_overdue', r.overdue);
+  metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'scheduled_sends' });
 }

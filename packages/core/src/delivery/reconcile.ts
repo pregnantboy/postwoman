@@ -23,6 +23,8 @@ export interface ReconcileDeps {
   db: DbWriter;
   jobs: JobsQueue;
   send: SendQueue;
+  /** SEND_STARTS_PAUSED (SA-60 L18b): sweep and finish stalled runs, but re-add no send chunks. */
+  startsPaused?: boolean;
   /** Tests only. */
   stallMs?: number;
 }
@@ -87,7 +89,7 @@ export async function reconcile(deps: ReconcileDeps): Promise<ReconcileResult> {
     if (!r.idle) continue;
     out.stalled++;
     out.unconfirmed += await sweepExpired(db, runId);
-    out.reenqueued += await readdChunks(deps, runId);
+    if (!deps.startsPaused) out.reenqueued += await readdChunks(deps, runId);
     if (await finishRun(db, runId)) out.finished.push(runId);
     else await db.execute(sql`UPDATE campaign_runs SET progress_at = now() WHERE id = ${runId}`); // next look in another STALL_MS
   }

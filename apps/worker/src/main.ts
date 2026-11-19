@@ -30,7 +30,7 @@ const workers = ROLES[role].map((queue) =>
         connection,
         imports: { db, pool, uploads: createUploadSource(config) },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
-        reconcile: { db, jobs: jobsQueue, send: sendQueue },
+        reconcile: { db, jobs: jobsQueue, send: sendQueue, startsPaused: config.SEND_STARTS_PAUSED },
         // The report digest: rl:ses:other on its own client, not the blocking one (S-062).
         retention: { mailer: createSesMailer(config, createRedis(config.REDIS_URL)), appOrigin: config.APP_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST },
         logger,
@@ -57,10 +57,16 @@ const events =
   jobsRole && config.SES_EVENTS_QUEUE_URL
     ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger, jobs: jobsQueue })
     : null;
-if (jobsRole) await scheduleJobs(jobsQueue); // the reconciler and partition maintenance
+if (jobsRole) await scheduleJobs(jobsQueue); // the reconciler, scheduled starts, partition maintenance, redaction, digest
+// Again every 5 minutes: a Redis flush without a restart would otherwise lose every scheduler (SA-60 §3).
+const reupsert = jobsRole
+  ? setInterval(() => scheduleJobs(jobsQueue).catch((err: Error) => logger.error({ err: err.message }, 'scheduleJobs failed')), 300_000)
+  : undefined;
+if (config.SEND_STARTS_PAUSED) logger.warn('SEND_STARTS_PAUSED: no scheduled starts, no re-added send chunks');
 logger.info({ role, queues: ROLES[role], sesEvents: !!events }, 'worker started');
 
 process.on('SIGTERM', async () => {
+  clearInterval(reupsert);
   await Promise.all([...workers.map((w) => w.close()), events?.stop()]);
   connection.disconnect();
   await end();
