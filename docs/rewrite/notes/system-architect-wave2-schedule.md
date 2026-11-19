@@ -2,7 +2,7 @@
 
 Owner: system-architect. Cross-review: infra-expert (IE-54). Rules on: `main` (PM-11). Builds: fullstack-engineer (FE-106,
 FE-107, FE-110). Stories: S-054, S-061. Inputs: arch §6, §7; D-022, D-106, D-147, D-152, D-153 (c)(f); wave 1 engine note.
-Status: **draft (2026-11-19)**, awaiting IE-54 and the PM's ruling.
+Status: **draft, revised after IE-54 (96ea2f4) and fullstack-engineer's review (2026-11-19)**, awaiting the PM's ruling.
 
 ## 1. What legacy did
 
@@ -58,12 +58,31 @@ Why a poll and not a delayed job per campaign (arch §6.1 said "delayed job", am
 The scheduler itself lives in Redis, like the reconciler's. If Redis is flushed without a worker restart, every scheduler is
 gone until the next jobs-worker start. Proposed: the jobs worker re-runs its `upsertJobScheduler` calls every 5 minutes
 (idempotent), which heals the reconciler, redaction and digest schedulers too. Plus each scheduler's existing heartbeat alarm.
-Metric: `scheduled_start_lag_ms` = start time − `scheduled_at`, alarm above 5 minutes (infra-expert to size).
+FE-107 adds one test that re-upserting the cron schedulers (`redaction`, `report-digest`) doesn't run them early or twice.
+
+**Each tick** (fullstack-engineer, IE-54):
+- Starts each due campaign in its own try and transaction, so one failure doesn't stop the rest. A start that hits the
+  lock timeout (55P03) is skipped and retried next tick, not a failed tick.
+- Re-reads the status under the lock; "no longer scheduled or not yet due" is a silent skip, so overlapping ticks (two jobs
+  workers, or a tick longer than 15 s) are safe. FE-107 tests the overlap.
+- Doesn't count recipients (no `eligibleCount`): a tick of 100 starts must not do 100 passes over 1M rows.
+
+**Metrics and alarms** (IE-54, infra.md §1.4 item 2): `scheduled_start_lag_ms` (start − `scheduled_at`), max > 120 s
+notifies; `job_heartbeat{job=scheduled_sends}` after each successful tick, missing for 2 min pages; `scheduled_overdue` =
+campaigns still `scheduled` more than 2 min past their time, emitted every tick (0 when none), > 0 for 3 minutes pages (a
+start failing every tick while the tick succeeds).
+
+**Restore guard** (IE-54): worker-jobs config `SEND_STARTS_PAUSED` (default false). When true, the poller starts nothing and
+the reconciler re-adds no send chunks, so a point-in-time restore doesn't re-email citizens whose campaign had started after
+the restore point. The restore runbook starts with it on and the `send` queue paused until ops reconciles with SES.
 
 ## 4. Schedule, reschedule, cancel, start (lock order D-152: campaign first)
 
 All four take the same locks in the same order as `startSend`: flip lock `(4002, campaign)`, campaign `FOR UPDATE`, and for a
-list campaign the list `FOR KEY SHARE` (SA-59 §7). Each re-reads the status under the lock, so whichever commits first wins
+list campaign the list `FOR KEY SHARE` (SA-59 §7; the global order is flip → campaign → list → run → deliveries). The start
+**enters through that sequence**: the poller never locks the campaign row before calling it, which would invert the order
+against the import flip (`recipients/import.ts:326`). In code, Send now and the start share one tail after the checks
+(create run, status, audit). Each re-reads the status under the lock, so whichever commits first wins
 and the other gets a clean 409.
 
 | Action | Route | Allowed from | Effect | Audit |
@@ -71,7 +90,7 @@ and the other gets a clean 409.
 | Schedule | `POST /api/campaigns/:id/schedule { version, scheduledAt, sendWithoutTest? }` | `draft` | **Every Send-now check** (404, `already_sent`, `version_conflict`, `send_blocked` with the same blockers and D-106 test rule, the allowlist count), then the time check (§5); `status = 'scheduled'`, `scheduled_at`. No run | `campaign.scheduled { scheduledAt, version, hash, importId \| listId, willReceive, keepDuplicates, test }` |
 | Reschedule | `PUT /api/campaigns/:id/schedule { scheduledAt }` | `scheduled` | Time check; new `scheduled_at`. No version: the campaign can't change while scheduled | `campaign.rescheduled { from, to }` |
 | Cancel | `DELETE /api/campaigns/:id/schedule` | `scheduled` | `status = 'draft'`, `scheduled_at = NULL`. Version unchanged | `campaign.schedule_cancelled { scheduledAt }` |
-| Start | the poller (§3) | `scheduled` and `scheduled_at <= now()` | Run (`materialising`), `status = 'sending'`, `sent_at`, then materialise after commit, exactly as Send now. `scheduled_at` is kept (the page can say "Scheduled for …" and the lag metric reads it) | `campaign.send_started { …, scheduled: true }`, no actor user (system) |
+| Start | the poller (§3) | `scheduled` and `scheduled_at <= now()` | Run (`materialising`), `status = 'sending'`, `sent_at`, then materialise after commit, exactly as Send now. `scheduled_at` is kept (the page can say "Scheduled for …" and the lag metric reads it) | `campaign.send_started { runId, importId \| listId, scheduled: true }`, no actor user (system). `willReceive`, `hash`, `test` aren't recounted; they are in the `campaign.scheduled` row |
 
 - Reschedule or cancel of a campaign that already started: 409 `already_started` (status `sending` or later). Of a draft:
   409 `not_scheduled`. Send now on a scheduled campaign: 409 `already_sent` with `status: 'scheduled'` (unchanged rule:
@@ -115,7 +134,7 @@ story's names map to it:
 
 | Story count | Source (`counts` from `GET …/run`) |
 |---|---|
-| Sent (SES accepted) | `accepted + delivered + opened + bounced + complained + rejected` (the same sum as the halt's S, `delivery/control.ts:21-24`) |
+| Sent | The page's existing `sentTo` = `accepted + delivered + opened + complained` (D-100 (2), `RunStatus.test.ts:19`), so the page has one "sent" number; bounced and rejected show on their own rows. (The halt's S, `delivery/control.ts:21-24`, is a different, internal sum.) |
 | Delivered | `delivered + opened` |
 | Bounced | `bounced` (and `complained` shown on its own, as today) |
 | Invalid | **not in the run**: invalid rows get no delivery row. Add `invalid` = the run's import `invalid_count` to the run status response (one more column in the same query); 0 for a list campaign |
@@ -157,6 +176,8 @@ before adding it (no row has `scheduled_at` today).
 - L16 No run row exists for a scheduled campaign; the run's `created_at` is the start.
 - L17 The status page never shows a sent count or "Sent" before a run response says so.
 - L18 The run status read never touches `deliveries` (constant cost at 1M).
+- L18a Overlapping poll ticks start a campaign once; a start blocked by a lock is retried next tick.
+- L18b With `SEND_STARTS_PAUSED` on, the poller starts nothing and the reconciler re-adds no send chunks.
 
 ## Questions for PM
 
