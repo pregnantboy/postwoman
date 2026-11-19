@@ -974,7 +974,7 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   `ses_busy{limiter=ses_other}`. Alarms: `ses_error` > 1% of accepted over 15 min (page); `rate_limited` sustained over
   3 periods (notify). No address, key, subject or body in any log line or dimension.
 
-**7. Transactional abuse and deliverability (IE-56, after D-155).** Sizes for SA-61 §4.7 and the alarms and runbook for
+**7. Transactional abuse and deliverability (IE-56; ruled in D-155 (4a), 2460baa).** Sizes for SA-61 §4.7 and the alarms and runbook for
 fullstack-engineer-3 (D-154) and ops.
 
 *SES quota split.* SES counts recipients (§1.4 item 6). At the prod quota of 500/s (§9):
