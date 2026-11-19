@@ -17,7 +17,7 @@ let db: ReturnType<typeof createDb>;
 let redis: ReturnType<typeof createRedis>;
 let server: Server;
 let base: string;
-const ids = { a: 0, b: 0, campaign: 0, deleted: 0, list: 0, key: 0 };
+const ids = { a: 0, b: 0, campaign: 0, deleted: 0, list: 0, deletedList: 0, key: 0 };
 
 beforeAll(async () => {
   pgc = await startPostgres();
@@ -34,6 +34,7 @@ beforeAll(async () => {
   ids.campaign = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'mine') RETURNING id`, [ids.a]);
   ids.deleted = await q(`INSERT INTO campaigns (owner_user_id, name, deleted_at) VALUES ($1, 'gone', now()) RETURNING id`, [ids.a]);
   ids.list = await q(`INSERT INTO mailing_lists (owner_user_id, name) VALUES ($1, 'l') RETURNING id`, [ids.a]);
+  ids.deletedList = await q(`INSERT INTO mailing_lists (owner_user_id, name, deleted_at) VALUES ($1, 'gone', now()) RETURNING id`, [ids.a]);
   ids.key = await q(`INSERT INTO api_keys (user_id, label, client_id, secret_hash, last_five) VALUES ($1, 'k', 'c1', 'h', '12345') RETURNING id`, [ids.a]);
 
   const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
@@ -93,9 +94,10 @@ describe('owner-only access (S-013)', () => {
     }
   });
 
-  it('a deleted campaign is a 404 for its owner too; a bad id is a 400; no session is a 401', async () => {
+  it('a deleted campaign or list is a 404 for its owner too; a bad id is a 400; no session is a 401', async () => {
     const a = await as(ids.a);
     expect((await a('GET', `/api/campaigns/${ids.deleted}`)).status).toBe(404);
+    expect((await a('GET', `/api/lists/${ids.deletedList}`)).status).toBe(404); // soft delete (SA-59 §8)
     for (const bad of ['abc', '0', '-1', '1.5', '99999999999999999999']) {
       expect((await a('GET', `/api/campaigns/${bad}`)).status, bad).toBe(400);
     }
