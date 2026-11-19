@@ -176,7 +176,8 @@ function ApiKeysPage() {
                         <Button type="button" variant="outline" size="sm" onClick={(ev) => open({ kind: 'edit', key: k }, ev.currentTarget)}>
                           Edit<span className="sr-only"> contacts for {k.label}</span>
                         </Button>
-                        <Button type="button" variant="ghost" size="sm" className="ml-2 text-danger hover:text-danger" onClick={(ev) => open({ kind: 'delete', key: k }, ev.currentTarget)}>
+                        {/* Quiet until hovered or focused, so a calm list doesn't look alarming (UX-66); ghost keeps its text in forced colours. */}
+                        <Button type="button" variant="ghost" size="sm" className="ml-2 hover:text-danger focus-visible:text-danger" onClick={(ev) => open({ kind: 'delete', key: k }, ev.currentTarget)}>
                           <Trash2Icon aria-hidden="true" />
                           Delete<span className="sr-only"> {k.label}</span>
                         </Button>
