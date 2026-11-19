@@ -57,6 +57,15 @@ describe('the outcome word (D-117 (1), D-124 (8))', () => {
   });
 });
 
+describe('never Sent before the first update (S-061)', () => {
+  it('Starting while materialising, even with skipped rows already counted; Sending with nothing done yet', () => {
+    expect(lookOf(run('materialising', 10_000, { skippedBlacklisted: 3 })).word).toBe('Starting');
+    const first = run('running', 3, {});
+    expect(lookOf(first).word).toBe('Sending');
+    expect(rows(first)).toMatchObject({ done: 0, sentTo: 0 });
+  });
+});
+
 describe('the headline names complaints (D-110 (3a), status.html 9e-problems)', () => {
   it('lists every problem, complaints last', () => {
     expect(problemSentence({ bounced: 12, failed: 3, unconfirmed: 2, complained: 1 })).toBe('12 bounced, 3 failed, 2 are unconfirmed and 1 was reported as spam.');
