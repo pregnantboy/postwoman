@@ -192,6 +192,10 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-114 | Pilot with 2-3 volunteer agencies before wider launch | P2 | Moved below the line by D-045 |
 | S-125 | Legacy link compatibility (unsubscribe v1, `/p/1`, `/v1/attachments`, legacy API keys) | P2 | Out of scope (D-045); revisit protected-message links if needed |
 | S-124 | In-app request form for a new custom from address, routed to the admin console | P2 | Replaces the FormSG request (F-80); D-034 |
+| S-134 | Remove one member from a found row on a list's page | P2 | UX-66 lists critique (3005698); today it's done with Remove recipients (D-155 (1)) |
+| S-135 | Last-used list first in the Choose recipients picker | P2 | UX-66 recipients critique (3005698) |
+| S-136 | Quick schedule picks, such as "Tomorrow 9:00 am" | P2 | UX-66 schedule critique (3005698) |
+| S-137 | "Create a replacement" for an expiring API key | P2 | UX-66 API keys critique (3005698); pairs with S-081 reminders |
 
 ## Dropped (human-approved, not in backlog)
 
