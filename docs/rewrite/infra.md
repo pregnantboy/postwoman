@@ -884,21 +884,33 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   it (§1). Reads on the reader are fine (sub-second lag); "never sent before the first update" is a display rule.
 - No new metric; api latency and DB CPU alarms (§7) cover a slow counts query.
 
-**4. Lists (S-042, S-043).** *Storage proposed for SA-59.*
+**4. Lists (S-042, S-043).** SA-59 draft (`notes/system-architect-wave2-lists.md`, 39abc94); IE-54 points in brackets.
 - **Upload:** reuse the `uploads` bucket, `providers/uploads.ts` presign and the §1.1 rules (200 MiB signed
-  `Content-Length`, delete after import, 7-day lifecycle backstop on the whole bucket). Key `lists/<listId>/<importId>.csv`,
-  built from ids. IAM widens by one prefix each: api `s3:PutObject` on `uploads/lists/*`; worker-jobs `s3:ListBucket`
-  condition `s3:prefix` also `lists/*` (worker-jobs `GetObject`/`DeleteObject` on `uploads/*` already covers it).
-- **Paste** ("one address per line") goes through the api JSON body, under `BODY_LIMIT` and the session WAF rule. Cap it
-  in the app (SA-59 picks the number; 5,000 lines is about 150 kB); anything larger is a file upload.
-- **Add vs replace-all at 1M members:** the diff runs in worker-jobs in SQL (import rows staged, then set operations
-  against `mailing_list_members`) in chunked transactions, as the CSV import does (§9), not as in-memory sets in a 2 GB
-  task. Members table at 1M rows per list: about 150-300 MB with its primary key, depending on `params`; no sizing
-  change at the §9 volumes.
-- **Counts:** `mailing_lists.member_count` is kept in step by the import; the unsubscribed count joins list-scope
-  `suppressions` on its active-key index. Neither may `count(*)` the members table on every page view.
+  `Content-Length`, 1M rows, 7-day lifecycle backstop on the whole bucket). Key `lists/<listId>/<uuid>.csv`. IAM widens by
+  one prefix each: api `s3:PutObject` on `uploads/lists/*`; worker-jobs `s3:ListBucket` condition `s3:prefix` also
+  `lists/*` (its `GetObject`/`DeleteObject` on `uploads/*` already covers it).
+- **Paste** is turned into a one-column CSV by the browser and uploaded the same way (SA-59 §6), so no large body reaches
+  the api or the WAF.
+- [IE-54] Delete the CSV once the check commits, as campaign imports do (`packages/core/src/recipients/import.ts:282`),
+  not at apply: the diff needs only `import_rows`. A list upload that is checked but never applied must not keep its
+  `import_rows` (addresses) for ever: a nightly step (in `redaction`) marks list imports `ready` for more than 7 days as
+  superseded and deletes their rows.
+- **Apply and snapshot** are each one transaction at up to 1M rows (SA-59 §6, §7), in worker-jobs (`statement_timeout`
+  5 min, `transaction_timeout` 10 min, §3). On Aurora a 30-60 s write transaction is acceptable: readers share storage, so
+  replica lag stays low; the cost is that vacuum can't clean dead tuples newer than the transaction for that time,
+  including on `deliveries` during a send. [IE-54] Two conditions:
+  - the upsert skips unchanged members (`DO UPDATE … WHERE mailing_list_members.params IS DISTINCT FROM EXCLUDED.params`),
+    so re-uploading the same 1M-member file doesn't rewrite 1M rows (1M dead tuples and their WAL);
+  - apply locks the list `FOR NO KEY UPDATE`, not `FOR UPDATE`. Send and scheduled start take `FOR KEY SHARE`, which
+    `FOR UPDATE` blocks: a send started during a 60 s apply would hit the api's 10 s `lock_timeout` and fail. The
+    snapshot needs no lock to be consistent, because one `INSERT … SELECT` sees one MVCC snapshot. Delete keeps
+    `FOR UPDATE` and answers lock timeout (`55P03`) as 409 "list is being updated", not 500.
+- **Counts:** `mailing_lists.member_count` is kept by apply; the unsubscribed count is an index range over list-scope
+  `suppressions` semi-joined to members, on the reader. Neither counts members per view.
 - No `exports` bucket: S-042 has no member export in wave 2.
-- **Metrics:** none new; import failures already raise `job_failed` (worker-jobs).
+- **Metrics** [IE-54]: `list_apply_ms` and `list_snapshot_ms` (worker-jobs; properties `rows`, `mode`; no dimension, no
+  list name). Alarm on either > 300,000 ms (notify): half of `transaction_timeout`, the point to build SA-59's chunked
+  fallback. Failures already raise `job_failed`.
 
 **5. API keys (S-080).** *Proposed (SA-61).*
 - Format `pw_<clientId>_<secret>` (architecture §8.1), secret 32 random bytes, base64url. Look up by `client_id`
@@ -2200,7 +2212,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   1. **S-032 templating:** nothing.
   2. **S-042, S-043 lists:** api task role `s3:PutObject` on `uploads/lists/*` (beside `uploads/campaigns/*`);
      worker-jobs `s3:ListBucket` condition `s3:prefix` adds `lists/*`. Same bucket, CORS, KMS grants and lifecycle.
-     Migration `0012`.
+     Migration `0012`. Alarms: `list_apply_ms` or `list_snapshot_ms` > 300,000 (worker-jobs, notify; missing data not breaching).
   3. **S-054, S-061 schedule and progress:** nothing to deploy beyond migration `0013`. Alarm `schedule_overdue` > 0
      for 2 consecutive 1-min periods (worker-jobs; page). Missing data is breaching, because the tick emits 0 when
      nothing is overdue.
@@ -2316,4 +2328,5 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | infra-expert → system-architect (IE-54, SA-59) | `notes/system-architect-wave2-lists.md` (39abc94) | Lists note | Agree on the snapshot-as-import design, uploads, counts and logs. Asked: apply locks `FOR NO KEY UPDATE` (send's `FOR KEY SHARE` would hit the 10 s `lock_timeout`), upsert skips unchanged rows, CSV deleted at check, unapplied list imports purged after 7 days, `list_apply_ms`/`list_snapshot_ms` alarms. §1.4 item 4 updated |
 | 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
