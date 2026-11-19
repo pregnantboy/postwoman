@@ -113,7 +113,7 @@ export function UploadDialog({ open, onClose }: { open: boolean; onClose: () => 
   const needs = fields.filter((f) => f !== 'recipient');
   const missingIn = (cols: string[]) => needs.filter((f) => !cols.includes(f));
   const or = (xs: string[]) => xs.reduce<ReactNode[]>((a, f, i) => [...a, i ? (i === xs.length - 1 ? ' or ' : ', ') : '', <FieldChip key={f}>{f}</FieldChip>], []);
-  const option = 'grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-input bg-muted p-4 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-accent';
+  const option = 'grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-border bg-card p-4 has-[:checked]:border-2 has-[:checked]:border-primary has-[:checked]:bg-accent';
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>

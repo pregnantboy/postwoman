@@ -198,7 +198,7 @@ test.describe('a list (lists.html #detail)', () => {
     await check(page, 'add-paste');
     await dialog.getByRole('button', { name: 'Check 3 addresses' }).click();
     await expect(dialog).toContainText('From 3 pasted addresses');
-    const counts = dialog.getByRole('table', { name: 'What add recipients changes' });
+    const counts = dialog.getByRole('table', { name: 'What your 3 pasted addresses do' });
     await expect(counts.getByRole('row', { name: /New recipients/ })).toContainText('120');
     await expect(counts.getByRole('row', { name: /Unsubscribed from this list/ })).toContainText("Stay unsubscribed. An upload can't subscribe someone again.");
     await expect(counts.getByRole('row', { name: /Invalid addresses/ }).getByRole('link', { name: 'Download 3 invalid rows (CSV)' })).toHaveAttribute('href', '/api/lists/1/imports/50/invalid');
@@ -227,6 +227,9 @@ test.describe('a list (lists.html #detail)', () => {
     await dialog.locator('input[type=file]').setInputFiles({ name: 'flu-nov.csv', mimeType: 'text/csv', buffer: Buffer.from('recipient,name,clinic,ward\na@example.com,A,X,1\n') });
     await expect(dialog).toContainText('Your file replaces everyone on the list. Nothing changes until you save.');
     await expect(dialog).toContainText('192 people will be removed from the list.');
+    // The file's rows add up on their own; the removed are a group of their own (UX-66).
+    await expect(dialog.getByRole('table', { name: "What your file's 5,000 rows do" }).getByRole('row', { name: /Removed/ })).toHaveCount(0);
+    await expect(dialog.getByRole('table', { name: "People on the list now who aren't in your file" })).toContainText('192');
     await expect(dialog).toContainText('Campaigns to this list that use {{date}} will be flagged.');
     await check(page, 'diff-replace');
     await page.unroute('/api/lists/1/imports/50/apply');
@@ -258,6 +261,8 @@ test.describe('a list (lists.html #detail)', () => {
     await check(page, 'remove');
     await dialog.getByRole('button', { name: 'Check 5 addresses' }).click();
     await expect(dialog).toContainText('After this, the list has 4,809 recipients.');
+    await expect(dialog.getByRole('row', { name: /On the list/ })).toContainText('Removed. 1 of them had unsubscribed and stays unsubscribed.');
+    await expect(dialog.getByRole('row', { name: /Unsubscribed/ })).toHaveCount(0);
     await check(page, 'diff-remove');
     await dialog.getByRole('button', { name: 'Remove 3 recipients' }).click();
     expect(state.applied).toEqual([{ mode: 'remove', version: 2 }]);

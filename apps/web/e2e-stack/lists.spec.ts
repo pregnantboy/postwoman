@@ -30,7 +30,7 @@ test('a list from paste to a campaign that uses it', async ({ page }) => {
   await dialog.getByText('Paste email addresses').click();
   await dialog.getByRole('textbox', { name: 'Email addresses' }).fill(`a+${tag}@example.com\nB+${tag}@Example.com\nnot-an-address\n`);
   await dialog.getByRole('button', { name: 'Check 3 addresses' }).click();
-  const counts = dialog.getByRole('table', { name: 'What add recipients changes' });
+  const counts = dialog.getByRole('table', { name: 'What your 3 pasted addresses do' });
   await expect(counts.getByRole('row', { name: /New recipients/ })).toContainText('2', { timeout: 30_000 });
   await expect(counts.getByRole('row', { name: /Invalid addresses/ })).toContainText('1');
   await axe(page);

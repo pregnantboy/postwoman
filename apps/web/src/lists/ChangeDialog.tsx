@@ -281,6 +281,10 @@ function Problem({ title, body }: { title: string; body: ReactNode }) {
 }
 
 /** The counted change (lists.html .counts): label, what happens to them, how many. Only rows with someone in them. */
+/** "Removed. 1 of them had unsubscribed and stays unsubscribed." (lists.html #diff-remove, UX-66) */
+const removedLine = (unsub: number) =>
+  unsub ? `Removed. ${n(unsub)} of them had unsubscribed and ${unsub === 1 ? 'stays' : 'stay'} unsubscribed.` : 'Removed.';
+
 function Summary({ mode, list, step }: { mode: ListApplyMode; list: ListDetail; step: Step & { kind: 'diff' } }) {
   const { imp, pasted } = step;
   const d = imp.diff;
@@ -294,7 +298,7 @@ function Summary({ mode, list, step }: { mode: ListApplyMode; list: ListDetail; 
     </>
   );
   const unsub = "Stay unsubscribed. An upload can't subscribe someone again.";
-  const rows: [label: string, means: ReactNode, count: number, warn?: boolean][] =
+  const rows: CountRow[] =
     mode === 'add'
       ? [
           ['New recipients', 'Added.', d.new],
@@ -308,14 +312,13 @@ function Summary({ mode, list, step }: { mode: ListApplyMode; list: ListDetail; 
             ['Staying on the list', 'Details updated from your file.', onList],
             ['New recipients', 'Added.', d.new],
             ['Unsubscribed from this list', unsub, d.unsubscribed],
-            ['Removed from the list', 'Not in your file.', d.notInFile, true],
             ['Invalid addresses', invalid, d.invalid, true],
             ['Repeated in your file', 'First row used.', d.duplicate],
           ]
         : [
-            ['On the list', 'Removed.', onList],
+            // The rows add up to the file (UX-66): the unsubscribed among them are said in the row, not counted again.
+            ['On the list', removedLine(Math.min(d.unsubscribed, onList)), onList],
             ['Not on the list', 'Nothing to remove.', d.new],
-            ['Unsubscribed from this list', 'Stay unsubscribed if added again.', d.unsubscribed],
           ];
   const result = { add: d.resultAdd, replace: d.resultReplace, remove: d.resultRemove }[mode];
   const chips = (cols: string[]) => cols.map((c) => <FieldChip key={c}>{c}</FieldChip>).reduce<ReactNode[]>((a, c, i) => (i ? [...a, ' ', c] : [c]), []);
@@ -331,29 +334,13 @@ function Summary({ mode, list, step }: { mode: ListApplyMode; list: ListDetail; 
           </>
         )}
       </p>
-      <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <table role="table" className="w-full text-sm">
-          <caption className="sr-only">What {TITLE[mode].toLowerCase()} changes</caption>
-          <tbody role="rowgroup">
-            {rows
-              .filter(([, , c], i) => c > 0 || i === 0)
-              .map(([label, means, count, warn]) => (
-                <tr key={label} role="row" className={cn('border-b border-border last:border-0 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-1 max-sm:p-3', warn && 'bg-warning-muted')}>
-                  <th scope="row" role="rowheader" className="px-4 py-3 text-left align-top font-semibold max-sm:p-0">
-                    {warn && <TriangleAlertIcon className="mr-2 inline size-4 -translate-y-px text-warning" aria-hidden="true" />}
-                    {label}
-                  </th>
-                  <td role="cell" className="px-4 py-3 align-top text-ink-soft max-sm:col-span-2 max-sm:row-start-2 max-sm:p-0">
-                    {means}
-                  </td>
-                  <td role="cell" className="px-4 py-3 text-right align-top text-lg font-semibold tabular-nums max-sm:p-0">
-                    {n(count)}
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
+      <CountsTable caption={pasted !== null ? `What your ${n(pasted)} pasted ${pasted === 1 ? 'address does' : 'addresses do'}` : `What your file's ${n(imp.rowCount)} rows do`} rows={rows.filter(([, , c], i) => c > 0 || i === 0)} />
+      {mode === 'replace' && d.notInFile > 0 && (
+        <>
+          <p className="text-ink-soft">On the list but not in your file</p>
+          <CountsTable caption="People on the list now who aren't in your file" rows={[['Removed from the list', null, d.notInFile, true]]} />
+        </>
+      )}
       <p>
         After this, the list has <strong>{n(result)} {result === 1 ? 'recipient' : 'recipients'}</strong>.
         {mode !== 'remove' && (
@@ -374,5 +361,33 @@ function Summary({ mode, list, step }: { mode: ListApplyMode; list: ListDetail; 
         )}
       </p>
     </div>
+  );
+}
+
+type CountRow = [label: string, means: ReactNode, count: number, warn?: boolean];
+/** Label, what happens to them, how many (lists.html .counts). */
+function CountsTable({ caption, rows }: { caption: string; rows: CountRow[] }) {
+  return (
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <table role="table" className="w-full text-sm">
+          <caption className="sr-only">{caption}</caption>
+          <tbody role="rowgroup">
+            {rows.map(([label, means, count, warn]) => (
+                <tr key={label} role="row" className={cn('border-b border-border last:border-0 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-1 max-sm:p-3', warn && 'bg-warning-muted')}>
+                  <th scope="row" role="rowheader" className="px-4 py-3 text-left align-top font-semibold max-sm:p-0">
+                    {warn && <TriangleAlertIcon className="mr-2 inline size-4 -translate-y-px text-warning" aria-hidden="true" />}
+                    {label}
+                  </th>
+                  <td role="cell" className="px-4 py-3 align-top text-ink-soft max-sm:col-span-2 max-sm:row-start-2 max-sm:p-0">
+                    {means}
+                  </td>
+                  <td role="cell" className="px-4 py-3 text-right align-top text-lg font-semibold tabular-nums max-sm:p-0">
+                    {n(count)}
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
   );
 }

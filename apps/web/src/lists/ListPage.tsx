@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, MinusIcon, PlusIcon, Trash2Icon, UploadIcon } from 'lucide-react';
 import type { ListApplyMode, ListDetail, ListImport, ListMembersPage, ListUnsubscribesPage, ListUse } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -131,6 +131,7 @@ export function ListPage() {
         Replace all recipients
       </Button>
       <Button type="button" variant="outline" onClick={open('remove')}>
+        <MinusIcon aria-hidden="true" />
         Remove recipients
       </Button>
     </div>
