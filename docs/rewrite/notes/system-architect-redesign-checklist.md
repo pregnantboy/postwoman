@@ -913,7 +913,7 @@ keeps the D-148 (2) sentence for both scopes.
 | L3 | SA-59 §7, ADR 0003 §6 | Review, materialise and Resume of a list campaign skip the same addresses; scopes don't cross either way | list-scope-doesn't-skip-CSV half: f1d8b15; rest none yet |
 | L4 | SA-59 §6 | A snapshot is wholly before or after a concurrent apply; a Send during a long apply doesn't wait; delete behind an apply past the lock timeout is 409 `list_busy` | none yet (two-connection) |
 | L5 | SA-59 §7, D-155 Q-L3 | Members changed after the start don't change who the run sends to or who Resume retries | none yet |
-| L6 | SA-59 §8 | Delete is 409 while a campaign using the list is scheduled or sending; a delete racing a send never leaves a sending campaign on a deleted list; deleting keeps the list's suppressions | soft delete 404: 84fc223; rest none yet |
+| L6 | SA-59 §8 | Delete is 409 while a campaign using the list is scheduled or sending; a delete racing a send never leaves a sending campaign on a deleted list; deleting keeps the list's suppressions | `lists/lists.int.test.ts` (send race, two connections; 753ac14), `lists/campaign.int.test.ts` (scheduled start race; 5842ea2) |
 | L7 | SA-59 §6 | Apply refuses a diff computed against an older list version (`list_changed`) | none yet |
 | L8 | SA-59 §5 | Another officer's list is 404 on every route, including `target` and Review | none yet |
 | L9 | SA-59 §6-§7 | A 1M replace and a 1M snapshot finish inside worker-jobs' timeouts; Review and will-receive over 1M members inside the api's 30 s | none yet (FE-114 measures) |
