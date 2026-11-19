@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -73,7 +73,7 @@ flowchart LR
 |---|---|---|---|---|
 | Runtime / repo | Node.js 24 LTS, TypeScript strict, **pnpm workspaces** | decided (D-017, D-037) | One language; current LTS | Node 22 LTS |
 | API | **Express 5** + Zod validation middleware on every route + pino-http with log redaction. **No OpenAPI generation** (out of scope) | decided (D-037) | Most familiar and mature Node framework; legacy uses Express (`legacy/backend/src/core/loaders/express.loader.ts`). Per-route validation is our convention, enforced in review and by a test (4.2) | Fastify, NestJS, Hono (useSend) |
-| Frontend | React 19 + Vite SPA, React Router, TanStack Query; **static build served by the `api` container behind the ALB** (no CloudFront) | decided (D-037; no-CloudFront D-027) | Logged-in app, no SEO; citizen URLs carry PII, so TLS and logs stay in ap-southeast-1 | Next.js (useSend); CloudFront + S3 |
+| Frontend | React 19 + Vite SPA, React Router; data fetching with plain `fetch` through `apps/web/src/api.ts` (as built: TanStack Query was locked in D-037 but never added); **static build served by the `api` container behind the ALB** (no CloudFront) | decided (D-037; no-CloudFront D-027) | Logged-in app, no SEO; citizen URLs carry PII, so TLS and logs stay in ap-southeast-1 | Next.js (useSend); CloudFront + S3 |
 | Email editor | **TipTap 3** (ProseMirror), storing HTML, with extensions for inline styles, tables, Word paste and `{{keyword}}` in `href`; accepted after the S-031s spike (D-042). No legacy body is ever loaded into it, because no legacy campaigns are migrated (D-043; D-030's read-only fallback is superseded). No raw-HTML editing for officers | decided (D-020, D-042, D-043) | Maintained; email-safe HTML output passes the legacy sanitiser (S-031s) | Lexical, Maily |
 | Database | **Aurora PostgreSQL ≥ 17.10** (writer + built-in reader endpoint), **no RDS Proxy**, small fixed pools. **Two users**, `migrator_user` and `server_user`, same names in every environment, authenticated by **passwords in the DB URLs** over TLS (no IAM tokens for now). **Two URLs**: writer and reader; routing rules in 5.4 | decided (D-037, D-046, D-050, D-051) | Source of truth for per-recipient state; starts empty (D-045) | RDS Multi-AZ instance |
 | ORM | **Drizzle** + drizzle-kit SQL migrations (section 3.1) | decided (D-019) | Raw-SQL-heavy pipeline, partitioning; `COPY` inside the same transaction as the advisory lock (fullstack-engineer) | Prisma |
@@ -148,7 +148,7 @@ flowchart TB
 | `campaigns` | `campaigns`, `email_templates`, `protected_messages`, `common_attachments` | Drafts, templates, preview, test send (re-test required after the message changes, D-022), schedule, protected email, attachments (F-10..F-25, F-28, F-40, F-44, F-46) | `legacy/backend/src/core/routes/campaign.routes.ts`, `legacy/backend/src/email/` |
 | `recipients` | `mailing_lists`, `mailing_list_members`, `imports`, `import_rows`, `suppressions`, `suppression_policy`, `email_blacklist` | Import, validation, dedupe, lists, unsubscribe, blacklist (F-30..F-33, F-54..F-56, M-01) | `legacy/backend/src/core/services/upload.service.ts`, `parse-csv.service.ts`, `unsubscriber.service.ts` |
 | `delivery` | `campaign_runs`, `deliveries`, `delivery_events`, `campaign_stats_shards`; queue `send` | Materialise, send, stop/halt, stats, export, retention (F-15, F-48..F-52, G-03) | `legacy/docs/sending.md`, `legacy/worker/src/core/loaders/message-worker/` |
-| `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `idem:*`, `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
+| `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
 | `providers` | SES client; SES limiter for non-campaign mail; the one sender address (config) | Sending from one Postwoman address with the officer's display name and reply-to (D-052); custom From (F-80) is post-MVP | `legacy/backend/src/email/services/email-template.service.ts` |
 | `admin` | `audit_log` | Audit (8.3). Admin console, banners and announcements (G-02, F-91, F-92) are post-MVP (D-052) | `legacy/backend/src/core/services/` |
 | `templating`, `theme` (libraries) | — | Byte-compatible port of legacy templating + XSS options (F-23) and the email theme (F-24, F-81). Fallback values (`{{name|there}}`, S-038, P1) are additive syntax outside the parity port (D-025). The port pins `cheerio 1.0.0-rc.10` and `xss 1.0.13`, because later cheerio serialisers change output bytes (FE-2 E2). **Built so far (S-030):** `packages/templating` has `XSS_EMAIL_OPTION` (legacy + D-048 `th` spans + D-068 no `url(` in styles), `filterXSS`, `replaceNewLinesAndSanitize` and `parseTemplate` (variables only) on `xss@1.0.13` and `mustache@4.2.0` as legacy; the api and the web editor import the same client. **Built in Sprint 5:** `template()` (with legacy's pre/post-processing, `_url`/`_link` links, empty for missing fields, a missing `recipient` throws; legacy's test cases ported byte for byte) on the subpath `@postwoman/templating/template`, the only place cheerio `1.0.0-rc.10` is loaded; field lookup is a `Map`, so `{{constructor}}` with no such column renders empty (a deliberate, tested departure from legacy's plain object). The citizen email theme (S-034, D-072, D-085) on `@postwoman/templating/theme`: `renderEmail({ subject, previewText, body, fromName, unsubLink, assetOrigin })` → `{ subject, html, text }`, table layout and inline styles, system font stack, gov.sg masthead always on (every sender is `.gov.sg`, D-085; legacy `legacy/backend/src/email/services/email.service.ts:95-96`), preheader = officer preview text else the body's first 200 characters cut on a word boundary (legacy `legacy/shared/src/theme/index.ts:33-43`), body inserted as sanitised and everything else escaped once, the subject reduced to one plain line for the SES header, and a text part. Neither subpath is imported by the web app (D-075 budget test checks). The image-host filter comes with S-033 | `legacy/shared/src/templating/`, `legacy/shared/src/theme/` |
@@ -336,7 +336,8 @@ Identity
   - Normalised email (trim, lower-case, one `@`, ASCII) is the key for all of the above and `users.email`.
   - Known: anyone who knows an officer's address can block their sign-in for up to an hour with the per-email
     limits (flagged to the PM at SA-15; a side effect of D-054 (2)). A Redis failover may drop sessions and OTPs; officers log in again.
-- `api_keys(id, user_id, label, client_id unique, secret_hash, last_five, valid_until, notification_contacts[], last_used_at, deleted_at)`.
+- `api_keys(id, user_id, label, client_id unique, secret_hash, last_five, valid_until NOT NULL, notification_contacts[], last_used_at, deleted_at)`.
+  Wave 2 (SA-61 §3, D-155): `valid_until` = created + 6 months; soft delete; `last_used_at` at most once a minute; no scopes.
   Keys are `pw_<clientId>_<secret>`, looked up by `client_id` and verified against `secret_hash` (SHA-256 of a 256-bit secret).
 - `feature_flags(key, scope 'global'|'user', scope_id, value jsonb)` replaces `user_experimental` (F-04).
 
@@ -404,7 +405,11 @@ Campaigns
 - `common_attachments(id uuid, owner_user_id, original_name, content_type, size, sha256, scan_status 'pending'|'clean'|'infected', s3_key)` (F-22, F-58).
 
 Lists and suppression (ADR 0003; scopes per D-022)
-- `mailing_lists(id, owner_user_id, team_id, name, member_count, created_at, deleted_at)`.
+- `mailing_lists(id, owner_user_id, team_id, name, member_count, version, columns, empty_counts, updated_at, created_at, deleted_at)`.
+  Wave 2 (SA-59, D-155): members change only through a checked upload or paste applied as add (merge), replace (exact) or
+  remove, each one transaction with `version` checked; a list campaign's members are copied into a **snapshot import**
+  (`imports.source_list_id`) at send start, so materialise, Resume, the report and redaction treat it as a CSV campaign
+  with the list scope.
 - `mailing_list_members(list_id, recipient_normalised, params jsonb, added_at, source_import_id)`, PK `(list_id, recipient_normalised)`.
 - `suppressions(id, scope_type 'list'|'officer', scope_id, recipient_normalised, source_campaign_id, reason null,
   via 'link'|'one_click', created_at, digest_sent_at, lifted_at)`. Partial
@@ -453,12 +458,13 @@ Sending
 
 Transactional
 - `transactional_emails(...)` and `transactional_email_recipients(email_id, email, kind 'cc'|'bcc', error_code)`,
-  with the same fields as `legacy/backend/src/email/models/email-message-transactional.ts`, plus
-  `subject`, `body_html` and `reply_to` (legacy never stored them) and `body_deleted_at`. Bodies are
-  nulled after 30 days (D-022; columns added with S-082).
+  with the same fields as `legacy/backend/src/email/models/email-message-transactional.ts` (subject, body, from and
+  reply_to in `params`, as legacy, which the API returns), plus `body_deleted_at`, `api_key_id`, `idempotency_key` and
+  `request_hash`. Subject and body are removed from `params` after 30 days (D-022, D-155 Q-A3; SA-61 §4.10).
   A request `from` other than the Postwoman sender gets legacy's 400 `invalid_from_address` (D-052;
   `legacy/backend/src/core/errors/rest-api.errors.ts`); a display name is allowed.
-- Redis `idem:<user>:<key>` (24 h result) + `idemlock:<user>:<key>` (SET NX, 60 s) for `Idempotency-Key`. The pattern is the same idea as useSend's (section 10).
+- `Idempotency-Key` is stored on the row: unique `(user_id, idempotency_key)`, with the request hash; a replay returns the
+  row's outcome (SA-61 §4.5). Postgres, not Redis: Redis has no AOF here, and a forgotten key would email a citizen twice.
 
 Admin
 - `audit_log(id, at, actor_user_id, actor_api_key_id, actor_ip, action, resource_type, resource_id, details jsonb)`, insert-only (8.3).
@@ -608,14 +614,18 @@ too, where both URLs reach the same server.
    lists, find, downloads and the test-send row all read it, and `eligible_recipients()` (step 3) will be
    `ok`, plus `duplicate` when `keep_duplicates`; so tiles add up to the row count and match what will be sent. All
    review reads are on the writer (5.4).
-3. **Materialise** (`jobs:materialise`, immediate or as a **delayed job** at `scheduled_at`,
+3. **Materialise** (`jobs:materialise`, added after the send transaction commits, whether Send now or a scheduled start,
    `jobId = materialise-<runId>`). In chunked `INSERT ... SELECT` transactions it writes `deliveries`
    from `recipients.eligible_recipients(campaign, at)`. That function belongs to the `recipients`
    module, so `delivery` never reads recipient tables directly (FE-2 C6). It returns the ready import
    or the list members, minus `email_blacklist` and the campaign's enforced `suppressions` scope at
    that moment (ADR 0003), with duplicates removed unless the officer opted out. It assigns `chunk_no` (C = 50 rows per chunk),
-   then `addBulk`s the `send` jobs and sets the run to `running`. Cancel or reschedule removes or
-   replaces the delayed job (F-46).
+   then `addBulk`s the `send` jobs and sets the run to `running`.
+   **Scheduled start (S-054, SA-60, D-155):** no per-campaign delayed job. A `scheduled-sends` job scheduler polls every
+   15 s for `status = 'scheduled' AND scheduled_at <= now()` (database clock) and starts each due campaign through the same
+   transaction as Send now, so Postgres is the only record of a schedule and Redis loss or a worker restart loses none.
+   Cancel and reschedule are status writes under the same locks. One lock order on every path: flip lock `(4002,
+   campaign)`, campaign, list, run, deliveries.
    **As built (S-052a, Sprint 6; `packages/core/src/campaigns/send.ts`, `delivery/materialise.ts`; SA-30 P-2..P-5):**
    - The send route runs in one transaction: `pg_advisory_xact_lock(4002, campaign)` (the import flip's lock, so a
      flip and a send are serialised, and the flip now refuses a campaign that isn't a draft), then the campaign row
@@ -800,8 +810,8 @@ lose updates (FE-1 5.1; SA-1 section 6 on `log_job_email`).
   in between, the rows are `queued` with no job.
 - **Reconciler** (`jobs` scheduler, every minute, and on demand right after any resume or retry):
   for runs in `running` only, re-add `send` jobs for chunks that still have `queued` rows. This is
-  safe because completed jobs are removed (`removeOnComplete`), and live jobs dedupe by `jobId`. Re-create missing `materialise` delayed jobs from
-  `campaigns.scheduled_at`. Finish runs with no `queued`/`sending` rows.
+  safe because completed jobs are removed (`removeOnComplete`), and live jobs dedupe by `jobId`. (Scheduled starts need no
+  re-creation: they are polled from Postgres, §6.1 step 3.) Finish runs with no `queued`/`sending` rows.
 - **Sweeper** (every minute): `sending` rows past their lease become `unconfirmed`, never `queued`.
 - **As built (S-052b, `packages/core/src/delivery/reconcile.ts`; SA-30 P-10):** one `reconciler` job scheduler on
   `jobs`, every 60 s, heartbeat after a successful tick. `status` isn't indexed (HOT), so a per-minute sweep would
@@ -839,7 +849,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 
 | Operation | Mechanism |
 |---|---|
-| Transactional send (F-72) | Optional `Idempotency-Key`: Redis lock (SET NX) + 24 h stored response; same key with a different body returns 409; no key keeps legacy behaviour. Synchronous like legacy (returns after SES accepts). |
+| Transactional send (F-72) | Optional `Idempotency-Key`, stored on the `transactional_emails` row (unique per officer, never reused); same key with a different body returns 409; in flight returns 409, taken over as Unconfirmed after 60 s; no key keeps legacy behaviour. Synchronous like legacy (returns after SES accepts). SA-61 §4.5. |
 | Send / schedule / stop | Status transitions in one transaction; a repeated click gets 409; one-shot rule (`legacy/backend/src/core/middlewares/campaign.middleware.ts#canSendCampaign`). |
 | Materialise | `jobId = materialise-<runId>`; each batch under the run row's lock and guarded by run status `materialising`; unique `(first_run_id, import_row_no, queued_at)` with one `queued_at` per run. |
 | Send chunk | `jobId = send-<runId>-<chunkNo>` + `queued`-only claim + forward-only result write. |
@@ -868,8 +878,8 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   header check (FE-2 D1). 30-minute idle timeout
   with a 2-minute warning, 12-hour absolute limit (D-034, to confirm against IM8); ops revokes an officer by `users.disabled_at` (D-058).
 - API keys (F-70, F-71): issued as `pw_<clientId>_<secret>`, looked up by `client_id` and verified
-  against `secret_hash`. Legacy keys are not accepted (D-045). Optional scopes
-  (`transactional:email`, `campaigns`), defaulting to all.
+  against `secret_hash` (SHA-256, no pepper; SA-61 §3). Legacy keys are not accepted (D-045). No scopes in wave 2: a key
+  authorises `/v1/transactional/email` only; scopes wait for the campaign API (F-75).
 - `canAccess` on every resource route; a test asserts that every route registers a policy (prevents
   the legacy missing cancel check, SA-1 section 6). As built (S-013, `apps/api/src/access.ts`): owner
   policies `ownCampaign`, `ownList`, `ownApiKey` check `id AND owner_user_id AND deleted_at IS NULL` on the
