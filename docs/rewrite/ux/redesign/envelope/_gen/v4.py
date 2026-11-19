@@ -57,10 +57,10 @@ def hf(key, label, table, extra_cls=''):
 # ---- To -------------------------------------------------------------------------------------------------------------
 PILL = '<span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span>'
 LEFT = ' <span class="muted">390 rows left out</span>'
-REPLACE = btn(UP + 'Upload a different file', href='recipients.html#upload-replace')
+REPLACE = btn('Change recipients', href='recipients.html#upload-replace')
 FIX_FILE = btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')
 TO = {
-    **{s: ('<span class="todo">Nobody yet. Upload a CSV file with a column named recipient.</span>', btn(UP + 'Upload recipients', 'next', 'recipients.html#upload'), True) for s in ['new', 'nofile', 'field-unavailable']},
+    **{s: ('<span class="todo">Nobody yet. Choose one of your mailing lists, or upload a CSV file with a column named recipient.</span>', btn('Choose recipients', 'next', 'recipients.html#choose-list'), True) for s in ['new', 'nofile', 'field-unavailable']},
     **{s: ('<span class="busy">Uploading…</span> <span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span>', btn('Cancel upload'), False) for s in ['uploading', 'upload-leave']},
     'checking': ('<span class="busy">Checking…</span> <span>flu-oct.csv, uploaded.</span><span class="line" role="status">Checking rows… 7,100 checked so far. You can keep working.</span>', btn('Upload a different file', href='recipients.html#upload'), False),
     'to-error-rows': (err('flu-oct.csv has more than 1,000,000 rows. That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.', 'to-flag-to-error-rows'), FIX_FILE, False),
@@ -73,7 +73,7 @@ TO = {
     'nobody': (err('Upload a different file: no one in flu-oct.csv can receive this email.', 'to-flag-nobody'), btn('Review', href='recipients.html#review-zero') + btn(UP + 'Upload a different file', 'next', 'recipients.html#upload-replace'), False),
     'newer-checking': (PILL + '<span class="line" role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</span>', btn('Review', href='recipients.html#review'), False),
     'newer-failed': (PILL + err('flu-oct-v2.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file. This campaign keeps using flu-oct.csv (4,812 recipients).', 'to-flag-newer-failed'), btn('Keep flu-oct.csv') + btn(UP + 'Upload a different file', href='recipients.html#upload'), False),
-    'conflict': (PILL + LEFT, btn('Review', extra=RO) + btn(UP + 'Upload a different file', extra=RO), False),
+    'conflict': (PILL + LEFT, btn('Review', extra=RO) + btn('Change recipients', extra=RO), False),
 }
 for s in DRAFT:
     TO.setdefault(s, (PILL + LEFT, btn('Review', href='recipients.html#review') + REPLACE, False))
@@ -417,4 +417,11 @@ CSS = '''  .back { display: inline-block; color: var(--color-muted); margin-bott
     .menu, .tip { right: auto; left: 0; }
   }'''
 
+# UX-62 (S-043): a campaign that sends to a mailing list. Everything but the To row is as in `ready`.
+import re
+LIST_TO = '<div data-show="list-ready" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,782 recipients</strong> from the list Flu jab reminders</span> <span class="muted">27 unsubscribed, 3 bounced before</span></div><div class="hf__act">' + btn('Review', href='recipients.html#review-list') + btn('Change recipients', href='recipients.html#choose-list') + '</div></div>'
+body = re.sub(r'data-(show|hide)="([^"]*)"', lambda m: f'data-{m[1]}="' + ' '.join(t + (' list-ready' if t == 'ready' else '') for t in m[2].split()) + '"', body)
+a = body.index('id="sec-to"'); b = body.index('</section>', a)
+body = body[:a] + body[a:b].replace(' list-ready', '') + LIST_TO + body[b:]
+STATES.append('list-ready')
 page('campaign-v4.html', 'Flu jab reminder, Oct 2026', 'Campaign page v4 (D-119, D-120): the compose window on one sheet, every state of the campaign page and the message written on the sheet.', STATES, 'ready', body, CSS)

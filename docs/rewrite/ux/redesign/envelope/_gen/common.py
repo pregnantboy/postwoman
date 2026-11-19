@@ -15,7 +15,7 @@ FONT = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pr
 BAR = f'''<header class="bar"{{inert}}>
   <div class="container">
     <a class="wordmark" href="list.html">{MARK}Postman</a>
-    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a></nav>
+    <nav aria-label="Main">{{nav}}</nav>
     <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
   </div>
 </header>'''
@@ -38,7 +38,15 @@ SWITCH = '''<script>
 </script>'''
 
 
-def page(name, title, desc, states, default, body, css='', inert_shell=False, skip=True, body_attrs=''):
+NAV = [('campaigns', 'list.html', 'Campaigns'), ('lists', 'lists.html', 'Mailing lists'), ('keys', 'api-keys.html', 'API keys')]
+
+
+def nav(current):
+    cur = ' aria-current="page"'
+    return ''.join(f'<a href="{h}"{cur if k == current else ""}>{t}</a>' for k, h, t in NAV)
+
+
+def page(name, title, desc, states, default, body, css='', inert_shell=False, skip=True, body_attrs='', current='campaigns'):
     inert = ' inert' if inert_shell else ''
     html = f'''<!doctype html>
 <html lang="en-SG">
@@ -56,7 +64,7 @@ def page(name, title, desc, states, default, body, css='', inert_shell=False, sk
 </head>
 <body data-default="{default}"{body_attrs}>
 {'<a class="skip" href="#main">Skip to main content</a>' if skip and not inert_shell else ''}
-{BAR.replace('{inert}', inert)}
+{BAR.replace('{inert}', inert).replace('{nav}', nav(current))}
 {body}
 {FOOT.replace('{inert}', inert)}
 {SWITCH}

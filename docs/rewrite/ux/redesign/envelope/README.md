@@ -577,3 +577,87 @@ attributes); nothing in the dialog changed except the new state.
    "Emails already sent can't be taken back. You can stop the rest." The old line is untrue once Stop exists; the app
    has it at `SendDialog.tsx:305,315`. `PRODUCT.md` also says sending can't be stopped (D-098).
 8. Test dialog: "Postman can't email this address. It bounced or was marked as spam before." (given by the PM).
+
+## UX-62: mailing lists and the recipients choice (S-042, S-043, M-01, J10)
+
+New scope: legacy's "lists" were saved CSV files with no members or unsubscribe (`legacy/frontend/src/classes/List.ts`),
+dropped in `legacy/backend/src/database/migrations/20230710095720-remove-managed-list.js`. Drawn before SA-59 existed, so
+every behaviour below that the note may rule differently is listed under "Questions". Generators: `_gen/lists.py` (new),
+`_gen/recipients.py`, `_gen/v4.py`, `_gen/common.py` (the top bar). Hallmark `sloplint --scope app`: 0 FAIL, 0 REFLEX,
+1 WARN (F4, two filled button recipes: the danger Delete list and the navy primary never share a screen; waived).
+
+**Top bar.** Campaigns, Mailing lists, API keys (`common.NAV`; `page(current=...)` marks the current one). Under 40rem
+the links wrap to a second row under the wordmark and Sign out (the app's bar already wraps, `shell.tsx`). Screens not
+regenerated in this round still show one link in their shots.
+
+| Screen | File | States |
+|---|---|---|
+| Lists index | `lists.html` | `full` (6 lists: Name, Recipients, Unsubscribed, Last updated, Used by), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a list name."), `create-busy` |
+| A list | `lists.html` | `detail` (count, Columns, Used by, Recent campaigns, Created/Updated, Recipients tab with Find and pages), `detail-loading`, `detail-empty` (just created), `detail-unsub` (Unsubscribed tab: address, when, from which campaign, reason), `saved` ("Added 120 recipients. The list now has 4,932.") |
+| Add or replace | `lists.html` | `add` (upload), `add-paste`, `add-checking`, `add-error` (no recipient column), `diff-add`, `diff-replace`, `diff-saving` |
+| Delete | `lists.html` | `delete` (names the list, the count and the draft that loses its recipients), `delete-busy`, `delete-blocked` (a scheduled campaign uses it) |
+| Choose recipients | `recipients.html` | `choose-list` (default when the officer has lists), `choose-loading`, `choose-error`, `choose-nolists` (CSV preselected, a link to create a list); the CSV states `upload`, `upload-replace`, `err-*` now sit under the same choice with "A CSV file" selected |
+| List review | `recipients.html` | `review-list`: 4,782 will receive from the list (4,812 people); Left out (30) is only "Unsubscribed from this list" and "Bounced or reported as spam before"; no Invalid, Repeated or "Keep repeated addresses" (a list is already checked and de-duplicated); the snapshot note |
+| Campaign page | `campaign-v4.html` | `list-ready`: To reads "4,782 recipients from the list Flu jab reminders", with Review and Change recipients |
+
+**Design choices.**
+- Create asks only for a name, then lands on the empty list, so creating and adding share one Add flow.
+- Add and Replace are two buttons on the list, one dialog. The file is checked first and nothing changes until the
+  officer saves from a counted summary (the S-042 diff). The save button states the change: "Add 120 recipients",
+  "Remove 192 and add 350", with "192 people will be removed from the list." beside it. Removed and invalid rows are
+  amber and downloadable.
+- Paste is one address per line; pasted people have no fields. Checking a paste uses the same summary.
+- The unsubscribed count is part of the list's count ("27 of them unsubscribed from this list"), and an upload that
+  includes them says "stay unsubscribed. An upload can't subscribe someone again." Only the citizen can lift it (ADR-0003 §8).
+- The list picker inside the campaign is 4 columns (choice, List, Recipients, Columns) and flags lists that lack a
+  field the message uses ("No name, clinic or date column"); choosing one is allowed and the To row then shows the
+  existing missing-field flag. FE-115 decides whether the picker loads with the campaign chunk or lazily.
+- Scheduled and sending campaigns block delete, with a button to the campaign. A draft doesn't block; the confirm
+  names it.
+
+**Copy for the PM (new or changed).**
+1. Nav "Mailing lists", "API keys". Index lede: "Lists keep the people you email often. Each list has its own
+   unsubscribe: someone who unsubscribes from a list gets no more emails sent to it." Empty: "Keep a list of people you
+   email often" / "Upload your recipients once, then pick the list when you send a campaign. Each list has its own
+   unsubscribe, so people who unsubscribe from a list don't get its next email." "Create a list". Used by values:
+   "Scheduled: <campaign>", "Sending: <campaign>", "1 draft", "Not in use".
+2. Create: "List name", "Only you see this. For example "Flu jab reminders".", "You add recipients next.", "Enter a list name."
+3. List page: "On this list", "27 of them unsubscribed from this list, so campaigns to it skip them.", "Nobody yet",
+   "Columns", "Campaigns to this list can use these as fields, like {{name}}.", "None yet. They come from your first
+   upload.", "Used by", "Recent campaigns", "Sent <date> to 4,785", tabs "Recipients (4,812)" / "Unsubscribed (27)",
+   the Unsubscribed tab's intro ("These people used the unsubscribe link in an email sent to this list. Campaigns to
+   this list skip them, even if a later upload includes them. Only they can subscribe again, from the link in their
+   email."), "No reason given", "Delete list".
+4. Add/Replace: "Add recipients", "Replace all recipients", "To Flu jab reminders. Nothing on the list changes until
+   you check and save.", "Upload a CSV file" / "Paste email addresses", "One address per line. You can copy a column
+   from a spreadsheet. Pasted recipients have no fields, so {{name}} shows blank for them.", "Check 3 addresses",
+   "Checking rows… 100 checked so far. Nothing on the list changes until you save.", the summary rows (New recipients,
+   Already on the list, Staying on the list, Unsubscribed from this list, Removed from the list, Invalid addresses,
+   Repeated in your file) with their lines, "After this, the list has 4,932 recipients. Columns stay the same:",
+   "Campaigns already scheduled to this list send to whoever is on it when sending starts."
+5. Delete: "Delete Flu jab reminders?", "This deletes the list and its 4,812 recipients. You can't undo this.",
+   "1 draft uses this list: <name>. It will have no recipients until you choose some.", "Reports of campaigns already
+   sent to this list are kept.", "Keep the list"; blocked: "You can't delete this list yet", "<campaign> is scheduled to
+   send to this list on <time>.", "Cancel its schedule first, or wait until it has finished sending.", "Go to <campaign>".
+6. Campaign: "Choose recipients" replaces "Upload recipients" (dialog title and the To button); "Change recipients"
+   replaces "Upload a different file" on the To row and in the review (the file-error fixes keep "Upload a different
+   file"); To's empty line "Nobody yet. Choose one of your mailing lists, or upload a CSV file with a column named
+   recipient."; the two choices "A mailing list" / "A CSV file, for this campaign only" and their lines; "Use <list>";
+   "Search your lists"; "To reuse recipients across campaigns, create a mailing list first."; review "from the mailing
+   list <name>, 4,812 people", "Unsubscribed from this list", and the snapshot note "This campaign sends to whoever is
+   on the list when sending starts. If you add or remove people before then, the count changes. We check unsubscribes
+   and bounces again at that moment too."
+
+**Questions (drawn as the simplest option until SA-59 or `main` rules).**
+1. Add: does a member already on the list get their fields updated from the file (drawn) or kept?
+2. Add with different columns: drawn only the same-columns case. Options: refuse a file missing a list column, or add
+   it blank; ignore extra columns, or add them.
+3. Replace: removed members who had unsubscribed. Their list-scope suppression must survive (drawn: it does, the
+   summary doesn't mention them).
+4. Delete: what happens to the list's unsubscribes? If they go with the list, a re-created list emails them again.
+   Drawn copy is silent; it needs a rule before build.
+5. Delete with a draft using the list: drawn as allowed, the draft loses its recipients.
+6. Removing one member, and downloading the list as CSV (ADR-0003 §1 mentions both): not drawn, not in S-042's AC.
+7. Default source in "Choose recipients": the mailing list when the officer has any (drawn), or the last one used.
+8. Confirm sheet and status envelope for a list campaign: "from flu-oct.csv" becomes "from the list Flu jab
+   reminders". Not redrawn; same component.

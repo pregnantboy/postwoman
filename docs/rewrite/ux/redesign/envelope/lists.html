@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mailing lists - Postman</title>
+<meta name="description" content="Mailing lists: the index, a list with its recipients and unsubscribes, add or replace recipients with the change counted before saving, and delete.">
+<meta name="states" content="full loading error empty nomatch create create-error create-busy detail detail-loading detail-empty detail-unsub add add-paste add-checking add-error diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+<style>
+  .lede { max-width: 70ch; color: var(--color-ink-2); margin: calc(-1 * var(--space-sm)) 0 var(--space-lg); }
+  .tools { display: grid; grid-template-columns: minmax(0, 24rem); gap: var(--space-md); margin-bottom: var(--space-md); }
+  .tools label, .findrow label { font-weight: 400; font-size: var(--text-sm); color: var(--color-muted); }
+  .cap { margin-bottom: var(--space-xs); font-size: var(--text-sm); }
+  .tbl tbody th { font-weight: 600; }
+  .tbl tbody th .link { color: var(--color-ink); text-decoration-color: var(--color-rule-2); }
+  .tbl td { font-size: var(--text-sm); }
+  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pfx { display: none; }
+  .sk { display: inline-block; height: 0.9em; border-radius: 4px; background: var(--color-paper-3); vertical-align: middle; }
+  .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); margin-top: var(--space-md); color: var(--color-muted); }
+  .first { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: var(--space-2xl); align-items: center; margin-top: var(--space-xl); max-width: 60rem; }
+  .first h2 { font-size: var(--text-2xl); margin-bottom: var(--space-xs); }
+  .first p { margin-bottom: var(--space-lg); color: var(--color-ink-2); max-width: 60ch; }
+  .envelope--blank { height: 14rem; padding: var(--space-md); justify-items: end; grid-template-columns: 1fr; }
+  .envelope--blank .stamp { transform: rotate(4deg); }
+  .stamp--mark .mark { width: 56px; height: 40px; }
+  .head h1 { margin: 0; }
+  .quiet { color: var(--color-muted); font-size: var(--text-sm); }
+  .head-acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-2xl); align-items: start; }
+  .envelope--to { grid-template-columns: minmax(0, 1fr); padding: var(--space-lg) var(--space-xl); margin-bottom: var(--space-xl); }
+  .envelope--to .envelope__to { justify-self: start; display: grid; gap: var(--space-xs); }
+  .envelope--to .count { font-size: var(--text-5xl); }
+  .count--empty { font-size: var(--text-3xl) !important; color: var(--color-ink-2) !important; }
+  .tabs { display: flex; gap: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); margin-bottom: var(--space-md); }
+  .tabs [role=tab] { font: inherit; font-weight: 600; background: none; border: 0; padding: var(--space-xs) 0; color: var(--color-muted); cursor: pointer; }
+  .tabs [aria-selected=true] { color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-accent); }
+  .panel-intro { max-width: 70ch; color: var(--color-ink-2); margin-bottom: var(--space-md); }
+  .findrow { margin-bottom: var(--space-md); }
+  .addr__row { display: flex; gap: var(--space-xs); align-items: center; max-width: 30rem; }
+  .wide-table caption { caption-side: top; text-align: left; padding: var(--space-sm) var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
+  .wide-table td, .wide-table tbody th { font-size: var(--text-sm); }
+  .side { display: grid; gap: var(--space-xs); justify-items: start; }
+  .side-h { font-size: var(--text-md); margin-top: var(--space-md); }
+  .side-h:first-child { margin-top: 0; }
+  .side .field { margin: 0 var(--space-3xs) var(--space-3xs) 0; }
+  .plain { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-sm); }
+  .plain .chip { margin-top: var(--space-3xs); }
+  .small { font-size: var(--text-sm); }
+  .side-facts { margin: var(--space-md) 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs) var(--space-md); }
+  .side-facts dt { color: var(--color-muted); } .side-facts dd { margin: 0; }
+  .danger { color: var(--color-bad); }
+  .btn--danger { background: var(--color-bad); border-color: var(--color-bad); }
+  .status-line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); margin-bottom: var(--space-md); font-weight: 600; }
+  .status-line .icon { color: var(--color-ok); margin-top: var(--space-2xs); }
+  .sheet--add { max-height: calc(100dvh - 48px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .sheet--add .sheet__body { overflow: auto; }
+  .sheet--add .sheet__body > div { display: grid; gap: var(--space-sm); }
+  .seg { display: flex; flex-wrap: wrap; gap: var(--space-xs); border: 0; padding: 0; margin: 0 0 var(--space-xs); }
+  .seg label { display: inline-flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-pill); font-weight: 600; cursor: pointer; }
+  .seg label:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); }
+  .seg input { accent-color: var(--color-accent); margin: 0; }
+  .zone { display: grid; justify-items: center; gap: var(--space-sm); padding: var(--space-lg); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: center; }
+  .paste { font-family: ui-monospace, Menlo, monospace; font-size: var(--text-sm); min-height: 10rem; resize: vertical; }
+  .checking { padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
+  .busy { font-weight: 600; color: var(--color-accent); }
+  .from { color: var(--color-ink-2); }
+  .counts .tbl tbody th { font-weight: 600; white-space: nowrap; }
+  .counts .tbl tbody th .icon { display: inline-block; vertical-align: -2px; margin-right: var(--space-xs); color: var(--color-warn); }
+  .counts .means { color: var(--color-ink-2); font-size: var(--text-sm); }
+  .counts .n { font-weight: 600; font-size: var(--text-lg); text-align: right; }
+  .counts tr.warn > * { background: var(--color-warn-soft); }
+  .after .field { margin-right: var(--space-3xs); }
+  .sheet--add .sheet__foot .btn--primary { margin-left: auto; } .sheet--add .sheet__foot .irrev + .btn--primary { margin-left: 0; }
+  @media (max-width: 60rem) { .split { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) {
+    .sheet--add { max-height: none; display: block; }
+    .pfx { display: inline; color: var(--color-muted); }
+    .tbl .num { text-align: left; }
+    .first { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); } .envelope--blank { height: 9rem; }
+    .head-acts { margin-left: 0; flex-basis: 100%; }
+    .envelope--to { padding: var(--space-md); } .envelope--to .count { font-size: var(--text-4xl); }
+    .tbl tbody th { overflow-wrap: anywhere; }
+    .table-card:not(.counts) .tbl tr { grid-template-columns: minmax(0, 1fr); padding-block: var(--space-xs); } .table-card:not(.counts) .tbl td, .table-card:not(.counts) .tbl tbody th { grid-column: 1; grid-row: auto; }
+    .wide-table caption { padding-inline: var(--space-md); }
+    .counts .means { grid-row: 2; } .counts .tbl tbody th { white-space: normal; }
+    .sheet__foot { flex-direction: column; } .sheet__foot .btn--primary { order: -2; } .sheet__foot .irrev { order: -3; margin-left: 0; } .sheet--add .sheet__foot .btn--primary { margin-left: 0; }
+  }
+</style>
+</head>
+<body data-default="full">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html">Campaigns</a><a href="lists.html" aria-current="page">Mailing lists</a><a href="api-keys.html">API keys</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main" class="container">
+  <div data-show="full loading error empty nomatch create create-error create-busy">
+  <div class="page-head">
+    <h1>Mailing lists</h1>
+    <button class="btn btn--primary btn--lg" type="button" data-hide="empty"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Create a list</button>
+  </div>
+  <p class="lede" data-hide="empty">Lists keep the people you email often. Each list has its own unsubscribe: someone who unsubscribes from a list gets no more emails sent to it.</p>
+  <div class="tools" data-hide="empty">
+    <div class="field-row"><label for="q">Search by list name</label><input class="input" id="q" type="search" value="" data-hide="nomatch"><input class="input" type="search" value="school" aria-label="Search by list name" data-show="nomatch"></div>
+  </div>
+  <p class="muted cap" id="cap" data-show="full create create-error create-busy">6 lists</p>
+  <p class="muted cap" data-show="loading" role="status">Loading your lists…</p>
+  <div class="table-card" data-show="full create create-error create-busy loading">
+    <table class="tbl" role="table" aria-labelledby="cap">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader" class="num">Recipients</th><th scope="col" role="columnheader" class="num">Unsubscribed</th><th scope="col" role="columnheader">Last updated</th><th scope="col" role="columnheader">Used by</th></tr></thead>
+      <tbody role="rowgroup" data-show="full create create-error create-busy">
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">Flu jab reminders</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>4,812</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>27</td><td role="cell" class="muted"><span class="pfx">Updated </span>Fri 30 Oct 2026, 9:40 am SGT</td><td role="cell" class="muted"><span class="pfx">Used by </span>Scheduled: Flu jab reminder, Nov 2026</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">Polyclinic patients, Jurong</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>12,406</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>103</td><td role="cell" class="muted"><span class="pfx">Updated </span>Wed 28 Oct 2026, 4:15 pm SGT</td><td role="cell" class="muted"><span class="pfx">Used by </span>1 draft</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">Primary 1 parents, 2027</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>2,150</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>4</td><td role="cell" class="muted"><span class="pfx">Updated </span>Mon 26 Oct 2026, 11:02 am SGT</td><td role="cell" class="muted"><span class="pfx">Used by </span>Not in use</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">Library members, east</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>38,900</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>412</td><td role="cell" class="muted"><span class="pfx">Updated </span>Thu 15 Oct 2026, 2:30 pm SGT</td><td role="cell" class="muted"><span class="pfx">Used by </span>Sending: Library card renewal</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">Dengue cluster residents</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>820</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>0</td><td role="cell" class="muted"><span class="pfx">Updated </span>Fri 28 Aug 2026, 8:50 am SGT</td><td role="cell" class="muted"><span class="pfx">Used by </span>Not in use</td></tr>
+          <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">Heat advisory subscribers</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>1,204</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>11</td><td role="cell" class="muted"><span class="pfx">Updated </span>Tue 11 Aug 2026, 3:05 pm SGT</td><td role="cell" class="muted"><span class="pfx">Used by </span>1 draft</td></tr>
+      </tbody>
+      <tbody data-show="loading"><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 4rem"></span></td><td><span class="sk" style="width: 3rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 8rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 4rem"></span></td><td><span class="sk" style="width: 3rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 8rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 4rem"></span></td><td><span class="sk" style="width: 3rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 8rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 4rem"></span></td><td><span class="sk" style="width: 3rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 8rem"></span></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 4rem"></span></td><td><span class="sk" style="width: 3rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 8rem"></span></td></tr></tbody>
+    </table>
+  </div>
+  <div class="note note--error" role="alert" data-show="error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p>We couldn’t load your lists. Check your connection and try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
+  <div class="note" data-show="nomatch" role="status"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><div><p>No lists match “school”.</p><button class="link" type="button">Clear search</button></div></div>
+  <section class="first" data-show="empty" aria-labelledby="first-h">
+    <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg></p></div>
+    <div>
+      <h2 id="first-h">Keep a list of people you email often</h2>
+      <p>Upload your recipients once, then pick the list when you send a campaign. Each list has its own unsubscribe, so people who unsubscribe from a list don’t get its next email.</p>
+      <button class="btn btn--primary btn--lg" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Create a list</button>
+    </div>
+  </section>
+  </div>
+  <div data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-loading detail-empty add add-paste add-checking add-error detail-unsub add add-paste add-checking add-error diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">
+  <div class="head">
+    <a class="back link" href="lists.html">Back to mailing lists</a>
+    <h1>Flu jab reminders</h1>
+    <button class="link quiet" type="button">Rename</button>
+    <div class="head-acts" data-hide="detail-loading">
+      <button class="btn btn--primary" type="button" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Add recipients</button>
+      <button class="btn" type="button" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Replace all recipients</button>
+    </div>
+  </div>
+  <p class="muted" data-show="detail-loading" role="status">Loading the list…</p>
+  <p class="status-line" role="status" data-show="saved"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Added 120 recipients. The list now has 4,932.</span></p>
+
+  <div class="split" data-hide="detail-loading">
+    <div>
+      <section class="envelope envelope--to" aria-label="Who is on this list">
+        <div class="envelope__to">
+          <span class="lbl">On this list</span>
+          <strong class="count" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked"><span data-hide="saved">4,812</span><span data-show="saved">4,932</span> <small>recipients</small></strong>
+          <strong class="count count--empty" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">Nobody yet</strong>
+          <p data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">27 of them unsubscribed from this list, so campaigns to it skip them.</p>
+          <p data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">Upload a CSV file with a column named recipient, or paste email addresses.</p>
+          <div data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error"><button class="btn btn--primary" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Add recipients</button></div>
+        </div>
+      </section>
+
+      <div data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">
+      <div class="tabs" role="tablist" aria-label="People on this list">
+        <button role="tab" type="button" id="t-rec" aria-controls="p-rec" aria-selected="true" data-hide="detail-unsub">Recipients (4,812)</button>
+        <button role="tab" type="button" aria-selected="false" tabindex="-1" data-hide="detail-unsub">Unsubscribed (27)</button>
+        <button role="tab" type="button" aria-selected="false" tabindex="-1" data-show="detail-unsub">Recipients (4,812)</button>
+        <button role="tab" type="button" id="t-uns" aria-controls="p-uns" aria-selected="true" data-show="detail-unsub">Unsubscribed (27)</button>
+      </div>
+      <div role="tabpanel" id="p-rec" aria-labelledby="t-rec" data-hide="detail-unsub">
+        <div class="field-row findrow"><label for="mq">Find a recipient</label><div class="addr__row"><input class="input" id="mq" type="search" placeholder="Email address"><button class="btn btn--sm" type="button">Find</button></div></div>
+        <div class="table-card wide-table"><table class="tbl" role="table"><caption>Showing 1 to 5 of 4,812, newest first</caption>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">clinic</th><th scope="col" role="columnheader">date</th><th scope="col" role="columnheader">Added</th></tr></thead>
+          <tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">tan.ah.kow@example.com</th><td role="cell"><span class="pfx">name </span>Tan Ah Kow</td><td role="cell"><span class="pfx">clinic </span>Bukit Batok Polyclinic</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:00 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Fri 30 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">lim.mei@example.com</th><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">clinic </span>Bukit Batok Polyclinic</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:30 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Fri 30 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">siti.n@example.com</th><td role="cell"><span class="pfx">name </span>Siti Nurhaliza</td><td role="cell"><span class="pfx">clinic </span>Jurong Polyclinic</td><td role="cell"><span class="pfx">date </span>25 Oct 2026, 9:00 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Mon 12 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">raj.k@example.com</th><td role="cell"><span class="pfx">name </span>Raj Kumar</td><td role="cell"><span class="pfx">clinic </span>Jurong Polyclinic</td><td role="cell"><span class="pfx">date </span>25 Oct 2026, 9:15 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Mon 12 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">wong.mh@example.com</th><td role="cell"><span class="pfx">name </span>Wong Mei Hua</td><td role="cell"><span class="pfx">clinic </span>Ang Mo Kio Polyclinic</td><td role="cell"><span class="pfx">date </span>26 Oct 2026, 2:00 pm</td><td role="cell" class="muted"><span class="pfx">Added </span>Mon 12 Oct 2026</td></tr></tbody></table></div>
+        <nav class="pager" aria-label="Pages of recipients"><button class="btn btn--sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous page</button><span>Page 1 of 963</span><button class="btn btn--sm" type="button">Next page<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></nav>
+      </div>
+      <div role="tabpanel" id="p-uns" aria-labelledby="t-uns" data-show="detail-unsub">
+        <p class="panel-intro">These people used the unsubscribe link in an email sent to this list. Campaigns to this list skip them, even if a later upload includes them. Only they can subscribe again, from the link in their email.</p>
+        <div class="table-card wide-table"><table class="tbl" role="table"><caption>Showing 1 to 4 of 27, newest first</caption>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">Unsubscribed</th><th scope="col" role="columnheader">From</th><th scope="col" role="columnheader">Reason</th></tr></thead>
+          <tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">ong.bk@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Thu 29 Oct 2026, 6:12 pm SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Oct 2026</td><td role="cell"><span class="pfx">Reason </span>I already had my jab</td></tr><tr role="row"><th scope="row" role="rowheader">h.ismail@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Thu 29 Oct 2026, 9:40 am SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Oct 2026</td><td role="cell"><span class="pfx">Reason </span><span class="muted">No reason given</span></td></tr><tr role="row"><th scope="row" role="rowheader">c.lee@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Tue 15 Sep 2026, 8:31 am SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Sep 2026</td><td role="cell"><span class="pfx">Reason </span>Too many emails</td></tr><tr role="row"><th scope="row" role="rowheader">p.devi@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Tue 15 Sep 2026, 8:05 am SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Sep 2026</td><td role="cell"><span class="pfx">Reason </span><span class="muted">No reason given</span></td></tr></tbody></table></div>
+        <nav class="pager" aria-label="Pages of unsubscribed people"><button class="btn btn--sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous page</button><span>Page 1 of 7</span><button class="btn btn--sm" type="button">Next page<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></nav>
+      </div>
+      </div>
+    </div>
+
+    <aside class="side" aria-label="About this list">
+      <h2 class="side-h">Columns</h2>
+      <p data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked"><span class="field">recipient</span> <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span> </p>
+      <p class="muted small" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">Campaigns to this list can use these as fields, like {{name}}.</p>
+      <p class="muted" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">None yet. They come from your first upload.</p>
+
+      <h2 class="side-h">Used by</h2>
+      <ul class="plain" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">
+        <li><a class="link" href="status.html#scheduled">Flu jab reminder, Nov 2026</a><br><span class="chip chip--live">Scheduled</span> <span class="muted small">Tue 3 Nov 2026, 9:00 am SGT</span></li>
+        <li><a class="link" href="campaign-v4.html#list-ready">Flu jab reminder, Dec 2026</a><br><span class="chip">Draft</span></li>
+      </ul>
+      <p class="muted" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">No campaigns yet.</p>
+
+      <h2 class="side-h" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">Recent campaigns</h2>
+      <ul class="plain" data-show="detail diff-add diff-replace diff-saving delete delete-busy delete-blocked detail-unsub diff-add diff-replace diff-saving saved delete delete-busy delete-blocked">
+        <li><a class="link" href="status.html">Flu jab reminder, Oct 2026</a><br><span class="muted small">Sent Fri 30 Oct 2026 to 4,785</span></li>
+        <li><a class="link" href="status.html">Flu jab reminder, Sep 2026</a><br><span class="muted small">Sent Tue 15 Sep 2026 to 4,610</span></li>
+      </ul>
+
+      <dl class="side-facts">
+        <dt>Created</dt><dd>Mon 12 Oct 2026</dd>
+        <dt>Updated</dt><dd data-hide="saved">Fri 30 Oct 2026, 9:40 am SGT</dd><dd data-show="saved">Fri 30 Oct 2026, 11:12 am SGT</dd>
+      </dl>
+      <button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete list</button>
+    </aside>
+  </div>
+  </div>
+</main>
+<div class="scrim" data-show="create create-error create-busy">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="create-h">
+    <header><h2 class="title" id="create-h">Create a list</h2></header>
+    <form class="sheet__body" action="#" novalidate>
+      <div class="field-row">
+        <label for="lname">List name</label>
+        <p class="hint" id="lname-hint">Only you see this. For example “Flu jab reminders”.</p>
+        <p class="err" id="lname-err" data-show="create-error">Enter a list name.</p>
+        <input class="input" id="lname" aria-describedby="lname-hint" data-hide="create-error" value="Flu jab reminders">
+        <input class="input" aria-invalid="true" aria-describedby="lname-hint lname-err" data-show="create-error" aria-label="List name" value="">
+      </div>
+      <p class="muted">You add recipients next.</p>
+    </form>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button>
+      <button class="btn btn--primary btn--lg" type="submit" data-hide="create-busy">Create list</button>
+      <button class="btn btn--primary btn--lg" type="submit" aria-disabled="true" data-show="create-busy"><span class="spinner" aria-hidden="true"></span>Creating…</button></div></div>
+  </section>
+</div>
+<div class="scrim" data-show="add add-paste add-checking add-error diff-add diff-replace diff-saving">
+  <section class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="add-h">
+    <header>
+      <h2 class="title" id="add-h"><span data-hide="diff-replace">Add recipients</span><span data-show="diff-replace">Replace all recipients</span></h2>
+      <p data-show="add add-paste add-checking add-error">To Flu jab reminders. Nothing on the list changes until you check and save.</p>
+      <p data-show="diff-add diff-saving">Check the changes to Flu jab reminders before you save. Nothing has changed yet.</p>
+      <p data-show="diff-replace">Your file replaces everyone on Flu jab reminders. Check the changes before you save. Nothing has changed yet.</p>
+    </header>
+    <div class="sheet__body">
+      <div data-show="add add-paste add-checking add-error">
+        <fieldset class="seg">
+          <legend class="visually-hidden">How to add recipients</legend>
+          <label><input type="radio" name="how1" checked data-hide="add-paste"><input type="radio" name="how2" data-show="add-paste"> Upload a CSV file</label>
+          <label><input type="radio" name="how1" data-hide="add-paste"><input type="radio" name="how2" checked data-show="add-paste"> Paste email addresses</label>
+        </fieldset>
+        <div class="note note--error" role="alert" tabindex="-1" data-show="add-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>We couldn’t find a recipient column</strong></p><p>Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.</p></div></div>
+        <div data-show="add add-error">
+          <p>Your file needs a column named <strong>recipient</strong> with email addresses. Other columns become fields campaigns can use, like <span class="field">name</span>.</p>
+          <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p></div>
+        </div>
+        <div class="field-row" data-show="add-paste">
+          <label for="paste">Email addresses</label>
+          <p class="hint" id="paste-hint">One address per line. You can copy a column from a spreadsheet. Pasted recipients have no fields, so <span class="field">{{name}}</span> shows blank for them.</p>
+          <textarea class="input paste" id="paste" rows="7" aria-describedby="paste-hint">tan.ah.kow@example.com
+lim.mei@example.com
+siti.n@example.com</textarea>
+        </div>
+        <div class="checking" data-show="add-checking">
+          <p><span class="busy">Checking…</span> flu-nov-additions.csv, 130 rows</p>
+          <p class="line" role="status">Checking rows… 100 checked so far. Nothing on the list changes until you save.</p>
+        </div>
+      </div>
+
+      <div data-show="diff-add diff-replace diff-saving">
+        <p class="from" data-hide="diff-replace">From <strong>flu-nov-additions.csv</strong>, 130 rows</p><p class="from" data-show="diff-replace">From <strong>flu-nov.csv</strong>, 5,000 rows</p>
+        <div class="table-card counts" data-show="diff-add diff-saving"><table class="tbl"><caption class="visually-hidden">What adding flu-nov-additions.csv changes</caption><tbody><tr class=""><th scope="row">New recipients</th><td class="means wide">Added to the list.</td><td class="n">120</td></tr><tr class=""><th scope="row">Already on the list</th><td class="means wide">Their details are updated from your file.</td><td class="n">4</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">They stay on the list and stay unsubscribed. An upload can’t subscribe someone again.</td><td class="n">2</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Invalid addresses</th><td class="means wide">Left out. <a class="link" href="#">Download 3 invalid rows (CSV)</a></td><td class="n">3</td></tr><tr class=""><th scope="row">Repeated in your file</th><td class="means wide">Counted once, using the last row.</td><td class="n">1</td></tr></tbody></table></div>
+        <div class="table-card counts" data-show="diff-replace"><table class="tbl"><caption class="visually-hidden">What replacing the list with flu-nov.csv changes</caption><tbody><tr class=""><th scope="row">Staying on the list</th><td class="means wide">In your file and on the list now. Their details are updated from your file.</td><td class="n">4,600</td></tr><tr class=""><th scope="row">New recipients</th><td class="means wide">Added to the list.</td><td class="n">350</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">In your file, and stay unsubscribed. An upload can’t subscribe someone again.</td><td class="n">20</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Removed from the list</th><td class="means wide">On the list now but not in your file. <a class="link" href="#">Download 192 removed recipients (CSV)</a></td><td class="n">192</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Invalid addresses</th><td class="means wide">Left out. <a class="link" href="#">Download 25 invalid rows (CSV)</a></td><td class="n">25</td></tr><tr class=""><th scope="row">Repeated in your file</th><td class="means wide">Counted once, using the last row.</td><td class="n">5</td></tr></tbody></table></div>
+        <p class="after"><span data-show="diff-add diff-saving">After this, the list has <strong>4,932 recipients</strong>. Columns stay the same: <span class="field">recipient</span> <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span> </span><span data-show="diff-replace">After this, the list has <strong>4,970 recipients</strong>. Columns stay the same: <span class="field">recipient</span> <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span> </span></p>
+        <p class="muted small">Campaigns already scheduled to this list send to whoever is on it when sending starts.</p>
+      </div>
+    </div>
+    <div class="sheet__foot">
+      <button class="btn btn--lg" type="button" data-hide="add-checking diff-saving">Cancel</button>
+      <button class="btn btn--lg" type="button" data-show="add-checking">Cancel</button>
+      <button class="btn btn--lg" type="button" aria-disabled="true" data-show="diff-saving">Cancel</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="add-paste">Check 3 addresses</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="diff-add">Add 120 recipients</button>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" data-show="diff-saving"><span class="spinner" aria-hidden="true"></span>Adding…</button>
+      <p class="irrev" data-show="diff-replace">192 people will be removed from the list.</p>
+      <button class="btn btn--primary btn--lg" type="button" data-show="diff-replace">Remove 192 and add 350</button>
+    </div>
+  </section>
+</div>
+<div class="scrim" data-show="delete delete-busy delete-blocked">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="del-h" aria-describedby="del-d">
+    <header><h2 class="title" id="del-h"><span data-hide="delete-blocked">Delete Flu jab reminders?</span><span data-show="delete-blocked">You can’t delete this list yet</span></h2></header>
+    <div class="sheet__body" id="del-d">
+      <div data-hide="delete-blocked">
+        <p>This deletes the list and its 4,812 recipients. You can’t undo this.</p>
+        <p>1 draft uses this list: <strong>Flu jab reminder, Dec 2026</strong>. It will have no recipients until you choose some.</p>
+        <p class="muted">Reports of campaigns already sent to this list are kept.</p>
+      </div>
+      <div data-show="delete-blocked">
+        <p><strong>Flu jab reminder, Nov 2026</strong> is scheduled to send to this list on Tue 3 Nov 2026, 9:00 am SGT.</p>
+        <p>Cancel its schedule first, or wait until it has finished sending.</p>
+      </div>
+    </div>
+    <div class="sheet__foot">
+      <button class="btn btn--lg" type="button" data-show="delete">Keep the list</button>
+      <button class="btn btn--lg" type="button" aria-disabled="true" data-show="delete-busy">Keep the list</button>
+      <button class="btn btn--primary btn--lg btn--danger" type="button" data-show="delete"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete list</button>
+      <button class="btn btn--primary btn--lg btn--danger" type="button" aria-disabled="true" data-show="delete-busy"><span class="spinner" aria-hidden="true"></span>Deleting…</button>
+      <button class="btn btn--lg" type="button" data-show="delete-blocked">Close</button>
+      <a class="btn btn--primary btn--lg" href="status.html#scheduled" data-show="delete-blocked">Go to Flu jab reminder, Nov 2026</a>
+    </div>
+  </section>
+</div>
+<script>if ('create create-error create-busy add add-paste add-checking add-error diff-add diff-replace diff-saving delete delete-busy delete-blocked'.split(' ').includes(location.hash.slice(1))) document.querySelector('main').inert = true;</script>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>
