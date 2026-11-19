@@ -211,6 +211,11 @@ limit by SQL (audited), as legacy did by hand.
   `throttled`, `not_sent_transient`, `account_blocked` → 503 `service_unavailable`, `Error 503: Not sent` (safe to retry).
   `ambiguous` → 500, `Error 500: Unconfirmed`; no automatic retry (arch §7.1's guarantee), and a later SES event sets the
   real status.
+- **The api's SES client gets the worker's timeouts** (IE-54): today it has `maxAttempts: 1` but no request timeout
+  (`packages/core/src/providers/mail.ts:132`), so a hung `SendEmail` could outlive §4.5's 60 s takeover. Connect timeout 3 s,
+  request timeout 10 s with `throwOnRequestTimeout`, classified `ambiguous` (as worker-send, arch §6.2).
+- **A late result still wins over the takeover:** the request's final write is `… WHERE id = $1 AND (error_code IS NULL OR
+  error_code = 'Error 500: Unconfirmed')`, so `ACCEPTED` or SES's real error replaces `Unconfirmed`, as an SES event would.
 
 ### 4.8 Contract fixtures for FE-108 (from `email-transactional.routes.test.ts`)
 
