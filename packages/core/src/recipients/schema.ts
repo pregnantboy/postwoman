@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { IMPORT_ERRORS, INVALID_REASONS } from '@postwoman/contracts';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { campaigns } from '../campaigns/schema.js';
@@ -9,15 +9,28 @@ import { users } from '../identity/schema.js';
 export const UNSUBSCRIBE_REASONS = ['none', 'never', 'inappropriate', 'spam', 'other'] as const;
 
 // architecture.md §5.1 Lists and suppression; ADR 0003; scopes per D-022, D-036.
-export const mailingLists = pgTable('mailing_lists', {
-  id: id(),
-  ownerUserId: ref().notNull().references(() => users.id),
-  teamId: ref(), // reserved for teams (G-01, D-014)
-  name: text().notNull(),
-  memberCount: integer().notNull().default(0),
-  createdAt: createdAt(),
-  deletedAt: tstz(),
-});
+export const mailingLists = pgTable(
+  'mailing_lists',
+  {
+    id: id(),
+    ownerUserId: ref().notNull().references(() => users.id),
+    teamId: ref(), // reserved for teams (G-01, D-014)
+    name: text().notNull(),
+    memberCount: integer().notNull().default(0),
+    // SA-59 §4: bumped by every apply, so a diff computed against an older list is refused (L7).
+    version: integer().notNull().default(1),
+    // Union of members' param keys, and members with each blank or absent, for the field check (S-032).
+    columns: text().array().notNull().default(sql`'{}'::text[]`),
+    emptyCounts: jsonb().$type<Record<string, number>>().notNull().default({}),
+    updatedAt: createdAt(),
+    createdAt: createdAt(),
+    deletedAt: tstz(),
+  },
+  (t) => [
+    check('mailing_lists_name_check', sql`char_length(${t.name}) BETWEEN 1 AND 100`),
+    index('mailing_lists_owner_idx').on(t.ownerUserId, t.createdAt.desc()).where(sql`${t.deletedAt} IS NULL`),
+  ],
+);
 
 export const imports = pgTable(
   'imports',
@@ -25,7 +38,9 @@ export const imports = pgTable(
     id: id(),
     campaignId: ref().references(() => campaigns.id),
     mailingListId: ref().references(() => mailingLists.id),
-    s3Key: text().notNull(),
+    // Null only on a list campaign's snapshot, which has no file (SA-59 §3).
+    s3Key: text(),
+    sourceListId: ref().references((): AnyPgColumn => mailingLists.id), // set only on snapshots
     etag: text(),
     filename: text().notNull(),
     status: text().notNull().default('processing'),
@@ -37,10 +52,18 @@ export const imports = pgTable(
     columns: text().array().notNull().default(sql`'{}'::text[]`),
     emptyCounts: jsonb().$type<Record<string, number>>().notNull().default({}),
     error: text(),
+    // List uploads (SA-59 §6): the list version the diff was computed against, the diff, and the applied mode.
+    listVersion: integer(),
+    listDiff: jsonb(),
+    listMode: text(),
     createdAt: createdAt(),
   },
   (t) => [
-    check('imports_status_check', isIn(t.status, ['processing', 'ready', 'failed', 'superseded'])),
+    check('imports_status_check', isIn(t.status, ['processing', 'ready', 'failed', 'superseded', 'applying', 'applied'])),
+    check('imports_list_mode_check', isIn(t.listMode, ['add', 'replace', 'remove'])),
+    check('imports_source_check', sql`num_nonnulls(${t.s3Key}, ${t.sourceListId}) = 1`),
+    // A snapshot belongs to its campaign, never to the list (SA-59 §4).
+    check('imports_snapshot_check', sql`${t.sourceListId} IS NULL OR ${t.campaignId} IS NOT NULL`),
     check('imports_error_check', isIn(t.error, IMPORT_ERRORS)),
     check('imports_target_check', sql`num_nonnulls(${t.campaignId}, ${t.mailingListId}) = 1`),
     // One upload starts one import: the worker deletes the CSV when its import ends (infra.md §1.1).
@@ -78,7 +101,11 @@ export const mailingListMembers = pgTable(
     addedAt: createdAt(),
     sourceImportId: ref().references(() => imports.id, { onDelete: 'set null' }),
   },
-  (t) => [primaryKey({ columns: [t.listId, t.recipientNormalised] })],
+  (t) => [
+    primaryKey({ columns: [t.listId, t.recipientNormalised] }),
+    // Members page, newest first, keyset (UX-62, SA-59 §4).
+    index('mailing_list_members_added_idx').on(t.listId, t.addedAt.desc(), t.recipientNormalised),
+  ],
 );
 
 export const suppressions = pgTable(

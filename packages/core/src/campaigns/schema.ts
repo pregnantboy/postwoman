@@ -43,6 +43,8 @@ export const campaigns = pgTable(
     check('campaigns_protected_import_check', sql`${t.kind} <> 'protected' OR ${t.targetType} = 'import'`),
     // The campaign list: one officer's rows, newest first (S-020). Filters and the sent sort run over those.
     index('campaigns_owner_created_idx').on(t.ownerUserId, t.createdAt.desc()).where(sql`${t.deletedAt} IS NULL`),
+    // Lists in use: delete is blocked while one is scheduled or sending (SA-59 §8).
+    index('campaigns_list_active_idx').on(t.mailingListId).where(sql`${t.status} IN ('scheduled', 'sending') AND ${t.deletedAt} IS NULL`),
   ],
 );
 

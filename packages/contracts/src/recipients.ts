@@ -23,7 +23,8 @@ export interface StartImportBody {
   key: string;
   filename: string;
 }
-export type ImportStatus = 'processing' | 'ready' | 'failed' | 'superseded';
+/** `applying` and `applied` are list uploads only (SA-59 §6). */
+export type ImportStatus = 'processing' | 'ready' | 'failed' | 'superseded' | 'applying' | 'applied';
 export interface StartedImport {
   id: number;
   filename: string;
@@ -39,6 +40,8 @@ export const IMPORT_ERRORS = [
   'missing_file',
   'not_utf8',
   'malformed_csv', // csv-parse can't read it: an unclosed quote, or a row over 1 MB (D-087)
+  'list_changed', // list uploads: the list changed after the diff was computed (SA-59 §6)
+  'too_many_members', // list uploads: the result would pass the 1M cap
   'internal',
 ] as const;
 export type ImportError = (typeof IMPORT_ERRORS)[number];
