@@ -4,9 +4,13 @@ from common import *
 # page state they open from (EXPAND), so the page behind them is the real one.
 STATES = ['loading', 'firstfail', '9a', '9a-slow', '9b', '9c', '9d', '9e', '9e-problems', '9f',
           'stop-confirm', 'stop-failed', 'stopping', 'stopped', 'resume-confirm', 'resume-failed', 'halting', 'halted',
-          'report-downloading', 'report-deleted', 'stop-noreply']
-EXPAND = {'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
-DIALOG = 'stop-confirm stop-failed resume-confirm resume-failed'
+          'report-downloading', 'report-deleted', 'stop-noreply',
+          # UX-63 (S-054, SA-60): scheduled, change the time, cancel back to draft
+          'scheduled', 'scheduled-list', 'reschedule', 'reschedule-past', 'cancel-confirm', 'cancel-failed', 'cancel-too-late']
+EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
+DIALOG = 'stop-confirm stop-failed resume-confirm resume-failed reschedule reschedule-past cancel-confirm cancel-failed'
+SCHED = 'scheduled scheduled-list'
+CLOCK = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 STOP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 REPORT_OK = '9d 9e 9e-problems stopped halted halting'
@@ -63,16 +67,22 @@ body = f'''<main id="main" class="container">
     <div>
       <section class="envelope" aria-label="What you sent">
         {env_from()}
-        <div class="envelope__to" data-hide="9f">
+        <div class="envelope__to" data-hide="9f scheduled-list">
           <span class="lbl">To</span>
           <strong class="count">4,812 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p><p data-hide="report-deleted">390 left out when you reviewed it</p>
+          <p>from flu-oct.csv</p><p data-hide="report-deleted scheduled-list">390 left out when you reviewed it</p>
+        </div>
+        <div class="envelope__to" data-show="scheduled-list">
+          <span class="lbl">To</span>
+          <strong class="count">4,782 <small>recipients now</small></strong>
+          <p>from the list Flu jab reminders</p><p>Counted again when sending starts</p>
         </div>
         <div class="envelope__to" data-show="9f">
           <span class="lbl">To</span>
           <strong class="count count--empty">Nobody</strong>
           <p>flu-oct.csv, nobody left to send to</p>
         </div>
+        {postmark(SCHED, 'postmark--live', 'Scheduled', '20 Nov 2026<br>9:00 am SGT')}
         {postmark('9a 9a-slow', 'postmark--live', 'Starting', '30 Oct 2026<br>10:56 am SGT')}
         {postmark('9b 9c', 'postmark--live', 'Sending', '30 Oct 2026<br>from 10:56 am SGT')}
         {postmark('9d 9e', 'postmark--ok', 'Sent', '30 Oct 2026<br>11:04 am SGT')}
@@ -84,6 +94,12 @@ body = f'''<main id="main" class="container">
       </section>
 
       <div class="result">
+        <h2 data-show="{SCHED}">Scheduled for Fri 20 Nov 2026, 9:00 am SGT</h2>
+        <p data-show="{SCHED}">Postman starts sending then, in 22 hours. You don’t need to keep this page open.</p>
+        <p data-show="scheduled-list">It sends to whoever is on Flu jab reminders at that moment, minus anyone who unsubscribed or bounced.</p>
+        <p data-show="{SCHED}">Until it starts, you can change the time or cancel. To edit the email, cancel the schedule: the campaign goes back to draft.</p>
+        <div class="acts" data-show="{SCHED}"><button class="btn" type="button">{CLOCK}Change time</button><button class="btn" type="button">Cancel schedule</button></div>
+        <div class="note" id="toolate" tabindex="-1" data-show="cancel-too-late">{INFO}<p>Sending started before your cancel reached us, so the schedule wasn’t cancelled. You can stop sending once it’s under way.</p></div>
         <h2 id="run-h" tabindex="-1" data-show="9a 9a-slow">Starting…</h2>
         <h2 data-show="9b 9c">Sending: 1,250 of 4,812 done</h2>
         <h2 data-show="9d">Sent to 4,812 of 4,812</h2>
@@ -137,10 +153,22 @@ body = f'''<main id="main" class="container">
         </table>
       </div>
 
+      <div class="table-card counts left" data-show="9b 9c 9d 9e 9e-problems stopping stopped halting halted">
+        <table class="tbl">
+          <caption>Not sent to, decided when sending started</caption>
+          <tbody>
+            <tr class="zero-not"><th scope="row">Invalid addresses</th><td class="means wide">Not valid email addresses in flu-oct.csv.</td><td class="n">312</td></tr>
+            <tr><th scope="row">Unsubscribed or bounced before</th><td class="means wide">They unsubscribed, or an earlier email bounced or was reported as spam.</td><td class="n">30</td></tr>
+          </tbody>
+        </table>
+      </div>
+
       <section class="letter sent-preview" aria-labelledby="wys-h">
         <div class="letter__head">
-          <h2 id="wys-h">What you sent</h2>
-          <p class="muted" data-hide="report-deleted">As row 2 saw it, tan.ah.kow@example.com</p>
+          <h2 id="wys-h"><span data-hide="{SCHED}">What you sent</span><span data-show="{SCHED}">What you’re sending</span></h2>
+          <p class="muted" data-hide="report-deleted {SCHED}">As row 2 saw it, tan.ah.kow@example.com</p>
+          <p class="muted" data-show="scheduled">As row 2 will see it, tan.ah.kow@example.com</p>
+          <p class="muted" data-show="scheduled-list">As tan.ah.kow@example.com will see it</p>
           <p class="muted" data-show="report-deleted">Recipient details were deleted 30 days after sending.</p>
         </div>
         <div class="mail">
@@ -158,18 +186,19 @@ body = f'''<main id="main" class="container">
       <dl>
         <dt>Subject</dt><dd>Your free flu jab is ready, {FIELD}</dd>
         <dt>Last test</dt><dd>None</dd>
-        <dt data-hide="firstfail">Started</dt><dd data-hide="firstfail">Fri 30 Oct 2026, 10:56 am SGT</dd>
+        <dt data-show="{SCHED}">Starts</dt><dd data-show="{SCHED}">Fri 20 Nov 2026, 9:00 am SGT</dd>
+        <dt data-hide="firstfail {SCHED}">Started</dt><dd data-hide="firstfail {SCHED}">Fri 30 Oct 2026, 10:56 am SGT</dd>
         <dt data-show="9d 9e 9e-problems">Finished</dt><dd data-show="9d 9e 9e-problems">11:04 am SGT</dd>
         <dt data-show="9f">Finished</dt><dd data-show="9f">10:56 am SGT</dd>
         <dt data-show="stopping stopped">Stopped</dt><dd data-show="stopping stopped">10:58 am SGT</dd>
         <dt data-show="halting halted">Halted</dt><dd data-show="halting halted">10:59 am SGT</dd>
         <dt data-show="{REPORT_OK} report-deleted">Report</dt><dd data-show="{REPORT_OK}">Until 29 Nov 2026</dd><dd data-show="report-deleted">Deleted 29 Nov 2026</dd>
-        <dt data-hide="firstfail">Updated</dt><dd data-show="9a 9a-slow">10:56:04 am SGT</dd><dd data-show="9b 9c">10:58:05 am SGT</dd><dd data-show="9d 9e 9e-problems">11:20:12 am SGT</dd><dd data-show="9f">10:56:09 am SGT</dd><dd data-show="stopping">10:58:07 am SGT</dd><dd data-show="stopped">10:58:20 am SGT</dd><dd data-show="halting">10:59:02 am SGT</dd><dd data-show="halted">10:59:15 am SGT</dd>
+        <dt data-hide="firstfail {SCHED}">Updated</dt><dd data-show="9a 9a-slow">10:56:04 am SGT</dd><dd data-show="9b 9c">10:58:05 am SGT</dd><dd data-show="9d 9e 9e-problems">11:20:12 am SGT</dd><dd data-show="9f">10:56:09 am SGT</dd><dd data-show="stopping">10:58:07 am SGT</dd><dd data-show="stopped">10:58:20 am SGT</dd><dd data-show="halting">10:59:02 am SGT</dd><dd data-show="halted">10:59:15 am SGT</dd>
       </dl>
       <a class="btn btn--sm" href="#" target="_blank" rel="noopener" data-show="{SENT}">Tell us how this went<span class="visually-hidden"> (opens a form in a new tab)</span></a>
     </aside>
   </div>
-<p class="visually-hidden" role="status"><span data-show="9b">Sending started.</span><span data-show="9c firstfail">Couldn’t refresh. Retrying.</span><span data-show="9d">Sending finished. Sent to 4,812 of 4,812.</span><span data-show="9e">Sending finished. Sent to 4,800 of 4,812.</span><span data-show="9e-problems">Sending finished. Sent to 4,795 of 4,812.</span><span data-show="9f">Sending finished. Nobody was left to send to.</span><span data-show="stopping">Stopping.</span><span data-show="stopped">Sending stopped. Sent to 1,262 of 4,812.</span><span data-show="halting">Sending halted: too many emails bounced.</span><span data-show="halted">You can resume sending now.</span><span data-show="report-downloading">Downloading the report.</span></p>
+<p class="visually-hidden" role="status"><span data-show="cancel-too-late">Sending started before your cancel reached us.</span><span data-show="9b">Sending started.</span><span data-show="9c firstfail">Couldn’t refresh. Retrying.</span><span data-show="9d">Sending finished. Sent to 4,812 of 4,812.</span><span data-show="9e">Sending finished. Sent to 4,800 of 4,812.</span><span data-show="9e-problems">Sending finished. Sent to 4,795 of 4,812.</span><span data-show="9f">Sending finished. Nobody was left to send to.</span><span data-show="stopping">Stopping.</span><span data-show="stopped">Sending stopped. Sent to 1,262 of 4,812.</span><span data-show="halting">Sending halted: too many emails bounced.</span><span data-show="halted">You can resume sending now.</span><span data-show="report-downloading">Downloading the report.</span></p>
 </main>
 <div class="scrim" data-show="{DIALOG}">
   <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="stop-h" aria-describedby="stop-d" data-show="stop-confirm stop-failed">
@@ -187,6 +216,28 @@ body = f'''<main id="main" class="container">
       <button class="btn btn--primary btn--lg" type="button" data-show="stop-confirm">{STOP}Stop sending</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="stop-failed">Try again</button>
     </div>
+  </section>
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="rs-h" data-show="reschedule reschedule-past">
+    <header><h2 class="title" id="rs-h">Change the send time</h2><p>Flu jab reminder, Oct 2026. Now Fri 20 Nov 2026, 9:00 am SGT.</p></header>
+    <div class="sheet__body">
+      <p class="hint" id="rs-hint">Singapore time (SGT).</p>
+      <p class="err" id="rs-err" data-show="reschedule-past">Choose a time after 10:52 am SGT today.</p>
+      <div class="when__inputs">
+        <div class="field-row"><label for="rd">Date</label><input class="input" id="rd" type="date" value="2026-11-21" aria-describedby="rs-hint" data-hide="reschedule-past"><input class="input" type="date" aria-label="Date" value="2026-11-19" aria-invalid="true" aria-describedby="rs-err rs-hint" data-show="reschedule-past"></div>
+        <div class="field-row"><label for="rt">Time (SGT)</label><input class="input" id="rt" type="time" step="60" value="08:30" aria-describedby="rs-hint" data-hide="reschedule-past"><input class="input" type="time" aria-label="Time (SGT)" value="08:00" aria-invalid="true" aria-describedby="rs-err rs-hint" data-show="reschedule-past"></div>
+      </div>
+      <p class="when__say" role="status" data-show="reschedule">{CLOCK}<span>Starts <strong>Sat 21 Nov 2026, 8:30 am SGT</strong>, in 1 day.</span></p>
+    </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Go back</button><button class="btn btn--primary btn--lg" type="button">Save new time</button></div></div>
+  </section>
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="cs-h" aria-describedby="cs-d" data-show="cancel-confirm cancel-failed">
+    <header><h2 class="title" id="cs-h">Cancel the schedule?</h2></header>
+    <div class="sheet__body">
+      <div class="note note--error" role="alert" tabindex="-1" data-show="cancel-failed">{ALERT}<div><p><strong>We couldn’t cancel the schedule. It still sends on Fri 20 Nov 2026, 9:00 am SGT.</strong></p><p>Check your connection, then try again.</p></div></div>
+      <p id="cs-d"><strong>Flu jab reminder, Oct 2026</strong> won’t send on Fri 20 Nov 2026, 9:00 am SGT. It goes back to draft, so you can edit it, then send it or schedule it again.</p>
+    </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Keep the schedule</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="cancel-confirm">Cancel schedule</button><button class="btn btn--primary btn--lg" type="button" data-show="cancel-failed">Try again</button></div></div>
   </section>
   <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="resume-h" aria-describedby="resume-sum" data-show="resume-confirm resume-failed">
     <header><h2 class="title" id="resume-h">Resume sending?</h2></header>
@@ -224,6 +275,12 @@ body = re.sub(r'data-(show|hide)="([^"]*)"', lambda m: f'data-{m[1]}="' + ' '.jo
 
 CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
   .sent-preview { margin-top: var(--space-xl); }
+  .left { margin-top: var(--space-md); }
+  .left caption { caption-side: top; text-align: left; padding: var(--space-sm) var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
+  .when__inputs { display: flex; flex-wrap: wrap; gap: var(--space-md); }
+  .when__inputs .input { width: 12rem; }
+  .sheet .err { color: var(--color-bad); font-weight: 600; }
+  .when__say { display: flex; gap: var(--space-xs); align-items: center; color: var(--color-accent); }
   .sent-preview .letter__head { padding: var(--space-md) var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
   .sent-preview .mail { padding: var(--space-md) var(--space-lg) var(--space-lg); }
   .mail__mast { background: var(--color-mail-band); color: var(--color-mail-ink); font: var(--text-xs)/1.6 var(--font-mail); padding: var(--space-2xs) var(--space-md); }

@@ -661,3 +661,54 @@ regenerated in this round still show one link in their shots.
 7. Default source in "Choose recipients": the mailing list when the officer has any (drawn), or the last one used.
 8. Confirm sheet and status envelope for a list campaign: "from flu-oct.csv" becomes "from the list Flu jab
    reminders". Not redrawn; same component.
+
+## UX-63: schedule, reschedule, cancel, and progress counts (S-054, S-061, SA-60)
+
+Follows `docs/rewrite/notes/system-architect-wave2-schedule.md` (SA-60). Legacy: a separate "Schedule your campaign"
+modal with bare date and time inputs, no time zone, and a page reload on error
+(`legacy/frontend/src/components/dashboard/create/scheduling-modal/SchedulingModal.tsx`); a scheduled campaign shows
+"Your campaign has been scheduled!" with "Cancel scheduling" and "Reschedule Campaign"
+(`legacy/frontend/src/components/common/CampaignScheduledInfo/CampaignScheduledInfo.tsx`), and cancel says "Your campaign
+will be saved as a draft" (`.../cancel-scheduling-modal/CancelSchedulingModal.tsx`). Generators: `_gen/confirm.py`,
+`_gen/status.py`, `_gen/list.py`. sloplint `--scope app`: 0 FAIL, 1 WARN on `status.html` (69: "9:00" printed in several
+places, counted across hidden states; one state shows it in the postmark, the headline and the Starts fact, as Sending
+already does for Started; waived).
+
+| Screen | States |
+|---|---|
+| `confirm.html` (all states reshot; the backdrop is now the v4 page) | Every 8x state gains "When to send": Now (default) or At a time I choose. `when-later` (date and time inputs read as SGT, a live "Starts Fri 20 Nov 2026, 9:00 am SGT, in 22 hours.", the stamp reads "Starts 20 Nov 9:00 am", primary "Schedule for 4,812 recipients", "You can change the time or cancel until it starts."), `when-past` ("Choose a time after 10:52 am SGT today.", also the server's 400 `schedule_in_past`), `when-empty` ("Enter a date and a time."), `scheduling`, `schedule-error` ("We couldn't schedule this campaign. Nothing was scheduled.") |
+| `status.html` | `scheduled` (postmark Scheduled, "Scheduled for Fri 20 Nov 2026, 9:00 am SGT", Change time, Cancel schedule, "What you're sending" preview, side "Starts"; no counts, no run), `scheduled-list` (To "4,782 recipients now, from the list Flu jab reminders, Counted again when sending starts"), `reschedule`, `reschedule-past`, `cancel-confirm`, `cancel-failed`, `cancel-too-late` (409 `already_started`: the sheet closes onto Starting with "Sending started before your cancel reached us, so the schedule wasn't cancelled. You can stop sending once it's under way.") |
+| `status.html` S-061 | Every state with counts gains "Not sent to, decided when sending started": Invalid addresses 312 (the import's `invalid_count`; 0 and hidden for a list), Unsubscribed or bounced before 30 (`skippedUnsubscribed + skippedBlacklisted`). Starting still shows no number (L17) |
+| `list.html` | `full` has a Scheduled row (clock chip, "Starts Fri 20 Nov, 9:00 am SGT" in the Sent column); the status filter gains Scheduled. All list shots reshot (new top bar) |
+
+**Choices.**
+- Scheduling lives in the send sheet, so a scheduled send passes every check Send now does (SA-60 §4) and shows the same
+  summary. One Send button on the page, no separate Schedule button.
+- The page's minimum is the next whole minute in SGT; the error names the current time so the fix is obvious.
+- A scheduled campaign is the status page (as legacy, `EmailDetail.tsx:38`): read-only, with Change time and Cancel
+  schedule, both secondary (neither is the safe default). Editing means cancelling, which the page says.
+- After Cancel, the page becomes the compose window in draft (not drawn: it is `campaign-v4.html#ready`), with focus on
+  the title and the status region announcing "Schedule cancelled. This campaign is a draft again."
+
+**Copy for the PM (new or changed).**
+1. Send sheet title "Send this campaign now?" becomes "Send this campaign?". "When to send", "Now", "At a time I
+   choose", "Singapore time (SGT). Postman can't send in the past.", "Date", "Time (SGT)", "Starts <date, time> SGT,
+   in 22 hours.", "Schedule for 4,812 recipients", "Scheduling…", "You can change the time or cancel until it starts.",
+   "Choose a time after <now> SGT today.", "Enter a date and a time.", "We couldn't schedule this campaign. Nothing was
+   scheduled." / "Postman is busy or had a problem. Try again in a minute. If it keeps happening, contact us."
+2. Status: "Scheduled", "Scheduled for <date, time> SGT", "Postman starts sending then, in 22 hours. You don't need to
+   keep this page open.", "It sends to whoever is on <list> at that moment, minus anyone who unsubscribed or bounced.",
+   "Until it starts, you can change the time or cancel. To edit the email, cancel the schedule: the campaign goes back to
+   draft.", "Change time", "Cancel schedule", "What you're sending", "As row 2 will see it", "Starts" (side),
+   "recipients now", "Counted again when sending starts".
+3. Change time: "Change the send time", "<campaign>. Now <date, time> SGT.", "Save new time".
+4. Cancel: "Cancel the schedule?", "<campaign> won't send on <time>. It goes back to draft, so you can edit it, then
+   send it or schedule it again.", "Keep the schedule", "We couldn't cancel the schedule. It still sends on <time>.",
+   the too-late note, and the announcement "Schedule cancelled. This campaign is a draft again."
+5. Counts: "Not sent to, decided when sending started", "Invalid addresses" / "Not valid email addresses in
+   <file>.", "Unsubscribed or bounced before" / "They unsubscribed, or an earlier email bounced or was reported as spam."
+6. List: chip "Scheduled", "Starts <date, time> SGT", filter option "Scheduled".
+
+**Questions.** SA-60's Q-S1 to Q-S3 are the PM's. Q-S4 (Send now on a scheduled campaign): drawn as Cancel, then the
+normal Send; no one-click "Send now". The furthest date is the input's `max` (one year, Q-S3); its error copy, if the
+PM keeps a limit: "Choose a date before <date>."
