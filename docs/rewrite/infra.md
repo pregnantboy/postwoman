@@ -911,6 +911,11 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
 - **Metrics** [IE-54]: `list_apply_ms` and `list_snapshot_ms` (worker-jobs; properties `rows`, `mode`; no dimension, no
   list name). Alarm on either > 300,000 ms (notify): half of `transaction_timeout`, the point to build SA-59's chunked
   fallback. Failures already raise `job_failed`.
+- **As built (FE-114, 753ac14):** keys from `newListUploadKey` (`packages/core/src/lists/index.ts:241`,
+  `lists/<listId>/<uuid>.csv`); `list_snapshot_ms` (property `rows`) and `list_apply_ms` (properties `mode`, `members`)
+  from `apps/worker/src/jobs.ts:34,40`, no dimensions. At 1M on local Docker: replace apply 11.8 s, snapshot 2.8 s,
+  diff 1.2 s, Review count 1.3 s. That is far under the 300 s alarm and the 60 s chunking line, and under the api's 30 s
+  statement timeout for Review. Aurora `db.r7g.large` should be similar or faster; staging confirms.
 
 **5. API keys (S-080).** SA-61 draft (`notes/system-architect-wave2-api.md`, 8bf4848) agrees: SHA-256, no pepper.
 - Format `pw_<clientId>_<secret>` (architecture §8.1): 16 hex, then 64 hex (32 random bytes). Look up by `client_id`
