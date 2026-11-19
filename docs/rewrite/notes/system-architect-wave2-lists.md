@@ -109,14 +109,18 @@ Members are added and removed only through §6 (paste or upload). There is no pe
 4. **Apply** (`POST …/apply { mode: 'add'|'replace'|'remove', version }`): the api checks the import is `ready` and the
    version matches the import's `list_version` (else 409 `list_changed`; the page re-uploads), sets `applying`, audits, and
    enqueues `jobs:list-apply` (`jobId = list-apply-<importId>`). Result count over 1,000,000 is 409 `too_many_members` (D-022 cap).
-   The job, **in one transaction**: lock the list `FOR UPDATE`; re-check `version = list_version` (else the import fails
-   `list_changed`); then
-   - `add`: `INSERT … ON CONFLICT (list_id, recipient_normalised) DO UPDATE SET params = EXCLUDED.params, source_import_id = …`
-     (the file's params replace a member's params whole: the latest file is the truth for that person);
-   - `replace`: the same upsert, then delete members not in the file;
+   The job, **in one transaction**: lock the list `FOR NO KEY UPDATE` (it conflicts with another apply and with delete's
+   `FOR UPDATE`, but not with send's `FOR KEY SHARE`, so a Send never waits behind a long apply and hits the api's 10 s
+   lock timeout; the snapshot reads MVCC anyway); re-check `version = list_version` (else the import fails `list_changed`); then
+   - `add`: `INSERT … ON CONFLICT (list_id, recipient_normalised) DO UPDATE SET params = mailing_list_members.params ||
+     EXCLUDED.params, source_import_id = …`: the file's columns update the member's, columns not in the file are kept, so a
+     paste (no columns) changes nobody's fields;
+   - `replace`: the list becomes the file: upsert with `params = EXCLUDED.params` (whole), then delete members not in the file;
    - `remove`: delete members whose address is in the file (params ignored);
    then `member_count`, `columns` (replace: the file's; add: the union; remove: unchanged), `empty_counts` (one aggregate pass
    over the list), `version + 1`, `updated_at`; the import `applied`; delete its `import_rows` (staging only) and the CSV.
+   **Uploads nobody applies** (`ready` list imports, up to 1M staging rows and a CSV each) are failed by the nightly redaction
+   job after 7 days, which deletes their rows and object; an import is applied within minutes or not at all.
 5. **Why one transaction.** A snapshot (§7) is one `INSERT … SELECT`, so it sees the list wholly before or wholly after an
    apply, never half. At the 1M cap the apply is a ~1M-row upsert, an estimated tens of seconds, inside worker-jobs' limits
    (statement 5 min, transaction 10 min, arch §5.2). **FE-114 measures it at 1M.** If it is over 60 s, the fallback is chunked
@@ -232,5 +236,6 @@ snapshot import, `list_missing`), `packages/core/src/recipients/review.ts` (scop
   show "N of these unsubscribed from your other lists" in the diff?
 - **Q-L3** Members are fixed at the start: Resume doesn't pick up members added later, and still retries members removed
   later. Recommended as written (one rule for lists and CSVs); confirm.
-- **Q-L4** Add mode replaces an existing member's fields with the new file's (not merged). Recommended (predictable);
-  confirm, since an officer adding a file with fewer columns blanks those columns for the people in it.
+- **Q-L4** Fields on add: the file's columns update an existing member's, and columns the file lacks are kept (so pasting
+  addresses never blanks anyone's fields); "Replace all" makes each member exactly their row in the file. Recommended;
+  confirm.
