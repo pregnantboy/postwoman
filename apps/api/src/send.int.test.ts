@@ -450,12 +450,23 @@ describe('schedule (S-054)', () => {
     expect(await runs(id)).toHaveLength(1);
   });
 
+  it('a lost materialise add still starts the campaign and is reported for the log (SA-63 note 1)', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await due(id);
+    const down = { add: async () => Promise.reject(new Error('Redis down')) } as unknown as JobsQueue;
+    const result = await campaigns.startDue({ db: db.db, jobs: down, paused: false });
+    expect(result).toMatchObject({ started: [{ campaignId: id }], enqueueLost: [result.started[0]!.runId] });
+    expect(await row(id)).toMatchObject({ status: 'sending' });
+  });
+
   it('SEND_STARTS_PAUSED starts nothing; a campaign 2 minutes overdue is counted every tick (L18b, scheduled_overdue)', async () => {
     const api = await as(a);
     const { id, version } = await ready(api);
     await schedule(api, id, version, sgt(Date.now() + HOUR));
     await q(`UPDATE campaigns SET scheduled_at = now() - interval '3 minutes' WHERE id = $1`, [id]);
-    expect(await tick(true)).toEqual({ started: [], skipped: 0, failed: [], overdue: 1 });
+    expect(await tick(true)).toEqual({ started: [], skipped: 0, failed: [], enqueueLost: [], overdue: 1 });
     expect(await runs(id)).toEqual([]);
     expect(await tick()).toMatchObject({ started: [{ campaignId: id }], overdue: 0 });
   });

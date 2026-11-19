@@ -140,6 +140,8 @@ export interface StartDueResult {
   /** Held by an officer's lock past the timeout: tried again next tick. */
   skipped: number;
   failed: { campaignId: number; err: string }[];
+  /** Runs started whose jobs:materialise couldn't be added. */
+  enqueueLost: number[];
   /** Still scheduled more than 2 minutes past their time, after this tick (scheduled_overdue). */
   overdue: number;
 }
@@ -150,7 +152,7 @@ export interface StartDueResult {
  * guard, SEND_STARTS_PAUSED) it starts nothing.
  */
 export async function startDue(deps: { db: DbWriter; jobs: JobsQueue; paused: boolean }): Promise<StartDueResult> {
-  const out: StartDueResult = { started: [], skipped: 0, failed: [], overdue: 0 };
+  const out: StartDueResult = { started: [], skipped: 0, failed: [], enqueueLost: [], overdue: 0 };
   if (!deps.paused) {
     const { rows } = await deps.db.execute(sql`
       SELECT id FROM campaigns WHERE status = 'scheduled' AND scheduled_at <= now() AND deleted_at IS NULL ORDER BY scheduled_at LIMIT ${DUE_PER_TICK}`);
@@ -160,7 +162,8 @@ export async function startDue(deps: { db: DbWriter; jobs: JobsQueue; paused: bo
         const started = await startScheduled(deps.db, campaignId);
         if (!started) continue;
         out.started.push({ campaignId, ...started });
-        await delivery.enqueueMaterialise(deps.jobs, started.runId).catch(() => undefined);
+        // The reconciler re-adds a lost one after a minute; the worker logs it so the loss shows (SA-63).
+        await delivery.enqueueMaterialise(deps.jobs, started.runId).catch(() => out.enqueueLost.push(started.runId));
       } catch (err) {
         if (pgCode(err) === '55P03') out.skipped++;
         else out.failed.push({ campaignId, err: err instanceof Error ? err.message : String(err) });

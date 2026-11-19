@@ -1,6 +1,6 @@
 import { WorkerPro, type JobPro } from '@taskforcesh/bullmq-pro';
 import type { Logger } from 'pino';
-import { campaigns, delivery, JOBS_QUEUE, lists, recipients, type JobsQueue, type Redis } from '@postwoman/core';
+import { campaigns, delivery, JOBS_QUEUE, lists, recipients, transactional, type JobsQueue, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 /**
@@ -51,6 +51,9 @@ export function createJobsWorker({
       if (job.name === delivery.REDACTION_JOB) {
         const redacted = await delivery.redact(reconcile.db);
         if (redacted.length) logger.info({ campaigns: redacted.length }, 'recipient data deleted after 30 days');
+        // Transactional API bodies too (S-082, SA-61 §4.10, L27); addresses stay (D-155 (4) Q-A3).
+        const bodies = await transactional.redactBodies(reconcile.db);
+        if (bodies) logger.info({ transactional: bodies }, 'transactional subjects and bodies deleted after 30 days');
         const expired = await lists.expireUploads(reconcile.db);
         if (expired) logger.info({ uploads: expired }, 'list uploads nobody saved, failed after 7 days');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'redaction' });
@@ -134,6 +137,7 @@ async function scheduledTick(deps: delivery.ReconcileDeps, logger: Logger) {
   }
   if (r.skipped) logger.warn({ skipped: r.skipped }, 'scheduled starts held by a lock; next tick');
   for (const f of r.failed) logger.error({ campaignId: f.campaignId, err: f.err }, 'scheduled start failed');
+  for (const runId of r.enqueueLost) logger.warn({ runId }, 'could not enqueue jobs:materialise; the reconciler re-adds it');
   metric(logger, 'worker-jobs', 'scheduled_overdue', r.overdue);
   metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'scheduled_sends' });
 }
