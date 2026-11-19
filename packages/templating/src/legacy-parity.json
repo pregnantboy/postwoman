@@ -1,0 +1,801 @@
+[
+  {
+    "body": "Hello world",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "Hello world",
+        "sanitise": "Hello world"
+      },
+      "default": {
+        "template": "Hello world",
+        "sanitise": "Hello world"
+      }
+    }
+  },
+  {
+    "body": "Hello {{name}}",
+    "params": {
+      "name": "test"
+    },
+    "legacy": {
+      "email": {
+        "template": "Hello test",
+        "sanitise": "Hello {{name}}"
+      },
+      "default": {
+        "template": "Hello test",
+        "sanitise": "Hello {{name}}"
+      }
+    }
+  },
+  {
+    "body": "Hello {{name}}",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "Hello ",
+        "sanitise": "Hello {{name}}"
+      },
+      "default": {
+        "template": "Hello ",
+        "sanitise": "Hello {{name}}"
+      }
+    }
+  },
+  {
+    "body": "Your postal code: {{postal_cd}}",
+    "params": {
+      "postal_cd": "123456"
+    },
+    "legacy": {
+      "email": {
+        "template": "Your postal code: 123456",
+        "sanitise": "Your postal code: {{postal_cd}}"
+      },
+      "default": {
+        "template": "Your postal code: 123456",
+        "sanitise": "Your postal code: {{postal_cd}}"
+      }
+    }
+  },
+  {
+    "body": "Your link is: {{test_url}} {{test_link}} {{notalink}}",
+    "params": {
+      "test_url": "www.google.com",
+      "test_link": "www.yahoo.com",
+      "notalink": "www.youtube.com"
+    },
+    "legacy": {
+      "email": {
+        "template": "Your link is: <a href target=\"_blank\">www.google.com</a> <a href target=\"_blank\">www.yahoo.com</a> www.youtube.com",
+        "sanitise": "Your link is: {{test_url}} {{test_link}} {{notalink}}"
+      },
+      "default": {
+        "template": "Your link is: <a href target=\"_blank\">www.google.com</a> <a href target=\"_blank\">www.yahoo.com</a> www.youtube.com",
+        "sanitise": "Your link is: {{test_url}} {{test_link}} {{notalink}}"
+      }
+    }
+  },
+  {
+    "body": "'",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "'",
+        "sanitise": "'"
+      },
+      "default": {
+        "template": "'",
+        "sanitise": "'"
+      }
+    }
+  },
+  {
+    "body": "\\",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "\\",
+        "sanitise": "\\"
+      },
+      "default": {
+        "template": "\\",
+        "sanitise": "\\"
+      }
+    }
+  },
+  {
+    "body": "\n",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "\n",
+        "sanitise": "<br />"
+      },
+      "default": {
+        "template": "\n",
+        "sanitise": "<br />"
+      }
+    }
+  },
+  {
+    "body": "hello\n\n\n123",
+    "params": {},
+    "config": {
+      "replaceNewLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "hello<br /><br /><br />123",
+        "sanitise": "hello<br /><br /><br />123"
+      },
+      "default": {
+        "template": "hello<br /><br /><br />123",
+        "sanitise": "hello<br /><br /><br />123"
+      }
+    }
+  },
+  {
+    "body": "hello\n\n\n123",
+    "params": {},
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "hello<br />123",
+        "sanitise": "hello<br /><br /><br />123"
+      },
+      "default": {
+        "template": "hello<br />123",
+        "sanitise": "hello<br /><br /><br />123"
+      }
+    }
+  },
+  {
+    "body": "<b></b>\n<b></b>\n",
+    "params": {},
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<br />",
+        "sanitise": "<b></b><br /><b></b><br />"
+      },
+      "default": {
+        "template": "<br />",
+        "sanitise": "<b></b><br /><b></b><br />"
+      }
+    }
+  },
+  {
+    "body": "<b><i></i></b>\n<b></b>\n",
+    "params": {},
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<br />",
+        "sanitise": "<b><i></i></b><br /><b></b><br />"
+      },
+      "default": {
+        "template": "<br />",
+        "sanitise": "<b><i></i></b><br /><b></b><br />"
+      }
+    }
+  },
+  {
+    "body": "<b>\t\t</b>\n<b> </b>\n<b>\f</b>",
+    "params": {},
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<br />",
+        "sanitise": "<b>\t\t</b><br /><b> </b><br /><b>\f</b>"
+      },
+      "default": {
+        "template": "<br />",
+        "sanitise": "<b>\t\t</b><br /><b> </b><br /><b>\f</b>"
+      }
+    }
+  },
+  {
+    "body": "<br/><hr/><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"/>",
+    "params": {},
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<br/><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"/>",
+        "sanitise": "<br /><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\" />"
+      },
+      "default": {
+        "template": "<br/><hr/><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"/>",
+        "sanitise": "<br /><hr /><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\" />"
+      }
+    }
+  },
+  {
+    "body": "<table>\n<tr>\n<th>Firstname</th>\n</tr>\n\n</table>",
+    "params": {},
+    "config": {
+      "replaceNewLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<table><br /><tr><br /><th>Firstname</th><br /></tr><br /><br /></table>",
+        "sanitise": "<table><br /><tr><br /><th>Firstname</th><br /></tr><br /><br /></table>"
+      },
+      "default": {
+        "template": "<table><br /><tr><br /><th>Firstname</th><br /></tr><br /><br /></table>",
+        "sanitise": "<table><br /><tr><br /><th>Firstname</th><br /></tr><br /><br /></table>"
+      }
+    }
+  },
+  {
+    "body": "<table>\n<tr>\n<th>Firstname</th>\n</tr>\n\n</table>",
+    "params": {},
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLinesFromTables": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<table><tr><th>Firstname</th></tr></table>",
+        "sanitise": "<table><br /><tr><br /><th>Firstname</th><br /></tr><br /><br /></table>"
+      },
+      "default": {
+        "template": "<table><tr><th>Firstname</th></tr></table>",
+        "sanitise": "<table><br /><tr><br /><th>Firstname</th><br /></tr><br /><br /></table>"
+      }
+    }
+  },
+  {
+    "body": "XSS Test<b>bold</b><u>underline</u><i>italic</i><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"></img><a href=\"https://open.gov.sg\">Open.gov.sg</a>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "XSS Test<b>bold</b><u>underline</u><i>italic</i><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"></img><a href=\"https://open.gov.sg\">Open.gov.sg</a>",
+        "sanitise": "XSS Test<b>bold</b><u>underline</u><i>italic</i><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"></img><a href=\"https://open.gov.sg\">Open.gov.sg</a>"
+      },
+      "default": {
+        "template": "XSS Test<b>bold</b><u>underline</u><i>italic</i><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"></img><a href=\"https://open.gov.sg\">Open.gov.sg</a>",
+        "sanitise": "XSS Test<b>bold</b><u>underline</u><i>italic</i><img src=\"https://postman.gov.sg/static/media/ogp-logo.7ea2980a.svg\"></img><a href=\"https://open.gov.sg\">Open.gov.sg</a>"
+      }
+    }
+  },
+  {
+    "body": "<script>alert('xss!')</script>XSS Test<b>bold</b>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "alert('xss!')XSS Test<b>bold</b>",
+        "sanitise": "alert('xss!')XSS Test<b>bold</b>"
+      },
+      "default": {
+        "template": "&lt;script&gt;alert('xss!')&lt;/script&gt;XSS Test<b>bold</b>",
+        "sanitise": "&lt;script&gt;alert('xss!')&lt;/script&gt;XSS Test<b>bold</b>"
+      }
+    }
+  },
+  {
+    "body": "test {{xss}} {{text}}",
+    "params": {
+      "xss": "<script>alert('xss!')</script>",
+      "text": "hello"
+    },
+    "legacy": {
+      "email": {
+        "template": "test alert('xss!') hello",
+        "sanitise": "test {{xss}} {{text}}"
+      },
+      "default": {
+        "template": "test &lt;script&gt;alert('xss!')&lt;/script&gt; hello",
+        "sanitise": "test {{xss}} {{text}}"
+      }
+    }
+  },
+  {
+    "body": "<a href=\"{{protectedlink}}\">link</a>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<a href>link</a>",
+        "sanitise": "<a href=\"{{protectedlink}}\">link</a>"
+      },
+      "default": {
+        "template": "<a href>link</a>",
+        "sanitise": "<a href>link</a>"
+      }
+    }
+  },
+  {
+    "body": "<a href=\"fakemailto:{{recipient}}\">link</a>",
+    "params": {
+      "recipient": "a@b.sg"
+    },
+    "legacy": {
+      "email": {
+        "template": "<a href>link</a>",
+        "sanitise": "<a href>link</a>"
+      },
+      "default": {
+        "template": "<a href>link</a>",
+        "sanitise": "<a href>link</a>"
+      }
+    }
+  },
+  {
+    "body": "<img src=\"{{protectedimage}}\">",
+    "params": {
+      "protectedimage": "https://file.go.gov.sg/a.png"
+    },
+    "legacy": {
+      "email": {
+        "template": "<img src=\"https://file.go.gov.sg/a.png\">",
+        "sanitise": "<img src=\"{{protectedimage}}\">"
+      },
+      "default": {
+        "template": "<img src=\"https://file.go.gov.sg/a.png\">",
+        "sanitise": "<img src>"
+      }
+    }
+  },
+  {
+    "body": "Hi {{Name}} {{NAME}} {{name}}",
+    "params": {
+      "nAmE": "Tan"
+    },
+    "legacy": {
+      "email": {
+        "template": "Hi Tan Tan Tan",
+        "sanitise": "Hi {{Name}} {{NAME}} {{name}}"
+      },
+      "default": {
+        "template": "Hi Tan Tan Tan",
+        "sanitise": "Hi {{Name}} {{NAME}} {{name}}"
+      }
+    }
+  },
+  {
+    "body": "Hi {{name}}",
+    "params": {
+      "name": "first",
+      "NAME": "second"
+    },
+    "legacy": {
+      "email": {
+        "template": "Hi second",
+        "sanitise": "Hi {{name}}"
+      },
+      "default": {
+        "template": "Hi second",
+        "sanitise": "Hi {{name}}"
+      }
+    }
+  },
+  {
+    "body": "{{Appt_URL}} {{Form_Link}}",
+    "params": {
+      "appt_url": "https://go.gov.sg/x",
+      "FORM_LINK": "https://form.gov.sg/y"
+    },
+    "legacy": {
+      "email": {
+        "template": "<a href=\"https://go.gov.sg/x\" target=\"_blank\">https://go.gov.sg/x</a> <a href=\"https://form.gov.sg/y\" target=\"_blank\">https://form.gov.sg/y</a>",
+        "sanitise": "{{Appt_URL}} {{Form_Link}}"
+      },
+      "default": {
+        "template": "<a href=\"https://go.gov.sg/x\" target=\"_blank\">https://go.gov.sg/x</a> <a href=\"https://form.gov.sg/y\" target=\"_blank\">https://form.gov.sg/y</a>",
+        "sanitise": "{{Appt_URL}} {{Form_Link}}"
+      }
+    }
+  },
+  {
+    "body": "[{{appt_url}}]",
+    "params": {
+      "appt_url": ""
+    },
+    "legacy": {
+      "email": {
+        "template": "[]",
+        "sanitise": "[{{appt_url}}]"
+      },
+      "default": {
+        "template": "[]",
+        "sanitise": "[{{appt_url}}]"
+      }
+    }
+  },
+  {
+    "body": "{{x_link}}",
+    "params": {
+      "x_link": "javascript:alert(1)"
+    },
+    "legacy": {
+      "email": {
+        "template": "<a href target=\"_blank\">javascript:alert(1)</a>",
+        "sanitise": "{{x_link}}"
+      },
+      "default": {
+        "template": "<a href target=\"_blank\">javascript:alert(1)</a>",
+        "sanitise": "{{x_link}}"
+      }
+    }
+  },
+  {
+    "body": "{{x_url}}",
+    "params": {
+      "x_url": "\"><script>alert(1)</script>"
+    },
+    "legacy": {
+      "email": {
+        "template": "<a href>alert(1)\" target=\"_blank\"&gt;\"&gt;alert(1)</a>",
+        "sanitise": "{{x_url}}"
+      },
+      "default": {
+        "template": "<a href>&lt;script&gt;alert(1)&lt;/script&gt;\" target=\"_blank\"&gt;\"&gt;&lt;script&gt;alert(1)&lt;/script&gt;</a>",
+        "sanitise": "{{x_url}}"
+      }
+    }
+  },
+  {
+    "body": "a\r\nb\nc\r d",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "a\r\nb\nc\r d",
+        "sanitise": "a<br />b<br />c\r d"
+      },
+      "default": {
+        "template": "a\r\nb\nc\r d",
+        "sanitise": "a<br />b<br />c\r d"
+      }
+    }
+  },
+  {
+    "body": "a\r\nb\nc\r d",
+    "params": {},
+    "config": {
+      "replaceNewLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "a<br />b<br />c\r d",
+        "sanitise": "a<br />b<br />c\r d"
+      },
+      "default": {
+        "template": "a<br />b<br />c\r d",
+        "sanitise": "a<br />b<br />c\r d"
+      }
+    }
+  },
+  {
+    "body": "Line\\nnext it\\'s a \\\\ path",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "Line\nnext it's a \\ path",
+        "sanitise": "Line\\nnext it\\'s a \\\\ path"
+      },
+      "default": {
+        "template": "Line\nnext it's a \\ path",
+        "sanitise": "Line\\nnext it\\'s a \\\\ path"
+      }
+    }
+  },
+  {
+    "body": "{{note}}",
+    "params": {
+      "note": "it\\'s\\nnext <b>bold</b> <i onclick=x>i</i>"
+    },
+    "legacy": {
+      "email": {
+        "template": "it's\nnext <b>bold</b> <i>i</i>",
+        "sanitise": "{{note}}"
+      },
+      "default": {
+        "template": "it's\nnext <b>bold</b> <i>i</i>",
+        "sanitise": "{{note}}"
+      }
+    }
+  },
+  {
+    "body": "<p style=\"color:red;white-space:pre-wrap\">x</p><td colspan=\"2\" rowspan=\"3\">y</td>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<p style=\"color:red; white-space:pre-wrap;\">x</p><td colspan=\"2\" rowspan=\"3\">y</td>",
+        "sanitise": "<p style=\"color:red; white-space:pre-wrap;\">x</p><td colspan=\"2\" rowspan=\"3\">y</td>"
+      },
+      "default": {
+        "template": "<p>x</p><td colspan=\"2\" rowspan=\"3\">y</td>",
+        "sanitise": "<p>x</p><td colspan=\"2\" rowspan=\"3\">y</td>"
+      }
+    }
+  },
+  {
+    "body": "<p>Dear {{name}},</p>\n<p>{{optional}}</p>\n<p>Thanks</p>",
+    "params": {
+      "name": "Tan"
+    },
+    "config": {
+      "replaceNewLines": true,
+      "removeEmptyLines": true
+    },
+    "legacy": {
+      "email": {
+        "template": "<p>Dear Tan,</p><br /><p>Thanks</p>",
+        "sanitise": "<p>Dear {{name}},</p><br /><p>{{optional}}</p><br /><p>Thanks</p>"
+      },
+      "default": {
+        "template": "<p>Dear Tan,</p><br /><p>Thanks</p>",
+        "sanitise": "<p>Dear {{name}},</p><br /><p>{{optional}}</p><br /><p>Thanks</p>"
+      }
+    }
+  },
+  {
+    "body": "<ol start=\"3\" type=\"a\"><li>x</li></ol><h1>h</h1><sup>1</sup><mark>m</mark><caption>c</caption><div>d</div>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<ol start=\"3\" type=\"a\"><li>x</li></ol><h1>h</h1><sup>1</sup><mark>m</mark><caption>c</caption><div>d</div>",
+        "sanitise": "<ol start=\"3\" type=\"a\"><li>x</li></ol><h1>h</h1><sup>1</sup><mark>m</mark><caption>c</caption><div>d</div>"
+      },
+      "default": {
+        "template": "<ol><li>x</li></ol><h1>h</h1><sup>1</sup><mark>m</mark><caption>c</caption><div>d</div>",
+        "sanitise": "<ol><li>x</li></ol><h1>h</h1><sup>1</sup><mark>m</mark><caption>c</caption><div>d</div>"
+      }
+    }
+  },
+  {
+    "body": "<a href=\"https://x.gov.sg\" title=\"t\" target=\"_blank\" onclick=\"y\">l</a><!-- c --><style>p{}</style>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<a href=\"https://x.gov.sg\" title=\"t\" target=\"_blank\">l</a>p{}",
+        "sanitise": "<a href=\"https://x.gov.sg\" title=\"t\" target=\"_blank\">l</a>p{}"
+      },
+      "default": {
+        "template": "<a href=\"https://x.gov.sg\" title=\"t\" target=\"_blank\">l</a>&lt;style&gt;p{}&lt;/style&gt;",
+        "sanitise": "<a href=\"https://x.gov.sg\" title=\"t\" target=\"_blank\">l</a>&lt;style&gt;p{}&lt;/style&gt;"
+      }
+    }
+  },
+  {
+    "body": "{{recipient}} {{ recipient }}",
+    "params": {
+      "Recipient": "A@B.sg"
+    },
+    "legacy": {
+      "email": {
+        "template": "A@B.sg A@B.sg",
+        "sanitise": "{{recipient}} {{ recipient }}"
+      },
+      "default": {
+        "template": "A@B.sg A@B.sg",
+        "sanitise": "{{recipient}} {{ recipient }}"
+      }
+    }
+  },
+  {
+    "body": "Hi {{recipient}}",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": {
+          "error": "Param recipient not found"
+        },
+        "sanitise": "Hi {{recipient}}"
+      },
+      "default": {
+        "template": {
+          "error": "Param recipient not found"
+        },
+        "sanitise": "Hi {{recipient}}"
+      }
+    }
+  },
+  {
+    "body": "{{ nested.var }}",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": {
+          "error": "Invalid characters in the keyword: {{nested.var}}.\nCheck that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person-Name }} are not allowed, but {{ Person_Name }} is allowed."
+        },
+        "sanitise": "{{ nested.var }}"
+      },
+      "default": {
+        "template": {
+          "error": "Invalid characters in the keyword: {{nested.var}}.\nCheck that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person-Name }} are not allowed, but {{ Person_Name }} is allowed."
+        },
+        "sanitise": "{{ nested.var }}"
+      }
+    }
+  },
+  {
+    "body": "{{&amp}}",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": {
+          "error": "Check that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person's Name }} are not allowed, but {{ Person_Name }} is allowed."
+        },
+        "sanitise": "{{&amp}}"
+      },
+      "default": {
+        "template": {
+          "error": "Check that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person's Name }} are not allowed, but {{ Person_Name }} is allowed."
+        },
+        "sanitise": "{{&amp}}"
+      }
+    }
+  },
+  {
+    "body": "Hello {{",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": {
+          "error": "Check that all the keywords have double curly brackets around them.\nA correct example is {{ keyword }}, and incorrect ones are {{ keyword } or {{ keyword . "
+        },
+        "sanitise": "Hello {{"
+      },
+      "default": {
+        "template": {
+          "error": "Check that all the keywords have double curly brackets around them.\nA correct example is {{ keyword }}, and incorrect ones are {{ keyword } or {{ keyword . "
+        },
+        "sanitise": "Hello {{"
+      }
+    }
+  },
+  {
+    "body": "{{}}",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": {
+          "error": "Blank template variable provided.\nA correct example is {{person}}, an incorrect example is {{}}."
+        },
+        "sanitise": "{{}}"
+      },
+      "default": {
+        "template": {
+          "error": "Blank template variable provided.\nA correct example is {{person}}, an incorrect example is {{}}."
+        },
+        "sanitise": "{{}}"
+      }
+    }
+  },
+  {
+    "body": "{{ Person-Name }}",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": {
+          "error": "Invalid characters in the keyword: {{person-name}}.\nCheck that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person-Name }} are not allowed, but {{ Person_Name }} is allowed."
+        },
+        "sanitise": "{{ Person-Name }}"
+      },
+      "default": {
+        "template": {
+          "error": "Invalid characters in the keyword: {{person-name}}.\nCheck that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person-Name }} are not allowed, but {{ Person_Name }} is allowed."
+        },
+        "sanitise": "{{ Person-Name }}"
+      }
+    }
+  },
+  {
+    "body": "&amp; &lt;x&gt; < > \" ' &nbsp; 中文 emoji 🎉",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "&amp; &lt;x&gt;  \" ' &nbsp; 中文 emoji 🎉",
+        "sanitise": "&amp; &lt;x&gt;  \" ' &nbsp; 中文 emoji 🎉"
+      },
+      "default": {
+        "template": "&amp; &lt;x&gt; &lt; &gt; \" ' &nbsp; 中文 emoji 🎉",
+        "sanitise": "&amp; &lt;x&gt; &lt; &gt; \" ' &nbsp; 中文 emoji 🎉"
+      }
+    }
+  },
+  {
+    "body": "<img src=\"cid:logo\"><img src=\"{{ img }}\">",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<img src=\"cid:logo\"><img src>",
+        "sanitise": "<img src=\"cid:logo\"><img src=\"{{ img }}\">"
+      },
+      "default": {
+        "template": "<img src><img src>",
+        "sanitise": "<img src><img src>"
+      }
+    }
+  },
+  {
+    "body": "{{a}}{{b}}",
+    "params": {
+      "a": "<",
+      "b": "b>x"
+    },
+    "legacy": {
+      "email": {
+        "template": "<b>x",
+        "sanitise": "{{a}}{{b}}"
+      },
+      "default": {
+        "template": "<b>x",
+        "sanitise": "{{a}}{{b}}"
+      }
+    }
+  },
+  {
+    "body": "<table><tr><th colspan=\"2\" rowspan=\"2\">H</th></tr></table>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<table><tr><th>H</th></tr></table>",
+        "sanitise": "<table><tr><th>H</th></tr></table>"
+      },
+      "default": {
+        "template": "<table><tr><th colspan=\"2\" rowspan=\"2\">H</th></tr></table>",
+        "sanitise": "<table><tr><th colspan=\"2\" rowspan=\"2\">H</th></tr></table>"
+      }
+    }
+  },
+  {
+    "body": "<p style=\"color:red;background:url(https://evil.example/x.png)\">x</p>",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<p style=\"color:red; background:url(https://evil.example/x.png);\">x</p>",
+        "sanitise": "<p style=\"color:red; background:url(https://evil.example/x.png);\">x</p>"
+      },
+      "default": {
+        "template": "<p>x</p>",
+        "sanitise": "<p>x</p>"
+      }
+    }
+  },
+  {
+    "body": "[{{constructor}}][{{tostring}}]",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "[function Object() { [native code] }][]",
+        "sanitise": "[{{constructor}}][{{tostring}}]"
+      },
+      "default": {
+        "template": "[function Object() { [native code] }][]",
+        "sanitise": "[{{constructor}}][{{tostring}}]"
+      }
+    }
+  },
+  {
+    "body": "<p>Hi</p><img src=\"https://evil.example/p.png\">",
+    "params": {},
+    "legacy": {
+      "email": {
+        "template": "<p>Hi</p><img src=\"https://evil.example/p.png\">",
+        "sanitise": "<p>Hi</p><img src=\"https://evil.example/p.png\">"
+      },
+      "default": {
+        "template": "<p>Hi</p><img src=\"https://evil.example/p.png\">",
+        "sanitise": "<p>Hi</p><img src=\"https://evil.example/p.png\">"
+      }
+    }
+  }
+]
