@@ -181,13 +181,11 @@ ADD_ROWS = [('New recipients', 'Added.', '120', ''),
             ('Unsubscribed from this list', 'Stay unsubscribed. An upload can’t subscribe someone again.', '2', ''),
             ('Invalid addresses', 'Left out. <a class="link" href="#">Download 3 invalid rows (CSV)</a>', '3', 'warn'),
             ('Repeated in your file', 'First row used.', '1', '')]
-REM_ROWS = [('On the list', 'Removed.', '3', ''),
-            ('Not on the list', 'Nothing to remove.', '2', ''),
-            ('Unsubscribed from this list', 'Stay unsubscribed if added again.', '1', '')]
+REM_ROWS = [('On the list', 'Removed. 1 of them had unsubscribed and stays unsubscribed.', '3', ''),
+            ('Not on the list', 'Nothing to remove.', '2', '')]
 REP_ROWS = [('Staying on the list', 'Details updated from your file.', '4,600', ''),
             ('New recipients', 'Added.', '350', ''),
             ('Unsubscribed from this list', 'Stay unsubscribed. An upload can’t subscribe someone again.', '20', ''),
-            ('Removed from the list', 'Not in your file.', '192', 'warn'),
             ('Invalid addresses', 'Left out. <a class="link" href="#">Download 25 invalid rows (CSV)</a>', '25', 'warn'),
             ('Repeated in your file', 'First row used.', '5', '')]
 
@@ -249,7 +247,9 @@ siti.n@example.com</textarea>
       <div data-show="diff-add diff-replace diff-saving list-changed">
         <p class="from" data-hide="diff-replace diff-remove">From <strong>flu-nov-additions.csv</strong>, 130 rows</p><p class="from" data-show="diff-replace">From <strong>flu-nov.csv</strong>, 5,000 rows. Columns: recipient, name, clinic, ward</p>
         {diff(ADD_ROWS, 'diff-add diff-saving list-changed', 'What adding flu-nov-additions.csv changes')}
-        {diff(REP_ROWS, 'diff-replace', 'What replacing the list with flu-nov.csv changes')}
+        {diff(REP_ROWS, 'diff-replace', 'What your file’s 5,000 rows do')}
+        <p class="from" data-show="diff-replace">On the list but not in your file</p>
+        {diff([('Removed from the list', '', '192', 'warn')], 'diff-replace', 'People on the list now who aren’t in your file')}
         <p class="after"><span data-show="diff-add diff-saving list-changed">After this, the list has <strong>4,932 recipients</strong>. Columns stay the same: {COLS}</span><span data-show="diff-replace">After this, the list has <strong>4,970 recipients</strong>. New column: <span class="field">ward</span>. No longer on the list: <span class="field">date</span>. Campaigns to this list that use <span class="field">{{{{date}}}}</span> will be flagged.</span></p>
         
       </div>
