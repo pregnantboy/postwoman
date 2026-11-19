@@ -728,7 +728,7 @@ Contacts, Expires At; "Confirm delete"), `CreateUpdateModal.tsx` ("Create a new 
 
 | States | What the officer sees |
 |---|---|
-| `full` | Lede with "Read the API guide"; an amber note naming any key that expires within 30 days, with the rotation steps; table Label, Key (`pw_…3b6d2`), Expiry badge ("Expires in 12 days" amber, "Expires 14 Apr 2027" plain, "Expired 3 Oct 2026" danger), Last used (SA-61 Q-A5, drawn), Expiry reminders to, Edit and Delete |
+| `full` | Lede (no guide link until S-103, D-155); an amber note naming any key that expires within 30 days, with the rotation steps; table Label, Key (`pw_…3b6d2`), Expiry badge ("Expires in 12 days" amber, "Expires 14 Apr 2027" plain, "Expired 3 Oct 2026" danger), Last used (SA-61 Q-A5, drawn), Expiry reminders to, Edit and Delete |
 | `loading`, `error`, `empty` | Skeleton rows; "We couldn't load your API keys…" with Try again; first use explains what a key is for and "You only need one if a developer or vendor has asked for it." |
 | `create`, `create-error`, `create-busy` | Label and "Expiry reminders to" (one address per line, up to 10); errors "Enter a label." and the invalid-address line naming the address |
 | `created`, `created-copied`, `created-unticked`, `created-ticked` | `alertdialog`, no close button; Escape and the backdrop do nothing. The whole key in a wrapping read-only box with "Copy key" ("Copied", and "Copied to your clipboard." in a status line). Done is unavailable (`aria-disabled`, described "Tick the box to continue.") until "I've saved this key somewhere safe" is ticked; pressing it unticked shows "Tick the box to show you've saved the key." and moves focus to the box, as the send sheet's 8l |
@@ -792,3 +792,11 @@ Changes made (no ruling needed; they follow SA-59 bb67086/e5d26be, SA-60 bfce478
 
 Open for the PM: FE-109's count clash (D-102 (7) folds skipped rows into Failed, while S-061's "Not sent to" table shows
 them separately); the "Removed from the list" download (needs a new route); Remove mode in or out.
+
+## PM rulings (D-155)
+
+Remove recipients kept; D-102 (7) amended (Failed is only emails Postman tried; skipped rows are in "Not sent to");
+"Removed from the list (CSV)" dropped and no whole-list download; changed/unchanged split out; "Contacts" stays (S-081
+out); Q-L2 accepted; Choose recipients defaults to a mailing list when the officer has one; no redraw for "from the list"
+on confirm and status; "Send this campaign?" approved; Q-S1 send on recovery, Q-S2 Sent to 0, Q-S3 one year ("Choose a
+date before <date>."), Q-S4 cancel then send; no "Read the API guide" link until the docs site (S-103).

@@ -35,7 +35,7 @@ body = f'''<main id="main" class="container">
     <h1>API keys</h1>
     <button class="btn btn--primary btn--lg" type="button" data-hide="empty">{PLUS}Create an API key</button>
   </div>
-  <p class="lede" data-hide="empty">An API key lets one of your agency’s systems send email through Postman, like a receipt or a one-time password. Each key works for 6 months. <a class="link" href="#">Read the API guide</a></p>
+  <p class="lede" data-hide="empty">An API key lets one of your agency’s systems send email through Postman, like a receipt or a one-time password. Each key works for 6 months.</p>
   <p class="muted cap" data-show="loading" role="status">Loading your API keys…</p>
   <div class="note note--warn" data-show="{LIST}">{WARN}<p>1 key expires in 12 days: <strong>Clinic appointments system, production</strong>. Create a new key, switch your system to it, then delete the old one.</p></div>
   <div class="table-card" data-show="{LIST} loading">
@@ -53,7 +53,7 @@ body = f'''<main id="main" class="container">
     <div>
       <h2 id="first-h">Send email from your agency’s systems</h2>
       <p>An API key lets a system, like an appointments or payments system, send email through Postman without anyone signing in. Each key works for 6 months; this page warns you when one is about to expire.</p>
-      <p>You only need one if a developer or vendor has asked for it. <a class="link" href="#">Read the API guide</a></p>
+      <p>You only need one if a developer or vendor has asked for it.</p>
       <button class="btn btn--primary btn--lg" type="button">{PLUS}Create an API key</button>
     </div>
   </section>

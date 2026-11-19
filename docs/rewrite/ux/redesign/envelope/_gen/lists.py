@@ -190,7 +190,7 @@ REM_ROWS = [('On the list', 'Removed from the list.', '3', ''),
 REP_ROWS = [('Staying on the list', 'In your file and on the list now. Their details are updated from your file.', '4,600', ''),
             ('New recipients', 'Added to the list.', '350', ''),
             ('Unsubscribed from this list', 'In your file, and stay unsubscribed. An upload can’t subscribe someone again.', '20', ''),
-            ('Removed from the list', 'On the list now but not in your file. <a class="link" href="#">Download 192 removed recipients (CSV)</a>', '192', 'warn'),
+            ('Removed from the list', 'On the list now but not in your file.', '192', 'warn'),
             ('Invalid addresses', 'Left out. <a class="link" href="#">Download 25 invalid rows (CSV)</a>', '25', 'warn'),
             ('Repeated in your file', 'Counted once, using the first row.', '5', '')]
 
