@@ -892,3 +892,51 @@ worker and fake SES of K2 (one-click POST, no cookie, 200), K3 (both headers, fo
 officer's next campaign skips the address, report "Skipped: unsubscribed", the other recipient still mailed). Author's run with
 `send.spec.ts`, 1 worker: 9 passed, first run. Reviewed: pass. The local link is http because compose leaves `APP_ORIGIN` at its
 default; production requires https (`packages/core/src/config.ts:117`). The SA-58 result above is unchanged.
+
+## L. P0 wave 2: lists, schedule, progress, API keys, transactional (SA-63, 2026-11-19; SA-59..SA-61 as ruled in D-155)
+
+Builders: fullstack-engineer-2 (L1-L10, FE-114/116), fullstack-engineer (L11-L18b, FE-107/110), fullstack-engineer-3 (L19-L27,
+FE-108; migration `0014`, D-154). Notes: `system-architect-wave2-lists.md` (4affc0b), `system-architect-wave2-schedule.md`
+(bfce478), `system-architect-wave2-api.md` (cc43c77). One lock order on every path: flip lock `(4002, campaign)`, campaign, list,
+run, deliveries (D-155 (2)).
+
+**Mockup drift (UX-62 at 7e50e11, UX-63 at b708439 + 7e50e11, UX-64 at 585fd02 + 7e50e11).** All sent to ux-designer and `main`
+and applied in 7e50e11: remove mode drawn; repeated rows keep the first; `list-changed`, `delete-list-busy`, reload-safe
+`applying`; new and dropped columns; `reschedule-too-late`; `not_scheduled` lands on the draft (README); Starting by itself once the
+time passes (README); "Contacts" label; "Never" for Last used; label and contact limits. **K's wave 2 note is closed:** D-155 Q-L1
+keeps the D-148 (2) sentence for both scopes.
+
+| # | Decision | Invariant | Test |
+|---|---|---|---|
+| L1 | SA-59 §6 | A list upload never inserts, updates or lifts a `suppressions` row; an unsubscribed member re-added by add or replace is still `skipped_unsubscribed` at the next send | none yet (FE-114) |
+| L2 | SA-59 §8 | A list campaign's link writes `('list', mailing_list_id)`; a CSV campaign's writes `('officer', owner)` | CSV half: `delivery/send.int.test.ts:141`; list half none yet |
+| L3 | SA-59 §7, ADR 0003 §6 | Review, materialise and Resume of a list campaign skip the same addresses; scopes don't cross either way | list-scope-doesn't-skip-CSV half: f1d8b15; rest none yet |
+| L4 | SA-59 §6 | A snapshot is wholly before or after a concurrent apply; a Send during a long apply doesn't wait; delete behind an apply past the lock timeout is 409 `list_busy` | none yet (two-connection) |
+| L5 | SA-59 §7, D-155 Q-L3 | Members changed after the start don't change who the run sends to or who Resume retries | none yet |
+| L6 | SA-59 §8 | Delete is 409 while a campaign using the list is scheduled or sending; a delete racing a send never leaves a sending campaign on a deleted list; deleting keeps the list's suppressions | soft delete 404: 84fc223; rest none yet |
+| L7 | SA-59 §6 | Apply refuses a diff computed against an older list version (`list_changed`) | none yet |
+| L8 | SA-59 §5 | Another officer's list is 404 on every route, including `target` and Review | none yet |
+| L9 | SA-59 §6-§7 | A 1M replace and a 1M snapshot finish inside worker-jobs' timeouts; Review and will-receive over 1M members inside the api's 30 s | none yet (FE-114 measures) |
+| L10 | SA-59 §6, D-155 Q-L4 | The diff's result count equals the member count after that mode; add merges (a paste blanks nothing), replace is exact; an unchanged member is not rewritten | none yet |
+| L11 | SA-60 §3 | A scheduled campaign starts within 15 s of its time, also after a Redis flush plus worker restart | none yet (FE-107) |
+| L12 | SA-60 §4 | Cancel or reschedule racing the start ends in one state, never a deadlock | none yet (two-connection) |
+| L13 | SA-60 §4 | Cancel returns the campaign to `draft`, `scheduled_at` NULL, version unchanged | none yet |
+| L14 | SA-60 §5 | A time in the past (database clock), without an offset, or over 1 year ahead is refused | none yet |
+| L15 | SA-60 §4, D-153 (c) | An unsubscribe or blacklisting after scheduling and before the start skips the recipient | send-started half: a57377a; scheduled half none yet |
+| L16 | SA-60 §4 | No run exists while scheduled; the run's `created_at` is the start; `scheduled_at` stays after the start | none yet |
+| L17 | SA-60 §7 | The status page never shows a sent count or "Sent" before a run response says so | none yet |
+| L18 | SA-60 §7, D-155 (3) | The run status read never touches `deliveries`; Failed = failed + rejected; Total = recipient_count − skipped | none yet |
+| L18a | SA-60 §3 | Overlapping poll ticks start a campaign once; a lock-timeout start is retried next tick; re-upserting cron schedulers doesn't fire them | none yet |
+| L18b | SA-60 §3 | With `SEND_STARTS_PAUSED` on, the poller starts nothing and the reconciler re-adds no send chunks | none yet |
+| L19 | SA-61 §3 | A key is shown once; only its SHA-256 is stored; no log, audit row, cache or later response holds it | none yet (FE-108) |
+| L20 | SA-61 §3.1 | A deleted, expired or wrong key, or a disabled officer's, is 401 on the next request | none yet |
+| L21 | SA-61 §3.2, §4.4 | Another officer's key is 404; another officer's email is 404 and absent from the list | none yet |
+| L22 | SA-61 §4.8 | Every legacy fixture passes (status, code, pinned messages, stored row); attachments are 403 (D-155 Q-A1) | none yet |
+| L23 | SA-61 §4.2 | A blacklisted main recipient is never sent to; a blacklisted cc/bcc is dropped and not returned | none yet |
+| L24 | SA-61 §4.5 | One idempotency key never produces two accepted SES calls, including across a Redis failover and concurrent replays | none yet |
+| L25 | SA-61 §4.6 | Over the officer's per-second limit is 429 with no row | none yet |
+| L26 | SA-61 §4.7 | Transactional mail takes 1 + cc + bcc tokens from `rl:ses:other` only, never campaign capacity, and carries no `List-Unsubscribe` | none yet |
+| L26a | SA-61 §4.5 | A send that dies mid-way never wedges its key (Unconfirmed after 60 s); a late real result replaces Unconfirmed | none yet |
+| L26b | SA-61 §4.1 | A file part is refused without being buffered | none yet |
+| L26c | SA-61 §4.7 | An api `SendEmail` hitting the 10 s request timeout is `ambiguous` | none yet |
+| L27 | SA-61 §4.10 | Subject and body are gone from rows older than 30 days; addresses stay (D-155 Q-A3) | none yet |
