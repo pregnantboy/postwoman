@@ -90,6 +90,20 @@ describe('Sent with problems: status page and list agree (D-117 (1))', () => {
   });
 });
 
+describe('runStatus: the state word and "not finished" (SA-54 §2, P-9)', () => {
+  it('stopped reads Stopping until the stop job finishes it; halted stays halted; not finished never drops below 0', async () => {
+    const stopped = await campaign('stopped', 'stopped', 10, { delivered: 4 });
+    expect(await runStatus(app.db, stopped)).toMatchObject({ status: 'stopping', notFinished: 6, canResume: false });
+    await q(`UPDATE campaign_runs SET finished_at = now() WHERE campaign_id = $1`, [stopped]);
+    expect(await runStatus(app.db, stopped)).toMatchObject({ status: 'stopped', notFinished: 6, canResume: true });
+
+    const halted = await campaign('halted', 'halted', 10, { delivered: 1, bounced: 11 });
+    expect(await runStatus(app.db, halted)).toMatchObject({ status: 'halted', notFinished: 0, canResume: false });
+    await q(`UPDATE campaign_runs SET finished_at = now() WHERE campaign_id = $1`, [halted]);
+    expect(await runStatus(app.db, halted)).toMatchObject({ status: 'halted', canResume: true });
+  });
+});
+
 describe('latest-run lookup (SA-44 P1)', () => {
   it('probes campaign_runs_campaign_idx, never walks campaign_runs_pkey backwards', async () => {
     // Many officers' runs after this campaign's, so a backward pkey walk would be the cheap-looking plan.

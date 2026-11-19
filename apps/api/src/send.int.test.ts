@@ -1,7 +1,8 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { IMAGE_HOSTS, type SendStarted } from '@postwoman/contracts';
-import { createDb, createJobsQueue, createRedis, createWriterDb, identity, loadConfig, runMigrations, type JobsQueue, type Mail } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createWriterDb, delivery, identity, loadConfig, runMigrations, suppression, type JobsQueue, type Mail, type SendQueue } from '@postwoman/core';
+import type { CampaignRunStatus } from '@postwoman/contracts';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -57,7 +58,7 @@ beforeEach(async () => {
   mail.length = 0;
   jobsDown = false;
   await redis.flushall();
-  for (const t of ['deliveries', 'campaign_runs', 'import_rows', 'imports', 'email_blacklist', 'email_templates', 'campaigns']) await q(`DELETE FROM ${t}`);
+  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'email_blacklist', 'suppressions', 'email_templates', 'campaigns']) await q(`DELETE FROM ${t}`);
 });
 
 async function as(userId: number) {
@@ -268,6 +269,30 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     const { runId } = (await res.json()) as SendStarted;
     expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [runId])).toEqual([{ status: 'materialising' }]);
     expect(await jobs.getJob(`materialise-${runId}`)).toBeUndefined();
+  });
+
+  it('an unsubscribe after the send started and before materialise skips that recipient; one lifted in that gap still gets it (D-153 (c))', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    const { runId } = (await (await send(api, id, version)).json()) as SendStarted;
+    // Through the citizen's own writers, as the unsubscribe page calls them (officer scope, wave 1).
+    const token = (recipient: string) => ({ scopeType: 'officer' as const, scopeId: Number(a), campaignId: id, deliveryId: 1, recipient });
+    expect(await suppression.unsubscribe(db.db, token('tan.ah.kow@example.com'), 'link', null)).toBe('unsubscribed');
+    await suppression.unsubscribe(db.db, token('lim.mei@example.com'), 'one_click', null);
+    await suppression.resubscribe(db.db, token('lim.mei@example.com'), null);
+
+    const chunks: unknown[] = [];
+    const sendQueue = { addBulk: async (j: unknown[]) => void chunks.push(...j) } as unknown as SendQueue;
+    await delivery.materialise({ db: db.db, send: sendQueue, chunkSize: 50 }, runId);
+    expect(await q(`SELECT recipient, status, chunk_no FROM deliveries WHERE first_run_id = $1 ORDER BY import_row_no`, [runId])).toEqual([
+      { recipient: 'tan.ah.kow@example.com', status: 'skipped_unsubscribed', chunk_no: -1 },
+      { recipient: 'lim.mei@example.com', status: 'queued', chunk_no: 0 },
+    ]);
+    expect(chunks).toHaveLength(1);
+    // Review counted both at the start; the status page counts the skip.
+    expect((await audits(id))[0].details).toMatchObject({ willReceive: 2 });
+    const run = (await read(await api('GET', `/api/campaigns/${id}/run`))) as unknown as CampaignRunStatus;
+    expect(run).toMatchObject({ status: 'running', recipientCount: 2, notFinished: 1, counts: { skippedUnsubscribed: 1 } });
   });
 
   it('an import flip holding the campaign lock is waited for; the send then uses the new file (R2)', async () => {
