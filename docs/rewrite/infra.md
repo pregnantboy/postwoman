@@ -880,7 +880,8 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   it (§1). Reads on the reader are fine (sub-second lag); "never sent before the first update" is a display rule.
 - No new metric; api latency and DB CPU alarms (§7) cover a slow counts query.
 
-**4. Lists (S-042, S-043).** SA-59 draft (`notes/system-architect-wave2-lists.md`, 39abc94); IE-54 points in brackets.
+**4. Lists (S-042, S-043).** SA-59 draft (`notes/system-architect-wave2-lists.md`, 39abc94; 9a3893f took the
+`FOR NO KEY UPDATE` lock and the 7-day purge of unapplied uploads); IE-54 points in brackets.
 - **Upload:** reuse the `uploads` bucket, `providers/uploads.ts` presign and the §1.1 rules (200 MiB signed
   `Content-Length`, 1M rows, 7-day lifecycle backstop on the whole bucket). Key `lists/<listId>/<uuid>.csv`. IAM widens by
   one prefix each: api `s3:PutObject` on `uploads/lists/*`; worker-jobs `s3:ListBucket` condition `s3:prefix` also
