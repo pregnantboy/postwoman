@@ -850,3 +850,6 @@ you see this.", "Shown after the subject in the inbox." The officer needs them b
 appears only on focus is missed by screen-magnifier users and makes the layout jump. "No test sent yet. Recommended."
 stays (D-123). Ruled by the PM: format and limit hints stay visible (D-156 rule 3 amended). sloplint `--scope app`
 across all 12 screens: 0 FAIL, 2 WARN waived as before (69 on `status.html`, F4).
+
+D-156 addendum: sign-in `send-failed` and `signin-failed` keep "If it keeps happening, contact us." with the link: a
+locked-out officer has no other way forward.

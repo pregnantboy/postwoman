@@ -23,7 +23,7 @@ EMAIL_ERR = {
     'email-empty': ('Enter your email address.', ''),
     'email-format': ('Enter an email address in the format name@agency.gov.sg.', 'tan_ah_kow@moh'),
     'email-not-gov': ('Use your .gov.sg work email. Postman is only for public officers.', 'tan.ah.kow@gmail.com'),
-    'send-failed': (f'We couldn’t send the code. Try again in a few minutes.', EMAIL),
+    'send-failed': (f'We couldn’t send the code. Try again in a few minutes. If it keeps happening, {CONTACT}.', EMAIL),
 }
 CODE_ERR = {
     'code-empty': ('Enter the code from your email.', ''),
@@ -31,7 +31,7 @@ CODE_ERR = {
     'code-wrong': ('That code didn’t work. You have 4 more tries.', 'K7Q4M2PX'),
     'code-expired': ('This code has expired or been tried too many times. Ask for a new code.', 'K7Q4M2PX'),
     'rate-limited': ('Too many tries. Try again after 4:12 pm SGT.', 'K7Q4M2PX'),
-    'signin-failed': (f'We couldn’t sign you in. Try again in a few minutes.', 'K7Q4M2PX'),
+    'signin-failed': (f'We couldn’t sign you in. Try again in a few minutes. If it keeps happening, {CONTACT}.', 'K7Q4M2PX'),
 }
 # Shown visibly now (today they are sr-only status text), so a sighted officer also knows a code went out.
 STATUS = {
