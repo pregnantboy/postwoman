@@ -11,7 +11,8 @@ mkdirSync(dir, { recursive: true });
 
 const NOW = new Date('2026-11-19T10:00:00+08:00').getTime();
 const iso = (s: string) => new Date(s).toISOString();
-const KEY = 'pw_3f9a1c07be52d4e8_8c1e5f0a7b3d29e6c4f18a0b7d6e3c925f4a1b8e0d7c6f3a29b5e4d1c8a7f0e3b6d2';
+// Its last 5 differ from every listed key's, so the shots behind the dialog aren't confusing (UX-65).
+const KEY = 'pw_3f9a1c07be52d4e8_8c1e5f0a7b3d29e6c4f18a0b7d6e3c925f4a1b8e0d7c6f3a29b5e4d1c8a7f0e7a41c';
 const KEYS: ApiKey[] = [
   { id: 4, label: 'Clinic appointments system, production', lastFive: '3b6d2', createdAt: iso('2026-06-01T10:00:00+08:00'), validUntil: iso('2026-12-01T09:00:00+08:00'), lastUsedAt: iso('2026-11-19T09:58:00+08:00'), notificationContacts: ['it-ops@example.gov.sg', 'vendor-support@example.com'] },
   { id: 3, label: 'Clinic appointments system, staging', lastFive: '4e8a1', createdAt: iso('2026-10-14T10:00:00+08:00'), validUntil: iso('2027-04-14T10:00:00+08:00'), lastUsedAt: iso('2026-11-18T16:12:00+08:00'), notificationContacts: ['it-ops@example.gov.sg'] },

@@ -466,7 +466,8 @@ function CreatedDialog({ made, onDone }: { made: CreatedApiKey; onDone: () => vo
             </label>
           </div>
         </div>
-        <div className="flex justify-end">
+        {/* Full width at 320, as every sheet's footer (DESIGN.md, UX-65). */}
+        <div className="flex justify-end max-sm:flex-col max-sm:items-stretch">
           <Button type="button" size="lg" unavailable={!ticked} aria-disabled={!ticked || undefined} aria-describedby={ticked ? undefined : 'done-why'} onClick={done}>
             Done
           </Button>
