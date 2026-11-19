@@ -9,7 +9,8 @@ import { applyStatusDeltas, type StatusChange } from './stats.js';
 // legacy/backend/src/email/utils/callback/parsers/ses.ts and guarded order by timestamp instead
 // (legacy/backend/src/email/utils/callback/query.ts).
 
-export const EVENT_TYPES = ['Delivery', 'Bounce', 'Complaint', 'Reject', 'Open', 'DeliveryDelay'] as const;
+// Send comes only from the transactional configuration sets (D-155 (4) Q-A2); campaign rows treat it as no change.
+export const EVENT_TYPES = ['Delivery', 'Bounce', 'Complaint', 'Reject', 'Open', 'DeliveryDelay', 'Send'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 /** What the ingest keeps from one SES event (infra.md §6.1 "Fields the ingest reads"). */
@@ -29,6 +30,14 @@ export interface SesEvent {
   errorDetail: string | null;
   /** Addresses to blacklist (normalised): hard-bounced, or complained about unless `not-spam`. */
   blacklist: { address: string; reason: 'hard_bounce' | 'complaint' }[];
+  /** The `transactional_id` tag: an S-082 email (SA-61 §4.9), applied by transactional.applyEvents. */
+  transactionalId: number | null;
+  /** Delivery, Bounce, Complaint: the addresses the event is about (normalised), so a transactional row checks its main recipient. */
+  recipients: string[];
+  /** Bounce: bounceType; Complaint: complaintFeedbackType; with the sub type (legacy's error_code and error_sub_type). */
+  bounceType: string | null;
+  feedbackType: string | null;
+  subType: string | null;
   /** Stored in delivery_events.raw: the event minus mail.headers, commonHeaders, source and destination (the subject and every address but the one the event is about). */
   raw: Record<string, unknown>;
 }
@@ -48,6 +57,7 @@ const BLOCK: Record<EventType, string> = {
   Reject: 'reject',
   Open: 'open',
   DeliveryDelay: 'deliveryDelay',
+  Send: 'send',
 };
 
 /**
@@ -64,7 +74,7 @@ export function parseSesEvent(body: string): SesEvent {
   if (!e || !eventType || !mail || !messageId || !mailTimestamp) throw new Error('not an SES event');
   const type: SesEvent['type'] = (EVENT_TYPES as readonly string[]).includes(eventType) ? (eventType as EventType) : 'other';
   const block = type === 'other' ? undefined : obj(e[BLOCK[type]]);
-  const occurredAt = type === 'Reject' || type === 'other' ? mailTimestamp : date(block?.timestamp);
+  const occurredAt = type === 'Reject' || type === 'Send' || type === 'other' ? mailTimestamp : date(block?.timestamp);
   if (!occurredAt) throw new Error(`${eventType} without a timestamp`);
   const feedbackId = type === 'Bounce' || type === 'Complaint' ? str(block?.feedbackId) : undefined;
 
@@ -72,6 +82,7 @@ export function parseSesEvent(body: string): SesEvent {
   const deliveryId = Number(tag(tags, 'delivery_id'));
   const runId = Number(tag(tags, 'run_id'));
   const hasDelivery = Number.isSafeInteger(deliveryId) && deliveryId > 0;
+  const transactionalId = Number(tag(tags, 'transactional_id'));
 
   const addresses = (list: unknown) =>
     (Array.isArray(list) ? list : []).map((r) => normaliseEmail(str(obj(r)?.emailAddress) ?? '')).filter((a): a is string => !!a);
@@ -93,6 +104,10 @@ export function parseSesEvent(body: string): SesEvent {
     if (feedbackType !== 'not-spam') blacklist = addresses(block?.complainedRecipients).map((address) => ({ address, reason: 'complaint' }));
   }
   if (type === 'Reject') errorDetail = str(block?.reason) ?? null;
+  const about =
+    type === 'Delivery'
+      ? (Array.isArray(block?.recipients) ? block.recipients : []).map((r) => normaliseEmail(str(r) ?? '')).filter((a): a is string => !!a)
+      : addresses(type === 'Bounce' ? block?.bouncedRecipients : type === 'Complaint' ? block?.complainedRecipients : []);
 
   const mailKept = Object.fromEntries(Object.entries(mail).filter(([k]) => !['headers', 'commonHeaders', 'source', 'destination'].includes(k)));
   return {
@@ -107,6 +122,11 @@ export function parseSesEvent(body: string): SesEvent {
     errorCode,
     errorDetail,
     blacklist,
+    transactionalId: !hasDelivery && Number.isSafeInteger(transactionalId) && transactionalId > 0 ? transactionalId : null,
+    recipients: about,
+    bounceType: type === 'Bounce' ? (str(block?.bounceType) ?? null) : null,
+    feedbackType: type === 'Complaint' ? (str(block?.complaintFeedbackType) ?? null) : null,
+    subType: (type === 'Bounce' ? str(block?.bounceSubType) : type === 'Complaint' ? str(block?.complaintSubType) : undefined) ?? null,
     raw: { ...e, mail: mailKept },
   };
 }

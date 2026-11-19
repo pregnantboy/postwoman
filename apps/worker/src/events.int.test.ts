@@ -120,3 +120,17 @@ it('a batch of hard bounces over the rule halts the running run and adds stop-<r
   expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [run])).toEqual([{ status: 'halted' }]);
   expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'halted' }]);
 });
+
+// S-082 (SA-61 §4.9): an event tagged transactional_id moves its transactional row; Send sets SENT (Q-A2).
+it('applies transactional events to transactional_emails', async () => {
+  const [{ id: owner }] = await q(`INSERT INTO users (email) VALUES ('tx@moh.gov.sg') RETURNING id`);
+  const [{ id }] = await q(`INSERT INTO transactional_emails (user_id, recipient, params, status) VALUES ($1, 'ok@example.com', '{}', 'ACCEPTED') RETURNING id::text AS id`, [owner]);
+  const m = { messageId: crypto.randomUUID(), receivedAt: new Date().toISOString(), from: 'f', to: ['ok@example.com'], cc: [], bcc: [], replyTo: [], subject: 's', headers: [], configurationSet: 'pw-local-tx-tracking',
+    tags: [{ Name: 'kind', Value: 'transactional' }, { Name: 'transactional_id', Value: id }] } satisfies StoredMessage;
+  const delivered = sesEvents(m).find((e) => (e as unknown as { eventType: string }).eventType === 'Delivery')!;
+  const sent = { eventType: 'Send', mail: (delivered as unknown as { mail: unknown }).mail, send: {} };
+  const stub = { send: async () => ({}) } as unknown as SQSClient;
+  const bodies = [JSON.stringify(sent), JSON.stringify(delivered)];
+  await handleBatch({ db: app.db, sqs: stub, queueUrl: 'q', logger: pino({ level: 'silent' }), jobs }, bodies.map((Body, i) => ({ MessageId: String(i), ReceiptHandle: String(i), Body })));
+  expect(await q(`SELECT status, sent_at IS NOT NULL AS sent, delivered_at IS NOT NULL AS delivered FROM transactional_emails WHERE id = $1`, [id])).toEqual([{ status: 'DELIVERED', sent: true, delivered: true }]);
+});

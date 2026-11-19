@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { DeleteMessageBatchCommand, ReceiveMessageCommand, type Message, type SQSClient } from '@aws-sdk/client-sqs';
 import type { Logger } from 'pino';
-import { delivery, type DbWriter, type JobsQueue } from '@postwoman/core';
+import { delivery, transactional, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 // The SES events consumer on worker-jobs (S-060; infra.md §6.2; SA-30 P-13, E5, E11, E18). Four long-poll
@@ -80,8 +80,11 @@ export async function handleBatch(deps: EventsDeps, messages: Message[]) {
   const hardBounced: number[] = [];
   const apply = async (batch: typeof parsed) => {
     const r = await delivery.applyEvents(db, batch.map((p) => p.event));
+    // Transactional API rows (S-082, SA-61 §4.9) after the blacklist above; deduped, so a retried batch is safe.
+    const tx = batch.flatMap((p) => (p.event.transactionalId ? [{ ...p.event, transactionalId: p.event.transactionalId }] : []));
+    const t = tx.length ? await transactional.applyEvents(db, tx) : { unmatched: 0 };
     handled.push(...batch);
-    totals.unmatched += r.unmatched;
+    totals.unmatched += r.unmatched + t.unmatched;
     totals.unexpectedState += r.unexpectedState;
     hardBounced.push(...r.hardBounced);
   };

@@ -56,10 +56,29 @@ describe('parseSesEvent (P-13 identity, infra.md §6.1)', () => {
   });
 
   it('an unknown eventType parses as other; a body without the basics throws', () => {
-    expect(parseSesEvent(JSON.stringify({ eventType: 'Send', mail: { messageId: 'm', timestamp: '2026-11-02T03:00:00Z' } })).type).toBe('other');
+    expect(parseSesEvent(JSON.stringify({ eventType: 'Rendering Failure', mail: { messageId: 'm', timestamp: '2026-11-02T03:00:00Z' } })).type).toBe('other');
     for (const body of ['{not json', '{}', '{"eventType":"Delivery","mail":{"messageId":"m"}}', '{"eventType":"Delivery","mail":{"messageId":"m","timestamp":"2026-11-02T03:00:00Z"}}']) {
       expect(() => parseSesEvent(body)).toThrow();
     }
+  });
+});
+
+describe('parseSesEvent: transactional fields (S-082, SA-61 §4.9)', () => {
+  const mail = { messageId: 'm', timestamp: '2026-11-02T03:00:00Z', tags: { kind: ['transactional'], transactional_id: ['42'] } };
+  it('Send (Q-A2): mail.timestamp, the transactional id', () => {
+    expect(parseSesEvent(JSON.stringify({ eventType: 'Send', mail, send: {} }))).toMatchObject({
+      type: 'Send', kind: 'transactional', transactionalId: 42, deliveryId: null, occurredAt: new Date('2026-11-02T03:00:00Z'), recipients: [],
+    });
+  });
+  it('the addresses each event is about, and bounce/complaint types for error_code', () => {
+    const at = '2026-11-02T03:00:01Z';
+    expect(parseSesEvent(JSON.stringify({ eventType: 'Delivery', mail, delivery: { timestamp: at, recipients: ['R@Agency.gov.sg'] } })).recipients).toStrictEqual(['r@agency.gov.sg']);
+    expect(
+      parseSesEvent(JSON.stringify({ eventType: 'Bounce', mail, bounce: { timestamp: at, feedbackId: 'f', bounceType: 'Transient', bounceSubType: 'MailboxFull', bouncedRecipients: [{ emailAddress: 'r@agency.gov.sg' }] } })),
+    ).toMatchObject({ recipients: ['r@agency.gov.sg'], bounceType: 'Transient', subType: 'MailboxFull', blacklist: [] });
+    expect(
+      parseSesEvent(JSON.stringify({ eventType: 'Complaint', mail, complaint: { timestamp: at, feedbackId: 'g', complaintFeedbackType: 'abuse', complaintSubType: null, complainedRecipients: [{ emailAddress: 'r@agency.gov.sg' }] } })),
+    ).toMatchObject({ recipients: ['r@agency.gov.sg'], feedbackType: 'abuse', subType: null });
   });
 });
 
