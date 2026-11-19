@@ -249,7 +249,6 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
     const cases: Opts['files'][] = [
       [{ name: 'invalid.exe', data: Buffer.alloc(1024 * 1024, '.') }],
       [{ name: 'hi.txt', data: Buffer.from('a') }, { name: 'hey.txt', data: Buffer.from('b') }],
-      [{ name: 'too big.txt', data: Buffer.alloc(10 * 1024 * 1024, '.') }],
       Array.from({ length: 6 }, (_, i) => ({ name: `attachment${i + 1}`, data: Buffer.alloc(1.9 * 1024 * 1024, '.') })),
     ];
     for (const files of cases) {
@@ -260,6 +259,14 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
       }
     }
     expect(mail).toHaveLength(0);
+  });
+
+  it('#14 one file of 10 MB or more is legacy\'s 413 attachment_limit, before the sender check (729)', async () => {
+    const res = await send(VALID, { as: 'multipart', files: [{ name: 'too big.txt', data: Buffer.alloc(10 * 1024 * 1024, '.') }] });
+    expect(res.status).toBe(413);
+    expect(await json(res)).toStrictEqual({ code: 'attachment_limit', message: 'Size of one or more attachments exceeds limit' });
+    expect(mail).toHaveLength(0);
+    expect(await rows()).toHaveLength(0);
   });
 
   it('#11b JSON `attachments` is 400 attachment_format (legacy FileAttachmentMiddleware.preprocessPotentialIncomingFile)', async () => {

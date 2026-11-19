@@ -95,19 +95,25 @@ export function parseSend(raw: unknown): transactional.SendRequest {
 }
 
 const MAX_FIELDS = 20; // legacy's 11 fields, repeated cc/bcc keys aside
+// Legacy's per-file limit (maxCumulativeAttachmentsSize, 10 MiB). busboy fires `limit` only past fileSize, and legacy's
+// test sends exactly 10 MiB and expects 413, so the limit sits one byte below.
+const MAX_FILE_BYTES = 10 * 1024 * 1024 - 1;
 const tooManyFields = () => new AppError(413, 'payload_too_large', 'Request body has too many fields');
 
 /**
  * Multipart fields only (busboy, D-155 (4)). Each field is cut just above 1 MiB, as legacy, so an oversized body
  * gets the validation message, and at most 20 fields, else 413 and nothing more is read: so at most about 20 MiB is
  * held, with no total byte cap, keeping legacy's 400 for an oversized body (SA-63, main's ruling).
- * A file part is the 403 at once: its stream is discarded unread (L26b).
+ * A file part is discarded unread (L26b) and answered with the shared sender's 403, except that a file of 10 MB or
+ * more is legacy's 413 first: express-fileupload's abortOnLimit ran before the sender check
+ * (legacy core/middlewares/file-attachment.middleware.ts getFileUploadHandler; routes test line 729).
  */
 function readMultipart(req: Request): Promise<Record<string, string | string[]>> {
   return new Promise((resolve, reject) => {
     const fields: Record<string, string | string[]> = {};
     let file = false;
     let over = false;
+    let tooBig = false;
     const stop = () => {
       if (over) return;
       over = true;
@@ -115,18 +121,24 @@ function readMultipart(req: Request): Promise<Record<string, string | string[]>>
       req.resume(); // drained, not kept
       reject(tooManyFields());
     };
-    const bb = busboy({ headers: req.headers, limits: { fieldSize: BODY_MAX + 1, fields: MAX_FIELDS, fileSize: 0 } });
+    const bb = busboy({ headers: req.headers, limits: { fieldSize: BODY_MAX + 1, fields: MAX_FIELDS, fileSize: MAX_FILE_BYTES } });
     bb.on('fieldsLimit', stop);
     bb.on('file', (_name, stream) => {
       file = true;
-      stream.resume();
+      stream.on('limit', () => (tooBig = true));
+      stream.resume(); // read and thrown away, never kept
     });
     bb.on('field', (name, value) => {
       const had = fields[name];
       fields[name] = had === undefined ? value : [...(Array.isArray(had) ? had : [had]), value];
     });
     bb.on('close', () =>
-      over ? undefined : file ? reject(new AppError(403, 'unauthorized', 'Attachments are not allowed for Postman default from email address')) : resolve(fields),
+      over
+        ? undefined
+        : tooBig
+          ? reject(new AppError(413, 'attachment_limit', 'Size of one or more attachments exceeds limit'))
+          : file
+            ? reject(new AppError(403, 'unauthorized', 'Attachments are not allowed for Postman default from email address')) : resolve(fields),
     );
     bb.on('error', () => reject(new AppError(400, 'malformed', 'Malformed request body')));
     req.pipe(bb);
