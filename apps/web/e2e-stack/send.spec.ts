@@ -344,7 +344,7 @@ test('a changed message after a test reads "Changed since your last test" and th
   await signIn(page);
   await readyCampaign(page, `Changed ${Date.now()}`, [`c1+${Date.now()}@example.com`]);
   await page.getByRole('textbox', { name: 'Subject' }).fill('A new subject');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m SGT\)$/);
   await axe(page);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -374,7 +374,7 @@ test('a save that fails just before Send keeps the dialog open, says nothing was
   );
   // An edit the server never gets, carried back to the campaign page.
   await page.getByRole('textbox', { name: 'Subject' }).fill('Not saved');
-  await expect(page.getByText("We couldn't save your changes. Check your connection.")).toBeVisible();
+  await expect(page.getByText("We couldn't save. Check your connection.")).toBeVisible();
 
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign?' });
