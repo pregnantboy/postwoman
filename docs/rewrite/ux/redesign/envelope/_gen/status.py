@@ -215,11 +215,10 @@ body = f'''<main id="main" class="container">
   <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="rs-h" data-show="reschedule reschedule-past">
     <header><h2 class="title" id="rs-h">Change the send time</h2><p>Flu jab reminder, Oct 2026. Now Fri 20 Nov 2026, 9:00 am SGT.</p></header>
     <div class="sheet__body">
-      <p class="hint" id="rs-hint">Singapore time (SGT).</p>
       <p class="err" id="rs-err" data-show="reschedule-past">Choose a time after 10:52 am SGT today.</p>
       <div class="when__inputs">
-        <div class="field-row"><label for="rd">Date</label><input class="input" id="rd" type="date" value="2026-11-21" aria-describedby="rs-hint" data-hide="reschedule-past"><input class="input" type="date" aria-label="Date" value="2026-11-19" aria-invalid="true" aria-describedby="rs-err rs-hint" data-show="reschedule-past"></div>
-        <div class="field-row"><label for="rt">Time (SGT)</label><input class="input" id="rt" type="time" step="60" value="08:30" aria-describedby="rs-hint" data-hide="reschedule-past"><input class="input" type="time" aria-label="Time (SGT)" value="08:00" aria-invalid="true" aria-describedby="rs-err rs-hint" data-show="reschedule-past"></div>
+        <div class="field-row"><label for="rd">Date</label><input class="input" id="rd" type="date" value="2026-11-21" data-hide="reschedule-past"><input class="input" type="date" aria-label="Date" value="2026-11-19" aria-invalid="true" aria-describedby="rs-err" data-show="reschedule-past"></div>
+        <div class="field-row"><label for="rt">Time (SGT)</label><input class="input" id="rt" type="time" step="60" value="08:30" data-hide="reschedule-past"><input class="input" type="time" aria-label="Time (SGT)" value="08:00" aria-invalid="true" aria-describedby="rs-err" data-show="reschedule-past"></div>
       </div>
       <p class="when__say" role="status" data-show="reschedule">{CLOCK}<span>Starts <strong>Sat 21 Nov 2026, 8:30 am SGT</strong>, in 1 day.</span></p>
     </div>
