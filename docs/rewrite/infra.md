@@ -989,31 +989,31 @@ fullstack-engineer-3 (D-154) and ops.
 | Safety margin | 50 | not spent (`usable = 0.9 × quota`, D-028) | nobody |
 | Campaigns | 350 | BullMQ global limiter on `send`, 7 chunk jobs/s (D-103) | worker-send |
 | `rl:ses:other` | 90 (`SES_OTHER_RATE_PER_S`) | Redis token bucket, burst = one second's worth (`packages/core/src/providers/mail.ts:85-100`) | api, worker-jobs |
-| of which reserved for OTP, test sends, digests | 30 (`SES_OTHER_RESERVE_PER_S`, new) | transactional may not take the bucket below this | api, worker-jobs |
-| of which transactional can use | at most 60 | 1 + cc + bcc tokens per send, all or nothing | api `/v1` |
+| of which reserved for OTP, test sends, digests | 30 (`SES_OTHER_RATE_PER_S − SES_TX_RATE_PER_S`) | what transactional can't reach | api, worker-jobs |
+| of which transactional can use | at most 60 (`SES_TX_RATE_PER_S`) | 1 + cc + bcc tokens from both buckets, all or nothing | api `/v1` |
 
-- **One bucket with a floor, not a second bucket.** The `TAKE` script gets two arguments, `n` tokens and a `floor`:
-  transactional calls it with `floor = SES_OTHER_RESERVE_PER_S`, so it takes only if `tokens − n ≥ floor`; OTP, test
-  sends and digests call it with `floor = 0`. OTP and the rest can still use all 90/s when no API traffic is running,
-  and transactional never leaves them less than 30/s. One key, one script, no cross-key atomicity. This replaces
-  SA-61's working name `rl:ses:tx`.
+- **As built (FE-120, d79c1c4, f1cea86): two buckets, taken atomically.** A transactional send takes `n` = 1 + cc + bcc
+  tokens from `rl:ses:other` (90/s) **and** `rl:ses:tx` (`SES_TX_RATE_PER_S`, default 60, schema minimum 50) in one Lua
+  call, all or nothing (`packages/core/src/providers/mail.ts:90-142`). OTP, test sends and digests take from
+  `rl:ses:other` only. This has the same effect as the ruled one bucket with a floor (SA-61 3de6013): transactional gets
+  at most 60/s, and the rest always keep `SES_OTHER_RATE_PER_S − SES_TX_RATE_PER_S` = 30/s. The reserve is that
+  difference, not a separate key: **keep the two in step when the quota changes.** Running out emits
+  `ses_busy{limiter=ses_tx}`.
 - **Why 30/s is enough for the reserve.** OTP is capped at 3,000 sends per 10 minutes globally (`OTP_GLOBAL_SENDS_PER_10_MIN`,
   `packages/core/src/config.ts:95`, about 5/s on average), test sends are a few per officer click, and the weekly digest
   sends one email at a time (`packages/core/src/delivery/digest.ts:34-41`), so it can't burst. A Monday 09:00 sign-in
   rush plus the digest stays well under 30/s.
 - **Why 60/s is enough for transactional.** §9 plans 1M transactional emails a month (about 0.4/s average) with a 50/s
   peak.
-- **Config caps the reserve; it never blocks start-up** (agreed with system-architect, SA-61 3de6013). Effective reserve
-  = `min(SES_OTHER_RESERVE_PER_S, max(0, SES_OTHER_RATE_PER_S − 50))`. The bucket holds one second's worth, so a send
-  with 49 cc/bcc (50 tokens) needs 50 above the floor. At prod's 90/30 nothing changes. In dev or a low-quota account the
-  reserve shrinks to what fits, and below a rate of 50 large cc sends answer 503 (an environment limit). The api logs one
-  warning at start when `SES_OTHER_RATE_PER_S − effective reserve < 50`, naming the keys, not values.
+- `SES_TX_RATE_PER_S ≥ 50` is enforced by the schema, so a 50-recipient send always fits that bucket. In a low-quota
+  account (`SES_OTHER_RATE_PER_S` < 50) the script caps `n` at the rate, so large cc sends pass the limiter and SES
+  throttles them (503): an environment limit, never a start-up failure.
 - **Per officer.** Legacy's 10 requests/s per officer stays (D-155), but one officer could still fill the whole 60/s with
   10 sends of 6 recipients each. Add a recipient cap per officer, `rl:tx:rcpt:user:<id>`, a token bucket of 30 recipients/s
   with a burst of 50 (so one 50-recipient send always fits). Over it: 429 `rate_limit` with `Retry-After: 1`, like the
   request limit; no row. Two busy integrators can then both be served. Ops raises it per officer with the request limit.
 - **When the quota changes,** every number follows the formula: campaigns `floor(0.8 × 0.9 × quota / 50)` jobs/s,
-  `SES_OTHER_RATE_PER_S = 0.9 × quota − campaigns`, reserve 30 while headroom ≥ 50.
+  `SES_OTHER_RATE_PER_S = 0.9 × quota − campaigns`, `SES_TX_RATE_PER_S = SES_OTHER_RATE_PER_S − 30` (not below 50).
 
 *Halt and blacklist for API sends.*
 - **Blacklist:** applied as ruled (D-146 (c), SA-61 §4.2): a blacklisted main recipient is 400 and never sent; blacklisted
@@ -1059,8 +1059,8 @@ database read. A wrong secret then locks out only that key from that IP. Random 
 lookup, bounded by the WAF's site-wide per-IP rule (§1).
 
 *Metrics and alarms added by IE-56* (worker-jobs unless stated; in §13): `tx_hard_bounce`, `tx_complaint`;
-`ses_busy{limiter=ses_other}` from `/v1` (existing alarm: > 10 in 5 min means the transactional 60/s ceiling or the
-reserve is being hit); `rate_limited{limiter=transactional_recipients}` (api).
+`ses_busy{limiter=ses_tx}` from `/v1` (alarm like the existing `ses_busy`: > 10 in 5 min means the transactional 60/s
+ceiling is being hit); `rate_limited{limiter=transactional_recipients}` (api).
 
 ## 2. Accounts and environments
 
@@ -2334,11 +2334,12 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      not in wave 2.
   5. **S-082 transactional:** no new route or listener: `/v1` is on the existing target group. If Q-A2 (a): the
      configuration sets `pw-<env>-tx-tracking` and `pw-<env>-tx-no-tracking` (§6, with `SEND`), their ARNs added to
-     the api's `ses:SendEmail` grant and to the `ses-events` topic policy's `aws:SourceArn`, and two api env keys
-     (names from FE-108); Q-A2 (a) is ruled (D-155), so this is required. Alarms: `tx_email{result=ses_error}` > 1% of
+     the api's `ses:SendEmail` grant and to the `ses-events` topic policy's `aws:SourceArn`, and the two api env keys
+     below; Q-A2 (a) is ruled (D-155), so this is required. Alarms: `tx_email{result=ses_error}` > 1% of
      `{result=accepted}` over 15 min (page); `tx_email{result=rate_limited}` > 0 in 3 consecutive 5-min periods
-     (notify); `ses_busy{limiter=ses_other}` from `/v1` under the existing `ses_busy` alarm. **IE-56:** api plain env
-     `SES_OTHER_RESERVE_PER_S=30` with `SES_OTHER_RATE_PER_S=90` (prod); alarms on `pw-<env>-tx-*` reputation bounce rate
+     (notify); `ses_busy{limiter=ses_tx}` > 10 in 5 min (notify). **As built (FE-120):** api plain env
+     `SES_TX_RATE_PER_S=60` with `SES_OTHER_RATE_PER_S=90` (prod), `SES_CONFIGURATION_SET_TX_TRACKING=pw-<env>-tx-tracking`
+     and `SES_CONFIGURATION_SET_TX_NO_TRACKING=pw-<env>-tx-no-tracking` (both required by the api in production); alarms on `pw-<env>-tx-*` reputation bounce rate
      > 4% or complaint rate > 0.08% over 1 h (page); a WAF IP set `ops-blocklist` with a Block rule at priority 0, created
      empty, ops-editable.
   6. **Deploy order:** `migrate` (`0012`, `0013`, `0014`, D-154), then worker-jobs, worker-send, api, as before.
@@ -2444,6 +2445,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | infra-expert (FE-120 check) | d79c1c4, f1cea86 | S-082 as built | Two atomic buckets (`rl:ses:other` + `rl:ses:tx`) accepted as equivalent to the ruled floor; §1.4 item 7 and §13 env updated. Missing vs D-155 (4a), sent to fullstack-engineer-3 and `main`: bad-key limiter still per IP, no per-officer recipient cap, no `tx_hard_bounce`/`tx_complaint`. aws-sdk-js-v3#8393 advisory: no custom logger passed to any SDK client, so not affected; upgrade in a normal dependency bump |
 | 2026-11-19 | infra-expert (IE-56) | D-155 (7e889f9); SA-61 as ruled | Transactional abuse and deliverability | §1.4 item 7: one `rl:ses:other` bucket with a 30/s reserve floor (transactional ≤ 60/s; headroom ≥ 50 rule), per-officer 30 recipients/s, no auto-halt for API sends but per-config-set alarms and `tx_hard_bounce`/`tx_complaint`, leaked-key runbook with an empty `ops-blocklist` WAF IP set, bad-key limiter keyed by IP and client id |
 | 2026-11-19 | system-architect → infra-expert (SA-62) | IE-53 §1.4 at 14e8c38 | Cross-review, per point | All agreed. Applied two disagreements: the run-status read stays on the writer (run state, arch §5.4); `from` as a display name alone stays 400 as legacy. Also: no paste route in the WAF check, per-IP bad-key limit, `api_key_auth` result set, reminders are S-081 (P1). SA folded IE-54 into SA-59 e5d26be, SA-60 bfce478, SA-61 f53ec15 |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-61) | `notes/system-architect-wave2-api.md` (8bf4848) | API keys and transactional note | Agree: SHA-256 without pepper, writer lookup, Postgres idempotency, redaction of bodies, per-officer limit, tags for events, Q-A1 (a). Disagree: SES tokens per message → per recipient. Q-A2 (a) shape: two transactional configuration sets with `SEND` (§6). Asked for an `api_key_auth{result}` metric. §1.4 items 5, 6, §6, §13 updated |
