@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.31: P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.32: P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -681,6 +681,26 @@ cross-file compression.
   left), CSS 10.6, fonts 75.1, editor chunk 142.5. Final figures for IE-57 follow after FE-111, FE-117 and FE-122.
 - Trade-off: any change to code on `/` invalidates one 458 kB raw file instead of a part of it. That's acceptable: deploys
   already change the entry, and `/assets/*` is immutable and precompressed.
+
+**15. Final budgets, P0 wave 2 (IE-57, at 7f84e08, 2026-11-20, after FE-110, FE-111, FE-116, FE-117, FE-122).** Clean
+builds into a scratch directory (harness `VITE_EDITOR_HARNESS=1` and plain), Node `gzipSync`, KiB, files `index.html`
+loads. Build only; the SA-64 stack run covers behaviour.
+
+| Budget | Measured | Limit | Headroom | Wave 2 start (13) |
+|---|---|---|---|---|
+| Home JS (entry 144.2 + runtime 0.4; plain build 144.6) | **144.7 kB** | 150 (D-075) | 5.3 kB | 147.2 |
+| Home CSS (`index-*.css`) | 10.7 kB | 15 | 4.3 kB | 10.2 |
+| Fonts (`bricolage-grotesque-latin-opsz-normal-Cre6nC2_.woff2`, same file) | 75.1 kB | 150 | 74.9 kB | 75.1 |
+| Editor chunk (`RichTextEditor-*.js`, lazy) | 142.5 kB | 150 (D-133 (8)) | 7.5 kB | 142.5 |
+
+- **All four pass.** Home JS went down in wave 2 because of the `$initial` chunk group ((14), 3812cb5), not up.
+- On the wire (the api's precompressed `/assets/*`, IE-51): home JS 126.8 kB brotli, 147.8 kB gzip-9; CSS 9.5 kB brotli.
+- `index.html` loads only the entry, the runtime and the CSS. Everything wave 2 added is lazy and unbudgeted: `ListsPage`
+  2.0, `ListPage` 8.6, `ApiKeysPage` 5.1, `UploadZone` 1.8, `common` 1.2, `check` and `trash` 0.2 each;
+  `CampaignPage` 31.7 (harness) with the schedule sheet, progress counts and list picker; templating `src-*.js` 9.0.
+- `dist/assets` holds exactly the three Bricolage opsz woff2 and nothing named "storybook"; `apps/web/public/` holds
+  only `assets/` and `email/`, unchanged since wave 2 started (`git diff 25b53a5 HEAD -- apps/web/public` is empty).
+- **IE-57: all D-075 budgets green; closed.**
 
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
@@ -2233,9 +2253,9 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `SES_CONFIGURATION_SET_TX_TRACKING=pw-<env>-tx-tracking` and `SES_CONFIGURATION_SET_TX_NO_TRACKING=pw-<env>-tx-no-tracking` (wave 2, required), `SES_TX_RATE_PER_S` (wave 2, default 60, at least 50), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, required, unused), `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
-  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
+  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send), `SEND_STARTS_PAUSED` (wave 2, default `false`; `true` only during a restore, §8); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
   Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 16a16a5). The
@@ -2337,35 +2357,48 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      refuse to start in production without `UNSUBSCRIBE_TOKEN_KEYS`, so the secret goes in first.
   6. **Before the first citizen send:** all of wave 1 done (D-146 (1)), the DKIM `h=` check on a staging send
      (§1.3 item 8), then prod `RECIPIENT_ALLOWLIST=*`.
-- **P0 wave 2 checklist for Pulumi (IE-53, draft before SA-59..SA-61 are ruled; §1.4).** No new AWS service. Per story:
-  0. **Now, independent of wave 2 (§1.4 item 1):** on the web ACL's `AWSManagedRulesCommonRuleSet`, rule action
-     override `SizeRestrictions_BODY` → Count; and `CrossSiteScripting_BODY` → Count only where the URI path matches
-     `PUT /api/campaigns/*/message` or `POST /v1/transactional/email/send` (a scope-down statement on a copy of the
-     rule, or a label-match rule after the group). Otherwise message autosave over 8 KB is blocked once the group
-     leaves Count mode.
+- **P0 wave 2 checklist for Pulumi (IE-57, as built at 7f84e08; rulings D-155; §1.4).** No new AWS service. Per story:
+  0. **WAF, needed before the managed rules leave Count (§1.4 item 1):**
+     - on `AWSManagedRulesCommonRuleSet`, override `SizeRestrictions_BODY` → Count for the whole web ACL;
+     - `CrossSiteScripting_BODY` → Count only for `PUT /api/campaigns/*/message` and `POST /v1/transactional/email/send`
+       (a scope-down on a copy of the rule, or a label-match rule after the group); Block elsewhere;
+     - a WAF IP set **`ops-blocklist`** (IPv4), created **empty**, with a Block rule at priority 0 (before the managed
+       groups and rate rules), so ops can block an abusive source by editing the set, without a deploy (§1.4 item 7).
   1. **S-032 templating:** nothing.
-  2. **S-042, S-043 lists:** api task role `s3:PutObject` on `uploads/lists/*` (beside `uploads/campaigns/*`);
-     worker-jobs `s3:ListBucket` condition `s3:prefix` adds `lists/*`. Same bucket, CORS, KMS grants and lifecycle.
-     Migration `0012`. Alarms: `list_apply_ms` or `list_snapshot_ms` > 300,000 (worker-jobs, notify; missing data not breaching).
-  3. **S-054, S-061 schedule and progress:** nothing to deploy beyond migration `0013`. Alarms (worker-jobs):
-     `scheduled_overdue` > 0 for 3 consecutive 1-min periods (page; missing data breaching, the tick emits 0);
-     `job_heartbeat{job=scheduled_sends}` missing for 2 min (page); `scheduled_start_lag_ms` max > 120,000 (notify;
-     missing data not breaching). Plain env `SEND_STARTS_PAUSED` on worker-jobs (default `false`, §8 restore).
-  4. **S-080 API keys:** no secret if SA-61 takes SHA-256 without a pepper (§1.4 item 5); otherwise
-     `postwoman/<env>/api/api-key-pepper` on the api only, `protect`, `retainOnDelete`, deny-delete policy. Alarm
-     `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). Expiry reminders are S-081 (P1),
-     not in wave 2.
-  5. **S-082 transactional:** no new route or listener: `/v1` is on the existing target group. If Q-A2 (a): the
-     configuration sets `pw-<env>-tx-tracking` and `pw-<env>-tx-no-tracking` (§6, with `SEND`), their ARNs added to
-     the api's `ses:SendEmail` grant and to the `ses-events` topic policy's `aws:SourceArn`, and the two api env keys
-     below; Q-A2 (a) is ruled (D-155), so this is required. Alarms: `tx_email{result=ses_error}` > 1% of
-     `{result=accepted}` over 15 min (page); `tx_email{result=rate_limited}` > 0 in 3 consecutive 5-min periods
-     (notify); `ses_busy{limiter=ses_tx}` > 10 in 5 min (notify). **As built (FE-120):** api plain env
-     `SES_TX_RATE_PER_S=60` with `SES_OTHER_RATE_PER_S=90` (prod), `SES_CONFIGURATION_SET_TX_TRACKING=pw-<env>-tx-tracking`
-     and `SES_CONFIGURATION_SET_TX_NO_TRACKING=pw-<env>-tx-no-tracking` (both required by the api in production); alarms on `pw-<env>-tx-*` reputation bounce rate
-     > 4% or complaint rate > 0.08% over 1 h (page); a WAF IP set `ops-blocklist` with a Block rule at priority 0, created
-     empty, ops-editable.
-  6. **Deploy order:** `migrate` (`0012`, `0013`, `0014`, D-154), then worker-jobs, worker-send, api, as before.
+  2. **S-042, S-043 lists:**
+     - api task role `s3:PutObject` on `uploads/lists/*` (beside `uploads/campaigns/*`); worker-jobs `s3:ListBucket`
+       condition `s3:prefix` adds `lists/*`. Same bucket, CORS, KMS grants and lifecycle. Keys are
+       `lists/<listId>/<uuid>.csv` (`packages/core/src/lists/index.ts:241`).
+     - Migration `0012_lists.sql`.
+     - Alarms (worker-jobs, notify, missing data not breaching): `list_apply_ms` > 300,000 or `list_snapshot_ms` > 300,000.
+  3. **S-054, S-061 schedule and progress:**
+     - Migration `0013_schedule.sql`. The `scheduled-sends` job scheduler (every 15 s) lives in the app; no EventBridge.
+     - worker-jobs plain env `SEND_STARTS_PAUSED` (default `false`; the restore runbook sets it, §8).
+     - Alarms (worker-jobs): `scheduled_overdue` > 0 for 3 consecutive 1-min periods (page; missing data breaching,
+       the tick emits 0); `job_heartbeat{job=scheduled_sends}` missing for 2 min (page); `scheduled_start_lag_ms` max
+       > 120,000 (notify; missing data not breaching).
+  4. **S-080 API keys:** no secret (SHA-256 of a random secret, no pepper, D-155). Alarm
+     `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). The metric also has `ok`,
+     `malformed`, `deleted`, `expired`, `disabled` and `limited` (the per-IP-and-client-id bad-key limiter). Expiry
+     reminders are S-081 (P1), not built.
+  5. **S-082 transactional:** `/v1` is on the existing target group; no route, listener or ALB change.
+     - SES: configuration sets **`pw-<env>-tx-tracking`** and **`pw-<env>-tx-no-tracking`** (§6: the same settings as the
+       campaign pair, plus the `SEND` event type), with the SNS destination to `ses-events`. Add both ARNs to the api's
+       `ses:SendEmail` grant (with the `ses:FromAddress` condition) and to the `ses-events` topic policy's `aws:SourceArn`.
+     - api plain env: `SES_CONFIGURATION_SET_TX_TRACKING`, `SES_CONFIGURATION_SET_TX_NO_TRACKING` (both required in
+       production), `SES_TX_RATE_PER_S=60` beside `SES_OTHER_RATE_PER_S=90`. The 30/s OTP reserve is their
+       difference; change both together when the quota changes (§1.4 item 7).
+     - Alarms (api): `tx_email{result=ses_error}` > 1% of `{result=accepted}` over 15 min (page);
+       `tx_email{result=rate_limited}` > 0 in 3 consecutive 5-min periods (notify); `ses_busy{limiter=ses_tx}` > 10 in
+       5 min (notify).
+     - Alarms (SES reputation metrics of `pw-<env>-tx-*`): bounce rate > 4% or complaint rate > 0.08% over 1 h (page).
+       To find the integrator: `tx_hard_bounce` and `tx_complaint` (worker-jobs; `userId`, `apiKeyId` as properties) in
+       Logs Insights.
+  6. **Wave 1 alarm added late:** `unsubscribe{result=error}` > 5 in 5 min, either `via` (api, notify), from b7110a0
+     (item 1 of the wave 1 checklist above).
+  7. **Deploy order:** the two transactional configuration sets and their grants first (the api refuses to start in
+     production without the names, and SES rejects an unknown set). Then `migrate` (`0012`, `0013`, `0014`), then
+     worker-jobs, worker-send, api, as before.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -2468,6 +2501,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-20 | infra-expert (IE-57) | 7f84e08 (after FE-110, FE-111, FE-116, FE-117, FE-122) | Final D-075 budgets; §13 as built | v0.32: home JS 144.7 kB, CSS 10.7, fonts 75.1, editor 142.5, all pass; §13 wave 2 checklist rewritten as built (WAF overrides and `ops-blocklist`, tx configuration sets and alarms, `SEND_STARTS_PAUSED`, the unsubscribe error alarm, deploy order with `0014`); D-155 (4a) items checked in code |
 | 2026-11-19 | infra-expert (FE-120 check) | d79c1c4, f1cea86 | S-082 as built | Two atomic buckets (`rl:ses:other` + `rl:ses:tx`) accepted as equivalent to the ruled floor; §1.4 item 7 and §13 env updated. Missing vs D-155 (4a), sent to fullstack-engineer-3 and `main`: bad-key limiter still per IP, no per-officer recipient cap, no `tx_hard_bounce`/`tx_complaint`. aws-sdk-js-v3#8393 advisory: no custom logger passed to any SDK client, so not affected; upgrade in a normal dependency bump |
 | 2026-11-19 | infra-expert (IE-56) | D-155 (7e889f9); SA-61 as ruled | Transactional abuse and deliverability | §1.4 item 7: one `rl:ses:other` bucket with a 30/s reserve floor (transactional ≤ 60/s; headroom ≥ 50 rule), per-officer 30 recipients/s, no auto-halt for API sends but per-config-set alarms and `tx_hard_bounce`/`tx_complaint`, leaked-key runbook with an empty `ops-blocklist` WAF IP set, bad-key limiter keyed by IP and client id |
 | 2026-11-19 | system-architect → infra-expert (SA-62) | IE-53 §1.4 at 14e8c38 | Cross-review, per point | All agreed. Applied two disagreements: the run-status read stays on the writer (run state, arch §5.4); `from` as a display name alone stays 400 as legacy. Also: no paste route in the WAF check, per-IP bad-key limit, `api_key_auth` result set, reminders are S-081 (P1). SA folded IE-54 into SA-59 e5d26be, SA-60 bfce478, SA-61 f53ec15 |
