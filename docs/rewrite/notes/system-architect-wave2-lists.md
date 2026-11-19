@@ -110,7 +110,8 @@ Members are added and removed only through §6 (paste or upload). There is no pe
    ready at once; only the first applied wins (step 4).
 3. **Diff** (one query: valid, first-occurrence `import_rows` full-joined to the list's members on the address):
    `{ inFile, invalid, duplicate, new, changed, unchanged, notInFile, blacklisted, unsubscribed, resultAdd, resultReplace,
-   resultRemove }`. `changed` = an existing member whose params differ. `notInFile` = members a replace would remove.
+   resultRemove, newColumns, droppedColumns }`. `newColumns` = file columns the list lacks (add: they join the list, blank for
+   existing members; replace: they are the list's); `droppedColumns` = list columns the file lacks (add: kept; replace: gone). `changed` = an existing member whose params differ. `notInFile` = members a replace would remove.
    `blacklisted` and `unsubscribed` (active `('list', listId)` suppressions) count addresses in the file, for information:
    they are still added, and stay skipped at send. `resultX` = the member count after each mode. The page shows the counts
    for the mode the officer picked; switching mode needs no new upload.
