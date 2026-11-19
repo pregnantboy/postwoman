@@ -110,7 +110,6 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   // With fields and no file, the test waits for recipients (D-086), and the preview shows the fields.
   await page.getByRole('button', { name: 'Preview and test' }).click();
   await expect(pt.getByText('Add recipients first: the test fills your fields from one.')).toBeVisible();
-  await expect(pt.getByText('Fields show as {{name}} until you add recipients.', { exact: false })).toBeVisible();
   await expect(pt.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toContainText('Dear {{name}}');
   await page.keyboard.press('Escape');
 

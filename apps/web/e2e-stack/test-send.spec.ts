@@ -100,7 +100,7 @@ test('preview each row, find one, and send its test only to the test addresses (
   const findButton = dialog.getByRole('button', { name: 'Find', exact: true });
   await find.fill('nobody@example.com');
   await findButton.click();
-  await expect(dialog.getByText('No match. Check the spelling, or use a row number.')).toBeVisible();
+  await expect(dialog.getByText('No match. Check the spelling, or use a row number.').last()).toBeVisible(); // first is the sr-only announcement
   await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
   await shot(page, 'nomatch');
   await find.fill('2');
@@ -108,13 +108,13 @@ test('preview each row, find one, and send its test only to the test addresses (
   await expect(rowNow).toHaveText('Row 2, tan.ah.kow@example.com');
   await find.fill('Lim.Mei@example.com');
   await findButton.click();
-  await expect(dialog.getByText('1 match. Using row 3.')).toBeVisible();
+  await expect(dialog.getByText('1 match. Using row 3.').last()).toBeVisible(); // first is the sr-only announcement
   await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
   await axe(page);
   await shot(page, 'find');
 
   await dialog.getByRole('button', { name: 'Send test of row 3 to 2 addresses' }).click();
-  const sentence = new RegExp(`^Test sent to ${me.replace(/[.]/g, '\\.')} and ops@moh\\.gov\\.sg at \\d{1,2}:\\d{2} [ap]m SGT, using row 3 \\(lim\\.mei@example\\.com\\)\\.`);
+  const sentence = new RegExp(`^Test sent to ${me.replace(/[.]/g, '\\.')} and ops@moh\\.gov\\.sg\\.$`); // the row and time are on the status line (UX-68)
   await expect(dialog.locator('[data-slot="alert"]').getByText(sentence)).toBeVisible({ timeout: 15_000 });
   // After a full success "Send another test" is secondary (D-122 (5)); the status line says Tested.
   await expect(dialog.getByRole('button', { name: 'Send another test' })).toBeVisible();
@@ -195,7 +195,7 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
   await page.route(route, (r) => r.fulfill(json(429, { code: 'rate_limited', message: '', used: 18, limit: 20, retryAt: Date.now() + 3_600_000 })));
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText("You've reached the limit of 20 test emails an hour");
-  await expect(dialog.getByRole('alert')).toContainText(/Nothing was sent this time\. Remove 3 addresses, or send this test at \d{1,2}:\d{2} [ap]m SGT\./);
+  await expect(dialog.getByRole('alert')).toContainText(/Nothing was sent\. Remove 3 addresses, or try again at \d{1,2}:\d{2} [ap]m SGT\./);
   await axe(page);
   await shot(page, 'rate');
   await page.unroute(route);
@@ -308,7 +308,7 @@ test('no file: fields block the test, no fields allow it; a save that fails bloc
     };
   });
   await send.click();
-  await expect(dialog.locator('[data-slot="alert"]').getByText(/^Test sent to .+ at \d{1,2}:\d{2} [ap]m SGT\.$/)).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.locator('[data-slot="alert"]').getByText(/^Test sent to .+\.$/)).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('Escape');
 
   // save-failed: an edit that can't be saved when the dialog opens blocks the test, with Try again.

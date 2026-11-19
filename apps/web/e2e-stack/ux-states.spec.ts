@@ -51,6 +51,9 @@ test('Preview and test: loading, saving, multi, sending, partial, rate-none', as
   const me = await signIn(page);
   await draft(page, `States ${Date.now()}`, { subject: 'Flu jab for {{name}}', body: 'Dear {{name}}, your jab is ready.' });
   await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\n'));
+  // The campaign page ready to test and send, in UX-68's words (FE-123, campaign-v4.html `ready`).
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
+  await shot(page, 'fe80-ready');
 
   // loading: the first row and its letter are on their way.
   let release = await hold(page, '**/api/campaigns/*/preview');
@@ -91,7 +94,7 @@ test('Preview and test: loading, saving, multi, sending, partial, rate-none', as
   await expect(dialog(page).getByRole('button', { name: 'Sending test…' })).toHaveAttribute('aria-disabled', 'true');
   await shot(page, 'fe78-sending');
   answer();
-  await expect(dialog(page).getByText("We couldn't send it to lim.mei@moh.gov.sg. Check the address and try again.")).toBeVisible();
+  await expect(dialog(page).getByText('Not sent to lim.mei@moh.gov.sg. Check the address and try again.')).toBeVisible();
   await expect(dialog(page).getByRole('button', { name: 'Send test of row 2 to 3 addresses' })).toBeVisible();
   await axe(page);
   await shot(page, 'fe78-partial');
@@ -100,7 +103,7 @@ test('Preview and test: loading, saving, multi, sending, partial, rate-none', as
   // rate-none: none of the hour's 20 left.
   await page.route(route, (r) => r.fulfill({ status: 429, json: { code: 'rate_limited', message: '', used: 20, limit: 20, retryAt: Date.now() + 1_800_000 } }));
   await dialog(page).getByRole('button', { name: 'Send test of row 2 to 3 addresses' }).click();
-  await expect(dialog(page).getByRole('alert')).toContainText(/Each address counts as one test email\. Nothing was sent this time\. You can send this test at \d{1,2}:\d{2} [ap]m SGT\./);
+  await expect(dialog(page).getByRole('alert')).toContainText(/Nothing was sent\. Try again at \d{1,2}:\d{2} [ap]m SGT\./);
   await shot(page, 'fe78-rate-none');
   await page.unroute(route);
 });
