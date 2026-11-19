@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>API keys - Postman</title>
 <meta name="description" content="API keys: the list with each key’s last 5 characters and expiry, create, the copy-once dialog, edit expiry reminders and delete.">
-<meta name="states" content="full loading error empty create create-error create-busy created created-copied created-unticked created-ticked edit edit-error delete delete-busy">
+<meta name="states" content="full loading error empty create create-error create-busy created created-copied copy-failed created-unticked created-ticked edit edit-error delete delete-busy">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -39,6 +39,8 @@
   .keybox .input { flex: 1; font-size: var(--text-sm); }
   .keyval { word-break: break-all; resize: none; line-height: 1.5; }
   .status-line { color: var(--color-ok); font-size: var(--text-sm); font-weight: 600; }
+  .status-line--warn { color: var(--color-warn); }
+  body[data-state=copy-failed] .keyval { background: var(--color-accent-soft); outline: 2px solid var(--color-focus); }
   .gate { display: grid; gap: var(--space-xs); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); }
   .check { display: flex; gap: var(--space-xs); align-items: center; font-weight: 600; }
   .check input { accent-color: var(--color-accent); width: 20px; height: 20px; margin: 0; }
@@ -67,30 +69,30 @@
   </div>
   <p class="lede" data-hide="empty">An API key lets one of your agency’s systems send email through Postman, like a receipt or a one-time password. Each key works for 6 months. <a class="link" href="#">Read the API guide</a></p>
   <p class="muted cap" data-show="loading" role="status">Loading your API keys…</p>
-  <div class="note note--warn" data-show="full create create-error create-busy created created-copied created-unticked created-ticked edit edit-error delete delete-busy"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>1 key expires in 12 days: <strong>Clinic appointments system, production</strong>. Create a new key, switch your system to it, then delete the old one.</p></div>
-  <div class="table-card" data-show="full create create-error create-busy created created-copied created-unticked created-ticked edit edit-error delete delete-busy loading">
+  <div class="note note--warn" data-show="full create create-error create-busy created created-copied copy-failed created-unticked created-ticked edit edit-error delete delete-busy"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p>1 key expires in 12 days: <strong>Clinic appointments system, production</strong>. Create a new key, switch your system to it, then delete the old one.</p></div>
+  <div class="table-card" data-show="full create create-error create-busy created created-copied copy-failed created-unticked created-ticked edit edit-error delete delete-busy loading">
     <table class="tbl" role="table" aria-label="Your API keys">
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Label</th><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Expiry</th><th scope="col" role="columnheader">Last used</th><th scope="col" role="columnheader">Expiry reminders to</th><th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th></tr></thead>
-      <tbody role="rowgroup" data-show="full create create-error create-busy created created-copied created-unticked created-ticked edit edit-error delete delete-busy">
-          <tr role="row"><th scope="row" role="rowheader">Clinic appointments system, production</th><td role="cell"><span class="pfx">Key </span><code>pw_…3b6d2</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip chip--warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Expires in 12 days</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>2 minutes ago</td><td role="cell" class="contacts"><span class="pfx">Expiry reminders to </span>it-ops@example.gov.sg<br>vendor-support@example.com</td>
-            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> expiry reminders for Clinic appointments system, production</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Clinic appointments system, production</span></button></td></tr>
-          <tr role="row"><th scope="row" role="rowheader">Clinic appointments system, staging</th><td role="cell"><span class="pfx">Key </span><code>pw_…4e8a1</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip">Expires 14 Apr 2027</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>Yesterday, 4:12 pm SGT</td><td role="cell" class="contacts"><span class="pfx">Expiry reminders to </span>it-ops@example.gov.sg</td>
-            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> expiry reminders for Clinic appointments system, staging</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Clinic appointments system, staging</span></button></td></tr>
-          <tr role="row"><th scope="row" role="rowheader">Vaccination receipts</th><td role="cell"><span class="pfx">Key </span><code>pw_…c09d3</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip">Expires 2 May 2027</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>Never</td><td role="cell" class="contacts"><span class="pfx">Expiry reminders to </span>officer@example.gov.sg</td>
-            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> expiry reminders for Vaccination receipts</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Vaccination receipts</span></button></td></tr>
-          <tr role="row"><th scope="row" role="rowheader">Old receipts integration</th><td role="cell"><span class="pfx">Key </span><code>pw_…71fa0</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip chip--bad"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Expired 3 Oct 2026</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>Fri 2 Oct 2026, 11:58 pm SGT</td><td role="cell" class="contacts"><span class="pfx">Expiry reminders to </span>officer@example.gov.sg</td>
-            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> expiry reminders for Old receipts integration</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Old receipts integration</span></button></td></tr>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Label</th><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Expiry</th><th scope="col" role="columnheader">Last used</th><th scope="col" role="columnheader">Contacts</th><th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody role="rowgroup" data-show="full create create-error create-busy created created-copied copy-failed created-unticked created-ticked edit edit-error delete delete-busy">
+          <tr role="row"><th scope="row" role="rowheader">Clinic appointments system, production</th><td role="cell"><span class="pfx">Key </span><code>pw_…3b6d2</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip chip--warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Expires in 12 days</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>2 minutes ago</td><td role="cell" class="contacts"><span class="pfx">Contacts </span>it-ops@example.gov.sg<br>vendor-support@example.com</td>
+            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> contacts for Clinic appointments system, production</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Clinic appointments system, production</span></button></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">Clinic appointments system, staging</th><td role="cell"><span class="pfx">Key </span><code>pw_…4e8a1</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip">Expires 14 Apr 2027</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>Yesterday, 4:12 pm SGT</td><td role="cell" class="contacts"><span class="pfx">Contacts </span>it-ops@example.gov.sg</td>
+            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> contacts for Clinic appointments system, staging</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Clinic appointments system, staging</span></button></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">Vaccination receipts</th><td role="cell"><span class="pfx">Key </span><code>pw_…c09d3</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip">Expires 2 May 2027</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>Never</td><td role="cell" class="contacts"><span class="pfx">Contacts </span>officer@example.gov.sg</td>
+            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> contacts for Vaccination receipts</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Vaccination receipts</span></button></td></tr>
+          <tr role="row"><th scope="row" role="rowheader">Old receipts integration</th><td role="cell"><span class="pfx">Key </span><code>pw_…71fa0</code></td><td role="cell"><span class="pfx">Expiry </span><span class="chip chip--bad"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Expired 3 Oct 2026</span></td><td role="cell" class="muted"><span class="pfx">Last used </span>Fri 2 Oct 2026, 11:58 pm SGT</td><td role="cell" class="contacts"><span class="pfx">Contacts </span>officer@example.gov.sg</td>
+            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> contacts for Old receipts integration</span></button><button class="btn btn--sm btn--quiet danger" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Delete<span class="visually-hidden"> Old receipts integration</span></button></td></tr>
       </tbody>
       <tbody data-show="loading"><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 70%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 70%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 70%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr></tbody>
     </table>
   </div>
-  <p class="muted small" data-show="full create create-error create-busy created created-copied created-unticked created-ticked edit edit-error delete delete-busy">Postman shows only the last 5 characters of a key. Keep the whole key in your system’s secrets store.</p>
+  <p class="muted small" data-show="full create create-error create-busy created created-copied copy-failed created-unticked created-ticked edit edit-error delete delete-busy">Postman shows only the last 5 characters of a key. Keep the whole key in your system’s secrets store.</p>
   <div class="note note--error" role="alert" data-show="error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p>We couldn’t load your API keys. Check your connection and try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div>
   <section class="first" data-show="empty" aria-labelledby="first-h">
     <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg></p></div>
     <div>
       <h2 id="first-h">Send email from your agency’s systems</h2>
-      <p>An API key lets a system, like an appointments or payments system, send email through Postman without anyone signing in. Each key works for 6 months, and Postman reminds the contacts you choose before it expires.</p>
+      <p>An API key lets a system, like an appointments or payments system, send email through Postman without anyone signing in. Each key works for 6 months; this page warns you when one is about to expire.</p>
       <p>You only need one if a developer or vendor has asked for it. <a class="link" href="#">Read the API guide</a></p>
       <button class="btn btn--primary btn--lg" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Create an API key</button>
     </div>
@@ -99,23 +101,23 @@
 
 <div class="scrim" data-show="create create-error create-busy edit edit-error">
   <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="ck-h">
-    <header><h2 class="title" id="ck-h"><span data-show="create create-error create-busy">Create an API key</span><span data-show="edit edit-error">Edit expiry reminders</span></h2>
+    <header><h2 class="title" id="ck-h"><span data-show="create create-error create-busy">Create an API key</span><span data-show="edit edit-error">Edit contacts</span></h2>
       <p data-show="edit edit-error">Clinic appointments system, production</p></header>
     <form class="sheet__body" action="#" novalidate>
       <div class="field-row" data-show="create create-error create-busy">
         <label for="kl">Label</label>
         <p class="hint" id="kl-hint">So you can tell your keys apart. Name the system and where it runs, like “Clinic appointments system, production”.</p>
         <p class="err" id="kl-err" data-show="create-error">Enter a label.</p>
-        <input class="input" id="kl" aria-describedby="kl-hint" value="Clinic appointments system, production" data-hide="create-error">
+        <input class="input" id="kl" maxlength="255" aria-describedby="kl-hint" value="Clinic appointments system, production" data-hide="create-error">
         <input class="input" aria-label="Label" aria-invalid="true" aria-describedby="kl-hint kl-err" value="" data-show="create-error">
       </div>
       <div class="field-row">
-        <label for="kc">Expiry reminders to</label>
-        <p class="hint" id="kc-hint">Email addresses of the people who look after this system, one per line, up to 10. Postman emails them before the key expires.</p>
+        <label for="kc">Contacts</label>
+        <p class="hint" id="kc-hint">Who looks after the system that uses this key: one email address per line, up to 10. Postman contacts them about this key.</p>
         <p class="err" id="kc-err" data-show="create-error edit-error">“vendor-support@example” isn’t a valid email address. Use the format name@example.com.</p>
         <textarea class="input" id="kc" rows="3" aria-describedby="kc-hint" data-hide="create-error edit-error">it-ops@example.gov.sg
 vendor-support@example.com</textarea>
-        <textarea class="input" rows="3" aria-label="Expiry reminders to" aria-invalid="true" aria-describedby="kc-hint kc-err" data-show="create-error edit-error">it-ops@example.gov.sg
+        <textarea class="input" rows="3" aria-label="Contacts" aria-invalid="true" aria-describedby="kc-hint kc-err" data-show="create-error edit-error">it-ops@example.gov.sg
 vendor-support@example</textarea>
       </div>
     </form>
@@ -126,16 +128,17 @@ vendor-support@example</textarea>
   </section>
 </div>
 
-<div class="scrim" data-show="created created-copied created-unticked created-ticked">
+<div class="scrim" data-show="created created-copied copy-failed created-unticked created-ticked">
   <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="sk-h" aria-describedby="sk-d">
     <header><h2 class="title" id="sk-h">Copy your new API key</h2><p>Clinic appointments system, production. Works until 19 May 2027.</p></header>
     <div class="sheet__body">
       <div class="note note--warn" id="sk-d"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><p><strong>This is the only time you’ll see this key.</strong> Put it in your system’s secrets store now, or give it to your developer through a safe channel. Don’t send it by email or chat. If you lose it, create a new key and delete this one.</p></div>
       <div class="field-row">
         <label for="kv">API key</label>
-        <div class="keybox"><textarea class="input mono keyval" id="kv" readonly rows="2" spellcheck="false">pw_3f9a1c07be52d4e8_8c1e5f0a7b3d29e6c4f18a0b7d6e3c925f4a1b8e0d7c6f3a29b5e4d1c8a7f0e3b6d2</textarea>
+        <div class="keybox"><textarea class="input mono keyval" id="kv" readonly rows="2" spellcheck="false" autocomplete="off" autocorrect="off">pw_3f9a1c07be52d4e8_8c1e5f0a7b3d29e6c4f18a0b7d6e3c925f4a1b8e0d7c6f3a29b5e4d1c8a7f0e3b6d2</textarea>
           <button class="btn" type="button" data-hide="created-copied created-ticked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 10.5V3a.5.5 0 0 1 .5-.5H11" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Copy key</button><button class="btn" type="button" data-show="created-copied created-ticked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Copied</button></div>
         <p class="status-line" role="status" data-show="created-copied">Copied to your clipboard.</p>
+        <p class="status-line status-line--warn" role="status" data-show="copy-failed">Couldn’t copy. The key is selected: press Ctrl+C (⌘C on a Mac).</p>
       </div>
       <div class="gate">
         <p class="err" id="tick-err" data-show="created-unticked">Tick the box to show you’ve saved the key.</p>
@@ -161,7 +164,7 @@ vendor-support@example</textarea>
       <button class="btn btn--primary btn--lg btn--danger" type="button" aria-disabled="true" data-show="delete-busy"><span class="spinner" aria-hidden="true"></span>Deleting…</button></div></div>
   </section>
 </div>
-<script>if ('create create-error create-busy created created-copied created-unticked created-ticked edit edit-error delete delete-busy'.split(' ').includes(location.hash.slice(1))) document.querySelector('main').inert = true;</script>
+<script>if ('create create-error create-busy created created-copied copy-failed created-unticked created-ticked edit edit-error delete delete-busy'.split(' ').includes(location.hash.slice(1))) document.querySelector('main').inert = true;</script>
 <footer class="footer">
   <div class="container">
     <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>

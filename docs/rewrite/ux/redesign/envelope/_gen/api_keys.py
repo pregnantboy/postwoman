@@ -2,10 +2,10 @@
 (list, delete confirm), `CreateUpdateModal.tsx` (label and contacts), `CopyModal.tsx` (shown once)."""
 from common import *
 
-STATES = ['full', 'loading', 'error', 'empty', 'create', 'create-error', 'create-busy', 'created', 'created-copied', 'created-unticked',
+STATES = ['full', 'loading', 'error', 'empty', 'create', 'create-error', 'create-busy', 'created', 'created-copied', 'copy-failed', 'created-unticked',
           'created-ticked', 'edit', 'edit-error', 'delete', 'delete-busy']
 DIALOGS = ' '.join(STATES[4:])
-SHOWN = 'created created-copied created-unticked created-ticked'
+SHOWN = 'created created-copied copy-failed created-unticked created-ticked'
 PLUS = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>'
 TRASH = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
 COPY = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 10.5V3a.5.5 0 0 1 .5-.5H11" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
@@ -25,8 +25,8 @@ def badge(cls, text):
 
 
 rows = ''.join(f'''
-          <tr role="row"><th scope="row" role="rowheader">{l}</th><td role="cell"><span class="pfx">Key </span><code>pw_…{f}</code></td><td role="cell"><span class="pfx">Expiry </span>{badge(c, t)}</td><td role="cell" class="muted"><span class="pfx">Last used </span>{u}</td><td role="cell" class="contacts"><span class="pfx">Expiry reminders to </span>{m.replace(', ', '<br>')}</td>
-            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> expiry reminders for {l}</span></button><button class="btn btn--sm btn--quiet danger" type="button">{TRASH}Delete<span class="visually-hidden"> {l}</span></button></td></tr>''' for l, f, c, t, d, u, m in KEYS)
+          <tr role="row"><th scope="row" role="rowheader">{l}</th><td role="cell"><span class="pfx">Key </span><code>pw_…{f}</code></td><td role="cell"><span class="pfx">Expiry </span>{badge(c, t)}</td><td role="cell" class="muted"><span class="pfx">Last used </span>{u}</td><td role="cell" class="contacts"><span class="pfx">Contacts </span>{m.replace(', ', '<br>')}</td>
+            <td role="cell" class="acts"><button class="btn btn--sm" type="button">Edit<span class="visually-hidden"> contacts for {l}</span></button><button class="btn btn--sm btn--quiet danger" type="button">{TRASH}Delete<span class="visually-hidden"> {l}</span></button></td></tr>''' for l, f, c, t, d, u, m in KEYS)
 skel = ''.join('<tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 70%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 8rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr>' for _ in range(3))
 LIST = 'full ' + DIALOGS
 
@@ -40,7 +40,7 @@ body = f'''<main id="main" class="container">
   <div class="note note--warn" data-show="{LIST}">{WARN}<p>1 key expires in 12 days: <strong>Clinic appointments system, production</strong>. Create a new key, switch your system to it, then delete the old one.</p></div>
   <div class="table-card" data-show="{LIST} loading">
     <table class="tbl" role="table" aria-label="Your API keys">
-      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Label</th><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Expiry</th><th scope="col" role="columnheader">Last used</th><th scope="col" role="columnheader">Expiry reminders to</th><th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Label</th><th scope="col" role="columnheader">Key</th><th scope="col" role="columnheader">Expiry</th><th scope="col" role="columnheader">Last used</th><th scope="col" role="columnheader">Contacts</th><th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th></tr></thead>
       <tbody role="rowgroup" data-show="{LIST}">{rows}
       </tbody>
       <tbody data-show="loading">{skel}</tbody>
@@ -52,7 +52,7 @@ body = f'''<main id="main" class="container">
     <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark">{MARK}</p></div>
     <div>
       <h2 id="first-h">Send email from your agency’s systems</h2>
-      <p>An API key lets a system, like an appointments or payments system, send email through Postman without anyone signing in. Each key works for 6 months, and Postman reminds the contacts you choose before it expires.</p>
+      <p>An API key lets a system, like an appointments or payments system, send email through Postman without anyone signing in. Each key works for 6 months; this page warns you when one is about to expire.</p>
       <p>You only need one if a developer or vendor has asked for it. <a class="link" href="#">Read the API guide</a></p>
       <button class="btn btn--primary btn--lg" type="button">{PLUS}Create an API key</button>
     </div>
@@ -61,23 +61,23 @@ body = f'''<main id="main" class="container">
 
 <div class="scrim" data-show="create create-error create-busy edit edit-error">
   <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="ck-h">
-    <header><h2 class="title" id="ck-h"><span data-show="create create-error create-busy">Create an API key</span><span data-show="edit edit-error">Edit expiry reminders</span></h2>
+    <header><h2 class="title" id="ck-h"><span data-show="create create-error create-busy">Create an API key</span><span data-show="edit edit-error">Edit contacts</span></h2>
       <p data-show="edit edit-error">Clinic appointments system, production</p></header>
     <form class="sheet__body" action="#" novalidate>
       <div class="field-row" data-show="create create-error create-busy">
         <label for="kl">Label</label>
         <p class="hint" id="kl-hint">So you can tell your keys apart. Name the system and where it runs, like “Clinic appointments system, production”.</p>
         <p class="err" id="kl-err" data-show="create-error">Enter a label.</p>
-        <input class="input" id="kl" aria-describedby="kl-hint" value="Clinic appointments system, production" data-hide="create-error">
+        <input class="input" id="kl" maxlength="255" aria-describedby="kl-hint" value="Clinic appointments system, production" data-hide="create-error">
         <input class="input" aria-label="Label" aria-invalid="true" aria-describedby="kl-hint kl-err" value="" data-show="create-error">
       </div>
       <div class="field-row">
-        <label for="kc">Expiry reminders to</label>
-        <p class="hint" id="kc-hint">Email addresses of the people who look after this system, one per line, up to 10. Postman emails them before the key expires.</p>
+        <label for="kc">Contacts</label>
+        <p class="hint" id="kc-hint">Who looks after the system that uses this key: one email address per line, up to 10. Postman contacts them about this key.</p>
         <p class="err" id="kc-err" data-show="create-error edit-error">“vendor-support@example” isn’t a valid email address. Use the format name@example.com.</p>
         <textarea class="input" id="kc" rows="3" aria-describedby="kc-hint" data-hide="create-error edit-error">it-ops@example.gov.sg
 vendor-support@example.com</textarea>
-        <textarea class="input" rows="3" aria-label="Expiry reminders to" aria-invalid="true" aria-describedby="kc-hint kc-err" data-show="create-error edit-error">it-ops@example.gov.sg
+        <textarea class="input" rows="3" aria-label="Contacts" aria-invalid="true" aria-describedby="kc-hint kc-err" data-show="create-error edit-error">it-ops@example.gov.sg
 vendor-support@example</textarea>
       </div>
     </form>
@@ -95,9 +95,10 @@ vendor-support@example</textarea>
       <div class="note note--warn" id="sk-d">{WARN}<p><strong>This is the only time you’ll see this key.</strong> Put it in your system’s secrets store now, or give it to your developer through a safe channel. Don’t send it by email or chat. If you lose it, create a new key and delete this one.</p></div>
       <div class="field-row">
         <label for="kv">API key</label>
-        <div class="keybox"><textarea class="input mono keyval" id="kv" readonly rows="2" spellcheck="false">{KEY}</textarea>
+        <div class="keybox"><textarea class="input mono keyval" id="kv" readonly rows="2" spellcheck="false" autocomplete="off" autocorrect="off">{KEY}</textarea>
           <button class="btn" type="button" data-hide="created-copied created-ticked">{COPY}Copy key</button><button class="btn" type="button" data-show="created-copied created-ticked">{CHECK}Copied</button></div>
         <p class="status-line" role="status" data-show="created-copied">Copied to your clipboard.</p>
+        <p class="status-line status-line--warn" role="status" data-show="copy-failed">Couldn’t copy. The key is selected: press Ctrl+C (⌘C on a Mac).</p>
       </div>
       <div class="gate">
         <p class="err" id="tick-err" data-show="created-unticked">Tick the box to show you’ve saved the key.</p>
@@ -154,6 +155,8 @@ css = '''  .lede { max-width: 72ch; color: var(--color-ink-2); margin: calc(-1 *
   .keybox .input { flex: 1; font-size: var(--text-sm); }
   .keyval { word-break: break-all; resize: none; line-height: 1.5; }
   .status-line { color: var(--color-ok); font-size: var(--text-sm); font-weight: 600; }
+  .status-line--warn { color: var(--color-warn); }
+  body[data-state=copy-failed] .keyval { background: var(--color-accent-soft); outline: 2px solid var(--color-focus); }
   .gate { display: grid; gap: var(--space-xs); padding: var(--space-md); border-radius: var(--radius-card); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); }
   .check { display: flex; gap: var(--space-xs); align-items: center; font-weight: 600; }
   .check input { accent-color: var(--color-accent); width: 20px; height: 20px; margin: 0; }

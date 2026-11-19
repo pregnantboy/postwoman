@@ -6,8 +6,8 @@ STATES = ['loading', 'firstfail', '9a', '9a-slow', '9b', '9c', '9d', '9e', '9e-p
           'stop-confirm', 'stop-failed', 'stopping', 'stopped', 'resume-confirm', 'resume-failed', 'halting', 'halted',
           'report-downloading', 'report-deleted', 'stop-noreply',
           # UX-63 (S-054, SA-60): scheduled, change the time, cancel back to draft
-          'scheduled', 'scheduled-list', 'reschedule', 'reschedule-past', 'cancel-confirm', 'cancel-failed', 'cancel-too-late']
-EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
+          'scheduled', 'scheduled-list', 'reschedule', 'reschedule-past', 'cancel-confirm', 'cancel-failed', 'cancel-too-late', 'reschedule-too-late']
+EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late reschedule-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
 DIALOG = 'stop-confirm stop-failed resume-confirm resume-failed reschedule reschedule-past cancel-confirm cancel-failed'
 SCHED = 'scheduled scheduled-list'
 CLOCK = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
@@ -100,6 +100,7 @@ body = f'''<main id="main" class="container">
         <p data-show="{SCHED}">Until it starts, you can change the time or cancel. To edit the email, cancel the schedule: the campaign goes back to draft.</p>
         <div class="acts" data-show="{SCHED}"><button class="btn" type="button">{CLOCK}Change time</button><button class="btn" type="button">Cancel schedule</button></div>
         <div class="note" id="toolate" tabindex="-1" data-show="cancel-too-late">{INFO}<p>Sending started before your cancel reached us, so the schedule wasn’t cancelled. You can stop sending once it’s under way.</p></div>
+        <div class="note" tabindex="-1" data-show="reschedule-too-late">{INFO}<p>Sending started before your new time reached us, so it’s sending now. You can stop sending once it’s under way.</p></div>
         <h2 id="run-h" tabindex="-1" data-show="9a 9a-slow">Starting…</h2>
         <h2 data-show="9b 9c">Sending: 1,250 of 4,812 done</h2>
         <h2 data-show="9d">Sent to 4,812 of 4,812</h2>
@@ -198,7 +199,7 @@ body = f'''<main id="main" class="container">
       <a class="btn btn--sm" href="#" target="_blank" rel="noopener" data-show="{SENT}">Tell us how this went<span class="visually-hidden"> (opens a form in a new tab)</span></a>
     </aside>
   </div>
-<p class="visually-hidden" role="status"><span data-show="cancel-too-late">Sending started before your cancel reached us.</span><span data-show="9b">Sending started.</span><span data-show="9c firstfail">Couldn’t refresh. Retrying.</span><span data-show="9d">Sending finished. Sent to 4,812 of 4,812.</span><span data-show="9e">Sending finished. Sent to 4,800 of 4,812.</span><span data-show="9e-problems">Sending finished. Sent to 4,795 of 4,812.</span><span data-show="9f">Sending finished. Nobody was left to send to.</span><span data-show="stopping">Stopping.</span><span data-show="stopped">Sending stopped. Sent to 1,262 of 4,812.</span><span data-show="halting">Sending halted: too many emails bounced.</span><span data-show="halted">You can resume sending now.</span><span data-show="report-downloading">Downloading the report.</span></p>
+<p class="visually-hidden" role="status"><span data-show="cancel-too-late">Sending started before your cancel reached us.</span><span data-show="reschedule-too-late">Sending started before your new time reached us.</span><span data-show="9b">Sending started.</span><span data-show="9c firstfail">Couldn’t refresh. Retrying.</span><span data-show="9d">Sending finished. Sent to 4,812 of 4,812.</span><span data-show="9e">Sending finished. Sent to 4,800 of 4,812.</span><span data-show="9e-problems">Sending finished. Sent to 4,795 of 4,812.</span><span data-show="9f">Sending finished. Nobody was left to send to.</span><span data-show="stopping">Stopping.</span><span data-show="stopped">Sending stopped. Sent to 1,262 of 4,812.</span><span data-show="halting">Sending halted: too many emails bounced.</span><span data-show="halted">You can resume sending now.</span><span data-show="report-downloading">Downloading the report.</span></p>
 </main>
 <div class="scrim" data-show="{DIALOG}">
   <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="stop-h" aria-describedby="stop-d" data-show="stop-confirm stop-failed">

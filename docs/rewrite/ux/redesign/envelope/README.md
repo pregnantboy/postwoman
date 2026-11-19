@@ -596,7 +596,7 @@ regenerated in this round still show one link in their shots.
 
 | Screen | File | States |
 |---|---|---|
-| Lists index | `lists.html` | `full` (6 lists: Name, Recipients, Unsubscribed, Last updated, Used by: scheduled or sending campaigns only, SA-59 §9), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a list name."), `create-busy` |
+| Lists index | `lists.html` | `full` (6 lists: Name, Recipients, Unsubscribed, Last updated, Used by: scheduled, sending and draft campaigns, SA-59 e5d26be), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a list name."), `create-busy` |
 | A list | `lists.html` | `detail` (count, Columns, Used by, Recent campaigns, Created/Updated, Recipients tab with Find and pages), `detail-loading`, `detail-empty` (just created), `detail-unsub` (Unsubscribed tab: address, when, from which campaign, reason), `saved` ("Added 120 recipients. The list now has 4,932.") |
 | Add or replace | `lists.html` | `add` (upload), `add-paste`, `add-checking`, `add-error` (no recipient column), `diff-add`, `diff-replace`, `diff-saving` |
 | Delete | `lists.html` | `delete` (names the list, the count and the draft that loses its recipients), `delete-busy`, `delete-blocked` (a scheduled campaign uses it) |
@@ -624,7 +624,7 @@ regenerated in this round still show one link in their shots.
    unsubscribe: someone who unsubscribes from a list gets no more emails sent to it." Empty: "Keep a list of people you
    email often" / "Upload your recipients once, then pick the list when you send a campaign. Each list has its own
    unsubscribe, so people who unsubscribe from a list don't get its next email." "Create a list". Used by values:
-   "Scheduled: <campaign>", "Sending: <campaign>", "Not in use".
+   "Scheduled: <campaign>", "Sending: <campaign>", "1 draft", "Not in use".
 2. Create: "List name", "Only you see this. For example "Flu jab reminders".", "You add recipients next.", "Enter a list name."
 3. List page: "On this list", "27 of them unsubscribed from this list, so campaigns to it skip them.", "Nobody yet",
    "Columns", "Campaigns to this list can use these as fields, like {{name}}.", "None yet. They come from your first
@@ -640,7 +640,7 @@ regenerated in this round still show one link in their shots.
    Repeated in your file) with their lines, "After this, the list has 4,932 recipients. Columns stay the same:",
    "Campaigns already scheduled to this list send to whoever is on it when sending starts."
 5. Delete: "Delete Flu jab reminders?", "This deletes the list and its 4,812 recipients. You can't undo this.",
-   "Drafts that use this list will need new recipients before they can be sent.", "Reports of campaigns already
+   "1 draft uses this list: <name>. It will have no recipients until you choose some.", "Reports of campaigns already
    sent to this list are kept.", "Keep the list"; blocked: "You can't delete this list yet", "<campaign> is scheduled to
    send to this list on <time>.", "Cancel its schedule first, or wait until it has finished sending.", "Go to <campaign>".
 6. Campaign: "Choose recipients" replaces "Upload recipients" (dialog title and the To button); "Change recipients"
@@ -660,9 +660,7 @@ regenerated in this round still show one link in their shots.
    summary doesn't mention them).
 4. Delete: what happens to the list's unsubscribes? If they go with the list, a re-created list emails them again.
    Drawn copy is silent; it needs a rule before build.
-5. Delete with a draft using the list: drawn as allowed ("Drafts that use this list will need new recipients before
-   they can be sent.", SA-59's `list_missing` blocker); the detail API returns only scheduled and sending campaigns, so
-   the confirm doesn't name drafts.
+5. Delete with a draft using the list: drawn as allowed; the confirm names the draft (SA-59 `list_missing` blocker).
 6. Removing one member, and downloading the list as CSV (ADR-0003 §1 mentions both): not drawn, not in S-042's AC.
 7. Default source in "Choose recipients": the mailing list when the officer has any (drawn), or the last one used.
 8. Confirm sheet and status envelope for a list campaign: "from flu-oct.csv" becomes "from the list Flu jab
@@ -751,3 +749,46 @@ delete (above). "Contacts" is renamed "Expiry reminders to" because that is all 
 restrict domains (any address, as legacy). (3) The 30-day note threshold matches S-081's first reminder; S-081 isn't
 scheduled, so until then the note and badge are the only warning. (4) Where the API guide lives (docs link target) is
 open.
+
+## Review round: FE-115, FE-109, SA-63 on UX-62..UX-64
+
+Changes made (no ruling needed; they follow SA-59 bb67086/e5d26be, SA-60 bfce478, SA-61 e7fc5e0 or buildability):
+
+- **lists.html**
+  - "Repeated in your file" keeps the first row, as the import does (`packages/core/src/recipients/import.ts`).
+  - Members and Unsubscribed tabs page with Previous and Next only ("1 to 5 of 4,812"); page numbers need OFFSET, slow at 1M.
+  - New **Remove recipients** (SA-59's third mode, how one member or a halt's bounced addresses come off a list):
+    `remove` (paste, or upload a CSV; only addresses used), `diff-remove` (On the list 3, Not on the list 2, Unsubscribed
+    1 "stay unsubscribed"), "Remove 3 recipients".
+  - `diff-replace` shows the column change: "New column: ward. No longer on the list: date. Campaigns to this list that
+    use {{date}} will be flagged." Add keeps missing columns and adds new ones (blank for existing members); a paste
+    blanks nothing (SA-59 Q-L4 as revised).
+  - `list-changed` (409 `list_changed`): "This list changed after your file was checked. Nothing was saved." with "Check
+    the file again".
+  - `applying`: saving is a background job, so after Save the dialog closes and the list shows "Saving your changes to
+    this list… A large list can take a minute. You can leave this page; the list shows the changes when it's done." Add,
+    Replace and Remove are hidden while it runs; the page shows the same note after a reload while the import is `applying`.
+  - `delete-list-busy` (409 `list_busy`): "This list is being updated, so it wasn't deleted. Try again in a minute, once
+    the changes are saved."
+  - Drafts are back in Used by and the delete confirm (SA-59 e5d26be), reverting part of 8afa566.
+- **status.html**
+  - `reschedule-too-late` (409 `already_started` on Change time): Starting with "Sending started before your new time
+    reached us, so it's sending now. You can stop sending once it's under way."
+  - Not drawn, behaviour: 409 `not_scheduled` on Cancel or Change time (another tab cancelled) closes the sheet and
+    reloads onto the draft compose window with "This schedule was already cancelled, so the campaign is a draft again."
+    (never `cancel-failed`).
+  - Once the scheduled time passes, the page shows Starting by itself and polls every 5 s until the campaign leaves
+    `scheduled` (SA-60 §6); if Postman was down past the time, Starting stays until it recovers (Q-S1).
+- **list.html:** the Scheduled chip has no clock icon (colour and the word carry it; saves ~0.3 kB on `/`).
+- **api-keys.html**
+  - `copy-failed`: "Couldn't copy. The key is selected: press Ctrl+C (⌘C on a Mac)." with the key selected.
+  - The key box has `spellcheck`, `autocomplete` and `autocorrect` off and no form (cloud spell checkers, form restore).
+  - "Expiry reminders to" is back to **Contacts**: S-081 isn't scheduled, so nothing emails them in wave 2. Hint: "Who looks
+    after the system that uses this key: one email address per line, up to 10. Postman contacts them about this key."
+    The empty state no longer promises reminders. Add "and reminds them before it expires" when S-081 lands.
+  - Label has `maxlength="255"`. An 11th contact: "Enter up to 10 email addresses." (copy only, the `create-error` layout).
+  - Last used "Never" is drawn (Vaccination receipts); times are minute-grained ("2 minutes ago"), never seconds.
+  - No `beforeunload` prompt: the dialog says to create a new key if this one is lost.
+
+Open for the PM: FE-109's count clash (D-102 (7) folds skipped rows into Failed, while S-061's "Not sent to" table shows
+them separately); the "Removed from the list" download (needs a new route); Remove mode in or out.
