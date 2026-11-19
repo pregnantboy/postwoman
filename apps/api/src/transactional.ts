@@ -95,33 +95,27 @@ export function parseSend(raw: unknown): transactional.SendRequest {
 }
 
 const MAX_FIELDS = 20; // legacy's 11 fields, repeated cc/bcc keys aside
-const MAX_MULTIPART_BYTES = 10 * 1024 * 1024; // the JSON and urlencoded limit (BODY_LIMIT, app.ts)
-const tooLarge = () => new AppError(413, 'payload_too_large', 'Request body is too large');
+const tooManyFields = () => new AppError(413, 'payload_too_large', 'Request body has too many fields');
 
 /**
  * Multipart fields only (busboy, D-155 (4)). Each field is cut just above 1 MiB, as legacy, so an oversized body
- * gets the validation message; at most 20 fields and 10 MB in all, else 413 and nothing more is read (SA-63).
+ * gets the validation message, and at most 20 fields, else 413 and nothing more is read: so at most about 20 MiB is
+ * held, with no total byte cap, keeping legacy's 400 for an oversized body (SA-63, main's ruling).
  * A file part is the 403 at once: its stream is discarded unread (L26b).
  */
 function readMultipart(req: Request): Promise<Record<string, string | string[]>> {
   return new Promise((resolve, reject) => {
     const fields: Record<string, string | string[]> = {};
     let file = false;
-    let bytes = 0;
     let over = false;
     const stop = () => {
       if (over) return;
       over = true;
       req.unpipe(bb);
       req.resume(); // drained, not kept
-      reject(tooLarge());
+      reject(tooManyFields());
     };
-    if (Number(req.get('content-length') ?? 0) > MAX_MULTIPART_BYTES) return reject(tooLarge());
     const bb = busboy({ headers: req.headers, limits: { fieldSize: BODY_MAX + 1, fields: MAX_FIELDS, fileSize: 0 } });
-    req.on('data', (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes > MAX_MULTIPART_BYTES) stop();
-    });
     bb.on('fieldsLimit', stop);
     bb.on('file', (_name, stream) => {
       file = true;

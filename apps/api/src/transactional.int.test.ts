@@ -217,13 +217,12 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
     expect(await rows()).toHaveLength(0);
   });
 
-  it('#9 a body over 1 MB as multipart is 400 (445); a request over 10 MB is 413, not legacy\'s truncated 400 (460; SA-63)', async () => {
-    const res = await send({ ...VALID, body: 'a'.repeat(1024 * 1024 * 5) }, { as: 'multipart' });
-    expect(res.status).toBe(400);
-    expect(await json(res)).toStrictEqual({ code: 'api_validation', message: BODY_TOO_LARGE });
-    const big = await send({ ...VALID, body: 'a'.repeat(1024 * 1024 * 15) }, { as: 'multipart' });
-    expect(big.status).toBe(413);
-    expect(await json(big)).toStrictEqual({ code: 'payload_too_large', message: 'Request body is too large' });
+  it('#9 a body over 1 MB as multipart is 400, also when far over (truncated) (445, 460)', async () => {
+    for (const mb of [5, 15]) {
+      const res = await send({ ...VALID, body: 'a'.repeat(1024 * 1024 * mb) }, { as: 'multipart' });
+      expect(res.status).toBe(400);
+      expect(await json(res)).toStrictEqual({ code: 'api_validation', message: BODY_TOO_LARGE });
+    }
     expect(mail).toHaveLength(0);
     expect(await rows()).toHaveLength(0);
   });
@@ -244,11 +243,14 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
   });
 
   // #11, #13, #14 (491, 578-866): legacy accepted attachments only from an officer's own verified address. D-155 (4)
-  // rules Q-A1 (a): the shared sender is the only sender, so every file part is the 403 (attachments move to S-090).
-  it('#11/#13 any attachment is 403, whatever the from or count (D-155 (4))', async () => {
+  // rules Q-A1 (a): the shared sender is the only sender, so every file part is the 403 (attachments move to S-090),
+  // oversized ones included (legacy's 413 needed a verified sender first).
+  it('#11/#13/#14 any attachment is 403, whatever the from, size or count (D-155 (4))', async () => {
     const cases: Opts['files'][] = [
       [{ name: 'invalid.exe', data: Buffer.alloc(1024 * 1024, '.') }],
       [{ name: 'hi.txt', data: Buffer.from('a') }, { name: 'hey.txt', data: Buffer.from('b') }],
+      [{ name: 'too big.txt', data: Buffer.alloc(10 * 1024 * 1024, '.') }],
+      Array.from({ length: 6 }, (_, i) => ({ name: `attachment${i + 1}`, data: Buffer.alloc(1.9 * 1024 * 1024, '.') })),
     ];
     for (const files of cases) {
       for (const from of [DEFAULT_FROM, `User <${USER_EMAIL}>`]) {
@@ -256,16 +258,6 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
         expect(res.status).toBe(403);
         expect((await json(res)).code).toBe('unauthorized');
       }
-    }
-    expect(mail).toHaveLength(0);
-  });
-
-  it('#14 attachments over 10 MB, one or together, are 413 as legacy (729, 757), from the 10 MB request cap (SA-63)', async () => {
-    for (const files of [
-      [{ name: 'too big.txt', data: Buffer.alloc(10 * 1024 * 1024, '.') }],
-      Array.from({ length: 6 }, (_, i) => ({ name: `attachment${i + 1}`, data: Buffer.alloc(1.9 * 1024 * 1024, '.') })),
-    ]) {
-      expect((await send(VALID, { as: 'multipart', files })).status).toBe(413);
     }
     expect(mail).toHaveLength(0);
   });
