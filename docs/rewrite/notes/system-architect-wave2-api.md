@@ -169,10 +169,13 @@ email the citizen twice; the row we already write is the durable record.
   unique index `(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL`. Step 4 inserts `ON CONFLICT DO NOTHING`; on
   conflict, read that row:
   - different `request_hash` → 409 `idempotency_key_reused`;
-  - `UNSENT` with no `error_code` (another request is sending it) → 409 `idempotency_in_progress`, `Retry-After: 1`;
+  - `UNSENT` with no `error_code` (another request is sending it) → 409 `idempotency_in_progress`, `Retry-After: 1`; if
+    it has been so for over 60 s (the api died mid-send), set `Error 500: Unconfirmed` and answer as below;
   - `ACCEPTED` or later → 201 with the row as it is now;
   - `error_code` from steps 5-8 → the same error again;
-  - `error_code` `Error 503: Not sent` (SES definitely didn't take it, §4.7) → send again on the same row;
+  - `error_code` `Error 503: Not sent` (SES definitely didn't take it, §4.7) → send again on the same row, after claiming it
+    in a short transaction (`UPDATE … SET error_code = NULL WHERE id = $1 AND error_code = 'Error 503: Not sent'`), so two
+    concurrent replays can't both send: the one that updates no row answers 409 `idempotency_in_progress`;
   - `error_code` `Error 500: Unconfirmed` → the same 500; a later SES event fills in the status.
 - A key is used once per officer for good (rows are never deleted). Simpler than a 24-hour window and never weaker.
 
@@ -297,5 +300,9 @@ CREATE INDEX transactional_emails_body_due_idx ON transactional_emails (created_
   unless you want transactional and campaign data treated alike.
 - **Q-A4** Notification contacts: any address (legacy), or `.gov.sg` only? Recommended any (agencies use vendor contacts);
   they get only S-081's expiry reminders.
+- **Q-A6** A contract break for some integrators: legacy let an agency send as its officer's verified own address (with
+  attachments); Postwoman refuses any `from` but the shared sender (D-052), so those integrations get 400 `invalid_from_address`
+  (fixture 5). D-045 promised "only base URL and key change". Not a design choice here, but it belongs in the integrators'
+  cutover notice (S-112) and in S-090's priority.
 - **Q-A5** Show "Last used" in the API keys list? The data is there (§3.1); UX-64 doesn't list it. Recommended yes (it's how
   an officer spots a forgotten or leaked key).
