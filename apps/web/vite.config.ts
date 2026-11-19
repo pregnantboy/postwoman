@@ -25,6 +25,9 @@ const precompress = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), precompress()],
+  // Everything `/` loads statically in one file (IE-57, infra.md §1.2 (14)): otherwise each lazy route that shares an
+  // entry module splits it into its own small chunk, all still loaded on `/` (FE-116: +1.2 kB of overhead).
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'app', tags: ['$initial'] }] } } } },
   // Shared shapes from source, so the web build needs no workspace build first (CI e2e job).
   resolve: {
     alias: {
