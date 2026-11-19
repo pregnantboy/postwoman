@@ -56,8 +56,12 @@ upload, and the real delivery state is shown, never an optimistic one.
   with confirmation, sending status with delivery, bounce and complaint counts, citizen email theme.
 - Built and tested in P0 wave 1 (D-146 to D-152): stop and resume, auto-halt on
   bounces, delivery report CSV, global blacklist, one-click unsubscribe with a no-JS citizen page.
-- Planned (backlog): schedule, mailing lists,
-  password-protected email, programmatic API, documentation site (S-103), analytics (S-104).
+- Built and tested in P0 wave 2 (D-153 to D-157): mailing lists and choosing a list as recipients,
+  scheduling in Singapore time, live progress counts, API keys and the transactional email API (no
+  attachments yet, S-090). Copy follows "say it once" (D-156): each fact once per screen, warnings only
+  next to actions that can't be undone.
+- Planned (backlog): password-protected email (S-072, wave 3), documentation site (S-103),
+  analytics (S-104).
 - Images in a message load only from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg
   or api.postman.gov.sg over https (S-033, D-134). A draft with any other image still saves; test
   and send are held with the host named, and an image a field fills in from elsewhere is removed.
