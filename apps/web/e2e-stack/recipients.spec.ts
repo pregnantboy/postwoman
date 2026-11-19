@@ -221,9 +221,9 @@ test('review panel: left out, invalid rows, keep repeated addresses, field check
   await expect(p.getByRole('checkbox', { name: 'Keep repeated addresses' })).toBeChecked();
 
   const fields = p.getByRole('region', { name: 'Fields in your message' });
-  await expect(fields).toContainText('name found, but 1 row is empty.');
-  await expect(fields).toContainText('clinic missing. Your message uses {{clinic}}, but your file has no clinic column.');
-  await expect(fields).toContainText('Other columns in your file, not used in the message: phone.');
+  await expect(fields).toContainText('{{name}} 1 row empty.');
+  await expect(fields).toContainText('clinic not in your file. Add the column and upload again, or edit the message.');
+  await expect(fields).not.toContainText('phone'); // other columns aren't listed (UX-68)
 
   const find = p.getByRole('searchbox', { name: 'Find a recipient' });
   await find.fill('BOB@example.com');

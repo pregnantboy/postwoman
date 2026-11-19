@@ -165,9 +165,9 @@ export function ListPage() {
         </p>
       )}
 
-      <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0">
-          <section aria-label="Who is on this list" className="mb-8 grid justify-items-start gap-1 rounded-lg bg-brand-kraft px-8 py-6 shadow-envelope max-sm:px-4">
+      {/* At 320 the side (columns, used by, delete) comes after the count and before the members (UX-65 P3); wide, it's the right column. */}
+      <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section aria-label="Who is on this list" className="grid min-w-0 justify-items-start gap-1 rounded-lg bg-brand-kraft px-8 py-6 shadow-envelope max-sm:px-4">
             <span className="text-sm font-semibold">On this list</span>
             {empty ? (
               <>
@@ -187,10 +187,13 @@ export function ListPage() {
                 {list.unsubscribedCount > 0 && <p>{n(list.unsubscribedCount)} unsubscribed</p>}
               </>
             )}
-          </section>
-          {!empty && <People list={list} tab={tab} setTab={setTab} version={version} />}
-        </div>
+        </section>
         <Side list={list} onDelete={open('delete')} />
+        {!empty && (
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <People list={list} tab={tab} setTab={setTab} version={version} />
+          </div>
+        )}
       </div>
 
       <NameDialog
@@ -446,7 +449,7 @@ function Unsubscribed({ list, version }: { list: ListDetail; version: number }) 
 function Side({ list, onDelete }: { list: ListDetail; onDelete: (e: { currentTarget: HTMLElement }) => void }) {
   const h = 'text-base font-semibold';
   return (
-    <aside aria-label="About this list" className="grid justify-items-start gap-2">
+    <aside aria-label="About this list" className="grid justify-items-start gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <h2 className={h}>Columns</h2>
       {list.columns.length ? (
         <p className="flex flex-wrap gap-1">

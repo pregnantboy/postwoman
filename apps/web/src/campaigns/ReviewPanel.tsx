@@ -74,8 +74,6 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
     const columns = list ? list.columns : imp?.columns;
     const emptyOf = (f: string) => (list ? (review.fields.find((x) => x.field === f)?.empty ?? 0) : (imp?.emptyCounts[f] ?? 0));
     const fields: FieldCheck[] = current && columns ? current.map((field) => ({ field, found: columns.includes(field), empty: emptyOf(field) })) : review.fields;
-    const names = fields.map((f) => f.field);
-    const otherColumns = columns ? columns.filter((c) => c !== 'recipient' && !names.includes(c)) : review.otherColumns;
     const leftOut = leftOutCount(counts, keep);
     const csv = (kind: DownloadKind) => <a href={download(kind)}>Download (CSV)</a>;
     // Label, action, number (UX-68): what each means is under "What these mean".
@@ -192,7 +190,7 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
           )}
         </section>
 
-        <FieldChecks fields={fields} otherColumns={otherColumns} download={download} onEditMessage={editMessage} />
+        <FieldChecks fields={fields} download={download} onEditMessage={editMessage} />
         <FindRecipients campaignId={draft.id} review={review} columns={fields.filter((f) => f.found).map((f) => f.field)} collapseFirst />
       </div>
     );

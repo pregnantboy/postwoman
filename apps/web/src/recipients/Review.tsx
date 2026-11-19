@@ -145,12 +145,10 @@ function RowsTable({
 
 export function FieldChecks({
   fields,
-  otherColumns,
   download,
   onEditMessage,
 }: {
   fields: FieldCheck[];
-  otherColumns: string[];
   download: (kind: DownloadKind, field?: string) => string;
   /** Close the review panel and go to the message on the sheet (D-118 (3)). */
   onEditMessage: () => void;
@@ -173,48 +171,37 @@ export function FieldChecks({
         <ul className="m-0 grid list-none gap-2 p-0">
             {fields.map(({ field, found, empty }) => (
               <li key={field} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2">
+                {/* UX-68 (recipients.html .fields): the chip, then only what's wrong. */}
                 {!found ? (
                   <>
                     <CircleAlertIcon className="size-4 translate-y-0.5 text-danger" aria-hidden="true" />
                     <div>
-                      {code(field)} <strong>missing</strong>. Your message uses {code(`{{${field}}}`)}, but your file has no {code(field)} column. Add the column and upload the file again, or{' '}
+                      {code(field)} <strong>not in your file</strong>. Add the column and upload again, or{' '}
                       <Button variant="link" className="h-auto p-0 align-baseline text-base font-normal" onClick={onEditMessage}>
                         edit the message
                       </Button>
-                      . You can't send until this is fixed.
+                      .
                     </div>
                   </>
                 ) : empty ? (
                   <>
                     <TriangleAlertIcon className="size-4 translate-y-0.5 text-warning" aria-hidden="true" />
                     <div>
-                      {code(field)} found, but <strong>{plural(empty, 'row is', 'rows are')} empty</strong>. Their email will show nothing where {code(`{{${field}}}`)} is.{' '}
+                      {code(`{{${field}}}`)} <strong>{plural(empty, 'row', 'rows')} empty</strong>.{' '}
                       <a href={download('empty', field)} className="text-primary underline underline-offset-3">
-                        Download {plural(empty, 'row', 'rows')} with an empty <Breakable text={field} /> (CSV)
+                        Download (CSV)<span className="sr-only">: rows with an empty {field}</span>
                       </a>
                     </div>
                   </>
                 ) : (
                   <>
-                    <CheckIcon className="size-4 translate-y-0.5 text-success" aria-hidden="true" />
-                    <div>{code(field)} found. Every row has a value.</div>
+                    <CheckIcon className="size-4 translate-y-0.5 text-success" aria-label="Found" />
+                    <div>{code(`{{${field}}}`)}</div>
                   </>
                 )}
               </li>
             ))}
         </ul>
-      )}
-      {otherColumns.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Other columns in your file, not used in the message:{' '}
-          {otherColumns.map((c, i) => (
-            <span key={c}>
-              {i > 0 && ', '}
-              {code(c)}
-            </span>
-          ))}
-          .
-        </p>
       )}
     </section>
   );

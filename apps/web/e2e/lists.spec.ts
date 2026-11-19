@@ -337,6 +337,13 @@ test.describe('the recipients step (recipients.html, campaign-v4.html #list-read
     await expect(dialog.getByRole('row', { name: /Primary 1 parents/ })).toContainText('No name, clinic or date column');
     await expect(dialog.getByRole('row', { name: /Polyclinic patients/ })).not.toContainText('column');
     await check(page, 'choose-list');
+    // At 320 the sheet stays within the window: its title and first option can be reached; its body scrolls (UX-65 P1).
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(dialog.getByRole('heading', { name: 'Choose recipients' })).toBeInViewport();
+    await expect(dialog.getByRole('radio', { name: 'A mailing list' })).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Use Flu jab reminders' })).toBeInViewport();
+    await page.setViewportSize({ width: 1280, height: 720 });
+    expect((await dialog.boundingBox())!.width).toBeGreaterThan(780); // the standard 50rem sheet (UX-65 P2)
     state = onList;
     await dialog.getByRole('button', { name: 'Use Flu jab reminders' }).click();
     expect(puts).toEqual([{ type: 'list', listId: 1 }]);

@@ -116,7 +116,7 @@ export function ChangeDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && close()}>
       <DialogContent
-        className="flex max-h-[calc(100dvh-3rem)] max-w-[40rem] flex-col gap-0 overflow-hidden p-0 max-sm:max-h-none"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[50rem]"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           (mode === 'remove' ? pasteRef.current : chooseButton.current)?.focus();

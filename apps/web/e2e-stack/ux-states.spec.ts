@@ -143,7 +143,7 @@ test('recipients: err-type, review-zero, review-missing, review-keep-error', asy
   await expect(panel.getByRole('region', { name: 'Left out (0)' }).getByRole('link')).toHaveCount(0); // zero rows: numbers only (UX-68 review-zero)
   await shot(page, 'fe80-review-zero');
   const fields = panel.getByRole('region', { name: 'Fields in your message' });
-  await expect(fields).toContainText('clinic missing.');
+  await expect(fields).toContainText('clinic not in your file.');
   await fields.scrollIntoViewIfNeeded();
   await shot(page, 'fe80-review-missing');
 
