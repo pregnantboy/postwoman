@@ -660,6 +660,27 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
 - The bundle test (`apps/web/e2e/editor.spec.ts`) should also assert that `index.html` modulepreloads no `lists` or
   `settings` chunk, as it does for the editor.
 
+**14. Wave 2 interim: chunk-split overhead on `/` (IE-57 input, at 4342976, 2026-11-20).** fullstack-engineer-2 found
+(FE-116) that adding the lazy `/lists` routes made rolldown split modules shared by the entry and the new chunks into
+small chunks that `/` still loads: `triangle-alert` 0.3, `copy` 0.2, `skeleton` 0.3 and `recipients/upload` 1.8 kB gzip.
+Home JS (harness build) is 148.0 kB of 150, not because list code reaches `/`, but from per-file overhead and lost
+cross-file compression.
+
+| Build at 4342976 (Node `gzipSync`, KiB, files `index.html` loads) | Harness | Plain |
+|---|---|---|
+| As is: entry 74.7 + `dialog` 53.1 + `src` 17.2 + runtime 0.4 + the four small chunks 2.6 | **148.0** | 147.9 |
+| With one rolldown group `{ name: 'app', tags: ['$initial'] }` | **144.7** (one entry file 144.2 + runtime 0.4) | 144.6 |
+
+- `$initial` is rolldown's built-in tag for "statically imported by a user-defined entry or part of its dependency
+  chain" (rolldown 1.2.14 `CodeSplittingGroup.tags`; not marked experimental). Everything `/` needs goes into one file.
+  The lazy routes stay lazy, and their shared code stays in their own chunks (`common`, `check`, `trash`, `UploadZone`).
+  The entry's only static import is the runtime; the editor chunk is unchanged at 142.5 kB.
+- The setting, for `apps/web/vite.config.ts` (fullstack-engineer's file):
+  `build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'app', tags: ['$initial'] }] } } } }`.
+  Measured with a scratch config merged over the real one; the repo file is unchanged.
+- Trade-off: any change to code on `/` invalidates one 458 kB raw file instead of a part of it. That's acceptable: deploys
+  already change the entry, and `/assets/*` is immutable and precompressed.
+
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
 As ruled in D-147 on SA-53 (`notes/system-architect-wave1-suppression.md`) and SA-54
