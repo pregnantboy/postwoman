@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.30: P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.31: P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -44,6 +44,7 @@ Legacy facts come from `docs/rewrite/notes/infra-expert-legacy-survey.md` (IE-1)
 
 1. [Component to AWS service map](#1-component-to-aws-service-map)
    - [1.3 P0 wave 1: unsubscribe, run control, reports](#13-p0-wave-1-unsubscribe-run-control-reports-ie-47-d-146-d-147)
+   - [1.4 P0 wave 2: lists, schedule, progress, API keys, transactional](#14-p0-wave-2-lists-schedule-progress-api-keys-transactional-ie-53-d-153)
 2. [Accounts and environments](#2-accounts-and-environments)
 3. [Network layout](#3-network-layout)
 4. [IAM and least privilege](#4-iam-and-least-privilege)
@@ -622,6 +623,43 @@ Stop, Resume, Halted and Download add nothing to `/` as long as:
   - Home JS on the wire, the three scripts in a plain build's `index.html`: **457.9 kB raw → 125.9 kB br, 145.5 kB
     gzip**. That is within D-075's 150 kB and matches fullstack-engineer's figures.
 
+**13. Wave 2 budget baseline (IE-55, at c31711b, 2026-11-19).** `pnpm --filter @postwoman/web build`, plus a
+`VITE_EDITOR_HARNESS=1` build into a scratch directory (so the shared `apps/web/dist` saw one plain build only); Node
+`gzipSync`, KiB, of the files `index.html` loads.
+
+| Budget | Harness build (the bundle test's figure) | Plain build | Limit | Headroom |
+|---|---|---|---|---|
+| Home JS | 147.2 kB (entry 69.9, `CampaignLayout` 59.7, shared `src` 17.2, runtime 0.4) | 145.8 kB (entry 128.1, `src` 17.2, runtime 0.4) | 150 (D-075) | **2.8 kB** |
+| Home CSS (`index-*.css`) | 10.2 kB | 10.2 kB | 15 | 4.8 kB |
+| Fonts (`bricolage-grotesque-latin-opsz-normal-Cre6nC2_.woff2` only) | 75.1 kB | same | 150 | 74.9 kB |
+| Editor chunk (`RichTextEditor-*.js`) | 142.5 kB | 142.5 kB | 150 (D-133 (8)) | 7.5 kB |
+
+- Unchanged from wave 1's final figures in (12). Lazy and unbudgeted: `CampaignPage` 29.7 kB (harness; 31.1 kB plain, where
+  the `flagged-image` chunk folds in), and the templating chunk `src-*.js` 9.0 kB (`@postwoman/templating`, loaded by a
+  dynamic `import()` in `CampaignLayout.tsx:458` and `templateCheck.ts:33`).
+
+*Where wave 2 lands.* Home JS has 2.8 kB; each item below says what it may cost on `/`.
+
+| Story and surface | Lands in | Cost on `/` | Keeps it there if |
+|---|---|---|---|
+| S-042 lists pages (index, create, detail, members, add or replace) | a new lazy route, its own chunk (`lazy: () => import('./lists/…')` in `routes.tsx`, like `CampaignPage`) | the route entry only, about 0.1 kB | nothing under `apps/web/src/lists/` is imported statically by `routes.tsx`, `shell.tsx`, `CampaignsPage.tsx` or `CampaignLayout.tsx` |
+| S-080 API keys page (list, create, copy-once dialog, edit contacts, delete) | a new lazy route (`apps/web/src/settings/`) | about 0.1 kB | as above; the copy button uses `navigator.clipboard`, no library |
+| Nav entries for Lists and API keys | `shell.tsx` (on `/`) | about 0.1-0.3 kB | text `NavLink`s like the existing one (`shell.tsx:142-150`). A new `lucide-react` icon on `/` costs about 0.3-1 kB each: report it in the commit |
+| S-043 recipients step: list or CSV | `recipients/Review.tsx`, `ReviewPanel.tsx` (lazy `CampaignPage`) | 0 | the list picker and its fetch live in the `Review`/`ReviewPanel` graph. **Not** in `CampaignLayout.tsx`, `recipients/upload.ts` or `recipients/useRecipients.ts`, which are on `/` (§1.2 (9)). If `useRecipients` must learn about lists, add only the type and one field |
+| S-054 schedule picker on the send confirm | `SendDialog.tsx` (lazy `CampaignPage`) | 0 | native `<input type="date">` and `<input type="time">` (or `datetime-local`), formatted with `Intl.DateTimeFormat(…, { timeZone: 'Asia/Singapore' })` as `api.ts:94` already does. No date or time-zone library (date-fns-tz, dayjs, a picker) |
+| S-054 scheduled state on the campaign list | `StatusBadge.tsx`, `CampaignsPage.tsx` (on `/`) | about 0.1-0.3 kB | a label and the SGT time string; reuse the `api.ts` formatter |
+| S-054 reschedule and cancel | status page or campaign page (lazy) | 0 | dialogs in `RunStatus.tsx` or `CampaignPage`'s graph |
+| S-061 progress counts | `RunStatus.tsx` (lazy `CampaignPage`) | 0 | extend `RunStatus`'s existing poll (`RunStatus.tsx:140-185`, paused while hidden); no new hook in `CampaignLayout`; reserve space for each count so a poll doesn't shift the layout (§1.2 (4)) |
+| S-032 templating parity | `packages/templating` (lazy `src-*.js`, 9.0 kB, plus the api and worker) | 0 | it stays behind the dynamic `import()`; a static import from anything on `/` would add about 9 kB and break the budget |
+| S-082 transactional API | api only | 0 | no web code |
+
+- So wave 2 should add about 0.5-1 kB to `/` in total. D-142 still applies: more than about 1 kB gzip on `/` needs a
+  lazy route or names what it removes.
+- Lists and API keys get no CSS budget of their own; their styles are Tailwind classes in the shared `index-*.css`
+  (4.8 kB left). A page-only stylesheet would be a lazy CSS chunk like `CampaignPage-*.css`.
+- The bundle test (`apps/web/e2e/editor.spec.ts`) should also assert that `index.html` modulepreloads no `lists` or
+  `settings` chunk, as it does for the editor.
+
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
 As ruled in D-147 on SA-53 (`notes/system-architect-wave1-suppression.md`) and SA-54
@@ -764,7 +802,9 @@ its alarm treats missing data as breaching.
   `DKIM-Signature: h=` tag on one real staging send before prod opens the allowlist.
 
 **9. Metrics (EMF, no IaC needed; alarms are §13).**
-- api: `unsubscribe{via=link|one_click, result}` and `unsubscribe_rate_limited`.
+- api: `unsubscribe_rate_limited` (`apps/api/src/unsubscribe.ts:70`). **Not built:** the planned
+  `unsubscribe{via=link|one_click, result}` count; `apps/api/src/metrics.ts:8` has no such name (IE-52, sent to `main`).
+  Until it exists, one-click volume and failures are visible only in api logs.
 - worker-send: `stop_latency_ms`, with no dimensions (`runId` and `chunkNo` are properties). A chunk job emits it when
   it sees its run stopped or halted mid-chunk: its last `SendEmail` start minus `campaign_runs.stopped_at`. A job that
   finds the run already stopped at its start makes no call and emits nothing (D-147 (6); a053127).
@@ -775,6 +815,141 @@ its alarm treats missing data as breaching.
   re-adds it after 1 min). The report CSV allows at most 2 streams per api task, then `429 rate_limited` with
   `Retry-After: 60`.
 - No address, token or campaign name in any log line or dimension.
+
+### 1.4 P0 wave 2: lists, schedule, progress, API keys, transactional (IE-53, D-153)
+
+**Draft before SA-59, SA-60 and SA-61.** Points marked *proposed (SA-xx)* are the infra position for that note to
+accept or overrule; the rest follows from rulings already made. Wave 2 adds **no AWS service**: the changes are WAF
+rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulumi list is in §13.
+
+**1. `/v1` path, WAF and the 8 KB body rules (S-082; also affects the officer app today).**
+- There is no CloudFront (D-027). `/v1/*` is answered by the api behind the same ALB, listener and target group as
+  everything else; `spa.ts` already never falls through to `index.html` for `/v1`. No path rule or new listener.
+- **Finding, not new to wave 2:** the AWS managed common rule set's `SizeRestrictions_BODY` blocks any request body
+  over 8 KB, and on an ALB WAF inspects only the first 8 KB of a body
+  (`docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html`). Message autosave
+  (`PUT /api/campaigns/:campaignId/message`, `apps/api/src/campaigns.ts:131`) sends the HTML body, which is often over
+  8 KB, and a transactional send (up to 1 MiB of HTML plus 10 MB of attachments) always is. With the rule set in
+  `Block`, both fail with the WAF's 403. Nothing in this doc has handled it; the Count period (§1) would show it.
+  - Fix: override `SizeRestrictions_BODY` to **Count** for the whole web ACL. The app enforces real sizes
+    (`BODY_LIMIT` 10 MB, `apps/api/src/app.ts:19`; per-route limits on `/v1`).
+  - `CrossSiteScripting_BODY` will match legitimate email HTML. Override it to Count, scoped down to
+    `PUT /api/campaigns/*/message` and `POST /v1/transactional/email/send`; the app sanitises every body
+    (architecture §8.2, ADR 0005). Keep it in Block elsewhere.
+  - Before prod switches to Block, query WAF logs for managed-rule matches on those two paths and on S-042's paste route.
+- **Rate limits on `/v1`.** `/v1` carries no session cookie, so the per-session WAF rule (a) never counts it; only the
+  site-wide per-IP backstop (b) does (§1). Per-key and per-officer limits are app-side, in Redis `rl:*` keys via
+  `hit()` (`packages/core/src/identity/limits.ts:21`), as legacy did: 10 requests per second per user, 1-second window
+  (`users.rate_limit` default 10,
+  `legacy/backend/src/database/migrations/20230215073856-create-rate-limit-column-in-users-table.js`;
+  `TRANSACTIONAL_EMAIL_WINDOW = 1`, `legacy/backend/src/email/middlewares/email-transactional.middleware.ts:51,376-392`).
+  No WAF rule keyed on the key: WAF can't show the API's JSON 429 with `Retry-After`, and one agency system behind
+  one IP is normal.
+- **Key in logs.** The key travels as `Authorization: Bearer <key>`, as legacy
+  (`legacy/backend/src/core/services/auth.service.ts:159-170`). WAF data protection already substitutes `authorization`
+  in logs and samples (§13, Build v4) and the app logger redacts it. No change.
+
+**2. Scheduler and clock (S-054).** *Proposed (SA-60).*
+- `campaigns.scheduled_at` (already in `0000_init.sql`) is `timestamptz`, stored as an instant. "Due" is decided in SQL
+  against the **database clock** (`scheduled_at <= now()` on the writer), never a task's clock, so every api and worker
+  task agrees. Fargate tasks are NTP-synced anyway, but one clock removes skew from the question.
+- **Postgres is the truth; the delayed job is only for punctuality.** Architecture §6.5 already plans a `materialise`
+  delayed job per scheduled campaign, which the reconciler re-creates from `campaigns.scheduled_at` when it is missing.
+  Agreed, with two requirements so that losing Redis or a worker restart loses no send: (a) the reconciler's 60 s tick
+  also **starts** any campaign whose `scheduled_at <= now()` has passed with no run (not only re-adds a future job), so
+  the worst-case delay after Redis loss is one tick; (b) starting locks the campaign first (`FOR NO KEY UPDATE`,
+  D-152 order) and re-checks it is still scheduled, so a cancel or reschedule racing the start wins or loses cleanly,
+  and the delayed job and the reconciler can't both start it. Legacy also polled the database clock:
+  `job_queue.visible_at <= clock_timestamp()`
+  (`legacy/backend/src/database/migrations/20221116075840-update-get-next-job.js:23`).
+- **SGT only at the edges.** Legacy needed a fix migration for scheduled times stored in the wrong zone
+  (`legacy/backend/src/database/migrations/20230512043333-fix-insert-jobs-scheduled-timezone.js`). Here the server
+  takes and returns ISO instants with an offset; the page shows them in `Asia/Singapore` (`api.ts:94` formatter).
+  Singapore has no daylight saving, so the officer's chosen date and time convert as `+08:00` exactly. A
+  `datetime-local` value carries no zone: the client must apply `+08:00`, not the browser's zone (an officer on a
+  laptop set to another zone would otherwise schedule hours off). For SA-60 and UX-63 to pin with a test.
+- "In the future" is checked by the server against `now()`, with a small floor (SA-60 picks it; 1 minute avoids a
+  schedule that is already due on arrival).
+- Interaction with nightly jobs: a send scheduled into 03:00-05:00 SGT runs alongside redaction on the writer. Fine at
+  wave 2 sizes; redaction works in 10k-row transactions (§1.3 item 7).
+- **Metrics:** `schedule_started` with property `lagMs` (start minus `scheduled_at`), and `schedule_overdue`, the
+  number of campaigns still scheduled more than 5 minutes past their time, emitted on every tick (0 when none).
+  Alarm on `schedule_overdue` > 0 for 2 consecutive periods (page: a citizen campaign didn't go out when promised).
+  The reconciler's heartbeat alarm (missing > 3 min, §13) already covers the tick.
+
+**3. Progress counts (S-061).** *Proposed (SA-60).*
+- Counts come from the campaign's 16 stats shard rows (`campaign_stats_shards`, `packages/core/src/delivery/stats.ts:5-25`), never a
+  `count(*)` over `deliveries` per poll: at 1M rows that is a partition scan every 5 s per open tab.
+- Poll through `RunStatus`'s existing fetch, every 5 s, paused while hidden. The WAF per-session rule already assumes
+  it (§1). Reads on the reader are fine (sub-second lag); "never sent before the first update" is a display rule.
+- No new metric; api latency and DB CPU alarms (§7) cover a slow counts query.
+
+**4. Lists (S-042, S-043).** *Storage proposed for SA-59.*
+- **Upload:** reuse the `uploads` bucket, `providers/uploads.ts` presign and the §1.1 rules (200 MiB signed
+  `Content-Length`, delete after import, 7-day lifecycle backstop on the whole bucket). Key `lists/<listId>/<importId>.csv`,
+  built from ids. IAM widens by one prefix each: api `s3:PutObject` on `uploads/lists/*`; worker-jobs `s3:ListBucket`
+  condition `s3:prefix` also `lists/*` (worker-jobs `GetObject`/`DeleteObject` on `uploads/*` already covers it).
+- **Paste** ("one address per line") goes through the api JSON body, under `BODY_LIMIT` and the session WAF rule. Cap it
+  in the app (SA-59 picks the number; 5,000 lines is about 150 kB); anything larger is a file upload.
+- **Add vs replace-all at 1M members:** the diff runs in worker-jobs in SQL (import rows staged, then set operations
+  against `mailing_list_members`) in chunked transactions, as the CSV import does (§9), not as in-memory sets in a 2 GB
+  task. Members table at 1M rows per list: about 150-300 MB with its primary key, depending on `params`; no sizing
+  change at the §9 volumes.
+- **Counts:** `mailing_lists.member_count` is kept in step by the import; the unsubscribed count joins list-scope
+  `suppressions` on its active-key index. Neither may `count(*)` the members table on every page view.
+- No `exports` bucket: S-042 has no member export in wave 2.
+- **Metrics:** none new; import failures already raise `job_failed` (worker-jobs).
+
+**5. API keys (S-080).** *Proposed (SA-61).*
+- Format `pw_<clientId>_<secret>` (architecture §8.1), secret 32 random bytes, base64url. Look up by `client_id`
+  (unique index), then compare **SHA-256 of the secret** with `secret_hash` using `timingSafeEqual`.
+- **No pepper, so no new secret or KMS key.** A 256-bit random secret can't be brute-forced from its hash, so a slow
+  hash (bcrypt, argon2) or a secret pepper adds nothing but cost, and a pepper would be one more irreplaceable secret
+  whose loss revokes every key. Legacy used bcrypt with one fixed salt from config, effectively a pepper
+  (`legacy/backend/src/core/services/api-key.service.ts:21-28`, `apiKey.salt`). If SA-61 wants a pepper anyway:
+  Secrets Manager `postwoman/<env>/api/api-key-pepper`, api only, protected like `UNSUBSCRIBE_TOKEN_KEYS` (§5).
+- **Revocation is immediate:** no in-process cache of key lookups, and the lookup reads the writer (as `access.ts`
+  does), so a deleted key fails on its next request. `last_used_at` is written at most once a minute per key
+  (`WHERE last_used_at < now() - interval '1 minute'`), not on every request.
+- **Expiry reminders:** legacy emailed the key's contacts 28, 14, 3 and 1 days before expiry, daily at 08:00 SGT
+  (`legacy/sst/stacks/MyStack.ts:20-42`, `legacy/sst/packages/functions/src/cron-jobs/api-key-expiry/cron.ts:33`).
+  S-080's acceptance lists only the expiry badge. **Question for `main`:** is the reminder email in wave 2? If yes, it
+  is a job scheduler on worker-jobs (`0 8 * * *` SGT), through `rl:ses:other` and `RECIPIENT_ALLOWLIST`, with a
+  heartbeat alarm (missing > 26 h); nothing new in AWS.
+- **Metrics:** `api_key_auth{result=ok|unknown|bad_secret|expired|deleted}` (api). Alarm on `bad_secret` + `unknown`
+  > 100 in 5 min (notify): someone is guessing or a leaked key is being replayed after delete. Key id as a property,
+  never the key, and never a dimension.
+
+**6. Transactional sends (S-082).** *Contract is SA-61's; infra constraints here.*
+- **Request size and memory.** Body ≤ 1 MiB and attachments ≤ 10 MB in total, as legacy
+  (`legacy/backend/src/core/config.ts:511-517,737-743`); legacy parsed multipart with a per-field limit
+  (`legacy/backend/src/email/routes/email-transactional.routes.ts:133-146`). Set these limits on the `/v1` route's own
+  parser, not by raising the global `BODY_LIMIT`. Attachments are held in memory only for the call. An api task is
+  1 vCPU / 2 GB (§9): a 10 MB request is about 25-40 MB in flight (buffer plus base64 for SES), so cap in-flight
+  attachment bytes per task (about 300 MB) and answer 429 with `Retry-After` above it.
+- **SES.** SESv2 `SendEmail` with `Content.Simple` accepts `Attachments` and up to 15 headers
+  (`docs.aws.amazon.com/ses/latest/APIReference-V2/API_Message.html`), so `providers/mail.ts` keeps one call shape.
+  Message limit 40 MB after base64 and 50 recipients (To + CC + BCC) per message
+  (`docs.aws.amazon.com/ses/latest/dg/quotas.html`), which is where cc/bcc ≤ 49 comes from. Sent synchronously by the
+  api (D-037) through the `email` VPC endpoint; the api's `ses:SendEmail` grant already covers both configuration sets
+  with `ses:FromAddress` (§4.3). `disable_tracking` picks `pw-<env>-no-tracking` (§6).
+- **SES rate is counted in recipients, not calls** (same quotas page). One request with 49 cc/bcc uses 50 of the
+  account rate. Legacy's default of 10 requests/s per user could therefore ask for 500 recipients/s from one key,
+  more than the whole 90/s `rl:ses:other` reserve that OTP, test sends and digests share (§9). *Proposed (SA-61,
+  detailed in IE-56):* `rl:ses:other` is drawn per recipient, and transactional mail has its own sub-limit inside it
+  (for example 60/s), so a busy integrator can't stop officers signing in.
+- **Bodies and attachments at rest.** Attachments aren't stored (architecture §8.2). Bodies (in
+  `transactional_emails.params`) are nulled and `body_deleted_at` set after 30 days by the **existing `redaction` job**:
+  one more step, same 03:00-05:00 SGT budget and heartbeat, 10k rows per transaction. At §9's 1M transactional mails
+  a month that is about 33k rows a night, and at most 30 days of bodies in Aurora (about 5-20 GB at 5-20 kB each).
+  How long the metadata rows (status, recipient) are kept is for SA-61 and the PM.
+- **Idempotency key:** a unique index on `(user_id, idempotency_key)` in Postgres, with the key's time window set by
+  SA-61. Not Redis: losing Redis would let a retried request send twice.
+- **Events.** The same configuration sets and `provider-events` queue. Ingest must map a transactional message to its
+  `transactional_emails` row (for example a message tag) as the §6.1 contract does for deliveries. Question for SA-61.
+- **Metrics:** `tx_email{result=accepted|rejected_blacklist|invalid|rate_limited|ses_error}` (api) and
+  `ses_busy{limiter=ses_tx}`. Alarms: `ses_error` > 1% of accepted over 15 min (page); `rate_limited` sustained over
+  3 periods (notify). No address, key, subject or body in any log line or dimension.
 
 ## 2. Accounts and environments
 
@@ -929,9 +1104,9 @@ Each ECS service has its own task role; the execution role is separate.
 
 | Role | Allowed | Not allowed |
 |---|---|---|
-| `api` | `s3:PutObject` on `uploads/campaigns/*` and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
+| `api` | `s3:PutObject` on `uploads/campaigns/*`, `uploads/lists/*` (wave 2, §1.4) and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
 | `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage` on `provider-events` (not the DLQ; the consumer calls nothing else, `apps/worker/src/events.ts`), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs) | SES identity management, the DLQ (operators redrive it, §6.2) |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` or `lists/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage` on `provider-events` (not the DLQ; the consumer calls nothing else, `apps/worker/src/events.ts`), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs) | SES identity management, the DLQ (operators redrive it, §6.2) |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
@@ -1909,9 +2084,9 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 
   | Task | Plain env | Secrets (`valueFrom` = bare secret ARN) |
   |---|---|---|
-  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY` |
-  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
-  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL` |
+  | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
+  | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, required, unused), `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
+  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
   Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 16a16a5). The
@@ -1921,6 +2096,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   - All three: `DB_SSL_ROOT_CERT`, `DB_OPTIONS`.
   - `api` and `worker`: `rediss://` `REDIS_URL`; `MAIL_FROM` exactly `info@mail.postman.gov.sg`; `RECIPIENT_ALLOWLIST`
     set (D-101); `https://` `APP_ORIGIN`; no `S3_ENDPOINT`/`SES_ENDPOINT`.
+  - `api` and `worker` (wave 1): `SES_CONFIGURATION_SET_NO_TRACKING` not the local default; `UNSUBSCRIBE_TOKEN_KEYS`
+    without the local dev key (`packages/core/src/config.ts:115,125`).
   - `worker` only: `SES_CONFIGURATION_SET_TRACKING` not the local default; no `SQS_ENDPOINT`. The jobs role also
     refuses to start without `SES_EVENTS_QUEUE_URL` (`apps/worker/src/main.ts`, not the config table).
   - `api` only: `SES_CONFIGURATION_SET_NO_TRACKING` not the local default; no `S3_PRESIGN_ENDPOINT`; `OTP_HMAC_KEY`,
@@ -1964,7 +2141,14 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `NotFoundException`, so nobody can sign in. A missing tracking set makes worker-send pause the `send` queue
      (`account_blocked`). worker-jobs won't start without `SES_EVENTS_QUEUE_URL`.
   7. **Before the first send to citizens:** S-070 (unsubscribe), then prod `RECIPIENT_ALLOWLIST=*` (D-098 (5), D-101).
-- **P0 wave 1 checklist for Pulumi (IE-47, as ruled in D-147; §1.3).** Per story:
+- **P0 wave 1 checklist for Pulumi (IE-47, as ruled in D-147; §1.3). Checked against the code at c31711b (IE-52):**
+  config keys and their production checks (`packages/core/src/config.ts:115,125`), the four job schedulers
+  (`apps/worker/src/jobs.ts:81-85`, `redaction` and `report-digest` in `Asia/Singapore`), heartbeats
+  (`apps/worker/src/jobs.ts:41-53,100`), `stop_latency_ms` and `runs_halted`, the 2-stream report cap
+  (`apps/api/src/run.ts:10`), the api closing its server on SIGTERM (`apps/api/src/main.ts:27`) and the redaction
+  stop at 05:00 SGT (`packages/core/src/delivery/retention.ts:20`) are built as written. Static compression (FE-99,
+  404f5aa) is in the image: nothing for Pulumi. One gap: `unsubscribe{via, result}` is not emitted (§1.3 item 9), so
+  there is no alarm on it. Per story:
   1. **S-070 unsubscribe:**
      - New secret `UNSUBSCRIBE_TOKEN_KEYS` (§5), `postwoman/<env>/unsubscribe-token-keys`, injected into api,
        worker-send and worker-jobs. `protect`, `retainOnDelete`, a deny-delete resource policy, offline escrow, no
@@ -2002,6 +2186,29 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      refuse to start in production without `UNSUBSCRIBE_TOKEN_KEYS`, so the secret goes in first.
   6. **Before the first citizen send:** all of wave 1 done (D-146 (1)), the DKIM `h=` check on a staging send
      (§1.3 item 8), then prod `RECIPIENT_ALLOWLIST=*`.
+- **P0 wave 2 checklist for Pulumi (IE-53, draft before SA-59..SA-61 are ruled; §1.4).** No new AWS service. Per story:
+  0. **Now, independent of wave 2 (§1.4 item 1):** on the web ACL's `AWSManagedRulesCommonRuleSet`, rule action
+     override `SizeRestrictions_BODY` → Count; and `CrossSiteScripting_BODY` → Count only where the URI path matches
+     `PUT /api/campaigns/*/message` or `POST /v1/transactional/email/send` (a scope-down statement on a copy of the
+     rule, or a label-match rule after the group). Otherwise message autosave over 8 KB is blocked once the group
+     leaves Count mode.
+  1. **S-032 templating:** nothing.
+  2. **S-042, S-043 lists:** api task role `s3:PutObject` on `uploads/lists/*` (beside `uploads/campaigns/*`);
+     worker-jobs `s3:ListBucket` condition `s3:prefix` adds `lists/*`. Same bucket, CORS, KMS grants and lifecycle.
+     Migration `0012`.
+  3. **S-054, S-061 schedule and progress:** nothing to deploy beyond migration `0013`. Alarm `schedule_overdue` > 0
+     for 2 consecutive 1-min periods (worker-jobs; page). Missing data is breaching, because the tick emits 0 when
+     nothing is overdue.
+  4. **S-080 API keys:** no secret if SA-61 takes SHA-256 without a pepper (§1.4 item 5); otherwise
+     `postwoman/<env>/api/api-key-pepper` on the api only, `protect`, `retainOnDelete`, deny-delete policy. Alarm
+     `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). If the PM keeps the legacy expiry
+     reminders: a heartbeat alarm on their job (missing > 26 h); the job itself is in the app.
+  5. **S-082 transactional:** no new route, listener or SES resource: `/v1` is on the existing target group, and the
+     api already has `ses:SendEmail` on both configuration sets. Alarms: `tx_email{result=ses_error}` > 1% of
+     `{result=accepted}` over 15 min (page); `tx_email{result=rate_limited}` > 0 in 3 consecutive 5-min periods
+     (notify); `ses_busy{limiter=ses_tx}` as the existing `ses_busy` alarm. New plain env on api only if SA-61 makes the
+     transactional sub-limit configurable (proposed name `SES_TX_RATE_PER_S`).
+  6. **Deploy order:** `migrate` (`0012`, `0013`), then worker-jobs, worker-send, api, as before.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -2104,3 +2311,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
