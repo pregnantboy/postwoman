@@ -182,7 +182,6 @@ body = f'''<main id="main" class="container">
 
     <aside class="side" aria-label="Details">
       <dl>
-        <dt data-show="{SCHED}">Starts</dt><dd data-show="{SCHED}">Fri 20 Nov 2026, 9:00 am SGT</dd>
         <dt data-hide="firstfail {SCHED}">Started</dt><dd data-hide="firstfail {SCHED}">Fri 30 Oct 2026, 10:56 am SGT</dd>
         
         
