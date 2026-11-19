@@ -92,7 +92,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 |---|---|---|---|---|---|
 | PM-11 | Rulings and decision log | SA-59..SA-61, IE-53 and cross-reviews; messages | `decisions.md` | Each note ruled before its server build starts; every disagreement settled and logged | done (D-155) |
 | PM-12 | Human gate on the wave 2 mockups | UX-62 (first), UX-63, UX-64; FE-109, FE-115, SA-63 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the lists pages, recipients step, schedule, progress or API keys page | done: go-ahead 2026-11-20 on the UX-68 trimmed mockups (D-157) |
-| PM-13 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md`, `legacy-inventory.md` | Statuses and AC match what was built | todo |
+| PM-13 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md`, `legacy-inventory.md` | Statuses and AC match what was built | done: 73dcc34, 0bbc707, wave 2 stories marked done (D-158) |
 | PM-15 | Republish trimmed mockups for PM-12 | UX-68, SA-65 | Wave 2 Mockups artifact (same URL), before/after word counts | Human sees trimmed screens; go-ahead or changes logged | done: artifact FNH4tpRVhTrJmQhDiEeFxd version 2 |
 | PM-14 | Plan wave 3 (S-072 with S-037, S-044; P1s) | wave 2 outcome | `tasks.md` wave 3 tables | Written after wave 2 lands | todo |
 
@@ -106,7 +106,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | SA-62 | Cross-review IE-53 | infra-expert's IE-53 | message to infra-expert and `main` | Agree or disagree per point | done (agrees except two points IE accepted; c9b0bc5) |
 | SA-63 | Drift check of mockups, then review build ranges | UX-62..UX-64; SA-59..SA-61 as ruled; FE-106..FE-117 commits | messages to authors and `main`; checklist section L | Every ruled behaviour kept in the mockups or a deliberate change sent to `main`; each build range pass/fail with file:line | done: every server and screen range passed (FE-110, FE-116, FE-121, FE-123); fix ranges touching behaviour or SA-65 copy come back to SA |
 | SA-65 | Must-keep copy list for the copy cut (D-156) | every Envelope mockup; arch §6, §8; D-148, D-155 | message to ux-designer and `main` | Each sentence that guards an irreversible action, a legal or unsubscribe duty, or a data-loss case, named by screen and state, with why | done: confirmed against 8591123, all 26 kept, no drift |
-| SA-64 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first run | in progress |
+| SA-64 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first run | done: 90bdbf8 (sweep at 0a377a7; L1..L27 each backed by a passing test; 2 test-only fixes bba8846, bc5834a) |
 
 ## Wave 2: infra-expert
 
