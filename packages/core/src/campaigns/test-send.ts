@@ -158,7 +158,7 @@ export interface TestSendDeps {
   allowlist: Allowlist | null;
 }
 
-const NOT_ALLOWLISTED = "This test environment can't send to this address. Use an address on its allowlist."; // D-102 (10)
+const NOT_ALLOWLISTED = "Not on this test environment's allowlist. Use an address that is."; // D-102 (10)
 const BLACKLISTED = "Postman can't email this address. It bounced or was marked as spam before."; // D-147 (3)
 
 /**

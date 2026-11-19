@@ -163,7 +163,7 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     await readyFile(id);
     const res = await testSend(api, id, { version, to: ['a@moh.gov.sg', 'A@MOH.gov.sg', 'ian@gmail.com', 'x@moh.gov.sg.evil.com'] });
     expect(res.status).toBe(400);
-    const message = "This test environment can't send to this address. Use an address on its allowlist.";
+    const message = "Not on this test environment's allowlist. Use an address that is.";
     // Indexes are into the de-duplicated list the client sends (a@moh.gov.sg once).
     expect(await res.json()).toEqual({
       code: 'not_allowlisted',

@@ -204,7 +204,7 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
   // indexes the de-duplicated list (me, t2, t3, t5), so body.to.2 is t3: its words go under both fields,
   // and the first takes focus.
   await dialog.getByRole('textbox', { name: 'Address 4' }).fill('T3@moh.gov.sg');
-  const refused = "This test environment can't send to this address. Use an address on its allowlist.";
+  const refused = "Not on this test environment's allowlist. Use an address that is.";
   await page.route(route, (r) => r.fulfill(json(400, { code: 'validation', message: '', fields: [{ path: 'body.to.2', message: refused }] })));
   await submit.click();
   await expect(dialog.getByRole('textbox', { name: 'Address 3' })).toBeFocused();
