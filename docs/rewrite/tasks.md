@@ -93,6 +93,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | PM-11 | Rulings and decision log | SA-59..SA-61, IE-53 and cross-reviews; messages | `decisions.md` | Each note ruled before its server build starts; every disagreement settled and logged | done (D-155) |
 | PM-12 | Human gate on the wave 2 mockups | UX-62 (first), UX-63, UX-64; FE-109, FE-115, SA-63 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the lists pages, recipients step, schedule, progress or API keys page | in progress: Wave 2 Mockups artifact https://claude.ai/artifact/FNH4tpRVhTrJmQhDiEeFxd (c8ed8e3), awaiting the human |
 | PM-13 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md`, `legacy-inventory.md` | Statuses and AC match what was built | todo |
+| PM-15 | Republish trimmed mockups for PM-12 | UX-68, SA-65 | Wave 2 Mockups artifact (same URL), before/after word counts | Human sees trimmed screens; go-ahead or changes logged | todo |
 | PM-14 | Plan wave 3 (S-072 with S-037, S-044; P1s) | wave 2 outcome | `tasks.md` wave 3 tables | Written after wave 2 lands | todo |
 
 ## Wave 2: system-architect
@@ -104,6 +105,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | SA-61 | API keys and transactional API note (S-080, S-082) | arch §8; ADR-0004; D-045, D-146 (c), D-153 (d)(e); `0000_init.sql` `api_keys`; `packages/core/src/transactional/`; legacy files for F-70, F-72 (Specs); `secure-auth` skill | `docs/rewrite/notes/system-architect-wave2-api.md` | Rules on: key format, hashing and lookup, shown once, 6-month expiry, last 5 chars; auth path and audit (`actor_api_key_id`); the transactional request/response contract mapped field by field to the legacy route and its tests (a fixture list FE can copy); cc/bcc ≤ 49, attachment allow-list and 10 MB; blacklist rejection; idempotency key; per-user rate limit; how transactional sends share the SES rate with campaigns; bodies kept 30 days; invariants | done (7911898; ruled D-155, (4a)) |
 | SA-62 | Cross-review IE-53 | infra-expert's IE-53 | message to infra-expert and `main` | Agree or disagree per point | done (agrees except two points IE accepted; c9b0bc5) |
 | SA-63 | Drift check of mockups, then review build ranges | UX-62..UX-64; SA-59..SA-61 as ruled; FE-106..FE-117 commits | messages to authors and `main`; checklist section L | Every ruled behaviour kept in the mockups or a deliberate change sent to `main`; each build range pass/fail with file:line | drift checks done for UX-62..64 (7e50e11); build reviews next |
+| SA-65 | Must-keep copy list for the copy cut (D-156) | every Envelope mockup; arch §6, §8; D-148, D-155 | message to ux-designer and `main` | Each sentence that guards an irreversible action, a legal or unsubscribe duty, or a data-loss case, named by screen and state, with why | todo |
 | SA-64 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first run | todo |
 
 ## Wave 2: infra-expert
@@ -125,6 +127,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | UX-64 | Mockups: API keys | DESIGN.md; backlog S-080; legacy API key page (Specs) | `docs/rewrite/ux/redesign/envelope/api-keys.html` + `shots/` | List with last 5 chars and expiry badge; create with label and contacts; copy-once dialog that can't close until "I've saved this key" is ticked; edit contacts; delete confirm; empty state; sent to `main` | done (585fd02, 7e50e11) |
 | UX-65 | Review each built surface | screenshots for FE-110, FE-116 | findings to the author and `main` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | todo |
 | UX-66 | Critique the new screens | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on lists, recipients step, schedule, status progress, API keys; every P0/P1 sent to `main` | todo |
+| UX-68 | Copy cut across every Envelope mockup (D-156) | D-156 rules; SA-65 list; all `envelope/*.html` and `_gen/`; README | regenerated HTML + `shots/`; README "Copy cut" table | Every screen and state follows D-156; SA-65 copy kept; word count before/after per screen in README; sloplint 0 FAIL; commit hash sent to `main` | todo |
 | UX-67 | DESIGN.md sections | build outcome | `apps/web/DESIGN.md` | New screens described as built | todo |
 
 ## Wave 2: fullstack-engineer (S-054, S-061, S-080, S-082; schedule, progress, API keys page)
