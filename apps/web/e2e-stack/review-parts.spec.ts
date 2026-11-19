@@ -56,7 +56,7 @@ test('review parts: invalid rows, fields and find, as a table at 1280 and stacke
   await expect(find.getByRole('columnheader')).toHaveText(['Row', 'recipient', 'Status', 'name', 'appointment_date_and_time']);
   await expect(find.getByRole('row').nth(1)).toHaveAccessibleName(/^2 tan\.ah\.kow/);
   // The missing field has its danger mark and the panel's own "edit the message" (no dead ../message link, D-133 (6)).
-  await expect(fields).toContainText('clinic missing.');
+  await expect(fields).toContainText('clinic not in your file. Add the column and upload again, or edit the message.');
   await expect(fields.getByRole('link', { name: 'edit the message' })).toHaveCount(0);
   await expect(fields.getByRole('button', { name: 'edit the message' })).toBeVisible();
   // The D-008 choice (recipients.html .keep): a 20px box in a row at least 44px high, the label clickable.
