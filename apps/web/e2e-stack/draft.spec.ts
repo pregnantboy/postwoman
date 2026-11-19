@@ -35,7 +35,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
   await expect(page).toHaveTitle('Steps · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Steps' })).toBeFocused();
-  await expect(page.getByText(/^Draft created at \d{1,2}:\d{2} [ap]m SGT$/)).toBeVisible(); // the save line is always there (UX-31 L1)
+  await expect(page.getByText(/^Saved$/)).toHaveCount(0); // a draft never edited has no save line (UX-68, D-156 (5))
   // A new draft: nothing red (D-093 (1)); To leads (D-123); a test is only recommended (D-106, D-123).
   await expect(page.getByRole('heading', { level: 2, name: 'To Next' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'From', exact: true })).toBeVisible();
@@ -83,7 +83,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   // Escape cancels: nothing is saved and focus goes back to the button.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Add sender' })).toBeFocused();
-  await expect(row(page, 'from')).toContainText('Add the sender name citizens will see');
+  await expect(row(page, 'from')).toContainText('No sender yet.');
   await page.getByRole('button', { name: 'Add sender' }).click();
   await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
   await expect(page.getByText('Recipients see: Ministry of Health via Postman')).toBeVisible();
@@ -101,7 +101,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('Your jab is ready');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   // No file yet, so no column list: {{name}} is a normal field token, not "unknown" (FieldToken; UX-31 M2).
   await expect(page.locator('.field-token[data-field="name"]')).toBeVisible();
   await expect(page.locator('.field-token.unknown')).toHaveCount(0);
@@ -109,7 +109,7 @@ test('campaign page: To do sections, the Send reason, From saved in place, Messa
   await expect(page.getByText('To send: add recipients.')).toBeVisible();
   // With fields and no file, the test waits for recipients (D-086), and the preview shows the fields.
   await page.getByRole('button', { name: 'Preview and test' }).click();
-  await expect(pt.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
+  await expect(pt.getByText('Add recipients first: the test fills your fields from one.')).toBeVisible();
   await expect(pt.getByText('Fields show as {{name}} until you add recipients.', { exact: false })).toBeVisible();
   await expect(pt.frameLocator('iframe[title="Email preview"]').locator('td.pw-body')).toContainText('Dear {{name}}');
   await page.keyboard.press('Escape');
@@ -132,7 +132,7 @@ test('an edit made just before a reload is not lost', async ({ page }) => {
   page.on('dialog', (d) => void d.accept()); // the browser's own "leave site?" warning
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('Typed then reloaded at once');
-  await expect(page.getByText(/^Saved at /)).toBeVisible(); // restored edits go to the server
+  await expect(page.getByText(/^Saved$/)).toBeVisible(); // restored edits go to the server
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue('Typed then reloaded at once');
 });
@@ -143,7 +143,7 @@ test('another tab saved first: nothing is overwritten, the officer copies and lo
   const other = await context.newPage();
   await other.goto(url);
   await other.getByRole('textbox', { name: 'Subject' }).fill('From the other tab');
-  await expect(other.getByText(/^Saved at /)).toBeVisible();
+  await expect(other.getByText(/^Saved$/)).toBeVisible();
 
   await page.getByRole('textbox', { name: 'Subject' }).fill('From this tab');
   const banner = page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' });
@@ -169,7 +169,7 @@ test('another tab saved first: nothing is overwritten, the officer copies and lo
   await expect(page.getByRole('region', { name: 'Your earlier changes (not saved)' })).toBeHidden();
 
   await page.getByRole('textbox', { name: 'Subject' }).fill('Merged by hand');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
 });
 
 test('edits restored after a reload keep their base version, so a newer save elsewhere is not overwritten (SA I7)', async ({ page, context }) => {
@@ -178,12 +178,12 @@ test('edits restored after a reload keep their base version, so a newer save els
   // Tab A's saves fail, so its edit stays unsaved (in sessionStorage, based on version 1).
   await page.route('**/api/campaigns/*/message', (r) => r.abort());
   await page.getByRole('textbox', { name: 'Subject' }).fill('Typed in A');
-  await expect(page.getByText("We couldn't save your changes. Check your connection.")).toBeVisible();
+  await expect(page.getByText("We couldn't save. Check your connection.")).toBeVisible();
 
   const b = await context.newPage();
   await b.goto(url);
   await b.getByRole('textbox', { name: 'Subject' }).fill('Saved in B');
-  await expect(b.getByText(/^Saved at /)).toBeVisible();
+  await expect(b.getByText(/^Saved$/)).toBeVisible();
 
   await page.unroute('**/api/campaigns/*/message');
   page.on('dialog', (d) => void d.accept());

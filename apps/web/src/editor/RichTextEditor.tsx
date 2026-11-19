@@ -735,7 +735,7 @@ function ImageDialog({ editor, at, close }: { editor: Editor; at: At; close: (in
           if (e.target.checked) setErrors((was) => ({ ...was, alt: null }));
         }}
       />
-      <FieldInput name="link" label="Link to (optional)" hint="Where the image goes when clicked: a web address or a field" />
+      <FieldInput name="link" label="Link to (optional)" hint="A web address or a field" />
     </Dialog>
   );
 }

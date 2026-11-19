@@ -105,7 +105,7 @@ test('at the idle limit the page goes to sign-in with the reason, keeping the pa
   await page.clock.runFor(3.5 * MIN);
   await expect(page).toHaveURL(/\/login\?next=%2Fcampaigns&reason=idle$/);
   await expect(page.locator('[data-slot="alert"]')).toHaveText(
-    "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved. Sign in to carry on.",
+    "Signed out after 30 minutes without use. Your drafts are saved.",
   );
 });
 

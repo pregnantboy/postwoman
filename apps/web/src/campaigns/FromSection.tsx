@@ -125,7 +125,7 @@ export function FromSection({
             <span className="ml-2 text-sm text-muted-foreground max-sm:ml-0 max-sm:block">Replies go to {message.replyTo || draft.officerEmail}</span>
           </p>
         ) : (
-          <p className="text-ink-soft">Add the sender name citizens will see, as "Name {via}".</p>
+          <p className="text-ink-soft">No sender yet.</p>
         )}
       </FieldRow>
     );

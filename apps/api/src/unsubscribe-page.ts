@@ -146,7 +146,7 @@ ${url ? `<a class="btn btn--primary btn--lg btn--block" href="${escape(url)}">Tr
     case 'test':
       return `<div class="card">
 <h1>This is a test email</h1>
-<div class="note">${INFO_ICON}<p>Unsubscribe links in test emails don’t change anything. People who get the real email can unsubscribe from it.</p></div>
+<div class="note">${INFO_ICON}<p>Unsubscribe links in test emails don’t change anything.</p></div>
 </div>`;
     default: {
       // unsubscribed, already, the reason states and back-failed: one card.

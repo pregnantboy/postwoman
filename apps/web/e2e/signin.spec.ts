@@ -98,7 +98,7 @@ test("the server's answers on the email step use J13's copy, in the same place",
     await page.getByRole('button', { name: 'Get code' }).click();
     await fieldError(page, emailField(page), text);
   }
-  // "contact us" is the configured contact URL (D-058, WCAG 3.2.6).
+  // "contact us" is the configured contact URL (D-058, WCAG 3.2.6); kept on errors that can repeat (D-156 addendum).
   await expect(alert(page).getByRole('link', { name: 'contact us' })).toHaveAttribute('href', CONTACT);
   await axe(page);
   // No answer at all (offline, dropped): the same failure copy, never a stuck button.
@@ -171,7 +171,7 @@ test('code step: field set up for one-time codes; empty and wrong-length codes n
     // Too short, too long, or with a letter codes never use (I, O, 0, 1).
     await code.fill(short);
     await signIn.click();
-    await fieldError(page, code, 'The code has 8 letters and numbers. Check your email and try again.');
+    await fieldError(page, code, 'The code has 8 letters and numbers.');
   }
   await axe(page);
   expect(bodies).toEqual([]);
@@ -252,7 +252,7 @@ test("an expiry the server didn't send isn't guessed", async ({ page }) => {
   await emailField(page).fill(EMAIL);
   await page.getByRole('button', { name: 'Get code' }).click();
   await expect(codeField(page)).toHaveAccessibleDescription(`We sent an 8-character code to ${EMAIL}.`);
-  await expect(page.getByText(`We already sent a code to ${EMAIL}. Use that code, or ask for a new one when the wait ends.`)).toBeVisible();
+  await expect(page.getByText(`We already sent a code to ${EMAIL}. Use that one.`)).toBeVisible();
   await expect(page.getByText('You can ask for a new code in 20 s')).toBeVisible();
 });
 
@@ -270,9 +270,9 @@ test('"Use a different email" goes back with the address kept, focus in it, and 
 
 test('sign-out notices: J13 copy, focused first, above the form', async ({ page }) => {
   const notices = {
-    idle: "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved. Sign in to carry on.",
-    absolute: 'You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on.',
-    other: 'You were signed out. Sign in to carry on.',
+    idle: "Signed out after 30 minutes without use. Your drafts are saved.",
+    absolute: 'Signed out: sessions last 12 hours. Your drafts are saved.',
+    other: 'You were signed out.',
     signed_out: "You've signed out.",
   };
   for (const [reason, text] of Object.entries(notices)) {

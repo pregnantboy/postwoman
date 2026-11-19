@@ -17,9 +17,10 @@ import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 // legacy/backend/src/core/services/auth.service.ts; the wording is J13's.
 
 const NOTICES: Record<LoginNotice, string> = {
-  idle: "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved. Sign in to carry on.",
-  absolute: 'You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on.',
-  other: 'You were signed out. Sign in to carry on.',
+  // D-156 copy cut (UX-68): the page itself says what to do next.
+  idle: 'Signed out after 30 minutes without use. Your drafts are saved.',
+  absolute: 'Signed out: sessions last 12 hours. Your drafts are saved.',
+  other: 'You were signed out.',
   signed_out: "You've signed out.",
 };
 /** Every time an officer sees says SGT (DESIGN.md, D-136 (2)). */
@@ -41,6 +42,7 @@ function serverMessage(err: unknown, action: 'send' | 'signIn', contactUrl: stri
     if (code === 'otp_expired') return 'This code has expired or been tried too many times. Ask for a new code.';
     if (code === 'rate_limited') return `Too many tries. Try again after ${sgt(Date.now() + (retryAfterSeconds ?? 60) * 1000)}.`;
   }
+  // These two can repeat, and a locked-out officer has no other way forward, so they keep the contact link (D-156 addendum).
   const contact = contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us';
   return (
     <>
@@ -59,12 +61,11 @@ function Submit({ busy, label, busyLabel }: { busy: boolean; label: string; busy
   );
 }
 
-const TAGLINE = 'Email citizens, safely and at scale. For Singapore public officers.'; // V-8
 
 export function LoginPage() {
+  const contactUrl = useContactUrl();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const contactUrl = useContactUrl();
   const notice = params.get('reason') as LoginNotice | null;
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
@@ -132,7 +133,7 @@ export function LoginPage() {
         setExpiresAt(err.body.expiresAt ? toLocal(err.body.expiresAt) : null);
         setNow(Date.now());
         setError(null);
-        setStatus({ text: `We already sent a code to ${address}. Use that code, or ask for a new one when the wait ends.`, shown: true });
+        setStatus({ text: `We already sent a code to ${address}. Use that one.`, shown: true });
         setStep('code');
         focusOn('code');
       } else {
@@ -163,7 +164,7 @@ export function LoginPage() {
     if (signingIn || sending) return;
     const otp = code.replace(/\s/g, '').toUpperCase();
     if (!CODE.test(otp)) {
-      return fail(otp ? 'The code has 8 letters and numbers. Check your email and try again.' : 'Enter the code from your email.', 'code');
+      return fail(otp ? 'The code has 8 letters and numbers.' : 'Enter the code from your email.', 'code');
     }
     setSigningIn(true);
     setError(null);
@@ -269,7 +270,6 @@ export function LoginPage() {
           )}
         </PaperCard>
       </form>
-      <p className="mt-4 text-center text-sm text-muted-foreground">{TAGLINE}</p>
     </Page>
   );
 }

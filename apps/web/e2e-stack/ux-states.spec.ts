@@ -31,7 +31,7 @@ async function draft(page: Page, name: string, { subject = '', body }: { subject
   if (subject) await page.getByRole('textbox', { name: 'Subject' }).fill(subject);
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type(body);
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
 }
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Preview and test' });
 const open = (page: Page) => page.getByRole('button', { name: 'Preview and test' }).click();

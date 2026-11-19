@@ -3,11 +3,10 @@ import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, In
 import { TEST_SEND_LIMIT, TEST_SEND_MAX_ADDRESSES, type EmailPreview, type LastTest, type RecipientRow, type RecipientRowsPage, type SendBlocker, type TestSendResult } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { api, ApiError, clock } from '../api.js';
-import { useContactUrl } from '../contact.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { isEmail, textOf, type Blocker } from './blockers.js';
 import { useDraft } from './CampaignLayout.js';
@@ -101,7 +100,6 @@ type Outcome =
 export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; onClose: () => void; fields: string[] }) {
   const { draft, message, recipients, revision, blockers, withSavedVersion, setLastTest, reload } = useDraft();
   const { user } = useSignedIn();
-  const contactUrl = useContactUrl();
   const [said, setSaid] = useState({ text: '', n: 0 });
   const announce = (text: string) => setSaid((s) => ({ text, n: s.n + 1 }));
 
@@ -260,7 +258,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         aria-labelledby="pt-h"
-        aria-describedby="pt-d"
+        aria-describedby={undefined}
         className="flex max-h-[calc(100dvh-3rem)] w-[min(100%-2rem,64rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -276,7 +274,6 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
             <DialogTitle id="pt-h" tabIndex={-1}>
               Preview and test
             </DialogTitle>
-            <DialogDescription id="pt-d">See the email as each recipient will get it, then send yourself a test.</DialogDescription>
             {picking && willReceive !== null && (
               <p className="text-sm text-muted-foreground tabular-nums">
                 {n(willReceive)} {willReceive === 1 ? 'recipient' : 'recipients'}
@@ -314,7 +311,6 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                 Send a test to me
               </h3>
               <p className="text-sm text-muted-foreground">{testStatusLine(draft.lastTest)}</p>
-              <p className="text-sm text-muted-foreground">It's sent only to the addresses below.</p>
             </div>
             <div ref={note} tabIndex={-1} className="empty:hidden focus:outline-none">
               {flush === 'failed' ? (
@@ -322,14 +318,14 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                   <CircleAlertIcon aria-hidden="true" />
                   <AlertDescription className="space-y-1">
                     <p className="font-semibold">We couldn't save your latest changes, so nothing was sent.</p>
-                    <p>Check your connection, then try again. The preview shows your last saved version.</p>
+                    <p>Check your connection, then try again.</p>
                     <Button type="button" variant="outline" size="sm" className="mt-2" onClick={saveFirst}>
                       Try again
                     </Button>
                   </AlertDescription>
                 </Alert>
               ) : outcome ? (
-                <OutcomeNote outcome={outcome} contactUrl={contactUrl} />
+                <OutcomeNote outcome={outcome} />
               ) : !gate.length && problem === 'error' ? (
                 // The letter didn't load, so there's no row to test: its own note, and Try again (D-128 (3)).
                 <Alert variant="danger" role="alert">
@@ -350,7 +346,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
               <fieldset className="grid gap-2" aria-describedby="pt-to-hint">
                 <legend className="font-semibold">Send the test to</legend>
                 <p id="pt-to-hint" className="text-sm text-muted-foreground">
-                  Up to {TEST_SEND_MAX_ADDRESSES} email addresses. We remember them on this browser.
+                  Up to {TEST_SEND_MAX_ADDRESSES}
                 </p>
                 {addresses.map((value, i) => (
                   <div key={i} className="grid gap-1">
@@ -391,7 +387,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                     </div>
                   </div>
                 ))}
-                {addresses.length < TEST_SEND_MAX_ADDRESSES ? (
+                {addresses.length < TEST_SEND_MAX_ADDRESSES &&
                   !busy && (
                     <Button
                       type="button"
@@ -406,10 +402,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                       <PlusIcon aria-hidden="true" />
                       Add another address
                     </Button>
-                  )
-                ) : (
-                  <p className="text-sm text-muted-foreground">You've added {TEST_SEND_MAX_ADDRESSES} addresses, the most for one test.</p>
-                )}
+                  )}
               </fieldset>
               <div className="border-t border-border pt-3">
                 {sentAll ? (
@@ -469,11 +462,11 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
 }
 
 function sentLine(r: TestSendResult): string {
-  return `Test sent to ${join(r.sent)} at ${sgt(new Date(r.sentAt).getTime())}${r.row ? `, using row ${n(r.row.rowNo)} (${r.row.recipient})` : ''}.`;
+  return `Test sent to ${join(r.sent)}.`; // the time and row are on the status line and in the preview (D-156 (1))
 }
 
 /** The result of a send: sent and partial are status notes; the failures are alerts (D-123 (8)). */
-function OutcomeNote({ outcome, contactUrl }: { outcome: Outcome; contactUrl: string | null | undefined }) {
+function OutcomeNote({ outcome }: { outcome: Outcome }) {
   if (outcome.kind === 'blocked') {
     return (
       <Alert variant="danger" role="alert">
@@ -496,11 +489,12 @@ function OutcomeNote({ outcome, contactUrl }: { outcome: Outcome; contactUrl: st
         <CircleCheckIcon aria-hidden="true" />
         <AlertDescription className="space-y-1">
           <p className="font-semibold">{sentLine(result)}</p>
-          <p>It can take a minute to arrive. If you can't find it, check your junk folder.</p>
-          {result.failed.length > 0 && (
+          {result.failed.length > 0 ? (
             <p className="font-semibold text-danger">
-              We couldn't send it to {join(result.failed.map((f) => f.to))}. Check {result.failed.length === 1 ? 'the address' : 'the addresses'} and try again.
+              Not sent to {join(result.failed.map((f) => f.to))}. Check {result.failed.length === 1 ? 'the address' : 'the addresses'} and try again.
             </p>
+          ) : (
+            <p>Not there in a minute? Check junk.</p>
           )}
         </AlertDescription>
       </Alert>
@@ -516,11 +510,10 @@ function OutcomeNote({ outcome, contactUrl }: { outcome: Outcome; contactUrl: st
           <p className="font-semibold">You've reached the limit of {TEST_SEND_LIMIT} test emails an hour</p>
           {room > 0 ? (
             <p>
-              You've sent {outcome.used} test emails in the last hour, and this test needs {outcome.needed}. The limit is {TEST_SEND_LIMIT} an hour, and each address counts as one.
-              Nothing was sent this time. Remove {outcome.needed - room} {outcome.needed - room === 1 ? 'address' : 'addresses'}, or send this test at {at}.
+              Nothing was sent. Remove {outcome.needed - room} {outcome.needed - room === 1 ? 'address' : 'addresses'}, or try again at {at}.
             </p>
           ) : (
-            <p>Each address counts as one test email. Nothing was sent this time. You can send this test at {at}.</p>
+            <p>Nothing was sent. Try again at {at}.</p>
           )}
         </AlertDescription>
       </Alert>
@@ -531,7 +524,7 @@ function OutcomeNote({ outcome, contactUrl }: { outcome: Outcome; contactUrl: st
       <CircleAlertIcon aria-hidden="true" />
       <AlertDescription className="space-y-1">
         <p className="font-semibold">We couldn't send the test</p>
-        <p>Nothing was sent. Try again in a few minutes. If it keeps happening, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.</p>
+        <p>Nothing was sent. Try again in a few minutes.</p>
       </AlertDescription>
     </Alert>
   );
@@ -564,7 +557,7 @@ function GateNote({ gate, picking, hasFile, usesFields }: { gate: Blocker[]; pic
               {b.text}
             </p>
           ))}
-          <p>Add the column to your file and upload it again, or edit the message. You can't send a test until this is fixed.</p>
+          <p>Add the column to your file, or edit the message.</p>
         </AlertDescription>
       </Alert>
     );
@@ -573,9 +566,8 @@ function GateNote({ gate, picking, hasFile, usesFields }: { gate: Blocker[]; pic
     return (
       <Alert>
         <InfoIcon aria-hidden="true" />
-        <AlertDescription className="space-y-1">
-          <p className="font-semibold">Add recipients first. Your message uses fields, so the test fills them from a recipient.</p>
-          <p>Fields show as {'{{name}}'} until you add recipients.</p>
+        <AlertDescription>
+          <p className="font-semibold">Add recipients first: the test fills your fields from one.</p>
         </AlertDescription>
       </Alert>
     );
@@ -600,7 +592,7 @@ function GateNote({ gate, picking, hasFile, usesFields }: { gate: Blocker[]; pic
       <Alert>
         <InfoIcon aria-hidden="true" />
         <AlertDescription>
-          <p className="font-semibold">Your message has no fields to fill, so you can send a test before adding recipients.</p>
+          <p className="font-semibold">No fields to fill, so you can test before adding recipients.</p>
         </AlertDescription>
       </Alert>
     );
@@ -640,8 +632,8 @@ function RecipientPicker({
     if (found[0]) choose(found[0]); // the first match is used at once
     announce(
       found.length
-        ? `${found.length} ${found.length === 1 ? 'recipient matches' : 'recipients match'} "${term}". Using row ${n(found[0]!.rowNo)}.`
-        : `No recipient matches "${term}".`,
+        ? `${found.length} ${found.length === 1 ? 'matches' : 'match'}. Using row ${n(found[0]!.rowNo)}.`
+        : 'No match. Check the spelling, or use a row number.',
     );
   };
   const { first, last } = edge;
@@ -699,8 +691,8 @@ function RecipientPicker({
         <>
           <p className="text-sm text-ink-soft">
             {matches.rows.length
-              ? `${matches.rows.length} ${matches.rows.length === 1 ? 'recipient matches' : 'recipients match'} “${matches.term}”. Using row ${n(matches.rows[0]!.rowNo)}.`
-              : `No recipient matches “${matches.term}”. Check the spelling, or enter a row number.`}
+              ? `${matches.rows.length} ${matches.rows.length === 1 ? 'matches' : 'match'}. Using row ${n(matches.rows[0]!.rowNo)}.`
+              : 'No match. Check the spelling, or use a row number.'}
           </p>
           {matches.rows.length > 1 && (
             <div className="flex flex-wrap gap-2">

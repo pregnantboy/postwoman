@@ -303,14 +303,14 @@ function diff(unsaved: Partial<CampaignMessage>, stored: CampaignMessage) {
   return (Object.entries(unsaved) as [Field, string | null][]).filter(([k, v]) => v !== stored[k]);
 }
 
-/** The save line before any save this visit: a new draft says when it was made (UX-31 L1). */
-export const lastSaved = (draft: CampaignDraft) => `${draft.version === 1 ? 'Draft created' : 'Saved'} at ${clock(new Date(draft.updatedAt).getTime())} SGT`;
+/** The save line before any save this visit: "Saved", or nothing for a draft never edited (UX-68, D-156 (5)). */
+export const lastSaved = (draft: CampaignDraft) => (draft.version === 1 ? '' : 'Saved');
 
 /** `idle`: what to show before this visit's first save (UX-31 L1): the last save, or when the draft was created. */
 export function SaveIndicator({ state, retry, idle }: { state: SaveState; retry: () => void; idle?: string }) {
   // Routine saves aren't announced (D-067); a failure is an alert, and the first save after it
   // is polite, through a status element that stays mounted so its new text is heard (UX-18).
-  const saved = state.kind === 'saved' ? `Saved at ${clock(new Date(state.at).getTime())} SGT` : '';
+  const saved = state.kind === 'saved' ? 'Saved' : '';
   const live = (
     <p className="sr-only" role="status">
       {state.kind === 'saved' && state.afterFailure ? saved : ''}
@@ -335,7 +335,7 @@ export function SaveIndicator({ state, retry, idle }: { state: SaveState; retry:
         {/* The saved line turns into the failure (campaign-v4.html #autosave-failed). */}
         <p role="alert" className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-danger">
           <CircleAlertIcon className="size-4" aria-hidden="true" />
-          We couldn't save your changes. Check your connection.
+          We couldn't save. Check your connection.
           <Button type="button" variant="outline" size="sm" onClick={retry}>
             Try again
           </Button>

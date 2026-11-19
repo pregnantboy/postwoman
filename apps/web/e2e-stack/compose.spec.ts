@@ -31,7 +31,7 @@ test('fast typing while the editor loads loses nothing (D-121, IE-36)', async ({
   await expect(page.getByRole('toolbar', { name: 'Message formatting' }).getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false'); // the editor's own
   await expect(body).toHaveText('Start and keep typing fast through the handoff');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Message' })).toHaveText('Start and keep typing fast through the handoff');
 });

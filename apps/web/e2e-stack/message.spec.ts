@@ -23,7 +23,7 @@ test('message fields save without a button and survive a reload', async ({ page 
   await expect(page.getByRole('heading', { level: 1, name: 'Dengue alert' })).toBeFocused();
 
   // The message is written on the campaign page (D-120 (1)); From is in its row above.
-  await expect(page.locator('#sec-from')).toContainText('Add the sender name citizens will see');
+  await expect(page.locator('#sec-from')).toContainText('No sender yet.');
   const subject = page.getByRole('textbox', { name: 'Subject' });
   await subject.fill('Dengue cluster near you');
   const preview = page.getByRole('textbox', { name: /^Preview text/ });
@@ -33,7 +33,7 @@ test('message fields save without a button and survive a reload', async ({ page 
   const bodySaved = page.waitForResponse(async (r) => r.request().method() === 'PUT' && (r.request().postData() ?? '').includes('stagnant water.'));
   await page.keyboard.type('Dear residents, please check for stagnant water.');
   expect((await bodySaved).status()).toBe(200); // 1 s after typing stops, no button
-  await expect(page.getByText(/^Saved at \d{1,2}:\d{2} [ap]m SGT$/)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await axe(page);
 
   await page.reload();

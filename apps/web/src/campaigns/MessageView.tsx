@@ -132,12 +132,9 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
           onChange={(e) => change('subject', e.target.value)}
           onBlur={() => left('subject')}
           aria-invalid={problem('subject') ? true : undefined}
-          aria-describedby={cn(problem('subject') && 'msg-flag-subject', 'subject-hint')}
+          aria-describedby={problem('subject') ? 'msg-flag-subject' : undefined}
           className="text-section font-semibold"
         />
-        <p id="subject-hint" className="mt-1 text-sm text-muted-foreground">
-          Keep it short. Type {'{{'} to add a field.
-        </p>
       </MessageRow>
       <MessageRow
         label={
@@ -159,7 +156,7 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
           aria-describedby={cn(problem('previewText') && 'msg-flag-previewText', 'previewText-hint')}
         />
         <p id="previewText-hint" className="mt-1 text-sm text-muted-foreground">
-          Shown after the subject in most inboxes. Leave blank to use the start of your message.
+          Shown after the subject in the inbox.
         </p>
       </MessageRow>
       <p id="msg-body-label" className="sr-only">
@@ -195,7 +192,6 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
           <Loading show={awake}>{idle}</Loading>
         </div>
       )}
-      <p className="px-10 pb-3 text-xs text-muted-foreground max-sm:px-4">Changes save as you type.</p>
     </div>
   );
 }

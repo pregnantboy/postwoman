@@ -109,7 +109,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('textbox', { name: 'Subject' }).fill('Your free flu jab is ready');
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear residents, your flu vaccination is ready.');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await capture(page, '06-campaign-page-half');
   await focusShot(page, page.locator('#sec-to').getByRole('link', { name: 'Upload recipients' }), 'link-as-button');
 
@@ -134,7 +134,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   const other = await context.newPage();
   await other.goto(page.url());
   await other.getByRole('textbox', { name: 'Subject' }).fill('From the other tab');
-  await expect(other.getByText(/^Saved at /)).toBeVisible();
+  await expect(other.getByText(/^Saved$/)).toBeVisible();
   await page.getByRole('textbox', { name: 'Subject' }).fill('From this tab');
   await page.getByRole('heading', { level: 2, name: 'This draft was changed somewhere else' }).waitFor();
   await expect(page.locator('.notice')).toBeFocused();

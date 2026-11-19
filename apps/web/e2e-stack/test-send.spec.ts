@@ -44,7 +44,7 @@ async function draft(page: Page, name: string, subject: string, body: string) {
   await page.getByRole('textbox', { name: 'Subject' }).fill(subject);
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type(body);
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
 }
 const opener = (page: Page) => page.getByRole('button', { name: 'Preview and test' });
 const theDialog = (page: Page) => page.getByRole('dialog', { name: 'Preview and test' });
@@ -71,7 +71,7 @@ test('preview each row, find one, and send its test only to the test addresses (
   await expect(dialog.locator('iframe[title="Email preview"]')).toHaveAttribute('sandbox', '');
   await expect(dialog.getByRole('textbox', { name: 'Address 1' })).toHaveValue(me);
   await expect(dialog.getByText('No test sent yet. Recommended.', { exact: true })).toBeVisible();
-  await expect(dialog.getByText("It's sent only to the addresses below.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Up to 5', { exact: true })).toBeVisible(); // D-156: the short hint stays
   await axe(page);
   await shot(page, 'ready');
 
@@ -100,7 +100,7 @@ test('preview each row, find one, and send its test only to the test addresses (
   const findButton = dialog.getByRole('button', { name: 'Find', exact: true });
   await find.fill('nobody@example.com');
   await findButton.click();
-  await expect(dialog.getByText('No recipient matches “nobody@example.com”. Check the spelling, or enter a row number.')).toBeVisible();
+  await expect(dialog.getByText('No match. Check the spelling, or use a row number.')).toBeVisible();
   await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
   await shot(page, 'nomatch');
   await find.fill('2');
@@ -145,7 +145,7 @@ test('preview each row, find one, and send its test only to the test addresses (
 
   // A change to the message makes the test out of date: Recommended again, never blocking (D-106).
   await page.getByRole('textbox', { name: 'Subject' }).fill('Changed');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test /);
   await page.reload();
   await expect(page.locator('#test-line')).toHaveText(/^Changed since your last test \(\d{1,2}:\d{2} [ap]m SGT\)$/);
@@ -186,7 +186,7 @@ test('5 addresses at most, the rate limit, a refused address in two fields, othe
     await dialog.getByRole('textbox', { name: `Address ${i}` }).fill(`t${i}@moh.gov.sg`);
   }
   await expect(dialog.getByRole('button', { name: 'Add another address' })).toHaveCount(0);
-  await expect(dialog.getByText("You've added 5 addresses, the most for one test.")).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Add another address' })).toHaveCount(0); // the 5th field is the last
   await expect(submit).toHaveAccessibleName('Send test of row 2 to 5 addresses');
   await shot(page, 'max');
 
@@ -250,7 +250,7 @@ test('a field the file lacks blocks the test in the dialog, and removing it free
   await signIn(page);
   await draft(page, 'Field check', 'Hello {{name}}', 'Dear {{name}}');
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('At {{clinic}}');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await upload(page, csv('nameonly.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\n'));
   await expect(page.locator('#sec-to').getByText("Message uses {{clinic}}, which isn't in your recipients.")).toBeVisible();
   // "Preview and test" stays available; the dialog gates the test itself.
@@ -269,7 +269,7 @@ test('a field the file lacks blocks the test in the dialog, and removing it free
   await page.keyboard.press('Escape');
 
   await page.getByRole('textbox', { name: /^Preview text/ }).fill('');
-  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
   await expect(page.locator('#sec-to').getByText(/Message uses/)).toHaveCount(0);
   await opener(page).click();
   await expect(dialog.getByRole('alert')).toHaveCount(0);
@@ -285,7 +285,7 @@ test('no file: fields block the test, no fields allow it; a save that fails bloc
   const dialog = theDialog(page);
   await expect(dialog.getByRole('heading', { name: 'Preview and test' })).toBeFocused(); // no picker: the title (D-122 (6))
   await expect(dialog.locator('#row-now')).toHaveCount(0);
-  await expect(dialog.getByText('Add recipients first. Your message uses fields, so the test fills them from a recipient.')).toBeVisible();
+  await expect(dialog.getByText('Add recipients first: the test fills your fields from one.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Send test', exact: true })).toHaveAttribute('aria-disabled', 'true');
   await expect(letter(page)).toContainText('Dear {{name}}');
   await axe(page);
@@ -296,7 +296,7 @@ test('no file: fields block the test, no fields allow it; a save that fails bloc
   await page.goto('/campaigns');
   await draft(page, `No fields ${Date.now()}`, 'Hello resident', 'Dear resident');
   await opener(page).click();
-  await expect(dialog.getByText('Your message has no fields to fill, so you can send a test before adding recipients.')).toBeVisible();
+  await expect(dialog.getByText('No fields to fill, so you can test before adding recipients.')).toBeVisible();
   const send = dialog.getByRole('button', { name: 'Send test', exact: true });
   await expect(send).not.toHaveAttribute('aria-disabled', 'true');
   await axe(page);
@@ -318,7 +318,7 @@ test('no file: fields block the test, no fields allow it; a save that fails bloc
   await opener(page).click();
   const failed = dialog.getByRole('alert').filter({ hasText: "We couldn't save your latest changes, so nothing was sent." });
   await expect(failed).toBeVisible({ timeout: 15_000 });
-  await expect(failed).toContainText('The preview shows your last saved version.');
+  await expect(failed).toContainText('Check your connection, then try again.');
   await expect(send).toHaveAttribute('aria-disabled', 'true');
   await axe(page);
   await shot(page, 'save-failed');
