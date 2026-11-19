@@ -2,7 +2,7 @@
 
 Owner: system-architect. Cross-review: infra-expert (IE-54). Rules on: `main` (PM-11). Builds: fullstack-engineer (FE-106,
 FE-107, FE-110). Stories: S-054, S-061. Inputs: arch §6, §7; D-022, D-106, D-147, D-152, D-153 (c)(f); wave 1 engine note.
-Status: **draft, revised after IE-54 (96ea2f4) and fullstack-engineer's review (2026-11-19)**, awaiting the PM's ruling.
+Status: **ruled in D-155 (2026-11-19).**
 
 ## 1. What legacy did
 
@@ -161,7 +161,7 @@ CREATE INDEX campaigns_scheduled_due_idx ON campaigns (scheduled_at) WHERE statu
 ALTER TABLE campaigns ADD CONSTRAINT campaigns_scheduled_check CHECK (status <> 'scheduled' OR scheduled_at IS NOT NULL);
 ```
 
-(SA-61's `0013` changes for API keys and transactional join the same migration.) Check the constraint holds on existing rows
+(SA-61's changes for API keys and transactional are `0014`, fullstack-engineer-3, D-154.) Check the constraint holds on existing rows
 before adding it (no row has `scheduled_at` today).
 
 ## 9. Invariants for the checklist (section L)

@@ -3,7 +3,7 @@
 Owner: system-architect. Cross-review: infra-expert (IE-54; IE-56 reviews abuse and deliverability once ruled). Rules on: `main`
 (PM-11). Builds: fullstack-engineer (FE-108, FE-110). Stories: S-080, then S-082. Inputs: arch §4.2, §5.1, §7.2, §8; D-028, D-045,
 D-052, D-146 (c), D-153 (d)(e); `0000_init.sql` `api_keys`, `transactional_emails`. Legacy keys don't carry over (D-045).
-Status: **draft, revised after IE-54 (14e8c38) and fullstack-engineer's review (2026-11-19)**, awaiting the PM's ruling. Legacy references are `legacy/backend/src/…` unless
+Status: **ruled in D-155 (2026-11-19).** Legacy references are `legacy/backend/src/…` unless
 written out.
 
 ## 1. What legacy did
@@ -287,7 +287,7 @@ Never the key, recipient, cc, bcc, subject, body or attachment names; ids, the k
   in the installed `@smithy/node-http-handler` 4.12.1 and 4.13.0, IE-54).
 - L27 Bodies and subjects are gone from rows older than 30 days.
 
-## 6. Migration `0013` additions (fullstack-engineer, with SA-60's)
+## 6. Migration `0014` (fullstack-engineer-3, after `0013`; D-154)
 
 ```sql
 UPDATE api_keys SET valid_until = created_at + interval '6 months' WHERE valid_until IS NULL;  -- none exist; keeps it safe

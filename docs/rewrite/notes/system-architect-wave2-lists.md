@@ -2,7 +2,7 @@
 
 Owner: system-architect. Cross-review: infra-expert (IE-54). Rules on: `main` (PM-11). Builds: fullstack-engineer-2 (FE-112, FE-114,
 FE-116). Stories: S-042, S-043. Inputs: ADR 0003, arch §5.1, §6.1, D-013, D-014, D-024, D-152, D-153 (a)(b), `0000_init.sql`.
-Status: **draft, revised after IE-54 (281bd97) and the engineers' reviews (2026-11-19)**, awaiting the PM's ruling. ADR 0003 is not amended: nothing here contradicts it.
+Status: **ruled in D-155 (2026-11-19).** ADR 0003 is not amended: nothing here contradicts it.
 
 ## 1. What legacy did (M-01 history)
 
