@@ -849,33 +849,29 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   (`legacy/backend/src/core/services/auth.service.ts:159-170`). WAF data protection already substitutes `authorization`
   in logs and samples (§13, Build v4) and the app logger redacts it. No change.
 
-**2. Scheduler and clock (S-054).** *Proposed (SA-60).*
-- `campaigns.scheduled_at` (already in `0000_init.sql`) is `timestamptz`, stored as an instant. "Due" is decided in SQL
-  against the **database clock** (`scheduled_at <= now()` on the writer), never a task's clock, so every api and worker
-  task agrees. Fargate tasks are NTP-synced anyway, but one clock removes skew from the question.
-- **Postgres is the truth; the delayed job is only for punctuality.** Architecture §6.5 already plans a `materialise`
-  delayed job per scheduled campaign, which the reconciler re-creates from `campaigns.scheduled_at` when it is missing.
-  Agreed, with two requirements so that losing Redis or a worker restart loses no send: (a) the reconciler's 60 s tick
-  also **starts** any campaign whose `scheduled_at <= now()` has passed with no run (not only re-adds a future job), so
-  the worst-case delay after Redis loss is one tick; (b) starting locks the campaign first (`FOR NO KEY UPDATE`,
-  D-152 order) and re-checks it is still scheduled, so a cancel or reschedule racing the start wins or loses cleanly,
-  and the delayed job and the reconciler can't both start it. Legacy also polled the database clock:
-  `job_queue.visible_at <= clock_timestamp()`
-  (`legacy/backend/src/database/migrations/20221116075840-update-get-next-job.js:23`).
-- **SGT only at the edges.** Legacy needed a fix migration for scheduled times stored in the wrong zone
-  (`legacy/backend/src/database/migrations/20230512043333-fix-insert-jobs-scheduled-timezone.js`). Here the server
-  takes and returns ISO instants with an offset; the page shows them in `Asia/Singapore` (`api.ts:94` formatter).
-  Singapore has no daylight saving, so the officer's chosen date and time convert as `+08:00` exactly. A
-  `datetime-local` value carries no zone: the client must apply `+08:00`, not the browser's zone (an officer on a
-  laptop set to another zone would otherwise schedule hours off). For SA-60 and UX-63 to pin with a test.
-- "In the future" is checked by the server against `now()`, with a small floor (SA-60 picks it; 1 minute avoids a
-  schedule that is already due on arrival).
-- Interaction with nightly jobs: a send scheduled into 03:00-05:00 SGT runs alongside redaction on the writer. Fine at
-  wave 2 sizes; redaction works in 10k-row transactions (§1.3 item 7).
-- **Metrics:** `schedule_started` with property `lagMs` (start minus `scheduled_at`), and `schedule_overdue`, the
-  number of campaigns still scheduled more than 5 minutes past their time, emitted on every tick (0 when none).
-  Alarm on `schedule_overdue` > 0 for 2 consecutive periods (page: a citizen campaign didn't go out when promised).
-  The reconciler's heartbeat alarm (missing > 3 min, §13) already covers the tick.
+**2. Scheduler and clock (S-054).** SA-60 draft (`notes/system-architect-wave2-schedule.md`, b9a6e0a); IE-54 points in brackets.
+- `campaigns.scheduled_at` is `timestamptz`; the API takes ISO 8601 with an offset and refuses one without. "Due" and "in
+  the future" are decided on the **database clock** (`now()` on the writer), never a task's clock. Singapore has no
+  daylight saving, so the page reads its date and time inputs as SGT and sends `+08:00`, whatever the browser's zone.
+  Legacy checked only in the browser, in the browser's zone, and needed a fix migration for stored times
+  (`legacy/backend/src/database/migrations/20230512043333-fix-insert-jobs-scheduled-timezone.js`).
+- **Start by a database poll, no delayed job:** a `scheduled-sends` job scheduler on worker-jobs every 15 s starts due
+  campaigns (`scheduled_at <= now()`, partial index), each in its own transaction with the D-152 lock order. Postgres is
+  the only record, so losing Redis or restarting a worker loses no schedule. Legacy also polled the database clock
+  (`legacy/backend/src/database/migrations/20221116075840-update-get-next-job.js:23`). [IE-54] One campaign's failure
+  (including a 10 s `lock_timeout`) must not stop the others in the tick; it is retried on the next tick.
+- **Schedulers re-upserted every 5 min** by the jobs worker, so a Redis flush without a restart heals. [IE-54] A test
+  that re-upserting doesn't fire `redaction` or `report-digest` early.
+- **Metrics and alarms** [IE-54]:
+  - `scheduled_start_lag_ms` (start minus `scheduled_at`, emitted on each start): alarm on max > 120,000 (notify). It is
+    normally under 20 s. It is emitted only when something starts, so it can't detect a poller that has stopped.
+  - `job_heartbeat{job=scheduled_sends}` after each successful tick: alarm when missing for 2 min (page).
+  - `scheduled_overdue`: campaigns still `scheduled` more than 2 minutes past their time, counted at the end of each
+    tick (0 when none). Alarm > 0 for 3 consecutive 1-min periods (page). This catches a campaign whose start fails on
+    every tick while the tick itself succeeds.
+- Nightly jobs: a send scheduled into 03:00-05:00 SGT runs alongside redaction on the writer; fine at these sizes.
+- **Restore** (§8): after a point-in-time restore, campaigns that had already started come back as `scheduled` with past
+  times, and the poller would send them again within 15 s.
 
 **3. Progress counts (S-061).** *Proposed (SA-60).*
 - Counts come from the campaign's 16 stats shard rows (`campaign_stats_shards`, `packages/core/src/delivery/stats.ts:5-25`), never a
@@ -1583,6 +1579,13 @@ never resent once they have a provider ID. A reconciler re-enqueues missing chun
 (architecture v3 §6.2, §6.5; ADR 0001). A Redis failover or flush therefore costs about a minute of
 sending, plus officer sessions.
 
+**Restoring production data without re-sending (wave 2, IE-54).** A point-in-time or snapshot restore brings back
+campaigns as `scheduled` (and runs as `running`) that had already started after the restore point. Started normally,
+the `scheduled-sends` poller and the reconciler would email citizens again. So a restore always starts worker-jobs with
+`SEND_STARTS_PAUSED=true` (the poller starts nothing, the reconciler re-enqueues no `send` chunks) and the `send` queue
+paused. An operator then compares campaigns and runs with SES sending statistics and the event log after the restore
+point, marks what was already sent, and only then sets it to `false`. *Proposed to system-architect (SA-60); not built.*
+
 **Restore drill.** Each quarter, restore a prod snapshot into an isolated VPC with no SES access,
 check row counts, then destroy it. This replaces the manual steps in
 `legacy/docs/downtime-procedure/index.md:28-33`.
@@ -2213,9 +2216,10 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   2. **S-042, S-043 lists:** api task role `s3:PutObject` on `uploads/lists/*` (beside `uploads/campaigns/*`);
      worker-jobs `s3:ListBucket` condition `s3:prefix` adds `lists/*`. Same bucket, CORS, KMS grants and lifecycle.
      Migration `0012`. Alarms: `list_apply_ms` or `list_snapshot_ms` > 300,000 (worker-jobs, notify; missing data not breaching).
-  3. **S-054, S-061 schedule and progress:** nothing to deploy beyond migration `0013`. Alarm `schedule_overdue` > 0
-     for 2 consecutive 1-min periods (worker-jobs; page). Missing data is breaching, because the tick emits 0 when
-     nothing is overdue.
+  3. **S-054, S-061 schedule and progress:** nothing to deploy beyond migration `0013`. Alarms (worker-jobs):
+     `scheduled_overdue` > 0 for 3 consecutive 1-min periods (page; missing data breaching, the tick emits 0);
+     `job_heartbeat{job=scheduled_sends}` missing for 2 min (page); `scheduled_start_lag_ms` max > 120,000 (notify;
+     missing data not breaching). Plain env `SEND_STARTS_PAUSED` on worker-jobs (default `false`, §8 restore).
   4. **S-080 API keys:** no secret if SA-61 takes SHA-256 without a pepper (§1.4 item 5); otherwise
      `postwoman/<env>/api/api-key-pepper` on the api only, `protect`, `retainOnDelete`, deny-delete policy. Alarm
      `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). If the PM keeps the legacy expiry
@@ -2328,5 +2332,6 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | infra-expert → system-architect (IE-54, SA-60) | `notes/system-architect-wave2-schedule.md` (b9a6e0a) | Schedule and progress note | Agree: 15 s DB poll (replaces my delayed-job proposal), 5-min scheduler re-upsert, timestamptz + offset + DB clock, counts from shards. Added: per-campaign failure isolation, lag alarm 2 min plus `scheduled_overdue` and a heartbeat (lag alone can't see a dead poller), re-upsert test, `SEND_STARTS_PAUSED` for restores (§8). §1.4 item 2 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-59) | `notes/system-architect-wave2-lists.md` (39abc94) | Lists note | Agree on the snapshot-as-import design, uploads, counts and logs. Asked: apply locks `FOR NO KEY UPDATE` (send's `FOR KEY SHARE` would hit the 10 s `lock_timeout`), upsert skips unchanged rows, CSV deleted at check, unapplied list imports purged after 7 days, `list_apply_ms`/`list_snapshot_ms` alarms. §1.4 item 4 updated |
 | 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
