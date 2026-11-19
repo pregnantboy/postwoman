@@ -940,3 +940,62 @@ keeps the D-148 (2) sentence for both scopes.
 | L26b | SA-61 §4.1 | A file part is refused without being buffered | none yet |
 | L26c | SA-61 §4.7 | An api `SendEmail` hitting the 10 s request timeout is `ambiguous` | none yet |
 | L27 | SA-61 §4.10 | Subject and body are gone from rows older than 30 days; addresses stay (D-155 Q-A3) | none yet |
+
+## SA-64 sweep (P0 wave 2 closing run, 2026-11-20; code at 0a377a7)
+
+Stack rebuilt from 0a377a7 (`pnpm run setup`; api image checked for 85a1fd2's `MAX_FILE_BYTES`, worker for `scheduled_overdue`);
+0bbc707 landed during the run and is docs only. Only `rl:*` keys cleared. Everything under `caffeinate -dims`, one worker,
+the built app served by the api (`WEB_URL=http://localhost:3000`).
+
+| Gate | Result |
+|---|---|
+| Lint, typecheck | pass |
+| Unit | 852/852 |
+| Integration | 439 passed, 6 skipped (opt-in: `SPIKE` ×4, `MATERIALISE_1M`, `LISTS_1M`) |
+| Mocked e2e | 116 passed, 5 skipped (opt-in shots) |
+| Stack e2e | 60 passed, 3 skipped (opt-in shots), 2 failed; both test-only, causes below |
+| `LISTS_1M` alone (L9) | pass, 28.7 s: diff 1M×1M 1.6 s, replace apply 12.7 s, snapshot 2.8 s, Review count 1.5 s, will-receive 0.19 s, test-send next row 0.54 s |
+
+Failures, with causes named before any rerun counts:
+1. `e2e-stack/review-parts.spec.ts:59` expects "clinic missing."; ReviewPanel says "clinic not in your file. …" since
+   1e68c99/c99ed4f (UX-65/66 copy). Stale spec. Fix: fullstack-engineer-2.
+2. `e2e-stack/ux-states.spec.ts:72` "Saving your changes…": the spec fills the Subject, then installs the PUT hold; the
+   1 s autosave (`useDraftSave` `DEBOUNCE_MS`) went out unheld late in the loaded run, so nothing was pending when the
+   dialog opened. Passed alone (diagnostic, 5.7 s). Test race. Fix: hold before the fill (fullstack-engineer-3).
+
+Every invariant shown by a passing test in this sweep:
+
+| # | Passing test |
+|---|---|
+| L1 | `core/lists/lists.int` "uploads never resubscribe … (L1)" |
+| L2 | `core/delivery/send.int` "S-070: every campaign email has its own unsubscribe link …" (officer) and "S-043: a list campaign's links unsubscribe from the list … (L2)" |
+| L3 | `core/lists/campaign.int` "Review, the send, materialise and Resume skip the list's unsubscribes, not the officer's … (L3, L5)"; `core/suppression/index.int` "a list-scope unsubscribe is its own row …" and `core/recipients/skip.int` (f1d8b15) |
+| L4 | `core/lists/lists.int` "a delete waiting on an apply past the lock timeout is list_busy; a send during the apply does not wait (L4)" |
+| L5 | `core/lists/campaign.int` (as L3) |
+| L6 | `core/lists/lists.int` "a delete racing a send … (L6, two connections)"; `core/lists/campaign.int` "a delete racing the scheduled start … (L6, scheduled)" |
+| L7 | `core/lists/lists.int` "apply refuses a diff computed against an older list (L7) …" |
+| L8 | `api/lists.int` "another officer's list is the same 404 … (L8)" |
+| L9 | `core/lists/lists.int` "1M members: timed" (`LISTS_1M`, above) |
+| L10 | `core/lists/lists.int` "the diff counts each mode … (L10)" and "add merges …" |
+| L11 | `web/e2e-stack/schedule.spec` "schedule for the next minute … (L11)" (real worker); `api/send.int` "the poller starts a due campaign once … (L11, L16)" |
+| L12 | `api/send.int` "cancel / reschedule racing the start ends in exactly one state, no deadlock (L12)" |
+| L13 | `api/send.int` "reschedule and cancel: only while scheduled … (L13)" |
+| L14 | `api/send.int` "schedule: every Send-now check first, then the time … (L14, L16)" (offset required, past, over a year) |
+| L15 | `api/send.int` "an unsubscribe after scheduling and before the start skips that recipient (L15)"; a57377a's send-start pin |
+| L16 | `api/send.int` (as L11, L14) |
+| L17 | `web/campaigns/RunStatus.test` "Starting while materialising … Sending with nothing done yet" (052d7d1) |
+| L18 | `api/run.int` "the read never touches deliveries (E15)"; `web/campaigns/RunStatus.test` "Failed is failed + rejected; skipped rows are out of the table and the Total …" |
+| L18a | `api/send.int` "overlapping ticks start a campaign once (L18a)" and "a start held by a lock past 5 s is skipped and taken next tick (L18a)"; `worker/jobs.int` (schedulers keep their next run across re-upserts) |
+| L18b | `api/send.int` "SEND_STARTS_PAUSED starts nothing … (L18b)"; `core/delivery/reconcile.int` "SEND_STARTS_PAUSED: … no send chunk is re-added" |
+| L19 | `api/api-keys.int` "create returns the key once … (L19)"; `web/e2e/api-keys.spec` "the key shown once … (L19)" |
+| L20 | `api/api-keys.int` "delete is soft … (L20)" and "malformed, unknown, wrong-secret, expired and disabled-officer keys are the same 401 (L20)"; `api/transactional.int` #20 |
+| L21 | `api/api-keys.int` "another officer's key is 404 … (L21)"; `api/transactional.int` "another officer's rows are not listed (L21)", "404 for another officer's message (L21)" |
+| L22 | `api/transactional.int`, fixtures #1-#20 from the legacy test file, all passing |
+| L23 | `api/transactional.int` "#12 a blacklisted recipient is 400 …" and "#12b L23 …" |
+| L24 | `api/transactional.int` "Idempotency-Key (…; L24, L26a)"; `core/transactional/index.int` "many concurrent first requests with one key: one row, one send (L24)" |
+| L25 | `api/transactional.int` "#17 over the per-officer limit is 429 with no row … (L25)" |
+| L26 | `api/transactional.int` "#20 L26: no List-Unsubscribe header …"; `core/providers/mail.int` "takes n tokens from both buckets at once" and "sends cc and bcc …" (3 tokens a send) |
+| L26a | `api/transactional.int` "a send stuck over 60 s reads as Unconfirmed (500); its late result still wins (L26a)" |
+| L26b | `api/transactional.int` "#11/#13/#14 any attachment is 403 …" and "#14 one file of 10 MB or more is legacy's 413 …" |
+| L26c | `core/providers/mail.int` "L26c: the default client gives up on a hung SendEmail after 10 s, classified ambiguous" |
+| L27 | `core/transactional/index.int` "redactBodies (…; L27)" |
