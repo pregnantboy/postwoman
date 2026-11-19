@@ -941,7 +941,7 @@ keeps the D-148 (2) sentence for both scopes.
 | L26c | SA-61 §4.7 | An api `SendEmail` hitting the 10 s request timeout is `ambiguous` | none yet |
 | L27 | SA-61 §4.10 | Subject and body are gone from rows older than 30 days; addresses stay (D-155 Q-A3) | none yet |
 
-## SA-64 sweep (P0 wave 2 closing run, 2026-11-20; code at 0a377a7)
+## SA-64 sweep (P0 wave 2 closing run, 2026-11-20; code at 0a377a7; result: pass)
 
 Stack rebuilt from 0a377a7 (`pnpm run setup`; api image checked for 85a1fd2's `MAX_FILE_BYTES`, worker for `scheduled_overdue`);
 0bbc707 landed during the run and is docs only. Only `rl:*` keys cleared. Everything under `caffeinate -dims`, one worker,
@@ -953,15 +953,15 @@ the built app served by the api (`WEB_URL=http://localhost:3000`).
 | Unit | 852/852 |
 | Integration | 439 passed, 6 skipped (opt-in: `SPIKE` ×4, `MATERIALISE_1M`, `LISTS_1M`) |
 | Mocked e2e | 116 passed, 5 skipped (opt-in shots) |
-| Stack e2e | 60 passed, 3 skipped (opt-in shots), 2 failed; both test-only, causes below |
+| Stack e2e | 60 passed, 3 skipped (opt-in shots), 2 failed; both test-only, causes below. After the fixes (bba8846, bc5834a), both specs rerun alone: 5/5 passed (review-parts and all of ux-states) |
 | `LISTS_1M` alone (L9) | pass, 28.7 s: diff 1M×1M 1.6 s, replace apply 12.7 s, snapshot 2.8 s, Review count 1.5 s, will-receive 0.19 s, test-send next row 0.54 s |
 
 Failures, with causes named before any rerun counts:
 1. `e2e-stack/review-parts.spec.ts:59` expects "clinic missing."; ReviewPanel says "clinic not in your file. …" since
-   1e68c99/c99ed4f (UX-65/66 copy). Stale spec. Fix: fullstack-engineer-2.
+   1e68c99/c99ed4f (UX-65/66 copy). Stale spec. Fixed in bba8846 (fullstack-engineer-2).
 2. `e2e-stack/ux-states.spec.ts:72` "Saving your changes…": the spec fills the Subject, then installs the PUT hold; the
    1 s autosave (`useDraftSave` `DEBOUNCE_MS`) went out unheld late in the loaded run, so nothing was pending when the
-   dialog opened. Passed alone (diagnostic, 5.7 s). Test race. Fix: hold before the fill (fullstack-engineer-3).
+   dialog opened. Passed alone (diagnostic, 5.7 s). Test race. Fixed in bc5834a: hold before the fill (fullstack-engineer-3).
 
 Every invariant shown by a passing test in this sweep:
 
