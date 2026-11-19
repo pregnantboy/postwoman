@@ -116,7 +116,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | IE-54 | Cross-review SA-59, SA-60, SA-61 | the three notes | messages to system-architect and `main` | Agree or disagree per point; ops items added (metrics, no addresses or keys in logs) | done (281bd97, 96ea2f4, 14e8c38, 951a6f9) |
 | IE-55 | Budget baseline for wave 2 | `pnpm --filter @postwoman/web build`; `routes.tsx`, `RunStatus.tsx`, `shell.tsx` | `infra.md` §1.2 + message to both engineers | States the lazy chunks for lists and API keys, the home JS headroom for progress counts and the nav entries | done (c9f3de9: home JS 147.2, 2.8 kB left) |
 | IE-56 | Transactional abuse and deliverability review | SA-61 as ruled; IE-53; legacy F-72 limits | message to fullstack-engineer, system-architect, `main` | SES quota split between campaigns and transactional; the 5% halt and the blacklist for API sends; per-key limits; leaked-key response named | done (8cdfcc2; ruled D-155 (4a)) |
-| IE-57 | Final budgets and §13 | builds after FE-110, FE-116 | `infra.md` | All D-075 budgets green, or the overage and an option to `main`; §13 matches what was built | in progress |
+| IE-57 | Final budgets and §13 | builds after FE-110, FE-116 | `infra.md` | All D-075 budgets green, or the overage and an option to `main`; §13 matches what was built | done: e106c89 (infra.md v0.32); all D-075 budgets green, home JS 144.7/150 kB; §13 wave 2 Pulumi list as built |
 
 ## Wave 2: ux-designer
 
