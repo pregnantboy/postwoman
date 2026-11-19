@@ -199,3 +199,15 @@ describe('flags and the Send reason agree (SA-29 S1)', () => {
     expect(sendReason(b, { fromDirty: true })).toBe('Save or cancel your changes to From first.');
   });
 });
+
+describe('a mailing list (S-043)', () => {
+  const target = (over: Partial<{ deleted: boolean; columns: string[] }> = {}) => ({ type: 'list' as const, listId: 3, name: 'Flu', memberCount: 2, deleted: false, columns: ['recipient', 'name'], ...over });
+  const listState = (over = {}): RecipientsState => ({ target: target(over), ready: null, pending: null, fields: [] });
+  it('a deleted list, a field the list lacks, nobody on it who can receive', () => {
+    expect(recipientBlockers({ state: listState({ deleted: true }), review: null }, ['name'])).toEqual([{ text: 'Choose recipients: the list Flu was deleted', section: 'to', kind: 'fix' }]);
+    expect(recipientBlockers({ state: listState(), review: review(2) }, ['name', 'clinic']).map((b) => b.text)).toEqual(["Message uses {{clinic}}, which isn't in your recipients"]);
+    expect(recipientBlockers({ state: listState(), review: review(0) }, []).map((b) => b.text)).toEqual(['Change recipients: no one on Flu can receive this email']);
+    expect(recipientBlockers({ state: listState(), review: review(2) }, ['name'])).toEqual([]);
+  });
+});
+

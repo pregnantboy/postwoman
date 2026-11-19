@@ -42,7 +42,12 @@ export function useRecipients(campaignId: number): Recipients {
     }
     setFailed(false);
     setState(s);
-    if (!s.ready) {
+    // A list campaign's review is its members, live (S-043): read it on every refresh.
+    if (s.target.type === 'list') {
+      reviewOf.current = null;
+      if (s.target.deleted) setReview(null);
+      else await refreshReview();
+    } else if (!s.ready) {
       reviewOf.current = null;
       setReview(null);
     } else if (reviewOf.current !== s.ready.id) await refreshReview();

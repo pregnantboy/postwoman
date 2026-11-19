@@ -87,6 +87,15 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
  * is what's checked; the To view offers "edit the message" (D-093 (5)).
  */
 export function recipientBlockers({ state, review }: BlockerInput['recipients'], messageFields?: string[]): Blocker[] {
+  // A mailing list (S-043): checked when uploaded, so only a deleted list, a missing column or nobody to send to.
+  const target = state?.target;
+  if (target?.type === 'list') {
+    if (target.deleted) return [{ text: `Choose recipients: the list ${target.name} was deleted`, section: 'to', kind: 'fix' }];
+    const missing = (messageFields ?? review?.fields.filter((f) => !f.found).map((f) => f.field) ?? []).filter((f) => !target.columns.includes(f));
+    const out: Blocker[] = missing.map((f) => ({ text: `Message uses {{${f}}}, which isn't in your recipients`, section: 'to' as const, kind: 'fix' as const }));
+    if (review && review.counts.willReceive === 0) out.unshift({ text: `Change recipients: no one on ${target.name} can receive this email`, section: 'to', kind: 'fix' });
+    return out;
+  }
   if (state?.pending?.status === 'processing') return [{ text: 'Recipients are still being checked: wait for checking to finish', section: 'to', kind: 'busy' }];
   if (!state?.ready) {
     return state?.pending?.status === 'failed'
