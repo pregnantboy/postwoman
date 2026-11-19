@@ -247,7 +247,11 @@ async function deliver({ db, mailer, allowlist }: SendDeps, id: string, userEmai
       transactional: { disableTracking: r.disableTracking },
     });
   } catch (err) {
-    if (err instanceof AppError && err.code === 'ses_busy') return fail(db, id, FAILURES.notSent);
+    if (err instanceof AppError && err.code === 'ses_busy') {
+      await mark(db, id, FAILURES.notSent.errorCode);
+      // Keeps the bucket's name for the ses_busy{limiter} metric (infra.md §1.4 item 6).
+      throw Object.assign(toError(FAILURES.notSent), { limiter: (err as { limiter?: unknown }).limiter });
+    }
     const kind = classifySendError(err);
     if (kind === 'throttled' || kind === 'not_sent_transient' || kind === 'account_blocked') return fail(db, id, FAILURES.notSent);
     // rejected_permanent: SES's error name, as legacy's 500; ambiguous: never retried, a later SES event settles it.

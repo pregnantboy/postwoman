@@ -3,7 +3,7 @@ import busboy from 'busboy';
 import { z } from 'zod';
 import { normaliseEmail } from '@postwoman/contracts';
 import { AppError, transactional, type Allowlist, type DbWriter, type Mailer, type Redis } from '@postwoman/core';
-import { metric } from './metrics.js';
+import { logRateLimit, metric } from './metrics.js';
 import { type AccessPolicy, noBody, noParams, noQuery, route } from './route.js';
 
 // The transactional email API (S-082, SA-61 §4, D-155 (4)): `/v1/transactional/email`, API key only. The request and
@@ -188,9 +188,13 @@ export function transactionalRoutes(app: Express, { db, redis, mailer, allowlist
         metric(req, 'tx_email', { result: 'accepted' });
         res.status(201).json(sent);
       } catch (err) {
-        const code = err instanceof AppError ? err.code : '';
-        const result = code === 'invalid_template' && err instanceof AppError && /blacklisted/.test(err.message) ? 'rejected_blacklist' : err instanceof AppError && err.status < 500 ? 'invalid' : 'ses_error';
-        metric(req, 'tx_email', { result });
+        // No SES tokens in 2 s is ses_busy{limiter}, not an SES error (infra.md §1.4 item 6).
+        if (typeof (err as { limiter?: unknown }).limiter === 'string') {
+          logRateLimit(req, err);
+          throw err;
+        }
+        const blacklisted = err instanceof AppError && err.code === 'invalid_template' && /blacklisted/.test(err.message);
+        metric(req, 'tx_email', { result: blacklisted ? 'rejected_blacklist' : err instanceof AppError && err.status < 500 ? 'invalid' : 'ses_error' });
         throw err;
       }
     },

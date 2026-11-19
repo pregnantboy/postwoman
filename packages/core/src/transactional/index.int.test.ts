@@ -87,6 +87,11 @@ describe('SES outcomes (SA-61 §4.7)', () => {
   });
 });
 
+it('ses_busy keeps its limiter for the ses_busy metric', async () => {
+  next = () => Promise.reject(Object.assign(new AppError(503, 'ses_busy', 'busy'), { limiter: 'ses_tx' }));
+  await expect(go()).rejects.toMatchObject({ status: 503, code: 'service_unavailable', limiter: 'ses_tx' });
+});
+
 describe('Idempotency-Key replays (SA-61 §4.5; L24)', () => {
   it('a replay of "Not sent" sends again on the same row', async () => {
     next = () => Promise.reject(new AppError(503, 'ses_busy', 'busy'));

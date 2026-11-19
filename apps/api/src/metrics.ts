@@ -30,7 +30,7 @@ export function metric(
  */
 export function logRateLimit(req: Request, err: unknown) {
   const limiter = (err as { limiter?: unknown }).limiter;
-  if (typeof limiter === 'string') metric(req, err instanceof AppError && err.code === 'ses_busy' ? 'ses_busy' : 'rate_limited', { limiter });
+  if (typeof limiter === 'string') metric(req, err instanceof AppError && (err.code === 'ses_busy' || err.code === 'service_unavailable') ? 'ses_busy' : 'rate_limited', { limiter });
 }
 
 /**
