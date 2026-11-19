@@ -262,6 +262,27 @@ export async function getListImport(db: DbWriter, listId: number, importId: numb
 }
 
 /**
+ * An upload's invalid rows, for the summary's download (UX-62 diff-add), in keyset pages of 10k. Null if the
+ * upload isn't this list's. Its staging rows go once it is applied, so it is downloadable only before saving.
+ */
+export async function invalidRows(db: DbWriter, listId: number, importId: number): Promise<{ filename: string; columns: string[]; pages: AsyncGenerator<{ rowNo: number; params: Record<string, string>; reason: string }[]> } | null> {
+  const imp = await one<{ filename: string; columns: string[] }>(db, sql`SELECT filename, columns FROM imports WHERE id = ${importId} AND mailing_list_id = ${listId}`);
+  if (!imp) return null;
+  async function* pages() {
+    for (let after = 0; ; ) {
+      const page = await all<{ row_no: number; params: Record<string, string>; reason: string }>(
+        db,
+        sql`SELECT row_no, params, reason FROM import_rows WHERE import_id = ${importId} AND problem = 'invalid' AND row_no > ${after} ORDER BY row_no LIMIT 10000`,
+      );
+      if (!page.length) return;
+      yield page.map((r) => ({ rowNo: r.row_no, params: r.params, reason: r.reason }));
+      after = page.at(-1)!.row_no;
+    }
+  }
+  return { filename: imp.filename, columns: imp.columns, pages: pages() };
+}
+
+/**
  * Accepts an apply (SA-59 §6.4): the import must be `ready` and computed against `version`, which must
  * still be the list's (else 409 `list_changed`, and the page uploads again); the result can't pass the
  * 1M cap. Marks it `applying` with the mode and audits it, with the diff's counts. The caller enqueues
@@ -392,12 +413,12 @@ export async function expireUploads(db: DbWriter): Promise<number> {
 
 /** What the campaign sends to, for the Recipients state. */
 export async function targetOf(db: DbWriter | Tx, campaignId: number): Promise<RecipientsTarget> {
-  const r = await one<{ target_type: string; id: string | null; name: string | null; member_count: number | null; deleted_at: Date | null }>(
+  const r = await one<{ target_type: string; id: string | null; name: string | null; member_count: number | null; deleted_at: Date | null; columns: string[] | null }>(
     db,
-    sql`SELECT c.target_type, l.id, l.name, l.member_count, l.deleted_at FROM campaigns c LEFT JOIN mailing_lists l ON l.id = c.mailing_list_id WHERE c.id = ${campaignId}`,
+    sql`SELECT c.target_type, l.id, l.name, l.member_count, l.deleted_at, l.columns FROM campaigns c LEFT JOIN mailing_lists l ON l.id = c.mailing_list_id WHERE c.id = ${campaignId}`,
   );
   if (r?.target_type !== 'list') return { type: 'import' };
-  return { type: 'list', listId: Number(r.id), name: r.name!, memberCount: r.member_count!, deleted: !!r.deleted_at };
+  return { type: 'list', listId: Number(r.id), name: r.name!, memberCount: r.member_count!, deleted: !!r.deleted_at, columns: r.columns! };
 }
 
 /**

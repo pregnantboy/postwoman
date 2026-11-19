@@ -52,6 +52,8 @@ beforeEach(async () => {
   for (const t of ['import_rows', 'imports', 'mailing_list_members', 'campaigns', 'mailing_lists']) await q(`DELETE FROM ${t}`);
 });
 
+const sessionCookie = async (userId: number) => `${SESSION_COOKIE}=${(await identity.createSession(redis, userId)).id}`;
+
 async function as(userId: number) {
   const { id } = await identity.createSession(redis, userId);
   return async <T = unknown>(method: string, path: string, body?: unknown) => {
@@ -109,6 +111,9 @@ describe('/api/lists (S-042)', () => {
     expect((await api<ListDetail>('GET', `/api/lists/${list.id}`)).body).toMatchObject({ memberCount: 2, applying: null, columns: ['recipient', 'name'] });
     expect((await api<{ members: unknown[] }>('GET', `/api/lists/${list.id}/members`)).body.members).toHaveLength(2);
     expect((await api('GET', `/api/lists/${list.id}/members?after=x&q=a@example.com`)).status).toBe(400);
+    const bad2 = await uploadChecked(api, list.id, 'recipient,name\nnot-an-address,=cmd\nc@example.com,C\n');
+    const csv = await fetch(`${base}/api/lists/${list.id}/imports/${bad2.id}/invalid`, { headers: { cookie: (await sessionCookie(a)) } });
+    expect(await csv.text()).toBe("row,recipient,name,reason\r\n2,not-an-address,'=cmd,Not a valid email address\r\n");
   });
 
   it("another officer's list is the same 404 as a missing one, on every route (L8)", async () => {
@@ -163,7 +168,7 @@ describe('a campaign’s target (S-043)', () => {
     const [{ id: c }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Flu') RETURNING id`, [a]);
     expect((await api('PUT', `/api/campaigns/${c}/recipients/target`, { type: 'list' })).status).toBe(400);
     expect((await api('PUT', `/api/campaigns/${c}/recipients/target`, { type: 'list', listId: list.id })).status).toBe(200);
-    expect((await api<RecipientsState>('GET', `/api/campaigns/${c}/recipients`)).body.target).toEqual({ type: 'list', listId: list.id, name: 'Flu', memberCount: 1, deleted: false });
+    expect((await api<RecipientsState>('GET', `/api/campaigns/${c}/recipients`)).body.target).toEqual({ type: 'list', listId: list.id, name: 'Flu', memberCount: 1, deleted: false, columns: ['recipient'] });
     expect((await api<RecipientsReview>('GET', `/api/campaigns/${c}/recipients/review`)).body).toMatchObject({ importId: 0, listId: list.id, filename: 'Flu', counts: { willReceive: 1 } });
     expect((await api('PUT', `/api/campaigns/${c}/recipients/target`, { type: 'import' })).status).toBe(200);
     expect((await api<RecipientsState>('GET', `/api/campaigns/${c}/recipients`)).body.target).toEqual({ type: 'import' });

@@ -334,7 +334,7 @@ describe('list campaigns: target and snapshot (SA-59 §7)', () => {
     const [{ id: p }] = await q(`INSERT INTO campaigns (owner_user_id, name, kind) VALUES ($1, 'Secret', 'protected') RETURNING id`, [owner]);
     const set = (campaignId: number, target: Parameters<typeof lists.setTarget>[1]['target'], who = owner) => lists.setTarget(app.db, { campaignId, ownerId: who, ip: null, target });
     await set(Number(c), { type: 'list', listId: id });
-    expect(await lists.targetOf(app.db, Number(c))).toEqual({ type: 'list', listId: id, name: 'Flu jab reminders', memberCount: 0, deleted: false });
+    expect(await lists.targetOf(app.db, Number(c))).toEqual({ type: 'list', listId: id, name: 'Flu jab reminders', memberCount: 0, deleted: false, columns: [] });
     await expect(set(Number(c), { type: 'list', listId: id }, owner + 999)).rejects.toMatchObject({ status: 404 });
     await expect(set(Number(p), { type: 'list', listId: id })).rejects.toMatchObject({ status: 400, code: 'list_not_allowed' });
     await set(Number(c), { type: 'import' });

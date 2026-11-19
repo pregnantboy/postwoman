@@ -129,6 +129,6 @@ export interface ListInUseBody {
 }
 
 /** What a campaign sends to (S-043): its own CSV, or a mailing list. */
-export type RecipientsTarget = { type: 'import' } | { type: 'list'; listId: number; name: string; memberCount: number; deleted: boolean };
+export type RecipientsTarget = { type: 'import' } | { type: 'list'; listId: number; name: string; memberCount: number; deleted: boolean; columns: string[] };
 /** PUT /api/campaigns/:campaignId/recipients/target. Drafts only; a protected campaign can't use a list (D-024). */
 export type TargetBody = { type: 'import' } | { type: 'list'; listId: number };

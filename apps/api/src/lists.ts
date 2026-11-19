@@ -28,6 +28,7 @@ const membersQuery = z
   .strictObject({ after: cursor.optional(), before: cursor.optional(), q: z.string().trim().min(1).max(254).refine(noNul).optional() })
   .refine((x) => [x.after, x.before, x.q].filter((v) => v !== undefined).length <= 1, 'Use one of after, before or q');
 const unsubQuery = z.strictObject({ after: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional() });
+const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns' } as const;
 const listImportParams = z.strictObject({ ...idParam('listId').shape, ...idParam('importId').shape });
 
 export function listRoutes(app: Express, { db, uploads, jobs }: { db: DbWriter; uploads: Uploads; jobs: JobsQueue }) {
@@ -132,6 +133,22 @@ export function listRoutes(app: Express, { db, uploads, jobs }: { db: DbWriter; 
       const body: ListImport | null = await lists.getListImport(db, params.listId, params.importId);
       if (!body) throw new AppError(404, 'not_found', 'Not found');
       res.set('Cache-Control', 'no-store').json(body);
+    },
+  });
+
+  // The summary's "Download invalid rows (CSV)", with a reason column, formula cells defused (as S-041's downloads).
+  route(app, {
+    method: 'get', path: '/api/lists/:listId/imports/:importId/invalid', auth: 'session', access: ownList,
+    params: listImportParams, query: noQuery, body: noBody,
+    handler: async ({ params }, _req, res) => {
+      const found = await lists.invalidRows(db, params.listId, params.importId);
+      if (!found) throw new AppError(404, 'not_found', 'Not found');
+      const base = found.filename.replace(/\.csv$/i, '').replace(/[^\w.-]+/g, '-');
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${base}-invalid.csv"`, 'Cache-Control': 'no-store' });
+      const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
+      res.write(line(['row', ...found.columns, 'reason']));
+      for await (const page of found.pages) res.write(page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), REASON_TEXT[r.reason as keyof typeof REASON_TEXT] ?? r.reason])).join(''));
+      res.end();
     },
   });
 
