@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { IMAGE_HOSTS, type ApiErrorBody } from '@postwoman/contracts';
 import { AppError, type JobsQueue, type Uploads } from '@postwoman/core';
+import { apiKeyRoutes, createAuthenticateApiKey } from './api-keys.js';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
 import { recipientRoutes } from './recipients.js';
@@ -88,8 +89,10 @@ export function createApp({
 
   if (auth) {
     app.set('authenticate', createAuthenticate(auth));
+    app.set('authenticateApiKey', createAuthenticateApiKey(auth));
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
+    apiKeyRoutes(app, auth);
     campaignRoutes(app, auth);
     runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });

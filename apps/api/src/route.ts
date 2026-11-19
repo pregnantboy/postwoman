@@ -57,7 +57,7 @@ export interface RouteDef<P extends z.ZodType, Q extends z.ZodType, B extends z.
   touch?: boolean;
 }
 
-/** Resolves the session for `auth: 'session'` (sets req.user) or throws 401; installed by createApp. */
+/** Resolves the session for `auth: 'session'`, or the key for `auth: 'apiKey'` (sets req.user), or throws 401; installed by createApp. */
 export type Authenticate = (req: Request, res: Response, opts: { touch: boolean }) => Promise<void>;
 
 /**
@@ -103,7 +103,9 @@ export function route<P extends z.ZodType, Q extends z.ZodType, B extends z.ZodT
       if (!authenticate) throw new AppError(401, 'unauthenticated', 'Unauthenticated');
       await authenticate(req, res, { touch: def.touch ?? true });
     } else if (def.auth === 'apiKey') {
-      throw new AppError(401, 'unauthenticated', 'Unauthenticated'); // API keys land with S-070
+      const authenticate = req.app.get('authenticateApiKey') as Authenticate | undefined;
+      if (!authenticate) throw new AppError(401, 'unauthenticated', 'Unauthenticated');
+      await authenticate(req, res, { touch: false }); // sets req.user and req.apiKeyId (api-keys.ts)
     }
     const input = {
       params: parse(def.params, req.params, 'params'),
