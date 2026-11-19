@@ -97,4 +97,23 @@ describe('a list campaign (S-043)', () => {
       extra: { blockers: [{ code: 'list_missing' }] },
     });
   });
+
+  it('a delete racing the scheduled start never leaves a sending campaign on a deleted list (L6, scheduled)', async () => {
+    const [{ id: ownerId }] = await q(`INSERT INTO users (email) VALUES ('c@moh.gov.sg') RETURNING id`);
+    const owner = { id: Number(ownerId), email: 'c@moh.gov.sg' };
+    const listId = (await lists.createList(app.db, { ownerId: owner.id, name: 'Due', ip: null })).id;
+    await q(`INSERT INTO mailing_list_members (list_id, recipient_normalised) VALUES ($1, 'a@example.com')`, [listId]);
+    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Due', kind: 'standard', ip: null });
+    await q(`UPDATE campaigns SET target_type = 'list', mailing_list_id = $2, status = 'scheduled', scheduled_at = now() - interval '1 second' WHERE id = $1`, [campaignId, listId]);
+    // While scheduled, delete is refused outright.
+    await expect(lists.deleteList(app.db, { listId, ownerId: owner.id, ip: null })).rejects.toMatchObject({ code: 'list_in_use' });
+    // Both at once: whichever order the locks fall in, the campaign starts on a live list and delete is refused.
+    const [started, deleted] = await Promise.allSettled([
+      campaigns.startScheduled(app.db, campaignId),
+      lists.deleteList(app.db, { listId, ownerId: owner.id, ip: null }),
+    ]);
+    expect(started).toMatchObject({ status: 'fulfilled', value: { runId: expect.any(Number) } });
+    expect(deleted).toMatchObject({ status: 'rejected', reason: { code: 'list_in_use' } });
+    expect(await q(`SELECT deleted_at FROM mailing_lists WHERE id = $1`, [listId])).toEqual([{ deleted_at: null }]);
+  });
 });

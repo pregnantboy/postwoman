@@ -17,7 +17,10 @@ import type { DbWriter } from '../db/index.js';
 export type SkipScope = { type: 'officer' | 'list'; id: number | string };
 const POLICY_TARGET = { officer: 'import', list: 'list' } as const;
 
-/** The scope for a campaign row (`target_type`, `mailing_list_id`, `owner_user_id`). */
+/**
+ * The scope for a campaign row (`target_type`, `mailing_list_id`, `owner_user_id`). This mirrors the seeded
+ * suppression_policy (list → list, import → officer): a migration that changes a policy row must change this too.
+ */
 export const scopeOf = (c: { target_type: string; mailing_list_id: number | string | null; owner_user_id: number | string }): SkipScope =>
   c.target_type === 'list' ? { type: 'list', id: c.mailing_list_id! } : { type: 'officer', id: c.owner_user_id };
 
