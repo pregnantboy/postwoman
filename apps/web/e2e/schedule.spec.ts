@@ -21,6 +21,12 @@ const REVIEW: RecipientsReview = {
   importId: 1, listId: null, filename: 'flu-oct.csv', rowCount: 5202, keepDuplicates: false,
   counts: { willReceive: 4812, invalid: 300, duplicate: 90, unsubscribed: 0, blacklisted: 0 }, fields: [], otherColumns: [], invalidRows: [], firstRows: [],
 };
+// A list campaign (from fullstack-engineer-2's lists.spec.ts `onList`, `listReview`).
+const ON_LIST: RecipientsState = { target: { type: 'list', listId: 1, name: 'Flu jab reminders', memberCount: 4812, deleted: false, columns: ['recipient', 'name'] }, ready: null, pending: null, fields: [] };
+const LIST_REVIEW: RecipientsReview = {
+  importId: 0, listId: 1, filename: 'Flu jab reminders', rowCount: 4812, keepDuplicates: false,
+  counts: { willReceive: 4782, invalid: 0, duplicate: 0, unsubscribed: 27, blacklisted: 3 }, fields: [], otherColumns: [], invalidRows: [], firstRows: [],
+};
 const run = (over: Partial<CampaignRunStatus> = {}): CampaignRunStatus => ({
   runId: 1, status: 'materialising', recipientCount: 0, notFinished: 0, invalidAddresses: 300, problems: null, startedAt: iso(NINE_TOMORROW), finishedAt: null, stoppedAt: null,
   canResume: false, halt: null, report: { until: null, deletedAt: null }, asOf: iso(NINE_TOMORROW),
@@ -29,7 +35,7 @@ const run = (over: Partial<CampaignRunStatus> = {}): CampaignRunStatus => ({
 });
 
 /** Campaign 7 as `state.status`; the schedule routes answer from `state.answer`. Returns the state and every request body. */
-async function campaign(page: Page, status: 'draft' | 'scheduled' | 'sending', scheduledAt: number | null = null) {
+async function campaign(page: Page, status: 'draft' | 'scheduled' | 'sending', scheduledAt: number | null = null, { list = false } = {}) {
   const state = { status, scheduledAt, answer: 200 as number | string, calls: [] as { method: string; path: string; body: unknown }[], gets: 0, run: run() };
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.clock.install({ time: T0 });
@@ -46,8 +52,8 @@ async function campaign(page: Page, status: 'draft' | 'scheduled' | 'sending', s
       },
     });
   });
-  await page.route('/api/campaigns/7/recipients', (r) => r.fulfill({ json: RECIPIENTS }));
-  await page.route('/api/campaigns/7/recipients/review', (r) => r.fulfill({ json: REVIEW }));
+  await page.route('/api/campaigns/7/recipients', (r) => r.fulfill({ json: list ? ON_LIST : RECIPIENTS }));
+  await page.route('/api/campaigns/7/recipients/review', (r) => r.fulfill({ json: list ? LIST_REVIEW : REVIEW }));
   await page.route('/api/campaigns/7/preview', (r) => r.fulfill({ json: { subject: 'Your free flu jab is ready', preheader: '', html: '', row: { rowNo: 2, recipient: 'tan.ah.kow@example.com' } } }));
   await page.route('/api/campaigns/7/preview.html?**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>Dear Tan Ah Kow,</p>' }));
   await page.route('/api/campaigns/7/run', (r) => (state.status === 'sending' ? r.fulfill({ json: state.run }) : r.fulfill({ status: 404, json: { code: 'not_found', message: '' } })));
@@ -271,4 +277,20 @@ test('at the time the page says Starting by itself, loads the campaign every 5 s
   await page.clock.runFor(5_000);
   await expect(page.getByText('Status: Starting')).toBeAttached(); // the run's postmark
   await expect(page.getByText('Sending begins in a few seconds. You can leave this page.')).toBeVisible();
+});
+
+test('a list campaign: the sheet names the list, and says who gets it only when a time is chosen (SA-65 item 4, D-156 second addendum)', async ({ page }) => {
+  await campaign(page, 'draft', null, { list: true });
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const sheet = page.getByRole('alertdialog', { name: 'Send this campaign?' });
+  await expect(sheet.getByText('from the list Flu jab reminders')).toBeVisible();
+  const line = sheet.getByText('Sends to whoever is on the list when sending starts.');
+  await expect(sheet.getByRole('radio', { name: 'Now' })).toBeChecked();
+  await expect(line).toHaveCount(0);
+  await sheet.getByRole('radio', { name: 'At a time I choose' }).check();
+  await expect(line).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Schedule for 4,782 recipients' })).toBeVisible();
+  await shot(page, 'when-list');
+  await sheet.getByRole('radio', { name: 'Now' }).check();
+  await expect(line).toHaveCount(0);
 });
