@@ -208,8 +208,9 @@ limit by SQL (audited), as legacy did by hand.
 - **OTP keeps a floor** (IE-56, infra.md §1.4 item 7): one bucket, `rl:ses:other`, whose take script takes n tokens only
   if at least `floor` remain after. Transactional takes with floor = `SES_OTHER_RESERVE_PER_S` (30); OTP, test sends and
   digests with floor 0. So transactional gets at most 60/s, the others always keep 30/s, and OTP can still use all 90 when
-  the API is idle. One key, no two-key atomicity. Config refuses `SES_OTHER_RATE_PER_S − SES_OTHER_RESERVE_PER_S < 50`
-  (the bucket holds one second; a 50-recipient send needs 50).
+  the API is idle. One key, no two-key atomicity. The effective reserve is `min(SES_OTHER_RESERVE_PER_S, max(0, rate − 50))` (the bucket
+  holds one second; a 50-recipient send needs 50), with one start-up warning when headroom is under 50; start-up is never
+  blocked, so dev and sandbox accounts start (infra.md bde8e42).
 - **Per-officer recipient cap** (IE-56): besides the 10 requests/s (§4.6), each officer may send at most 30 recipients/s
   (token bucket, burst 50, `rl:tx:rcpt:<userId>`), so one integrator can't take the whole 60/s. Over it: the same 429
   `rate_limit` as §4.6, no row.
