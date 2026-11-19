@@ -2,7 +2,7 @@
 
 Owner: system-architect. Cross-review: infra-expert (IE-54). Rules on: `main` (PM-11). Builds: fullstack-engineer-2 (FE-112, FE-114,
 FE-116). Stories: S-042, S-043. Inputs: ADR 0003, arch §5.1, §6.1, D-013, D-014, D-024, D-152, D-153 (a)(b), `0000_init.sql`.
-Status: **draft (2026-11-19)**, awaiting IE-54 and the PM's ruling. ADR 0003 is not amended: nothing here contradicts it.
+Status: **draft, revised after IE-54 (281bd97) and the engineers' reviews (2026-11-19)**, awaiting the PM's ruling. ADR 0003 is not amended: nothing here contradicts it.
 
 ## 1. What legacy did (M-01 history)
 
@@ -56,12 +56,19 @@ CREATE INDEX mailing_lists_owner_idx ON mailing_lists (owner_user_id, created_at
 ALTER TABLE imports ALTER COLUMN s3_key DROP NOT NULL;
 ALTER TABLE imports ADD COLUMN source_list_id bigint REFERENCES mailing_lists(id);   -- set only on snapshots
 ALTER TABLE imports ADD CONSTRAINT imports_source_check CHECK (num_nonnulls(s3_key, source_list_id) = 1);
+-- Two shapes only: a campaign upload (campaign_id, s3_key), a list upload (mailing_list_id, s3_key), a snapshot
+-- (campaign_id, source_list_id; never mailing_list_id).
+ALTER TABLE imports ADD CONSTRAINT imports_snapshot_check CHECK (source_list_id IS NULL OR campaign_id IS NOT NULL);
 ALTER TABLE imports ADD COLUMN list_version integer;   -- list uploads: the list version the diff was computed against
 ALTER TABLE imports ADD COLUMN list_diff jsonb;        -- list uploads: §6 counts, written when the import turns ready
 -- imports.status gains 'applying' and 'applied' (list uploads only):
 ALTER TABLE imports DROP CONSTRAINT imports_status_check;
 ALTER TABLE imports ADD CONSTRAINT imports_status_check CHECK (status IN ('processing','ready','failed','superseded','applying','applied'));
--- imports.error gains 'list_changed' and 'too_many_members' (list uploads only).
+-- imports.error gains 'list_changed' and 'too_many_members' (list uploads only); imports_error_check is a real
+-- constraint (0004_malformed_csv.sql:3), so drop and re-add it with the two values.
+
+-- Members page, newest first (UX-62): keyset on (added_at DESC, recipient_normalised), Previous/Next only.
+CREATE INDEX mailing_list_members_added_idx ON mailing_list_members (list_id, added_at DESC, recipient_normalised);
 
 CREATE INDEX campaigns_list_active_idx ON campaigns (mailing_list_id) WHERE status IN ('scheduled','sending') AND deleted_at IS NULL;
 ```
@@ -77,7 +84,8 @@ use the reader):
 | Route | Does |
 |---|---|
 | `POST /api/lists { name }` | Create. Name trimmed, 1-100 characters (same rule as campaigns, D-065), not unique. Audits `list.created { name }` |
-| `GET /api/lists` | The officer's lists, newest first: `id, name, memberCount, unsubscribedCount, updatedAt, usedBy` (§9) |
+| `GET /api/lists` | The officer's lists, newest first: `id, name, memberCount, unsubscribedCount, updatedAt, columns, usedBy` (§9; `columns` lets the picker flag a list missing a message field) |
+| `GET /api/lists/:listId/unsubscribed?after=` | The Unsubscribed tab: active `('list', id)` suppressions with `created_at`, the source campaign's name, `reason`, `reason_detail`; keyset pages on the scope index |
 | `GET /api/lists/:listId` | Detail: the above, plus `columns`, `recentCampaigns` (last 5 by `sent_at`), `inUse` (scheduled or sending campaigns) |
 | `PUT /api/lists/:listId/name { name }` | Rename. Audited with a new action `list.renamed { name }` |
 | `GET /api/lists/:listId/members?after=&q=` | Keyset pages of 50 by `recipient_normalised`; `q` is an exact address (no partial match, as D-087); each row says `unsubscribed` and `blacklisted` |
@@ -113,12 +121,21 @@ Members are added and removed only through §6 (paste or upload). There is no pe
    `FOR UPDATE`, but not with send's `FOR KEY SHARE`, so a Send never waits behind a long apply and hits the api's 10 s
    lock timeout; the snapshot reads MVCC anyway); re-check `version = list_version` (else the import fails `list_changed`); then
    - `add`: `INSERT … ON CONFLICT (list_id, recipient_normalised) DO UPDATE SET params = mailing_list_members.params ||
-     EXCLUDED.params, source_import_id = …`: the file's columns update the member's, columns not in the file are kept, so a
-     paste (no columns) changes nobody's fields;
-   - `replace`: the list becomes the file: upsert with `params = EXCLUDED.params` (whole), then delete members not in the file;
+     EXCLUDED.params, source_import_id = … WHERE (mailing_list_members.params || EXCLUDED.params) IS DISTINCT FROM
+     mailing_list_members.params`: the file's columns update the member's, columns not in the file are kept, so a paste (no
+     columns) changes nobody's fields; an unchanged member is not rewritten (a re-upload of the same 1M file writes no dead
+     tuples; IE-54, fullstack-engineer-2);
+   - `replace`: the list becomes the file: upsert with `params = EXCLUDED.params … WHERE mailing_list_members.params IS DISTINCT
+     FROM EXCLUDED.params` (whole), then delete members not in the file;
    - `remove`: delete members whose address is in the file (params ignored);
    then `member_count`, `columns` (replace: the file's; add: the union; remove: unchanged), `empty_counts` (one aggregate pass
-   over the list), `version + 1`, `updated_at`; the import `applied`; delete its `import_rows` (staging only) and the CSV.
+   over the list; **an absent key counts as blank**, since after an add older members lack the new columns), `version + 1`,
+   `updated_at`; the import `applied`; delete its `import_rows` (staging only). The CSV is deleted when the check commits,
+   as for campaign imports (`recipients/import.ts:282`), not at apply.
+   On its last attempt a failed apply job fails the import `internal`, as `jobs:import` does (`apps/worker/src/jobs.ts:62`);
+   the list is untouched because the work is one transaction. `list_changed` is an expected outcome and does not count in
+   `job_failed`. Metrics `list_apply_ms` and `list_snapshot_ms` (rows and mode as properties; ids never dimensions; never the
+   list name), alarm above 300 s (IE-54).
    **Uploads nobody applies** (`ready` list imports, up to 1M staging rows and a CSV each) are failed by the nightly redaction
    job after 7 days, which deletes their rows and object; an import is applied within minutes or not at all.
 5. **Why one transaction.** A snapshot (§7) is one `INSERT … SELECT`, so it sees the list wholly before or wholly after an
@@ -146,16 +163,22 @@ re-adding a member doesn't lift it either, because the suppression is keyed by `
   { target: 'list', id: listId }` joins `suppressions` on `scope_type = (records_scope of that target's policy row)` and
   `scope_id`, and checks that row's `enforced`. One function, still shared by Review, materialise and Resume (SA-57). The run
   query in materialise and in the send job gains `c.target_type, c.mailing_list_id`.
-- **Snapshot at send start.** The send transaction (and the scheduled start, SA-60) locks the campaign first, then the list
-  `FOR KEY SHARE` (D-152 order: campaign, then list), refuses a deleted list (409 `send_blocked` with `list_missing`), and
+- **One lock order everywhere** (fullstack-engineer's review): flip lock `(4002, campaign)` → campaign (`FOR UPDATE` in
+  send and schedule, `FOR NO KEY UPDATE` elsewhere) → list → run → deliveries. D-152's "campaign first" holds; the flip lock
+  comes before the campaign because `startSend` and the import flip already take it first.
+- **Snapshot at send start.** The send transaction (and the scheduled start, SA-60, which enters through the same lock
+  sequence) takes the flip lock, the campaign, then the list `FOR KEY SHARE`, refuses a deleted list (409 `send_blocked`
+  with `list_missing`), and
   inserts the snapshot import: `campaign_id`, `source_list_id`, `filename` = the list's name, `status 'processing'`, `s3_key`
   NULL. The run gets that `import_id`. Nothing is copied in the request.
-  Materialise, first step, under the run lock: if the run's import is a `processing` snapshot, in **one transaction** under the
-  flip lock `(4002, campaign)`: `INSERT INTO import_rows (import_id, row_no, recipient_normalised, params) SELECT $imp,
+  Materialise, first step: if the run's import is a `processing` snapshot, in **one transaction** taking flip lock → campaign
+  `FOR NO KEY UPDATE` → run (the global order; taking the run first would deadlock with a second Send and Stop): `INSERT INTO import_rows (import_id, row_no, recipient_normalised, params) SELECT $imp,
   row_number() OVER (ORDER BY recipient_normalised), recipient_normalised, params FROM mailing_list_members WHERE list_id =
   $list`; set the import `ready` with `row_count`, `columns`, `empty_counts` copied from the list; mark the campaign's other
   imports `superseded` (one ready import per campaign stays true). A crash rolls it back and the redelivered job does it
   again. Then materialise continues exactly as today, with the list scope.
+  **A snapshot is not a pending file:** `importState` (`recipients/index.ts:63-90`), `blockers.ts` and the send route's
+  `pending` read skip imports with `source_list_id`, so the To section never shows a list as a file being checked.
   "Send start" means the start of sending: for a scheduled campaign, members added between scheduling and the start time are
   included.
 - **Row numbers** of a list campaign are 1..n in address order. The report's Row column shows them; they mean "position in
@@ -164,7 +187,10 @@ re-adding a member doesn't lift it either, because the suppression is keyed by `
   campaign. Members added after the start are not added by Resume, and members removed after the start are still retried.
   One rule for both target types: a campaign's recipients are fixed when it starts.
 - **Will-receive and the allowlist** at send are computed over the live list with the same query as Review (so the confirm
-  dialog's count matches the tiles). The number sent can differ if the list changes before a scheduled start; the status page
+  dialog's count matches the tiles). In `startSend`, a list campaign takes `willReceive`, `no_receiving_rows` and
+  `not_allowlisted` from the members with the list scope, not from `state.ready` (which a list campaign doesn't have). One
+  pass over up to 1M members under the locks, as a 1M import costs today; FE-114 times it and Review at 1M against the api's
+  30 s statement timeout. The number sent can differ if the list changes before a scheduled start; the status page
   shows the run's own `recipient_count`.
 
 ## 8. Unsubscribe from a list email, and delete
@@ -175,8 +201,9 @@ re-adding a member doesn't lift it either, because the suppression is keyed by `
 - **Footer and page copy hook.** The page gets `scopeType`. Whether a list-scope unsubscribe needs different words is a
   copy question for the PM and ux-designer (Q-L1). The D-148 (2) sentence is true for both scopes as written, so it can stay.
 - **Delete is blocked while in use.** `DELETE /api/lists/:listId`: in one transaction, lock the list `FOR UPDATE`, then 409
-  `list_in_use { campaigns: [{ id, name, status }] }` if any campaign with this `mailing_list_id` is `scheduled` or `sending`
-  (and not deleted). Otherwise set `deleted_at`, audit `list.deleted { memberCount }`, and after commit enqueue
+  `list_in_use { campaigns: [{ id, name, status, scheduledAt }] }` if any campaign with this `mailing_list_id` is `scheduled` or `sending`
+  (and not deleted). If the lock waits past the lock timeout behind an apply (55P03), 409 `list_busy` "This list is being
+  updated. Try again in a minute." Otherwise set `deleted_at`, audit `list.deleted { memberCount }`, and after commit enqueue
   `jobs:list-purge` (`jobId = list-purge-<listId>`) to delete its members in 10k batches. Suppressions of the list are kept,
   as redaction keeps them.
   Race: send and schedule lock the campaign, then the list `FOR KEY SHARE`, which conflicts with delete's `FOR UPDATE`. The
@@ -193,7 +220,8 @@ re-adding a member doesn't lift it either, because the suppression is keyed by `
 - `unsubscribedCount` = members with an active `('list', id)` suppression: `count(*)` over `suppressions` for the scope
   (the partial unique index `suppressions_active_key`) semi-joined to members on the PK. Cost follows the number of
   unsubscribes, not members, so the index page stays cheap. Computed on read, on the reader.
-- `usedBy` on the index: campaigns `scheduled` or `sending` with this list (the new partial index).
+- `usedBy` on the index and detail: campaigns `scheduled` (with `scheduledAt`) or `sending` with this list (the new partial
+  index), plus drafts targeting it (they don't block delete; the confirm names them, UX-62).
 - The members page is keyset on the PK; Find is a PK lookup. The list detail never counts members live.
 
 ## 10. Audit rows (arch §8.3; details never hold an address)
@@ -211,7 +239,8 @@ steps and write no audit row (the officer's action is audited when the route acc
 - L2 A list campaign's unsubscribe link writes `('list', mailing_list_id)`; a CSV campaign's writes `('officer', owner)`.
 - L3 Review, materialise and Resume of a list campaign skip the same addresses (one `suppressionJoins` with the list scope);
   an officer-scope suppression does not skip a list member, and a list-scope one does not skip a CSV row (ADR 0003 §6).
-- L4 A snapshot holds the list wholly before or wholly after any concurrent apply (two-connection test).
+- L4 A snapshot holds the list wholly before or wholly after any concurrent apply, and a Send during a long apply succeeds
+  without waiting for it (two-connection tests). A delete waiting on an apply past the lock timeout is 409 `list_busy`.
 - L5 Members changed after the start don't change who the run sends to, or who Resume retries.
 - L6 Delete returns 409 while any campaign using the list is scheduled or sending; a delete racing a send never leaves a
   sending campaign on a deleted list (two-connection test).
