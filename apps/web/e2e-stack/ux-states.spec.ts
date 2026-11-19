@@ -65,9 +65,10 @@ test('Preview and test: loading, saving, multi, sending, partial, rate-none', as
   await release();
   await page.keyboard.press('Escape');
 
-  // saving: opening saves the edit first (D-123 R5).
-  await page.getByRole('textbox', { name: 'Subject' }).fill('Flu jab for {{name}}, Oct');
+  // saving: opening saves the edit first (D-123 R5). The hold goes on before the edit, so whichever PUT goes out,
+  // the autosave 1 s after typing or the dialog's, is held (SA-64: a loaded run's autosave finished first).
   release = await hold(page, '**/api/campaigns/*/message', 'PUT');
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Flu jab for {{name}}, Oct');
   await open(page);
   await expect(dialog(page).locator('#row-now')).toHaveText('Saving your changes…');
   await shot(page, 'fe78-saving');
