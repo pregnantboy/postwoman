@@ -128,7 +128,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | UX-65 | Review each built surface | screenshots for FE-110, FE-116 | findings to the author and `main` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | done: FE-110, FE-116, FE-121, FE-123 closed |
 | UX-66 | Critique the new screens | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on lists, recipients step, schedule, status progress, API keys; every P0/P1 sent to `main` | done: 3005698, mockup fix a47a420; 1 P2 + 5 build P3s assigned (FE-111, FE-117, FE-122); 4 backlog P3s as S-134..S-137 |
 | UX-68 | Copy cut across every Envelope mockup (D-156) | D-156 rules; SA-65 list; all `envelope/*.html` and `_gen/`; README | regenerated HTML + `shots/`; README "Copy cut" table | Every screen and state follows D-156; SA-65 copy kept; word count before/after per screen in README; sloplint 0 FAIL; commit hash sent to `main` | done: 8591123; sloplint 0 FAIL |
-| UX-67 | DESIGN.md sections | build outcome | `apps/web/DESIGN.md` | New screens described as built | todo |
+| UX-67 | DESIGN.md sections | build outcome | `apps/web/DESIGN.md` | New screens described as built | done: 422cdb6 (includes the UX-66 fixes as assigned; checks shots as each lands) |
 
 ## Wave 2: fullstack-engineer (S-054, S-061, S-080, S-082; schedule, progress, API keys page)
 
