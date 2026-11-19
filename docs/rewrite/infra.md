@@ -971,8 +971,90 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   Not Redis: losing Redis would let a retried request send twice. Rows are never deleted, so the table grows about
   1M rows a month (§9); without bodies, a few GB a year with its indexes. No partitioning needed for years.
 - **Metrics:** `tx_email{result=accepted|rejected_blacklist|invalid|rate_limited|ses_error}` (api) and
-  `ses_busy{limiter=ses_tx}`. Alarms: `ses_error` > 1% of accepted over 15 min (page); `rate_limited` sustained over
+  `ses_busy{limiter=ses_other}`. Alarms: `ses_error` > 1% of accepted over 15 min (page); `rate_limited` sustained over
   3 periods (notify). No address, key, subject or body in any log line or dimension.
+
+**7. Transactional abuse and deliverability (IE-56, after D-155).** Sizes for SA-61 §4.7 and the alarms and runbook for
+fullstack-engineer-3 (D-154) and ops.
+
+*SES quota split.* SES counts recipients (§1.4 item 6). At the prod quota of 500/s (§9):
+
+| Share | Rate (recipients/s) | Mechanism | Who |
+|---|---|---|---|
+| Safety margin | 50 | not spent (`usable = 0.9 × quota`, D-028) | nobody |
+| Campaigns | 350 | BullMQ global limiter on `send`, 7 chunk jobs/s (D-103) | worker-send |
+| `rl:ses:other` | 90 (`SES_OTHER_RATE_PER_S`) | Redis token bucket, burst = one second's worth (`packages/core/src/providers/mail.ts:85-100`) | api, worker-jobs |
+| of which reserved for OTP, test sends, digests | 30 (`SES_OTHER_RESERVE_PER_S`, new) | transactional may not take the bucket below this | api, worker-jobs |
+| of which transactional can use | at most 60 | 1 + cc + bcc tokens per send, all or nothing | api `/v1` |
+
+- **One bucket with a floor, not a second bucket.** The `TAKE` script gets two arguments, `n` tokens and a `floor`:
+  transactional calls it with `floor = SES_OTHER_RESERVE_PER_S`, so it takes only if `tokens − n ≥ floor`; OTP, test
+  sends and digests call it with `floor = 0`. OTP and the rest can still use all 90/s when no API traffic is running,
+  and transactional never leaves them less than 30/s. One key, one script, no cross-key atomicity. This replaces
+  SA-61's working name `rl:ses:tx`.
+- **Why 30/s is enough for the reserve.** OTP is capped at 3,000 sends per 10 minutes globally (`OTP_GLOBAL_SENDS_PER_10_MIN`,
+  `packages/core/src/config.ts:95`, about 5/s on average), test sends are a few per officer click, and the weekly digest
+  sends one email at a time (`packages/core/src/delivery/digest.ts:34-41`), so it can't burst. A Monday 09:00 sign-in
+  rush plus the digest stays well under 30/s.
+- **Why 60/s is enough for transactional.** §9 plans 1M transactional emails a month (about 0.4/s average) with a 50/s
+  peak.
+- **Hard rule for config** (fullstack-engineer-3, production check): `SES_OTHER_RATE_PER_S − SES_OTHER_RESERVE_PER_S ≥ 50`.
+  The bucket holds at most one second's worth, so with less headroom a send with 49 cc/bcc (50 tokens) could never be
+  taken and would always answer 503. Staging has a real production quota (§9.2), so the same values work there; if a
+  smaller quota is ever granted, lower the reserve, not below 50 of headroom.
+- **Per officer.** Legacy's 10 requests/s per officer stays (D-155), but one officer could still fill the whole 60/s with
+  10 sends of 6 recipients each. Add a recipient cap per officer, `rl:tx:rcpt:user:<id>`, a token bucket of 30 recipients/s
+  with a burst of 50 (so one 50-recipient send always fits). Over it: 429 `rate_limit` with `Retry-After: 1`, like the
+  request limit; no row. Two busy integrators can then both be served. Ops raises it per officer with the request limit.
+- **When the quota changes,** every number follows the formula: campaigns `floor(0.8 × 0.9 × quota / 50)` jobs/s,
+  `SES_OTHER_RATE_PER_S = 0.9 × quota − campaigns`, reserve 30 while headroom ≥ 50.
+
+*Halt and blacklist for API sends.*
+- **Blacklist:** applied as ruled (D-146 (c), SA-61 §4.2): a blacklisted main recipient is 400 and never sent; blacklisted
+  cc and bcc are dropped. Hard bounces and complaints from transactional mail already enter `email_blacklist` (D-101 (3)).
+- **No auto-halt for transactional.** The 5% halt is per campaign run (D-147 (5)), and an API key has no run to halt. The
+  risk is an integrator using the API as a bulk channel to an old address list: no unsubscribe header, no halt, and the
+  bounces count against the shared account (which legacy also shares, D-099). Guard rails for wave 2:
+  - **Alarms on the transactional configuration sets** (Q-A2 (a) gives them their own reputation metrics): bounce rate
+    > 4% or complaint rate > 0.08% over 1 h (page, same levels as §7's account alarms). They fire before the account
+    alarm does, and they say the cause is the API, not a campaign.
+  - **Who:** ingest emits `tx_hard_bounce` and `tx_complaint` (worker-jobs, EMF, no dimensions, `userId` and `apiKeyId` as
+    properties), so a CloudWatch Logs Insights query finds the officer and key in minutes (runbook below).
+  - Automatic suspension of an officer's API sends (for example over 20 hard bounces and 5% of accepted in 24 h) is
+    **not proposed for wave 2**: no legacy precedent, and it needs a product decision. Raise it if the alarm ever fires
+    for real.
+
+*Leaked or abused key: response.*
+- **Detect.**
+  - `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min: someone is guessing keys or replaying a deleted
+    one (notify).
+  - `api_key.first_use_new_ip` audit rows: a key used from an IP outside the agency's usual egress.
+  - The transactional bounce and complaint alarms above.
+  - A sudden rise in `tx_email{result=accepted}` for one key (Logs Insights on the `apiKeyId` property).
+  - Optional, outside AWS: a GitHub secret-scanning custom pattern for `pw_[0-9a-f]{16}_[0-9a-f]{64}`, so a key pushed
+    to an OGP repository is flagged.
+- **Contain**, each effective on the next request (writer lookup, no cache):
+  1. the officer deletes the key on the API keys page;
+  2. if the officer can't be reached, ops runs audited SQL: `UPDATE api_keys SET deleted_at = now() WHERE id = $1`;
+  3. if the officer's account itself is in doubt, `users.disabled_at`, which ends their sessions and every key (D-058);
+  4. if one source IP keeps sending, ops adds it to the WAF IP set `ops-blocklist`. This needs a Block rule at priority 0,
+     created **now and empty** in Pulumi, so blocking an IP is an IP-set update, not a deploy.
+- **Assess.** `transactional_emails WHERE api_key_id = $1 AND created_at > <leak time>`: recipients, statuses, and
+  subject and body (kept 30 days). The audit rows give the IPs. The SES events give delivery, bounces and complaints.
+  Whether to tell recipients is the agency's and the PM's call.
+- **Recover.** The officer creates a new key and updates the integration; the old key stays deleted (soft delete keeps
+  the audit trail).
+
+*Bad-key limiter: key it by IP and client id.* SA-61 §3.1 counts every 401 against `rl:apikey:bad:ip:<ip>` (30 per
+15 min) and then refuses that IP before the lookup. Behind a shared government egress IP (Q-I18), one agency system
+retrying with a wrong or expired key would then lock out every other integration behind that IP, valid keys included.
+Proposal: key it `rl:apikey:bad:<ip>:<clientId>`. The client id is in the key string, so the gate still runs before the
+database read. A wrong secret then locks out only that key from that IP. Random client ids each cost one indexed point
+lookup, bounded by the WAF's site-wide per-IP rule (§1).
+
+*Metrics and alarms added by IE-56* (worker-jobs unless stated; in §13): `tx_hard_bounce`, `tx_complaint`;
+`ses_busy{limiter=ses_other}` from `/v1` (existing alarm: > 10 in 5 min means the transactional 60/s ceiling or the
+reserve is being hit); `rate_limited{limiter=transactional_recipients}` (api).
 
 ## 2. Accounts and environments
 
@@ -2242,11 +2324,13 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   5. **S-082 transactional:** no new route or listener: `/v1` is on the existing target group. If Q-A2 (a): the
      configuration sets `pw-<env>-tx-tracking` and `pw-<env>-tx-no-tracking` (§6, with `SEND`), their ARNs added to
      the api's `ses:SendEmail` grant and to the `ses-events` topic policy's `aws:SourceArn`, and two api env keys
-     (names from FE-108). Otherwise the api's existing grant on both sets is enough. Alarms: `tx_email{result=ses_error}` > 1% of
+     (names from FE-108); Q-A2 (a) is ruled (D-155), so this is required. Alarms: `tx_email{result=ses_error}` > 1% of
      `{result=accepted}` over 15 min (page); `tx_email{result=rate_limited}` > 0 in 3 consecutive 5-min periods
-     (notify); `ses_busy{limiter=ses_tx}` as the existing `ses_busy` alarm. New plain env on api only if SA-61 makes the
-     transactional sub-limit configurable (proposed name `SES_TX_RATE_PER_S`).
-  6. **Deploy order:** `migrate` (`0012`, `0013`), then worker-jobs, worker-send, api, as before.
+     (notify); `ses_busy{limiter=ses_other}` from `/v1` under the existing `ses_busy` alarm. **IE-56:** api plain env
+     `SES_OTHER_RESERVE_PER_S=30` with `SES_OTHER_RATE_PER_S=90` (prod); alarms on `pw-<env>-tx-*` reputation bounce rate
+     > 4% or complaint rate > 0.08% over 1 h (page); a WAF IP set `ops-blocklist` with a Block rule at priority 0, created
+     empty, ops-editable.
+  6. **Deploy order:** `migrate` (`0012`, `0013`, `0014`, D-154), then worker-jobs, worker-send, api, as before.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -2349,6 +2433,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | infra-expert (IE-56) | D-155 (7e889f9); SA-61 as ruled | Transactional abuse and deliverability | §1.4 item 7: one `rl:ses:other` bucket with a 30/s reserve floor (transactional ≤ 60/s; headroom ≥ 50 rule), per-officer 30 recipients/s, no auto-halt for API sends but per-config-set alarms and `tx_hard_bounce`/`tx_complaint`, leaked-key runbook with an empty `ops-blocklist` WAF IP set, bad-key limiter keyed by IP and client id |
 | 2026-11-19 | system-architect → infra-expert (SA-62) | IE-53 §1.4 at 14e8c38 | Cross-review, per point | All agreed. Applied two disagreements: the run-status read stays on the writer (run state, arch §5.4); `from` as a display name alone stays 400 as legacy. Also: no paste route in the WAF check, per-IP bad-key limit, `api_key_auth` result set, reminders are S-081 (P1). SA folded IE-54 into SA-59 e5d26be, SA-60 bfce478, SA-61 f53ec15 |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-61) | `notes/system-architect-wave2-api.md` (8bf4848) | API keys and transactional note | Agree: SHA-256 without pepper, writer lookup, Postgres idempotency, redaction of bodies, per-officer limit, tags for events, Q-A1 (a). Disagree: SES tokens per message → per recipient. Q-A2 (a) shape: two transactional configuration sets with `SEND` (§6). Asked for an `api_key_auth{result}` metric. §1.4 items 5, 6, §6, §13 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-60) | `notes/system-architect-wave2-schedule.md` (b9a6e0a) | Schedule and progress note | Agree: 15 s DB poll (replaces my delayed-job proposal), 5-min scheduler re-upsert, timestamptz + offset + DB clock, counts from shards. Added: per-campaign failure isolation, lag alarm 2 min plus `scheduled_overdue` and a heartbeat (lag alone can't see a dead poller), re-upsert test, `SEND_STARTS_PAUSED` for restores (§8). §1.4 item 2 updated |
