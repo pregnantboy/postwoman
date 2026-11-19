@@ -3,7 +3,7 @@
 Owner: system-architect. Cross-review: infra-expert (IE-54; IE-56 reviews abuse and deliverability once ruled). Rules on: `main`
 (PM-11). Builds: fullstack-engineer (FE-108, FE-110). Stories: S-080, then S-082. Inputs: arch §4.2, §5.1, §7.2, §8; D-028, D-045,
 D-052, D-146 (c), D-153 (d)(e); `0000_init.sql` `api_keys`, `transactional_emails`. Legacy keys don't carry over (D-045).
-Status: **draft (2026-11-19)**, awaiting IE-54 and the PM's ruling. Legacy references are `legacy/backend/src/…` unless
+Status: **draft, revised after IE-54 (14e8c38) and fullstack-engineer's review (2026-11-19)**, awaiting the PM's ruling. Legacy references are `legacy/backend/src/…` unless
 written out.
 
 ## 1. What legacy did
@@ -66,7 +66,10 @@ written out.
      fail at once, arch §5.4).
   3. 401 unless: a row exists, `timingSafeEqual(sha256(secret), secret_hash)`, `k.deleted_at IS NULL`, `k.valid_until >
      now()`, `u.disabled_at IS NULL`. Every failure is the same 401 `unauthenticated` with legacy's message; logs say which
-     check failed and the key id, never the key.
+     check failed and the key id, never the key. Metric `api_key_auth{result=ok|malformed|unknown|bad_secret|deleted|expired|
+     disabled}` (key id as a property only; IE-54). A 401 counts against a per-IP limit `rl:apikey:bad:ip:<ip>` (30 per
+     15 min, `hit()`, like the unsubscribe page's `limitBadToken`, `suppression/index.ts:78`), so a flood of bad keys stops
+     costing database reads.
   4. `req.user` = the owner, `req.apiKeyId` = the key id. Cookies are ignored on `/v1` (legacy also took a cookie; officers
      never call `/v1` from the app, and a cookie route would need CSRF).
 - **`last_used_at`** is written at most once a minute per key (`… WHERE last_used_at IS NULL OR last_used_at < now() -
@@ -99,7 +102,13 @@ where. IE-56 owns the alarms.
 
 Base path `/v1/transactional/email`, `auth: 'apiKey'`. JSON, `application/x-www-form-urlencoded` and `multipart/form-data`
 are all accepted, as legacy. Body parser limit for `/v1` JSON and urlencoded: 10 MB (legacy used 10 × the body limit so that
-a too-large `body` gets the validation message, not a parser 413, `core/loaders/express.loader.ts:158-171`).
+a too-large `body` gets the validation message, not a parser 413, `core/loaders/express.loader.ts:158-171`), as path-scoped
+parsers mounted on `/v1` ahead of the global ones (`apps/api/src/app.ts:75-76`). urlencoded stays `extended: false`, as legacy
+(`express.loader.ts:166-167`): repeated `cc=a&cc=b` keys arrive as an array, a stringified JSON array is accepted, `cc[]=` is not.
+**Multipart:** legacy accepts plain fields as form-data (fixtures 9, 15), so the api adds `busboy` (one small dependency, the
+parser express-fileupload wraps) for fields only, each field capped just above 1 MiB as legacy (`email-transactional.routes.ts`
+`getFileUploadHandler`). Under Q-A1 (a) a file part gets the 403 at once and its stream is discarded unread, so no file is
+buffered (IE-54). The WAF's `SizeRestrictions_BODY` must be in Count for `/v1` (IE-53 item 1).
 **The rule for parity:** status and `code` always match legacy; `message` matches byte for byte wherever a legacy test pins it
 (§4.8), and is otherwise close in meaning. Error bodies are `{ code, message }` (arch §4.2).
 
@@ -110,7 +119,7 @@ a too-large `body` gets the validation message, not a parser 413, `core/loaders/
 | `recipient` | required; email, no unicode; lower-cased | Same, through `normaliseEmail` (trim, lower-case, ASCII). Stricter than Joi's email on odd addresses; an address legacy took that ours refuses is 400 `api_validation` |
 | `subject` | required string | Same; sanitised with `replaceNewLinesAndSanitize` at send |
 | `body` | required; ≤ 1 MiB in UTF-8; message "body is a required string whose size must be less than or equal to 1MB in UTF-8 encoding" | Same, same message; sanitised with the campaign `filterXSS` allowlist at send (packages/templating). No `{{field}}` templating |
-| `from` | optional, default `Postman <info@mail.postman.gov.sg>`; display name allowed; address must be the default (or legacy `donotreply@mail.postman.gov.sg`) or the officer's own verified address | Default the same. Address must be `info@mail.postman.gov.sg` or `donotreply@mail.postman.gov.sg`; anything else, **including the officer's own address**, is 400 `invalid_from_address` with legacy's message (D-052; custom from-addresses are S-090). Mail always goes from `MAIL_FROM`, with the request's display name as given (legacy sent `from` as is, no "via Postman") |
+| `from` | optional, default `Postman <info@mail.postman.gov.sg>`; display name allowed; address must be the default (or legacy `donotreply@mail.postman.gov.sg`) or the officer's own verified address | Default the same. Address must be `info@mail.postman.gov.sg` or `donotreply@mail.postman.gov.sg`; anything else, **including the officer's own address**, is 400 `invalid_from_address` with legacy's message (D-052; custom from-addresses are S-090). Mail always goes from `MAIL_FROM`, with the request's display name as given (legacy sent `from` as is, no "via Postman"). Accepted forms, as legacy's `fromAddressValidator` (`core/utils/from-address.ts`): `Name <address>` or a bare address; a name alone is 400 `api_validation`, as legacy. The address is checked before any SES call, so IAM's `ses:FromAddress` condition is never what refuses it (IE-53 item 6) |
 | `reply_to` | optional email; default the key owner's email | Same |
 | `attachments` | form-data files only; JSON `attachments` → 400 `attachment_format`; default `from` → 403 `unauthorized` | **See Q-A1.** As legacy (recommended): any attachment is 403 `unauthorized` with legacy's message, because the default sender is the only sender |
 | `classification` | optional; upper-cased; `URGENT`, `FOR_ACTION`, `FOR_INFO`; stored and returned only | Same |
@@ -126,22 +135,23 @@ tests check a 32-hex md5). Held in memory for the request, never stored (arch §
 
 ### 4.2 `POST /send`: order (as legacy, so the stored row matches the tests)
 
-1. Rate limit (§4.6): 429, no row.
-2. Parse and validate: 400 `api_validation` / `attachment_format` / `too_many_recipients` / 413 `attachment_limit`, no row.
-3. Idempotency check (§4.5).
-4. **Insert the row** `UNSENT` with `params = { subject, body, from, reply_to }` (as given, before sanitising, as legacy),
+1. Authenticate the key (§3.1): a writer read; 401 before anything else.
+2. Rate limit (§4.6, per officer, so after auth): 429, no row.
+3. Parse and validate: 400 `api_validation` / `attachment_format` / `too_many_recipients` / 413 `attachment_limit`, no row.
+4. Idempotency check (§4.5).
+5. **Insert the row** `UNSENT` with `params = { subject, body, from, reply_to }` (as given, before sanitising, as legacy),
    `attachments_metadata`, `classification`, `tag`, `api_key_id`, and the cc/bcc rows.
-5. `from` check: 400 `invalid_from_address`, row `error_code` `Error 400: <message>`.
-6. Blacklist: main recipient on `email_blacklist` → 400 `invalid_template` "Recipient email is blacklisted", row `error_code`
+6. `from` check: 400 `invalid_from_address`, row `error_code` `Error 400: <message>`.
+7. Blacklist: main recipient on `email_blacklist` → 400 `invalid_template` "Recipient email is blacklisted", row `error_code`
    `Error 400: Blacklisted recipient`, no send (S-063 carried, D-146 (c)). Blacklisted cc/bcc are dropped silently: their rows
    get that `error_code` and they leave the response. Unsubscribe scopes don't apply to transactional mail (ADR 0003 §5).
-7. Sanitise: empty subject or body after it → 400 `invalid_template` "Email subject and/or body empty after removing invalid
+8. Sanitise: empty subject or body after it → 400 `invalid_template` "Email subject and/or body empty after removing invalid
    HTML tags", row `error_code` `Error 400: Email subject and/or body empty after removing invalid HTML tags`.
-8. Non-prod allowlist (D-101): any main, cc or bcc address outside it → 400 `invalid_recipient` (Postwoman only; legacy had
+9. Non-prod allowlist (D-101): any main, cc or bcc address outside it → 400 `invalid_recipient` (Postwoman only; legacy had
    no allowlist).
-9. One SES token from `rl:ses:other`, then `SendEmail` (§4.7), tags `transactional_id=<id>`, `kind=transactional`. No
+10. 1 + cc + bcc SES tokens (§4.7), then `SendEmail` (§4.7), tags `transactional_id=<id>`, `kind=transactional`. No
    `List-Unsubscribe` headers: this is service mail.
-10. Accepted: `status = 'ACCEPTED'`, `accepted_at`; 201 with the response (§4.3).
+11. Accepted: `status = 'ACCEPTED'`, `accepted_at`; 201 with the response (§4.3).
 
 ### 4.3 Response body (`convertMessageModelToResponse`, `email-transactional.middleware.ts`)
 
@@ -166,13 +176,13 @@ Amends arch §5.1 and §7.2 (which put it in Redis). Redis has no AOF here, so a
 email the citizen twice; the row we already write is the durable record.
 - Header `Idempotency-Key`, 1-255 printable ASCII. Without it, legacy behaviour.
 - `transactional_emails` gains `idempotency_key`, `request_hash` (SHA-256 of the validated request, attachments by hash) and a
-  unique index `(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL`. Step 4 inserts `ON CONFLICT DO NOTHING`; on
+  unique index `(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL`. Step 5 inserts `ON CONFLICT DO NOTHING`; on
   conflict, read that row:
   - different `request_hash` → 409 `idempotency_key_reused`;
   - `UNSENT` with no `error_code` (another request is sending it) → 409 `idempotency_in_progress`, `Retry-After: 1`; if
     it has been so for over 60 s (the api died mid-send), set `Error 500: Unconfirmed` and answer as below;
   - `ACCEPTED` or later → 201 with the row as it is now;
-  - `error_code` from steps 5-8 → the same error again;
+  - `error_code` from steps 6-9 → the same error again;
   - `error_code` `Error 503: Not sent` (SES definitely didn't take it, §4.7) → send again on the same row, after claiming it
     in a short transaction (`UPDATE … SET error_code = NULL WHERE id = $1 AND error_code = 'Error 503: Not sent'`), so two
     concurrent replays can't both send: the one that updates no row answers 409 `idempotency_in_progress`;
@@ -189,11 +199,13 @@ limit by SQL (audited), as legacy did by hand.
 
 ### 4.7 Sharing SES with campaigns, and send outcomes
 
-- Transactional mail takes one token per message from `rl:ses:other` (90/s at 500/s, D-028), shared with OTP, test sends and
-  digests; waits up to 2 s, then 503 `service_unavailable` with `Retry-After: 1`, row `error_code` `Error 503: Not sent`.
-  Campaigns keep their own 80% through the BullMQ limiter, so a transactional burst can't slow a campaign, nor the reverse.
-  **IE-56 to judge:** ten officers at their default 10/s fill the bucket and would delay OTP mail; a floor reserved for OTP
-  may be needed.
+- **SES counts recipients, not calls** (IE-54): a transactional send takes **1 + cc + bcc tokens** (after blacklisted cc/bcc
+  are dropped), all or nothing, from `rl:ses:other` (90/s at 500/s, D-028), shared with OTP, test sends and digests; waits up
+  to 2 s, then 503 `service_unavailable` with `Retry-After: 1`, row `error_code` `Error 503: Not sent`. Campaigns keep their
+  own 80% through the BullMQ limiter, so a transactional burst can't slow a campaign, nor the reverse.
+- **OTP keeps a floor.** One officer at 10 req/s × 50 recipients could ask for 500/s alone. Agreed in principle with IE-54:
+  transactional also draws from its own sub-bucket (`rl:ses:tx`, about 60/s) so OTP, test sends and digests always keep
+  about 30/s. IE-56 sizes it; the build takes the sizes from config.
 - `SendEmail` outcomes through `delivery/classify.ts` (arch §7.1): `accepted` → 201. `rejected_permanent` → 500
   `internal_server` (legacy turned every SES failure into 500), row `error_code` `Error 500: <SES error name>`.
   `throttled`, `not_sent_transient`, `account_blocked` → 503 `service_unavailable`, `Error 503: Not sent` (safe to retry).
@@ -240,8 +252,10 @@ that `error_code`. **`SENT`**: Postwoman's configuration sets don't publish Send
 
 ### 4.10 Bodies kept 30 days (D-022)
 
-The nightly redaction job (03:00 SGT, D-149 (6)) also runs, in 10k batches, `UPDATE transactional_emails SET params = params -
-'subject' - 'body', body_deleted_at = now() WHERE created_at < now() - interval '30 days' AND body_deleted_at IS NULL`. The
+The nightly redaction job (03:00 SGT, D-149 (6)) also runs, in 10k batches through an id subselect with `LIMIT` (a bare
+`UPDATE` on the condition would do it all at once), `UPDATE transactional_emails SET params = params - 'subject' - 'body',
+body_deleted_at = now() WHERE id IN (SELECT id … WHERE created_at < now() - interval '30 days' AND body_deleted_at IS NULL
+LIMIT 10000)`. The
 API then returns `params` without them. Recipient addresses stay (see Q-A3). Index `(created_at) WHERE body_deleted_at IS NULL`.
 `params` stays legacy's shape; arch §5.1's separate `subject`/`body_html`/`reply_to` columns aren't needed (amended).
 
@@ -259,7 +273,11 @@ Never the key, recipient, cc, bcc, subject, body or attachment names; ids, the k
 - L23 A blacklisted main recipient is never sent to; a blacklisted cc or bcc is dropped and not returned.
 - L24 With an `Idempotency-Key`, one key never produces two accepted SES calls, including across a Redis failover.
 - L25 More than the officer's limit per second gets 429 and writes no row.
-- L26 Transactional mail never takes campaign capacity (only `rl:ses:other`) and never carries `List-Unsubscribe`.
+- L26 Transactional mail never takes campaign capacity (only `rl:ses:other`, one token per recipient) and never carries
+  `List-Unsubscribe`.
+- L26a A send that dies between the insert and the result (api crash, or the ACCEPTED write failing) never wedges its
+  idempotency key: after 60 s it reads as `Unconfirmed`.
+- L26b A file part on `/send` is refused without being buffered (Q-A1 (a)).
 - L27 Bodies and subjects are gone from rows older than 30 days.
 
 ## 6. Migration `0013` additions (fullstack-engineer, with SA-60's)
