@@ -283,6 +283,8 @@ Never the key, recipient, cc, bcc, subject, body or attachment names; ids, the k
 - L26a A send that dies between the insert and the result (api crash, or the ACCEPTED write failing) never wedges its
   idempotency key: after 60 s it reads as `Unconfirmed`.
 - L26b A file part on `/send` is refused without being buffered (Q-A1 (a)).
+- L26c An api `SendEmail` that hits the 10 s request timeout is classified `ambiguous` (unit test; `throwOnRequestTimeout` is
+  in the installed `@smithy/node-http-handler` 4.12.1 and 4.13.0, IE-54).
 - L27 Bodies and subjects are gone from rows older than 30 days.
 
 ## 6. Migration `0013` additions (fullstack-engineer, with SA-60's)
