@@ -9,7 +9,11 @@ Each file is one screen. Its states switch by URL hash (`confirm.html#8j`), and 
 rough-paper texture made PNGs 70 MB. The mockups are generated from `_gen/` (`python3 _gen/<screen>.py`, then
 `node _gen/shoot2.mjs <screen>.html`), so edit there, not in the HTML.
 
-Hallmark `sloplint --scope app --render`: 0 FAIL, 0 WARN across all eight files, with one waiver: 49b, campaign names
+**Wave 2 (UX-62..UX-64):** `lists.html`, `api-keys.html`, the list choice in `recipients.html`, scheduling in
+`confirm.html`, the scheduled states in `status.html` and `list.html` are described in the "UX-62", "UX-63" and "UX-64"
+sections at the end, which supersede the rows below for those files. Each has its own sloplint result there.
+
+Hallmark `sloplint --scope app --render` (UX-43): 0 FAIL, 0 WARN across all eight files, with one waiver: 49b, campaign names
 and one help link wrap at 320 px rather than truncate. Its render tier checks default states only. The hash states
 were checked by eye.
 
@@ -592,7 +596,7 @@ regenerated in this round still show one link in their shots.
 
 | Screen | File | States |
 |---|---|---|
-| Lists index | `lists.html` | `full` (6 lists: Name, Recipients, Unsubscribed, Last updated, Used by), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a list name."), `create-busy` |
+| Lists index | `lists.html` | `full` (6 lists: Name, Recipients, Unsubscribed, Last updated, Used by: scheduled or sending campaigns only, SA-59 §9), `loading`, `error`, `empty` (first use), `nomatch`, `create`, `create-error` ("Enter a list name."), `create-busy` |
 | A list | `lists.html` | `detail` (count, Columns, Used by, Recent campaigns, Created/Updated, Recipients tab with Find and pages), `detail-loading`, `detail-empty` (just created), `detail-unsub` (Unsubscribed tab: address, when, from which campaign, reason), `saved` ("Added 120 recipients. The list now has 4,932.") |
 | Add or replace | `lists.html` | `add` (upload), `add-paste`, `add-checking`, `add-error` (no recipient column), `diff-add`, `diff-replace`, `diff-saving` |
 | Delete | `lists.html` | `delete` (names the list, the count and the draft that loses its recipients), `delete-busy`, `delete-blocked` (a scheduled campaign uses it) |
@@ -620,7 +624,7 @@ regenerated in this round still show one link in their shots.
    unsubscribe: someone who unsubscribes from a list gets no more emails sent to it." Empty: "Keep a list of people you
    email often" / "Upload your recipients once, then pick the list when you send a campaign. Each list has its own
    unsubscribe, so people who unsubscribe from a list don't get its next email." "Create a list". Used by values:
-   "Scheduled: <campaign>", "Sending: <campaign>", "1 draft", "Not in use".
+   "Scheduled: <campaign>", "Sending: <campaign>", "Not in use".
 2. Create: "List name", "Only you see this. For example "Flu jab reminders".", "You add recipients next.", "Enter a list name."
 3. List page: "On this list", "27 of them unsubscribed from this list, so campaigns to it skip them.", "Nobody yet",
    "Columns", "Campaigns to this list can use these as fields, like {{name}}.", "None yet. They come from your first
@@ -636,7 +640,7 @@ regenerated in this round still show one link in their shots.
    Repeated in your file) with their lines, "After this, the list has 4,932 recipients. Columns stay the same:",
    "Campaigns already scheduled to this list send to whoever is on it when sending starts."
 5. Delete: "Delete Flu jab reminders?", "This deletes the list and its 4,812 recipients. You can't undo this.",
-   "1 draft uses this list: <name>. It will have no recipients until you choose some.", "Reports of campaigns already
+   "Drafts that use this list will need new recipients before they can be sent.", "Reports of campaigns already
    sent to this list are kept.", "Keep the list"; blocked: "You can't delete this list yet", "<campaign> is scheduled to
    send to this list on <time>.", "Cancel its schedule first, or wait until it has finished sending.", "Go to <campaign>".
 6. Campaign: "Choose recipients" replaces "Upload recipients" (dialog title and the To button); "Change recipients"
@@ -656,7 +660,9 @@ regenerated in this round still show one link in their shots.
    summary doesn't mention them).
 4. Delete: what happens to the list's unsubscribes? If they go with the list, a re-created list emails them again.
    Drawn copy is silent; it needs a rule before build.
-5. Delete with a draft using the list: drawn as allowed, the draft loses its recipients.
+5. Delete with a draft using the list: drawn as allowed ("Drafts that use this list will need new recipients before
+   they can be sent.", SA-59's `list_missing` blocker); the detail API returns only scheduled and sending campaigns, so
+   the confirm doesn't name drafts.
 6. Removing one member, and downloading the list as CSV (ADR-0003 §1 mentions both): not drawn, not in S-042's AC.
 7. Default source in "Choose recipients": the mailing list when the officer has any (drawn), or the last one used.
 8. Confirm sheet and status envelope for a list campaign: "from flu-oct.csv" becomes "from the list Flu jab

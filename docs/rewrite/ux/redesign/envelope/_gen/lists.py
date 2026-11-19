@@ -18,11 +18,11 @@ UP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 11V2.
 # ---- Index ----------------------------------------------------------------------------------------------------------
 LISTS = [
     ('Flu jab reminders', '4,812', '27', 'Fri 30 Oct 2026, 9:40 am SGT', 'Scheduled: Flu jab reminder, Nov 2026'),
-    ('Polyclinic patients, Jurong', '12,406', '103', 'Wed 28 Oct 2026, 4:15 pm SGT', '1 draft'),
+    ('Polyclinic patients, Jurong', '12,406', '103', 'Wed 28 Oct 2026, 4:15 pm SGT', 'Not in use'),
     ('Primary 1 parents, 2027', '2,150', '4', 'Mon 26 Oct 2026, 11:02 am SGT', 'Not in use'),
     ('Library members, east', '38,900', '412', 'Thu 15 Oct 2026, 2:30 pm SGT', 'Sending: Library card renewal'),
     ('Dengue cluster residents', '820', '0', 'Fri 28 Aug 2026, 8:50 am SGT', 'Not in use'),
-    ('Heat advisory subscribers', '1,204', '11', 'Tue 11 Aug 2026, 3:05 pm SGT', '1 draft'),
+    ('Heat advisory subscribers', '1,204', '11', 'Tue 11 Aug 2026, 3:05 pm SGT', 'Not in use'),
 ]
 rows = ''.join(f'''
           <tr role="row"><th scope="row" role="rowheader"><a class="link" href="lists.html#detail">{n}</a></th><td role="cell" class="num"><span class="pfx">Recipients </span>{r}</td><td role="cell" class="num"><span class="pfx">Unsubscribed </span>{u}</td><td role="cell" class="muted"><span class="pfx">Updated </span>{t}</td><td role="cell" class="muted"><span class="pfx">Used by </span>{b}</td></tr>''' for n, r, u, t, b in LISTS)
@@ -156,8 +156,7 @@ detail = f'''
 
       <h2 class="side-h">Used by</h2>
       <ul class="plain" data-show="{NOT_EMPTY}">
-        <li><a class="link" href="status.html#scheduled">Flu jab reminder, Nov 2026</a><br><span class="chip chip--live">Scheduled</span> <span class="muted small">Tue 3 Nov 2026, 9:00 am SGT</span></li>
-        <li><a class="link" href="campaign-v4.html#list-ready">Flu jab reminder, Dec 2026</a><br><span class="chip">Draft</span></li>
+        <li><a class="link" href="status.html#scheduled">Flu jab reminder, Nov 2026</a><br><span class="chip chip--live">Scheduled</span> <span class="muted small">Fri 20 Nov 2026, 9:00 am SGT</span></li>
       </ul>
       <p class="muted" data-show="{EMPTY}">No campaigns yet.</p>
 
@@ -255,11 +254,11 @@ DELETE = f'''<div class="scrim" data-show="delete delete-busy delete-blocked">
     <div class="sheet__body" id="del-d">
       <div data-hide="delete-blocked">
         <p>This deletes the list and its 4,812 recipients. You can’t undo this.</p>
-        <p>1 draft uses this list: <strong>Flu jab reminder, Dec 2026</strong>. It will have no recipients until you choose some.</p>
+        <p>Drafts that use this list will need new recipients before they can be sent.</p>
         <p class="muted">Reports of campaigns already sent to this list are kept.</p>
       </div>
       <div data-show="delete-blocked">
-        <p><strong>Flu jab reminder, Nov 2026</strong> is scheduled to send to this list on Tue 3 Nov 2026, 9:00 am SGT.</p>
+        <p><strong>Flu jab reminder, Nov 2026</strong> is scheduled to send to this list on Fri 20 Nov 2026, 9:00 am SGT.</p>
         <p>Cancel its schedule first, or wait until it has finished sending.</p>
       </div>
     </div>
