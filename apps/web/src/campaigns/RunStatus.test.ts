@@ -63,12 +63,12 @@ describe('never Sent before the first update (S-061)', () => {
   });
 });
 
-describe('lastTestLine (confirm.html, status.html; SGT)', () => {
+describe('lastTestLine (confirm.html UX-68; SGT)', () => {
   const at = '2026-10-31T02:42:00Z'; // 10:42 am SGT
-  it('None, before the last change, or when, to whom and which row', () => {
+  it('None, before the last change, or the time', () => {
     expect(lastTestLine({ status: 'none', sentAt: null, to: [], rowNo: null })).toBe('None');
     expect(lastTestLine({ status: 'changed', sentAt: at, to: ['a@b.sg'], rowNo: 2 })).toBe('10:42 am SGT, before the last change');
-    expect(lastTestLine({ status: 'current', sentAt: at, to: ['a@b.sg', 'c@d.sg'], rowNo: 2 })).toBe('10:42 am SGT to a@b.sg and c@d.sg, using row 2');
+    expect(lastTestLine({ status: 'current', sentAt: at, to: ['a@b.sg', 'c@d.sg'], rowNo: 2 })).toBe('10:42 am SGT');
   });
 });
 

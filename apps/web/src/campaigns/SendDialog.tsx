@@ -216,7 +216,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           : box('danger', "We couldn't start sending. Nothing was sent.", <p>Try again in a minute.</p>),
       noreply: () =>
         box('warning', later ? "We didn't hear back, so we don't know if it was scheduled." : "We didn't hear back, so we don't know if sending started.", (
-          <p>Try again. Nobody gets the email twice.</p>
+          <p>{later ? "Try again. It won't be scheduled twice." : 'Try again. Nobody gets the email twice.'}</p>
         )),
       changed: () => box('danger', 'This campaign was changed in another tab or window. Nothing was sent.', <p>Load the latest version and check it before you send.</p>),
       blocked: () =>
@@ -393,13 +393,14 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 <Button
                   type="button"
                   size="lg"
-                  className="max-sm:order-2"
+                  // Under 640 px a long label wraps inside the padding rather than running off the sheet (UX-65).
+                  className="max-sm:order-2 max-sm:h-auto max-sm:min-h-11 max-sm:py-2 max-sm:whitespace-normal"
                   unavailable={busy || gated}
                   aria-disabled={busy || gated || undefined}
                   aria-describedby={gated ? 'send-gate' : undefined}
                   onClick={() => void send()}
                 >
-                  {busy ? <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden="true" /> : later ? <CalendarClockIcon aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
+                  {busy ? <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden="true" /> : !later && <SendIcon aria-hidden="true" />}
                   {busy ? (later ? 'Scheduling…' : 'Starting…') : failure ? 'Try again' : label}
                 </Button>
               )}

@@ -246,7 +246,6 @@ function RescheduleDialog({ open, at, onClose, actions }: { open: boolean; at: n
       <p id="rs-d">
         {draft.name}. Now {sgtDateTime(at)} SGT.
       </p>
-      <p className="text-sm text-muted-foreground">Singapore time (SGT).</p>
       {error && (
         <p id="rs-err" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

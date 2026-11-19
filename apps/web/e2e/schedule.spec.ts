@@ -113,6 +113,15 @@ test('the send sheet schedules at a time read as SGT: the stamp, the line, the b
   await expect(sheet.getByText('You can change the time or cancel until it starts.')).toBeVisible();
   const schedule = sheet.getByRole('button', { name: 'Schedule for 4,812 recipients' });
   await shot(page, 'when-later');
+  // UX-65 P1: at 320 the footer's buttons stay inside the sheet's padding.
+  await page.setViewportSize({ width: 320, height: 720 });
+  const box = (await sheet.boundingBox())!;
+  for (const b of [schedule, sheet.getByRole('button', { name: 'Go back' })]) {
+    const r = (await b.boundingBox())!;
+    expect(r.x).toBeGreaterThanOrEqual(box.x);
+    expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await sheet.getByLabel('Date').fill('2026-11-19');
   await sheet.getByLabel('Time (SGT)').fill('08:00');
@@ -136,8 +145,13 @@ test('the send sheet schedules at a time read as SGT: the stamp, the line, the b
   await schedule.click();
   await expect(sheet.getByText('Choose a time after 10:52 am SGT today.')).toBeVisible();
 
-  state.answer = 500;
+  state.answer = 'abort';
   await schedule.click();
+  await expect(sheet.getByText("We didn't hear back, so we don't know if it was scheduled.")).toBeVisible();
+  await expect(sheet.getByText("Try again. It won't be scheduled twice.")).toBeVisible();
+
+  state.answer = 500;
+  await sheet.getByRole('button', { name: 'Try again' }).click();
   await expect(sheet.getByText("We couldn't schedule this campaign. Nothing was scheduled.")).toBeVisible();
   await expect(sheet.getByText('Try again in a minute.')).toBeVisible();
   await expect(sheet.getByText('Choose a time after')).toHaveCount(0);
@@ -161,6 +175,11 @@ test('a scheduled campaign: its time, Change time with the past refused, Cancel 
   await expect(page.getByRole('definition')).toContainText(['Fri 20 Nov 2026, 9:00 am SGT']);
   await expect(page.getByText('Row 2', { exact: true })).toBeVisible();
   await shot(page, 'scheduled');
+  // UX-65 question 6: the letter renders at 320 too, loaded at that width.
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.reload();
+  await expect(page.frameLocator('iframe[title="Email preview"]').getByText('Dear Tan Ah Kow,')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByRole('button', { name: 'Change time' }).click();
   const change = page.getByRole('alertdialog', { name: 'Change the send time' });

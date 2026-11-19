@@ -103,14 +103,12 @@ const MEANS = [
   ['Not sent to', "Decided when sending started: addresses that aren't valid, and people who unsubscribed or whose earlier email bounced or was reported as spam."],
 ] as const;
 
-const join = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
-/** The Last test fact (confirm.html, status.html): when, to whom and which row; "before the last change"; or None (D-106). */
+/** The send sheet's Last test fact (confirm.html, UX-68): the time; "before the last change"; or None (D-106). */
 export function lastTestLine(t: LastTest): string {
   if (!t.sentAt || t.status === 'none') return 'None';
   const at = `${clock(Date.parse(t.sentAt))} SGT`;
-  if (t.status === 'changed') return `${at}, before the last change`;
-  return `${at} to ${join(t.to)}${t.rowNo !== null ? `, using row ${n(t.rowNo)}` : ''}`;
+  return t.status === 'changed' ? `${at}, before the last change` : at;
 }
 
 const heading = (r: CampaignRunStatus) => {

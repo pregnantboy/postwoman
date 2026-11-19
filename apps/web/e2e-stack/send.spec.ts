@@ -44,7 +44,7 @@ test('send a ready campaign: confirm, Starting, every recipient once in the sink
   const dialog = page.getByRole('alertdialog', { name: 'Send this campaign?' });
   await expect(dialog.getByRole('button', { name: 'Go back' })).toBeFocused();
   // The envelope (From, Replies go to, To), When to send, then Campaign, Subject and Last test (confirm.html, FE-69, UX-68).
-  await expect(dialog.getByRole('definition')).toHaveText(['Ministry of Health via Postman', /@/, '3 recipients from flu-oct.csv', name, `Flu jab for {{name}}, ${name}`, /^\d{1,2}:\d{2} [ap]m SGT to .+, using row 2$/]);
+  await expect(dialog.getByRole('definition')).toHaveText(['Ministry of Health via Postman', /@/, '3 recipients from flu-oct.csv', name, `Flu jab for {{name}}, ${name}`, /^\d{1,2}:\d{2} [ap]m SGT$/]);
   await expect(dialog.getByRole('radio', { name: 'Now' })).toBeChecked(); // When to send (S-054); the stamp says "Starts now"
   await expect(dialog.getByText("Emails already sent can't be taken back. You can stop the rest.")).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Tell us how this went' })).toHaveCount(0); // SA-37 E8
