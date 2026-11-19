@@ -23,7 +23,7 @@ MEANING = [
     ('unsent', 'Not sent', 'Held when sending stopped. Resume sends these.', False),
     ('bounced', 'Bounced', 'The address doesn’t exist or the mailbox refused it. Postman won’t email this address again.', True),
     ('complained', 'Reported as spam', 'Delivered, then the recipient marked it as spam. Postman won’t email them again.', True),
-    ('failed', 'Failed', 'Postman couldn’t send it, or the email service refused it. It didn’t reach the recipient.', True),
+    ('failed', 'Failed', 'Postman couldn’t send it, or the email service refused it. It didn’t reach the recipient. Resume tries these again.', True),
     ('unconfirmed', 'Unconfirmed', 'Handed over, but no result came back, so it may have arrived. Postman doesn’t send these again, so nobody gets it twice.', True),
 ]
 SENDING = dict(delivered=1180, accepted=62, queued=3562, bounced=6, complained=0, failed=0, unconfirmed=2)
@@ -33,6 +33,9 @@ PROB = dict(delivered=4770, accepted=24, bounced=12, complained=1, failed=3, unc
 STOPPING = dict(delivered=1200, accepted=54, unsent=3550, bounced=6, complained=0, failed=0, unconfirmed=2)
 STOPPED = dict(delivered=1248, accepted=6, unsent=3550, bounced=6, complained=0, failed=0, unconfirmed=2)
 HALTED = dict(delivered=210, accepted=16, unsent=4572, bounced=14, complained=0, failed=0, unconfirmed=0)
+
+
+MEANS = ''.join(f'<dt>{l}</dt><dd>{m}</dd>' for k, l, m, _ in MEANING) + '<dt>Not sent to</dt><dd>Decided when sending started: addresses that aren’t valid, and people who unsubscribed or whose earlier email bounced or was reported as spam.</dd>'
 
 
 def tbody(c, show, resume=False):
@@ -45,9 +48,9 @@ def tbody(c, show, resume=False):
         cls = 'warn' if problem and n else ('zero' if not n else '')
         icon = WARN if cls == 'warn' else ''
         if resume and k == 'failed':
-            means += ' Resume tries these again.'
-        rows += f'<tr class="{cls}"><th scope="row">{icon}{label}</th><td class="means wide">{means}</td><td class="n">{n:,}</td></tr>'
-    rows += f'<tr class="total"><th scope="row">Total</th><td class="wide"></td><td class="n">{sum(c.values()):,}</td></tr>'
+            pass
+        rows += f'<tr class="{cls}"><th scope="row">{icon}{label}</th><td class="n">{n:,}</td></tr>'
+    rows += f'<tr class="total"><th scope="row">Total</th><td class="n">{sum(c.values()):,}</td></tr>'
     return f'<tbody data-show="{show}">{rows}</tbody>'
 
 
@@ -70,12 +73,12 @@ body = f'''<main id="main" class="container">
         <div class="envelope__to" data-hide="9f scheduled-list">
           <span class="lbl">To</span>
           <strong class="count">4,812 <small>recipients</small></strong>
-          <p>from flu-oct.csv</p><p data-hide="report-deleted scheduled-list">390 left out when you reviewed it</p>
+          <p>from flu-oct.csv</p>
         </div>
         <div class="envelope__to" data-show="scheduled-list">
           <span class="lbl">To</span>
           <strong class="count">4,782 <small>recipients now</small></strong>
-          <p>from the list Flu jab reminders</p><p>Counted again when sending starts</p>
+          <p>from the list Flu jab reminders, counted again at the start</p>
         </div>
         <div class="envelope__to" data-show="9f">
           <span class="lbl">To</span>
@@ -95,9 +98,7 @@ body = f'''<main id="main" class="container">
 
       <div class="result">
         <h2 data-show="{SCHED}">Scheduled for Fri 20 Nov 2026, 9:00 am SGT</h2>
-        <p data-show="{SCHED}">Postman starts sending then, in 22 hours. You don’t need to keep this page open.</p>
-        <p data-show="scheduled-list">It sends to whoever is on Flu jab reminders at that moment, minus anyone who unsubscribed or bounced.</p>
-        <p data-show="{SCHED}">Until it starts, you can change the time or cancel. To edit the email, cancel the schedule: the campaign goes back to draft.</p>
+        <p data-show="{SCHED}">To edit the email, cancel the schedule first.</p>
         <div class="acts" data-show="{SCHED}"><button class="btn" type="button">{CLOCK}Change time</button><button class="btn" type="button">Cancel schedule</button></div>
         <div class="note" id="toolate" tabindex="-1" data-show="cancel-too-late">{INFO}<p>Sending started before your cancel reached us, so the schedule wasn’t cancelled. You can stop sending once it’s under way.</p></div>
         <div class="note" tabindex="-1" data-show="reschedule-too-late">{INFO}<p>Sending started before your new time reached us, so it’s sending now. You can stop sending once it’s under way.</p></div>
@@ -112,17 +113,16 @@ body = f'''<main id="main" class="container">
         <h2 data-show="stopped">Stopped: sent to 1,262 of 4,812</h2>
         <h2 data-show="halting halted">Halted: too many emails bounced</h2>
 
-        <p data-show="9a 9a-slow">Postman has your campaign and is getting 4,812 emails ready. Sending begins in a few seconds.</p>
+        <p data-show="9a 9a-slow">Sending begins in a few seconds. You can leave this page.</p>
         <p data-show="9a-slow"><strong>This is taking longer than usual.</strong> You don’t need to do anything, and nobody gets the email twice. If it’s still starting at 11:11 am SGT, <a class="link" href="#">contact us</a>.</p>
         <progress value="1250" max="4812" aria-label="Sending progress" data-show="9b 9c">1,250 of 4,812 done</progress>
-        <p data-show="9b 9c">Started at 10:56 am SGT. You can leave this page. Sending carries on.</p>
+        <p data-show="9b 9c">You can leave this page. Sending carries on.</p>
         <div class="acts" data-show="9b 9c"><button class="btn" type="button">{STOP}Stop sending</button></div>
-        <p data-show="stopping">You stopped sending at 10:58 am SGT. No new emails go out. Emails already handed over are finishing, which takes a few seconds.</p>
-        <p data-show="stopped">You stopped sending at 10:58 am SGT. 3,550 emails weren’t sent. Resume sending to send them.</p>
-        <p data-show="halting halted">Postman stopped sending at 10:59 am SGT because 14 of the 240 emails sent so far bounced. More than 1 in 20 bouncing usually means the addresses in your file are old or mistyped.</p>
+        <p data-show="stopping">No new emails go out. Emails already handed over finish in a few seconds.</p>
+        <p data-show="halting halted">14 of the first 240 emails bounced. That usually means old or mistyped addresses.</p>
         <div class="note note--warn next" data-show="halting halted">{WARN}<div><p><strong>What to do next</strong></p><ol>
-          <li>Download the report and filter the Status column for Bounced, to see which addresses bounced.</li>
-          <li>If the rest of your file is right, resume sending to the other 4,572 recipients. Postman won’t email the bounced addresses again, so they’re skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.</li>
+          <li>Download the report and filter Status for Bounced.</li>
+          <li>If the rest of your file is right, resume. Bounced addresses are skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.</li>
         </ol></div></div>
         <div class="acts" data-show="{REPORT_OK}">
           <button class="btn btn--primary" type="button" data-show="stopped">Resume sending</button>
@@ -132,16 +132,11 @@ body = f'''<main id="main" class="container">
           <button class="btn" type="button" aria-disabled="true" aria-describedby="resume-why" data-show="halting">Resume sending</button>
           <p class="muted small" id="resume-why" data-show="halting">You can resume in a few seconds, once the last emails finish.</p>
         </div>
-        <p class="muted small" data-show="{REPORT_OK}">The report is a CSV file of every recipient and what happened to their email. Available until 29 Nov 2026.</p>
+        <p class="muted small" data-show="{REPORT_OK}">Available until 29 Nov 2026</p>
         <p class="status-line" role="status" data-show="report-downloading">{CHECK}<span>Downloading {FILE}. A large file can take a minute.</span></p>
-        <p class="muted small" data-show="report-deleted">The report and every recipient’s details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay.</p>
-        <p data-show="9a 9a-slow">You can leave this page. Sending carries on.</p>
-        <p data-show="9e">12 bounced. What each means is below.</p>
-        <p data-show="9e-problems">12 bounced, 3 failed, 2 are unconfirmed and 1 was reported as spam. What each means is below.</p>
-        <p data-show="9d">Finished at 11:04 am SGT. Results from email providers can keep arriving for a few hours, so the numbers below may still change.</p>
-        <p data-show="9e 9e-problems">Finished at 11:04 am SGT. Results from email providers can keep arriving for a few hours, so these numbers may still change.</p>
-        <p data-show="9f">Between your review and the start of sending, everyone who was going to get this email either unsubscribed or had an earlier email bounce or get reported as spam. Postman didn’t send any emails.</p>
-        <p data-show="9f">Finished at 10:56 am SGT. To send this message to other people, create a new campaign.</p>
+        <p class="muted small" data-show="report-deleted">The report and recipient details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay.</p>
+        <p class="muted" data-show="9d 9e 9e-problems">Results can arrive for a few hours, so numbers may still change.</p>
+        <p data-show="9f">Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>
         <p class="note note--error stale" data-show="9c">{WARN}<span>Couldn’t refresh at 10:58:35 am SGT. Showing numbers from 10:58:05 am SGT. Retrying…</span><button class="btn btn--sm" type="button">Refresh now</button></p>
         <p class="note note--error stale" data-show="firstfail">{WARN}<span>Couldn’t refresh at 10:57:03 am SGT. Retrying…</span><button class="btn btn--sm" type="button">Refresh now</button></p>
       </div>
@@ -149,28 +144,30 @@ body = f'''<main id="main" class="container">
       <div class="table-card counts" data-show="9b 9c 9d 9e 9e-problems stopping stopped halting halted">
         <table class="tbl">
           <caption class="visually-hidden">What happened to each email, with the number of emails in each state</caption>
-          <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col" class="n">Emails</th></tr></thead>
+          <thead><tr><th scope="col">Status</th><th scope="col" class="n">Emails</th></tr></thead>
           {tbody(SENDING, '9b 9c')}{tbody(CLEAN, '9d')}{tbody(BELOW, '9e')}{tbody(PROB, '9e-problems')}{tbody(STOPPING, 'stopping')}{tbody(STOPPED, 'stopped', True)}{tbody(HALTED, 'halting halted', True)}
         </table>
       </div>
 
       <div class="table-card counts left" data-show="9b 9c 9d 9e 9e-problems stopping stopped halting halted">
         <table class="tbl">
-          <caption>Not sent to, decided when sending started</caption>
+          <caption>Not sent to</caption>
           <tbody>
-            <tr class="zero-not"><th scope="row">Invalid addresses</th><td class="means wide">Not valid email addresses in flu-oct.csv.</td><td class="n">312</td></tr>
-            <tr><th scope="row">Unsubscribed or bounced before</th><td class="means wide">They unsubscribed, or an earlier email bounced or was reported as spam.</td><td class="n">30</td></tr>
+            <tr><th scope="row">Invalid address</th><td class="n">312</td></tr>
+            <tr><th scope="row">Unsubscribed or bounced before</th><td class="n">30</td></tr>
           </tbody>
         </table>
       </div>
 
+      <details class="meanings" data-show="9b 9c 9d 9e 9e-problems stopping stopped halting halted"><summary>What each status means</summary><dl>{MEANS}</dl></details>
+
       <section class="letter sent-preview" aria-labelledby="wys-h">
         <div class="letter__head">
           <h2 id="wys-h"><span data-hide="{SCHED}">What you sent</span><span data-show="{SCHED}">What you’re sending</span></h2>
-          <p class="muted" data-hide="report-deleted {SCHED}">As row 2 saw it, tan.ah.kow@example.com</p>
-          <p class="muted" data-show="scheduled">As row 2 will see it, tan.ah.kow@example.com</p>
-          <p class="muted" data-show="scheduled-list">As tan.ah.kow@example.com will see it</p>
-          <p class="muted" data-show="report-deleted">Recipient details were deleted 30 days after sending.</p>
+          <p class="muted" data-hide="report-deleted {SCHED}">Row 2</p>
+          <p class="muted" data-show="scheduled">Row 2</p>
+          <p class="muted" data-show="scheduled-list">tan.ah.kow@example.com</p>
+          
         </div>
         <div class="mail">
           <div class="mail__mast">Singapore Government emails are sent from .gov.sg addresses</div>
@@ -185,16 +182,14 @@ body = f'''<main id="main" class="container">
 
     <aside class="side" aria-label="Details">
       <dl>
-        <dt>Subject</dt><dd>Your free flu jab is ready, {FIELD}</dd>
-        <dt>Last test</dt><dd>None</dd>
         <dt data-show="{SCHED}">Starts</dt><dd data-show="{SCHED}">Fri 20 Nov 2026, 9:00 am SGT</dd>
         <dt data-hide="firstfail {SCHED}">Started</dt><dd data-hide="firstfail {SCHED}">Fri 30 Oct 2026, 10:56 am SGT</dd>
-        <dt data-show="9d 9e 9e-problems">Finished</dt><dd data-show="9d 9e 9e-problems">11:04 am SGT</dd>
-        <dt data-show="9f">Finished</dt><dd data-show="9f">10:56 am SGT</dd>
+        
+        
         <dt data-show="stopping stopped">Stopped</dt><dd data-show="stopping stopped">10:58 am SGT</dd>
         <dt data-show="halting halted">Halted</dt><dd data-show="halting halted">10:59 am SGT</dd>
-        <dt data-show="{REPORT_OK} report-deleted">Report</dt><dd data-show="{REPORT_OK}">Until 29 Nov 2026</dd><dd data-show="report-deleted">Deleted 29 Nov 2026</dd>
-        <dt data-hide="firstfail {SCHED}">Updated</dt><dd data-show="9a 9a-slow">10:56:04 am SGT</dd><dd data-show="9b 9c">10:58:05 am SGT</dd><dd data-show="9d 9e 9e-problems">11:20:12 am SGT</dd><dd data-show="9f">10:56:09 am SGT</dd><dd data-show="stopping">10:58:07 am SGT</dd><dd data-show="stopped">10:58:20 am SGT</dd><dd data-show="halting">10:59:02 am SGT</dd><dd data-show="halted">10:59:15 am SGT</dd>
+        
+        <dt data-show="9a 9a-slow 9b 9c stopping halting">Updated</dt><dd data-show="9a 9a-slow">10:56:04 am SGT</dd><dd data-show="9b 9c">10:58:05 am SGT</dd><dd data-show="stopping">10:58:07 am SGT</dd><dd data-show="halting">10:59:02 am SGT</dd>
       </dl>
       <a class="btn btn--sm" href="#" target="_blank" rel="noopener" data-show="{SENT}">Tell us how this went<span class="visually-hidden"> (opens a form in a new tab)</span></a>
     </aside>
@@ -208,8 +203,7 @@ body = f'''<main id="main" class="container">
       <div class="note note--error" role="alert" tabindex="-1" data-show="stop-failed">{ALERT}<div><p><strong>We couldn’t stop sending. Sending carries on.</strong></p><p>Check your connection, then try again.</p></div></div>
       <dl class="facts"><dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd><dt>Sent so far</dt><dd>1,250 of 4,812</dd></dl>
       <div id="stop-d">
-        <p>Postman holds every email it hasn’t handed over yet. Emails already sent can’t be taken back.</p>
-        <p>You can resume later. Resume sends to everyone not sent yet.</p>
+        <p>Emails already sent can’t be taken back. The rest are held until you resume.</p>
       </div>
     </div>
     <div class="sheet__foot">
@@ -235,7 +229,7 @@ body = f'''<main id="main" class="container">
     <header><h2 class="title" id="cs-h">Cancel the schedule?</h2></header>
     <div class="sheet__body">
       <div class="note note--error" role="alert" tabindex="-1" data-show="cancel-failed">{ALERT}<div><p><strong>We couldn’t cancel the schedule. It still sends on Fri 20 Nov 2026, 9:00 am SGT.</strong></p><p>Check your connection, then try again.</p></div></div>
-      <p id="cs-d"><strong>Flu jab reminder, Oct 2026</strong> won’t send on Fri 20 Nov 2026, 9:00 am SGT. It goes back to draft, so you can edit it, then send it or schedule it again.</p>
+      <p id="cs-d">It won’t send on Fri 20 Nov 2026, 9:00 am SGT. It goes back to draft.</p>
     </div>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Keep the schedule</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="cancel-confirm">Cancel schedule</button><button class="btn btn--primary btn--lg" type="button" data-show="cancel-failed">Try again</button></div></div>
@@ -277,6 +271,11 @@ body = re.sub(r'data-(show|hide)="([^"]*)"', lambda m: f'data-{m[1]}="' + ' '.jo
 CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
   .sent-preview { margin-top: var(--space-xl); }
   .left { margin-top: var(--space-md); }
+  .meanings { margin-top: var(--space-sm); font-size: var(--text-sm); }
+  .meanings summary { cursor: pointer; color: var(--color-accent); font-weight: 600; }
+  .meanings dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2xs) var(--space-md); margin: var(--space-sm) 0 0; }
+  .meanings dt { font-weight: 600; } .meanings dd { margin: 0; color: var(--color-ink-2); }
+  @media (max-width: 40rem) { .meanings dl { grid-template-columns: minmax(0, 1fr); } .meanings dd { margin-bottom: var(--space-xs); } }
   .left caption { caption-side: top; text-align: left; padding: var(--space-sm) var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
   .when__inputs { display: flex; flex-wrap: wrap; gap: var(--space-md); }
   .when__inputs .input { width: 12rem; }
@@ -307,6 +306,7 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .counts .tbl tbody th .icon { display: inline-block; vertical-align: -2px; margin-right: var(--space-xs); color: var(--color-warn); }
   .counts .means { color: var(--color-muted); font-size: var(--text-sm); }
   .counts .n { font-weight: 600; font-size: var(--text-lg); }
+  .counts thead .n { font-size: inherit; font-weight: inherit; }
   .counts tr.warn > * { background: var(--color-warn-soft); }
   .counts tr.zero th, .counts tr.zero .n { color: var(--color-muted); font-weight: 400; }
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); margin-top: var(--space-xs); }

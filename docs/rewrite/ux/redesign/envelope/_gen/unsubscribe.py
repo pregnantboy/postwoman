@@ -114,7 +114,7 @@ body = f'''<main id="main" class="so">
 
     <div class="card"{ds(['test'])}>
       <h1>This is a test email</h1>
-      <div class="note">{INFO}<p>Unsubscribe links in test emails don’t change anything. People who get the real email can unsubscribe from it.</p></div>
+      <div class="note">{INFO}<p>Unsubscribe links in test emails don’t change anything.</p></div>
     </div>
 
     <p class="tagline muted">Postman is how Singapore government agencies email the public.</p>

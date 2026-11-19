@@ -800,3 +800,53 @@ Remove recipients kept; D-102 (7) amended (Failed is only emails Postman tried; 
 out); Q-L2 accepted; Choose recipients defaults to a mailing list when the officer has one; no redraw for "from the list"
 on confirm and status; "Send this campaign?" approved; Q-S1 send on recovery, Q-S2 Sent to 0, Q-S3 one year ("Choose a
 date before <date>."), Q-S4 cancel then send; no "Read the API guide" link until the docs site (S-103).
+
+## Copy cut (UX-68, D-156)
+
+The human found the screens wordy. Every current screen was cut to D-156's rules. SA-65's 26 must-keep sentences stay,
+some in tighter words with the same meaning. Word count: visible words in the default state at 1280, without the top
+bar and footer; dialog screens include the page behind them.
+
+| Screen (default state) | Before | After |
+|---|---|---|
+| `status.html` (`9e-problems`) | 359 | 178 |
+| `recipients.html` (`choose-list`, over the page) | 252 | 158 |
+| `preview-test.html` (`ready`, over the page) | 266 | 205 |
+| `confirm.html` (`8a`, over the page) | 202 | 167 |
+| `api-keys.html` (`full`) | 177 | 146 |
+| `campaign-v4.html` (`ready`) | 131 | 101 |
+| `lists.html` (`full`) | 137 | 111 |
+| `signin.html` (`email`) | 31 | 21 |
+| `list.html` (`full`) | 232 | 232 (table data; the empty state and create dialog were cut) |
+| `editor.html` (`toolbar`) | 135 | 105 |
+| `errors.html`, `unsubscribe.html` | 12, 55 | 12, 55 (already short; unsubscribe is citizen copy, mostly SA-65 24-25; its `test` state lost one sentence) |
+
+Not cut: `email.html` (the officer's message and the legal footer, SA-65 26); `test.html`, `campaign.html` and the
+v2/v3 variants (records, superseded by `preview-test.html` and `campaign-v4.html`).
+
+**What changed, by rule.**
+- **Once per screen (1, 5):** status drops the envelope's "390 left out", the side's Subject, Last test and Finished
+  (the postmark has it), Updated except while live, and the "12 bounced, 3 failed…" sentence the table repeats. The
+  campaign page drops "390 rows left out", "Saved at 10:51 am" (now "Saved"), "Draft created at…" and "Changes save
+  as you type." The review drops the row count and "Other columns in your file". Test results drop the time and row.
+- **Label and value (2):** status and review tables are label, action, number; the "What it means" columns are gone.
+- **On demand (3):** one "What each status means" disclosure under the status counts, one "What these mean" under
+  the review's Left out. Subject's "Type {{ to add a field" hint is gone (Insert field does it).
+- **Errors (6):** one sentence with the fix, for example "Save flu-oct.csv as CSV UTF-8 (in Excel: File > Save As), then
+  upload it again." and "Nothing was sent. Try again in a few minutes."
+- **Empty (7):** "No campaigns yet", "Save people you email often as a list", "No API keys yet", To "Nobody yet.",
+  From "No sender yet.", each with its button.
+- **Kept (4, SA-65):** send, schedule, stop, resume, halt step 2, cancel schedule, replace, remove, delete list,
+  delete key, the key shown once, report availability and deletion dates, "Stay unsubscribed. An upload can't
+  subscribe someone again.", "Pasted recipients have no fields.", the list snapshot line on the list review, the
+  blacklist refusal, and the citizen unsubscribe page's scope sentence, buttons and "Nothing changes until you press
+  Unsubscribe". The send sheet's new `when-list` state draws a list campaign: "from the list Flu jab reminders"
+  and SA-65 4's line, "Sends to whoever is on the list when sending starts." Every SA-65 sentence is visible beside its
+  action, never inside a disclosure.
+
+**Where a rule bends (for the PM).** Rule 3 says help text shows only on focus or error. Format and limit hints stay
+visible but short: "Up to 5", "One per line, up to 10", "Time (SGT)", "CSV, up to 1,000,000 rows and 200 MB", "Only
+you see this.", "Shown after the subject in the inbox." The officer needs them before typing (WCAG 3.3.2). A hint that
+appears only on focus is missed by screen-magnifier users and makes the layout jump. "No test sent yet. Recommended."
+stays (D-123). Ruled by the PM: format and limit hints stay visible (D-156 rule 3 amended). sloplint `--scope app`
+across all 12 screens: 0 FAIL, 2 WARN waived as before (69 on `status.html`, F4).

@@ -97,10 +97,10 @@ FLAG = {  # D-134 (4), one copy function in contracts
 }
 flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())
 
-SAVED = f'<span class="muted saved">{CHECK}Saved at 10:51 am SGT</span>'
+SAVED = f'<span class="muted saved">{CHECK}Saved</span>'
 LIVE = ' '.join(s for s in STATES if s not in REJECTED)
 HEADER_ROWS = f'''<section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Edit sender</button></div></div></section>
-      <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span> <span class="muted">390 rows left out</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review">Review</a><a class="btn btn--sm" href="recipients.html#upload-replace">Upload a different file</a></div></div></section>'''
+      <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review">Review</a><a class="btn btn--sm" href="recipients.html#upload-replace">Upload a different file</a></div></div></section>'''
 
 
 def fr(fid, label, hint='', err='', value='', extra='', typ='text'):
@@ -124,7 +124,7 @@ def dialog(states, title, submit, body, extra=''):
 
 UPLOAD_HINT = 'Upload the image to file.go.gov.sg and paste its link here'
 ALT_HINT = 'What the image shows, for people who can’t see it'
-LINK_HINT = 'Where the image goes when clicked: a web address or a field'
+LINK_HINT = 'A web address or a field'
 SRC = 'https://file.go.gov.sg/flu-poster-2026.png'
 
 
@@ -180,7 +180,6 @@ body = f'''<main id="main" class="container"{{inert_main}}>
         {bodies}
       </div>
     </div>
-    <p class="savenote muted">Changes save as you type.</p>
   </article>
   </div>
 </main>

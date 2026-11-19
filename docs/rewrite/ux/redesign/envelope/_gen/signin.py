@@ -14,29 +14,29 @@ EMAIL = 'tan_ah_kow@moh.gov.sg'
 CONTACT = '<a class="link" href="#">contact us</a>'
 
 NOTICES = {
-    'notice-idle': 'You were signed out because you hadn’t used Postman for 30 minutes. Your drafts are saved. Sign in to carry on.',
-    'notice-absolute': 'You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on.',
-    'notice-other': 'You were signed out. Sign in to carry on.',
+    'notice-idle': 'Signed out after 30 minutes without use. Your drafts are saved.',
+    'notice-absolute': 'Signed out: sessions last 12 hours. Your drafts are saved.',
+    'notice-other': 'You were signed out.',
     'signed-out': 'You’ve signed out.',
 }
 EMAIL_ERR = {
     'email-empty': ('Enter your email address.', ''),
     'email-format': ('Enter an email address in the format name@agency.gov.sg.', 'tan_ah_kow@moh'),
     'email-not-gov': ('Use your .gov.sg work email. Postman is only for public officers.', 'tan.ah.kow@gmail.com'),
-    'send-failed': (f'We couldn’t send the code. Try again in a few minutes. If it keeps happening, {CONTACT}.', EMAIL),
+    'send-failed': (f'We couldn’t send the code. Try again in a few minutes.', EMAIL),
 }
 CODE_ERR = {
     'code-empty': ('Enter the code from your email.', ''),
-    'code-format': ('The code has 8 letters and numbers. Check your email and try again.', 'K7Q4M2'),
+    'code-format': ('The code has 8 letters and numbers.', 'K7Q4M2'),
     'code-wrong': ('That code didn’t work. You have 4 more tries.', 'K7Q4M2PX'),
     'code-expired': ('This code has expired or been tried too many times. Ask for a new code.', 'K7Q4M2PX'),
     'rate-limited': ('Too many tries. Try again after 4:12 pm SGT.', 'K7Q4M2PX'),
-    'signin-failed': (f'We couldn’t sign you in. Try again in a few minutes. If it keeps happening, {CONTACT}.', 'K7Q4M2PX'),
+    'signin-failed': (f'We couldn’t sign you in. Try again in a few minutes.', 'K7Q4M2PX'),
 }
 # Shown visibly now (today they are sr-only status text), so a sighted officer also knows a code went out.
 STATUS = {
     'resent': f'We sent a new code to {EMAIL}. The earlier code no longer works.',
-    'already-sent': f'We already sent a code to {EMAIL}. Use that code, or ask for a new one when the wait ends.',
+    'already-sent': f'We already sent a code to {EMAIL}. Use that one.',
 }
 
 ds = lambda sts: f' data-show="{" ".join(sts)}"'
@@ -93,7 +93,6 @@ body = f'''<main id="main" class="so">
       </div>
       <button class="link other" type="button">Use a different email</button>
     </form>
-    <p class="tagline muted">Email citizens, safely and at scale. For Singapore public officers.</p>
   </div>
 </main>'''
 

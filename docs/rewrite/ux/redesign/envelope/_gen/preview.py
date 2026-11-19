@@ -18,27 +18,27 @@ def note(kind, icon, show, title, body='', extra=''):
     return f'<div class="note {kind}"{role} id="note-{show.split()[0]}" tabindex="-1" data-show="{show}">{icon}<div><p><strong>{title}</strong></p>{f"<p>{body}</p>" if body else ""}{extra}</div></div>'
 
 results = ''.join([
-    note('note--ok', CHECK, 'sent', 'Test sent to officer@example.gov.sg at 10:53 am SGT, using row 2 (tan.ah.kow@example.com).', 'It can take a minute to arrive. If you can’t find it, check your junk folder.'),
-    note('note--ok', CHECK, 'partial', 'Test sent to officer@example.gov.sg and ops-team@example.gov.sg at 10:53 am SGT, using row 2 (tan.ah.kow@example.com).', 'It can take a minute to arrive. If you can’t find it, check your junk folder.',
-         '<p>We couldn’t send it to lim.mei@example.gov.sg. Check the address and try again.</p>'),
-    note('note--error', WARN, 'save-failed', 'We couldn’t save your latest changes, so nothing was sent.', 'Check your connection, then try again. The preview shows your last saved version.', '<p><button class="btn btn--sm" type="button">Try again</button></p>'),
+    note('note--ok', CHECK, 'sent', 'Test sent to officer@example.gov.sg.', 'Not there in a minute? Check junk.'),
+    note('note--ok', CHECK, 'partial', 'Test sent to officer@example.gov.sg and ops-team@example.gov.sg.', '',
+         '<p>Not sent to lim.mei@example.gov.sg. Check the address and try again.</p>'),
+    note('note--error', WARN, 'save-failed', 'We couldn’t save your latest changes, so nothing was sent.', 'Check your connection, then try again.', '<p><button class="btn btn--sm" type="button">Try again</button></p>'),
     note('', INFO, 'blocked', 'Add a subject', 'You can send a test once this is done.'),
-    note('note--error', WARN, 'failed', 'We couldn’t send the test', 'Nothing was sent. Try again in a few minutes. If it keeps happening, <a class="link" href="#">contact us</a>.'),
-    note('note--error', WARN, 'rate', 'You’ve reached the limit of 20 test emails an hour', 'You’ve sent 18 test emails in the last hour, and this test needs 3. The limit is 20 an hour, and each address counts as one. Nothing was sent this time. Remove 1 address, or send this test at 11:05 am SGT.'),
-    note('note--error', WARN, 'rate-none', 'You’ve reached the limit of 20 test emails an hour', 'Each address counts as one test email. Nothing was sent this time. You can send this test at 11:05 am SGT.'),
-    note('note--error', WARN, 'missing', 'Message uses {{clinic}}, which isn’t in your recipients', 'Add the column to your file and upload it again, or edit the message. You can’t send a test until this is fixed.'),
+    note('note--error', WARN, 'failed', 'We couldn’t send the test', 'Nothing was sent. Try again in a few minutes.'),
+    note('note--error', WARN, 'rate', 'You’ve reached the limit of 20 test emails an hour', 'Nothing was sent. Remove 1 address, or try again at 11:05 am SGT.'),
+    note('note--error', WARN, 'rate-none', 'You’ve reached the limit of 20 test emails an hour', 'Nothing was sent. Try again at 11:05 am SGT.'),
+    note('note--error', WARN, 'missing', 'Message uses {{clinic}}, which isn’t in your recipients', 'Add the column to your file, or edit the message.'),
     note('note--error', WARN, 'nobody', 'Upload a different file: no one in flu-oct.csv can receive this email'),
-    note('', INFO, 'nofile', 'Add recipients first. Your message uses fields, so the test fills them from a recipient.', 'Fields show as {{name}} until you add recipients.'),
-    note('', INFO, 'nofields', 'Your message has no fields to fill, so you can send a test before adding recipients.'),
+    note('', INFO, 'nofile', 'Add recipients first: the test fills your fields from one.'),
+    note('', INFO, 'nofields', 'No fields to fill, so you can test before adding recipients.'),
 ])
 
 addr = lambda n, v, rm=True: f'''<div class="addr"><label for="a{n}">Address {n}</label><div class="addr__row"><input class="input" id="a{n}" type="email" value="{v}">{f'<button class="btn btn--sm" type="button" aria-label="Remove address {n}">Remove</button>' if rm else ''}</div></div>'''
 
 body = main + f'''
 <div class="scrim">
-  <section class="sheet sheet--pt" role="dialog" aria-modal="true" aria-labelledby="pt-h" aria-describedby="pt-d">
+  <section class="sheet sheet--pt" role="dialog" aria-modal="true" aria-labelledby="pt-h">
     <header class="pt__head">
-      <div><h2 class="title" id="pt-h">Preview and test</h2><p id="pt-d">See the email as each recipient will get it, then send yourself a test.</p><p class="pt__count" data-hide="{NOPICK}">4,812 recipients</p></div>
+      <div><h2 class="title" id="pt-h">Preview and test</h2><p class="pt__count" data-hide="{NOPICK}">4,812 recipients</p></div>
       <button class="btn btn--sm" type="button">Close</button>
     </header>
     <div class="pt__body">
@@ -56,28 +56,27 @@ body = main + f'''
             <input class="input" id="fq" placeholder="Row number or email address" data-hide="find nomatch"><input class="input" aria-label="Find a recipient" value="lim.mei@example.com" data-show="find"><input class="input" aria-label="Find a recipient" value="lim.mei@gmail.com" data-show="nomatch">
             <button class="btn btn--sm" type="submit">Find</button>
           </form>
-          <p role="status" class="picker__msg" data-show="find">2 recipients match “lim.mei@example.com”. Using row 3.</p>
+          <p role="status" class="picker__msg" data-show="find">2 match. Using row 3.</p>
           <div class="uses" data-show="find"><button class="btn btn--sm is-on" type="button" aria-pressed="true">Row 3, lim.mei@example.com</button><button class="btn btn--sm" type="button" aria-pressed="false">Row 2,940, LIM.MEI@example.com</button></div>
-          <p role="status" class="picker__msg" data-show="nomatch">No recipient matches “lim.mei@gmail.com”. Check the spelling, or enter a row number.</p>
+          <p role="status" class="picker__msg" data-show="nomatch">No match. Check the spelling, or use a row number.</p>
         </div>
 
       </section>
       <section class="pt__test" aria-labelledby="test-h">
         <h3 id="test-h">Send a test to me</h3>
         <p class="muted"><span data-hide="sent partial">No test sent yet. Recommended.</span><span class="ok" data-show="sent partial">{CHECK}Tested 10:53 am SGT, row 2</span></p>
-        <p class="muted">It’s sent only to the addresses below.</p>
         {results}
         <fieldset class="addrs" aria-describedby="to-hint">
           <legend>Send the test to</legend>
-          <p class="hint" id="to-hint">Up to 5 email addresses. We remember them on this browser.</p>
+          <p class="hint" id="to-hint">Up to 5</p>
           <div data-hide="invalid refused refused-blocked">{addr(1, 'officer@example.gov.sg', False)}</div>
-          <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">This test environment can’t send to this address. Use an address on its allowlist.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
+          <div data-show="refused"><div class="addr"><label for="ar">Address 1</label><p class="err" id="ar-e">Not on this test environment’s allowlist. Use an address that is.</p><div class="addr__row"><input class="input" id="ar" type="email" value="someone@gmail.com" aria-invalid="true" aria-describedby="ar-e"></div></div></div>
           <div data-show="refused-blocked"><div class="addr"><label for="ab">Address 1</label><p class="err" id="ab-e">Postman can’t email this address. It bounced or was marked as spam before.</p><div class="addr__row"><input class="input" id="ab" type="email" value="tan.wei@example.gov.sg" aria-invalid="true" aria-describedby="ab-e"></div></div></div>
           <div data-show="invalid"><div class="addr"><label for="ai">Address 1</label><p class="err" id="ai-e">Enter an email address in the format name@example.com.</p><div class="addr__row"><input class="input" id="ai" type="email" value="officer@example" aria-invalid="true" aria-describedby="ai-e"></div></div></div>
           <div data-show="multi max partial rate">{addr(2, 'lim.mei@example.gov.sg')}{addr(3, 'ops-team@example.gov.sg')}</div>
           <div data-show="max">{addr(4, 'tan.wei@example.gov.sg')}{addr(5, 'comms@example.gov.sg')}</div>
           <button class="btn btn--sm" type="button" data-hide="sending max">Add another address</button>
-          <p class="muted" data-show="max">You’ve added 5 addresses, the most for one test.</p>
+          
         </fieldset>
         <div class="pt__send">
           <button class="btn btn--primary" type="button" data-show="ready find nomatch invalid refused refused-blocked failed rate-none"><span data-hide="{ROW3}">Send test of row 2</span><span data-show="{ROW3}">Send test of row 3</span></button>

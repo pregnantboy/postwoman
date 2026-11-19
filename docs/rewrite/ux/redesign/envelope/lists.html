@@ -107,7 +107,6 @@
     <h1>Mailing lists</h1>
     <button class="btn btn--primary btn--lg" type="button" data-hide="empty"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Create a list</button>
   </div>
-  <p class="lede" data-hide="empty">Lists keep the people you email often. Each list has its own unsubscribe: someone who unsubscribes from a list gets no more emails sent to it.</p>
   <div class="tools" data-hide="empty">
     <div class="field-row"><label for="q">Search by list name</label><input class="input" id="q" type="search" value="" data-hide="nomatch"><input class="input" type="search" value="school" aria-label="Search by list name" data-show="nomatch"></div>
   </div>
@@ -132,8 +131,7 @@
   <section class="first" data-show="empty" aria-labelledby="first-h">
     <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg></p></div>
     <div>
-      <h2 id="first-h">Keep a list of people you email often</h2>
-      <p>Upload your recipients once, then pick the list when you send a campaign. Each list has its own unsubscribe, so people who unsubscribe from a list don’t get its next email.</p>
+      <h2 id="first-h">Save people you email often as a list</h2>
       <button class="btn btn--primary btn--lg" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Create a list</button>
     </div>
   </section>
@@ -150,7 +148,7 @@
     </div>
   </div>
   <p class="muted" data-show="detail-loading" role="status">Loading the list…</p>
-  <div class="note" role="status" data-show="applying"><span class="spinner" aria-hidden="true"></span><div><p><strong>Saving your changes to this list…</strong> A large list can take a minute. You can leave this page; the list shows the changes when it’s done.</p></div></div>
+  <div class="note" role="status" data-show="applying"><span class="spinner" aria-hidden="true"></span><div><p><strong>Saving your changes to this list…</strong> A large list can take a minute.</p></div></div>
   <p class="status-line" role="status" data-show="saved"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Added 120 recipients. The list now has 4,932.</span></p>
 
   <div class="split" data-hide="detail-loading">
@@ -160,8 +158,8 @@
           <span class="lbl">On this list</span>
           <strong class="count" data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy"><span data-hide="saved">4,812</span><span data-show="saved">4,932</span> <small>recipients</small></strong>
           <strong class="count count--empty" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">Nobody yet</strong>
-          <p data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy">27 of them unsubscribed from this list, so campaigns to it skip them.</p>
-          <p data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">Upload a CSV file with a column named recipient, or paste email addresses.</p>
+          <p data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy">27 unsubscribed</p>
+          
           <div data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error"><button class="btn btn--primary" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>Add recipients</button></div>
         </div>
       </section>
@@ -175,14 +173,14 @@
       </div>
       <div role="tabpanel" id="p-rec" aria-labelledby="t-rec" data-hide="detail-unsub">
         <div class="field-row findrow"><label for="mq">Find a recipient</label><div class="addr__row"><input class="input" id="mq" type="search" placeholder="Email address"><button class="btn btn--sm" type="button">Find</button></div></div>
-        <div class="table-card wide-table"><table class="tbl" role="table"><caption>Showing 1 to 5 of 4,812, newest first</caption>
+        <div class="table-card wide-table"><table class="tbl" role="table"><caption class="visually-hidden">Recipients, newest first</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">clinic</th><th scope="col" role="columnheader">date</th><th scope="col" role="columnheader">Added</th></tr></thead>
           <tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">tan.ah.kow@example.com</th><td role="cell"><span class="pfx">name </span>Tan Ah Kow</td><td role="cell"><span class="pfx">clinic </span>Bukit Batok Polyclinic</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:00 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Fri 30 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">lim.mei@example.com</th><td role="cell"><span class="pfx">name </span>Lim Mei</td><td role="cell"><span class="pfx">clinic </span>Bukit Batok Polyclinic</td><td role="cell"><span class="pfx">date </span>24 Oct 2026, 10:30 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Fri 30 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">siti.n@example.com</th><td role="cell"><span class="pfx">name </span>Siti Nurhaliza</td><td role="cell"><span class="pfx">clinic </span>Jurong Polyclinic</td><td role="cell"><span class="pfx">date </span>25 Oct 2026, 9:00 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Mon 12 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">raj.k@example.com</th><td role="cell"><span class="pfx">name </span>Raj Kumar</td><td role="cell"><span class="pfx">clinic </span>Jurong Polyclinic</td><td role="cell"><span class="pfx">date </span>25 Oct 2026, 9:15 am</td><td role="cell" class="muted"><span class="pfx">Added </span>Mon 12 Oct 2026</td></tr><tr role="row"><th scope="row" role="rowheader">wong.mh@example.com</th><td role="cell"><span class="pfx">name </span>Wong Mei Hua</td><td role="cell"><span class="pfx">clinic </span>Ang Mo Kio Polyclinic</td><td role="cell"><span class="pfx">date </span>26 Oct 2026, 2:00 pm</td><td role="cell" class="muted"><span class="pfx">Added </span>Mon 12 Oct 2026</td></tr></tbody></table></div>
         <nav class="pager" aria-label="Pages of recipients"><button class="btn btn--sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous page</button><span>1 to 5 of 4,812</span><button class="btn btn--sm" type="button">Next page<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></nav>
       </div>
       <div role="tabpanel" id="p-uns" aria-labelledby="t-uns" data-show="detail-unsub">
-        <p class="panel-intro">These people used the unsubscribe link in an email sent to this list. Campaigns to this list skip them, even if a later upload includes them. Only they can subscribe again, from the link in their email.</p>
-        <div class="table-card wide-table"><table class="tbl" role="table"><caption>Showing 1 to 4 of 27, newest first</caption>
+        <p class="panel-intro">Campaigns to this list skip them, even if a later upload includes them.</p>
+        <div class="table-card wide-table"><table class="tbl" role="table"><caption class="visually-hidden">Unsubscribed, newest first</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">Unsubscribed</th><th scope="col" role="columnheader">From</th><th scope="col" role="columnheader">Reason</th></tr></thead>
           <tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader">ong.bk@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Thu 29 Oct 2026, 6:12 pm SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Oct 2026</td><td role="cell"><span class="pfx">Reason </span>I already had my jab</td></tr><tr role="row"><th scope="row" role="rowheader">h.ismail@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Thu 29 Oct 2026, 9:40 am SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Oct 2026</td><td role="cell"><span class="pfx">Reason </span><span class="muted">No reason given</span></td></tr><tr role="row"><th scope="row" role="rowheader">c.lee@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Tue 15 Sep 2026, 8:31 am SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Sep 2026</td><td role="cell"><span class="pfx">Reason </span>Too many emails</td></tr><tr role="row"><th scope="row" role="rowheader">p.devi@example.com</th><td role="cell"><span class="pfx">Unsubscribed </span>Tue 15 Sep 2026, 8:05 am SGT</td><td role="cell"><span class="pfx">From </span>Flu jab reminder, Sep 2026</td><td role="cell"><span class="pfx">Reason </span><span class="muted">No reason given</span></td></tr></tbody></table></div>
         <nav class="pager" aria-label="Pages of unsubscribed people"><button class="btn btn--sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous page</button><span>1 to 4 of 27</span><button class="btn btn--sm" type="button">Next page<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></nav>
@@ -193,15 +191,15 @@
     <aside class="side" aria-label="About this list">
       <h2 class="side-h">Columns</h2>
       <p data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy"><span class="field">recipient</span> <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span> </p>
-      <p class="muted small" data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy">Campaigns to this list can use these as fields, like {{name}}.</p>
-      <p class="muted" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">None yet. They come from your first upload.</p>
+      
+      <p class="muted" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">None yet</p>
 
       <h2 class="side-h">Used by</h2>
       <ul class="plain" data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy">
         <li><a class="link" href="status.html#scheduled">Flu jab reminder, Nov 2026</a><br><span class="chip chip--live">Scheduled</span> <span class="muted small">Fri 20 Nov 2026, 9:00 am SGT</span></li>
         <li><a class="link" href="campaign-v4.html#list-ready">Flu jab reminder, Dec 2026</a><br><span class="chip">Draft</span></li>
       </ul>
-      <p class="muted" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">No campaigns yet.</p>
+      <p class="muted" data-show="detail-empty add add-paste add-checking add-error add add-paste add-checking add-error">None yet</p>
 
       <h2 class="side-h" data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy">Recent campaigns</h2>
       <ul class="plain" data-show="detail diff-add diff-replace diff-saving list-changed remove diff-remove delete delete-busy delete-blocked delete-list-busy detail-unsub diff-add diff-replace diff-saving list-changed applying saved remove diff-remove delete delete-busy delete-blocked delete-list-busy">
@@ -224,12 +222,11 @@
     <form class="sheet__body" action="#" novalidate>
       <div class="field-row">
         <label for="lname">List name</label>
-        <p class="hint" id="lname-hint">Only you see this. For example “Flu jab reminders”.</p>
+        <p class="hint" id="lname-hint">Only you see this.</p>
         <p class="err" id="lname-err" data-show="create-error">Enter a list name.</p>
         <input class="input" id="lname" aria-describedby="lname-hint" data-hide="create-error" value="Flu jab reminders">
         <input class="input" aria-invalid="true" aria-describedby="lname-hint lname-err" data-show="create-error" aria-label="List name" value="">
       </div>
-      <p class="muted">You add recipients next.</p>
     </form>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button>
       <button class="btn btn--primary btn--lg" type="submit" data-hide="create-busy">Create list</button>
@@ -240,15 +237,15 @@
   <section class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="add-h">
     <header>
       <h2 class="title" id="add-h"><span data-hide="diff-replace remove diff-remove">Add recipients</span><span data-show="diff-replace">Replace all recipients</span><span data-show="remove diff-remove">Remove recipients</span></h2>
-      <p data-show="add add-paste add-checking add-error">To Flu jab reminders. Nothing on the list changes until you check and save.</p>
-      <p data-show="remove">From Flu jab reminders. Upload a CSV file with a recipient column, or paste the addresses. Only the addresses are used.</p>
-      <p data-show="diff-add diff-saving diff-remove list-changed">Check the changes to Flu jab reminders before you save. Nothing has changed yet.</p>
-      <p data-show="diff-replace">Your file replaces everyone on Flu jab reminders. Check the changes before you save. Nothing has changed yet.</p>
+      
+      
+      <p data-show="diff-add diff-saving diff-remove list-changed">Nothing changes until you save.</p>
+      <p data-show="diff-replace">Your file replaces everyone on the list. Nothing changes until you save.</p>
     </header>
     <div class="sheet__body">
       <div class="field-row" data-show="remove">
         <label for="rpaste">Email addresses to remove</label>
-        <p class="hint" id="rpaste-hint">One address per line. Or <button class="link" type="button">upload a CSV file</button> instead.</p>
+        <p class="hint" id="rpaste-hint">One per line. Or <button class="link" type="button">upload a CSV file</button>.</p>
         <textarea class="input paste" id="rpaste" rows="5" aria-describedby="rpaste-hint">ong.bk@example.com
 wrong.address@example.com
 c.lee@example.com
@@ -263,34 +260,34 @@ moved.away@example.com</textarea>
         </fieldset>
         <div class="note note--error" role="alert" tabindex="-1" data-show="add-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>We couldn’t find a recipient column</strong></p><p>Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.</p></div></div>
         <div data-show="add add-error">
-          <p>Your file needs a column named <strong>recipient</strong> with email addresses. Other columns become fields campaigns can use, like <span class="field">name</span>.</p>
-          <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p></div>
+          <p>Needs a <span class="field">recipient</span> column. Other columns become fields.</p>
+          <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV, up to 1,000,000 rows and 200 MB</p></div>
         </div>
         <div class="field-row" data-show="add-paste">
           <label for="paste">Email addresses</label>
-          <p class="hint" id="paste-hint">One address per line. You can copy a column from a spreadsheet. Pasted recipients have no fields, so <span class="field">{{name}}</span> shows blank for them.</p>
+          <p class="hint" id="paste-hint">One per line. Pasted recipients have no fields.</p>
           <textarea class="input paste" id="paste" rows="7" aria-describedby="paste-hint">tan.ah.kow@example.com
 lim.mei@example.com
 siti.n@example.com</textarea>
         </div>
         <div class="checking" data-show="add-checking">
           <p><span class="busy">Checking…</span> flu-nov-additions.csv, 130 rows</p>
-          <p class="line" role="status">Checking rows… 100 checked so far. Nothing on the list changes until you save.</p>
+          <p class="line" role="status">100 rows checked so far</p>
         </div>
       </div>
 
-      <div class="note note--error" role="alert" tabindex="-1" data-show="list-changed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>This list changed after your file was checked. Nothing was saved.</strong></p><p>Someone saved other changes to it, for example in another tab. Check your file again to see what it changes now.</p></div></div>
+      <div class="note note--error" role="alert" tabindex="-1" data-show="list-changed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>This list changed after your file was checked. Nothing was saved.</strong></p><p>Check your file again.</p></div></div>
       <div data-show="diff-remove">
         <p class="from">From 5 pasted addresses</p>
-        <div class="table-card counts" data-show="diff-remove"><table class="tbl"><caption class="visually-hidden">What removing these addresses changes</caption><tbody><tr class=""><th scope="row">On the list</th><td class="means wide">Removed from the list.</td><td class="n">3</td></tr><tr class=""><th scope="row">Not on the list</th><td class="means wide">Nothing to remove.</td><td class="n">2</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">1 of the 3 had unsubscribed. They stay unsubscribed, so adding them again later won’t email them.</td><td class="n">1</td></tr></tbody></table></div>
+        <div class="table-card counts" data-show="diff-remove"><table class="tbl"><caption class="visually-hidden">What removing these addresses changes</caption><tbody><tr class=""><th scope="row">On the list</th><td class="means wide">Removed.</td><td class="n">3</td></tr><tr class=""><th scope="row">Not on the list</th><td class="means wide">Nothing to remove.</td><td class="n">2</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">Stay unsubscribed if added again.</td><td class="n">1</td></tr></tbody></table></div>
         <p class="after">After this, the list has <strong>4,809 recipients</strong>.</p>
       </div>
       <div data-show="diff-add diff-replace diff-saving list-changed">
         <p class="from" data-hide="diff-replace diff-remove">From <strong>flu-nov-additions.csv</strong>, 130 rows</p><p class="from" data-show="diff-replace">From <strong>flu-nov.csv</strong>, 5,000 rows. Columns: recipient, name, clinic, ward</p>
-        <div class="table-card counts" data-show="diff-add diff-saving list-changed"><table class="tbl"><caption class="visually-hidden">What adding flu-nov-additions.csv changes</caption><tbody><tr class=""><th scope="row">New recipients</th><td class="means wide">Added to the list.</td><td class="n">120</td></tr><tr class=""><th scope="row">Already on the list</th><td class="means wide">Their details are updated from your file.</td><td class="n">4</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">They stay on the list and stay unsubscribed. An upload can’t subscribe someone again.</td><td class="n">2</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Invalid addresses</th><td class="means wide">Left out. <a class="link" href="#">Download 3 invalid rows (CSV)</a></td><td class="n">3</td></tr><tr class=""><th scope="row">Repeated in your file</th><td class="means wide">Counted once, using the first row.</td><td class="n">1</td></tr></tbody></table></div>
-        <div class="table-card counts" data-show="diff-replace"><table class="tbl"><caption class="visually-hidden">What replacing the list with flu-nov.csv changes</caption><tbody><tr class=""><th scope="row">Staying on the list</th><td class="means wide">In your file and on the list now. Their details are updated from your file.</td><td class="n">4,600</td></tr><tr class=""><th scope="row">New recipients</th><td class="means wide">Added to the list.</td><td class="n">350</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">In your file, and stay unsubscribed. An upload can’t subscribe someone again.</td><td class="n">20</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Removed from the list</th><td class="means wide">On the list now but not in your file.</td><td class="n">192</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Invalid addresses</th><td class="means wide">Left out. <a class="link" href="#">Download 25 invalid rows (CSV)</a></td><td class="n">25</td></tr><tr class=""><th scope="row">Repeated in your file</th><td class="means wide">Counted once, using the first row.</td><td class="n">5</td></tr></tbody></table></div>
+        <div class="table-card counts" data-show="diff-add diff-saving list-changed"><table class="tbl"><caption class="visually-hidden">What adding flu-nov-additions.csv changes</caption><tbody><tr class=""><th scope="row">New recipients</th><td class="means wide">Added.</td><td class="n">120</td></tr><tr class=""><th scope="row">Already on the list</th><td class="means wide">Details updated from your file.</td><td class="n">4</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">Stay unsubscribed. An upload can’t subscribe someone again.</td><td class="n">2</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Invalid addresses</th><td class="means wide">Left out. <a class="link" href="#">Download 3 invalid rows (CSV)</a></td><td class="n">3</td></tr><tr class=""><th scope="row">Repeated in your file</th><td class="means wide">First row used.</td><td class="n">1</td></tr></tbody></table></div>
+        <div class="table-card counts" data-show="diff-replace"><table class="tbl"><caption class="visually-hidden">What replacing the list with flu-nov.csv changes</caption><tbody><tr class=""><th scope="row">Staying on the list</th><td class="means wide">Details updated from your file.</td><td class="n">4,600</td></tr><tr class=""><th scope="row">New recipients</th><td class="means wide">Added.</td><td class="n">350</td></tr><tr class=""><th scope="row">Unsubscribed from this list</th><td class="means wide">Stay unsubscribed. An upload can’t subscribe someone again.</td><td class="n">20</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Removed from the list</th><td class="means wide">Not in your file.</td><td class="n">192</td></tr><tr class="warn"><th scope="row"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Invalid addresses</th><td class="means wide">Left out. <a class="link" href="#">Download 25 invalid rows (CSV)</a></td><td class="n">25</td></tr><tr class=""><th scope="row">Repeated in your file</th><td class="means wide">First row used.</td><td class="n">5</td></tr></tbody></table></div>
         <p class="after"><span data-show="diff-add diff-saving list-changed">After this, the list has <strong>4,932 recipients</strong>. Columns stay the same: <span class="field">recipient</span> <span class="field">name</span> <span class="field">clinic</span> <span class="field">date</span> </span><span data-show="diff-replace">After this, the list has <strong>4,970 recipients</strong>. New column: <span class="field">ward</span>. No longer on the list: <span class="field">date</span>. Campaigns to this list that use <span class="field">{{date}}</span> will be flagged.</span></p>
-        <p class="muted small">Campaigns already scheduled to this list send to whoever is on it when sending starts.</p>
+        
       </div>
     </div>
     <div class="sheet__foot">
@@ -317,11 +314,11 @@ siti.n@example.com</textarea>
       <div data-hide="delete-blocked">
         <p>This deletes the list and its 4,812 recipients. You can’t undo this.</p>
         <p>1 draft uses this list: <strong>Flu jab reminder, Dec 2026</strong>. It will have no recipients until you choose some.</p>
-        <p class="muted">Reports of campaigns already sent to this list are kept.</p>
+        
       </div>
       <div data-show="delete-blocked">
         <p><strong>Flu jab reminder, Nov 2026</strong> is scheduled to send to this list on Fri 20 Nov 2026, 9:00 am SGT.</p>
-        <p>Cancel its schedule first, or wait until it has finished sending.</p>
+        <p>Cancel its schedule first, or wait until it has sent.</p>
       </div>
     </div>
     <div class="sheet__foot">

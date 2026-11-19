@@ -1,21 +1,21 @@
 from common import *
 
 # UX-63 (S-054, SA-60 §5): send now or at a time, in SGT.
-LATER = 'when-later when-past when-empty scheduling schedule-error'
-STATES = ['8a', '8b', '8c', '8d', '8d-save', '8e', '8f', '8g', '8h', '8i', '8j', '8k', '8l', '8m', 'when-later', 'when-past', 'when-empty', 'scheduling', 'schedule-error']
+LATER = 'when-later when-list when-past when-empty scheduling schedule-error'
+STATES = ['8a', '8b', '8c', '8d', '8d-save', '8e', '8f', '8g', '8h', '8i', '8j', '8k', '8l', '8m', 'when-later', 'when-past', 'when-empty', 'scheduling', 'schedule-error', 'when-list']
 main, bcss = behind('campaign-v4.html')
 
 def alert(show, kind, icon, t, d, extra=''):
     return f'<div class="note {kind}" role="alert" tabindex="-1" data-show="{show}">{icon}<div><p><strong>{t}</strong></p><p>{d}</p>{extra}</div></div>'
 
 errors = ''.join([
-    alert('8d', 'note--error', WARN, 'We couldn’t start sending. Nothing was sent.', 'Postman is busy or had a problem. Try again in a minute. If it keeps happening, <a class="link" href="#">contact us</a>.'),
+    alert('8d', 'note--error', WARN, 'We couldn’t start sending. Nothing was sent.', 'Try again in a minute.'),
     alert('8d-save', 'note--error', WARN, 'We couldn’t save your latest changes, so nothing was sent.', 'Check your connection, then try again.'),
-    alert('8e', 'note--warn', WARN, 'We didn’t hear back, so we don’t know if sending started.', 'Check your internet connection, then try again. If sending already started, we’ll show you its status instead. Nobody gets the email twice.'),
+    alert('8e', 'note--warn', WARN, 'We didn’t hear back, so we don’t know if sending started.', 'Try again. Nobody gets the email twice.'),
     alert('8f', 'note--error', WARN, 'This campaign was changed in another tab or window. Nothing was sent.', 'Load the latest version and check it before you send.'),
-    f'<div class="note note--error" role="alert" tabindex="-1" data-show="8g">{WARN}<div><p><strong>Something needs fixing before you can send. Nothing was sent.</strong></p><ul><li>Fix the sender name: use only letters, numbers, spaces, dashes and underscores</li><li>Message uses <span class="field">{{{{clinic}}}}</span>, which isn’t in your recipients</li></ul><p>This changed after you opened this summary, for example in another tab.</p></div></div>',
-    alert('8h', '', INFO, 'This campaign has already started sending.', 'It was started from another tab or window, or your earlier click went through. Nobody gets the email twice.'),
-    alert('schedule-error', 'note--error', WARN, 'We couldn’t schedule this campaign. Nothing was scheduled.', 'Postman is busy or had a problem. Try again in a minute. If it keeps happening, <a class="link" href="#">contact us</a>.'),
+    f'<div class="note note--error" role="alert" tabindex="-1" data-show="8g">{WARN}<div><p><strong>Something needs fixing before you can send. Nothing was sent.</strong></p><ul><li>Fix the sender name: use only letters, numbers, spaces, dashes and underscores</li><li>Message uses <span class="field">{{{{clinic}}}}</span>, which isn’t in your recipients</li></ul></div></div>',
+    alert('8h', '', INFO, 'This campaign has already started sending.', 'Nobody gets the email twice.'),
+    alert('schedule-error', 'note--error', WARN, 'We couldn’t schedule this campaign. Nothing was scheduled.', 'Try again in a minute.'),
     alert('8i', 'note--error', WARN, '12 recipients aren’t on this test environment’s allowlist. Nothing was sent.', 'Upload a file with only test addresses, for example ones ending in @simulator.amazonses.com.'),
 ])
 
@@ -26,14 +26,14 @@ body = main + f'''
     <header><h2 class="title" id="confirm-h">Send this campaign?</h2></header>
     <div class="sheet__body">
       {errors}
-      <div class="note" data-show="8b 8i">{INFO}<div><p><strong>Test environment</strong></p><p>Postman only sends to addresses on this environment’s allowlist. If any recipient isn’t on it, sending won’t start.</p></div></div>
+      <div class="note" data-show="8b 8i">{INFO}<div><p>Test environment: sending only starts if every recipient is on its allowlist.</p></div></div>
       <div id="send-summary">
         <div class="envelope">
           {env_from()}
-          <p class="stamp stamp--live" aria-hidden="true" data-hide="{LATER}">Starts<small>now</small></p><p class="stamp stamp--live" aria-hidden="true" data-show="when-later scheduling schedule-error">Starts<small>20 Nov<br>9:00 am</small></p>
+          <p class="stamp stamp--live" aria-hidden="true" data-hide="{LATER}">Starts<small>now</small></p><p class="stamp stamp--live" aria-hidden="true" data-show="when-later when-list scheduling schedule-error">Starts<small>20 Nov<br>9:00 am</small></p>
           <dl class="envelope__to">
             <dt class="lbl">To</dt>
-            <dd><strong class="count">4,812 <small>recipients</small></strong><p>from flu-oct.csv</p></dd>
+            <dd><strong class="count">4,812 <small>recipients</small></strong><p data-hide="when-list">from flu-oct.csv</p><p data-show="when-list">from the list Flu jab reminders</p></dd>
           </dl>
         </div>
   <fieldset class="when">
@@ -43,20 +43,21 @@ body = main + f'''
           <label><input type="radio" name="w1" data-hide="{LATER}"><input type="radio" name="w2" checked data-show="{LATER}"> At a time I choose</label>
         </div>
         <div class="when__at" data-show="{LATER}">
-          <p class="hint" id="when-hint">Singapore time (SGT). Postman can’t send in the past.</p>
+          
           <p class="err" id="when-err" data-show="when-past">Choose a time after 10:52 am SGT today.</p>
           <p class="err" id="when-err2" data-show="when-empty">Enter a date and a time.</p>
           <div class="when__inputs">
-            <div class="field-row"><label for="wd">Date</label><input class="input" id="wd" type="date" min="2026-11-19" max="2027-11-19" value="2026-11-20" aria-describedby="when-hint" data-hide="when-past when-empty"><input class="input" type="date" aria-label="Date" value="2026-11-19" aria-invalid="true" aria-describedby="when-err when-hint" data-show="when-past"><input class="input" type="date" aria-label="Date" value="" aria-invalid="true" aria-describedby="when-err2 when-hint" data-show="when-empty"></div>
-            <div class="field-row"><label for="wt">Time (SGT)</label><input class="input" id="wt" type="time" step="60" value="09:00" aria-describedby="when-hint" data-hide="when-past when-empty"><input class="input" type="time" aria-label="Time (SGT)" value="08:00" aria-invalid="true" aria-describedby="when-err when-hint" data-show="when-past"><input class="input" type="time" aria-label="Time (SGT)" value="09:00" aria-describedby="when-hint" data-show="when-empty"></div>
+            <div class="field-row"><label for="wd">Date</label><input class="input" id="wd" type="date" min="2026-11-19" max="2027-11-19" value="2026-11-20" data-hide="when-past when-empty"><input class="input" type="date" aria-label="Date" value="2026-11-19" aria-invalid="true" aria-describedby="when-err" data-show="when-past"><input class="input" type="date" aria-label="Date" value="" aria-invalid="true" aria-describedby="when-err2" data-show="when-empty"></div>
+            <div class="field-row"><label for="wt">Time (SGT)</label><input class="input" id="wt" type="time" step="60" value="09:00" data-hide="when-past when-empty"><input class="input" type="time" aria-label="Time (SGT)" value="08:00" aria-invalid="true" aria-describedby="when-err" data-show="when-past"><input class="input" type="time" aria-label="Time (SGT)" value="09:00" data-show="when-empty"></div>
           </div>
-          <p class="when__say" role="status" data-show="when-later scheduling schedule-error">{CLOCK}<span>Starts <strong>Fri 20 Nov 2026, 9:00 am SGT</strong>, in 22 hours.</span></p>
+          <p class="when__say" role="status" data-show="when-later when-list scheduling schedule-error">{CLOCK}<span>Starts <strong>Fri 20 Nov 2026, 9:00 am SGT</strong>, in 22 hours.</span></p>
+          <p class="muted" data-show="when-list">Sends to whoever is on the list when sending starts.</p>
         </div>
       </fieldset>
         <dl class="facts">
           <dt>Campaign</dt><dd>Flu jab reminder, Oct 2026</dd>
           <dt>Subject</dt><dd>Your free flu jab is ready, {FIELD}</dd>
-          <dt>Last test</dt><dd data-hide="8j 8l 8k 8m">10:42 am SGT to officer@example.gov.sg, using row 2</dd><dd data-show="8j 8l">None</dd><dd data-show="8k 8m">10:42 am SGT, before the last change</dd>
+          <dt>Last test</dt><dd data-hide="8j 8l 8k 8m">10:42 am SGT</dd><dd data-show="8j 8l">None</dd><dd data-show="8k 8m">10:42 am SGT, before the last change</dd>
         </dl>
       </div>
 
@@ -71,13 +72,13 @@ body = main + f'''
       </div></div>
     </div>
     <div class="sheet__foot">
-      <button class="btn btn--lg" type="button" data-show="8a 8b 8d 8d-save 8e 8i 8j 8k 8l 8m when-later when-past when-empty schedule-error">Go back</button>
+      <button class="btn btn--lg" type="button" data-show="8a 8b 8d 8d-save 8e 8i 8j 8k 8l 8m when-later when-list when-past when-empty schedule-error">Go back</button>
       <button class="btn btn--lg" type="button" aria-disabled="true" data-show="8c scheduling">Go back</button>
-      <p class="irrev" data-hide="{LATER}">Emails already sent can’t be taken back. You can stop the rest.</p><p class="irrev" data-show="when-later when-past when-empty">You can change the time or cancel until it starts.</p>
+      <p class="irrev" data-hide="{LATER}">Emails already sent can’t be taken back. You can stop the rest.</p><p class="irrev" data-show="when-later when-list when-past when-empty">You can change the time or cancel until it starts.</p>
       <button class="btn btn--primary btn--lg" type="button" data-show="8a 8b 8k">Send to 4,812 recipients</button>
       <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="tick" data-show="8j 8l 8m">Send to 4,812 recipients</button>
       <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" data-show="8c">{SPIN}Starting…</button>
-      <button class="btn btn--primary btn--lg" type="button" data-show="when-later when-past when-empty">Schedule for 4,812 recipients</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="when-later when-list when-past when-empty">Schedule for 4,812 recipients</button>
       <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" data-show="scheduling">{SPIN}Scheduling…</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="schedule-error">Try again</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="8d 8d-save 8e">Try again</button>

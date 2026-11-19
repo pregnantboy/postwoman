@@ -35,7 +35,6 @@ index = f'''
     <h1>Mailing lists</h1>
     <button class="btn btn--primary btn--lg" type="button" data-hide="empty">{PLUS}Create a list</button>
   </div>
-  <p class="lede" data-hide="empty">Lists keep the people you email often. Each list has its own unsubscribe: someone who unsubscribes from a list gets no more emails sent to it.</p>
   <div class="tools" data-hide="empty">
     <div class="field-row"><label for="q">Search by list name</label><input class="input" id="q" type="search" value="" data-hide="nomatch"><input class="input" type="search" value="school" aria-label="Search by list name" data-show="nomatch"></div>
   </div>
@@ -54,8 +53,7 @@ index = f'''
   <section class="first" data-show="empty" aria-labelledby="first-h">
     <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark">{MARK}</p></div>
     <div>
-      <h2 id="first-h">Keep a list of people you email often</h2>
-      <p>Upload your recipients once, then pick the list when you send a campaign. Each list has its own unsubscribe, so people who unsubscribe from a list don’t get its next email.</p>
+      <h2 id="first-h">Save people you email often as a list</h2>
       <button class="btn btn--primary btn--lg" type="button">{PLUS}Create a list</button>
     </div>
   </section>
@@ -67,12 +65,11 @@ CREATE = f'''<div class="scrim" data-show="create create-error create-busy">
     <form class="sheet__body" action="#" novalidate>
       <div class="field-row">
         <label for="lname">List name</label>
-        <p class="hint" id="lname-hint">Only you see this. For example “Flu jab reminders”.</p>
+        <p class="hint" id="lname-hint">Only you see this.</p>
         <p class="err" id="lname-err" data-show="create-error">Enter a list name.</p>
         <input class="input" id="lname" aria-describedby="lname-hint" data-hide="create-error" value="Flu jab reminders">
         <input class="input" aria-invalid="true" aria-describedby="lname-hint lname-err" data-show="create-error" aria-label="List name" value="">
       </div>
-      <p class="muted">You add recipients next.</p>
     </form>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button>
       <button class="btn btn--primary btn--lg" type="submit" data-hide="create-busy">Create list</button>
@@ -110,7 +107,7 @@ detail = f'''
     </div>
   </div>
   <p class="muted" data-show="detail-loading" role="status">Loading the list…</p>
-  <div class="note" role="status" data-show="applying">{SPIN}<div><p><strong>Saving your changes to this list…</strong> A large list can take a minute. You can leave this page; the list shows the changes when it’s done.</p></div></div>
+  <div class="note" role="status" data-show="applying">{SPIN}<div><p><strong>Saving your changes to this list…</strong> A large list can take a minute.</p></div></div>
   <p class="status-line" role="status" data-show="saved">{CHECK}<span>Added 120 recipients. The list now has 4,932.</span></p>
 
   <div class="split" data-hide="detail-loading">
@@ -120,8 +117,8 @@ detail = f'''
           <span class="lbl">On this list</span>
           <strong class="count" data-show="{NOT_EMPTY}"><span data-hide="saved">4,812</span><span data-show="saved">4,932</span> <small>recipients</small></strong>
           <strong class="count count--empty" data-show="{EMPTY}">Nobody yet</strong>
-          <p data-show="{NOT_EMPTY}">27 of them unsubscribed from this list, so campaigns to it skip them.</p>
-          <p data-show="{EMPTY}">Upload a CSV file with a column named recipient, or paste email addresses.</p>
+          <p data-show="{NOT_EMPTY}">27 unsubscribed</p>
+          
           <div data-show="{EMPTY}"><button class="btn btn--primary" type="button">{PLUS}Add recipients</button></div>
         </div>
       </section>
@@ -135,14 +132,14 @@ detail = f'''
       </div>
       <div role="tabpanel" id="p-rec" aria-labelledby="t-rec" data-hide="detail-unsub">
         <div class="field-row findrow"><label for="mq">Find a recipient</label><div class="addr__row"><input class="input" id="mq" type="search" placeholder="Email address"><button class="btn btn--sm" type="button">Find</button></div></div>
-        <div class="table-card wide-table"><table class="tbl" role="table"><caption>Showing 1 to 5 of 4,812, newest first</caption>
+        <div class="table-card wide-table"><table class="tbl" role="table"><caption class="visually-hidden">Recipients, newest first</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">name</th><th scope="col" role="columnheader">clinic</th><th scope="col" role="columnheader">date</th><th scope="col" role="columnheader">Added</th></tr></thead>
           <tbody role="rowgroup">{members}</tbody></table></div>
         <nav class="pager" aria-label="Pages of recipients"><button class="btn btn--sm" type="button" aria-disabled="true">{PREV}Previous page</button><span>1 to 5 of 4,812</span><button class="btn btn--sm" type="button">Next page{NEXT}</button></nav>
       </div>
       <div role="tabpanel" id="p-uns" aria-labelledby="t-uns" data-show="detail-unsub">
-        <p class="panel-intro">These people used the unsubscribe link in an email sent to this list. Campaigns to this list skip them, even if a later upload includes them. Only they can subscribe again, from the link in their email.</p>
-        <div class="table-card wide-table"><table class="tbl" role="table"><caption>Showing 1 to 4 of 27, newest first</caption>
+        <p class="panel-intro">Campaigns to this list skip them, even if a later upload includes them.</p>
+        <div class="table-card wide-table"><table class="tbl" role="table"><caption class="visually-hidden">Unsubscribed, newest first</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">recipient</th><th scope="col" role="columnheader">Unsubscribed</th><th scope="col" role="columnheader">From</th><th scope="col" role="columnheader">Reason</th></tr></thead>
           <tbody role="rowgroup">{unsubs}</tbody></table></div>
         <nav class="pager" aria-label="Pages of unsubscribed people"><button class="btn btn--sm" type="button" aria-disabled="true">{PREV}Previous page</button><span>1 to 4 of 27</span><button class="btn btn--sm" type="button">Next page{NEXT}</button></nav>
@@ -153,15 +150,15 @@ detail = f'''
     <aside class="side" aria-label="About this list">
       <h2 class="side-h">Columns</h2>
       <p data-show="{NOT_EMPTY}">{COLS}</p>
-      <p class="muted small" data-show="{NOT_EMPTY}">Campaigns to this list can use these as fields, like {{{{name}}}}.</p>
-      <p class="muted" data-show="{EMPTY}">None yet. They come from your first upload.</p>
+      
+      <p class="muted" data-show="{EMPTY}">None yet</p>
 
       <h2 class="side-h">Used by</h2>
       <ul class="plain" data-show="{NOT_EMPTY}">
         <li><a class="link" href="status.html#scheduled">Flu jab reminder, Nov 2026</a><br><span class="chip chip--live">Scheduled</span> <span class="muted small">Fri 20 Nov 2026, 9:00 am SGT</span></li>
         <li><a class="link" href="campaign-v4.html#list-ready">Flu jab reminder, Dec 2026</a><br><span class="chip">Draft</span></li>
       </ul>
-      <p class="muted" data-show="{EMPTY}">No campaigns yet.</p>
+      <p class="muted" data-show="{EMPTY}">None yet</p>
 
       <h2 class="side-h" data-show="{NOT_EMPTY}">Recent campaigns</h2>
       <ul class="plain" data-show="{NOT_EMPTY}">
@@ -179,20 +176,20 @@ detail = f'''
   </div>'''
 
 # ---- Add or replace recipients: choose, check, then the change counted before saving --------------------------------
-ADD_ROWS = [('New recipients', 'Added to the list.', '120', ''),
-            ('Already on the list', 'Their details are updated from your file.', '4', ''),
-            ('Unsubscribed from this list', 'They stay on the list and stay unsubscribed. An upload can’t subscribe someone again.', '2', ''),
+ADD_ROWS = [('New recipients', 'Added.', '120', ''),
+            ('Already on the list', 'Details updated from your file.', '4', ''),
+            ('Unsubscribed from this list', 'Stay unsubscribed. An upload can’t subscribe someone again.', '2', ''),
             ('Invalid addresses', 'Left out. <a class="link" href="#">Download 3 invalid rows (CSV)</a>', '3', 'warn'),
-            ('Repeated in your file', 'Counted once, using the first row.', '1', '')]
-REM_ROWS = [('On the list', 'Removed from the list.', '3', ''),
+            ('Repeated in your file', 'First row used.', '1', '')]
+REM_ROWS = [('On the list', 'Removed.', '3', ''),
             ('Not on the list', 'Nothing to remove.', '2', ''),
-            ('Unsubscribed from this list', '1 of the 3 had unsubscribed. They stay unsubscribed, so adding them again later won’t email them.', '1', '')]
-REP_ROWS = [('Staying on the list', 'In your file and on the list now. Their details are updated from your file.', '4,600', ''),
-            ('New recipients', 'Added to the list.', '350', ''),
-            ('Unsubscribed from this list', 'In your file, and stay unsubscribed. An upload can’t subscribe someone again.', '20', ''),
-            ('Removed from the list', 'On the list now but not in your file.', '192', 'warn'),
+            ('Unsubscribed from this list', 'Stay unsubscribed if added again.', '1', '')]
+REP_ROWS = [('Staying on the list', 'Details updated from your file.', '4,600', ''),
+            ('New recipients', 'Added.', '350', ''),
+            ('Unsubscribed from this list', 'Stay unsubscribed. An upload can’t subscribe someone again.', '20', ''),
+            ('Removed from the list', 'Not in your file.', '192', 'warn'),
             ('Invalid addresses', 'Left out. <a class="link" href="#">Download 25 invalid rows (CSV)</a>', '25', 'warn'),
-            ('Repeated in your file', 'Counted once, using the first row.', '5', '')]
+            ('Repeated in your file', 'First row used.', '5', '')]
 
 
 def diff(rows, show, cap):
@@ -204,15 +201,15 @@ ADD = f'''<div class="scrim" data-show="{DLG_ADD}">
   <section class="sheet sheet--add" role="dialog" aria-modal="true" aria-labelledby="add-h">
     <header>
       <h2 class="title" id="add-h"><span data-hide="diff-replace remove diff-remove">Add recipients</span><span data-show="diff-replace">Replace all recipients</span><span data-show="remove diff-remove">Remove recipients</span></h2>
-      <p data-show="add add-paste add-checking add-error">To Flu jab reminders. Nothing on the list changes until you check and save.</p>
-      <p data-show="remove">From Flu jab reminders. Upload a CSV file with a recipient column, or paste the addresses. Only the addresses are used.</p>
-      <p data-show="diff-add diff-saving diff-remove list-changed">Check the changes to Flu jab reminders before you save. Nothing has changed yet.</p>
-      <p data-show="diff-replace">Your file replaces everyone on Flu jab reminders. Check the changes before you save. Nothing has changed yet.</p>
+      
+      
+      <p data-show="diff-add diff-saving diff-remove list-changed">Nothing changes until you save.</p>
+      <p data-show="diff-replace">Your file replaces everyone on the list. Nothing changes until you save.</p>
     </header>
     <div class="sheet__body">
       <div class="field-row" data-show="remove">
         <label for="rpaste">Email addresses to remove</label>
-        <p class="hint" id="rpaste-hint">One address per line. Or <button class="link" type="button">upload a CSV file</button> instead.</p>
+        <p class="hint" id="rpaste-hint">One per line. Or <button class="link" type="button">upload a CSV file</button>.</p>
         <textarea class="input paste" id="rpaste" rows="5" aria-describedby="rpaste-hint">ong.bk@example.com
 wrong.address@example.com
 c.lee@example.com
@@ -227,23 +224,23 @@ moved.away@example.com</textarea>
         </fieldset>
         <div class="note note--error" role="alert" tabindex="-1" data-show="add-error">{WARN}<div><p><strong>We couldn’t find a recipient column</strong></p><p>Your columns are: Email, Name, Clinic, Date. Rename the column with email addresses to <strong>recipient</strong>, save the file, and upload it again.</p></div></div>
         <div data-show="add add-error">
-          <p>Your file needs a column named <strong>recipient</strong> with email addresses. Other columns become fields campaigns can use, like <span class="field">name</span>.</p>
-          <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV files only (.csv). Up to 1,000,000 rows and 200 MB.</p></div>
+          <p>Needs a <span class="field">recipient</span> column. Other columns become fields.</p>
+          <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV, up to 1,000,000 rows and 200 MB</p></div>
         </div>
         <div class="field-row" data-show="add-paste">
           <label for="paste">Email addresses</label>
-          <p class="hint" id="paste-hint">One address per line. You can copy a column from a spreadsheet. Pasted recipients have no fields, so <span class="field">{{{{name}}}}</span> shows blank for them.</p>
+          <p class="hint" id="paste-hint">One per line. Pasted recipients have no fields.</p>
           <textarea class="input paste" id="paste" rows="7" aria-describedby="paste-hint">tan.ah.kow@example.com
 lim.mei@example.com
 siti.n@example.com</textarea>
         </div>
         <div class="checking" data-show="add-checking">
           <p><span class="busy">Checking…</span> flu-nov-additions.csv, 130 rows</p>
-          <p class="line" role="status">Checking rows… 100 checked so far. Nothing on the list changes until you save.</p>
+          <p class="line" role="status">100 rows checked so far</p>
         </div>
       </div>
 
-      <div class="note note--error" role="alert" tabindex="-1" data-show="list-changed">{WARN}<div><p><strong>This list changed after your file was checked. Nothing was saved.</strong></p><p>Someone saved other changes to it, for example in another tab. Check your file again to see what it changes now.</p></div></div>
+      <div class="note note--error" role="alert" tabindex="-1" data-show="list-changed">{WARN}<div><p><strong>This list changed after your file was checked. Nothing was saved.</strong></p><p>Check your file again.</p></div></div>
       <div data-show="diff-remove">
         <p class="from">From 5 pasted addresses</p>
         {diff(REM_ROWS, 'diff-remove', 'What removing these addresses changes')}
@@ -254,7 +251,7 @@ siti.n@example.com</textarea>
         {diff(ADD_ROWS, 'diff-add diff-saving list-changed', 'What adding flu-nov-additions.csv changes')}
         {diff(REP_ROWS, 'diff-replace', 'What replacing the list with flu-nov.csv changes')}
         <p class="after"><span data-show="diff-add diff-saving list-changed">After this, the list has <strong>4,932 recipients</strong>. Columns stay the same: {COLS}</span><span data-show="diff-replace">After this, the list has <strong>4,970 recipients</strong>. New column: <span class="field">ward</span>. No longer on the list: <span class="field">date</span>. Campaigns to this list that use <span class="field">{{{{date}}}}</span> will be flagged.</span></p>
-        <p class="muted small">Campaigns already scheduled to this list send to whoever is on it when sending starts.</p>
+        
       </div>
     </div>
     <div class="sheet__foot">
@@ -282,11 +279,11 @@ DELETE = f'''<div class="scrim" data-show="delete delete-busy delete-blocked">
       <div data-hide="delete-blocked">
         <p>This deletes the list and its 4,812 recipients. You can’t undo this.</p>
         <p>1 draft uses this list: <strong>Flu jab reminder, Dec 2026</strong>. It will have no recipients until you choose some.</p>
-        <p class="muted">Reports of campaigns already sent to this list are kept.</p>
+        
       </div>
       <div data-show="delete-blocked">
         <p><strong>Flu jab reminder, Nov 2026</strong> is scheduled to send to this list on Fri 20 Nov 2026, 9:00 am SGT.</p>
-        <p>Cancel its schedule first, or wait until it has finished sending.</p>
+        <p>Cancel its schedule first, or wait until it has sent.</p>
       </div>
     </div>
     <div class="sheet__foot">

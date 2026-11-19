@@ -24,7 +24,7 @@ CREATE = '''<div class="scrim" data-show="create create-error create-busy">
     <form class="sheet__body" action="#" novalidate>
       <div class="field-row">
         <label for="cname">Campaign name</label>
-        <p class="hint" id="cname-hint">Only you see this. For example “Flu jab reminder, Oct 2026”.</p>
+        <p class="hint" id="cname-hint">Only you see this.</p>
         <p class="err" id="cname-err" data-show="create-error">Enter a campaign name.</p>
         <input class="input" id="cname" aria-describedby="cname-hint" data-hide="create-error" value="Flu jab reminder, Oct 2026">
         <input class="input" aria-invalid="true" aria-describedby="cname-hint cname-err" data-show="create-error" aria-label="Campaign name" value="">
@@ -73,8 +73,7 @@ body = f'''<main id="main" class="container" {{}}>
   <section class="first" data-show="empty" aria-labelledby="first-h">
     <div class="envelope envelope--blank" aria-hidden="true"><p class="stamp stamp--mark">{MARK}</p></div>
     <div>
-      <h2 id="first-h">Your campaigns will appear here</h2>
-      <p>Create your first campaign to email citizens from a file of recipients.</p>
+      <h2 id="first-h">No campaigns yet</h2>
       <button class="btn btn--primary btn--lg" type="button">Create campaign</button>
     </div>
   </section>

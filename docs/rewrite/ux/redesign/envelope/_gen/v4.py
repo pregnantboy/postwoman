@@ -56,23 +56,23 @@ def hf(key, label, table, extra_cls=''):
 
 # ---- To -------------------------------------------------------------------------------------------------------------
 PILL = '<span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span>'
-LEFT = ' <span class="muted">390 rows left out</span>'
+LEFT = ''
 REPLACE = btn('Change recipients', href='recipients.html#upload-replace')
 FIX_FILE = btn(UP + 'Upload a different file', 'next', 'recipients.html#upload')
 TO = {
-    **{s: ('<span class="todo">Nobody yet. Choose one of your mailing lists, or upload a CSV file with a column named recipient.</span>', btn('Choose recipients', 'next', 'recipients.html#choose-list'), True) for s in ['new', 'nofile', 'field-unavailable']},
-    **{s: ('<span class="busy">Uploading…</span> <span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes. After that you can leave while we check the rows.</span>', btn('Cancel upload'), False) for s in ['uploading', 'upload-leave']},
-    'checking': ('<span class="busy">Checking…</span> <span>flu-oct.csv, uploaded.</span><span class="line" role="status">Checking rows… 7,100 checked so far. You can keep working.</span>', btn('Upload a different file', href='recipients.html#upload'), False),
-    'to-error-rows': (err('flu-oct.csv has more than 1,000,000 rows. That’s the limit for one file. Split it into files of up to 1,000,000 rows each, and create a campaign for each file.', 'to-flag-to-error-rows'), FIX_FILE, False),
-    'to-error-malformed': (err('We couldn’t read flu-oct.csv. It may have a missing closing quote mark or a very long row. Open it in Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload the new file.', 'to-flag-to-error-malformed'), FIX_FILE, False),
-    'to-error-utf8': (err('flu-oct.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file.', 'to-flag-to-error-utf8'), FIX_FILE, False),
-    'to-error-empty': (err('flu-oct.csv has no recipients. We found the column names but no rows under them. Check that you saved and picked the right file.', 'to-flag-to-error-empty'), FIX_FILE, False),
-    'to-error-network': (err('The upload of flu-oct.csv stopped. Check your connection, then upload it again.', 'to-flag-to-error-network'), FIX_FILE, False),
-    'to-error-server': (err('We couldn’t check flu-oct.csv. Something went wrong on our side, not in your file. Upload it again. If it keeps happening, <a class="link" href="#">contact us</a>.', 'to-flag-to-error-server'), FIX_FILE, False),
+    **{s: ('<span class="todo">Nobody yet.</span>', btn('Choose recipients', 'next', 'recipients.html#choose-list'), True) for s in ['new', 'nofile', 'field-unavailable']},
+    **{s: ('<span class="busy">Uploading…</span> <span>flu-oct.csv, 2.1 MB. 60% uploaded.</span><progress value="60" max="100" aria-label="Upload progress">60%</progress><span class="hint">Keep this page open until the upload finishes.</span>', btn('Cancel upload'), False) for s in ['uploading', 'upload-leave']},
+    'checking': ('<span class="busy">Checking…</span> <span>flu-oct.csv, uploaded.</span><span class="line" role="status">Checking rows… 7,100 checked so far.</span>', btn('Upload a different file', href='recipients.html#upload'), False),
+    'to-error-rows': (err('flu-oct.csv has more than 1,000,000 rows. Split it into smaller files, one campaign each.', 'to-flag-to-error-rows'), FIX_FILE, False),
+    'to-error-malformed': (err('We couldn’t read flu-oct.csv. In Excel, choose File &gt; Save As &gt; CSV UTF-8, then upload it again.', 'to-flag-to-error-malformed'), FIX_FILE, False),
+    'to-error-utf8': (err('Save flu-oct.csv as CSV UTF-8 (in Excel: File &gt; Save As), then upload it again.', 'to-flag-to-error-utf8'), FIX_FILE, False),
+    'to-error-empty': (err('flu-oct.csv has column names but no rows. Check you picked the right file.', 'to-flag-to-error-empty'), FIX_FILE, False),
+    'to-error-network': (err('The upload stopped. Check your connection and upload it again.', 'to-flag-to-error-network'), FIX_FILE, False),
+    'to-error-server': (err('Something went wrong on our side. Upload flu-oct.csv again.', 'to-flag-to-error-server'), FIX_FILE, False),
     'flagged': (PILL + err(f'Message uses <span class="field">{{{{clinic}}}}</span>, which isn’t in your recipients.', 'to-flag-flagged'), btn('Review', href='recipients.html#review-missing') + REPLACE, False),
     'nobody': (err('Upload a different file: no one in flu-oct.csv can receive this email.', 'to-flag-nobody'), btn('Review', href='recipients.html#review-zero') + btn(UP + 'Upload a different file', 'next', 'recipients.html#upload-replace'), False),
-    'newer-checking': (PILL + '<span class="line" role="status">Checking flu-oct-v2.csv… 7,100 checked so far. This campaign keeps using flu-oct.csv (4,812 recipients) until your new file is checked.</span>', btn('Review', href='recipients.html#review'), False),
-    'newer-failed': (PILL + err('flu-oct-v2.csv isn’t saved as CSV UTF-8. In Excel, choose File &gt; Save As, pick “CSV UTF-8 (Comma delimited) (.csv)”, then upload the new file. This campaign keeps using flu-oct.csv (4,812 recipients).', 'to-flag-newer-failed'), btn('Keep flu-oct.csv') + btn(UP + 'Upload a different file', href='recipients.html#upload'), False),
+    'newer-checking': (PILL + '<span class="line" role="status">Checking flu-oct-v2.csv… Until it’s checked, this campaign uses flu-oct.csv.</span>', btn('Review', href='recipients.html#review'), False),
+    'newer-failed': (PILL + err('Save flu-oct-v2.csv as CSV UTF-8, then upload it again. This campaign still uses flu-oct.csv.', 'to-flag-newer-failed'), btn('Keep flu-oct.csv') + btn(UP + 'Upload a different file', href='recipients.html#upload'), False),
     'conflict': (PILL + LEFT, btn('Review', extra=RO) + btn('Change recipients', extra=RO), False),
 }
 for s in DRAFT:
@@ -90,7 +90,7 @@ FROM_FORM = '''<form class="from-edit" aria-label="Edit sender" action="#" noval
                 <input class="input" aria-label="Replies go to" aria-describedby="freply-hint" data-show="leave" value="flu-team@example.gov.sg"></div>
               <div class="from-acts"><button class="btn btn--primary" type="submit">Save</button><button class="btn" type="button">Cancel</button></div>
             </form>'''
-ADD = '<span class="todo">Add the sender name citizens will see, as “Name via Postman”.</span>'
+ADD = '<span class="todo">No sender yet.</span>'
 FROM = {
     'new': (ADD, btn('Add sender'), False),
     'partial': (ADD, btn('Add sender', 'next'), True),
@@ -107,11 +107,11 @@ subject = f'''<div class="mrow">
           <label class="hf__label" for="subj">Subject</label>
           <div class="hf__value">
             <p class="row-err" id="msg-flag-subject" tabindex="-1" data-show="message-malformed">{WARN}<span>{SUBJ_ERR}</span></p>
-            <input class="input input--subject" id="subj" value="{SUBJ}" aria-describedby="subj-hint" data-hide="new message-malformed conflict">
-            <input class="input input--subject" aria-labelledby="f-subj-l" id="subj-new" value="" aria-describedby="subj-hint" data-show="new">
-            <input class="input input--subject" aria-label="Subject" aria-invalid="true" value="Your free flu jab is ready, {{{{name}}" aria-describedby="msg-flag-subject subj-hint" data-show="message-malformed">
+            <input class="input input--subject" id="subj" value="{SUBJ}" data-hide="new message-malformed conflict">
+            <input class="input input--subject" aria-labelledby="f-subj-l" id="subj-new" value="" data-show="new">
+            <input class="input input--subject" aria-label="Subject" aria-invalid="true" value="Your free flu jab is ready, {{{{name}}" aria-describedby="msg-flag-subject" data-show="message-malformed">
             <input class="input input--subject" aria-label="Subject" readonly value="{SUBJ}" data-show="conflict">
-            <p class="hint" id="subj-hint">Keep it short. Type {{{{ to add a field.</p>
+            
           </div>
         </div>
         <div class="mrow">
@@ -119,7 +119,7 @@ subject = f'''<div class="mrow">
           <div class="hf__value">
             <input class="input" id="pre" value="" aria-describedby="pre-hint" data-hide="conflict">
             <input class="input" aria-label="Preview text (optional)" readonly value="" data-show="conflict">
-            <p class="hint" id="pre-hint">Shown after the subject in most inboxes. Leave blank to use the start of your message.</p>
+            <p class="hint" id="pre-hint">Shown after the subject in the inbox.</p>
           </div>
         </div>'''
 subject = subject.replace(' aria-labelledby="f-subj-l" id="subj-new"', ' aria-label="Subject"')
@@ -217,10 +217,10 @@ SEND_WHY = {'upload-leave': 'To send: add recipients.', 'conflict': 'Load the la
             'message-malformed': 'Fix the flagged section first: Message.', 'body-empty': 'To send: add a message.'}
 why = ''.join(f'<span data-show="{s}">{w}</span>' for s, w in SEND_WHY.items())
 
-SAVE = {'new': '<span class="muted">Draft created at 10:12 am SGT</span>', 'saving': '<span class="muted">Saving…</span>',
-        'autosave-failed': f'<span class="save-err" role="alert">{WARN}We couldn’t save your changes. Check your connection. <button class="btn btn--sm" type="button">Try again</button></span>'}
+SAVE = {'new': '', 'saving': '<span class="muted">Saving…</span>',
+        'autosave-failed': f'<span class="save-err" role="alert">{WARN}We couldn’t save. Check your connection. <button class="btn btn--sm" type="button">Try again</button></span>'}
 for s in DRAFT:
-    SAVE.setdefault(s, f'<span class="muted saved">{CHECK}Saved at 10:51 am SGT</span>')
+    SAVE.setdefault(s, f'<span class="muted saved">{CHECK}Saved</span>')
 save_line = ''.join(f'<span data-show="{" ".join(sts)}">{h}</span>' for h, sts in {h: [s for s in DRAFT if SAVE[s] == h] for h in dict.fromkeys(SAVE.values())}.items())
 
 SK = lambda w, h='1em', cls='', show='': f'<span class="sk {cls}" style="width: {w}; height: {h}" aria-hidden="true"' + (f' data-show="{show}"' if show else '') + '></span>'
@@ -280,7 +280,6 @@ body = f'''<main id="main" class="container">
       </div>
     </div>
     <div data-show="loading"><div class="toolbar">{SK('100%', '32px')}</div><div class="editor">{SK('80%')}<br>{SK('90%')}<br>{SK('60%')}</div></div>
-    <p class="savenote muted" data-hide="loading">Changes save as you type.</p>
   </article>
   </div>
 </main>
@@ -419,7 +418,7 @@ CSS = '''  .back { display: inline-block; color: var(--color-muted); margin-bott
 
 # UX-62 (S-043): a campaign that sends to a mailing list. Everything but the To row is as in `ready`.
 import re
-LIST_TO = '<div data-show="list-ready" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,782 recipients</strong> from the list Flu jab reminders</span> <span class="muted">27 unsubscribed, 3 bounced before</span></div><div class="hf__act">' + btn('Review', href='recipients.html#review-list') + btn('Change recipients', href='recipients.html#choose-list') + '</div></div>'
+LIST_TO = '<div data-show="list-ready" class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,782 recipients</strong> from the list Flu jab reminders</span></div><div class="hf__act">' + btn('Review', href='recipients.html#review-list') + btn('Change recipients', href='recipients.html#choose-list') + '</div></div>'
 body = re.sub(r'data-(show|hide)="([^"]*)"', lambda m: f'data-{m[1]}="' + ' '.join(t + (' list-ready' if t == 'ready' else '') for t in m[2].split()) + '"', body)
 a = body.index('id="sec-to"'); b = body.index('</section>', a)
 body = body[:a] + body[a:b].replace(' list-ready', '') + LIST_TO + body[b:]
