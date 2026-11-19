@@ -385,6 +385,13 @@ describe('schedule (S-054)', () => {
     expect(await read(await schedule(api, id, version, later, { sendWithoutTest: true }))).toMatchObject({ code: 'already_sent', status: 'scheduled' });
   });
 
+  it('the database refuses a scheduled campaign with no time; a started one keeps it (0013 campaigns_scheduled_check)', async () => {
+    const api = await as(a);
+    const { id } = await ready(api);
+    await expect(q(`UPDATE campaigns SET status = 'scheduled' WHERE id = $1`, [id])).rejects.toThrow(/campaigns_scheduled_check/);
+    await q(`UPDATE campaigns SET status = 'sending', scheduled_at = now() WHERE id = $1`, [id]);
+  });
+
   it('reschedule and cancel: only while scheduled; cancel is a draft again with its version, and can be sent (L13)', async () => {
     const api = await as(a);
     const { id, version } = await ready(api);

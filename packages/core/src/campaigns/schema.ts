@@ -41,8 +41,12 @@ export const campaigns = pgTable(
     check('campaigns_target_list_check', sql`(${t.targetType} = 'list') = (${t.mailingListId} IS NOT NULL)`),
     // D-024: protected campaigns take recipients from a one-off CSV only.
     check('campaigns_protected_import_check', sql`${t.kind} <> 'protected' OR ${t.targetType} = 'import'`),
+    // A scheduled campaign has its time; one way only, so scheduled_at stays as history once it starts (D-155 (2)).
+    check('campaigns_scheduled_check', sql`${t.status} <> 'scheduled' OR ${t.scheduledAt} IS NOT NULL`),
     // The campaign list: one officer's rows, newest first (S-020). Filters and the sent sort run over those.
     index('campaigns_owner_created_idx').on(t.ownerUserId, t.createdAt.desc()).where(sql`${t.deletedAt} IS NULL`),
+    // The 15 s poll for due scheduled campaigns (SA-60 §3).
+    index('campaigns_scheduled_due_idx').on(t.scheduledAt).where(sql`${t.status} = 'scheduled'`),
     // Lists in use: delete is blocked while one is scheduled or sending (SA-59 §8).
     index('campaigns_list_active_idx').on(t.mailingListId).where(sql`${t.status} IN ('scheduled', 'sending') AND ${t.deletedAt} IS NULL`),
   ],

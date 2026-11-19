@@ -1,0 +1,2 @@
+CREATE INDEX "campaigns_scheduled_due_idx" ON "campaigns" USING btree ("scheduled_at") WHERE "campaigns"."status" = 'scheduled';--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_scheduled_check" CHECK ("campaigns"."status" <> 'scheduled' OR "campaigns"."scheduled_at" IS NOT NULL);
