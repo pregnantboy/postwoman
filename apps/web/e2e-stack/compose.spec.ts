@@ -3,7 +3,6 @@ import { signIn } from './signin.js';
 
 // The message on the compose sheet (D-121, D-127): what the officer types while the editor loads is
 // kept, and images from the allowed hosts show under the app's real CSP.
-const API = process.env.API_URL ?? 'http://localhost:3002';
 
 async function draftWith(page: Page, bodyHtml: string) {
   const call = (method: 'POST' | 'PUT', path: string, data: unknown) => page.request.fetch(path, { method, data, headers: { 'x-postwoman-csrf': '1' } });
@@ -151,7 +150,8 @@ test('the editor becoming ready never takes focus from where the officer moved o
 test("an image from an allowed host shows on the sheet under the app's CSP (D-127)", async ({ page }) => {
   // vite's dev server sends no CSP. The page gets the api's own img-src, the directive under test (the
   // rest would block vite's inline dev scripts; the built app gets all of it from the api in AWS, S-014).
-  const csp = (await (await page.request.get(`${API}/health`)).headersArray())
+  // Any api answer carries its CSP (helmet, apps/api/src/app.ts); through the web's /api proxy, as the other specs call it.
+  const csp = (await (await page.request.get('/api/auth/session')).headersArray())
     .find((h) => h.name.toLowerCase() === 'content-security-policy')!
     .value.split(';')
     .find((d) => d.trim().startsWith('img-src'))!;
