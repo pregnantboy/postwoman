@@ -908,8 +908,8 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   list name). Alarm on either > 300,000 ms (notify): half of `transaction_timeout`, the point to build SA-59's chunked
   fallback. Failures already raise `job_failed`.
 
-**5. API keys (S-080).** *Proposed (SA-61).*
-- Format `pw_<clientId>_<secret>` (architecture §8.1), secret 32 random bytes, base64url. Look up by `client_id`
+**5. API keys (S-080).** SA-61 draft (`notes/system-architect-wave2-api.md`, 8bf4848) agrees: SHA-256, no pepper.
+- Format `pw_<clientId>_<secret>` (architecture §8.1): 16 hex, then 64 hex (32 random bytes). Look up by `client_id`
   (unique index), then compare **SHA-256 of the secret** with `secret_hash` using `timingSafeEqual`.
 - **No pepper, so no new secret or KMS key.** A 256-bit random secret can't be brute-forced from its hash, so a slow
   hash (bcrypt, argon2) or a secret pepper adds nothing but cost, and a pepper would be one more irreplaceable secret
@@ -928,7 +928,15 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   > 100 in 5 min (notify): someone is guessing or a leaked key is being replayed after delete. Key id as a property,
   never the key, and never a dimension.
 
-**6. Transactional sends (S-082).** *Contract is SA-61's; infra constraints here.*
+**6. Transactional sends (S-082).** Contract in SA-61 (8bf4848); infra constraints here, IE-54 points in brackets.
+- [IE-54] **Attachments:** SA-61 Q-A1 (a) keeps legacy's 403 for any attachment from the default sender, so wave 2
+  buffers no files and the in-flight byte cap below is only needed under Q-A1 (b). Infra prefers (a). Under (a) the
+  multipart parser still has to see a file part to answer 403, so set its file-size limit to a few bytes and discard
+  the stream, rather than reading up to 10 MB first.
+- `/v1` JSON and urlencoded parsers allow 10 MB (legacy parity: an oversized `body` gets the validation message). This
+  needs the WAF body overrides in item 1.
+- **Event mapping (answered by SA-61 §4.9):** message tags `kind=transactional`, `transactional_id=<id>`; same
+  queue and ingest. `SENT` needs SES Send events: see §6 for the two transactional configuration sets (Q-A2).
 - **Request size and memory.** Body ≤ 1 MiB and attachments ≤ 10 MB in total, as legacy
   (`legacy/backend/src/core/config.ts:511-517,737-743`); legacy parsed multipart with a per-field limit
   (`legacy/backend/src/email/routes/email-transactional.routes.ts:133-146`). Set these limits on the `/v1` route's own
@@ -947,7 +955,7 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   validation. SA-61's contract should accept `Name <info@mail.postman.gov.sg>` or a name alone, and reject other
   addresses with a 400 before SES.
 - **SES rate is counted in recipients, not calls** (same quotas page). One request with 49 cc/bcc uses 50 of the
-  account rate. Legacy's default of 10 requests/s per user could therefore ask for 500 recipients/s from one key,
+  account rate. [IE-54] SA-61 §4.7 draft takes one token per message; it must take one per recipient. Legacy's default of 10 requests/s per user could therefore ask for 500 recipients/s from one key,
   more than the whole 90/s `rl:ses:other` reserve that OTP, test sends and digests share (§9). *Proposed (SA-61,
   detailed in IE-56):* `rl:ses:other` is drawn per recipient, and transactional mail has its own sub-limit inside it
   (for example 60/s), so a busy integrator can't stop officers signing in.
@@ -955,11 +963,10 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   `transactional_emails.params`) are nulled and `body_deleted_at` set after 30 days by the **existing `redaction` job**:
   one more step, same 03:00-05:00 SGT budget and heartbeat, 10k rows per transaction. At §9's 1M transactional mails
   a month that is about 33k rows a night, and at most 30 days of bodies in Aurora (about 5-20 GB at 5-20 kB each).
-  How long the metadata rows (status, recipient) are kept is for SA-61 and the PM.
-- **Idempotency key:** a unique index on `(user_id, idempotency_key)` in Postgres, with the key's time window set by
-  SA-61. Not Redis: losing Redis would let a retried request send twice.
-- **Events.** The same configuration sets and `provider-events` queue. Ingest must map a transactional message to its
-  `transactional_emails` row (for example a message tag) as the §6.1 contract does for deliveries. Question for SA-61.
+  How long the metadata rows (status, recipient) are kept is SA-61 Q-A3, for the PM.
+- **Idempotency key:** a partial unique index on `(user_id, idempotency_key)` in Postgres, no expiry (SA-61 §4.5).
+  Not Redis: losing Redis would let a retried request send twice. Rows are never deleted, so the table grows about
+  1M rows a month (§9); without bodies, a few GB a year with its indexes. No partitioning needed for years.
 - **Metrics:** `tx_email{result=accepted|rejected_blacklist|invalid|rate_limited|ses_error}` (api) and
   `ses_busy{limiter=ses_tx}`. Alarms: `ses_error` > 1% of accepted over 15 min (page); `rate_limited` sustained over
   3 periods (notify). No address, key, subject or body in any log line or dimension.
@@ -1300,6 +1307,11 @@ FE-48 replaces the D-089 domain check at `packages/core/src/config.ts:64,75`). T
   tracking set (architecture §6.4).
   - `SEND` is omitted: the API already returns the message ID, and `unconfirmed` rows reconcile from
     any later event.
+  - **Wave 2, if the PM picks SA-61 Q-A2 (a):** two more sets for transactional mail only, `pw-<env>-tx-tracking` and
+    `pw-<env>-tx-no-tracking`, the same as the two above plus `SEND`, so legacy's `SENT` status keeps its meaning
+    without adding a Send event to every campaign email (10M a month). Same SNS destination, TLS and reputation
+    metrics. Separate sets also give transactional mail its own bounce and complaint figures in CloudWatch (IE-56).
+    Cost: about 1M more events a month, under $1 in SNS and SQS.
   - `RENDERING_FAILURE` is omitted because no SES templates are used.
   - `CLICK` is omitted because legacy doesn't track clicks.
   - Legacy subscribes to Sends (`legacy/README.md:180`).
@@ -2224,8 +2236,10 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `postwoman/<env>/api/api-key-pepper` on the api only, `protect`, `retainOnDelete`, deny-delete policy. Alarm
      `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). If the PM keeps the legacy expiry
      reminders: a heartbeat alarm on their job (missing > 26 h); the job itself is in the app.
-  5. **S-082 transactional:** no new route, listener or SES resource: `/v1` is on the existing target group, and the
-     api already has `ses:SendEmail` on both configuration sets. Alarms: `tx_email{result=ses_error}` > 1% of
+  5. **S-082 transactional:** no new route or listener: `/v1` is on the existing target group. If Q-A2 (a): the
+     configuration sets `pw-<env>-tx-tracking` and `pw-<env>-tx-no-tracking` (§6, with `SEND`), their ARNs added to
+     the api's `ses:SendEmail` grant and to the `ses-events` topic policy's `aws:SourceArn`, and two api env keys
+     (names from FE-108). Otherwise the api's existing grant on both sets is enough. Alarms: `tx_email{result=ses_error}` > 1% of
      `{result=accepted}` over 15 min (page); `tx_email{result=rate_limited}` > 0 in 3 consecutive 5-min periods
      (notify); `ses_busy{limiter=ses_tx}` as the existing `ses_busy` alarm. New plain env on api only if SA-61 makes the
      transactional sub-limit configurable (proposed name `SES_TX_RATE_PER_S`).
@@ -2332,6 +2346,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | infra-expert → system-architect (IE-54, SA-61) | `notes/system-architect-wave2-api.md` (8bf4848) | API keys and transactional note | Agree: SHA-256 without pepper, writer lookup, Postgres idempotency, redaction of bodies, per-officer limit, tags for events, Q-A1 (a). Disagree: SES tokens per message → per recipient. Q-A2 (a) shape: two transactional configuration sets with `SEND` (§6). Asked for an `api_key_auth{result}` metric. §1.4 items 5, 6, §6, §13 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-60) | `notes/system-architect-wave2-schedule.md` (b9a6e0a) | Schedule and progress note | Agree: 15 s DB poll (replaces my delayed-job proposal), 5-min scheduler re-upsert, timestamptz + offset + DB clock, counts from shards. Added: per-campaign failure isolation, lag alarm 2 min plus `scheduled_overdue` and a heartbeat (lag alone can't see a dead poller), re-upsert test, `SEND_STARTS_PAUSED` for restores (§8). §1.4 item 2 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-59) | `notes/system-architect-wave2-lists.md` (39abc94) | Lists note | Agree on the snapshot-as-import design, uploads, counts and logs. Asked: apply locks `FOR NO KEY UPDATE` (send's `FOR KEY SHARE` would hit the 10 s `lock_timeout`), upsert skips unchanged rows, CSV deleted at check, unapplied list imports purged after 7 days, `list_apply_ms`/`list_snapshot_ms` alarms. §1.4 item 4 updated |
 | 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
