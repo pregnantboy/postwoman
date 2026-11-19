@@ -9,6 +9,7 @@ import * as campaigns from '../campaigns/index.js';
 import type { Config } from '../config.js';
 import { type DbWriter, type Tx, withTx } from '../db/index.js';
 import { buildEmail } from '../providers/index.js';
+import * as recipients from '../recipients/index.js';
 import * as suppression from '../suppression/index.js';
 import { classifySendError, type SendClass } from './classify.js';
 import { applyStatusDeltas, type StatusChange } from './stats.js';
@@ -71,7 +72,7 @@ export interface ChunkResult {
 
 type Claimed = { id: string; attempt: number; recipient: string; params: Record<string, string> };
 type Outcome = { cls: SendClass | 'not_allowlisted'; messageId?: string; code?: string; detail?: string };
-type RunInfo = { status: string; campaign_id: string; owner_user_id: string; owner_email: string } & Record<'subject' | 'preview_text' | 'body_html' | 'from_name' | 'reply_to', string | null>;
+type RunInfo = { status: string; campaign_id: string; owner_user_id: string; owner_email: string; target_type: string; mailing_list_id: string | null } & Record<'subject' | 'preview_text' | 'body_html' | 'from_name' | 'reply_to', string | null>;
 
 const runState = async (db: DbWriter, runId: number) =>
   (await db.execute(sql`SELECT status, extract(epoch FROM stopped_at) * 1000 AS stopped_ms FROM campaign_runs WHERE id = ${runId}`)).rows[0] as
@@ -87,7 +88,7 @@ export async function sendChunk(deps: SendDeps, job: { runId: number; chunkNo: n
   const clock = deps.clock ?? { now: () => Date.now(), sleep };
   const [run] = (
     await db.execute(sql`
-      SELECT r.status, r.campaign_id, c.owner_user_id, u.email AS owner_email, t.subject, t.preview_text, t.body_html, t.from_name, t.reply_to
+      SELECT r.status, r.campaign_id, c.owner_user_id, c.target_type, c.mailing_list_id, u.email AS owner_email, t.subject, t.preview_text, t.body_html, t.from_name, t.reply_to
       FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id JOIN users u ON u.id = c.owner_user_id
       LEFT JOIN email_templates t ON t.campaign_id = c.id WHERE r.id = ${runId}`)
   ).rows as RunInfo[];
@@ -167,11 +168,12 @@ async function sendOne(deps: SendDeps, run: RunInfo, message: CampaignMessage, r
   // P-12 backstop: never send outside the allowlist, whatever got past the route.
   if (!allows(deps.allowlist, row.recipient)) return { cls: 'not_allowlisted', code: 'not_allowlisted' };
   // The test-send chain (R14), with this delivery's own unsubscribe link in the footer and the RFC 8058
-  // headers (S-070, SA-53 §3-§4). The scope is the officer's: suppression_policy's only scope for one-off
-  // imports in wave 1 (D-146 (a)).
+  // headers (S-070, SA-53 §3-§4). The scope is the campaign's: the list's for a list campaign, else the
+  // officer's (ADR 0003, SA-59 §8; L2).
+  const scope = recipients.scopeOf(run);
   const token = suppression.mintToken(deps.tokenKeys, {
-    scopeType: 'officer',
-    scopeId: Number(run.owner_user_id),
+    scopeType: scope.type,
+    scopeId: Number(scope.id),
     campaignId: Number(run.campaign_id),
     deliveryId: Number(row.id),
     recipient: row.recipient,

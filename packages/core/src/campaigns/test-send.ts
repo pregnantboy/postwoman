@@ -82,7 +82,7 @@ type Row = { importId: number; rowNo: number; recipient: string; params: Record<
  */
 async function rowFor(db: DbWriter, input: { campaignId: number; owner: { id: number }; rowNo?: number }): Promise<Row | null> {
   const keepDuplicates = await keepsDuplicates(db, input.campaignId);
-  const ref = { campaignId: input.campaignId, ownerId: input.owner.id, keepDuplicates };
+  const ref = { campaignId: input.campaignId, keepDuplicates };
   const found =
     input.rowNo !== undefined
       ? await recipients.recipientRow(db, { ...ref, rowNo: input.rowNo })
@@ -141,8 +141,8 @@ export async function previewEmail(
   const draft = await getDraft(deps.db, input.campaignId, input.owner.id);
   if (!draft) throw new AppError(404, 'not_found', 'Not found');
   if (!parses(draft.message)) throw new AppError(409, 'template_invalid', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}'); // the page's blocker wording (PM)
-  const row = (await recipients.importState(deps.db, input.campaignId)).ready ? await rowFor(deps.db, input) : null;
-  if (!row && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one that will receive the email');
+  // The CSV's row, or a list campaign's member (campaignSource); a missing rowNo is a 404 there.
+  const row = await rowFor(deps.db, input);
   const params = previewParams(await messageFields(deps.db, input.campaignId), row);
   const { subject, preheader, html } = themedFor(draft.message, params, deps.appOrigin);
   return { subject, preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
@@ -197,9 +197,10 @@ export async function sendTest(
   const refused = addresses.flatMap((a, i) => (black.has(a) ? [{ path: `body.to.${i}`, message: BLACKLISTED }] : []));
   if (refused.length) throw new AppError(400, 'blacklisted', BLACKLISTED, refused);
 
-  const { blockers, fields, state } = await draftBlockers(db, input.campaignId, draft.message, 'test');
+  const { blockers, fields, state, target } = await draftBlockers(db, input.campaignId, draft.message, 'test');
   let row: Row | null = null;
-  if (state.ready && !blockers.length) {
+  // A list campaign's fields come from its members (S-043).
+  if ((state.ready || target.type === 'list') && !blockers.length) {
     row = await rowFor(db, input);
     if (!row && fields.length) blockers.push({ code: 'no_receiving_rows' });
   }

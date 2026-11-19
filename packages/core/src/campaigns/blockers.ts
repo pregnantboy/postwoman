@@ -1,9 +1,10 @@
-import { imageHost, isAllowedImageSrc, SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type SendBlocker } from '@postwoman/contracts';
+import { imageHost, isAllowedImageSrc, SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type RecipientsTarget, type SendBlocker } from '@postwoman/contracts';
 import { imageSrcs } from '@postwoman/templating';
 import { emailRenderer } from '@postwoman/templating/template';
 import { plainText } from '@postwoman/templating/theme';
 import type { DbWriter } from '../db/index.js';
 import * as identity from '../identity/index.js';
+import * as lists from '../lists/index.js';
 import * as recipients from '../recipients/index.js';
 import { messageFields } from './index.js';
 
@@ -43,7 +44,9 @@ function messageBlockers(message: CampaignMessage): SendBlocker[] {
 export interface Blocked {
   blockers: SendBlocker[];
   /** The campaign's imports, as read for the check. */
-  state: Omit<RecipientsState, 'fields'>;
+  state: Omit<RecipientsState, 'fields' | 'target'>;
+  /** What the campaign sends to: its CSV, or a mailing list (S-043). */
+  target: RecipientsTarget;
   /** The fields the message uses. */
   fields: string[];
 }
@@ -56,11 +59,18 @@ export interface Blocked {
 export async function draftBlockers(db: DbWriter, campaignId: number, message: CampaignMessage, mode: 'test' | 'send'): Promise<Blocked> {
   const blockers = messageBlockers(message);
   const fields = await messageFields(db, campaignId);
-  const state = await recipients.importState(db, campaignId);
+  const [state, target] = await Promise.all([recipients.importState(db, campaignId), lists.targetOf(db, campaignId)]);
+  if (target.type === 'list') {
+    // A list is checked when it's uploaded, so there is no file to wait for; an empty one is no_receiving_rows.
+    const source = target.deleted ? null : await recipients.campaignSource(db, campaignId);
+    if (!source) blockers.push({ code: 'list_missing' });
+    for (const field of fields) if (source && field !== 'recipient' && !source.columns.includes(field)) blockers.push({ code: 'field_missing', field });
+    return { blockers, state, target, fields };
+  }
   if (state.pending?.status === 'processing') blockers.push({ code: 'recipients_checking' });
   else if ((mode === 'send' || fields.length) && !state.ready) blockers.push({ code: 'recipients_needed' });
   for (const field of fields) {
     if (state.ready && field !== 'recipient' && !state.ready.columns.includes(field)) blockers.push({ code: 'field_missing', field });
   }
-  return { blockers, state, fields };
+  return { blockers, state, target, fields };
 }

@@ -5,6 +5,7 @@ import type { Allowlist } from '../allowlist.js';
 import { type DbWriter, type Tx, withTx } from '../db/index.js';
 import * as delivery from '../delivery/index.js';
 import { AppError } from '../errors.js';
+import * as lists from '../lists/index.js';
 import * as recipients from '../recipients/index.js';
 import { draftBlockers } from './blockers.js';
 import { getDraft } from './index.js';
@@ -32,7 +33,8 @@ export interface SendInput {
 export function startSend(db: DbWriter, input: SendInput): Promise<SendStarted> {
   return withTx(db, async (tx) => {
     const checked = await checkSendable(tx, input);
-    const { runId, startedAt } = await beginRun(tx, input.campaignId, checked.importId);
+    const importId = await runImportFor(tx, input.campaignId, checked);
+    const { runId, startedAt } = await beginRun(tx, input.campaignId, importId);
     // Exactly these keys (P-5, plus `test` per D-106): never the subject, body, sender name, params, file name or addresses.
     await admin.audit(tx, {
       action: 'campaign.send_started',
@@ -40,7 +42,7 @@ export function startSend(db: DbWriter, input: SendInput): Promise<SendStarted> 
       actorIp: input.ip,
       resourceType: 'campaign',
       resourceId: input.campaignId,
-      details: { runId, ...checked },
+      details: { runId, ...checked, importId },
     });
     return { runId, status: 'sending', startedAt: startedAt.toISOString() };
   });
@@ -77,14 +79,15 @@ export async function checkSendable(tx: Tx, input: SendInput) {
   // The reads below run in this transaction, on the writer, so they see the locked state.
   const w = tx as unknown as DbWriter;
   const draft = (await getDraft(w, input.campaignId, input.owner.id))!;
-  const { blockers, state } = await draftBlockers(w, input.campaignId, draft.message, 'send');
-  const ref = { ownerId: input.owner.id, keepDuplicates: campaign.keep_duplicates };
+  const { blockers, state, target } = await draftBlockers(w, input.campaignId, draft.message, 'send');
   // A newer file still being checked blocks (recipients_checking); a failed one leaves the ready one in use (D-087).
-  const usable = state.pending?.status === 'processing' ? null : state.ready;
-  const { eligible: willReceive, notAllowlisted } = usable
-    ? await recipients.eligibleCount(w, { importId: usable.id, ...ref, allowlist: input.allowlist })
+  // A list campaign counts its members now, through the list's unsubscribes (SA-59 §7).
+  const usable = target.type === 'list' ? !target.deleted : state.pending?.status !== 'processing' && !!state.ready;
+  const source = usable ? await recipients.campaignSource(w, input.campaignId) : null;
+  const { eligible: willReceive, notAllowlisted } = source
+    ? await recipients.eligibleCountOf(w, { rows: source.rows, keepDuplicates: campaign.keep_duplicates, allowlist: input.allowlist })
     : { eligible: 0, notAllowlisted: 0 };
-  if (usable && !willReceive) blockers.push({ code: 'no_receiving_rows' });
+  if (source && !willReceive) blockers.push({ code: 'no_receiving_rows' });
   // Outside production, anyone outside the allowlist refuses the whole send (D-101 (2)).
   if (notAllowlisted) blockers.push({ code: 'not_allowlisted', count: notAllowlisted });
   // A test is recommended, not required (D-106): the officer may confirm sending without a current one.
@@ -97,11 +100,24 @@ export async function checkSendable(tx: Tx, input: SendInput) {
   return {
     version: campaign.version,
     hash: messageHash(draft.message, input.owner.email),
-    importId: usable!.id,
+    importId: source!.importId,
+    listId: source!.listId,
     willReceive,
     keepDuplicates: campaign.keep_duplicates,
     test: test === 'changed' ? ('outdated' as const) : test, // D-106: whether a current test was sent
   };
+}
+
+/**
+ * The import a run sends: the CSV's ready one, or for a list campaign its snapshot, made now (SA-59 §7):
+ * the list FOR KEY SHARE after the campaign, so a racing delete either waits or wins (L6). A list deleted
+ * since the checks is 409 send_blocked `list_missing`.
+ */
+export async function runImportFor(tx: Tx, campaignId: number, source: { importId: number; listId: number | null }): Promise<number> {
+  if (source.listId === null) return source.importId;
+  const id = await lists.startSnapshot(tx, campaignId, source.listId);
+  if (id === null) throw new AppError(409, 'send_blocked', "This campaign can't be sent yet", undefined, { blockers: [{ code: 'list_missing' }] });
+  return id;
 }
 
 /** The tail Send now and the scheduled start share (SA-60 §4): the run (`materialising`), then the campaign `sending`. */

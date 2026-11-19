@@ -150,6 +150,15 @@ describe('send processor', () => {
     expect(links.size).toBe(2); // per delivery
   });
 
+  it("S-043: a list campaign's links unsubscribe from the list, not the officer (L2, SA-59 §8)", async () => {
+    const { run, campaign } = await running(1);
+    const [{ id: list }] = await q(`INSERT INTO mailing_lists (owner_user_id, name) VALUES ($1, 'Flu') RETURNING id`, [owner]);
+    await q(`UPDATE campaigns SET target_type = 'list', mailing_list_id = $2 WHERE id = $1`, [campaign, list]);
+    await sendChunk(deps(), { runId: run, chunkNo: 0, lastAttempt: false });
+    const url = /<(https:[^>]+)>/.exec(fake.messages[0]!.headers.find((h) => h.Name.toLowerCase() === 'list-unsubscribe')!.Value)![1]!;
+    expect(suppression.readToken(tokenKeys, new URL(url).searchParams.get('t'))).toMatchObject({ scopeType: 'list', scopeId: Number(list) });
+  });
+
   it('S-033 row R: a foreign image a row value adds is removed and counted; the email still goes (D-134 (2))', async () => {
     const { run, campaign } = await running(3);
     await q(`UPDATE email_templates SET body_html = '<p>Dear {{name}}</p><img src="https://file.go.gov.sg/a.png">' WHERE campaign_id = $1`, [campaign]);

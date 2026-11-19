@@ -116,7 +116,7 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     expect(new Date(c.sent_at).toISOString()).toBe(started.startedAt);
 
     const [{ last_test_sent_hash: hash }] = await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id]);
-    expect((await audits(id)).map((r) => r.details)).toEqual([{ runId: started.runId, version, hash, importId, willReceive: 2, keepDuplicates: false, test: 'current' }]);
+    expect((await audits(id)).map((r) => r.details)).toEqual([{ runId: started.runId, version, hash, importId, listId: null, willReceive: 2, keepDuplicates: false, test: 'current' }]);
 
     const job = await jobs.getJob(`materialise-${started.runId}`);
     expect(job).toMatchObject({ name: 'materialise', data: { runId: started.runId } });
@@ -378,7 +378,7 @@ describe('schedule (S-054)', () => {
     expect((await api('GET', `/api/campaigns/${id}/run`)).status).toBe(404);
     expect(await read(await api('GET', `/api/campaigns/${id}`))).toMatchObject({ status: 'scheduled', scheduledAt });
     expect((await auditOf(id, 'campaign.scheduled')).map((r) => r.details)).toEqual([
-      { scheduledAt, version, hash: expect.any(String), importId: expect.any(Number), willReceive: 2, keepDuplicates: false, test: 'none' },
+      { scheduledAt, version, hash: expect.any(String), importId: expect.any(Number), listId: null, willReceive: 2, keepDuplicates: false, test: 'none' },
     ]);
     // Only a draft can be sent or scheduled; there is no one-click Send now on a scheduled campaign (D-155 (2) Q-S4).
     expect(await read(await send(api, id, version, { sendWithoutTest: true }))).toMatchObject({ code: 'already_sent', status: 'scheduled' });

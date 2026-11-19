@@ -8,11 +8,11 @@ const imp = (status: ImportSummary['status'], filename = 'flu-oct.csv'): ImportS
   id: 1, filename, status, rowCount: 3, error: status === 'failed' ? 'no_rows' : null, columns: ['recipient', 'name'], emptyCounts: {}, createdAt: '2026-10-20T02:42:00Z',
 });
 const review = (willReceive: number, fields: RecipientsReview['fields'] = []): RecipientsReview => ({
-  importId: 1, filename: 'flu-oct.csv', rowCount: 3, keepDuplicates: false,
+  importId: 1, listId: null, filename: 'flu-oct.csv', rowCount: 3, keepDuplicates: false,
   counts: { willReceive, invalid: 0, duplicate: 0, unsubscribed: 0, blacklisted: 0 },
   fields, otherColumns: [], invalidRows: [], firstRows: [],
 });
-const state = (ready: ImportSummary | null, pending: ImportSummary | null = null): RecipientsState => ({ ready, pending, fields: [] });
+const state = (ready: ImportSummary | null, pending: ImportSummary | null = null): RecipientsState => ({ target: { type: 'import' }, ready, pending, fields: [] });
 const test = (status: LastTest['status']): LastTest => ({ status, sentAt: status === 'none' ? null : '2026-10-20T02:42:00Z', to: [], rowNo: null });
 const written: CampaignMessage = { fromName: 'Ministry of Health', subject: 'Flu jab', bodyHtml: '<p>Hi</p>', replyTo: null, previewText: null };
 const blank: CampaignMessage = { fromName: null, subject: null, bodyHtml: null, replyTo: null, previewText: null };

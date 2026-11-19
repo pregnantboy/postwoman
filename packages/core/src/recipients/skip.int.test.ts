@@ -50,7 +50,7 @@ describe('one skip rule for Review and Resume', () => {
     );
 
     const reviewed = Object.fromEntries(
-      (await app.db.execute(recipients.classifiedRows(Number(importId), Number(owner)))).rows.map((r) => [r.recipient_normalised as string, r.status as string]),
+      (await app.db.execute(recipients.classifiedRows(Number(importId), { type: 'officer', id: Number(owner) }))).rows.map((r) => [r.recipient_normalised as string, r.status as string]),
     );
     const { runId } = await delivery.resumeCampaign(app.db, as);
     await delivery.materialise({ db: app.db, send, chunkSize: 50 }, runId);

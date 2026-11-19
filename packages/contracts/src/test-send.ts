@@ -28,7 +28,8 @@ export type TestBlockerCode =
   | 'recipients_needed' // the message has fields and there is no checked file (D-086)
   | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
   | 'field_missing' // a message field isn't a column in the file (D-083)
-  | 'no_receiving_rows'; // the message has fields and no row can receive the email
+  | 'no_receiving_rows' // the message has fields and no row can receive the email
+  | 'list_missing'; // the campaign's mailing list was deleted (SA-59 §8)
 export interface TestBlocker {
   code: TestBlockerCode;
   /** For field_missing. */

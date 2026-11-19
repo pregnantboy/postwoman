@@ -1,6 +1,6 @@
 import { WorkerPro, type JobPro } from '@taskforcesh/bullmq-pro';
 import type { Logger } from 'pino';
-import { campaigns, delivery, JOBS_QUEUE, recipients, type JobsQueue, type Redis } from '@postwoman/core';
+import { campaigns, delivery, JOBS_QUEUE, lists, recipients, type JobsQueue, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 /**
@@ -28,7 +28,19 @@ export function createJobsWorker({
     JOBS_QUEUE,
     async (job: JobPro) => {
       if (job.name === recipients.IMPORT_JOB) return recipients.runImport(imports, (job.data as { importId: number }).importId);
-      if (job.name === delivery.MATERIALISE_JOB) return delivery.materialise(materialise, (job.data as { runId: number }).runId);
+      if (job.name === delivery.MATERIALISE_JOB) {
+        const { snapshot } = await delivery.materialise(materialise, (job.data as { runId: number }).runId);
+        // A list campaign's copy of the list at send start (SA-59 §6.4, IE-54): rows as a property, never ids as dimensions.
+        if (snapshot) metric(logger, 'worker-jobs', 'list_snapshot_ms', snapshot.ms, {}, { rows: snapshot.rows });
+        return;
+      }
+      if (job.name === lists.LIST_APPLY_JOB) {
+        const t0 = Date.now();
+        const done = await lists.applyImport(reconcile.db, (job.data as { importId: number }).importId);
+        if (done) metric(logger, 'worker-jobs', 'list_apply_ms', Date.now() - t0, {}, done);
+        return;
+      }
+      if (job.name === lists.LIST_PURGE_JOB) return void (await lists.purgeList(reconcile.db, (job.data as { listId: number }).listId));
       if (job.name === delivery.RECONCILE_JOB) return reconcileTick(reconcile, logger);
       if (job.name === campaigns.SCHEDULED_SENDS_JOB) return scheduledTick(reconcile, logger);
       if (job.name === delivery.STOP_JOB) {
@@ -39,6 +51,8 @@ export function createJobsWorker({
       if (job.name === delivery.REDACTION_JOB) {
         const redacted = await delivery.redact(reconcile.db);
         if (redacted.length) logger.info({ campaigns: redacted.length }, 'recipient data deleted after 30 days');
+        const expired = await lists.expireUploads(reconcile.db);
+        if (expired) logger.info({ uploads: expired }, 'list uploads nobody saved, failed after 7 days');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'redaction' });
       }
       if (job.name === delivery.REPORT_DIGEST_JOB && retention) {
@@ -65,6 +79,10 @@ export function createJobsWorker({
       await recipients
         .abandonImport(imports, (job.data as { importId: number }).importId)
         .catch((e: Error) => logger.error({ err: e.message }, 'abandonImport failed'));
+    }
+    // An apply out of attempts fails its upload; the list is untouched, as the work is one transaction (SA-59 §6.4).
+    if (job?.name === lists.LIST_APPLY_JOB && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      await lists.abandonApply(reconcile.db, (job.data as { importId: number }).importId).catch((e: Error) => logger.error({ err: e.message }, 'abandonApply failed'));
     }
   });
   return worker;

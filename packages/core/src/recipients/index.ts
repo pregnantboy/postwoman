@@ -9,8 +9,9 @@ import { imports, mailingLists } from './schema.js';
 
 export { UNSUBSCRIBE_REASONS } from './schema.js';
 
-export { blacklisted, classifiedRows, SKIP_STATUS, suppressionJoins, csvCell, downloadRows, eligibleCount, eligibleRecipients, materialisedRecipients, recipientRow, recipientRows, review, ROWS_LIMIT } from './review.js';
-export { abandonImport, enqueueImport, failImport, IMPORT_JOB, lockCampaignImports, runImport, type ImportDeps } from './import.js';
+export { blacklisted, campaignSource, classifiedRows, memberRows, SKIP_STATUS, scopeOf, suppressionJoins, csvCell, downloadRows, eligibleCount, eligibleCountOf, materialisedRecipients, recipientRow, recipientRows, review, ROWS_LIMIT, type CampaignSource, type SkipScope } from './review.js';
+export { finishListImport } from './list-import.js';
+export { abandonImport, deleteImportRows, enqueueImport, failImport, IMPORT_JOB, lockCampaignImports, runImport, type ImportDeps } from './import.js';
 
 /** True if the officer owns this mailing list and it isn't deleted. Pass the writer (arch §5.4). */
 export async function ownsList(db: DbWriter, id: number, userId: number): Promise<boolean> {
@@ -58,9 +59,10 @@ export function startCampaignImport(
 
 /**
  * The campaign's ready import and a newer one still processing or failed (SA-23 P-14). Callers pass
- * the writer: the officer polls this seconds after the flip (arch §5.4).
+ * the writer: the officer polls this seconds after the flip (arch §5.4). A list campaign's send-start
+ * snapshot is not a file being checked, so it is never shown here (SA-59 §7).
  */
-export async function importState(db: DbWriter, campaignId: number): Promise<Omit<RecipientsState, 'fields'>> {
+export async function importState(db: DbWriter, campaignId: number): Promise<Omit<RecipientsState, 'fields' | 'target'>> {
   const rows = await db
     .select({
       id: imports.id,
@@ -73,7 +75,7 @@ export async function importState(db: DbWriter, campaignId: number): Promise<Omi
       createdAt: imports.createdAt,
     })
     .from(imports)
-    .where(and(eq(imports.campaignId, campaignId), inArray(imports.status, ['processing', 'ready', 'failed'])))
+    .where(and(eq(imports.campaignId, campaignId), inArray(imports.status, ['processing', 'ready', 'failed']), isNull(imports.sourceListId)))
     .orderBy(desc(imports.id));
   const summary = (r: (typeof rows)[number]): ImportSummary => ({
     ...r,

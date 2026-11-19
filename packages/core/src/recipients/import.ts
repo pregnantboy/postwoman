@@ -7,6 +7,7 @@ import { type DbWriter, type Tx, withTx } from '../db/index.js';
 import * as identity from '../identity/index.js';
 import type { UploadSource } from '../providers/index.js';
 import type { JobsQueue } from '../queues.js';
+import { finishListImport } from './list-import.js';
 
 // jobs:import (S-040, arch §6.1 step 1, SA-23 R3-R14, IE-20 §1.1). Streams the CSV from S3 into
 // import_rows in 10k-row transactions, marks duplicates in SQL, then flips the import to `ready`.
@@ -34,6 +35,16 @@ export interface ImportDeps {
   uploads: UploadSource;
   /** Tests only; the cap is IMPORT_MAX_ROWS (D-022). */
   maxRows?: number;
+}
+
+/** What a finished check found, for the campaign flip or the list finish. */
+export interface CheckResult {
+  columns: string[];
+  dataRows: number;
+  invalid: number;
+  duplicates: number;
+  emptyCounts: Record<string, number>;
+  etag: string | null;
 }
 
 export const IMPORT_JOB = 'import';
@@ -245,8 +256,9 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
   try {
     const { rows: got } = await lock.query<{ ok: boolean }>('SELECT pg_try_advisory_lock($1, $2) AS ok', [LOCK_IMPORT, importId]);
     if (!got[0]?.ok) throw new Error(`import ${importId} is running elsewhere`);
-    const [imp] = (await deps.db.execute(sql`SELECT campaign_id, s3_key, status FROM imports WHERE id = ${importId}`)).rows as {
-      campaign_id: string;
+    const [imp] = (await deps.db.execute(sql`SELECT campaign_id, mailing_list_id, s3_key, status FROM imports WHERE id = ${importId}`)).rows as {
+      campaign_id: string | null;
+      mailing_list_id: string | null;
       s3_key: string;
       status: string;
     }[];
@@ -278,7 +290,10 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
     if (lockLost) throw lockLost;
 
     const duplicates = await markDuplicates(deps.db, importId);
-    const superseded = await flip(deps.db, Number(imp.campaign_id), importId, { ...result, etag, duplicates });
+    // A list upload ends with its diff instead of the campaign flip (SA-59 §6.2).
+    const superseded = imp.mailing_list_id
+      ? (await finishListImport(deps.db, importId, { ...result, etag, duplicates }), [])
+      : await flip(deps.db, Number(imp.campaign_id), importId, { ...result, etag, duplicates });
     await deps.uploads.delete(imp.s3_key); // after the commit, so a retry never finds rows without a file (IE-20)
     for (const id of superseded) await deleteImportRows(deps.db, id);
   } finally {
@@ -316,12 +331,7 @@ function markDuplicates(db: DbWriter, importId: number): Promise<number> {
  * this ran) keeps the import it was sent with; this one is `superseded` (SA-23, SA-30 R3). Returns
  * the imports whose rows can go.
  */
-async function flip(
-  db: DbWriter,
-  campaignId: number,
-  importId: number,
-  r: { columns: string[]; dataRows: number; invalid: number; duplicates: number; emptyCounts: Record<string, number>; etag: string | null },
-): Promise<number[]> {
+async function flip(db: DbWriter, campaignId: number, importId: number, r: CheckResult): Promise<number[]> {
   return withTx(db, async (tx) => {
     await lockCampaignImports(tx, campaignId);
     const [me] = (await tx.execute(sql`SELECT status FROM imports WHERE id = ${importId}`)).rows as { status: string }[];

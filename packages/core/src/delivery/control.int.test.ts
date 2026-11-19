@@ -138,7 +138,7 @@ describe('Stop (SA-54 §3.1)', () => {
     const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id) VALUES ($1, 'initial', $2) RETURNING id`, [campaign, importId]);
     expect(await stopAgainst(Number(campaign), Number(run), () => materialise({ db: app.db, send, chunkSize: 50 }, Number(run)))).toEqual({
       status: 'materialising',
-      result: undefined,
+      result: { snapshot: null },
     });
     expect(await q(`SELECT c.status AS campaign, r.status AS run FROM campaigns c JOIN campaign_runs r ON r.campaign_id = c.id WHERE c.id = $1`, [campaign])).toEqual([
       { campaign: 'sent', run: 'done' },

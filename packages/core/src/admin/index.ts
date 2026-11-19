@@ -25,7 +25,9 @@ export const AUDIT_ACTIONS = [
   'campaign.halted',
   'campaign.deleted',
   'campaign.report_exported',
+  'campaign.target_set', // a list or the campaign's own CSV (S-043)
   'list.created',
+  'list.renamed',
   'list.members_imported',
   'list.member_removed',
   'list.deleted',

@@ -10,8 +10,9 @@ import {
   type StartedImport,
   type UploadUrl,
 } from '@postwoman/contracts';
-import { AppError, campaigns, recipients, type DbWriter, type JobsQueue, type Uploads } from '@postwoman/core';
+import { AppError, campaigns, lists, recipients, type DbWriter, type JobsQueue, type Uploads } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
+import { listRoutes } from './lists.js';
 import { noBody, noQuery, route } from './route.js';
 
 // S-040 CSV upload, straight to S3 (arch §6.1 step 1; legacy took the same two steps,
@@ -42,6 +43,8 @@ const rowsQuery = z
   })
   .refine((x) => [x.q, x.after, x.before].filter((v) => v !== undefined).length <= 1, 'Use one of q, after or before');
 const settingsBody = z.strictObject({ keepDuplicates: z.boolean() });
+const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const targetBody = z.union([z.strictObject({ type: z.literal('import') }), z.strictObject({ type: z.literal('list'), listId: id })]);
 
 /** The download's reason column, in the words the review shows. */
 const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns' } as const;
@@ -60,8 +63,12 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'get', path: '/api/campaigns/:campaignId/recipients', auth: 'session', access: ownCampaign, touch: false,
     params: idParam('campaignId'), query: noQuery, body: noBody,
     handler: async ({ params }, _req, res) => {
-      const [imports, fields] = await Promise.all([recipients.importState(db, params.campaignId), campaigns.messageFields(db, params.campaignId)]);
-      const state: RecipientsState = { ...imports, fields: fields.filter((f) => f !== 'recipient') };
+      const [imports, target, fields] = await Promise.all([
+        recipients.importState(db, params.campaignId),
+        lists.targetOf(db, params.campaignId),
+        campaigns.messageFields(db, params.campaignId),
+      ]);
+      const state: RecipientsState = { ...imports, target, fields: fields.filter((f) => f !== 'recipient') };
       res.set('Cache-Control', 'no-store').json(state);
     },
   });
@@ -113,7 +120,7 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     params: idParam('campaignId'), query: noQuery, body: noBody,
     handler: async ({ params }, req, res) => {
       const [keepDuplicates, messageFields] = await Promise.all([campaigns.keepsDuplicates(db, params.campaignId), campaigns.messageFields(db, params.campaignId)]);
-      const body: RecipientsReview | null = await recipients.review(db, { campaignId: params.campaignId, ownerId: req.user!.id, keepDuplicates, messageFields });
+      const body: RecipientsReview | null = await recipients.review(db, { campaignId: params.campaignId, keepDuplicates, messageFields });
       if (!body) throw new AppError(404, 'no_recipients', 'No checked recipients yet');
       res.set('Cache-Control', 'no-store').json(body);
     },
@@ -125,7 +132,7 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     params: idParam('campaignId'), query: rowsQuery, body: noBody,
     handler: async ({ params, query }, req, res) => {
       const keepDuplicates = await campaigns.keepsDuplicates(db, params.campaignId);
-      const page: RecipientRowsPage | null = await recipients.recipientRows(db, { campaignId: params.campaignId, ownerId: req.user!.id, keepDuplicates, ...query });
+      const page: RecipientRowsPage | null = await recipients.recipientRows(db, { campaignId: params.campaignId, keepDuplicates, ...query });
       if (!page) throw new AppError(404, 'no_recipients', 'No checked recipients yet');
       res.set('Cache-Control', 'no-store').json(page);
     },
@@ -136,7 +143,7 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'get', path: '/api/campaigns/:campaignId/recipients/download', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: downloadQuery, body: noBody,
     handler: async ({ params, query }, req, res) => {
-      const found = await recipients.downloadRows(db, { campaignId: params.campaignId, ownerId: req.user!.id, kind: query.kind, field: query.field });
+      const found = await recipients.downloadRows(db, { campaignId: params.campaignId, kind: query.kind, field: query.field });
       if (!found) throw new AppError(404, 'no_recipients', 'No checked recipients yet');
       const base = found.filename.replace(/\.csv$/i, '').replace(/[^\w.-]+/g, '-');
       const name = `${base}-${DOWNLOAD_NAMES[query.kind]}${query.field ? `-${query.field.replace(/[^\w.-]+/g, '-')}` : ''}.csv`;
@@ -169,6 +176,18 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       res.json(body);
     },
   });
+
+  // A list or the campaign's own CSV (S-043, SA-59 §7): drafts only, an absolute value, no version bump.
+  route(app, {
+    method: 'put', path: '/api/campaigns/:campaignId/recipients/target', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: targetBody,
+    handler: async ({ params, body }, req, res) => {
+      await lists.setTarget(db, { campaignId: params.campaignId, ownerId: req.user!.id, ip: req.ip ?? null, target: body });
+      res.json(body);
+    },
+  });
+
+  listRoutes(app, { db, uploads, jobs });
 
   // "Keep <old file>": a failed replacement is set aside on the server, so its error stays gone (D-087).
   route(app, {

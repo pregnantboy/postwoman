@@ -224,7 +224,7 @@ describe('recipients state (FE-30 polling, SA-23 P-14)', () => {
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.json()).toEqual({ ready: null, pending: null, fields: [] });
+    expect(await res.json()).toEqual({ target: { type: 'import' }, ready: null, pending: null, fields: [] });
     await q(`INSERT INTO email_templates (campaign_id, params) VALUES ($1, '{recipient,name,clinic}')`, [campaign]);
     expect((await state()).fields).toEqual(['name', 'clinic']);
   });

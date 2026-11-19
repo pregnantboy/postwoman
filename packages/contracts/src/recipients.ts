@@ -1,4 +1,5 @@
 // Recipients (S-040, S-041). Shapes shared by apps/api and apps/web.
+import type { RecipientsTarget } from './lists.js';
 
 /** Per-file cap for CSV uploads (D-022, arch §6.1), enforced in the presigned PUT signature. */
 export const UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
@@ -68,6 +69,8 @@ export interface ImportSummary {
  * one still processing or failed. The ready one stays in use until a newer one is ready (SA-23 P-14).
  */
 export interface RecipientsState {
+  /** A CSV of its own, or a mailing list (S-043); `ready` and `pending` are the CSV's either way. */
+  target: RecipientsTarget;
   ready: ImportSummary | null;
   pending: ImportSummary | null;
   /** Fields the saved message uses, `recipient` excluded: the columns the file needs besides `recipient`. */
@@ -103,7 +106,10 @@ export interface RecipientRow {
 }
 /** GET /api/campaigns/:campaignId/recipients/review; 404 `no_recipients` until an import is ready. */
 export interface RecipientsReview {
+  /** 0 for a list campaign: it has no import until it starts (S-043). */
   importId: number;
+  /** The list a list campaign sends to; `filename` is then its name and `rowCount` its members. */
+  listId: number | null;
   filename: string;
   rowCount: number;
   keepDuplicates: boolean;

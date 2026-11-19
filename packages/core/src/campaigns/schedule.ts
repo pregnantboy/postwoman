@@ -6,7 +6,7 @@ import * as delivery from '../delivery/index.js';
 import { AppError } from '../errors.js';
 import type { JobsQueue } from '../queues.js';
 import * as recipients from '../recipients/index.js';
-import { beginRun, checkSendable, lockOwnCampaign, type SendInput } from './send.js';
+import { beginRun, checkSendable, lockOwnCampaign, runImportFor, type SendInput } from './send.js';
 
 // Schedule, reschedule, cancel and the polled start (S-054; SA-60 as ruled in D-155 (2)). Postgres is the only
 // record of a schedule: a `jobs` scheduler polls for due campaigns every 15 s; there is no per-campaign job.
@@ -107,15 +107,16 @@ export function startScheduled(db: DbWriter, campaignId: number): Promise<{ runI
     await tx.execute(sql`SET LOCAL lock_timeout = '5s'`);
     await recipients.lockCampaignImports(tx, campaignId);
     const { rows } = await tx.execute(sql`
-      SELECT status, scheduled_at <= now() AS due,
+      SELECT status, scheduled_at <= now() AS due, mailing_list_id,
         (SELECT id FROM imports WHERE campaign_id = c.id AND status = 'ready') AS import_id
       FROM campaigns c WHERE id = ${campaignId} AND deleted_at IS NULL FOR UPDATE`);
-    const c = rows[0] as { status: string; due: boolean; import_id: string | null } | undefined;
+    const c = rows[0] as { status: string; due: boolean; import_id: string | null; mailing_list_id: string | null } | undefined;
     if (c?.status !== 'scheduled' || !c.due) return null;
-    // A scheduled campaign can't lose its file (the import flip refuses a non-draft), so this is a bug: the tick
-    // logs it every 15 s and scheduled_overdue pages.
-    if (!c.import_id) throw new Error('scheduled campaign has no ready import');
-    const importId = Number(c.import_id);
+    // A scheduled campaign can't lose its file (the import flip refuses a non-draft) or its list (delete refuses
+    // a scheduled one), so either is a bug: the tick logs it every 15 s and scheduled_overdue pages.
+    // A list campaign sends to whoever is on the list now (SA-59 §7).
+    if (!c.import_id && !c.mailing_list_id) throw new Error('scheduled campaign has no ready import');
+    const importId = await runImportFor(tx, campaignId, { importId: Number(c.import_id), listId: c.mailing_list_id ? Number(c.mailing_list_id) : null });
     const { runId } = await beginRun(tx, campaignId, importId);
     const { rows: lag } = await tx.execute(sql`
       SELECT (extract(epoch FROM sent_at - scheduled_at) * 1000)::bigint AS ms FROM campaigns WHERE id = ${campaignId}`);

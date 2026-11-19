@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type DbWriter, type Tx, withTx } from '../db/index.js';
+import * as lists from '../lists/index.js';
 import type { JobsQueue, SendQueue } from '../queues.js';
 import * as recipients from '../recipients/index.js';
 import { applyStatusDeltas, type StatusChange } from './stats.js';
@@ -54,14 +55,24 @@ export async function enqueueChunks(queue: SendQueue, runId: number, chunkNos: n
   }
 }
 
-type Run = { status: string; kind: string; campaign_id: string; import_id: string; queued_count: number; owner_user_id: string; keep_duplicates: boolean };
+type Run = {
+  status: string;
+  kind: string;
+  campaign_id: string;
+  import_id: string;
+  queued_count: number;
+  owner_user_id: string;
+  keep_duplicates: boolean;
+  target_type: string;
+  mailing_list_id: string | null;
+};
 /** The run's created_at, read in SQL: a JS Date would drop its microseconds. */
 const runCreatedAt = (runId: number) => sql`(SELECT created_at FROM campaign_runs WHERE id = ${runId})`;
 
 /** The run, locked, so two materialise executions of one run take turns (a redelivered stalled job). */
 async function lockRun(tx: Tx, runId: number): Promise<Run | undefined> {
   const { rows } = await tx.execute(sql`
-    SELECT r.status, r.kind, r.campaign_id, r.import_id, r.queued_count, c.owner_user_id, c.keep_duplicates
+    SELECT r.status, r.kind, r.campaign_id, r.import_id, r.queued_count, c.owner_user_id, c.keep_duplicates, c.target_type, c.mailing_list_id
     FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ${runId} FOR UPDATE OF r`);
   return rows[0] as Run | undefined;
 }
@@ -82,8 +93,9 @@ export interface MaterialiseDeps {
  * and counted (S-053). `recipient_count` counts every row, `queued_count` only those to send.
  * Nothing to send: the run is `done` and the campaign `sent`.
  */
-export async function materialise(deps: MaterialiseDeps, runId: number): Promise<void> {
+export async function materialise(deps: MaterialiseDeps, runId: number): Promise<{ snapshot: { rows: number; ms: number } | null }> {
   const { db, chunkSize } = deps;
+  const snapshot = await snapshotStep(db, runId);
   for (let after = 0; ; ) {
     const inserted = await withTx(db, async (tx) => {
       const run = await lockRun(tx, runId);
@@ -97,7 +109,7 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
         SELECT coalesce(max(import_row_no), 0)::int AS last FROM deliveries WHERE first_run_id = ${runId} AND queued_at = ${runCreatedAt(runId)}`);
       const { last } = rows[0] as { last: number };
       const done = run.queued_count;
-      const set = recipients.materialisedRecipients(Number(run.import_id), Number(run.owner_user_id), run.keep_duplicates);
+      const set = recipients.materialisedRecipients(Number(run.import_id), recipients.scopeOf(run), run.keep_duplicates);
       // Skipped rows take chunk_no -1, which no send job claims, so chunks stay full (SA-53 §8).
       const { rows: written } = await tx.execute(sql`
         WITH ins AS (
@@ -139,6 +151,31 @@ export async function materialise(deps: MaterialiseDeps, runId: number): Promise
   });
   // After the commit (arch §6.5); a crash here is healed by the reconciler (P-10).
   if (chunks) await enqueueChunks(deps.send, runId, Array.from({ length: chunks }, (_, i) => i));
+  return { snapshot };
+}
+
+/**
+ * A list campaign's first step (SA-59 §7): its send-start snapshot import is still empty, so copy the
+ * list into it, in one transaction taking the flip lock, the campaign, then the run (the one lock order,
+ * D-155 (2)). A crash rolls it back and the redelivered job does it again. Null for a CSV campaign, or
+ * a snapshot already filled.
+ */
+async function snapshotStep(db: DbWriter, runId: number): Promise<{ rows: number; ms: number } | null> {
+  const t0 = Date.now();
+  const [r] = (await db.execute(sql`
+    SELECT r.campaign_id FROM campaign_runs r JOIN imports i ON i.id = r.import_id
+    WHERE r.id = ${runId} AND r.status = 'materialising' AND i.source_list_id IS NOT NULL AND i.status = 'processing'`)).rows as { campaign_id: string }[];
+  if (!r) return null;
+  const filled = await withTx(db, async (tx) => {
+    await recipients.lockCampaignImports(tx, Number(r.campaign_id));
+    await tx.execute(sql`SELECT 1 FROM campaigns WHERE id = ${r.campaign_id} FOR NO KEY UPDATE`);
+    const run = await lockRun(tx, runId);
+    if (run?.status !== 'materialising') return null;
+    return lists.fillSnapshot(tx, Number(run.import_id));
+  });
+  if (!filled) return null;
+  for (const id of filled.superseded) await recipients.deleteImportRows(db, id);
+  return { rows: filled.rows, ms: Date.now() - t0 };
 }
 
 /**
@@ -162,7 +199,7 @@ async function requeueBatch(tx: Tx, runId: number, run: Run, last: number, chunk
     cls AS (
       -- Review's own skip rule (recipients.suppressionJoins), so Resume can't drift from it (SA-57).
       SELECT o.*, coalesce('skipped_' || ${recipients.SKIP_STATUS}, 'queued') AS new
-      FROM o ${recipients.suppressionJoins(sql`o.recipient`, run.owner_user_id)}),
+      FROM o ${recipients.suppressionJoins(sql`o.recipient`, recipients.scopeOf(run))}),
     num AS (
       SELECT cls.*, CASE WHEN new = 'queued' THEN (${run.queued_count} + count(*) FILTER (WHERE new = 'queued') OVER (ORDER BY import_row_no) - 1) / ${chunkSize} ELSE -1 END AS chunk
       FROM cls)
