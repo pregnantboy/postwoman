@@ -302,7 +302,7 @@ It replaces Inter and Fraunces (D-114 keeps it unless the human says otherwise).
 |---|---|---|---|
 | Count | 3.583rem (2.488rem in the sheet, 2.986rem on status) | 700, -0.04em | the To count on the envelope, "4,812 recipients" |
 | Title | 2.074rem | 600, -0.025em | the page h1 (campaign name), the status headline |
-| Sheet title | 1.728rem | 600 | "Send this campaign now?", every dialog title, the sign-in card's h1 |
+| Sheet title | 1.728rem | 600 | "Send this campaign?", every dialog title, the sign-in card's h1 |
 | Section | 1.2rem | 600 | Test, Send, the letter's subject line |
 | Body | 1rem / 1.55 | 400 | everything else, never smaller in running text |
 | Label | 0.875rem | 400, muted | dt labels (From, To, Subject), help, "Saved at 10:51 am SGT" |
@@ -353,10 +353,13 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   Send (full width), then Go back (D-117 (6)). Send is the top button. The title wraps rather than clips. The test
   dialog keeps its max height at every width: its body scrolls and its footer stays pinned.
 - **Status page:** `minmax(0, 1fr) 300px`. Left: the postmarked envelope (from, to and postmark in one row), the
-  headline, the counts and "What you sent" (the email for a named row). One sr-only `role="status"` paragraph carries
-  the live announcements. Right: Subject, Last test and the times. Under 60rem the postmark moves under the address
-  block. Under 40rem the counts table stacks each row (status and count on one line, meaning below).
-- **320 px:** nothing scrolls sideways. Every button label stays on one line. The count may drop to 2.488rem.
+  headline, the counts, "Not sent to", "What each status means" and "What you sent" (the email for a named row). One
+  sr-only `role="status"` paragraph carries the live announcements. Right: the times only (Started, Stopped or Halted,
+  and Updated while the run is live; UX-68). Under 60rem the postmark moves under the address block. Under 40rem the
+  counts table keeps status and count on one line.
+- **320 px:** nothing scrolls sideways. Button labels stay on one line, except a full-width sheet button whose label
+  is longer than the sheet (Schedule for 4,812 recipients), which wraps inside it (FE-111). The count may drop to
+  2.488rem. Every sheet stays inside the window and its body scrolls (FE-117).
 - **Rhythm:** more space above a heading than below it. Parts of the envelope are separated by 24 px.
 
 ## Elevation & Depth
@@ -402,9 +405,10 @@ Every interactive component has eight states: default, hover, `:focus-visible` (
 instant), active (1 px down), unavailable, loading, error and success where they apply.
 
 ### Shell, masthead and footer
-- **Top bar:** on the paper, 56 px, 1 px rule below. The mark and "Postman", the "Campaigns" link (current page: a
-  2 px navy underline, also on `/campaigns/:id`, V-7), and at the right the officer's email and "Sign out". Under
-  40rem the email hides and Sign out stays.
+- **Top bar:** on the paper, 56 px, 1 px rule below. The mark and "Postman", the links Campaigns, Mailing lists and
+  API keys (current page: a 2 px navy bottom border on that link only, also on `/campaigns/:id`, V-7; a border, not a
+  shadow, so forced colours keep it, FE-121), and at the right the officer's email and "Sign out". Under 40rem the
+  email hides, the mark and Sign out share row 1 and the links move to row 2.
 - **Masthead:** the gov.sg masthead appears only on signed-out and citizen-facing pages, above everything (V-6,
   D-077). It is never on the officer's signed-in screens. Its greys (`#f0f0f0`, `#333`, `#555`) and 0.8125rem text are
   gov.sg's spec, not ours (`shell.tsx`), and stay outside the palette.
@@ -439,13 +443,13 @@ Every state below is drawn in `campaign-v4.html#<state>` with renders in `shots/
 
 | Field | Empty | Done | Other states |
 |---|---|---|---|
-| From | "Add the sender name citizens will see, as "Name via Postman"." with Add sender (Next once To is done) | "**Ministry of Health via Postman** Replies go to …" with Edit sender | Editing in place (`from-edit`): Sender name with the live "Recipients see: …", Replies go to, Save (filled, the only explicit Save, D-095) and Cancel; the row's actions hide while it edits. Error above the field (`from-error`). Leaving with unsaved changes asks "Leave without saving?" (`leave`) |
-| To | "Nobody yet. Upload a CSV file with a column named recipient." with Upload recipients (Next) | the kraft pill "**4,812 recipients** from flu-oct.csv" and "390 rows left out", with Review and Upload a different file | `uploading` (file, size, 60%, progress, the keep-open hint, Cancel upload); `checking` ("Checking rows… N checked so far. You can keep working." as `role="status"`, with Upload a different file); the six `to-error-*` (the error as `role="alert"` with id `to-flag-<state>`, `tabindex="-1"`, with Upload a different file outlined); `flagged` (pill plus "Message uses {{clinic}}, which isn't in your recipients."); `nobody`; `newer-checking`; `newer-failed` (Keep flu-oct.csv and Upload a different file) |
+| From | "No sender yet." with Add sender (Next once To is done) | "**Ministry of Health via Postman** Replies go to …" with Edit sender | Editing in place (`from-edit`): Sender name with the live "Recipients see: …", Replies go to, Save (filled, the only explicit Save, D-095) and Cancel; the row's actions hide while it edits. Error above the field (`from-error`). Leaving with unsaved changes asks "Leave without saving?" (`leave`) |
+| To | "Nobody yet." with Choose recipients (Next) | the kraft pill "**4,812 recipients** from flu-oct.csv" or "**4,782 recipients** from the list Flu jab reminders" (`list-ready`, S-043), with Review and Change recipients | `uploading` (file, size, 60%, progress, "Keep this page open until the upload finishes.", Cancel upload); `checking` ("Checking rows… N checked so far." as `role="status"`, with Upload a different file); the six `to-error-*` (the error as `role="alert"` with id `to-flag-<state>`, `tabindex="-1"`, with Upload a different file outlined); `flagged` (pill plus "Message uses {{clinic}}, which isn't in your recipients."); `nobody`; `newer-checking`; `newer-failed` (Keep flu-oct.csv and Upload a different file) |
 | Subject | empty input | the subject as plain text, fields typed as `{{name}}` | `message-malformed`: the field error above the input, `aria-invalid`, focus landing `#msg-flag-subject` |
 | Preview text | "(optional)" under the label; empty input with its hint | the text | none of its own; a malformed field here uses the same error as Subject with "(in the preview text)" |
 
-**Title bar.** The saved line is "Draft created at 10:12 am SGT" (new), "Saving…", "Saved at 10:51 am SGT" with a
-success tick, or the autosave failure (below). Rename is a quiet button after it. "Preview and test" is always
+**Title bar.** The saved line is empty for a draft never edited, then "Saving…", "Saved" with a success tick, or "We
+couldn't save. Check your connection." with Try again (UX-68: no time). Rename is a quiet button after it. "Preview and test" is always
 available except during a conflict. Send is the filled primary only when nothing blocks it; otherwise it is
 `aria-disabled`, described by `#send-why`, whose text is `sendReason()` verbatim (for example "To send: add
 recipients, a sender name and a message.", "Wait for your recipients to be checked.", "Fix the flagged section first:
@@ -586,41 +590,50 @@ mistake?" and Subscribe me back), the reason errors and thanks, subscribed, back
 "Another reason" is checked (`:has()`; older browsers always show it). The citizen's address is never shown; a blank
 sender name drops out of the sentences. Notes in the card stretch to its width.
 
-### Upload dialog (`/campaigns/:id#upload`)
-Opened by Upload recipients or Upload a different file. A `role="dialog"` sheet titled "Upload recipients" (or
-"Upload a different file", with the note that the current file stays until the new one is checked). It holds the
-columns line, the drag-and-drop zone with Choose file, the limits line, the sample-file link, "Choosing a file starts the upload and closes this. The To row shows its progress." and Cancel. Errors the browser finds before uploading (an Excel file, not a CSV, over 200 MB, no recipient column in the first
-line) show as a danger note at the top of the body and take focus. Everything found after the file is chosen (too many
-rows, unreadable, not UTF-8, no rows, our side) and an upload that stops on the network show on the To row instead,
-with "Upload a different file". The row's error is `role="alert"`, so it is announced, and it takes focus only if
-focus is still in the To row (FE-61 part 3). **Focus:** opens on Choose file; Escape and Cancel
-close it and return focus to the button that opened it; choosing a file starts the upload, closes the dialog and moves
-focus to the To row (`#sec-to`), whose status line announces the progress.
+### Choose recipients dialog (`/campaigns/:id#upload`; S-043, UX-62, FE-116)
+Opened by Choose recipients (empty To) or Change recipients. A `role="dialog"` sheet, 50rem, inside the window with a
+scrolling body. Two radio cards: "A mailing list" and "A CSV file, for this campaign only"; the mailing list is chosen
+when the officer has any lists (D-155), otherwise "None yet. Create a list". Unselected cards are card paper with a
+1 px rule; the selected one is navy soft with a 2 px navy border (UX-66).
+- **A mailing list:** Search your lists, then a table of List, Recipients and Columns with a radio per row. A list that
+  lacks a field the message uses shows a warning line, "No name, clinic or date column", and can still be chosen. The
+  primary is "Use <list>". Loading is skeleton rows; a failed load is a danger note with Try again.
+- **A CSV file:** "Columns needed:" with the message's field chips, the drop zone with Choose file and "CSV, up to
+  1,000,000 rows and 200 MB", and "Download a sample file". With Change recipients on a CSV campaign, the note "<file>
+  stays in use until the new file is checked." Errors the browser finds (Excel, not a CSV, over 200 MB, no recipient
+  column) are a danger note at the top with a title and a one-sentence fix, and take focus. Errors found after the
+  file is chosen show on the To row with "Upload a different file" (one sentence each, UX-68).
+- **Focus:** opens on the selected card; Escape and Cancel return focus to the button that opened it; choosing a file
+  starts the upload, closes the dialog and moves focus to `#sec-to`.
 
 ### Review panel (`/campaigns/:id#review`)
-Opened by Review recipients. A `role="dialog"` right-hand drawer titled "Recipients", with Close at the top and Done
-pinned at the bottom. Its body holds the whole review: the count block (with Upload a different file), Left out with
-the four counts and the opened invalid-rows table (Row, recipient, Why we can't send), zero categories ("None in your
-file."), Keep repeated addresses with its save error, Fields in your message (found, empty rows, missing), "Other
-columns in your file, not used in the message", and "Check a few recipients" with Find a recipient and the first 5.
-At 320 the counts come first, and the long tables (invalid rows, the first 5) are collapsed behind their View
-buttons. As built (FE-91..FE-93): table rows stack under 40rem with visible "Row", "Status" and column prefixes;
-a table card that can scroll sideways is a labelled, focusable region. In Fields in your message, found is a success
-check, empty a warning triangle, and missing a danger circle-alert, so they differ by shape. "Keep repeated
-addresses" is a card (card paper, 1 px rule, 6 px radius, 16 px padding) with a 20 px navy checkbox in a 44 px row, the
-label 600, the hint muted and its save error inside. **Focus:** opens on the panel's heading; Tab stays inside; Escape, Close and Done close it and return focus to Review
-recipients; Back in the browser closes it (the hash is history).
+Opened by Review. A `role="dialog"` right-hand drawer titled "Recipients", with Close at the top and Done pinned at the
+bottom. Its body (UX-68: label and number, meanings on demand):
+- The count block: "Will receive", the count, "from <file>" or "from the mailing list <list>", and Change recipients.
+- "Left out (N)": rows of label, action and number (Invalid addresses with View; Repeated, Unsubscribed and Bounced or
+  spam before with Download (CSV)); zero rows show 0. A list campaign shows only Unsubscribed from this list and
+  Bounced or spam before, and the info line "Sends to whoever is on the list when sending starts." beside them
+  (SA-65). The meanings are one "What these mean" disclosure under the table.
+- Keep repeated addresses (CSV only): a card with a 20 px navy checkbox, "One email per row. Only when each row is a
+  different message.", and its save error.
+- "Fields in your message": a chip per field with a success check, a warning triangle ("41 rows empty. Download (CSV)")
+  or a danger circle-alert ("not in your file. Add the column and upload again, or edit the message."), so they differ
+  by shape.
+- "Check a few recipients": Find a recipient and the first 5, captioned "First 5 of N. Row 1 is your header."
+Table rows stack under 40rem with visible prefixes; a sideways-scrolling table card is a labelled, focusable region.
+**Focus:** opens on the heading; Tab stays inside; Escape, Close and Done return focus to Review; Back closes it.
 
 ### Stamp (status)
 A small perforated badge beside the title: Draft. It never takes focus or hover, and has `cursor: default`. Screen readers get a "Status: "
 prefix. In the campaign list the same statuses are **chips**: Draft (paper deep, ink), Sending (navy soft, navy),
-Sent (success soft, success, check icon), Sent with problems (warning soft, warning, warning icon). The chip is one
-shared component (FE-70).
+Scheduled (navy soft, navy, no icon; its Sent cell reads "Starts <date, time> SGT"), Sent (success soft, success,
+check icon), Sent with problems (warning soft, warning, warning icon). The chip is one shared component (FE-70). The
+list's status filter offers Scheduled (S-054).
 
 ### Postmark (outcome)
 Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (warning) "Sent with problems, 30 Oct
 2026, 11:04 am SGT". Sent (success) for 9d and for 9e below the D-110 (3a) threshold (D-111 (6)). Starting (navy)
-"Starting". Nobody left (9f) uses Sent. Stopping (navy) "Stopping, <date>, <time>"; Stopped and Halted (warning)
+"Starting". Scheduled (navy) "Scheduled, <date>, <time> SGT" (S-054). Nobody left (9f) uses Sent. Stopping (navy) "Stopping, <date>, <time>"; Stopped and Halted (warning)
 "Stopped" or "Halted" with the stop time (UX-58, FE-98).
 
 ### Stop, Resume, Halted and the report (S-055, S-057, S-062; UX-58, FE-98; `ux/redesign/envelope/status.html`)
@@ -638,12 +651,75 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
 - **Errors:** a real error answer keeps the sheet open with the danger note ("Sending carries on." / "Nothing was
   sent."). No reply closes the sheet, refetches, and focuses an info note "We didn't hear back. Check the status below
   before trying again." A 409 race closes and refetches with no error.
-- **Report:** Download report is a plain `<a download>` on Sent, Stopped and Halted, with "The report is a CSV file of
-  every recipient and what happened to their email. Available until <date>." (the latest run's finish plus 30 days).
-  After deletion: "The report and every recipient's details were deleted on <date>, 30 days after sending. The counts
-  below stay." The preview's row line and "N left out when you reviewed it" go.
-- **Counts table:** the queued row is "Waiting to send" (as the report CSV); a "Not sent" row ("Held when sending stopped. Resume sends these."), status page only; in Stopped
-  and Halted the Failed row adds "Resume tries these again."
+- **Report:** Download report is a plain `<a download>` on Sent, Stopped and Halted, with "Available until <date>"
+  under it (the latest run's finish plus 30 days; SA-65). After deletion: "The report and recipient details were
+  deleted on <date>, 30 days after sending. The counts below stay." The preview's row line goes.
+- **Counts table (S-061):** Status and Emails only; the queued row is "Waiting to send" (as the report CSV), a "Not
+  sent" row holds what Stop held. Failed counts only emails Postman tried to send; Total and "of M" exclude people
+  skipped at the start (D-102 (7) as amended, D-155). Under it, "Not sent to" (Invalid address, Unsubscribed or
+  bounced before; hidden when both are 0, and Invalid hidden for a list campaign), then one "What each status means"
+  disclosure with every row's meaning, including "Resume tries these again." for Failed. Never a number before the
+  first run response (L17).
+
+### Scheduled campaign (S-054; UX-63, FE-110; `status.html` scheduled states)
+- **Scheduling** is the send sheet's "When to send": Now (default) or At a time I choose, with native Date and "Time
+  (SGT)" inputs (step 60, default the next whole hour) read as SGT and sent with +08:00. Under them, "Starts <date,
+  time> SGT, in N hours." (`role="status"`). For a list campaign with a chosen time only: "Sends to whoever is on the
+  list when sending starts." (D-156 second addendum). The stamp reads "Starts 20 Nov 9:00 am"; the primary "Schedule
+  for 4,812 recipients" (no icon); the footer line "You can change the time or cancel until it starts." A past time:
+  "Choose a time after <now> SGT today." above the inputs. No reply: "We didn't hear back, so we don't know if it was
+  scheduled." / "Try again. It won't be scheduled twice."
+- **Scheduled page:** the status page with a Scheduled postmark, "Scheduled for <date, time> SGT", "To edit the email,
+  cancel the schedule first.", Change time and Cancel schedule (both secondary), and "What you're sending". No run, no
+  counts, no side Starts row (the headline has it, UX-66). At the time it shows Starting by itself and polls every 5 s.
+- **Change time:** an alertdialog sheet (as Stop), Go back focused; Date and Time (SGT), the Starts line, Save new time.
+- **Cancel schedule:** "Cancel the schedule?", "It won't send on <time>. It goes back to draft.", Keep the schedule and
+  the primary Cancel schedule. Afterwards the compose window, announcing "Schedule cancelled. This campaign is a draft
+  again."
+- **Races:** a 409 already_started closes the sheet onto Starting with a focused note ("Sending started before your
+  cancel reached us…" or "…your new time reached us…"); 409 not_scheduled reloads onto the draft with "This schedule
+  was already cancelled, so the campaign is a draft again."
+
+### Mailing lists (`/lists`, `/lists/:id`; S-042, UX-62, FE-116; `lists.html`)
+- **Index:** the campaign list's anatomy: h1 and "Create a list", Search by list name, a table of Name, Recipients,
+  Unsubscribed, Last updated and Used by ("Scheduled: <campaign>", "Sending: <campaign>", "1 draft", "Not in use").
+  Empty: the blank envelope, "Save people you email often as a list" and Create a list. Create asks only for the name.
+- **A list:** h1 with Rename; Add recipients (primary), Replace all recipients (upload icon) and Remove recipients
+  (minus icon). The envelope's To block: "On this list", the count, "27 unsubscribed". Tabs Recipients and
+  Unsubscribed (the second with "Campaigns to this list skip them, even if a later upload includes them."), Find a
+  recipient (exact address), Previous and Next pages (keyset, no page numbers). The side: Columns (chips), Used by,
+  Recent campaigns, Created, Updated, and a quiet danger "Delete list". Under 1024 px the side comes before the members.
+- **Add, Replace, Remove:** one 50rem sheet. Upload a CSV file or Paste email addresses ("One per line. Pasted
+  recipients have no fields."). Checking shows "N rows checked so far". Then a counted summary that adds up to the
+  file's rows; for Replace, "On the list but not in your file" is its own group with "Removed from the list"; for
+  Remove, an unsubscribed person is a line inside "On the list" (UX-66). Rows: label, short line, number; amber for
+  removed and invalid. "After this, the list has N recipients." and any column change. The primary states the change
+  ("Add 120 recipients", "Remove 192 and add 350", "Remove 3 recipients"); Replace adds "192 people will be removed
+  from the list." beside it (SA-65). Nothing changes until Save.
+- **Applying:** the sheet closes and the list shows "Saving your changes to this list… A large list can take a minute."
+  with the three change buttons hidden, also after a reload. list_changed: "This list changed after your file was
+  checked. Nothing was saved." with Check the file again.
+- **Delete:** an alertdialog: "This deletes the list and its N recipients. You can't undo this." and the draft line;
+  Keep the list and a danger Delete list. Blocked by a scheduled or sending campaign: "You can't delete this list yet",
+  the campaign and its time, "Cancel its schedule first, or wait until it has sent.", and Go to <campaign>. list_busy:
+  "This list is being updated, so it wasn't deleted."
+
+### API keys (`/settings/api-keys`; S-080, UX-64, FE-121; `api-keys.html`)
+- **Page:** h1 and "Create an API key"; "Keys let your agency's systems send email through Postman. Each works for 6
+  months."; a warning note naming any key that expires within 30 days with the rotation steps; a table of Label, Key
+  (`pw_…` and the last 5, mono), Expiry (chip: plain "Expires <date>", warning "Expires in N days", danger "Expired
+  <date>"), Last used ("Never", minute-grained), Contacts, and Edit with a quiet Delete that turns danger on hover and
+  focus (UX-66). Empty: the blank envelope, "No API keys yet" and the button.
+- **Create:** Label ("Name the system and where it runs.", max 255) and Contacts ("Who looks after the system. One per
+  line, up to 10.").
+- **The key, shown once:** an alertdialog with no close; Escape and the backdrop do nothing. "This is the only time
+  you'll see this key." note, the whole key in a read-only mono box that grows to fit (spellcheck, autocomplete and
+  autocorrect off; no form), Copy key ("Copied" and a status line, or "Couldn't copy. The key is selected: press Ctrl+C
+  (⌘C on a Mac)."), and "I've saved this key somewhere safe". Done is unavailable until it's ticked; pressed unticked
+  it shows "Tick the box to show you've saved the key." and focuses the box. The key lives only in the dialog's state.
+- **Delete:** names the key and its last use; "A system using this key stops being able to send email as soon as you
+  delete it. You can't undo this." (SA-65); Keep the key and a danger Delete key.
+
 
 ### Preview sheet (in Preview and test)
 The email preview drawn as a sheet of paper inside the Preview and test dialog: card paper, a 1 px rule, a slight
@@ -653,8 +729,9 @@ no preview beside the compose window (D-119).
 
 ### Send sheet (dialog)
 An alert dialog, `role="alertdialog"`, focus on Go back when it opens, backdrop clicks ignored. Order: title, error
-(if any, `tabindex="-1"`, takes focus), the envelope (From, Replies go to, To with the count and file, a "Starts now"
-stamp), then a dl of Campaign, Subject and Last test, then the D-106 note and checkbox when there's no current test,
+(if any, `tabindex="-1"`, takes focus), the envelope (From, Replies go to, To with the count and the file or list, a
+"Starts now" or "Starts <date> <time>" stamp), "When to send" (see Scheduled campaign), then a dl of Campaign, Subject
+and Last test (the time only, UX-68), then the D-106 note and checkbox when there's no current test,
 then a footer with Go back, "Emails already sent can't be taken back. You can stop the rest." (D-148) (600, ink) and Send. The
 summary is described with `aria-describedby` on the list and the note, never inside `AlertDialogDescription` (Known
 issue 1). Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` §2.
@@ -662,8 +739,8 @@ issue 1). Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engi
 ### Preview and test dialog
 Replaces the test dialog (D-119). Same sheet shape: card, `--shadow-sheet`, body scrolls; there is no pinned footer
 (D-123 R4, replacing D-117 (8)). It remembers addresses per browser (D-110 (3c)) and tests the row being previewed.
-Its 21 states are in `preview-test.html`, including `max` ("You've added 5 addresses, the most for one test.", Add
-hidden) and `refused` (D-102 (10)'s text under the address). Layout and behaviour: Layout, "Preview and test".
+Its states are in `preview-test.html`, including `max` (Add hidden; the "Up to 5" hint says why), `partial` (an amber
+warning note: "Test sent to <addresses>." then "Not sent to <address>. Check the address and try again.") and `refused` (D-102 (10)'s text under the address). Layout and behaviour: Layout, "Preview and test".
 
 ### Notes and errors
 - **Info note:** navy soft, 1 px navy, info icon. Examples: "No test sent yet." and "Test environment".
@@ -676,7 +753,8 @@ hidden) and `refused` (D-102 (10)'s text under the address). Layout and behaviou
 Card with 1 px rule rows. The head row sits on paper deep in muted 400. Row headers are 600. Counts are 600 and
 right-aligned in tabular figures. Problem rows (bounced, reported as spam, failed, unconfirmed, when non-zero) have a
 warning-soft background and a warning icon before the status word. Zero rows stay, in muted. Total comes last.
-"What it means" sits in every row. Under 40rem rows stack.
+Meanings are never a column: one "What each status means" or "What these mean" disclosure under the table (UX-68).
+Under 40rem rows stack.
 
 ### Inputs
 Card fill, 1 px rule strong, 4 px radius, 40 px high (the same height as the button beside it). Focus: navy ring,
@@ -747,7 +825,10 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 - **Do** give every header field the same anatomy: label left, value, actions in the same right-hand spot.
 - **Do** show the stamp and postmark as text with a "Status: " prefix for screen readers.
 - **Do** keep running text on smooth card paper. The rough texture is for the page ground only.
-- **Do** say "SGT" after every time and name the file with every count.
+- **Do** say "SGT" after every time and name the file or list with every count.
+- **Do** say each fact once per screen, numbers as label and value, errors in one sentence with the fix, and empty
+  states as one line and the button (D-156, UX-68). Keep visible only short format hints and the sentences that guard
+  an irreversible action, a legal duty or data loss (SA-65).
 
 ### Don't:
 - **Don't** fill any button but the one primary with navy, and never make Test look like a warning (D-106 (5)).
