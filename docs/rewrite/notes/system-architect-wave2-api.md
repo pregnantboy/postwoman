@@ -205,12 +205,12 @@ limit by SQL (audited), as legacy did by hand.
   are dropped), all or nothing, from `rl:ses:other` (90/s at 500/s, D-028), shared with OTP, test sends and digests; waits up
   to 2 s, then 503 `service_unavailable` with `Retry-After: 1`, row `error_code` `Error 503: Not sent`. Campaigns keep their
   own 80% through the BullMQ limiter, so a transactional burst can't slow a campaign, nor the reverse.
-- **OTP keeps a floor** (IE-56, infra.md §1.4 item 7): one bucket, `rl:ses:other`, whose take script takes n tokens only
-  if at least `floor` remain after. Transactional takes with floor = `SES_OTHER_RESERVE_PER_S` (30); OTP, test sends and
-  digests with floor 0. So transactional gets at most 60/s, the others always keep 30/s, and OTP can still use all 90 when
-  the API is idle. One key, no two-key atomicity. The effective reserve is `min(SES_OTHER_RESERVE_PER_S, max(0, rate − 50))` (the bucket
-  holds one second; a 50-recipient send needs 50), with one start-up warning when headroom is under 50; start-up is never
-  blocked, so dev and sandbox accounts start (infra.md bde8e42).
+- **OTP keeps a floor** (IE-56; as built in d79c1c4 and accepted by infra-expert as equivalent): transactional mail
+  takes its 1 + cc + bcc tokens from `rl:ses:other` **and** a sub-bucket `rl:ses:tx` (`SES_TX_RATE_PER_S`, default 60),
+  both or neither, in one Lua call. So transactional gets at most 60/s, OTP, test sends and digests always keep 30/s,
+  and OTP can use all 90 when the API is idle. Out of tokens: `ses_busy{limiter=ses_tx}`. A message never needs more
+  than a bucket holds (n is capped at each rate; one send needs at most 50). Config never refuses start-up over these
+  rates (IE-56): a low rate is capped with a warning, so dev and sandbox accounts start.
 - **Per-officer recipient cap** (IE-56): besides the 10 requests/s (§4.6), each officer may send at most 30 recipients/s
   (token bucket, burst 50, `rl:tx:rcpt:<userId>`), so one integrator can't take the whole 60/s. Over it: the same 429
   `rate_limit` as §4.6, no row.
