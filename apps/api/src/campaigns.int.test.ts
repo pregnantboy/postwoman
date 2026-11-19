@@ -117,7 +117,9 @@ describe('campaign list (S-020)', () => {
       [b, "B's flu campaign", 'draft', null],
     ];
     for (const [i, [owner, name, status, sentAt]] of rows.entries()) {
-      await q(`INSERT INTO campaigns (owner_user_id, name, status, sent_at, created_at) VALUES ($1, $2, $3, $4, now() - make_interval(days => $5))`, [
+      // A scheduled campaign has its time (0013 campaigns_scheduled_check).
+      await q(`INSERT INTO campaigns (owner_user_id, name, status, sent_at, created_at, scheduled_at)
+        VALUES ($1, $2, $3, $4, now() - make_interval(days => $5), CASE WHEN $3 = 'scheduled' THEN now() + interval '1 day' END)`, [
         owner, name, status, sentAt, rows.length - i,
       ]);
     }
@@ -276,7 +278,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
 
   it('only drafts are editable (409 not_editable)', async () => {
     const { call, id } = await draft();
-    await q(`UPDATE campaigns SET status = 'scheduled' WHERE id = $1`, [id]);
+    await q(`UPDATE campaigns SET status = 'scheduled', scheduled_at = now() + interval '1 day' WHERE id = $1`, [id]);
     const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'x' });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ code: 'not_editable', message: 'Only drafts can be edited' });
