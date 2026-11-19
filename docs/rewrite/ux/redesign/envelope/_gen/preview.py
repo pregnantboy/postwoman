@@ -19,7 +19,7 @@ def note(kind, icon, show, title, body='', extra=''):
 
 results = ''.join([
     note('note--ok', CHECK, 'sent', 'Test sent to officer@example.gov.sg.', 'Not there in a minute? Check junk.'),
-    note('note--ok', CHECK, 'partial', 'Test sent to officer@example.gov.sg and ops-team@example.gov.sg.', '',
+    note('note--warn', WARN, 'partial', 'Test sent to officer@example.gov.sg and ops-team@example.gov.sg.', '',
          '<p>Not sent to lim.mei@example.gov.sg. Check the address and try again.</p>'),
     note('note--error', WARN, 'save-failed', 'We couldn’t save your latest changes, so nothing was sent.', 'Check your connection, then try again.', '<p><button class="btn btn--sm" type="button">Try again</button></p>'),
     note('', INFO, 'blocked', 'Add a subject', 'You can send a test once this is done.'),
