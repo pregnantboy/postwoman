@@ -3,11 +3,11 @@
 ## Resume here (2026-11-19, P0 wave 2 started, D-153)
 
 - **State:** P0 wave 1 is done (D-152, SA-58 at d2359fc). P0 wave 2 (templates, lists, schedule, progress, API keys, transactional API) is planned below and the team is spawned. Gate-free work runs now: design notes, cross-reviews, mockups, test-only commits, S-032. Server code waits for its note to be ruled; screen code waits for the human's go-ahead on the mockups (PM-12).
-- **Decisions:** D-146 (wave plan), D-152 (lock order: campaign first), D-153 (wave 2 scope and order: S-072 moves to the protected-email wave). D-144 test tiers apply.
+- **Decisions:** D-146 (wave plan), D-152 (lock order), D-153 (wave 2 scope; S-072 to wave 3, human kept it), D-154 (standing local stack OK, fullstack-engineer-3, fewer full runs), D-155 (wave 2 design rulings).
 - **Budgets:** home JS 147.2 of 150 kB (D-142): every new page is a lazy route; CSS 10.1/15, fonts 75.1/150, editor chunk 142.5/150.
-- **Stack:** state unknown at the start of this phase. Check `docker compose ps`; ask `main` (the PM), who asks the human, before starting or stopping it.
+- **Stack:** standing OK (D-154 (1)): start, stop and run the local stack without asking, one run at a time, announced to everyone. Never AWS.
 - **Open:** S-133 Gmail size warning; a real screen-reader pass; the human's email-client check for S-034; Q-030 DNS owner; untracked `.hallmark/` folders, `apps/web/pw-nocors.tmp.config.ts`, `apps/web/src/.DS_Store`.
-- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2. The PM is reached with `SendMessage` `to: "main"`.
+- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2, fullstack-engineer-3 (D-154 (2)). The PM is reached with `SendMessage` `to: "main"`.
 
 # P0 wave 2 (D-153): officers can run real campaigns
 
@@ -19,8 +19,8 @@ three ship together in wave 3 (D-153). S-006 (AWS) stays the human's Pulumi; inf
 **Order.** (1) In parallel: SA-59 lists note, SA-60 schedule and progress note, SA-61 API keys and transactional note (IE-54
 cross-reviews all three); IE-53 infra note (SA-62 cross-reviews); IE-55 budget baseline; UX-62, UX-63, UX-64 mockups; FE-106 and
 FE-112 test-only commits; FE-113 S-032 (no note needed: the legacy fixtures are the spec). (2) PM rules each note (PM-11). Server work
-then starts without waiting for the human: FE-114 (S-042, S-043 server), FE-107 (S-054, S-061 server), FE-108 (S-080 server, then
-S-082). (3) Buildability FE-109 and FE-115; SA-63 drift check; IE-56 transactional abuse and deliverability review. (4) **Human gate
+then starts without waiting for the human: FE-114 (S-042, S-043 server), FE-107 (S-054, S-061 server), FE-119 (S-080 server), then FE-120
+(S-082). (3) Buildability FE-109 and FE-115; SA-63 drift check; IE-56 transactional abuse and deliverability review. (4) **Human gate
 (PM-12):** lists and the recipients step first, then schedule and progress, then API keys. No code on those screens before the go-ahead.
 (5) Build FE-110 and FE-116; reviews SA-63, UX-65. (6) UX-66 critique, IE-57 budgets, SA-64 sweep. (7) Fixes FE-111, FE-117.
 (8) PM-13 docs, PM-14 wave 3 plan, then stop for the human's review.
@@ -60,14 +60,18 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 - Screenshots at 1280×720 and 320 in `apps/web/ux-review/`.
 - Budgets: home JS 150 kB gzip (147.2 used). Lists, API keys and any other new page are lazy routes; every commit touching `RunStatus`,
   `CampaignLayout` or the entry reports the home JS change. CSS 15 kB; fonts 150 kB; editor chunk 150 kB.
-- D-144 tests: docs-only, none; CSS or copy, that surface's mocked spec and screenshots; logic in one area, unit tests plus the specs
-  that cover it; a full stack run only for shared paths and the closing sweep. **Batch** shared-path commits: one stack run per batch.
-- Stack runs: one at a time across the team, announced to everyone first, under `caffeinate -dims`, with `--workers=1`. A failed run
-  needs its cause named before a rerun counts. Ask `main` before starting or stopping the stack. Mocked Playwright runs in `apps/web`
-  are also one at a time (D-149 (8)).
-- **Migrations are serialised.** fullstack-engineer-2 generates `0012` (lists), then fullstack-engineer `0013` (schedule, API keys,
-  transactional). Announce before generating; never generate while the other has an uncommitted migration. Later ones alternate.
-- **File split.** fullstack-engineer (S-054, S-061, S-080, S-082; status page, confirm step's schedule, API keys page):
+- Tests (D-154 (3), amends D-144 (4)): a change runs its unit tests, its int tests (testcontainers) and only the stack specs that
+  cover it (`--grep`). No per-batch full stack run. The full stack suite runs once at the closing sweep (SA-64), and again only to
+  confirm a fix to what that sweep found.
+- Stack (D-154 (1)): standing OK to start, stop, rebuild and run the local stack; one run at a time across the team, announced to
+  everyone first, under `caffeinate -dims`, `--workers=1`. A failed run needs its cause named before a rerun counts. Never AWS.
+  Mocked Playwright runs in `apps/web` are also one at a time (D-149 (8)).
+- **Migrations are serialised.** fullstack-engineer-2 generates `0012` (lists), then fullstack-engineer `0013` (schedule), then
+  fullstack-engineer-3 `0014` (API keys, transactional). Announce before generating; never generate while another engineer has an
+  uncommitted migration.
+- **File split.** fullstack-engineer-3 (S-080, S-082; API keys page, D-154 (2)) takes from the list below: `packages/core/src/transactional/`,
+  new `packages/core/src/api-keys/`, the API key and `/v1` transactional routes in `apps/api/src/`, new `apps/web/src/settings/`.
+  fullstack-engineer (S-054, S-061; status page, confirm step's schedule) keeps the rest:
   `apps/web/src/campaigns/RunStatus.tsx`, `StatusBadge.tsx`, `CampaignLayout.tsx`, the confirm/send step, `CampaignsPage.tsx`,
   `routes.tsx`, root `package.json`, styles and `components/ui/`; new `apps/web/src/settings/` (API keys); `apps/worker/src/`;
   `packages/core/src/delivery/` (except `materialise.ts`, shared), `packages/core/src/campaigns/send.ts`, `packages/core/src/transactional/`,
@@ -80,14 +84,14 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
   `docker-compose.yml`, `apps/worker/src/main.ts`, `packages/core/src/queues.ts`, `packages/core/src/delivery/schema.ts`,
   `packages/core/src/delivery/materialise.ts`, `packages/testkit/src/fake-ses.ts`, `packages/core/src/db/migrations/`.
 
-**Local stack:** as in wave 1 below (only with the human's OK, through `main`).
+**Local stack:** commands as in wave 1 below; standing OK (D-154 (1)).
 
 ## Wave 2: product-manager
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| PM-11 | Rulings and decision log | SA-59..SA-61, IE-53 and cross-reviews; messages | `decisions.md` | Each note ruled before its server build starts; every disagreement settled and logged | ongoing (D-153) |
-| PM-12 | Human gate on the wave 2 mockups | UX-62 (first), UX-63, UX-64; FE-109, FE-115, SA-63 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the lists pages, recipients step, schedule, progress or API keys page | todo |
+| PM-11 | Rulings and decision log | SA-59..SA-61, IE-53 and cross-reviews; messages | `decisions.md` | Each note ruled before its server build starts; every disagreement settled and logged | done (D-155) |
+| PM-12 | Human gate on the wave 2 mockups | UX-62 (first), UX-63, UX-64; FE-109, FE-115, SA-63 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the lists pages, recipients step, schedule, progress or API keys page | in progress (Envelope Mockups artifact republished for the human) |
 | PM-13 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md`, `legacy-inventory.md` | Statuses and AC match what was built | todo |
 | PM-14 | Plan wave 3 (S-072 with S-037, S-044; P1s) | wave 2 outcome | `tasks.md` wave 3 tables | Written after wave 2 lands | todo |
 
@@ -95,20 +99,20 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| SA-59 | Lists design note (S-042, S-043) | ADR-0003; arch §5, §6.1; D-013, D-024, D-153 (a)(b); `0000_init.sql` list tables; `packages/core/src/recipients/import.ts`, `review.ts`; `packages/core/src/delivery/materialise.ts`; `packages/core/src/suppression/`; M-01 legacy history | `docs/rewrite/notes/system-architect-wave2-lists.md` (amend ADR-0003 only if it is wrong) | Rules on: schema changes (if any) for `0012`; add vs replace-all with the diff summary computed before saving; uploads never resubscribe an unsubscribed member; snapshot at send start and what Resume uses; list-scope unsubscribe token and footer copy hook; delete blocked while a scheduled or sending campaign uses the list; member and unsubscribed counts at 1M members; audit rows; `team_id` reserved; invariants for the checklist | todo |
-| SA-60 | Schedule and progress note (S-054, S-061) | arch §6, §7; D-152 lock order; wave 1 engine note; `packages/core/src/campaigns/send.ts`, `delivery/run-status.ts`, `stats.ts`, `reconcile.ts`; `apps/worker/src/`; legacy scheduling and polling files (Specs) | `docs/rewrite/notes/system-architect-wave2-schedule.md` | Rules on: how a scheduled send starts (delayed job vs DB poll) and survives Redis loss and worker restart; reschedule and cancel racing the start (lock order); cancel returns to draft; SGT display vs UTC storage; what "in the future" means at the boundary; S-061 counts and their source, poll interval and cost at 1M, never "sent" before the first update; invariants | todo |
-| SA-61 | API keys and transactional API note (S-080, S-082) | arch §8; ADR-0004; D-045, D-146 (c), D-153 (d)(e); `0000_init.sql` `api_keys`; `packages/core/src/transactional/`; legacy files for F-70, F-72 (Specs); `secure-auth` skill | `docs/rewrite/notes/system-architect-wave2-api.md` | Rules on: key format, hashing and lookup, shown once, 6-month expiry, last 5 chars; auth path and audit (`actor_api_key_id`); the transactional request/response contract mapped field by field to the legacy route and its tests (a fixture list FE can copy); cc/bcc ≤ 49, attachment allow-list and 10 MB; blacklist rejection; idempotency key; per-user rate limit; how transactional sends share the SES rate with campaigns; bodies kept 30 days; invariants | todo |
-| SA-62 | Cross-review IE-53 | infra-expert's IE-53 | message to infra-expert and `main` | Agree or disagree per point | todo |
-| SA-63 | Drift check of mockups, then review build ranges | UX-62..UX-64; SA-59..SA-61 as ruled; FE-106..FE-117 commits | messages to authors and `main`; checklist section L | Every ruled behaviour kept in the mockups or a deliberate change sent to `main`; each build range pass/fail with file:line | todo |
+| SA-59 | Lists design note (S-042, S-043) | ADR-0003; arch §5, §6.1; D-013, D-024, D-153 (a)(b); `0000_init.sql` list tables; `packages/core/src/recipients/import.ts`, `review.ts`; `packages/core/src/delivery/materialise.ts`; `packages/core/src/suppression/`; M-01 legacy history | `docs/rewrite/notes/system-architect-wave2-lists.md` (amend ADR-0003 only if it is wrong) | Rules on: schema changes (if any) for `0012`; add vs replace-all with the diff summary computed before saving; uploads never resubscribe an unsubscribed member; snapshot at send start and what Resume uses; list-scope unsubscribe token and footer copy hook; delete blocked while a scheduled or sending campaign uses the list; member and unsubscribed counts at 1M members; audit rows; `team_id` reserved; invariants for the checklist | done (4affc0b; ruled D-155) |
+| SA-60 | Schedule and progress note (S-054, S-061) | arch §6, §7; D-152 lock order; wave 1 engine note; `packages/core/src/campaigns/send.ts`, `delivery/run-status.ts`, `stats.ts`, `reconcile.ts`; `apps/worker/src/`; legacy scheduling and polling files (Specs) | `docs/rewrite/notes/system-architect-wave2-schedule.md` | Rules on: how a scheduled send starts (delayed job vs DB poll) and survives Redis loss and worker restart; reschedule and cancel racing the start (lock order); cancel returns to draft; SGT display vs UTC storage; what "in the future" means at the boundary; S-061 counts and their source, poll interval and cost at 1M, never "sent" before the first update; invariants | done (bfce478; ruled D-155) |
+| SA-61 | API keys and transactional API note (S-080, S-082) | arch §8; ADR-0004; D-045, D-146 (c), D-153 (d)(e); `0000_init.sql` `api_keys`; `packages/core/src/transactional/`; legacy files for F-70, F-72 (Specs); `secure-auth` skill | `docs/rewrite/notes/system-architect-wave2-api.md` | Rules on: key format, hashing and lookup, shown once, 6-month expiry, last 5 chars; auth path and audit (`actor_api_key_id`); the transactional request/response contract mapped field by field to the legacy route and its tests (a fixture list FE can copy); cc/bcc ≤ 49, attachment allow-list and 10 MB; blacklist rejection; idempotency key; per-user rate limit; how transactional sends share the SES rate with campaigns; bodies kept 30 days; invariants | done (cc43c77; ruled D-155) |
+| SA-62 | Cross-review IE-53 | infra-expert's IE-53 | message to infra-expert and `main` | Agree or disagree per point | done (agrees except two points IE accepted; c9b0bc5) |
+| SA-63 | Drift check of mockups, then review build ranges | UX-62..UX-64; SA-59..SA-61 as ruled; FE-106..FE-117 commits | messages to authors and `main`; checklist section L | Every ruled behaviour kept in the mockups or a deliberate change sent to `main`; each build range pass/fail with file:line | drift checks done for UX-62..64 (7e50e11); build reviews next |
 | SA-64 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first run | todo |
 
 ## Wave 2: infra-expert
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| IE-53 | Infra note for wave 2 (includes wave 1's IE-52) | `infra.md` (§1.2, §6, §9, §13); arch §6, §8; SA-59..SA-61 drafts; backlog rows | `infra.md` new section + §13 brought up to date for wave 1 and wave 2 + message to system-architect and `main` | Covers: scheduler timing and clock (UTC, SGT shown); `/v1` API path behind the ALB/CloudFront, WAF and per-key rate limits; where transactional attachments and bodies live and how 30-day deletion runs; key hashing secret (Secrets Manager or KMS); list upload size and storage (reuse `providers/uploads.ts`); metrics and alarms per story; everything the human's Pulumi needs, per story | todo |
-| IE-54 | Cross-review SA-59, SA-60, SA-61 | the three notes | messages to system-architect and `main` | Agree or disagree per point; ops items added (metrics, no addresses or keys in logs) | todo |
-| IE-55 | Budget baseline for wave 2 | `pnpm --filter @postwoman/web build`; `routes.tsx`, `RunStatus.tsx`, `shell.tsx` | `infra.md` §1.2 + message to both engineers | States the lazy chunks for lists and API keys, the home JS headroom for progress counts and the nav entries | todo |
+| IE-53 | Infra note for wave 2 (includes wave 1's IE-52) | `infra.md` (§1.2, §6, §9, §13); arch §6, §8; SA-59..SA-61 drafts; backlog rows | `infra.md` new section + §13 brought up to date for wave 1 and wave 2 + message to system-architect and `main` | Covers: scheduler timing and clock (UTC, SGT shown); `/v1` API path behind the ALB/CloudFront, WAF and per-key rate limits; where transactional attachments and bodies live and how 30-day deletion runs; key hashing secret (Secrets Manager or KMS); list upload size and storage (reuse `providers/uploads.ts`); metrics and alarms per story; everything the human's Pulumi needs, per story | done (c9f3de9, c9b0bc5; absorbs IE-52) |
+| IE-54 | Cross-review SA-59, SA-60, SA-61 | the three notes | messages to system-architect and `main` | Agree or disagree per point; ops items added (metrics, no addresses or keys in logs) | done (281bd97, 96ea2f4, 14e8c38, 951a6f9) |
+| IE-55 | Budget baseline for wave 2 | `pnpm --filter @postwoman/web build`; `routes.tsx`, `RunStatus.tsx`, `shell.tsx` | `infra.md` §1.2 + message to both engineers | States the lazy chunks for lists and API keys, the home JS headroom for progress counts and the nav entries | done (c9f3de9: home JS 147.2, 2.8 kB left) |
 | IE-56 | Transactional abuse and deliverability review | SA-61 as ruled; IE-53; legacy F-72 limits | message to fullstack-engineer, system-architect, `main` | SES quota split between campaigns and transactional; the 5% halt and the blacklist for API sends; per-key limits; leaked-key response named | todo |
 | IE-57 | Final budgets and §13 | builds after FE-110, FE-116 | `infra.md` | All D-075 budgets green, or the overage and an option to `main`; §13 matches what was built | todo |
 
@@ -116,9 +120,9 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| UX-62 | Mockups: mailing lists (first) | DESIGN.md; `list.html`, `recipients.html`; backlog S-042, S-043; SA-59 draft; `ux/journeys.md` J3, J10 | `docs/rewrite/ux/redesign/envelope/lists.html` (index, create, detail with members, columns, recent campaigns, used-by; add by paste or upload; add vs replace-all diff before saving; delete blocked while in use; empty states) and the recipients step's list-or-CSV choice in `recipients.html`, via `_gen/`, + `shots/` | Whole screens at 1280 and 320; sloplint clean; copy list; sent to `main` | todo |
-| UX-63 | Mockups: schedule and live progress | `confirm.html`, `status.html`, `list.html`; backlog S-054, S-061; SA-60 draft; legacy scheduling modal | updated `confirm.html` (send now or schedule, SGT shown), scheduled state on `status.html` and the campaign list (reschedule, cancel back to draft), progress counts on `status.html` + `shots/` | Every state at 1280 and 320; never shows "sent" before the first update; sent to `main` | todo |
-| UX-64 | Mockups: API keys | DESIGN.md; backlog S-080; legacy API key page (Specs) | `docs/rewrite/ux/redesign/envelope/api-keys.html` + `shots/` | List with last 5 chars and expiry badge; create with label and contacts; copy-once dialog that can't close until "I've saved this key" is ticked; edit contacts; delete confirm; empty state; sent to `main` | todo |
+| UX-62 | Mockups: mailing lists (first) | DESIGN.md; `list.html`, `recipients.html`; backlog S-042, S-043; SA-59 draft; `ux/journeys.md` J3, J10 | `docs/rewrite/ux/redesign/envelope/lists.html` (index, create, detail with members, columns, recent campaigns, used-by; add by paste or upload; add vs replace-all diff before saving; delete blocked while in use; empty states) and the recipients step's list-or-CSV choice in `recipients.html`, via `_gen/`, + `shots/` | Whole screens at 1280 and 320; sloplint clean; copy list; sent to `main` | done (0149137, 8afa566, 7e50e11) |
+| UX-63 | Mockups: schedule and live progress | `confirm.html`, `status.html`, `list.html`; backlog S-054, S-061; SA-60 draft; legacy scheduling modal | updated `confirm.html` (send now or schedule, SGT shown), scheduled state on `status.html` and the campaign list (reschedule, cancel back to draft), progress counts on `status.html` + `shots/` | Every state at 1280 and 320; never shows "sent" before the first update; sent to `main` | done (b708439, 7e50e11) |
+| UX-64 | Mockups: API keys | DESIGN.md; backlog S-080; legacy API key page (Specs) | `docs/rewrite/ux/redesign/envelope/api-keys.html` + `shots/` | List with last 5 chars and expiry badge; create with label and contacts; copy-once dialog that can't close until "I've saved this key" is ticked; edit contacts; delete confirm; empty state; sent to `main` | done (585fd02, 7e50e11) |
 | UX-65 | Review each built surface | screenshots for FE-110, FE-116 | findings to the author and `main` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | todo |
 | UX-66 | Critique the new screens | built app | `apps/web/.impeccable/critique/<ts>__<surface>.md` | `/impeccable critique` on lists, recipients step, schedule, status progress, API keys; every P0/P1 sent to `main` | todo |
 | UX-67 | DESIGN.md sections | build outcome | `apps/web/DESIGN.md` | New screens described as built | todo |
@@ -127,23 +131,33 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-106 | Test-only commits before the changes | checklist; `packages/core/src/campaigns/send.ts`, `delivery/*`; `apps/api/src/send.ts`, `run.ts`; `RunStatus.tsx` | test commits | Every current send-start, run-status and stats invariant without a test gets one; a test that an unsubscribe before materialise skips the recipient (D-153 (c)); no product code changed; green | todo |
-| FE-107 | Build S-054 and S-061 server | SA-60 as ruled; migration `0013` after `0012` | `packages/core/src/campaigns/`, `delivery/`, `apps/worker/`, `apps/api/src/` schedule routes and run stats, tests | API and worker only: schedule, reschedule, cancel; start survives worker restart and Redis loss; counts API; lock order per D-152 with a two-connection test; unit and int tests; one stack run per batch | todo |
-| FE-108 | Build S-080 then S-082 server | SA-61 as ruled; IE-53; `secure-auth` skill | `packages/core/src/api-keys/`, `packages/core/src/transactional/`, `apps/api/src/` key and `/v1` routes, contract fixtures from legacy tests, tests | Keys hashed, shown once, expire at 6 months; transactional contract matches the legacy fixtures; cc/bcc, attachment, blacklist, rate-limit and idempotency cases tested; no keys or addresses in logs; one stack run per batch | todo |
-| FE-109 | Buildability check of UX-63 and UX-64 | `confirm.html`, `status.html`, `api-keys.html`; IE-55 | message to ux-designer and `main` | Each state mapped to code and API; anything unbuildable or over budget named with an option | todo |
-| FE-110 | Screens (after PM-12): schedule, progress, API keys page | mockups as approved | `apps/web/src/campaigns/`, `apps/web/src/settings/`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | todo |
+| FE-106 | Test-only commits before the changes | checklist; `packages/core/src/campaigns/send.ts`, `delivery/*`; `apps/api/src/send.ts`, `run.ts`; `RunStatus.tsx` | test commits | Every current send-start, run-status and stats invariant without a test gets one; a test that an unsubscribe before materialise skips the recipient (D-153 (c)); no product code changed; green | done (a57377a, 052d7d1) |
+| FE-107 | Build S-054 and S-061 server | SA-60 as ruled; migration `0013` after `0012` | `packages/core/src/campaigns/`, `delivery/`, `apps/worker/`, `apps/api/src/` schedule routes and run stats, tests | API and worker only: schedule, reschedule, cancel; start survives worker restart and Redis loss; counts API; lock order per D-152 with a two-connection test; unit and int tests; one stack run per batch | todo (go: D-155) |
+| FE-108 | (moved to fullstack-engineer-3: FE-119, FE-120, D-154 (2)) Build S-080 then S-082 server | SA-61 as ruled; IE-53; `secure-auth` skill | `packages/core/src/api-keys/`, `packages/core/src/transactional/`, `apps/api/src/` key and `/v1` routes, contract fixtures from legacy tests, tests | Keys hashed, shown once, expire at 6 months; transactional contract matches the legacy fixtures; cc/bcc, attachment, blacklist, rate-limit and idempotency cases tested; no keys or addresses in logs; one stack run per batch | moved to FE-119, FE-120 |
+| FE-109 | Buildability check of UX-63 and UX-64 | `confirm.html`, `status.html`, `api-keys.html`; IE-55 | message to ux-designer and `main` | Each state mapped to code and API; anything unbuildable or over budget named with an option | done (UX-63, UX-64 buildable) |
+| FE-110 | Screens (after PM-12): schedule, progress (API keys page moved to FE-121) | mockups as approved | `apps/web/src/campaigns/`, `apps/web/src/settings/`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; home JS change reported | todo |
 | FE-111 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; lint, typecheck, unit, stack e2e and budgets green | todo |
 
 ## Wave 2: fullstack-engineer-2 (S-032, S-042, S-043; lists pages, recipients step)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-112 | Test-only commits for list and import paths | SA-59 draft; `recipients/import.ts`, `review.ts`, `materialise.ts`, `suppression/` | test commits (failing-first ones skipped) | Tests for each path exist before the change; green | todo |
-| FE-113 | Build S-032 templating parity | `legacy/shared/src/templating/*.ts`, `legacy/shared/src/tests/templating/template-client.test.ts`; `packages/templating/src/` | `packages/templating/`, fixture set, tests | Byte-identical output to legacy on a fixture set taken from the legacy tests (case-insensitive keys, `_url`/`_link`, `\n`, sanitisation); missing-column check on the Message and Recipients steps; stack run in a batch (shared path) | todo |
-| FE-114 | Build S-042 and S-043 server | SA-59 as ruled; migration `0012`; `production-crud` skill | `packages/core/src/lists/`, list routes, `recipients/`, materialise change, tests | Lists CRUD with ownership checks; add vs replace diff; uploads never resubscribe; list campaigns snapshot at send start; list-scope unsubscribe; delete blocked while in use; audit rows; int tests at 100k members; one stack run per batch | todo |
-| FE-115 | Buildability check of UX-62 | `lists.html`, `recipients.html`; IE-55 | message to ux-designer and `main` | Each state mapped to code; lazy-route plan; risks named with options | todo |
+| FE-112 | Test-only commits for list and import paths | SA-59 draft; `recipients/import.ts`, `review.ts`, `materialise.ts`, `suppression/` | test commits (failing-first ones skipped) | Tests for each path exist before the change; green | done (f1d8b15, 84fc223) |
+| FE-113 | Build S-032 templating parity | `legacy/shared/src/templating/*.ts`, `legacy/shared/src/tests/templating/template-client.test.ts`; `packages/templating/src/` | `packages/templating/`, fixture set, tests | Byte-identical output to legacy on a fixture set taken from the legacy tests (case-insensitive keys, `_url`/`_link`, `\n`, sanitisation); missing-column check on the Message and Recipients steps; stack run in a batch (shared path) | done (ae4afcc; S-032 met, D-155 (5)) |
+| FE-114 | Build S-042 and S-043 server | SA-59 as ruled; migration `0012`; `production-crud` skill | `packages/core/src/lists/`, list routes, `recipients/`, materialise change, tests | Lists CRUD with ownership checks; add vs replace diff; uploads never resubscribe; list campaigns snapshot at send start; list-scope unsubscribe; delete blocked while in use; audit rows; int tests at 100k members; one stack run per batch | todo (go: D-155) |
+| FE-115 | Buildability check of UX-62 | `lists.html`, `recipients.html`; IE-55 | message to ux-designer and `main` | Each state mapped to code; lazy-route plan; risks named with options | done (UX-62 buildable) |
 | FE-116 | Screens (after PM-12): lists pages, recipients step | mockups as approved | `apps/web/src/lists/`, `apps/web/src/recipients/`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; lazy route; home JS change reported | todo |
-| FE-117 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; all gates green | todo |
+| FE-117 | Review fixes and gates | SA/IE/UX findings; the unbuilt `unsubscribe{via,result}` metric (D-147 (9), D-155 (5)) | fix commits | Every finding fixed or disputed in writing to `main`; the metric built; all gates green | todo |
+
+## Wave 2: fullstack-engineer-3 (S-080, S-082; API keys page; D-154 (2))
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-118 | Test-only contract fixtures for S-082 | SA-61 §fixtures (cc43c77); `legacy/backend/src/email/routes/tests/email-transactional.routes.test.ts`; `legacy/bruno/postman-email/` | contract fixture tests (failing-first ones skipped) | Every fixture in SA-61's table is a test, skipped until FE-120; green | todo |
+| FE-119 | Build S-080 API keys server | SA-61 as ruled (D-155 (4)); migration `0014` after `0013`; `secure-auth` and `production-crud` skills | `packages/core/src/api-keys/`, API key routes, tests | Key format, SHA-256 at rest, shown once, 6-month expiry, last 5, Last used, soft delete, ownership checks, audit; no keys in logs; invariants L19..L22 as tests | todo |
+| FE-120 | Build S-082 transactional API | SA-61 as ruled; IE-53, IE-56; FE-118 fixtures | `packages/core/src/transactional/`, `/v1` routes, tests | All fixtures pass; cc/bcc ≤ 49; file parts 403 (no attachments, D-155 (4)); multipart fields via busboy; blacklist rejection; per-officer limit; per-recipient SES tokens with the OTP floor; Postgres idempotency with the 60 s lease; 10 s SES timeout as ambiguous; 30-day body removal; invariants L23..L27 as tests | todo |
+| FE-121 | API keys page (after PM-12) | `api-keys.html` as approved (7e50e11) | `apps/web/src/settings/`, tests | Per mockup at 1280 and 320; every state incl. copy-failed and Never; key only in dialog state; lazy route; mocked e2e, axe, screenshots; home JS change reported | todo |
+| FE-122 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; all gates green | todo |
 
 # P0 wave 1 (D-146): safe to send to citizens
 
