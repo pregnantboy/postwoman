@@ -1682,7 +1682,12 @@ campaigns as `scheduled` (and runs as `running`) that had already started after 
 the `scheduled-sends` poller and the reconciler would email citizens again. So a restore always starts worker-jobs with
 `SEND_STARTS_PAUSED=true` (the poller starts nothing, the reconciler re-enqueues no `send` chunks) and the `send` queue
 paused. An operator then compares campaigns and runs with SES sending statistics and the event log after the restore
-point, marks what was already sent, and only then sets it to `false`. *Proposed to system-architect (SA-60); not built.*
+point, marks what was already sent, and only then sets it to `false`. Built in FE-107 (D-155 (2)).
+While paused, the poller keeps emitting `scheduled_overdue` and its heartbeat (SA-63 on 9341e6e), so the overdue alarm
+would page for campaigns held on purpose. The runbook therefore **disables the actions of the `scheduled_overdue` alarm**
+(and `runs_stalled`, which paused runs also trip) before setting the flag, and re-enables them right after setting it back
+to `false`. Anything still overdue then pages as normal. The heartbeat alarm stays on: a dead poller during a restore is
+still worth knowing about. No code change.
 
 **Restore drill.** Each quarter, restore a prod snapshot into an isolated VPC with no SES access,
 check row counts, then destroy it. This replaces the manual steps in
