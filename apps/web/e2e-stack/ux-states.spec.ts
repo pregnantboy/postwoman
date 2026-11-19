@@ -53,6 +53,7 @@ test('Preview and test: loading, saving, multi, sending, partial, rate-none', as
   await upload(page, csv('flu.csv', 'recipient,name\ntan.ah.kow@example.com,Tan Ah Kow\nlim.mei@example.com,Lim Mei\n'));
   // The campaign page ready to test and send, in UX-68's words (FE-123, campaign-v4.html `ready`).
   await expect(page.getByText(/^Saved$/)).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0)); // focus is on the To row after the upload
   await shot(page, 'fe80-ready');
 
   // loading: the first row and its letter are on their way.
