@@ -712,3 +712,36 @@ already does for Started; waived).
 **Questions.** SA-60's Q-S1 to Q-S3 are the PM's. Q-S4 (Send now on a scheduled campaign): drawn as Cancel, then the
 normal Send; no one-click "Send now". The furthest date is the input's `max` (one year, Q-S3); its error copy, if the
 PM keeps a limit: "Choose a date before <date>."
+
+## UX-64: API keys (S-080, F-70, J12, SA-61 §3)
+
+`api-keys.html` from `_gen/api_keys.py`, shots `shots/api-keys-<state>-{1280,320}.jpg`. Follows SA-61 §3 (key
+`pw_<16 hex>_<64 hex>`, shown once, `last_five`, 6-month `valid_until`, contacts 1-10, no rename, expired keys listed until
+deleted). Legacy: `legacy/frontend/src/components/dashboard/settings/api-key/ApiKey.tsx` (table: Key Label, Last 5 Digits,
+Contacts, Expires At; "Confirm delete"), `CreateUpdateModal.tsx` ("Create a new API key", Key Label, Contact Emails),
+`CopyModal.tsx` ("Your API key has been successfully created", Copy, "only be shown once"). sloplint `--scope app`:
+0 FAIL, 1 WARN (F4, the danger Delete key; waived as in UX-62).
+
+| States | What the officer sees |
+|---|---|
+| `full` | Lede with "Read the API guide"; an amber note naming any key that expires within 30 days, with the rotation steps; table Label, Key (`pw_…3b6d2`), Expiry badge ("Expires in 12 days" amber, "Expires 14 Apr 2027" plain, "Expired 3 Oct 2026" danger), Last used (SA-61 Q-A5, drawn), Expiry reminders to, Edit and Delete |
+| `loading`, `error`, `empty` | Skeleton rows; "We couldn't load your API keys…" with Try again; first use explains what a key is for and "You only need one if a developer or vendor has asked for it." |
+| `create`, `create-error`, `create-busy` | Label and "Expiry reminders to" (one address per line, up to 10); errors "Enter a label." and the invalid-address line naming the address |
+| `created`, `created-copied`, `created-unticked`, `created-ticked` | `alertdialog`, no close button; Escape and the backdrop do nothing. The whole key in a wrapping read-only box with "Copy key" ("Copied", and "Copied to your clipboard." in a status line). Done is unavailable (`aria-disabled`, described "Tick the box to continue.") until "I've saved this key somewhere safe" is ticked; pressing it unticked shows "Tick the box to show you've saved the key." and moves focus to the box, as the send sheet's 8l |
+| `edit`, `edit-error` | "Edit expiry reminders" for one key (the only editable thing, as legacy) |
+| `delete`, `delete-busy` | Names the key and when it was last used; "A system using this key stops being able to send email as soon as you delete it. You can't undo this."; the rotation advice; "Keep the key" / "Delete key" |
+
+**Copy for the PM.** Nav "API keys"; "Create an API key"; the lede; the 30-day note ("1 key expires in 12 days: <label>.
+Create a new key, switch your system to it, then delete the old one."); column names (Label, Key, Expiry, Last used,
+Expiry reminders to); the badges; "Postman shows only the last 5 characters of a key. Keep the whole key in your
+system's secrets store."; empty state ("Send email from your agency's systems", its two paragraphs); create ("Label",
+its hint, "Expiry reminders to", its hint, "Create key"); copy-once ("Copy your new API key", "<label>. Works until
+<date>.", "This is the only time you'll see this key. Put it in your system's secrets store now, or give it to your
+developer through a safe channel. Don't send it by email or chat. If you lose it, create a new key and delete this
+one.", "Copy key", "Copied", "I've saved this key somewhere safe", "Done"); edit ("Edit expiry reminders", "Save");
+delete (above). "Contacts" is renamed "Expiry reminders to" because that is all they're used for (SA-61 §5, S-081).
+
+**Questions.** (1) Q-A5: Last used is drawn; drop the column if the PM says no. (2) Q-A4: the contacts hint doesn't
+restrict domains (any address, as legacy). (3) The 30-day note threshold matches S-081's first reminder; S-081 isn't
+scheduled, so until then the note and badge are the only warning. (4) Where the API guide lives (docs link target) is
+open.
