@@ -116,6 +116,17 @@ test('Sending: Stop sending opens the sheet with Keep sending focused; Escape ke
   await expect(stop).toBeFocused();
 });
 
+test('"Not sent to" shows only with something in it; skipped rows are out of the Total (D-155 (3), UX-66)', async ({ page }) => {
+  const state = await page7(page, runOf('running', SENDING));
+  const notSentTo = page.getByRole('table', { name: 'Not sent to' });
+  await expect(notSentTo).toHaveCount(0);
+  state.run = runOf('running', { ...SENDING, skippedUnsubscribed: 30 }, { invalidAddresses: 312 });
+  await poll(page);
+  await expect(notSentTo.getByRole('row')).toHaveText(['Invalid address312', 'Unsubscribed or bounced before30']);
+  await expect(heading(page)).toHaveText('Sending: 1,250 of 4,782 done');
+  await expect(page.getByRole('row', { name: 'Total 4,782', exact: true })).toBeVisible();
+});
+
 test('Stop → Stopping (focus on the heading, announced) → Stopped with Resume first and the report', async ({ page }) => {
   const state = await page7(page, runOf('running', SENDING));
   state.after.stop = stoppingRun();

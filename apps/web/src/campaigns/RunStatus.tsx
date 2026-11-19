@@ -478,7 +478,8 @@ export function RunStatusPage() {
                   </tbody>
                 </table>
               </div>
-              {/* S-061 (SA-60 §7, D-155 (3)): decided when sending started, so not in the Total. */}
+              {/* S-061 (SA-60 §7, D-155 (3)): decided when sending started, so not in the Total. Hidden with nothing in it (UX-66). */}
+              {(r.skipped > 0 || (!list && run.invalidAddresses > 0)) && (
               <div className="overflow-hidden rounded-lg border border-border bg-card">
                 <table className="w-full text-left">
                   <caption className="border-b border-border bg-muted px-4 py-2 text-left text-sm text-ink-soft">Not sent to</caption>
@@ -500,6 +501,7 @@ export function RunStatusPage() {
                   </tbody>
                 </table>
               </div>
+              )}
               <details className="group">
                 <summary className="cursor-pointer font-medium text-primary underline underline-offset-3">What each status means</summary>
                 <dl className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-[12rem_minmax(0,1fr)] [&>dd]:m-0 [&>dd]:text-ink-soft max-sm:[&>dd]:mb-2 [&>dt]:font-semibold">

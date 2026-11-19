@@ -178,7 +178,7 @@ test('a scheduled campaign: its time, Change time with the past refused, Cancel 
   await expect(heading(page)).toHaveText('Scheduled for Fri 20 Nov 2026, 9:00 am SGT');
   await expect(page.getByText('To edit the email, cancel the schedule first.')).toBeVisible();
   await expect(page.getByText('Status: Scheduled')).toBeAttached(); // the postmark
-  await expect(page.getByRole('definition')).toContainText(['Fri 20 Nov 2026, 9:00 am SGT']);
+  await expect(page.getByRole('complementary', { name: 'Details' })).toHaveCount(0); // the time once in the postmark, once in the heading (UX-66)
   await expect(page.getByText('Row 2', { exact: true })).toBeVisible();
   await shot(page, 'scheduled');
   // UX-65 question 6: the letter renders at 320 too, loaded at that width.

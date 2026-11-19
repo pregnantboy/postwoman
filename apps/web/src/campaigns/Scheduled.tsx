@@ -115,12 +115,7 @@ export function ScheduledPage() {
           <SentLetter deleted={false} title="What you're sending" />
         </div>
 
-        <aside aria-label="Details" className="space-y-4 lg:sticky lg:top-4">
-          <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft">
-            <dt>Starts</dt>
-            <dd>{sgtDateTime(at)} SGT</dd>
-          </dl>
-        </aside>
+        {/* No side details: the postmark and the heading already say when (UX-66). */}
       </div>
       <RescheduleDialog open={dialog === 'reschedule'} at={at} onClose={() => setDialog(null)} actions={actions} />
       <CancelDialog open={dialog === 'cancel'} at={at} onClose={() => setDialog(null)} actions={actions} />
