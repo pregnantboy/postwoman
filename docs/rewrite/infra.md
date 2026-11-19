@@ -998,10 +998,11 @@ fullstack-engineer-3 (D-154) and ops.
   rush plus the digest stays well under 30/s.
 - **Why 60/s is enough for transactional.** §9 plans 1M transactional emails a month (about 0.4/s average) with a 50/s
   peak.
-- **Hard rule for config** (fullstack-engineer-3, production check): `SES_OTHER_RATE_PER_S − SES_OTHER_RESERVE_PER_S ≥ 50`.
-  The bucket holds at most one second's worth, so with less headroom a send with 49 cc/bcc (50 tokens) could never be
-  taken and would always answer 503. Staging has a real production quota (§9.2), so the same values work there; if a
-  smaller quota is ever granted, lower the reserve, not below 50 of headroom.
+- **Config caps the reserve; it never blocks start-up** (agreed with system-architect, SA-61 3de6013). Effective reserve
+  = `min(SES_OTHER_RESERVE_PER_S, max(0, SES_OTHER_RATE_PER_S − 50))`. The bucket holds one second's worth, so a send
+  with 49 cc/bcc (50 tokens) needs 50 above the floor. At prod's 90/30 nothing changes. In dev or a low-quota account the
+  reserve shrinks to what fits, and below a rate of 50 large cc sends answer 503 (an environment limit). The api logs one
+  warning at start when `SES_OTHER_RATE_PER_S − effective reserve < 50`, naming the keys, not values.
 - **Per officer.** Legacy's 10 requests/s per officer stays (D-155), but one officer could still fill the whole 60/s with
   10 sends of 6 recipients each. Add a recipient cap per officer, `rl:tx:rcpt:user:<id>`, a token bucket of 30 recipients/s
   with a burst of 50 (so one 50-recipient send always fits). Over it: 429 `rate_limit` with `Retry-After: 1`, like the
@@ -1045,7 +1046,7 @@ fullstack-engineer-3 (D-154) and ops.
 - **Recover.** The officer creates a new key and updates the integration; the old key stays deleted (soft delete keeps
   the audit trail).
 
-*Bad-key limiter: key it by IP and client id.* SA-61 §3.1 counts every 401 against `rl:apikey:bad:ip:<ip>` (30 per
+*Bad-key limiter: keyed by IP and client id* (agreed, SA-61 3de6013; a malformed key costs no read and gets no limiter). SA-61's draft counted every 401 against `rl:apikey:bad:ip:<ip>` (30 per
 15 min) and then refuses that IP before the lookup. Behind a shared government egress IP (Q-I18), one agency system
 retrying with a wrong or expired key would then lock out every other integration behind that IP, valid keys included.
 Proposal: key it `rl:apikey:bad:<ip>:<clientId>`. The client id is in the key string, so the gate still runs before the
