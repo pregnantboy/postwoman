@@ -824,9 +824,8 @@ its alarm treats missing data as breaching.
   `DKIM-Signature: h=` tag on one real staging send before prod opens the allowlist.
 
 **9. Metrics (EMF, no IaC needed; alarms are §13).**
-- api: `unsubscribe_rate_limited` (`apps/api/src/unsubscribe.ts:70`). **Not built:** the planned
-  `unsubscribe{via=link|one_click, result}` count; `apps/api/src/metrics.ts:8` has no such name (IE-52, sent to `main`).
-  Until it exists, one-click volume and failures are visible only in api logs.
+- api: `unsubscribe_rate_limited` (`apps/api/src/unsubscribe.ts:70`), and `unsubscribe{via=link|one_click,
+  result=unsubscribed|already|error}` (built late in b7110a0, FE-117, after IE-52 found it missing; `apps/api/src/unsubscribe.ts:137-174`).
 - worker-send: `stop_latency_ms`, with no dimensions (`runId` and `chunkNo` are properties). A chunk job emits it when
   it sees its run stopped or halted mid-chunk: its last `SendEmail` start minus `campaign_runs.stopped_at`. A job that
   finds the run already stopped at its start makes no call and emits nothing (D-147 (6); a053127).
@@ -2298,7 +2297,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   (`apps/api/src/run.ts:10`), the api closing its server on SIGTERM (`apps/api/src/main.ts:27`) and the redaction
   stop at 05:00 SGT (`packages/core/src/delivery/retention.ts:20`) are built as written. Static compression (FE-99,
   404f5aa) is in the image: nothing for Pulumi. One gap: `unsubscribe{via, result}` is not emitted (§1.3 item 9), so
-  there is no alarm on it. Per story:
+  there was no alarm on it (built in b7110a0, FE-117; alarm in item 1 below). Per story:
   1. **S-070 unsubscribe:**
      - New secret `UNSUBSCRIBE_TOKEN_KEYS` (§5), `postwoman/<env>/unsubscribe-token-keys`, injected into api,
        worker-send and worker-jobs. `protect`, `retainOnDelete`, a deny-delete resource policy, offline escrow, no
@@ -2316,6 +2315,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        invalid-link page, never a real token.
      - Alarm: `unsubscribe_rate_limited` > 0 in each of three consecutive 5-min periods (notify, not page), to learn
        whether 300/15 min is too tight behind carrier NAT.
+     - Alarm: `unsubscribe{result=error}` > 5 in 5 min, either `via` (notify): citizens or mailbox providers are failing
+       to unsubscribe, which is an RFC 8058 and Gmail/Yahoo bulk-sender problem. Missing data is not breaching.
   2. **S-063 blacklist, S-053 skipped rows:** nothing (data only; events already published, §6).
   3. **S-055 stop and resume, S-057 halt:** nothing new to deploy. Alarm on `stop_latency_ms` p95 > 5 s over 5 min
      (the S-055 bound; worker-send, no dimensions; missing data is not breaching, because most periods have no Stop). `runs_halted` > 0 (worker-jobs) notifies ops (not a page); the officer sees it on the status page (D-147 (5)).
