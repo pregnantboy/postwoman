@@ -120,6 +120,9 @@ function Masthead() {
   );
 }
 
+const NAV =
+  'py-2 text-muted-foreground no-underline transition-colors duration-(--dur-micro) hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]';
+
 /** Top bar for signed-in pages (DESIGN.md Shell, V-7): on the paper, 56 px, not sticky (2.4.11). */
 function AppBar({ email }: { email: string }) {
   const [error, setError] = useState('');
@@ -141,11 +144,11 @@ function AppBar({ email }: { email: string }) {
         <Wordmark to="/campaigns" height={24} />
         <nav aria-label="Main" className="flex gap-6">
           {/* Current page, the campaign pages included: ink with a 2 px navy underline, not colour alone (1.4.1, V-7). */}
-          <NavLink
-            to="/campaigns"
-            className="py-2 text-muted-foreground no-underline transition-colors duration-(--dur-micro) hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_-2px_0_var(--primary)]"
-          >
+          <NavLink to="/campaigns" className={NAV}>
             Campaigns
+          </NavLink>
+          <NavLink to="/settings/api-keys" className={NAV}>
+            API keys
           </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-6 whitespace-nowrap">

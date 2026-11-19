@@ -38,7 +38,7 @@ const SORT_LABEL: Record<CampaignSort, string> = {
 };
 
 /** A blank kraft envelope with the stamp mark, for first use (list.html #empty): decorative. */
-function BlankEnvelope() {
+export function BlankEnvelope() {
   return (
     <div aria-hidden="true" className="grid h-56 justify-items-end rounded-lg border border-transparent bg-brand-kraft p-4 shadow-envelope max-sm:h-36">
       <div className="grid h-28 w-24 rotate-[4deg] place-items-center border-[6px] border-dotted border-card bg-card bg-clip-padding outline outline-1 -outline-offset-[12px] outline-input">
