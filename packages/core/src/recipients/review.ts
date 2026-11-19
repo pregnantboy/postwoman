@@ -88,10 +88,6 @@ export async function eligibleCountOf(
   return { eligible: r.eligible, notAllowlisted: r.outside };
 }
 
-/** eligibleCountOf a CSV campaign's import, through the officer's scope. */
-export const eligibleCount = (db: DbWriter, input: { importId: number; ownerId: number; keepDuplicates: boolean; allowlist?: Allowlist | null }) =>
-  eligibleCountOf(db, { ...input, rows: classifiedRows(input.importId, { type: 'officer', id: input.ownerId }) });
-
 /** Which of these normalised addresses are on the global blacklist (S-063). */
 export async function blacklisted(db: DbWriter, addresses: string[]): Promise<Set<string>> {
   const { rows } = await db.execute(sql`
@@ -113,9 +109,9 @@ export interface CampaignSource {
 }
 
 /**
- * A list campaign's members, live, through the list scope (SA-59 §7); otherwise the campaign's ready
- * import through the officer's. Null when there is no ready import yet, or the list is deleted
- * (`list_missing`).
+ * A list campaign's members, live, through the list scope (SA-59 §7), until it starts: then its
+ * snapshot, the campaign's one ready import. A CSV campaign's ready import through the officer's scope.
+ * Null when there is no ready import yet, or a draft's list is deleted (`list_missing`).
  */
 export async function campaignSource(db: DbWriter, campaignId: number): Promise<CampaignSource | null> {
   const [c] = (
@@ -133,20 +129,20 @@ export async function campaignSource(db: DbWriter, campaignId: number): Promise<
     deleted_at: Date | null;
   }[];
   if (!c) return null;
-  if (c.target_type === 'list') {
+  const [row] = (
+    await db.execute(sql`
+      SELECT id, filename, row_count, columns, empty_counts, source_list_id FROM imports WHERE campaign_id = ${campaignId} AND status = 'ready'`)
+  ).rows as { id: string; filename: string; row_count: number; columns: string[]; empty_counts: Record<string, number>; source_list_id: string | null }[];
+  if (c.target_type === 'list' && !row?.source_list_id) {
     if (c.deleted_at) return null;
     const listId = Number(c.mailing_list_id);
     return { importId: 0, listId, filename: c.name!, rowCount: c.member_count, columns: c.columns, emptyCounts: c.empty_counts, rows: memberRows(listId) };
   }
-  const [row] = (
-    await db.execute(sql`
-      SELECT id, filename, row_count, columns, empty_counts FROM imports WHERE campaign_id = ${campaignId} AND status = 'ready'`)
-  ).rows as { id: string; filename: string; row_count: number; columns: string[]; empty_counts: Record<string, number> }[];
   if (!row) return null;
   const importId = Number(row.id);
   return {
     importId,
-    listId: null,
+    listId: row.source_list_id ? Number(row.source_list_id) : null,
     filename: row.filename,
     rowCount: row.row_count,
     columns: row.columns,

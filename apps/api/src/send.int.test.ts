@@ -432,7 +432,7 @@ describe('schedule (S-054)', () => {
     expect(await runs(id)).toEqual([{ id: String(runId), status: 'materialising' }]);
     expect(await row(id)).toMatchObject({ status: 'sending', scheduled_at: at });
     expect(await jobs.getJob(`materialise-${runId}`)).toMatchObject({ data: { runId } });
-    expect(await auditOf(id, 'campaign.send_started')).toEqual([{ actor_user_id: null, details: { runId, importId, scheduled: true } }]);
+    expect(await auditOf(id, 'campaign.send_started')).toEqual([{ actor_user_id: null, details: { runId, importId, listId: null, scheduled: true } }]);
     // The run's created_at is the start, not the schedule (L16); the page reads it as Starting.
     expect(await read(await api('GET', `/api/campaigns/${id}/run`))).toMatchObject({ runId, status: 'materialising' });
     expect(await row(notYet)).toMatchObject({ status: 'scheduled' });

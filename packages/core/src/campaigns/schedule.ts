@@ -126,7 +126,7 @@ export function startScheduled(db: DbWriter, campaignId: number): Promise<{ runI
       actorIp: null,
       resourceType: 'campaign',
       resourceId: campaignId,
-      details: { runId, importId, scheduled: true },
+      details: { runId, importId, listId: c.mailing_list_id ? Number(c.mailing_list_id) : null, scheduled: true },
     });
     return { runId, lagMs: Number((lag[0] as { ms: string }).ms) };
   });

@@ -65,6 +65,9 @@ describe('a list campaign (S-043)', () => {
       'list-unsub@example.com': 'skipped_unsubscribed',
       'bounced@example.com': 'skipped_blacklisted',
     });
+    // Once started, the campaign's recipients are the snapshot, not the live list.
+    const [{ import_id: snapshotId }] = await q(`SELECT import_id FROM campaign_runs WHERE id = $1`, [started.runId]);
+    expect(await recipients.review(app.db, { campaignId, keepDuplicates: false, messageFields: [] })).toMatchObject({ importId: Number(snapshotId), listId, rowCount: 5 });
     // Changes to the list after the start reach neither this run nor Resume (L5).
     await q(`DELETE FROM mailing_list_members WHERE list_id = $1 AND recipient_normalised = 'later-removed@example.com'`, [listId]);
     await q(`INSERT INTO mailing_list_members (list_id, recipient_normalised) VALUES ($1, 'added-later@example.com')`, [listId]);
