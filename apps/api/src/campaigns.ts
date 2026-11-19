@@ -112,6 +112,7 @@ export function campaignRoutes(
       const body: CampaignDraft = {
         ...rest,
         updatedAt: draft.updatedAt.toISOString(),
+        scheduledAt: draft.scheduledAt?.toISOString() ?? null,
         // Review's "send a test" blocker and its "Last test" line (D-022, SA-23 P-7, P-15).
         lastTest: {
           status: campaigns.testStatus(lastTest.hash, draft.message, req.user!.email),

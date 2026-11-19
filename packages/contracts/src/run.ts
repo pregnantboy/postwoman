@@ -38,6 +38,11 @@ export interface CampaignRunStatus {
   problems: boolean | null;
   /** recipientCount − every counted status: queued or being sent right now ("Not sent yet"). */
   notFinished: number;
+  /**
+   * The file's invalid rows, which get no delivery row (S-061, SA-60 §7): "Not sent to" with the skipped counts.
+   * Not `counts.invalid` (a shard column nothing writes), so nothing counts twice. 0 for a list campaign.
+   */
+  invalidAddresses: number;
   /** When the send was confirmed, ISO 8601. */
   startedAt: string;
   finishedAt: string | null;

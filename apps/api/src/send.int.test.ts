@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { IMAGE_HOSTS, type SendStarted } from '@postwoman/contracts';
-import { createDb, createJobsQueue, createRedis, createWriterDb, delivery, identity, loadConfig, runMigrations, suppression, type JobsQueue, type Mail, type SendQueue } from '@postwoman/core';
+import { campaigns, createDb, createJobsQueue, createRedis, createWriterDb, delivery, identity, loadConfig, runMigrations, suppression, type JobsQueue, type Mail, type SendQueue } from '@postwoman/core';
 import type { CampaignRunStatus } from '@postwoman/contracts';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -338,5 +338,184 @@ describe('S-033 allowed image hosts on send', () => {
     expect(await q(`SELECT count(*)::int AS n FROM campaign_runs WHERE campaign_id = $1`, [id])).toEqual([{ n: 0 }]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [id])).toEqual([{ status: 'draft' }]);
     expect(await audits(id)).toEqual([]);
+  });
+});
+
+// Schedule, reschedule, cancel and the polled start (S-054; SA-60 §3-§5 as ruled in D-155 (2); L11-L18b).
+describe('schedule (S-054)', () => {
+  const HOUR = 3_600_000;
+  /** SGT wall time with its offset, as the page sends it. */
+  const sgt = (ms: number) => `${new Date(ms + 8 * HOUR).toISOString().slice(0, 19)}+08:00`;
+  const schedule = (api: Api, id: number, version: number, scheduledAt: string, extra: object = {}) =>
+    api('POST', `/api/campaigns/${id}/schedule`, { version, scheduledAt, ...extra });
+  const row = async (id: number) => (await q(`SELECT status, scheduled_at, version FROM campaigns WHERE id = $1`, [id]))[0];
+  const runs = async (id: number) => (await q(`SELECT id, status FROM campaign_runs WHERE campaign_id = $1`, [id])) as { id: string; status: string }[];
+  const auditOf = (id: number, action: string) => q(`SELECT actor_user_id, details FROM audit_log WHERE action = $2 AND resource_id = $1 ORDER BY id`, [String(id), action]);
+  const due = (id: number) => q(`UPDATE campaigns SET scheduled_at = now() - interval '1 second' WHERE id = $1`, [id]);
+  const tick = (paused = false) => campaigns.startDue({ db: db.db, jobs, paused });
+
+  it('schedule: every Send-now check first, then the time on the database clock; scheduled with no run (L14, L16)', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api, { tested: false });
+    const later = sgt(Date.now() + 2 * HOUR);
+    // The Send-now checks, in their order, before the time.
+    expect(await read(await schedule(api, id, version, later))).toMatchObject({ code: 'send_blocked', blockers: [{ code: 'test_needed' }] });
+    expect(await read(await schedule(api, id, version + 1, sgt(Date.now() - HOUR), { sendWithoutTest: true }))).toMatchObject({ code: 'version_conflict' });
+    // The time: an offset is required; not in the past; at most a year ahead, which the page words from `latest`.
+    expect((await schedule(api, id, version, later.slice(0, 19), { sendWithoutTest: true })).status).toBe(400);
+    expect(await read(await schedule(api, id, version, sgt(Date.now() - 60_000), { sendWithoutTest: true }))).toMatchObject({ code: 'schedule_in_past' });
+    const far = await read(await schedule(api, id, version, sgt(Date.now() + 367 * 24 * HOUR), { sendWithoutTest: true }));
+    expect(far).toMatchObject({ code: 'schedule_too_far', latest: expect.any(String) });
+    expect(Date.parse(far.latest as string) - Date.now()).toBeGreaterThan(364 * 24 * HOUR);
+    expect(await row(id)).toMatchObject({ status: 'draft', scheduled_at: null });
+
+    const res = await schedule(api, id, version, later, { sendWithoutTest: true });
+    expect(res.status).toBe(200);
+    const scheduledAt = new Date(Date.parse(later)).toISOString();
+    expect(await res.json()).toEqual({ status: 'scheduled', scheduledAt });
+    expect(await row(id)).toMatchObject({ status: 'scheduled', version });
+    expect(await runs(id)).toEqual([]);
+    expect((await api('GET', `/api/campaigns/${id}/run`)).status).toBe(404);
+    expect(await read(await api('GET', `/api/campaigns/${id}`))).toMatchObject({ status: 'scheduled', scheduledAt });
+    expect((await auditOf(id, 'campaign.scheduled')).map((r) => r.details)).toEqual([
+      { scheduledAt, version, hash: expect.any(String), importId: expect.any(Number), willReceive: 2, keepDuplicates: false, test: 'none' },
+    ]);
+    // Only a draft can be sent or scheduled; there is no one-click Send now on a scheduled campaign (D-155 (2) Q-S4).
+    expect(await read(await send(api, id, version, { sendWithoutTest: true }))).toMatchObject({ code: 'already_sent', status: 'scheduled' });
+    expect(await read(await schedule(api, id, version, later, { sendWithoutTest: true }))).toMatchObject({ code: 'already_sent', status: 'scheduled' });
+  });
+
+  it('reschedule and cancel: only while scheduled; cancel is a draft again with its version, and can be sent (L13)', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    const first = sgt(Date.now() + HOUR);
+    const second = sgt(Date.now() + 3 * HOUR);
+    expect((await api('PUT', `/api/campaigns/${id}/schedule`, { scheduledAt: second })).status).toBe(409); // a draft
+    expect((await schedule(api, id, version, first)).status).toBe(200);
+    expect(await read(await api('PUT', `/api/campaigns/${id}/schedule`, { scheduledAt: sgt(Date.now() - HOUR) }))).toMatchObject({ code: 'schedule_in_past' });
+    expect(await read(await api('PUT', `/api/campaigns/${id}/schedule`, { scheduledAt: second }))).toEqual({ status: 'scheduled', scheduledAt: new Date(Date.parse(second)).toISOString() });
+    expect((await auditOf(id, 'campaign.rescheduled')).map((r) => r.details)).toEqual([
+      { from: new Date(Date.parse(first)).toISOString(), to: new Date(Date.parse(second)).toISOString() },
+    ]);
+
+    expect(await read(await api('DELETE', `/api/campaigns/${id}/schedule`))).toEqual({ status: 'draft', version });
+    expect(await row(id)).toMatchObject({ status: 'draft', scheduled_at: null, version });
+    expect((await auditOf(id, 'campaign.schedule_cancelled')).map((r) => r.details)).toEqual([{ scheduledAt: new Date(Date.parse(second)).toISOString() }]);
+    expect(await read(await api('DELETE', `/api/campaigns/${id}/schedule`))).toMatchObject({ code: 'not_scheduled', status: 'draft' });
+    expect((await send(api, id, version)).status).toBe(202);
+    expect(await read(await api('DELETE', `/api/campaigns/${id}/schedule`))).toMatchObject({ code: 'already_started', status: 'sending' });
+    expect(await read(await api('PUT', `/api/campaigns/${id}/schedule`, { scheduledAt: second }))).toMatchObject({ code: 'already_started' });
+    // Another officer's campaign is a 404, as for Send.
+    expect((await (await as(b))('DELETE', `/api/campaigns/${id}/schedule`)).status).toBe(404);
+  });
+
+  it('the poller starts a due campaign once: the run, sending, materialise added; scheduled_at kept; system audit (L11, L16)', async () => {
+    const api = await as(a);
+    const { id, version, importId } = await ready(api);
+    const { id: notYet, version: v2 } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await schedule(api, notYet, v2, sgt(Date.now() + HOUR));
+    await due(id);
+    const [{ scheduled_at: at }] = await q(`SELECT scheduled_at FROM campaigns WHERE id = $1`, [id]);
+
+    const result = await tick();
+    expect(result).toMatchObject({ started: [{ campaignId: id, runId: expect.any(Number), lagMs: expect.any(Number) }], skipped: 0, failed: [], overdue: 0 });
+    const { runId } = result.started[0]!;
+    expect(result.started[0]!.lagMs).toBeGreaterThanOrEqual(1000);
+    expect(await runs(id)).toEqual([{ id: String(runId), status: 'materialising' }]);
+    expect(await row(id)).toMatchObject({ status: 'sending', scheduled_at: at });
+    expect(await jobs.getJob(`materialise-${runId}`)).toMatchObject({ data: { runId } });
+    expect(await auditOf(id, 'campaign.send_started')).toEqual([{ actor_user_id: null, details: { runId, importId, scheduled: true } }]);
+    // The run's created_at is the start, not the schedule (L16); the page reads it as Starting.
+    expect(await read(await api('GET', `/api/campaigns/${id}/run`))).toMatchObject({ runId, status: 'materialising' });
+    expect(await row(notYet)).toMatchObject({ status: 'scheduled' });
+    expect((await tick()).started).toEqual([]);
+  });
+
+  it('overlapping ticks start a campaign once (L18a)', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await due(id);
+    const results = await Promise.all([tick(), tick(), tick()]);
+    expect(results.flatMap((r) => r.started)).toHaveLength(1);
+    expect(results.flatMap((r) => r.failed)).toEqual([]);
+    expect(await runs(id)).toHaveLength(1);
+  });
+
+  it('SEND_STARTS_PAUSED starts nothing; a campaign 2 minutes overdue is counted every tick (L18b, scheduled_overdue)', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await q(`UPDATE campaigns SET scheduled_at = now() - interval '3 minutes' WHERE id = $1`, [id]);
+    expect(await tick(true)).toEqual({ started: [], skipped: 0, failed: [], overdue: 1 });
+    expect(await runs(id)).toEqual([]);
+    expect(await tick()).toMatchObject({ started: [{ campaignId: id }], overdue: 0 });
+  });
+
+  it.each(['cancel', 'reschedule'] as const)('%s racing the start ends in exactly one state, no deadlock (L12)', async (action) => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await due(id);
+    // Both wait on the flip lock held here, then race for it on release.
+    const flip = await pgc.client('server_user');
+    let officer!: Response;
+    try {
+      await flip.query('BEGIN');
+      await flip.query('SELECT pg_advisory_xact_lock(4002, $1)', [id]);
+      const pending = Promise.all([
+        action === 'cancel' ? api('DELETE', `/api/campaigns/${id}/schedule`) : api('PUT', `/api/campaigns/${id}/schedule`, { scheduledAt: sgt(Date.now() + 2 * HOUR) }),
+        tick(),
+      ]);
+      await new Promise((r) => setTimeout(r, 300));
+      await flip.query('COMMIT');
+      const [res, result] = await pending;
+      officer = res;
+      expect(result.failed).toEqual([]);
+    } finally {
+      await flip.end();
+    }
+    const after = await row(id);
+    if (officer.status === 200) {
+      expect(await runs(id)).toEqual([]);
+      expect(after.status).toBe(action === 'cancel' ? 'draft' : 'scheduled');
+    } else {
+      expect(await read(officer)).toMatchObject({ code: 'already_started' });
+      expect(await runs(id)).toHaveLength(1);
+      expect(after.status).toBe('sending');
+    }
+  });
+
+  it('a start held by a lock past 5 s is skipped and taken next tick (L18a)', { timeout: 20_000 }, async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await due(id);
+    const holder = await pgc.client('server_user');
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT pg_advisory_xact_lock(4002, $1)', [id]);
+      expect(await tick()).toMatchObject({ started: [], skipped: 1, failed: [] });
+      await holder.query('COMMIT');
+    } finally {
+      await holder.end();
+    }
+    expect((await tick()).started).toHaveLength(1);
+  });
+
+  it('an unsubscribe after scheduling and before the start skips that recipient (L15, D-153 (c))', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api);
+    await schedule(api, id, version, sgt(Date.now() + HOUR));
+    await suppression.unsubscribe(db.db, { scopeType: 'officer', scopeId: Number(a), campaignId: id, deliveryId: 1, recipient: 'lim.mei@example.com' }, 'link', null);
+    await due(id);
+    const { runId } = (await tick()).started[0]!;
+    const sendQueue = { addBulk: async () => undefined } as unknown as SendQueue;
+    await delivery.materialise({ db: db.db, send: sendQueue, chunkSize: 50 }, runId);
+    expect(await q(`SELECT recipient, status FROM deliveries WHERE first_run_id = $1 ORDER BY import_row_no`, [runId])).toEqual([
+      { recipient: 'tan.ah.kow@example.com', status: 'queued' },
+      { recipient: 'lim.mei@example.com', status: 'skipped_unsubscribed' },
+    ]);
   });
 });

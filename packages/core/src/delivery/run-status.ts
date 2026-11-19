@@ -34,14 +34,15 @@ export function problemsSql(campaignId: SQL | number): SQL<boolean | null> {
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 
 /**
- * The campaign's latest run and its counts (SA-30 P-9, E15): one run row and the 16 shard rows, on the
- * writer, so it never touches `deliveries` and costs the same at any size. The caller has checked ownership.
+ * The campaign's latest run and its counts (SA-30 P-9, E15): one run row, the 16 shard rows and the import's
+ * invalid count (S-061), on the writer, so it never touches `deliveries` and costs the same at any size. The caller has checked ownership.
  */
 export async function runStatus(db: DbWriter, campaignId: number): Promise<CampaignRunStatus | null> {
   const { rows } = await db.execute(sql`
     SELECT r.id, r.status, r.recipient_count, r.created_at, r.finished_at, r.stopped_at, now() AS as_of, s.*,
       s.hard_bounced - r.halt_base_hard AS halt_hard, s.accepted + s.delivered + s.opened + s.bounced + s.complained + s.rejected - r.halt_base_sent AS halt_sent,
-      r.finished_at + interval '30 days' AS report_until, (SELECT redacted_at FROM campaigns WHERE id = r.campaign_id) AS redacted_at
+      r.finished_at + interval '30 days' AS report_until, (SELECT redacted_at FROM campaigns WHERE id = r.campaign_id) AS redacted_at,
+      (SELECT invalid_count FROM imports WHERE id = r.import_id) AS invalid_addresses
     FROM campaign_runs r
     CROSS JOIN LATERAL (SELECT ${sums}, coalesce(sum(hard_bounced), 0)::bigint AS hard_bounced FROM campaign_stats_shards WHERE campaign_id = r.campaign_id) s
     WHERE r.campaign_id = ${campaignId} ORDER BY r.id DESC LIMIT 1`);
@@ -59,6 +60,7 @@ export async function runStatus(db: DbWriter, campaignId: number): Promise<Campa
     counts,
     problems: runHasProblems({ status, recipientCount, counts }),
     notFinished: Math.max(0, recipientCount - counted),
+    invalidAddresses: Number(r.invalid_addresses ?? 0),
     startedAt: new Date(r.created_at as string).toISOString(),
     finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null,
     stoppedAt: r.stopped_at ? new Date(r.stopped_at as string).toISOString() : null,

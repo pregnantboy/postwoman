@@ -19,8 +19,12 @@ export class AppError extends Error {
       limit?: number;
       blockers?: unknown[];
       failed?: unknown[];
-      /** already_sent: the campaign's status now. */
+      /** list_in_use: the scheduled or sending campaigns that use the list (SA-59 §8). */
+      campaigns?: unknown[];
+      /** already_sent, already_started, not_scheduled: the campaign's status now. */
       status?: string;
+      /** schedule_too_far: the latest time allowed, ISO 8601 (D-155 (2)). */
+      latest?: string;
     },
   ) {
     super(message);

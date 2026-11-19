@@ -20,6 +20,7 @@ import { campaigns, emailTemplates } from './schema.js';
 
 export { messageHash, previewEmail, sendTest, testStatus, themedFor, type TestSendDeps } from './test-send.js';
 export { startSend } from './send.js';
+export { cancelSchedule, reschedule, SCHEDULED_SENDS_JOB, scheduleSend, startDue, startScheduled, type StartDueResult } from './schedule.js';
 import { testStatus } from './test-send.js';
 
 /** True if the officer owns this campaign and it isn't deleted. Pass the writer (arch §5.4). */
@@ -129,6 +130,8 @@ export interface Draft {
   status: CampaignStatus;
   version: number;
   updatedAt: Date;
+  /** Set while scheduled, and kept as history once it starts (D-155 (2)); null after a cancel. */
+  scheduledAt: Date | null;
   message: CampaignMessage;
   /** The last test as stored (SA-23 P-7, P-15); its status against the message is testStatus(). */
   lastTest: { hash: string | null; sentAt: Date | null; to: string[]; rowNo: number | null };
@@ -144,6 +147,7 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
       status: campaigns.status,
       version: campaigns.version,
       updatedAt: campaigns.updatedAt,
+      scheduledAt: campaigns.scheduledAt,
       fromName: emailTemplates.fromName,
       subject: emailTemplates.subject,
       previewText: emailTemplates.previewText,

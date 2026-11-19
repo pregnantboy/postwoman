@@ -80,6 +80,8 @@ export interface CampaignDraft {
   status: CampaignStatus;
   version: number;
   updatedAt: string;
+  /** Set while scheduled and kept once it starts (S-054, D-155 (2)); null if never scheduled or cancelled. */
+  scheduledAt: string | null;
   message: CampaignMessage;
   /** The one sender address (MAIL_FROM, D-052; Q-027 open) and the suffix added to every sender name (D-066). */
   sender: { address: string; via: string };

@@ -50,3 +50,26 @@ export interface SendStarted {
   /** When the send was confirmed, ISO 8601. */
   startedAt: string;
 }
+
+// Schedule (S-054; SA-60 §4, §5 as ruled in D-155 (2)). Times are ISO 8601 with an offset ("…+08:00" from the
+// page); one without an offset is 400. In the past is 400 `schedule_in_past`, more than a year ahead 400
+// `schedule_too_far` with `latest`. Reschedule or cancel: 409 `not_scheduled` (a draft) or `already_started`.
+
+/** POST /api/campaigns/:campaignId/schedule: every Send-now check and 409, then the time. */
+export interface ScheduleBody extends SendBody {
+  scheduledAt: string;
+}
+/** PUT /api/campaigns/:campaignId/schedule: a new time; no version, a scheduled campaign can't change. */
+export interface RescheduleBody {
+  scheduledAt: string;
+}
+/** 200 from schedule and reschedule. */
+export interface CampaignScheduled {
+  status: 'scheduled';
+  scheduledAt: string;
+}
+/** 200 from DELETE /api/campaigns/:campaignId/schedule: back to draft, version unchanged. */
+export interface ScheduleCancelled {
+  status: 'draft';
+  version: number;
+}
