@@ -71,7 +71,7 @@ and the other gets a clean 409.
 | Schedule | `POST /api/campaigns/:id/schedule { version, scheduledAt, sendWithoutTest? }` | `draft` | **Every Send-now check** (404, `already_sent`, `version_conflict`, `send_blocked` with the same blockers and D-106 test rule, the allowlist count), then the time check (§5); `status = 'scheduled'`, `scheduled_at`. No run | `campaign.scheduled { scheduledAt, version, hash, importId \| listId, willReceive, keepDuplicates, test }` |
 | Reschedule | `PUT /api/campaigns/:id/schedule { scheduledAt }` | `scheduled` | Time check; new `scheduled_at`. No version: the campaign can't change while scheduled | `campaign.rescheduled { from, to }` |
 | Cancel | `DELETE /api/campaigns/:id/schedule` | `scheduled` | `status = 'draft'`, `scheduled_at = NULL`. Version unchanged | `campaign.schedule_cancelled { scheduledAt }` |
-| Start | the poller (§3) | `scheduled` and `scheduled_at <= now()` | Run (`materialising`), `status = 'sending'`, `sent_at`, then materialise after commit, exactly as Send now | `campaign.send_started { …, scheduled: true }`, no actor user (system) |
+| Start | the poller (§3) | `scheduled` and `scheduled_at <= now()` | Run (`materialising`), `status = 'sending'`, `sent_at`, then materialise after commit, exactly as Send now. `scheduled_at` is kept (the page can say "Scheduled for …" and the lag metric reads it) | `campaign.send_started { …, scheduled: true }`, no actor user (system) |
 
 - Reschedule or cancel of a campaign that already started: 409 `already_started` (status `sending` or later). Of a draft:
   409 `not_scheduled`. Send now on a scheduled campaign: 409 `already_sent` with `status: 'scheduled'` (unchanged rule:
@@ -139,7 +139,7 @@ so nothing double counts.
 
 ```sql
 CREATE INDEX campaigns_scheduled_due_idx ON campaigns (scheduled_at) WHERE status = 'scheduled';
-ALTER TABLE campaigns ADD CONSTRAINT campaigns_scheduled_check CHECK ((status = 'scheduled') = (scheduled_at IS NOT NULL));
+ALTER TABLE campaigns ADD CONSTRAINT campaigns_scheduled_check CHECK (status <> 'scheduled' OR scheduled_at IS NOT NULL);
 ```
 
 (SA-61's `0013` changes for API keys and transactional join the same migration.) Check the constraint holds on existing rows
