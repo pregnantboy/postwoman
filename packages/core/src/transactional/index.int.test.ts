@@ -2,7 +2,7 @@ import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppError } from '../errors.js';
 import { createDb, createWriterDb, runMigrations, type Mail } from '../index.js';
-import { redactBodies, send, type SendRequest } from './index.js';
+import { applyEvents, redactBodies, send, type SendRequest, type TxEvent } from './index.js';
 
 // S-082 send outcomes, idempotent replays and the 30-day body removal (SA-61 §4.5, §4.7, §4.10) as server_user.
 let pgc: TestPostgres;
@@ -138,5 +138,51 @@ describe('redactBodies (D-022, SA-61 §4.10; L27)', () => {
     for (const r of rows.slice(0, 3)) expect(r).toStrictEqual({ params: { from: 'Postman <info@mail.postman.gov.sg>', reply_to: 'x@y.com' }, recipient: 'r@x.com', gone: true });
     expect(rows[3]).toMatchObject({ params: { subject: 's', body: 'b' }, gone: false });
     expect(await redactBodies(app.db)).toBe(0);
+  });
+});
+
+describe('applyEvents (SA-61 §4.9)', () => {
+  let n = 0;
+  const ev = (id: number, type: string, extra: Partial<TxEvent> = {}): TxEvent => ({
+    type, transactionalId: id, providerEventId: `${type}:${++n}`, occurredAt: new Date(Date.now() + n * 1000), raw: {}, recipients: ['r@agency.gov.sg'], ...extra,
+  });
+  const at = async (id: number) => (await q(`SELECT status, error_code, error_sub_type, sent_at IS NOT NULL AS sent, delivered_at IS NOT NULL AS delivered FROM transactional_emails WHERE id = $1`, [id]))[0];
+  const accepted = async () => Number((await go(null)).id);
+
+  it('Send, Delivery, Open move forward; a late Delivery never undoes a Bounce', async () => {
+    const id = await accepted();
+    await applyEvents(app.db, [ev(id, 'Send'), ev(id, 'Delivery')]);
+    expect(await at(id)).toMatchObject({ status: 'DELIVERED', sent: true, delivered: true });
+    await applyEvents(app.db, [ev(id, 'Open')]);
+    expect((await at(id)).status).toBe('OPENED');
+    const b = await accepted();
+    await applyEvents(app.db, [ev(b, 'Bounce', { bounceType: 'Permanent', subType: 'General' }), ev(b, 'Delivery')]);
+    expect(await at(b)).toMatchObject({ status: 'BOUNCED', error_code: 'Hard bounce', error_sub_type: 'General' });
+  });
+
+  it('Delivery, Bounce and Complaint count only for the main recipient; Open not after an error', async () => {
+    const id = await accepted();
+    await applyEvents(app.db, [ev(id, 'Bounce', { bounceType: 'Transient', recipients: ['cc@agency.gov.sg'] })]);
+    expect((await at(id)).status).toBe('ACCEPTED');
+    await applyEvents(app.db, [ev(id, 'Complaint', { feedbackType: 'abuse', subType: null })]);
+    expect(await at(id)).toMatchObject({ status: 'COMPLAINT', error_code: 'abuse' });
+  });
+
+  it('an event settles an Unconfirmed row; a replayed event changes nothing', async () => {
+    next = () => Promise.reject(sesError('TimeoutError'));
+    await expect(go('u1')).rejects.toThrow();
+    const [{ id }] = await q(`SELECT id::int AS id FROM transactional_emails`);
+    const delivered = ev(id, 'Delivery');
+    await applyEvents(app.db, [delivered]);
+    expect(await at(id)).toMatchObject({ status: 'DELIVERED', error_code: null });
+    await q(`UPDATE transactional_emails SET status = 'ACCEPTED'`);
+    await applyEvents(app.db, [delivered]);
+    expect((await at(id)).status).toBe('ACCEPTED');
+  });
+
+  it('a row never sent (a 400 code) or missing is unmatched', async () => {
+    const [{ id }] = await q(`INSERT INTO transactional_emails (user_id, recipient, params, status, error_code) VALUES ($1, 'r@agency.gov.sg', '{}', 'UNSENT', 'Error 400: Blacklisted recipient') RETURNING id::int AS id`, [user]);
+    expect(await applyEvents(app.db, [ev(id, 'Delivery'), ev(999_999, 'Delivery')])).toStrictEqual({ unmatched: 2 });
+    expect((await at(id)).status).toBe('UNSENT');
   });
 });

@@ -318,3 +318,80 @@ export async function redactBodies(db: DbWriter, batch = 10_000): Promise<number
     if (rows.length < batch) return total;
   }
 }
+
+/** What the SES ingest passes for an event tagged `transactional_id` (delivery/events.ts parseSesEvent). */
+export interface TxEvent {
+  type: string;
+  transactionalId: number;
+  providerEventId: string;
+  occurredAt: Date;
+  raw: Record<string, unknown>;
+  /** The addresses the event is about (normalised): delivered, bounced or complained. */
+  recipients: string[];
+  /** Bounce: bounceType `Permanent` or not; Complaint: the feedback type. */
+  bounceType?: string | null;
+  feedbackType?: string | null;
+  subType?: string | null;
+}
+
+// Forward only, as campaign rows (arch §6.4): a late Delivery can't undo a Bounce (legacy could).
+const TX_RANK: Record<string, number> = { UNSENT: 0, ACCEPTED: 1, SENT: 2, DELIVERED: 3, OPENED: 4, BOUNCED: 5, COMPLAINT: 6 };
+
+/**
+ * SES events for transactional rows (SA-61 §4.9, legacy email-transactional.service.ts:131-235), in one transaction,
+ * deduped through delivery_events like campaign events. Delivery, Bounce and Complaint count only for the main
+ * recipient; Open and Send can't tell, so they count while the row has no error. An event for an Unconfirmed row
+ * is proof SES took it: it sets the real status and clears that code. The blacklist is the campaign path's.
+ */
+export function applyEvents(db: DbWriter, events: TxEvent[]): Promise<{ unmatched: number }> {
+  return withTx(db, async (tx) => {
+    if (!events.length) return { unmatched: 0 };
+    const data = events.map((e) => ({ pid: e.providerEventId, at: e.occurredAt.toISOString(), id: e.transactionalId, type: e.type, raw: e.raw }));
+    const inserted = await tx.execute(sql`
+      INSERT INTO delivery_events (provider_event_id, occurred_at, transactional_id, type, raw)
+      SELECT pid, at, id, type, raw FROM jsonb_to_recordset(${JSON.stringify(data)}::jsonb) AS x(pid text, at timestamptz, id bigint, type text, raw jsonb)
+      ON CONFLICT (provider_event_id, occurred_at) DO NOTHING
+      RETURNING provider_event_id`);
+    const fresh = new Set((inserted.rows as { provider_event_id: string }[]).map((r) => r.provider_event_id));
+    const ids = [...new Set(events.map((e) => e.transactionalId))].sort((a, b) => a - b);
+    const { rows } = await tx.execute(sql`
+      SELECT id::int AS id, recipient, status, error_code AS "errorCode" FROM transactional_emails
+      WHERE id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)::bigint) ORDER BY id FOR UPDATE`);
+    const byId = new Map((rows as { id: number; recipient: string; status: string; errorCode: string | null }[]).map((r) => [r.id, r]));
+    let unmatched = 0;
+    for (const e of events.filter((x) => fresh.has(x.providerEventId)).sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())) {
+      const row = byId.get(e.transactionalId);
+      // Never sent (a 400 code) or gone: nothing for an event to say. Unconfirmed is the one UNSENT an event settles.
+      if (!row || (row.status === 'UNSENT' && row.errorCode !== null && row.errorCode !== UNCONFIRMED)) {
+        unmatched++;
+        continue;
+      }
+      const at = e.occurredAt.toISOString();
+      const main = e.recipients.includes(row.recipient);
+      const clean = row.errorCode === null || row.errorCode === UNCONFIRMED;
+      let next: { status: string; set: SQL } | null = null;
+      if (e.type === 'Delivery' && main) next = { status: 'DELIVERED', set: sql`delivered_at = ${at}` };
+      if (e.type === 'Bounce' && main) {
+        next = { status: 'BOUNCED', set: sql`error_code = ${e.bounceType === 'Permanent' ? 'Hard bounce' : 'Soft bounce'}, error_sub_type = ${e.subType ?? null}` };
+      }
+      if (e.type === 'Complaint' && main) next = { status: 'COMPLAINT', set: sql`error_code = ${e.feedbackType ?? null}, error_sub_type = ${e.subType ?? null}` };
+      if (e.type === 'Open' && clean) next = { status: 'OPENED', set: sql`opened_at = ${at}` };
+      if (e.type === 'Send' && clean) next = { status: 'SENT', set: sql`sent_at = ${at}` };
+      if (!next || TX_RANK[next.status]! <= TX_RANK[row.status]!) {
+        // Proof SES took it, even when the status doesn't move: an Unconfirmed row becomes ACCEPTED.
+        if (row.errorCode === UNCONFIRMED) {
+          await tx.execute(sql`UPDATE transactional_emails SET status = 'ACCEPTED', accepted_at = coalesce(accepted_at, ${at}), error_code = NULL, updated_at = now() WHERE id = ${row.id}`);
+          Object.assign(row, { status: 'ACCEPTED', errorCode: null });
+        }
+        continue;
+      }
+      // Bounce and Complaint write their own error_code over Unconfirmed.
+      const clearing = row.errorCode === UNCONFIRMED && next.status !== 'BOUNCED' && next.status !== 'COMPLAINT';
+      await tx.execute(sql`
+        UPDATE transactional_emails SET status = ${next.status}, ${next.set}${clearing ? sql`, error_code = NULL` : sql``}, updated_at = now() WHERE id = ${row.id}`);
+      row.status = next.status;
+      if (clearing) row.errorCode = null;
+    }
+    return { unmatched };
+  });
+}
