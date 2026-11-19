@@ -7,8 +7,8 @@ import { AppError } from '@postwoman/core';
  */
 export function metric(
   req: Request,
-  name: 'otp_sent' | 'test_sent' | 'rate_limited' | 'ses_busy' | 'unsubscribe_rate_limited' | 'api_key_auth' | 'tx_email',
-  dims: { limiter?: string; result?: string } = {},
+  name: 'otp_sent' | 'test_sent' | 'rate_limited' | 'ses_busy' | 'unsubscribe' | 'unsubscribe_rate_limited' | 'api_key_auth' | 'tx_email',
+  dims: { limiter?: string; result?: string; via?: string } = {},
 ) {
   const dimensions = ['service', ...Object.keys(dims)];
   req.log.info(

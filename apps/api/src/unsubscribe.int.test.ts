@@ -20,6 +20,8 @@ let campaign: number;
 const config = loadConfig({ DATABASE_URL: 'postgres://x@localhost/x', APP_ORIGIN: 'https://pw.example.gov.sg' });
 const keys = suppression.parseTokenKeys(config.UNSUBSCRIBE_TOKEN_KEYS);
 const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
+const logs: string[] = [];
+type Line = { event?: string; via?: string; result?: string; _aws?: { CloudWatchMetrics: { Dimensions: string[][] }[] } };
 
 beforeAll(async () => {
   pgc = await startPostgres();
@@ -33,7 +35,8 @@ beforeAll(async () => {
   [{ id: owner }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg') RETURNING id`);
   [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Flu', 'sent') RETURNING id`, [owner]);
   const mailer = { send: async () => {} };
-  server = createApp({ logger: pino({ level: 'silent' }), auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer } }).listen(0);
+  // Logs kept for the metric lines (infra.md §7), as auth.int.test.ts.
+  server = createApp({ logger: pino({ level: 'info' }, { write: (s: string) => void logs.push(s) }), auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer } }).listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
@@ -85,6 +88,22 @@ describe('/unsubscribe (S-070)', () => {
     expect((await fetch(url(token('lim@example.com')), { method: 'POST' })).status).toBe(200);
     expect(await active()).toHaveLength(2);
     expect((await q(`SELECT action FROM audit_log WHERE action = 'citizen.one_click_unsubscribed'`)).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('counts unsubscribe{via, result} on one-click and the page, with no address or token in the line (D-147 (9))', async () => {
+    logs.length = 0;
+    const t = token('metric@example.com');
+    await fetch(url(t), { method: 'POST' });
+    await fetch(url(t), { method: 'POST' });
+    await form(token('metric2@example.com'), { action: 'unsubscribe' });
+    const lines = logs.map((l) => JSON.parse(l) as Line).filter((l) => l.event === 'unsubscribe');
+    expect(lines.map((l) => [l.via, l.result])).toEqual([
+      ['one_click', 'unsubscribed'],
+      ['one_click', 'already'],
+      ['link', 'unsubscribed'],
+    ]);
+    expect(lines[0]!._aws!.CloudWatchMetrics[0]!.Dimensions).toEqual([['service', 'via', 'result']]);
+    expect(JSON.stringify(lines)).not.toMatch(/metric2?@example\.com|t=/);
   });
 
   it('the page: unsubscribe, the optional reason, subscribe me back, each answered by the next state (D-022)', async () => {

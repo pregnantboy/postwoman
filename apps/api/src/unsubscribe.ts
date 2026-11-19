@@ -134,9 +134,10 @@ export function unsubscribeRoutes(
       // RFC 8058 one-click: whatever the body; never per-IP limited (Gmail and Yahoo post from shared IPs); a repeat is 200.
       if (!action) {
         try {
-          await suppression.unsubscribe(db, t, 'one_click', ip);
+          metric(req, 'unsubscribe', { via: 'one_click', result: await suppression.unsubscribe(db, t, 'one_click', ip) });
         } catch (err) {
           failed(req, err, 'one-click');
+          metric(req, 'unsubscribe', { via: 'one_click', result: 'error' });
           return text(res, 500, 'Something went wrong. Try again later.');
         }
         return text(res, 200, 'You are unsubscribed.');
@@ -150,7 +151,12 @@ export function unsubscribeRoutes(
         if (!(await within(req, res, suppression.limitPageAction, true, url))) return;
         sender = await suppression.senderName(db, t.campaignId);
         const show = (status: number, state: PageState) => page(res, status, { state, url, sender, ...kept });
-        if (action === 'unsubscribe') return show(200, (await suppression.unsubscribe(db, t, 'link', ip)) === 'already' ? 'already' : 'unsubscribed');
+        if (action === 'unsubscribe') {
+          // unsubscribe{via, result} (D-147 (9), infra.md §1.3 item 9): counts only, never the address or token.
+          const result = await suppression.unsubscribe(db, t, 'link', ip);
+          metric(req, 'unsubscribe', { via: 'link', result });
+          return show(200, result);
+        }
         if (action === 'resubscribe') {
           await suppression.resubscribe(db, t, ip);
           return show(200, 'subscribed');
@@ -165,6 +171,7 @@ export function unsubscribeRoutes(
         return saved === 'saved' ? show(200, 'reason-thanks') : show(409, 'subscribed');
       } catch (err) {
         failed(req, err, action);
+        if (action === 'unsubscribe') metric(req, 'unsubscribe', { via: 'link', result: 'error' });
         return page(res, 500, { state: FAILED[action], url, sender, ...kept });
       }
     },
