@@ -836,7 +836,8 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   - `CrossSiteScripting_BODY` will match legitimate email HTML. Override it to Count, scoped down to
     `PUT /api/campaigns/*/message` and `POST /v1/transactional/email/send`; the app sanitises every body
     (architecture §8.2, ADR 0005). Keep it in Block elsewhere.
-  - Before prod switches to Block, query WAF logs for managed-rule matches on those two paths and on S-042's paste route.
+  - Before prod switches to Block, query WAF logs for managed-rule matches on those two paths. (List pastes go to S3
+    from the browser, so no list route carries a large body.)
 - **Rate limits on `/v1`.** `/v1` carries no session cookie, so the per-session WAF rule (a) never counts it; only the
   site-wide per-IP backstop (b) does (§1). Per-key and per-officer limits are app-side, in Redis `rl:*` keys via
   `hit()` (`packages/core/src/identity/limits.ts:21`), as legacy did: 10 requests per second per user, 1-second window
@@ -844,7 +845,8 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
   `legacy/backend/src/database/migrations/20230215073856-create-rate-limit-column-in-users-table.js`;
   `TRANSACTIONAL_EMAIL_WINDOW = 1`, `legacy/backend/src/email/middlewares/email-transactional.middleware.ts:51,376-392`).
   No WAF rule keyed on the key: WAF can't show the API's JSON 429 with `Retry-After`, and one agency system behind
-  one IP is normal.
+  one IP is normal. Bad keys are limited per IP in the app (`rl:apikey:bad:ip`, 30 per 15 min, SA-61 §3.1), so a
+  flood of wrong keys stops costing DB reads.
 - **Key in logs.** The key travels as `Authorization: Bearer <key>`, as legacy
   (`legacy/backend/src/core/services/auth.service.ts:159-170`). WAF data protection already substitutes `authorization`
   in logs and samples (§13, Build v4) and the app logger redacts it. No change.
@@ -877,7 +879,8 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
 - Counts come from the campaign's 16 stats shard rows (`campaign_stats_shards`, `packages/core/src/delivery/stats.ts:5-25`), never a
   `count(*)` over `deliveries` per poll: at 1M rows that is a partition scan every 5 s per open tab.
 - Poll through `RunStatus`'s existing fetch, every 5 s, paused while hidden. The WAF per-session rule already assumes
-  it (§1). Reads on the reader are fine (sub-second lag); "never sent before the first update" is a display rule.
+  it (§1). The read stays on the **writer**, as built: the response also carries run state (Stopping, Stopped, Resume
+  allowed), which architecture §5.4 keeps on the writer, and 17 rows per poll gain nothing from the reader (SA-62).
 - No new metric; api latency and DB CPU alarms (§7) cover a slow counts query.
 
 **4. Lists (S-042, S-043).** SA-59 draft (`notes/system-architect-wave2-lists.md`, 39abc94; 9a3893f took the
@@ -920,12 +923,10 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
 - **Revocation is immediate:** no in-process cache of key lookups, and the lookup reads the writer (as `access.ts`
   does), so a deleted key fails on its next request. `last_used_at` is written at most once a minute per key
   (`WHERE last_used_at < now() - interval '1 minute'`), not on every request.
-- **Expiry reminders:** legacy emailed the key's contacts 28, 14, 3 and 1 days before expiry, daily at 08:00 SGT
-  (`legacy/sst/stacks/MyStack.ts:20-42`, `legacy/sst/packages/functions/src/cron-jobs/api-key-expiry/cron.ts:33`).
-  S-080's acceptance lists only the expiry badge. **Question for `main`:** is the reminder email in wave 2? If yes, it
-  is a job scheduler on worker-jobs (`0 8 * * *` SGT), through `rl:ses:other` and `RECIPIENT_ALLOWLIST`, with a
-  heartbeat alarm (missing > 26 h); nothing new in AWS.
-- **Metrics:** `api_key_auth{result=ok|unknown|bad_secret|expired|deleted}` (api). Alarm on `bad_secret` + `unknown`
+- **Expiry reminders** (legacy: 28, 14, 3 and 1 days before, daily at 08:00 SGT, `legacy/sst/stacks/MyStack.ts:20-42`)
+  are S-081 (P1), not in wave 2 (D-153). When built: a job scheduler on worker-jobs through `rl:ses:other` and
+  `RECIPIENT_ALLOWLIST`, with a heartbeat alarm; nothing new in AWS.
+- **Metrics:** `api_key_auth{result=ok|malformed|unknown|bad_secret|deleted|expired|disabled}` (api, SA-61 §3.1). Alarm on `bad_secret` + `unknown`
   > 100 in 5 min (notify): someone is guessing or a leaked key is being replayed after delete. Key id as a property,
   never the key, and never a dimension.
 
@@ -953,10 +954,11 @@ rule scoping, two IAM prefixes, alarms and a few config keys. The per-story Pulu
 - **`from` can set the display name only.** Legacy accepted any verified custom From address
   (`legacy/backend/src/email/middlewares/email.middleware.ts:208-280`). Postwoman has one identity and one address
   (D-052, D-099), and IAM denies any other `ses:FromAddress` (§4.3), so a different address fails at SES, not in
-  validation. SA-61's contract should accept `Name <info@mail.postman.gov.sg>` or a name alone, and reject other
-  addresses with a 400 before SES.
+  validation. SA-61 §4.1: `from` is `Name <address>` or a bare address, where the address is `info@` or legacy's
+  `donotreply@mail.postman.gov.sg`, always sent as `MAIL_FROM`; anything else is 400 before SES. A display name alone
+  is 400 `api_validation`, as legacy (`legacy/backend/src/core/utils/from-address.ts`).
 - **SES rate is counted in recipients, not calls** (same quotas page). One request with 49 cc/bcc uses 50 of the
-  account rate. [IE-54] SA-61 §4.7 draft takes one token per message; it must take one per recipient. Legacy's default of 10 requests/s per user could therefore ask for 500 recipients/s from one key,
+  account rate. SA-61 (f53ec15) takes 1 + cc + bcc tokens, all or nothing. Legacy's default of 10 requests/s per user could therefore ask for 500 recipients/s from one key,
   more than the whole 90/s `rl:ses:other` reserve that OTP, test sends and digests share (§9). *Proposed (SA-61,
   detailed in IE-56):* `rl:ses:other` is drawn per recipient, and transactional mail has its own sub-limit inside it
   (for example 60/s), so a busy integrator can't stop officers signing in.
@@ -2235,8 +2237,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      missing data not breaching). Plain env `SEND_STARTS_PAUSED` on worker-jobs (default `false`, §8 restore).
   4. **S-080 API keys:** no secret if SA-61 takes SHA-256 without a pepper (§1.4 item 5); otherwise
      `postwoman/<env>/api/api-key-pepper` on the api only, `protect`, `retainOnDelete`, deny-delete policy. Alarm
-     `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). If the PM keeps the legacy expiry
-     reminders: a heartbeat alarm on their job (missing > 26 h); the job itself is in the app.
+     `api_key_auth{result=bad_secret}` + `{result=unknown}` > 100 in 5 min (notify). Expiry reminders are S-081 (P1),
+     not in wave 2.
   5. **S-082 transactional:** no new route or listener: `/v1` is on the existing target group. If Q-A2 (a): the
      configuration sets `pw-<env>-tx-tracking` and `pw-<env>-tx-no-tracking` (§6, with `SEND`), their ARNs added to
      the api's `ses:SendEmail` grant and to the `ses-events` topic policy's `aws:SourceArn`, and two api env keys
@@ -2347,6 +2349,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-03 | infra-expert (IE-45) | eda32a7 (harness build) | Final D-075 budgets and the D-133 (8) editor cap after S-132 | v0.26: §1.2 (10) all pass: home JS 147.2 kB (2.8 left), CSS 10.1, fonts 75.1, editor chunk 142.5 of 150; Review out of `CampaignLayout`; nothing new in sign-in |
 | 2026-11-03 | infra-expert (IE-45 final) | 634c01a (after FE-86) | Re-measure | v0.27: §1.2 (10) unchanged within 0.1 kB: home JS 147.2, CSS 10.1, fonts 75.1, editor 142.5; all pass |
 | 2026-11-03 | infra-expert (IE-46) | 634c01a | infra.md against the phase as built | v0.28: §1 preview CSP as built (FE-89, D-136); §1.2 H4 note; §13 S-132 + S-033: nothing new for Pulumi |
+| 2026-11-19 | system-architect → infra-expert (SA-62) | IE-53 §1.4 at 14e8c38 | Cross-review, per point | All agreed. Applied two disagreements: the run-status read stays on the writer (run state, arch §5.4); `from` as a display name alone stays 400 as legacy. Also: no paste route in the WAF check, per-IP bad-key limit, `api_key_auth` result set, reminders are S-081 (P1). SA folded IE-54 into SA-59 e5d26be, SA-60 bfce478, SA-61 f53ec15 |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-61) | `notes/system-architect-wave2-api.md` (8bf4848) | API keys and transactional note | Agree: SHA-256 without pepper, writer lookup, Postgres idempotency, redaction of bodies, per-officer limit, tags for events, Q-A1 (a). Disagree: SES tokens per message → per recipient. Q-A2 (a) shape: two transactional configuration sets with `SEND` (§6). Asked for an `api_key_auth{result}` metric. §1.4 items 5, 6, §6, §13 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-60) | `notes/system-architect-wave2-schedule.md` (b9a6e0a) | Schedule and progress note | Agree: 15 s DB poll (replaces my delayed-job proposal), 5-min scheduler re-upsert, timestamptz + offset + DB clock, counts from shards. Added: per-campaign failure isolation, lag alarm 2 min plus `scheduled_overdue` and a heartbeat (lag alone can't see a dead poller), re-upsert test, `SEND_STARTS_PAUSED` for restores (§8). §1.4 item 2 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-59) | `notes/system-architect-wave2-lists.md` (39abc94) | Lists note | Agree on the snapshot-as-import design, uploads, counts and logs. Asked: apply locks `FOR NO KEY UPDATE` (send's `FOR KEY SHARE` would hit the 10 s `lock_timeout`), upsert skips unchanged rows, CSV deleted at check, unapplied list imports purged after 7 days, `list_apply_ms`/`list_snapshot_ms` alarms. §1.4 item 4 updated |
