@@ -67,9 +67,11 @@ written out.
   3. 401 unless: a row exists, `timingSafeEqual(sha256(secret), secret_hash)`, `k.deleted_at IS NULL`, `k.valid_until >
      now()`, `u.disabled_at IS NULL`. Every failure is the same 401 `unauthenticated` with legacy's message; logs say which
      check failed and the key id, never the key. Metric `api_key_auth{result=ok|malformed|unknown|bad_secret|deleted|expired|
-     disabled}` (key id as a property only; IE-54). A 401 counts against a per-IP limit `rl:apikey:bad:ip:<ip>` (30 per
-     15 min, `hit()`, like the unsubscribe page's `limitBadToken`, `suppression/index.ts:78`), so a flood of bad keys stops
-     costing database reads.
+     disabled}` (key id as a property only; IE-54). A 401 for a well-formed key counts against `rl:apikey:bad:<ip>:<clientId>`
+     (30 per 15 min, `hit()`, like the unsubscribe page's `limitBadToken`, `suppression/index.ts:78`); over it, that client
+     id from that IP is 401 without a database read. Keyed by IP **and** client id (IE-56, infra.md §1.4 item 7), so one
+     system retrying an expired key behind a shared government egress IP can't lock out the other keys on that IP. A
+     malformed key costs no read and needs no limit; the WAF's per-IP backstop bounds random client ids.
   4. `req.user` = the owner, `req.apiKeyId` = the key id. Cookies are ignored on `/v1` (legacy also took a cookie; officers
      never call `/v1` from the app, and a cookie route would need CSRF).
 - **`last_used_at`** is written at most once a minute per key (`… WHERE last_used_at IS NULL OR last_used_at < now() -
@@ -203,9 +205,17 @@ limit by SQL (audited), as legacy did by hand.
   are dropped), all or nothing, from `rl:ses:other` (90/s at 500/s, D-028), shared with OTP, test sends and digests; waits up
   to 2 s, then 503 `service_unavailable` with `Retry-After: 1`, row `error_code` `Error 503: Not sent`. Campaigns keep their
   own 80% through the BullMQ limiter, so a transactional burst can't slow a campaign, nor the reverse.
-- **OTP keeps a floor.** One officer at 10 req/s × 50 recipients could ask for 500/s alone. Agreed in principle with IE-54:
-  transactional also draws from its own sub-bucket (`rl:ses:tx`, about 60/s) so OTP, test sends and digests always keep
-  about 30/s. IE-56 sizes it; the build takes the sizes from config.
+- **OTP keeps a floor** (IE-56, infra.md §1.4 item 7): one bucket, `rl:ses:other`, whose take script takes n tokens only
+  if at least `floor` remain after. Transactional takes with floor = `SES_OTHER_RESERVE_PER_S` (30); OTP, test sends and
+  digests with floor 0. So transactional gets at most 60/s, the others always keep 30/s, and OTP can still use all 90 when
+  the API is idle. One key, no two-key atomicity. Config refuses `SES_OTHER_RATE_PER_S − SES_OTHER_RESERVE_PER_S < 50`
+  (the bucket holds one second; a 50-recipient send needs 50).
+- **Per-officer recipient cap** (IE-56): besides the 10 requests/s (§4.6), each officer may send at most 30 recipients/s
+  (token bucket, burst 50, `rl:tx:rcpt:<userId>`), so one integrator can't take the whole 60/s. Over it: the same 429
+  `rate_limit` as §4.6, no row.
+- **No auto-halt for API sends in wave 2** (IE-56): alarms on the transactional configuration sets' bounce and complaint
+  rates, and `tx_hard_bounce`/`tx_complaint` metrics with `userId` and `apiKeyId` as properties. The leaked-key runbook and
+  the WAF `ops-blocklist` IP set are infra-expert's.
 - `SendEmail` outcomes through `delivery/classify.ts` (arch §7.1): `accepted` → 201. `rejected_permanent` → 500
   `internal_server` (legacy turned every SES failure into 500), row `error_code` `Error 500: <SES error name>`.
   `throttled`, `not_sent_transient`, `account_blocked` → 503 `service_unavailable`, `Error 503: Not sent` (safe to retry).
@@ -278,7 +288,8 @@ Never the key, recipient, cc, bcc, subject, body or attachment names; ids, the k
 - L23 A blacklisted main recipient is never sent to; a blacklisted cc or bcc is dropped and not returned.
 - L24 With an `Idempotency-Key`, one key never produces two accepted SES calls, including across a Redis failover.
 - L25 More than the officer's limit per second gets 429 and writes no row.
-- L26 Transactional mail never takes campaign capacity (only `rl:ses:other`, one token per recipient) and never carries
+- L26 Transactional mail never takes campaign capacity (only `rl:ses:other`, one token per recipient, leaving the 30/s floor;
+  at most 30 recipients/s per officer) and never carries
   `List-Unsubscribe`.
 - L26a A send that dies between the insert and the result (api crash, or the ACCEPTED write failing) never wedges its
   idempotency key: after 60 s it reads as `Unconfirmed`.
