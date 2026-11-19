@@ -28,7 +28,7 @@ describe('one skip rule for Review and Resume', () => {
     const [{ id: owner }, { id: other }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
     const [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Flu', 'sending') RETURNING id`, [owner]);
     const [{ id: importId }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, 'k', 'f.csv', 'ready', '{recipient}') RETURNING id`, [campaign]);
-    const people = ['ok', 'bounced', 'complained', 'unsub', 'lifted', 'others-unsub', 'bounced-and-unsub'].map((p) => `${p}@example.com`);
+    const people = ['ok', 'bounced', 'complained', 'unsub', 'lifted', 'others-unsub', 'bounced-and-unsub', 'list-unsub'].map((p) => `${p}@example.com`);
     for (const [i, address] of people.entries()) await q(`INSERT INTO import_rows (import_id, row_no, recipient_normalised) VALUES ($1, $2, $3)`, [importId, i + 2, address]);
     // Everyone is sent to at first, then the run is stopped before any email goes: all unsent.
     const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id) VALUES ($1, 'initial', $2) RETURNING id`, [campaign, importId]);
@@ -37,12 +37,15 @@ describe('one skip rule for Review and Resume', () => {
     await delivery.stopCampaign(app.db, as);
     await delivery.stopRun({ db: app.db, send }, Number(run));
 
-    // Since then: bounces, complaints and unsubscribes, in the officer's scope and another's.
+    // Since then: bounces, complaints and unsubscribes, in the officer's scope, another's, and a list's. A
+    // one-off CSV campaign honours only the officer scope (D-153 (b), ADR 0003): a list unsubscribe, even
+    // under a list id equal to the officer's id, still gets this email.
     await q(`INSERT INTO email_blacklist (recipient_normalised, reason) VALUES ('bounced@example.com', 'hard_bounce'), ('complained@example.com', 'complaint'), ('bounced-and-unsub@example.com', 'hard_bounce')`);
     await q(
       `INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via, lifted_at) VALUES
         ('officer', $1, 'unsub@example.com', 'link', NULL), ('officer', $1, 'lifted@example.com', 'link', now()),
-        ('officer', $2, 'others-unsub@example.com', 'one_click', NULL), ('officer', $1, 'bounced-and-unsub@example.com', 'link', NULL)`,
+        ('officer', $2, 'others-unsub@example.com', 'one_click', NULL), ('officer', $1, 'bounced-and-unsub@example.com', 'link', NULL),
+        ('list', $1, 'list-unsub@example.com', 'link', NULL)`,
       [owner, other],
     );
 
@@ -63,6 +66,7 @@ describe('one skip rule for Review and Resume', () => {
       'lifted@example.com': 'ok',
       'others-unsub@example.com': 'ok',
       'bounced-and-unsub@example.com': 'blacklisted',
+      'list-unsub@example.com': 'ok',
     });
   });
 });

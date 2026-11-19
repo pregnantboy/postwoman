@@ -50,6 +50,20 @@ describe('suppression writes', () => {
     expect((await audits()).at(-1)![0]).toBe('citizen.one_click_unsubscribed');
   });
 
+  it("a list-scope unsubscribe is its own row: the officer scope for the same address stays open, and each lifts alone (ADR 0003)", async () => {
+    const list = { ...t, scopeType: 'list' as const, scopeId: t.scopeId }; // same id number, other scope
+    expect(await unsubscribe(app.db, list, 'one_click', null)).toBe('unsubscribed');
+    expect(await isUnsubscribed(app.db, list)).toBe(true);
+    expect(await isUnsubscribed(app.db, t)).toBe(false);
+    expect(await unsubscribe(app.db, t, 'link', null)).toBe('unsubscribed');
+    await resubscribe(app.db, list, null);
+    expect([await isUnsubscribed(app.db, list), await isUnsubscribed(app.db, t)]).toEqual([false, true]);
+    expect((await rows()).map((r) => [r.scope_type, r.lifted])).toEqual([
+      ['list', true],
+      ['officer', false],
+    ]);
+  });
+
   it('a reason replaces the last; detail only for other; none without an active row (D-022)', async () => {
     expect(await setReason(app.db, t, 'spam', null)).toBe('not_unsubscribed');
     await unsubscribe(app.db, t, 'link', null);

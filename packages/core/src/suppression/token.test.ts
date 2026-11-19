@@ -17,6 +17,12 @@ describe('unsubscribe tokens', () => {
     expect(mintToken(keys, t)).not.toBe(a);
   });
 
+  it('a list-scope token round trips with its scope; an unknown scope type is never read (ADR 0003 §7)', () => {
+    const list = { ...t, scopeType: 'list' as const, scopeId: 12 };
+    expect(readToken(keys, mintToken(keys, list))).toEqual(list);
+    expect(readToken(keys, mintToken(keys, { ...t, scopeType: 'team' as 'list' }))).toBeNull();
+  });
+
   it('an older key still verifies after rotation; a removed one does not', () => {
     const old = mintToken(parseTokenKeys(k(1, 1)), t);
     expect(readToken(keys, old)).toEqual(t);
