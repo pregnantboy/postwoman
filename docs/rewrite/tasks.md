@@ -106,7 +106,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | SA-62 | Cross-review IE-53 | infra-expert's IE-53 | message to infra-expert and `main` | Agree or disagree per point | done (agrees except two points IE accepted; c9b0bc5) |
 | SA-63 | Drift check of mockups, then review build ranges | UX-62..UX-64; SA-59..SA-61 as ruled; FE-106..FE-117 commits | messages to authors and `main`; checklist section L | Every ruled behaviour kept in the mockups or a deliberate change sent to `main`; each build range pass/fail with file:line | done: every server and screen range passed (FE-110, FE-116, FE-121, FE-123); fix ranges touching behaviour or SA-65 copy come back to SA |
 | SA-65 | Must-keep copy list for the copy cut (D-156) | every Envelope mockup; arch §6, §8; D-148, D-155 | message to ux-designer and `main` | Each sentence that guards an irreversible action, a legal or unsubscribe duty, or a data-loss case, named by screen and state, with why | done: confirmed against 8591123, all 26 kept, no drift |
-| SA-64 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first run | todo |
+| SA-64 | Final invariants sweep | full stack run (with the human's OK) | checklist file | Every invariant (old and new) shown by a passing test, first run | in progress |
 
 ## Wave 2: infra-expert
 
@@ -116,7 +116,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | IE-54 | Cross-review SA-59, SA-60, SA-61 | the three notes | messages to system-architect and `main` | Agree or disagree per point; ops items added (metrics, no addresses or keys in logs) | done (281bd97, 96ea2f4, 14e8c38, 951a6f9) |
 | IE-55 | Budget baseline for wave 2 | `pnpm --filter @postwoman/web build`; `routes.tsx`, `RunStatus.tsx`, `shell.tsx` | `infra.md` §1.2 + message to both engineers | States the lazy chunks for lists and API keys, the home JS headroom for progress counts and the nav entries | done (c9f3de9: home JS 147.2, 2.8 kB left) |
 | IE-56 | Transactional abuse and deliverability review | SA-61 as ruled; IE-53; legacy F-72 limits | message to fullstack-engineer, system-architect, `main` | SES quota split between campaigns and transactional; the 5% halt and the blacklist for API sends; per-key limits; leaked-key response named | done (8cdfcc2; ruled D-155 (4a)) |
-| IE-57 | Final budgets and §13 | builds after FE-110, FE-116 | `infra.md` | All D-075 budgets green, or the overage and an option to `main`; §13 matches what was built | todo |
+| IE-57 | Final budgets and §13 | builds after FE-110, FE-116 | `infra.md` | All D-075 budgets green, or the overage and an option to `main`; §13 matches what was built | in progress |
 
 ## Wave 2: ux-designer
 
@@ -150,7 +150,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | FE-114 | Build S-042 and S-043 server | SA-59 as ruled; migration `0012`; `production-crud` skill | `packages/core/src/lists/`, list routes, `recipients/`, materialise change, tests | Lists CRUD with ownership checks; add vs replace diff; uploads never resubscribe; list campaigns snapshot at send start; list-scope unsubscribe; delete blocked while in use; audit rows; int tests at 100k members; one stack run per batch | done (935611d, 753ac14, 3422941; SA-63 pass) |
 | FE-115 | Buildability check of UX-62 | `lists.html`, `recipients.html`; IE-55 | message to ux-designer and `main` | Each state mapped to code; lazy-route plan; risks named with options | done (UX-62 buildable) |
 | FE-116 | Screens (after PM-12): lists pages, recipients step | UX-68 mockups (D-157) | `apps/web/src/lists/`, `apps/web/src/recipients/`, tests | Per mockup at 1280 and 320; every state; mocked e2e, axe, screenshots; lazy route; home JS change reported | done: 2dc514e, 8a6cb33, 00ab2c3; SA-63 pass; UX-65 closed after FE-117 1e68c99 |
-| FE-117 | Review fixes and gates | SA/IE/UX findings; the unbuilt `unsubscribe{via,result}` metric (D-147 (9), D-155 (5)) | fix commits | Every finding fixed or disputed in writing to `main`; the metric built; all gates green | committed: 3812cb5 (chunking, home JS 144.7/150 kB), 1e68c99 (UX-65 fixes incl. P1 sheet at 320), b7110a0 (unsubscribe{via,result} metric); stack check pending; UX-65 closed |
+| FE-117 | Review fixes and gates | SA/IE/UX findings; the unbuilt `unsubscribe{via,result}` metric (D-147 (9), D-155 (5)) | fix commits | Every finding fixed or disputed in writing to `main`; the metric built; all gates green | done: 3812cb5 (chunking, home JS 144.7/150 kB), 1e68c99 (UX-65), b7110a0 (unsubscribe metric), c99ed4f (UX-66); stack 13/13 |
 
 ## Wave 2: fullstack-engineer-3 (S-080, S-082; API keys page; D-154 (2))
 
