@@ -31,6 +31,7 @@ export function StatusBadge({ status, problems }: { status: CampaignStatus; prob
       </Badge>
     );
   }
-  if (status === 'sending') return <Badge variant="progress">Sending</Badge>;
+  // Scheduled is live too (list.html): no icon, the word and the colour carry it (FE-109, 0 kB on /).
+  if (status === 'sending' || status === 'scheduled') return <Badge variant="progress">{STATUS_LABEL[status]}</Badge>;
   return <Badge variant={status === 'halted' ? 'danger' : 'neutral'}>{STATUS_LABEL[status]}</Badge>;
 }

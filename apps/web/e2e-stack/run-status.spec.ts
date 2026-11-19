@@ -70,10 +70,6 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(page.getByText('from flu-oct.csv', { exact: true })).toBeVisible(); // the envelope's address block (UX-36 L2)
-  await expect(page.getByText('1 left out when you reviewed it', { exact: true })).toBeVisible();
-  // Last test (UX-36 L2), here from before the message's last change (D-106, UX-38).
-  await expect(page.getByText(/^\d{1,2}:\d{2} [ap]m SGT, before the last change$/)).toBeVisible();
-  await expect(page.getByText('Your flu jab, {{name}}')).toBeVisible(); // the sent subject
   await expect(page.getByText('Stale local edit')).toHaveCount(0);
   await axe(page);
   await shot(page, 'starting');
@@ -87,10 +83,11 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
   sql(`UPDATE campaign_stats_shards SET accepted = 1 WHERE campaign_id = ${id}`);
   await page.waitForTimeout(6_000); // past one 5 s poll
   expect(await spoken.evaluate((node) => node?.isConnected)).toBe(true);
-  await expect(page.getByRole('row', { name: /Waiting to send .* 2$/ })).toBeVisible();
-  await expect(page.getByRole('row', { name: /Total .*3$/ })).toBeVisible();
-  // D-102 (8): the Failed row's words (SA-37 E3).
-  await expect(page.getByRole('row', { name: /^Failed / })).toContainText("Postman couldn't send it, or the email service refused it. It didn't reach the recipient.");
+  await expect(page.getByRole('row', { name: 'Waiting to send 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Total 3', exact: true })).toBeVisible();
+  // D-102 (8): the Failed row's words (SA-37 E3), on demand since D-156.
+  await page.getByText('What each status means').click();
+  await expect(page.getByRole('definition').filter({ hasText: "Postman couldn't send it, or the email service refused it. It didn't reach the recipient." })).toBeVisible();
   await expect(page.getByLabel('Sending progress')).toHaveAttribute('value', '1');
   await axe(page);
   await shot(page, 'sending');
@@ -100,9 +97,9 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
        UPDATE campaigns SET status = 'sent' WHERE id = ${id};`);
   await expect(banner(page)).toHaveText('Sent to 2 of 3', { timeout: 10_000 });
   await expect(live(page)).toHaveText('Sending finished. Sent to 2 of 3.');
-  await expect(page.getByText('1 bounced. What each means is below.')).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Bounced 1', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /Waiting to send/ })).toHaveCount(0);
-  await expect(page.getByRole('row', { name: /^Delivered .* 2$/ })).toBeVisible(); // opened counts as delivered
+  await expect(page.getByRole('row', { name: 'Delivered 2', exact: true })).toBeVisible(); // opened counts as delivered
   await expect(page.getByRole('link', { name: 'Tell us how this went' })).toHaveAttribute('href', /^https:\/\/form\.gov\.sg\/.*=e2e-/);
   await axe(page);
   await shot(page, 'sent');

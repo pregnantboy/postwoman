@@ -26,5 +26,8 @@ describe('StatusBadge (D-110 (3a), D-117 (1))', () => {
   it('every icon is hidden from screen readers; the word carries the status', () => {
     for (const p of [true, false]) expect(html('sent', p)).toMatch(/<svg[^>]*aria-hidden="true"/);
     expect(html('sending', null)).not.toMatch(/<svg/); // list.html: no icon on Sending
+    // Scheduled is the live tone too, with no icon (list.html, FE-109: 0 kB from lucide on /).
+    expect(word(html('scheduled', null))).toBe('Scheduled');
+    expect(html('scheduled', null)).toBe(html('sending', null).replace('Sending', 'Scheduled'));
   });
 });

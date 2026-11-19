@@ -9,6 +9,7 @@ import { SECTIONS, sectionStatus, sendReason, type Section } from './blockers.js
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
 import { FromSection } from './FromSection.js';
 import { RunStatusPage } from './RunStatus.js';
+import { ScheduledPage } from './Scheduled.js';
 import { SendDialog } from './SendDialog.js';
 import { RenameDialog } from './RenameDialog.js';
 import { PreviewTestDialog } from './TestDialog.js';
@@ -27,9 +28,13 @@ const FIELD = /\{\{\s*(\w+)\s*\}\}/g;
 /** The fields the message uses, in order, lower-cased (as the server derives them, arch §5.1). */
 const fieldsIn = (text: string) => [...new Set([...text.matchAll(FIELD)].map((m) => m[1]!.toLowerCase()))];
 
-/** A draft is the compose window; once sent, the page is the read-only status (D-093 (4), D-098 (2), D-123). */
+/**
+ * A draft is the compose window; a scheduled one its schedule, with no run yet (S-054); once sending, the read-only
+ * status (D-093 (4), D-098 (2), D-123).
+ */
 export function CampaignPage() {
-  return useDraft().draft.status === 'draft' ? <DraftPage /> : <RunStatusPage />;
+  const { status } = useDraft().draft;
+  return status === 'draft' ? <DraftPage /> : status === 'scheduled' ? <ScheduledPage /> : <RunStatusPage />;
 }
 
 function DraftPage() {
@@ -61,7 +66,8 @@ function DraftPage() {
   const whyNoSend = readOnly ? 'Load the latest version first.' : sendReason(blockers, { fromDirty });
   // A5: Send waits on a skeleton until the recipients (and their review) are known, so it never flashes
   // unavailable on a ready campaign, nor live on a blocked one.
-  const known = recipients.state !== null && (!recipients.state.ready || recipients.review !== null);
+  const st = recipients.state;
+  const known = st !== null && (st.target.type === 'list' ? st.target.deleted || recipients.review !== null : !st.ready || recipients.review !== null);
   // The leading row: To, then From, then Message (D-118 (1), D-123); a test never leads (D-106).
   // Only a part still to do leads; uploading, checking or flagged To isn't "Next" (campaign-v4.html, UX-49).
   const next = (['to', 'from', 'message'] as const).find((s) => status(s) === 'todo');

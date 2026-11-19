@@ -30,3 +30,22 @@ export async function sendTest(page: Page) {
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }
+
+/** A ready campaign: sender, message, a checked file of `rows` and (unless `test` is false) a current test. Ends on the campaign page. */
+export async function readyCampaign(page: Page, name: string, rows: string[], { test: withTest = true } = {}) {
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('textbox', { name: 'Campaign name' }).fill(name);
+  await page.getByRole('dialog').getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Health');
+  await page.getByRole('button', { name: 'Save' }).click();
+  // From has closed (saved) before moving on, or Send stays held by "Save or cancel your changes to From first".
+  await expect(page.getByRole('textbox', { name: 'Sender name' })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}}, ${name}`);
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Dear {{name}}, your jab is ready.');
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
+  await upload(page, csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
+  if (!withTest) return;
+  await sendTest(page);
+}

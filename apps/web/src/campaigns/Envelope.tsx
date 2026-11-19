@@ -28,13 +28,14 @@ export function EnvelopeFrom({ from, replyTo }: { from: string; replyTo: string 
 }
 
 /** The address block: To, the count and what it came from. */
-export function EnvelopeTo({ count, children, size = 'sheet' }: { count: number; children: ReactNode; size?: 'sheet' | 'page' }) {
+/** `unit` follows the count: "recipients now" for a list counted again at the start (status.html scheduled-list). */
+export function EnvelopeTo({ count, children, size = 'sheet', unit }: { count: number; children: ReactNode; size?: 'sheet' | 'page'; unit?: string }) {
   return (
     <dl className="m-0 min-w-0">
       <dt className="text-sm text-ink-soft">To</dt>
       <dd className="m-0">
         <strong className={`block leading-none font-bold tracking-tight tabular-nums ${size === 'page' ? 'text-5xl max-sm:text-4xl' : 'text-4xl'}`}>
-          {count.toLocaleString('en')} <small className="text-xl font-semibold">{count === 1 ? 'recipient' : 'recipients'}</small>
+          {count.toLocaleString('en')} <small className="text-xl font-semibold">{count === 1 ? 'recipient' : 'recipients'}{unit && ` ${unit}`}</small>
         </strong>{' '}
         <div className="mt-2 border-t border-brand-kraft-rule pt-2 text-ink-soft">{children}</div>
       </dd>

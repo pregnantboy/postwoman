@@ -9,7 +9,7 @@ import { useSiteLinks } from '../contact.js';
 import { useDraft } from './CampaignLayout.js';
 import { Envelope, EnvelopeFrom, EnvelopeTo, Stamp } from './Envelope.js';
 
-// The Stop and Resume sheets (S-055; status.html stop-confirm, stop-failed, resume-confirm, resume-failed; UX-58,
+// The Stop and Resume sheets (S-055; the schedule's Change time and Cancel use the same sheet, Scheduled.tsx; status.html stop-confirm, stop-failed, resume-confirm, resume-failed; UX-58,
 // D-148). Like the send sheet: an alertdialog, the safe choice focused first, every answer shown. An error answer
 // means nothing changed (each action is one transaction, SA-54), so the sheet says so and offers Try again. No reply
 // means we don't know (D-100 (1), FE-97 (b)): the sheet closes and the page refreshes to show what happened. A 409
@@ -34,7 +34,7 @@ async function control(campaignId: number, action: 'stop' | 'resume'): Promise<C
   }
 }
 
-function ControlSheet({
+export function ControlSheet({
   open,
   title,
   wide,
@@ -120,14 +120,14 @@ function useControl(action: 'stop' | 'resume', onDone: (o: ControlOutcome) => vo
   return { busy, failed, alertRef, run, close };
 }
 
-const Primary = ({ busy, onClick, icon, children }: { busy: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) => (
+export const Primary = ({ busy, onClick, icon, children }: { busy: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) => (
   <Button type="button" size="lg" unavailable={busy} aria-disabled={busy || undefined} onClick={onClick}>
     {busy ? <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden="true" /> : icon}
     {children}
   </Button>
 );
 
-const Failed = ({ alertRef, title, children }: { alertRef: Ref<HTMLDivElement>; title: string; children: ReactNode }) => (
+export const Failed = ({ alertRef, title, children }: { alertRef: Ref<HTMLDivElement>; title: string; children: ReactNode }) => (
   <Alert variant="danger" ref={alertRef} tabIndex={-1} role="alert">
     <CircleAlertIcon aria-hidden="true" />
     <AlertTitle>{title}</AlertTitle>
@@ -135,7 +135,7 @@ const Failed = ({ alertRef, title, children }: { alertRef: Ref<HTMLDivElement>; 
   </Alert>
 );
 
-const facts = 'm-0 grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0';
+export const facts = 'm-0 grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0';
 
 /** "Stop sending?" (stop-confirm, stop-failed). */
 export function StopDialog({
@@ -186,10 +186,9 @@ export function StopDialog({
         </dd>
       </dl>
       {/* mt: the facts list's m-0 cancels the body's space-y gap (UX-59). */}
-      <div id="stop-d" className="mt-3 space-y-2">
-        <p>Postman holds every email it hasn't handed over yet. Emails already sent can't be taken back.</p>
-        <p>You can resume later. Resume sends to everyone not sent yet.</p>
-      </div>
+      <p id="stop-d" className="mt-3">
+        Emails already sent can't be taken back. The rest are held until you resume.
+      </p>
     </ControlSheet>
   );
 }

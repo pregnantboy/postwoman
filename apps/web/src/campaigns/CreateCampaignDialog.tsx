@@ -77,7 +77,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
           <Field
             id="campaign-name"
             label="Campaign name"
-            hint={'Only you see this. For example "Flu jab reminder, Oct 2026".'}
+            hint="Only you see this."
             error={nameError}
             errorKey={attempt}
             alert

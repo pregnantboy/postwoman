@@ -22,8 +22,7 @@ async function shots(page: Page, name: string) {
 test('first use, create a campaign, find it in the list', async ({ page }) => {
   await signIn(page);
   await expect(page).toHaveTitle('Campaigns · Postman');
-  await expect(page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' })).toBeVisible();
-  await expect(page.getByText('Create your first campaign to email citizens from a file of recipients.')).toBeVisible(); // D-125
+  await expect(page.getByRole('heading', { level: 2, name: 'No campaigns yet' })).toBeVisible(); // D-156
   await axe(page);
   await shots(page, 'empty');
 
@@ -82,7 +81,7 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
     await new Promise((done) => setTimeout(done, 1500));
     await r.continue();
   });
-  await page.getByRole('button', { name: 'Clear search and filters' }).click();
+  await page.getByRole('button', { name: 'Clear search and filter' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search by campaign name' })).toBeFocused();
   await expect(row).toBeVisible();
   await expect(page.getByRole('searchbox', { name: 'Search by campaign name' })).toBeFocused();
@@ -103,5 +102,5 @@ test('the list says when it can\'t load, and Try again recovers', async ({ page 
   await shots(page, 'error');
   await page.unroute('**/api/campaigns?*');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'No campaigns yet' })).toBeVisible();
 });

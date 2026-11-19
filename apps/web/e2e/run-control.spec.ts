@@ -52,7 +52,7 @@ async function page7(page: Page, run: CampaignRunStatus) {
       },
     }),
   );
-  await page.route('/api/campaigns/7/recipients', (r) => r.fulfill({ json: { ready: { id: 1, filename: 'flu-oct.csv', status: 'ready' }, pending: null, fields: [] } }));
+  await page.route('/api/campaigns/7/recipients', (r) => r.fulfill({ json: { target: { type: 'import' }, ready: { id: 1, filename: 'flu-oct.csv', status: 'ready' }, pending: null, fields: [] } }));
   await page.route('/api/campaigns/7/recipients/review', (r) =>
     r.fulfill({ json: { importId: 1, filename: 'flu-oct.csv', rowCount: 5202, keepDuplicates: false, counts: { willReceive: TOTAL, invalid: 300, duplicate: 90, unsubscribed: 0, blacklisted: 0 }, fields: [], otherColumns: [], invalidRows: [], firstRows: [] } }),
   );
@@ -97,14 +97,14 @@ async function shot(page: Page, name: string, { full = true } = {}) {
 test('Sending: Stop sending opens the sheet with Keep sending focused; Escape keeps sending, focus back on Stop', async ({ page }) => {
   await page7(page, runOf('running', SENDING));
   await expect(heading(page)).toHaveText('Sending: 1,250 of 4,812 done');
-  await expect(page.getByRole('row', { name: /^Waiting to send Waiting its turn\. 3,562$/ })).toBeVisible(); // UX-60: the report's word
+  await expect(page.getByRole('row', { name: 'Waiting to send 3,562', exact: true })).toBeVisible(); // UX-60: the report's word
   const stop = page.getByRole('button', { name: 'Stop sending' });
   await axe(page);
   await shot(page, 'sending');
   await stop.click();
   const sheet = page.getByRole('alertdialog', { name: 'Stop sending?' });
   await expect(sheet.getByRole('button', { name: 'Keep sending' })).toBeFocused();
-  await expect(sheet).toHaveAccessibleDescription(/^Postman holds every email it hasn't handed over yet\. Emails already sent can't be taken back\./);
+  await expect(sheet).toHaveAccessibleDescription("Emails already sent can't be taken back. The rest are held until you resume.");
   await expect(sheet.getByRole('definition')).toHaveText(['Flu jab reminder, Oct 2026', '1,250 of 4,812']); // handed over so far, as the heading's "done"
   await axe(page);
   await shot(page, 'stop-confirm', { full: false });
@@ -125,9 +125,9 @@ test('Stop → Stopping (focus on the heading, announced) → Stopped with Resum
   await expect(heading(page)).toHaveText('Stopping…');
   await expect(heading(page)).toBeFocused();
   await expect(live(page)).toHaveText('Stopping.');
-  await expect(page.getByText('You stopped sending at 10:58 am SGT. No new emails go out.', { exact: false })).toBeVisible();
+  await expect(page.getByText('No new emails go out. Emails already handed over finish in a few seconds.')).toBeVisible();
   await expect(page.getByText('Stopping', { exact: true })).toBeVisible(); // the postmark
-  await expect(page.getByRole('row', { name: /^Not sent Held when sending stopped\. Resume sends these\. 3,550$/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Not sent 3,550', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Resume sending' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download report' })).toHaveCount(0);
   await axe(page);
@@ -137,16 +137,14 @@ test('Stop → Stopping (focus on the heading, announced) → Stopped with Resum
   await poll(page);
   await expect(heading(page)).toHaveText('Stopped: sent to 1,254 of 4,812');
   await expect(live(page)).toHaveText('Sending stopped. Sent to 1,254 of 4,812.');
-  await expect(page.getByText("You stopped sending at 10:58 am SGT. 3,550 emails weren't sent. Resume sending to send them.")).toBeVisible();
-  await expect(page.getByRole('row', { name: /^Failed .*Resume tries these again\. 0$/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Failed 0', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: /^Total .*4,812$/ })).toBeVisible();
   // One primary: Resume sending; then Download report (status.html#stopped).
   const acts = [page.getByRole('button', { name: 'Resume sending' }), page.getByRole('link', { name: 'Download report' })];
   await expect(acts[0]!).toHaveClass(/bg-primary/);
   await expect(acts[1]!).toHaveAttribute('href', '/api/campaigns/7/report.csv');
-  await expect(page.getByText('The report is a CSV file of every recipient and what happened to their email. Available until 29 Nov 2026.')).toBeVisible();
+  await expect(page.getByText('Available until 29 Nov 2026', { exact: true })).toBeVisible();
   await expect(page.getByRole('term').filter({ hasText: 'Stopped' })).toBeVisible();
-  await expect(page.getByRole('definition').filter({ hasText: 'Until 29 Nov 2026' })).toBeVisible();
   await axe(page);
   await shot(page, 'stopped');
 });
@@ -222,7 +220,7 @@ test('Resume: the send sheet envelope, To = not sent + failed, Left out and Skip
   await sheet.getByRole('button', { name: 'Try again' }).click();
   await expect(heading(page)).toHaveText('Starting…');
   await expect(heading(page)).toBeFocused();
-  await expect(page.getByText('Postman has your campaign and is getting the emails ready.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Sending begins in a few seconds. You can leave this page.')).toBeVisible();
 });
 
 test('Halting: why, what to do next, Download report primary, Resume unavailable with its reason; then Halted opens Resume', async ({ page }) => {
@@ -231,9 +229,9 @@ test('Halting: why, what to do next, Download report primary, Resume unavailable
   await poll(page);
   await expect(heading(page)).toHaveText('Halted: too many emails bounced');
   await expect(live(page)).toHaveText('Sending halted: too many emails bounced.');
-  await expect(page.getByText('Postman stopped sending at 10:59 am SGT because 14 of the 240 emails sent so far bounced.', { exact: false })).toBeVisible();
+  await expect(page.getByText('14 of the first 240 emails bounced. That usually means old or mistyped addresses.')).toBeVisible();
   await expect(page.getByText('What to do next')).toBeVisible();
-  await expect(page.getByText('resume sending to the other 4,572 recipients', { exact: false })).toBeVisible();
+  await expect(page.getByText('Download the report and filter Status for Bounced.')).toBeVisible();
   await expect(page.getByText("If not, leave this campaign stopped and send a new campaign with a corrected file.", { exact: false })).toBeVisible(); // UX-60
   await expect(page.getByRole('link', { name: 'Download report' })).toHaveClass(/bg-primary/);
   const resume = page.getByRole('button', { name: 'Resume sending' });
@@ -277,15 +275,12 @@ test('Download report: a plain link to the CSV; the page names the file while it
   await shot(page, 'report-downloading');
 });
 
-test('after 30 days: no Download or Resume, the deleted line, no left-out line, no row line on the letter', async ({ page }) => {
+test('after 30 days: no Download or Resume, the deleted line, no row line on the letter', async ({ page }) => {
   await page7(page, stoppedRun({ canResume: false, report: { until: '2026-11-29T02:58:13.000Z', deletedAt: '2026-11-29T19:00:00.000Z' } }));
-  await expect(page.getByText("The report and every recipient's details were deleted on 30 Nov 2026, 30 days after sending. The counts below stay.")).toBeVisible();
+  await expect(page.getByText('The report and recipient details were deleted on 30 Nov 2026, 30 days after sending. The counts below stay.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download report' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Resume sending' })).toHaveCount(0);
-  await expect(page.getByText('left out when you reviewed it')).toHaveCount(0);
-  await expect(page.getByText('Recipient details were deleted 30 days after sending.')).toBeVisible();
-  await expect(page.getByText(/^As row/)).toHaveCount(0);
-  await expect(page.getByRole('definition').filter({ hasText: 'Deleted 30 Nov 2026' })).toBeVisible();
+  await expect(page.getByText(/^Row \d/)).toHaveCount(0);
   await axe(page);
   await shot(page, 'report-deleted');
 });

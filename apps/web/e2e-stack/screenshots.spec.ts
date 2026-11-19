@@ -86,7 +86,7 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await focusShot(page, page.getByRole('button', { name: 'Use a different email' }), 'link-button');
   await page.getByRole('textbox', { name: 'Code' }).fill(await codeFor(email));
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { level: 2, name: 'Your campaigns will appear here' }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'No campaigns yet' }).waitFor();
   await capture(page, '04-campaigns-first-use');
   await footerShots(page, 'signed-in');
   await focusShot(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }), 'top-nav-link');

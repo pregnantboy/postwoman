@@ -28,7 +28,7 @@ import { STATUS_LABEL, StatusBadge } from './StatusBadge.js';
 const FILTERS: { value: CampaignStatusFilter | ''; label: string }[] = [
   { value: '', label: 'All statuses' },
   { value: 'attention', label: 'Needs attention' },
-  ...(['draft', 'sending', 'sent'] as const).map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+  ...(['draft', 'scheduled', 'sending', 'sent'] as const).map((s) => ({ value: s, label: STATUS_LABEL[s] })),
 ];
 const SORT_LABEL: Record<CampaignSort, string> = {
   created_desc: 'Newest created first',
@@ -64,7 +64,7 @@ const sgt = (iso: string, withYear = true) =>
     .replace(',', '') + ' SGT'; // "Sun 18 Oct 2026, 10:42 am SGT"
 
 function SentCell({ c }: { c: CampaignListItem }) {
-  if (c.status === 'scheduled' && c.scheduledAt) return <>Scheduled for {sgt(c.scheduledAt, false)}</>;
+  if (c.status === 'scheduled' && c.scheduledAt) return <>Starts {sgt(c.scheduledAt, false)}</>;
   // While sending, when it started; once Sent, when it finished (campaign-list.html rows 3 and 6, D-102).
   if (c.status === 'sending' && c.sentAt) return <>Started {sgt(c.sentAt, false)}</>;
   const at = c.status === 'sent' && c.finishedAt ? c.finishedAt : c.sentAt;
@@ -177,7 +177,7 @@ export function CampaignsPage() {
         searchRef.current?.focus();
       }}
     >
-      Clear search and filters
+      Clear search and filter
     </Button>
   );
   const status_ = (
@@ -212,10 +212,9 @@ export function CampaignsPage() {
       <section aria-labelledby="first-h" className="mt-10 grid max-w-[60rem] items-center gap-16 md:grid-cols-[22rem_minmax(0,1fr)] max-md:gap-4">
         <BlankEnvelope />
         <div>
-          <h2 id="first-h" className="mb-2 text-sheet">
-            Your campaigns will appear here
+          <h2 id="first-h" className="mb-6 text-sheet">
+            No campaigns yet
           </h2>
-          <p className="mb-6 text-ink-soft">Create your first campaign to email citizens from a file of recipients.</p>
           {createAction}
         </div>
       </section>

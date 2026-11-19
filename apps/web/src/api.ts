@@ -8,6 +8,10 @@ export interface ApiErrorBody {
   triesLeft?: number;
   retryAfterSeconds?: number;
   expiresAt?: number;
+  /** already_sent, already_started, not_scheduled: the campaign's status now. */
+  status?: string;
+  /** schedule_too_far: the latest time the server takes (D-155 (2)). */
+  latest?: string;
 }
 
 export class ApiError extends Error {
@@ -29,6 +33,8 @@ let times: SessionTimes | null = null;
 // or signed out early (UX-12). Server times are turned into local ones before anything compares them.
 let skew = 0;
 export const toLocal = (serverMs: number) => serverMs - skew;
+/** The server's clock, from the last response's Date header: schedule checks use it, not a wrong local clock. */
+export const serverNow = () => Date.now() + skew;
 const listeners = new Set<(t: SessionTimes) => void>();
 
 export const sessionTimes = () => times;

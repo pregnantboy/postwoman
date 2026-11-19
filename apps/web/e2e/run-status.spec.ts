@@ -34,7 +34,7 @@ async function sending(page: Page) {
     const c = done ? { ...counts, accepted: 0, delivered: 3 } : stopped ? { ...counts, unsent: 2 } : counts;
     await r.fulfill({
       json: {
-        runId: 1, status: run.status, recipientCount: 3, counts: c, problems: done ? false : null, notFinished: done || stopped ? 0 : 2, startedAt: iso(T0),
+        runId: 1, status: run.status, recipientCount: 3, counts: c, problems: done ? false : null, notFinished: done || stopped ? 0 : 2, invalidAddresses: 0, startedAt: iso(T0),
         finishedAt: run.finishedAt, stoppedAt: stopped ? iso(T0) : null, canResume: run.status === 'stopped', halt: null,
         report: { until: run.finishedAt && iso(Date.parse(run.finishedAt) + 30 * 86_400_000), deletedAt: null }, asOf: run.asOf ?? iso(now),
       },

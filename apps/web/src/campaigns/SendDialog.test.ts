@@ -6,7 +6,8 @@ const api = (status: number, body: Record<string, unknown>) => new ApiError(stat
 
 describe('failureOf: every send route answer has a dialog state (mockup notes 8d-8i)', () => {
   it.each([
-    ['already_sent → 8h', api(409, { code: 'already_sent', status: 'sending' }), { kind: 'already' }],
+    ['already_sent → 8h', api(409, { code: 'already_sent', status: 'sending' }), { kind: 'already', status: 'sending' }],
+    ['already_sent while scheduled → already scheduled (S-054)', api(409, { code: 'already_sent', status: 'scheduled' }), { kind: 'already', status: 'scheduled' }],
     ['version_conflict → 8f', api(409, { code: 'version_conflict' }), { kind: 'changed' }],
     ['send_blocked → 8g', api(409, { code: 'send_blocked', blockers: [{ code: 'subject_missing' }] }), { kind: 'blocked', blockers: [{ code: 'subject_missing' }] }],
     // D-106 backstop: a test code alone asks for the acknowledgement (8m); with others, 8g lists only the others.
