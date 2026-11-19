@@ -209,8 +209,9 @@ limit by SQL (audited), as legacy did by hand.
   takes its 1 + cc + bcc tokens from `rl:ses:other` **and** a sub-bucket `rl:ses:tx` (`SES_TX_RATE_PER_S`, default 60),
   both or neither, in one Lua call. So transactional gets at most 60/s, OTP, test sends and digests always keep 30/s,
   and OTP can use all 90 when the API is idle. Out of tokens: `ses_busy{limiter=ses_tx}`. A message never needs more
-  than a bucket holds (n is capped at each rate; one send needs at most 50). Config never refuses start-up over these
-  rates (IE-56): a low rate is capped with a warning, so dev and sandbox accounts start.
+  than a bucket holds (n is capped at each rate; one send needs at most 50). `SES_TX_RATE_PER_S` must be at least 50
+  (a lower one can't carry a 50-recipient send, so config refuses it); low-quota accounts lower
+  `SES_OTHER_RATE_PER_S`, not this, so the default always starts (infra-expert, infra.md fe6e5ef, D-155 (4a)).
 - **Per-officer recipient cap** (IE-56): besides the 10 requests/s (§4.6), each officer may send at most 30 recipients/s
   (token bucket, burst 50, `rl:tx:rcpt:<userId>`), so one integrator can't take the whole 60/s. Over it: the same 429
   `rate_limit` as §4.6, no row.
