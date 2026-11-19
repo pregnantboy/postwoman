@@ -36,7 +36,7 @@ CODE_ERR = {
 # Shown visibly now (today they are sr-only status text), so a sighted officer also knows a code went out.
 STATUS = {
     'resent': f'We sent a new code to {EMAIL}. The earlier code no longer works.',
-    'already-sent': f'We already sent a code to {EMAIL}. Use that one.',
+    'already-sent': f'We already sent you a code. Use that one.',
 }
 
 ds = lambda sts: f' data-show="{" ".join(sts)}"'
