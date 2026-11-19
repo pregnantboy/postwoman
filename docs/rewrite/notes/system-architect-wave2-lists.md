@@ -61,6 +61,7 @@ ALTER TABLE imports ADD CONSTRAINT imports_source_check CHECK (num_nonnulls(s3_k
 ALTER TABLE imports ADD CONSTRAINT imports_snapshot_check CHECK (source_list_id IS NULL OR campaign_id IS NOT NULL);
 ALTER TABLE imports ADD COLUMN list_version integer;   -- list uploads: the list version the diff was computed against
 ALTER TABLE imports ADD COLUMN list_diff jsonb;        -- list uploads: §6 counts, written when the import turns ready
+ALTER TABLE imports ADD COLUMN list_mode text CHECK (list_mode IN ('add','replace','remove'));  -- set by apply
 -- imports.status gains 'applying' and 'applied' (list uploads only):
 ALTER TABLE imports DROP CONSTRAINT imports_status_check;
 ALTER TABLE imports ADD CONSTRAINT imports_status_check CHECK (status IN ('processing','ready','failed','superseded','applying','applied'));
@@ -86,7 +87,7 @@ use the reader):
 | `POST /api/lists { name }` | Create. Name trimmed, 1-100 characters (same rule as campaigns, D-065), not unique. Audits `list.created { name }` |
 | `GET /api/lists` | The officer's lists, newest first: `id, name, memberCount, unsubscribedCount, updatedAt, columns, usedBy` (§9; `columns` lets the picker flag a list missing a message field) |
 | `GET /api/lists/:listId/unsubscribed?after=` | The Unsubscribed tab: active `('list', id)` suppressions with `created_at`, the source campaign's name, `reason`, `reason_detail`; keyset pages on the scope index |
-| `GET /api/lists/:listId` | Detail: the above, plus `columns`, `recentCampaigns` (last 5 by `sent_at`), `inUse` (scheduled or sending campaigns) |
+| `GET /api/lists/:listId` | Detail: the above, plus `columns`, `recentCampaigns` (last 5 by `sent_at`), `inUse` (scheduled or sending campaigns), and `applying: { importId, mode } \| null` (the list's import in status `applying`). The page polls the detail while `applying` is set, then reads `GET …/imports/:importId` for `applied` or the failure |
 | `PUT /api/lists/:listId/name { name }` | Rename. Audited with a new action `list.renamed { name }` |
 | `GET /api/lists/:listId/members?after=&q=` | Keyset pages of 50 by `recipient_normalised`; `q` is an exact address (no partial match, as D-087); each row says `unsubscribed` and `blacklisted` |
 | `POST /api/lists/:listId/upload`, `POST /api/lists/:listId/imports { key, filename }` | §6 |
@@ -116,7 +117,7 @@ Members are added and removed only through §6 (paste or upload). There is no pe
    they are still added, and stay skipped at send. `resultX` = the member count after each mode. The page shows the counts
    for the mode the officer picked; switching mode needs no new upload.
 4. **Apply** (`POST …/apply { mode: 'add'|'replace'|'remove', version }`): the api checks the import is `ready` and the
-   version matches the import's `list_version` (else 409 `list_changed`; the page re-uploads), sets `applying`, audits, and
+   version matches the import's `list_version` (else 409 `list_changed`; the page re-uploads), sets `applying` and `list_mode`, audits, and
    enqueues `jobs:list-apply` (`jobId = list-apply-<importId>`). Result count over 1,000,000 is 409 `too_many_members` (D-022 cap).
    The job, **in one transaction**: lock the list `FOR NO KEY UPDATE` (it conflicts with another apply and with delete's
    `FOR UPDATE`, but not with send's `FOR KEY SHARE`, so a Send never waits behind a long apply and hits the api's 10 s
