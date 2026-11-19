@@ -44,7 +44,7 @@ export async function readyCampaign(page: Page, name: string, rows: string[], { 
   await page.getByRole('textbox', { name: 'Subject' }).fill(`Flu jab for {{name}}, ${name}`);
   await page.getByRole('textbox', { name: 'Message' }).click();
   await page.keyboard.type('Dear {{name}}, your jab is ready.');
-  await expect(page.getByText(/^Saved$/)).toBeVisible();
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
   await upload(page, csv('flu-oct.csv', `recipient,name\n${rows.map((r, i) => `${r},Person ${i + 1}`).join('\n')}\n`));
   if (!withTest) return;
   await sendTest(page);

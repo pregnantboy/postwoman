@@ -88,7 +88,7 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await page.unroute('**/api/campaigns?*');
 
   // D-117 (2): All, Needs attention, Draft, Sending, Sent.
-  await expect(page.getByRole('combobox', { name: 'Status' }).getByRole('option')).toHaveText(['All statuses', 'Needs attention', 'Draft', 'Sending', 'Sent']);
+  await expect(page.getByRole('combobox', { name: 'Status' }).getByRole('option')).toHaveText(['All statuses', 'Needs attention', 'Draft', 'Scheduled', 'Sending', 'Sent']);
   await page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Needs attention' });
   await expect(page.getByText('No campaigns match with status Needs attention.')).toBeVisible();
 });
