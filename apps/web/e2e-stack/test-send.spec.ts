@@ -108,7 +108,7 @@ test('preview each row, find one, and send its test only to the test addresses (
   await expect(rowNow).toHaveText('Row 2, tan.ah.kow@example.com');
   await find.fill('Lim.Mei@example.com');
   await findButton.click();
-  await expect(dialog.getByText('1 recipient matches “Lim.Mei@example.com”. Using row 3.')).toBeVisible();
+  await expect(dialog.getByText('1 match. Using row 3.')).toBeVisible();
   await expect(rowNow).toHaveText('Row 3, lim.mei@example.com');
   await axe(page);
   await shot(page, 'find');

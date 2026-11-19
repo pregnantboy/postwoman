@@ -632,7 +632,7 @@ function RecipientPicker({
     if (found[0]) choose(found[0]); // the first match is used at once
     announce(
       found.length
-        ? `${found.length} ${found.length === 1 ? 'matches' : 'match'}. Using row ${n(found[0]!.rowNo)}.`
+        ? `${found.length} ${found.length === 1 ? 'match' : 'matches'}. Using row ${n(found[0]!.rowNo)}.`
         : 'No match. Check the spelling, or use a row number.',
     );
   };
@@ -691,7 +691,7 @@ function RecipientPicker({
         <>
           <p className="text-sm text-ink-soft">
             {matches.rows.length
-              ? `${matches.rows.length} ${matches.rows.length === 1 ? 'matches' : 'match'}. Using row ${n(matches.rows[0]!.rowNo)}.`
+              ? `${matches.rows.length} ${matches.rows.length === 1 ? 'match' : 'matches'}. Using row ${n(matches.rows[0]!.rowNo)}.`
               : 'No match. Check the spelling, or use a row number.'}
           </p>
           {matches.rows.length > 1 && (
