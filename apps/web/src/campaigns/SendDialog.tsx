@@ -415,7 +415,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
   );
 }
 
-/** "When to send": Now, or at a date and time read as SGT (confirm.html when-later, when-past, when-empty, when-list). */
+/** "When to send": Now, or at a date and time read as SGT (confirm.html when-later, when-past, when-empty, when-list; the list line only with a time, D-156 second addendum). */
 function WhenToSend(p: {
   later: boolean;
   setLater: (later: boolean) => void;
@@ -494,7 +494,7 @@ function WhenToSend(p: {
           )}
         </div>
       )}
-      {p.list && <p className="text-sm text-muted-foreground">Sends to whoever is on the list when sending starts.</p>}
+      {p.later && p.list && <p className="text-sm text-muted-foreground">Sends to whoever is on the list when sending starts.</p>}
     </fieldset>
   );
 }
