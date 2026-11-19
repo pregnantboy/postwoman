@@ -35,7 +35,7 @@ beforeAll(async () => {
   ids.deleted = await q(`INSERT INTO campaigns (owner_user_id, name, deleted_at) VALUES ($1, 'gone', now()) RETURNING id`, [ids.a]);
   ids.list = await q(`INSERT INTO mailing_lists (owner_user_id, name) VALUES ($1, 'l') RETURNING id`, [ids.a]);
   ids.deletedList = await q(`INSERT INTO mailing_lists (owner_user_id, name, deleted_at) VALUES ($1, 'gone', now()) RETURNING id`, [ids.a]);
-  ids.key = await q(`INSERT INTO api_keys (user_id, label, client_id, secret_hash, last_five) VALUES ($1, 'k', 'c1', 'h', '12345') RETURNING id`, [ids.a]);
+  ids.key = await q(`INSERT INTO api_keys (user_id, label, client_id, secret_hash, last_five, valid_until) VALUES ($1, 'k', 'c1', 'h', '12345', now() + interval '6 months') RETURNING id`, [ids.a]);
 
   const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
   const app = createApp({

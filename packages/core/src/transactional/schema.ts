@@ -1,6 +1,7 @@
-import { check, jsonb, pgTable, primaryKey, text } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, index, jsonb, pgTable, primaryKey, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
-import { users } from '../identity/schema.js';
+import { apiKeys, users } from '../identity/schema.js';
 
 // Same fields as legacy/backend/src/email/models/email-message-transactional.ts, values kept
 // upper-case because the /v1 API returns them.
@@ -25,8 +26,15 @@ export const transactionalEmails = pgTable(
     bodyDeletedAt: tstz(), // bodies deleted after 30 days (D-022)
     createdAt: createdAt(),
     updatedAt: createdAt(),
+    // S-082 (SA-61 §4.5, §6): the key that sent it, and the optional Idempotency-Key with a hash of the request.
+    apiKeyId: ref().references(() => apiKeys.id),
+    idempotencyKey: text(),
+    requestHash: text(),
   },
   (t) => [
+    uniqueIndex('transactional_emails_idem_key').on(t.userId, t.idempotencyKey).where(sql`${t.idempotencyKey} IS NOT NULL`),
+    index('transactional_emails_user_created_idx').on(t.userId, t.createdAt.desc()),
+    index('transactional_emails_body_due_idx').on(t.createdAt).where(sql`${t.bodyDeletedAt} IS NULL`),
     check(
       'transactional_emails_status_check',
       isIn(t.status, ['UNSENT', 'ACCEPTED', 'SENT', 'BOUNCED', 'DELIVERED', 'OPENED', 'COMPLAINT']),

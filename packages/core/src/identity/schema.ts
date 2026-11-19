@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, integer, jsonb, pgTable, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import { check, index, integer, jsonb, pgTable, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 
 // architecture.md §5.1 Identity; legacy/backend/src/core/models/user/user.ts. No agencies, domain
@@ -25,14 +25,18 @@ export const apiKeys = pgTable(
     clientId: text().notNull(),
     secretHash: text().notNull(),
     lastFive: text().notNull(),
-    validUntil: tstz(),
+    validUntil: tstz().notNull(), // created + 6 months (SA-61 §6)
     notificationContacts: text().array().notNull().default(sql`'{}'`),
     lastUsedAt: tstz(),
     createdAt: createdAt(),
     deletedAt: tstz(),
   },
   // Keys are pw_<clientId>_<secret>, looked up by client_id (architecture.md §5.1).
-  (t) => [uniqueIndex('api_keys_client_id_key').on(t.clientId)],
+  (t) => [
+    uniqueIndex('api_keys_client_id_key').on(t.clientId),
+    index('api_keys_user_idx').on(t.userId, t.createdAt.desc()).where(sql`${t.deletedAt} IS NULL`),
+    check('api_keys_label_check', sql`char_length(${t.label}) BETWEEN 1 AND 255`),
+  ],
 );
 
 export const featureFlags = pgTable(
