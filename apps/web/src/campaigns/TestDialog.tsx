@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, SearchIcon, SendIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, PlusIcon, SearchIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { TEST_SEND_LIMIT, TEST_SEND_MAX_ADDRESSES, type EmailPreview, type LastTest, type RecipientRow, type RecipientRowsPage, type SendBlocker, type TestSendResult } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -486,13 +486,15 @@ function OutcomeNote({ outcome }: { outcome: Outcome }) {
   }
   if (outcome.kind === 'sent') {
     const { result } = outcome;
+    const partial = result.failed.length > 0;
+    // A partly failed test is one amber warning, not red inside green (UX-65, preview-test.html `partial`).
     return (
-      <Alert variant="success" role="status">
-        <CircleCheckIcon aria-hidden="true" />
+      <Alert variant={partial ? 'warning' : 'success'} role="status">
+        {partial ? <TriangleAlertIcon aria-hidden="true" /> : <CircleCheckIcon aria-hidden="true" />}
         <AlertDescription className="space-y-1">
           <p className="font-semibold">{sentLine(result)}</p>
-          {result.failed.length > 0 ? (
-            <p className="font-semibold text-danger">
+          {partial ? (
+            <p>
               Not sent to {join(result.failed.map((f) => f.to))}. Check {result.failed.length === 1 ? 'the address' : 'the addresses'} and try again.
             </p>
           ) : (

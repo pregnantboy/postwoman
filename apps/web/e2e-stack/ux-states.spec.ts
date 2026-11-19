@@ -96,6 +96,8 @@ test('Preview and test: loading, saving, multi, sending, partial, rate-none', as
   await shot(page, 'fe78-sending');
   answer();
   await expect(dialog(page).getByText('Not sent to lim.mei@moh.gov.sg. Check the address and try again.')).toBeVisible();
+  // One amber warning, announced as a status, not red inside a green success note (UX-65, b4f8841).
+  await expect(dialog(page).getByRole('status').filter({ hasText: 'Not sent to lim.mei@moh.gov.sg' })).toHaveClass(/border-warning-border/);
   await expect(dialog(page).getByRole('button', { name: 'Send test of row 2 to 3 addresses' })).toBeVisible();
   await axe(page);
   await shot(page, 'fe78-partial');
