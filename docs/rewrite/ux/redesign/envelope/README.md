@@ -1047,6 +1047,10 @@ F4, the danger button as `lists.html`).
   - `attach-type` now reads "clinic-map.zip can't be attached." with a "See the file types you can attach" link (S-103), not
     a partial list.
 - **Image placeholders:** they never load the image URL until the file is `ready` (SA-67 §6). They show only the file name.
+- **After FE-139 (fullstack-engineer-3):**
+  - The paperclip is editor-only. Citizens get the plain "clinic-map.pdf (1.2 MB)" link, as legacy.
+  - The preview pane shows the same placeholder ("Checking … for viruses…") while a file is pending, never a broken image.
+  - Until the docs site URL exists (S-103), `attach-type` shows its first sentence only.
 - **List, `menu-stopping`:** Delete is unavailable on a row still stopping (`still_stopping`), with "Stopping. Try again in a
   moment."
 - **Status:**
