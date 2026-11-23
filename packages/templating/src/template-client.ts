@@ -26,7 +26,8 @@ export class TemplateClient {
   }
 
   /**
-   * The fields a template uses, lower-cased and unique, and with `params` the tokens to join
+   * The fields a template uses, lower-cased and unique (except those used only with a fallback,
+   * S-038), and with `params` the tokens to join
    * (legacy parseTemplate :66-158). Throws TemplateError with legacy's messages for blank or
    * invalid keywords, and when `recipient` has no value.
    */
@@ -39,7 +40,11 @@ export class TemplateClient {
     try {
       for (const [tokenType, token] of mustache.parse(templateBody)) {
         if (tokenType === 'name') {
-          const key = String(token).toLowerCase();
+          // S-038 (D-025): {{name|there}} renders "there" when name is empty or missing. Legacy rejected
+          // any | in a keyword (the \W check below), so no template that worked there changes.
+          const bar = String(token).indexOf('|');
+          const fallback = bar === -1 ? undefined : String(token).slice(bar + 1).trim();
+          const key = (bar === -1 ? String(token) : String(token).slice(0, bar).trim()).toLowerCase();
           if (key.length === 0) {
             throw new TemplateError('Blank template variable provided.\nA correct example is {{person}}, an incorrect example is {{}}.');
           }
@@ -49,9 +54,11 @@ export class TemplateClient {
               `Invalid characters in the keyword: {{${key}}}.\nCheck that the keywords only contain letters, numbers and underscore.\nKeywords like {{ Person-Name }} are not allowed, but {{ Person_Name }} is allowed.`,
             );
           }
-          variables.add(key);
+          // A field used only with a fallback isn't one the recipients file must have (S-038).
+          if (fallback === undefined) variables.add(key);
           if (!params) continue;
-          const value = dict.get(key);
+          const given = dict.get(key);
+          const value = fallback === undefined || given?.trim() ? given : fallback;
           if (value) {
             // A field ending in _url or _link becomes a link (legacy :106-117).
             tokens.push(key.endsWith('_url') || key.endsWith('_link') ? `<a href="${value}" target="_blank">${value}</a>` : value);

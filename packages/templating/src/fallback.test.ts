@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { emailTemplateClient } from './index.js';
+import { emailRenderer } from './template.js';
+
+// S-038 (D-025): {{field|fallback}}. legacy-parity.test.ts proves templates without a | still give legacy's bytes.
+const t = (body: string, params: Record<string, string> = {}) => emailRenderer.template(body, params);
+
+describe('S-038 fallback values', () => {
+  it('renders the fallback when the field is missing, empty or blank, and the value when there is one', () => {
+    expect(t('Hi {{name|there}}')).toBe('Hi there');
+    expect(t('Hi {{name|there}}', { name: '' })).toBe('Hi there');
+    expect(t('Hi {{name|there}}', { name: '  ' })).toBe('Hi there');
+    expect(t('Hi {{name|there}}', { Name: 'Ana' })).toBe('Hi Ana');
+  });
+
+  it('trims around the bar, keeps the fallback as written, and splits on the first bar only', () => {
+    expect(t('Hi {{ Name | Dear Friend, }}')).toBe('Hi Dear Friend,');
+    expect(t('{{a|b|c}}')).toBe('b|c');
+    expect(t('Hi {{name|}}!')).toBe('Hi !');
+  });
+
+  it('links a _url fallback as it links a value, and sanitises it', () => {
+    expect(t('{{form_url|https://go.gov.sg/x}}')).toBe('<a href="https://go.gov.sg/x" target="_blank">https://go.gov.sg/x</a>');
+    expect(t('{{name|<script>x</script>friend}}')).toBe('xfriend');
+  });
+
+  it('a field used only with a fallback is not one the recipients file must have', () => {
+    expect(emailTemplateClient.parseTemplate('{{name|there}} {{clinic}}').variables).toEqual(['clinic']);
+    expect(emailTemplateClient.parseTemplate('{{name|there}} {{NAME}}').variables).toEqual(['name']);
+  });
+
+  it('checks the field name as before', () => {
+    expect(() => t('{{|there}}')).toThrow('Blank template variable');
+    expect(() => t('{{first-name|there}}')).toThrow('Invalid characters in the keyword: {{first-name}}');
+  });
+});
