@@ -16,6 +16,8 @@ export interface TemplateCheck {
   fields: string[] | undefined;
   /** The body's first {{field|x}} in a link or image source (D-160 (2)); null if none, undefined while loading. */
   attributeFallback: { fallback: string; place: 'link' | 'image'; label: string } | null | undefined;
+  /** A protected campaign's Message A rules, the server's check (SA-66 §3.2); null if the fields don't parse, undefined while loading. */
+  protectedProblems: { linkMissing: boolean; notAllowed: string[] } | null | undefined;
 }
 
 /**
@@ -29,10 +31,10 @@ export function useTemplateCheck(message: Pick<CampaignMessage, TemplateField>):
     ['bodyHtml', message.bodyHtml ?? ''],
   ];
   const key = JSON.stringify(parts);
-  const [check, setCheck] = useState<TemplateCheck>({ problem: undefined, fields: undefined, attributeFallback: undefined });
+  const [check, setCheck] = useState<TemplateCheck>({ problem: undefined, fields: undefined, attributeFallback: undefined, protectedProblems: undefined });
   useEffect(() => {
     let current = true;
-    void import('@postwoman/templating').then(({ attributeFallback, emailTemplateClient }) => {
+    void import('@postwoman/templating').then(({ attributeFallback, emailTemplateClient, protectedFieldProblems }) => {
       if (!current) return;
       const variables = (text: string) => {
         try {
@@ -44,8 +46,9 @@ export function useTemplateCheck(message: Pick<CampaignMessage, TemplateField>):
       // The verdict is the server's: all three joined. The part that fails on its own says where.
       const all = variables(parts.map(([, text]) => text).join(' '));
       const fallback = attributeFallback(message.bodyHtml ?? '');
-      if (all) return setCheck({ problem: null, fields: all.filter((f) => f !== 'recipient'), attributeFallback: fallback });
-      setCheck({ problem: parts.find(([, text]) => !variables(text))?.[0] ?? 'unknown', fields: undefined, attributeFallback: fallback });
+      const protectedProblems = protectedFieldProblems(message);
+      if (all) return setCheck({ problem: null, fields: all.filter((f) => f !== 'recipient'), attributeFallback: fallback, protectedProblems });
+      setCheck({ problem: parts.find(([, text]) => !variables(text))?.[0] ?? 'unknown', fields: undefined, attributeFallback: fallback, protectedProblems });
     });
     return () => {
       current = false;

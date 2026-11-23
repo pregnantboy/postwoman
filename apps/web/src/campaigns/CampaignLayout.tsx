@@ -150,7 +150,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const readOnly = save.state.kind === 'conflict';
   const recipients = useRecipients(draft.id);
   // Field syntax the server would refuse, checked in the browser (SA-29), for the Message flag.
-  const { problem: templateProblem, fields: messageFields, attributeFallback } = useTemplateCheck(message);
+  const { problem: templateProblem, fields: messageFields, attributeFallback, protectedProblems } = useTemplateCheck(message);
   const [fromDirty, setFromDirty] = useState(false);
   // The page's one status region (accessibility.md, UX-26): the key re-reads the same words twice.
   const [said, setSaid] = useState({ text: '', n: 0 });
@@ -221,7 +221,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     edit,
     leave,
     readOnly,
-    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback }),
+    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, protectedProblems: draft.kind === 'protected' ? protectedProblems : null }),
     touched,
     editorKey,
     recipients,

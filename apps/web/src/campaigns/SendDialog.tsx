@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { attributeFallbackFix, imageHostFix, type CampaignScheduled, type SendBlocker, type SendBlockedBody, type SendStarted } from '@postwoman/contracts';
+import { attributeFallbackFix, imageHostFix, protectedFieldFix, protectedLinkFix, type CampaignScheduled, type SendBlocker, type SendBlockedBody, type SendStarted } from '@postwoman/contracts';
 import { CalendarClockIcon, CircleAlertIcon, InfoIcon, LoaderCircleIcon, SendIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -42,6 +42,8 @@ export function blockerLine(b: SendBlocker, filename: string | undefined): [stri
     case 'body_missing': return ['Write your message', 'message'];
     case 'template_invalid': return ['Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}', 'message'];
     case 'image_host_not_allowed': return [imageHostFix(b.host), 'message'];
+    case 'protected_link_missing': return [protectedLinkFix, 'message'];
+    case 'protected_field_not_allowed': return [protectedFieldFix(b.field ?? ''), 'message'];
     case 'fallback_in_attribute': return [attributeFallbackFix(b.fallback ?? '|', b.place ?? 'link', b.label), 'message'];
     case 'recipients_needed': return ['Add recipients', 'to'];
     case 'recipients_checking': return ['Recipients are still being checked: wait for checking to finish', 'to'];

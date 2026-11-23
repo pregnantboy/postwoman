@@ -34,6 +34,8 @@ describe('blockerLine', () => {
     expect(blockerLine({ code: 'image_host_not_allowed', host: 'evil.example' }, undefined)).toEqual([`Replace the image from evil.example. ${rule}`, 'message']);
     expect(blockerLine({ code: 'image_host_not_allowed' }, undefined)).toEqual([`Replace an image that isn't a web address. ${rule}`, 'message']);
     expect(blockerLine({ code: 'fallback_in_attribute', fallback: '|x', place: 'link', label: 'Form' }, undefined)).toEqual(['Fallbacks work in text only. Remove “|x” from the link “Form”.', 'message']);
+    expect(blockerLine({ code: 'protected_link_missing' }, undefined)).toEqual(["Add {{protectedlink}} to the message. It's the link recipients open with their password.", 'message']);
+    expect(blockerLine({ code: 'protected_field_not_allowed', field: 'nric' }, undefined)[0]).toBe("{{nric}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{nric}} in the protected message.");
     expect(blockerLine({ code: 'brand_new' as never }, undefined)).toEqual(['Something on the campaign changed. Check it and try again.', null]);
   });
 });

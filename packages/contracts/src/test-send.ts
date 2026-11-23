@@ -53,6 +53,10 @@ export interface TestBlocker {
 /** fallback_in_attribute's fix in saved content, for the page's blocker lists (D-160 (2), UX-72 README (c)). */
 export const attributeFallbackFix = (fallback: string, place: 'link' | 'image', label = '') =>
   `Fallbacks work in text only. Remove “${fallback}” from ${label ? `the ${place} “${label}”` : `this ${place}`}.`;
+/** A protected campaign's Message A fixes, for the page's blocker lists (UX-71 a-missing, a-field). */
+export const protectedLinkFix = "Add {{protectedlink}} to the message. It's the link recipients open with their password.";
+export const protectedFieldFix = (field: string) =>
+  `{{${field}}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{${field}}} in the protected message.`;
 /** 409 when the test is blocked. */
 export interface TestBlockedBody {
   code: 'test_blocked';
