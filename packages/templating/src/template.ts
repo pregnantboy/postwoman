@@ -22,6 +22,8 @@ export interface TemplatingConfig {
   removeEmptyLinesFromTables: boolean;
   /** Called for each foreign <img> removed (S-033 row R), so the worker can count them (IE-42). */
   onImageDropped?: () => void;
+  /** FILES_PUBLIC_ORIGIN: uploaded images from it are allowed too (S-138, SA-67). */
+  filesOrigin?: string;
 }
 
 const DEFAULTS: TemplatingConfig = { replaceNewLines: false, removeEmptyLines: false, removeEmptyLinesFromTables: false };
@@ -45,7 +47,7 @@ export class TemplateRenderer extends TemplateClient {
       .replace(/\\([\\'])/g, '$1')
       .replace(/\\n/g, '\n');
     const html = filterImages(this.filterXSS(templated), (src) => {
-      const ok = isAllowedImageSrc(src, { field: false });
+      const ok = isAllowedImageSrc(src, { field: false, filesOrigin: options.filesOrigin });
       if (!ok) options.onImageDropped?.();
       return ok;
     });

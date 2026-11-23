@@ -167,3 +167,13 @@ describe('template: image hosts (S-033 row R)', () => {
     expect(emailRenderer.template(body, {})).toBe(emailRenderer.filterXSS(body));
   });
 });
+
+describe('template: uploaded images (S-138, SA-67 §6.1)', () => {
+  const files = 'https://files.postman.gov.sg';
+  const img = `<img src="${files}/images/3f2504e0-4f89-41d3-9a0c-0305e82c3301.png">`;
+  it('kept with filesOrigin, dropped without it or for another path', () => {
+    expect(emailRenderer.template(img, {}, { filesOrigin: files })).toBe(img);
+    expect(emailRenderer.template(img, {})).toBe('');
+    expect(emailRenderer.template(`<img src="${files}/attachments/x.png">`, {}, { filesOrigin: files })).toBe('');
+  });
+});
