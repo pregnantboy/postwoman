@@ -151,7 +151,7 @@ time, announced, never AWS; mocked Playwright one at a time. Additions:
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-136 | Test-only commits for campaign, editor and allow-list paths | `packages/core/src/campaigns/`, S-033 allow-list code, `apps/web/src/editor/` | test commits | Tests for each path exist before the change; green | todo |
+| FE-136 | Test-only commits for campaign, editor and allow-list paths | `packages/core/src/campaigns/`, S-033 allow-list code, `apps/web/src/editor/` | test commits | Tests for each path exist before the change; green | done (fb9d25d): soft-delete seams pinned; allow-list and editor already pinned (app.test.ts:112, test-send.int.test.ts:366, campaigns.int.test.ts:323-383, images.test.ts, editor.spec.ts:236,303,348,368) |
 | FE-137 | Build S-022 and S-035 server | SA-68 as ruled; `production-crud` skill | `packages/core/src/campaigns/`, routes, tests | Soft delete blocked for scheduled and sending; duplicate copies the message only as "Copy of …"; BCC applied at send time; ownership checks and audit; tests | todo |
 | FE-138 | Build S-036 and S-138 server | SA-67, IE-58 as ruled; migration `0016`; `secure-auth`, `production-crud` skills | `packages/core/src/uploads/`, upload routes, allow-list and CSP change, tests | Limits, type check and scan gate per SA-67; public URLs per the ruling; uploaded host in the allow-list and `img-src`; no file served before it passes; tests incl. a fake scanner | todo |
 | FE-139 | Buildability check of UX-72 (editor and campaign actions) | `editor.html`, `list.html`; IE-60 | message to ux-designer and `main` | Each state mapped to code; editor chunk cost of the upload controls; risks named with options | todo |
