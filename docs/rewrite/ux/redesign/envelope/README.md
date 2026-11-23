@@ -939,6 +939,22 @@ answers Q-P1 to Q-P5, not yet ruled. Legacy: `legacy/frontend/src/components/das
 
 Trimming spaces around passwords (Q-P4) happens silently in the browser; it gets no copy.
 
+**After SA-70 and FE-133 (D-164).**
+- **Lock held for problems in Message B.** The browser checks Message B as the server checks Message A, because the server
+  never sees it (M13a). In each state below, Lock and upload is unavailable, with the reason under it in the footer:
+  - `b-image-checking`: an image placeholder; "Wait for the virus check on payslip-header.png."
+  - `b-image-failed`: the flagged image, the flag "payslip-header.png has a virus. It was deleted. Remove or replace it.", and
+    "Fix the protected message first."
+  - `b-flag`: a Message B problem in the editor's own flag line (here a fallback in a link). Host and field problems use the
+    same line.
+- **More file errors.** `b-errors` adds "Row 9: the message is too long for this row, over 256 KB once filled in.", and
+  `b-nocol` reads "staff-payslips.csv has no password column."
+- **The server's check.** `b-checking` sits between uploading and done: the campaign page's "Checking… You can keep working."
+- **After Start again and a new upload,** the test line reads the campaign page's "Changed since your last test", never
+  current (SA-66 §8).
+- **Message B's fields before a file is chosen** are plain field chips, as on the campaign page before recipients are checked.
+  They aren't drawn unknown: there's no file to be missing from yet. Missing columns show in the file check.
+
 **Citizen, `unlock.html`.** A small page of its own: the masthead, the wordmark, one card. Same page for any id.
 
 | State | What it shows |

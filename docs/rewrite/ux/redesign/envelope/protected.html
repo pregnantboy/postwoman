@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Payslip, Nov 2026 - Postman</title>
 <meta name="description" content="Password-protected email (UX-71, SA-66): choose protection when creating, the inbox email with {{protectedlink}}, the protected message and recipients with passwords, locking in the browser, and a test.">
-<meta name="states" content="create create-protected draft a-missing a-field b-write b-errors b-big b-ready b-locking b-leave b-uploading done b-format test">
+<meta name="states" content="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag b-checking done b-format test">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -154,11 +154,20 @@
   .h-sub { font-size: var(--text-sm); color: var(--color-muted); margin: calc(var(--space-xs) * -1) 0 var(--space-sm); }
   .filed .icon { color: var(--color-ok); }
   .note--warn p { display: flex; gap: var(--space-xs); align-items: start; }
+  .img-box--wait { display: inline-grid; place-items: center; width: 20rem; max-width: 100%; box-sizing: border-box; padding: var(--space-sm); text-align: center; height: 6rem; border: 1.5px dashed var(--color-rule-2); color: var(--color-ink-2); }
+  .img-box--bad { display: inline-flex; width: auto; max-width: 100%; box-sizing: border-box; align-items: center; gap: var(--space-xs); padding: 0 var(--space-lg); height: 6rem; color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); font-weight: 600; }
+  .bad-link { color: var(--color-bad); text-decoration: underline wavy var(--color-bad); text-underline-offset: 0.2em; background: var(--color-bad-soft); font-weight: 600; }
+  .sheet__body > *, .part, .msgb, .editor--b { min-width: 0; }
+  .img-box--wait { display: grid; width: auto; max-width: 20rem; height: auto; min-height: 6rem; }
+  .msgb .body-err { padding: var(--space-xs) var(--space-md) 0; }
+  .sheet__foot .end { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .foot-why { flex-basis: 100%; text-align: right; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); margin: 0; }
+  .checking { display: flex; align-items: start; gap: var(--space-xs); }
   .locking { display: grid; gap: var(--space-sm); padding: var(--space-xl) 0; }
   .locking__h { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; }
   progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
   progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
-  @media (max-width: 40rem) { .src { grid-template-columns: minmax(0, 1fr); } .a-hint { padding-inline: var(--space-md); } .sheet__foot .end { flex-direction: column-reverse; width: 100%; } .sheet__foot .end .btn { width: 100%; white-space: normal; min-height: 48px; height: auto; padding-block: var(--space-xs); } }
+  @media (max-width: 40rem) { .src { grid-template-columns: minmax(0, 1fr); } .a-hint { padding-inline: var(--space-md); } .sheet__foot .end { flex-direction: column-reverse; width: 100%; } .foot-why { text-align: left; } .sheet__foot .end .btn { width: 100%; white-space: normal; min-height: 48px; height: auto; padding-block: var(--space-xs); } }
 </style>
 </head>
 <body data-default="draft">
@@ -191,12 +200,13 @@
       <section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Manpower via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Edit sender</button></div></div></section>
       <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2>
         <div class="hf__value">
-          <span class="todo" data-show="create create-protected draft a-missing a-field b-write b-errors b-big b-ready b-locking b-leave b-uploading">Nobody yet. Write the protected message, then upload recipients and their passwords.</span>
+          <span class="checking" data-show="b-checking"><span class="spinner" aria-hidden="true"></span><span><strong>Checking…</strong> You can keep working. We’ll show the count when it’s done.</span></span>
+          <span class="todo" data-show="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag">Nobody yet. Write the protected message, then upload recipients and their passwords.</span>
           <p class="row-err" id="to-flag" tabindex="-1" data-show="b-format"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>This file couldn’t be read. Upload it again from this page.</span></p>
           <span data-show="done test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Locked. The protected message isn’t stored: to change it, write it again.</span></span>
         </div>
         <div class="hf__act">
-          <a class="btn btn--sm" href="#b-write" data-show="create create-protected draft a-missing a-field b-write b-errors b-big b-ready b-locking b-leave b-uploading b-format">Write protected message</a>
+          <a class="btn btn--sm" href="#b-write" data-show="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag b-format">Write protected message</a>
           <a class="btn btn--sm" href="recipients.html#review" data-show="done test">Review</a><a class="btn btn--sm" href="#b-write" data-show="done test">Start again</a>
         </div></div></section>
       <div class="msg" id="sec-message" tabindex="-1" role="group" aria-label="Message">
@@ -243,7 +253,7 @@
     </div>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Create campaign</button></div></div>
   </section>
-</div><div class="scrim scrim--top" data-show="b-write b-errors b-big b-ready b-locking b-leave b-uploading">
+</div><div class="scrim scrim--top" data-show="b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag">
   <section class="sheet sheet--wide" role="dialog" aria-modal="true" aria-labelledby="b-h">
     <header><h2 class="title" id="b-h">Protected message and recipients</h2></header>
     <div class="sheet__body">
@@ -263,10 +273,19 @@
             <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button>
           </span>
         </div></div>
-          <div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true"><p>Dear <span class="field">{{name}}</span>,</p>
+          <div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true" data-hide="b-image-checking b-image-failed b-flag"><p>Dear <span class="field">{{name}}</span>,</p>
             <p>Here is your payslip for November 2026.</p>
             <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
-            <p>Ministry of Manpower, Payroll</p></div>
+            <p>Ministry of Manpower, Payroll</p></div><p class="row-err body-err" id="b-flag-b-image-failed" tabindex="-1" data-show="b-image-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>payslip-header.png has a virus. It was deleted. Remove or replace it.</span></p><p class="row-err body-err" id="b-flag-b-flag" tabindex="-1" data-show="b-flag"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Fallbacks work in text only. Remove “|https://go.gov.sg/payslips” from the link “View past payslips”.</span></p><div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true" data-show="b-image-checking"><p><span class="img-box img-box--wait" role="img" aria-label="payslip-header.png, checking for viruses">Checking payslip-header.png for viruses…</span></p><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p>Ministry of Manpower, Payroll</p></div><div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true" data-show="b-image-failed" aria-invalid="true" aria-describedby="b-flag-b-image-failed"><p><span class="img-box img-box--bad" role="img" aria-label="payslip-header.png, has a virus"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>payslip-header.png</span></p><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p>Ministry of Manpower, Payroll</p></div><div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true" data-show="b-flag" aria-invalid="true" aria-describedby="b-flag-b-flag"><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p><a class="bad-link" href="#" aria-invalid="true">View past payslips</a></p><p>Ministry of Manpower, Payroll</p></div>
         </div>
       </section>
       <section class="part" aria-labelledby="pr-h" data-hide="b-locking b-uploading">
@@ -276,13 +295,14 @@
           <label class="src__opt is-off"><input type="radio" name="s" disabled aria-describedby="nolist"><span><strong>A mailing list</strong><small id="nolist">Not for password-protected email: each recipient needs their own password.</small></span></label>
           <label class="src__opt"><input type="radio" name="s" checked><span><strong>A CSV file with a password column</strong></span></label>
         </fieldset>
-        <div class="pick-file" data-hide="b-ready b-locking b-leave b-uploading">
-          <div class="note note--error" role="alert" tabindex="-1" data-show="b-errors"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 3 problems.</strong> Fix them in the file and choose it again.</p><ul><li><strong>Row 14</strong> password is empty.</li><li><strong>Row 22</strong> recipient isn’t an email address: <span class="mono">tan.wei@@mom.gov.sg</span>.</li><li><strong>Column</strong> <span class="field">{{cpf}}</span> is in the message but not in the file.</li></ul></div></div>
+        <div class="pick-file" data-hide="b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag">
+          <div class="note note--error" role="alert" tabindex="-1" data-show="b-errors"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 4 problems.</strong> Fix them in the file and choose it again.</p><ul><li><strong>Row 9</strong> the message is too long for this row, over 256 KB once filled in.</li><li><strong>Row 14</strong> password is empty.</li><li><strong>Row 22</strong> recipient isn’t an email address: <span class="mono">tan.wei@@mom.gov.sg</span>.</li><li><strong>Column</strong> <span class="field">{{cpf}}</span> is in the message but not in the file.</li></ul></div></div>
+          <div class="note note--error" role="alert" tabindex="-1" data-show="b-nocol"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has no password column.</strong> Add one with each recipient’s password, and choose it again.</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1" data-show="b-big"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 12,400 rows. A protected campaign can have up to 10,000.</strong> Split it into 2 campaigns.</p></div></div>
           <p>Columns needed: <span class="field">recipient</span> <span class="field">password</span> <span class="field">name</span> <span class="field">basic_pay</span> <span class="field">cpf</span> <span class="field">net_pay</span></p>
           <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV, up to 10,000 rows</p></div>
         </div>
-        <div class="checked" data-show="b-ready b-leave">
+        <div class="checked" data-show="b-ready b-leave b-image-checking b-image-failed b-flag">
           <p class="filed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><strong>staff-payslips.csv</strong>: 4,812 recipients, each with a password</span> <button class="link" type="button">Choose a different file</button></p>
           <div class="note note--warn"><p><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span><strong>41 passwords are shorter than 8 characters.</strong> Short passwords are easier to guess. You can still send.</span></p></div>
         </div>
@@ -297,9 +317,9 @@
     <div class="sheet__foot"><div class="end">
       <button class="btn btn--lg" type="button" data-hide="b-locking b-uploading">Cancel</button>
       <button class="btn btn--lg" type="button" data-show="b-locking">Stop and discard</button>
-      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="lock-why" data-show="b-write b-errors b-big"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lock and upload</button>
+      <p class="foot-why" id="lock-why-0" data-show="b-write b-errors b-nocol b-big">Choose a recipients file first.</p><p class="foot-why" id="lock-why-1" data-show="b-image-checking">Wait for the virus check on payslip-header.png.</p><p class="foot-why" id="lock-why-2" data-show="b-image-failed b-flag">Fix the protected message first.</p>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="lock-why-0" data-show="b-write b-errors b-nocol b-big"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lock and upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="lock-why-1" data-show="b-image-checking"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lock and upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="lock-why-2" data-show="b-image-failed b-flag"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lock and upload</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="b-ready b-leave"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Lock and upload 4,812 messages</button>
-      <p class="visually-hidden" id="lock-why" data-show="b-write b-errors b-big">Choose a recipients file first.</p>
     </div></div>
   </section>
 </div>
@@ -320,7 +340,7 @@
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="button">Send test</button></div></div>
   </section>
 </div>
-<script>if ('create create-protected test b-write b-errors b-big b-ready b-locking b-leave b-uploading'.split(' ').includes(location.hash.slice(1) || 'draft')) document.querySelector('main').inert = true;</script>
+<script>if ('create create-protected test b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag'.split(' ').includes(location.hash.slice(1) || 'draft')) document.querySelector('main').inert = true;</script>
 <footer class="footer">
   <div class="container">
     <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>

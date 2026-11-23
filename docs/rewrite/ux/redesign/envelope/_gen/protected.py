@@ -9,11 +9,14 @@ from v4 import toolbar, EYE, PLANE, CSS as V4CSS
 
 STATES = ['create', 'create-protected',
           'draft', 'a-missing', 'a-field',
-          'b-write', 'b-errors', 'b-big', 'b-ready', 'b-locking', 'b-leave', 'b-uploading',
-          'done', 'b-format', 'test']
-SHEET = 'b-write b-errors b-big b-ready b-locking b-leave b-uploading'
+          'b-write', 'b-errors', 'b-nocol', 'b-big', 'b-ready', 'b-locking', 'b-leave', 'b-uploading',
+          # SA-70 (D-164, M13a): the browser won't lock while an image in Message B is checking or failed, or Message B has a problem
+          'b-image-checking', 'b-image-failed', 'b-flag',
+          'b-checking', 'done', 'b-format', 'test']
+SHEET = 'b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag'
+NOLOCK = {'b-write b-errors b-nocol b-big': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.', 'b-image-failed b-flag': 'Fix the protected message first.'}
 DIALOGS = 'create create-protected test ' + SHEET
-NOFILE = 'create create-protected draft a-missing a-field b-write b-errors b-big b-ready b-locking b-leave b-uploading b-format'
+NOFILE = 'create create-protected draft a-missing a-field ' + SHEET + ' b-format'
 HASFILE = 'done test'
 BLOCKED = 'a-missing a-field b-format'
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
@@ -39,6 +42,7 @@ editor = (f'<div class="editor" role="textbox" aria-multiline="true" aria-label=
 
 TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2>
         <div class="hf__value">
+          <span class="checking"{ds('b-checking')}>{SPIN}<span><strong>Checking…</strong> You can keep working. We’ll show the count when it’s done.</span></span>
           <span class="todo"{ds(NOFILE.replace(' b-format', ''))}>Nobody yet. Write the protected message, then upload recipients and their passwords.</span>
           <p class="row-err" id="to-flag" tabindex="-1"{ds('b-format')}>{WARN}<span>This file couldn’t be read. Upload it again from this page.</span></p>
           <span{ds(HASFILE)}><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked">{LOCK}Locked. The protected message isn’t stored: to change it, write it again.</span></span>
@@ -102,16 +106,26 @@ BODY_B = f'''<p>Dear {F('name')},</p>
             <p>Here is your payslip for November 2026.</p>
             <table class="mtable"><tr><th>Basic pay</th><td>{F('basic_pay')}</td></tr><tr><th>CPF (employee)</th><td>{F('cpf')}</td></tr><tr><th>Net pay</th><td>{F('net_pay')}</td></tr></table>
             <p>Ministry of Manpower, Payroll</p>'''
-ERRS = [('Row 14', 'password is empty.'), ('Row 22', 'recipient isn’t an email address: <span class="mono">tan.wei@@mom.gov.sg</span>.'),
+IMG_WAIT = '<p><span class="img-box img-box--wait" role="img" aria-label="payslip-header.png, checking for viruses">Checking payslip-header.png for viruses…</span></p>'
+IMG_BAD = f'<p><span class="img-box img-box--bad" role="img" aria-label="payslip-header.png, has a virus">{ALERT}payslip-header.png</span></p>'
+BAD_LINK = '<p><a class="bad-link" href="#" aria-invalid="true">View past payslips</a></p>'
+B_BODIES = {'b-image-checking': IMG_WAIT + BODY_B, 'b-image-failed': IMG_BAD + BODY_B, 'b-flag': BODY_B.replace('<p>Ministry of Manpower, Payroll</p>', BAD_LINK + '<p>Ministry of Manpower, Payroll</p>')}
+B_FLAGS = {'b-image-failed': 'payslip-header.png has a virus. It was deleted. Remove or replace it.',
+           'b-flag': 'Fallbacks work in text only. Remove “|https://go.gov.sg/payslips” from the link “View past payslips”.'}
+b_editor = (f'<div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true" data-hide="{" ".join(B_BODIES)}">{BODY_B}</div>'
+            + ''.join(f'<p class="row-err body-err" id="b-flag-{k}" tabindex="-1"{ds(k)}>{WARN}<span>{t}</span></p>' for k, t in B_FLAGS.items())
+            + ''.join(f'<div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true"{ds(k)}{" aria-invalid=" + chr(34) + "true" + chr(34) + " aria-describedby=" + chr(34) + "b-flag-" + k + chr(34) if k in B_FLAGS else ""}>{h}</div>' for k, h in B_BODIES.items()))
+ERRS = [('Row 9', 'the message is too long for this row, over 256 KB once filled in.'), ('Row 14', 'password is empty.'), ('Row 22', 'recipient isn’t an email address: <span class="mono">tan.wei@@mom.gov.sg</span>.'),
         ('Column', f'{F("cpf")} is in the message but not in the file.')]
 errs = ''.join(f'<li><strong>{a}</strong> {b}</li>' for a, b in ERRS)
-UPLOAD_PART = f'''<div class="pick-file" data-hide="b-ready b-locking b-leave b-uploading">
-          <div class="note note--error" role="alert" tabindex="-1"{ds('b-errors')}>{ALERT}<div><p><strong>staff-payslips.csv has 3 problems.</strong> Fix them in the file and choose it again.</p><ul>{errs}</ul></div></div>
+UPLOAD_PART = f'''<div class="pick-file" data-hide="b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag">
+          <div class="note note--error" role="alert" tabindex="-1"{ds('b-errors')}>{ALERT}<div><p><strong>staff-payslips.csv has 4 problems.</strong> Fix them in the file and choose it again.</p><ul>{errs}</ul></div></div>
+          <div class="note note--error" role="alert" tabindex="-1"{ds('b-nocol')}>{ALERT}<div><p><strong>staff-payslips.csv has no password column.</strong> Add one with each recipient’s password, and choose it again.</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-big')}>{ALERT}<div><p><strong>staff-payslips.csv has 12,400 rows. A protected campaign can have up to 10,000.</strong> Split it into 2 campaigns.</p></div></div>
           <p>Columns needed: {' '.join(f'<span class="field">{c}</span>' for c in ['recipient', 'password', 'name', 'basic_pay', 'cpf', 'net_pay'])}</p>
           <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV, up to 10,000 rows</p></div>
         </div>
-        <div class="checked"{ds('b-ready b-leave')}>
+        <div class="checked"{ds('b-ready b-leave b-image-checking b-image-failed b-flag')}>
           <p class="filed">{CHECK}<span><strong>staff-payslips.csv</strong>: 4,812 recipients, each with a password</span> <button class="link" type="button">Choose a different file</button></p>
           <div class="note note--warn"><p>{WARN}<span><strong>41 passwords are shorter than 8 characters.</strong> Short passwords are easier to guess. You can still send.</span></p></div>
         </div>'''
@@ -130,7 +144,7 @@ B_SHEET = f'''<div class="scrim scrim--top"{ds(SHEET)}>
         <p class="note note--warn keep"><span>{WARN}</span><span>Postman doesn’t store this message. If you leave this page before uploading, it’s gone.</span></p>
         <div class="msgb">
           <div class="tbwrap">{toolbar()}</div>
-          <div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Protected message" contenteditable="true">{BODY_B}</div>
+          {b_editor}
         </div>
       </section>
       <section class="part" aria-labelledby="pr-h" data-hide="b-locking b-uploading">
@@ -147,9 +161,9 @@ B_SHEET = f'''<div class="scrim scrim--top"{ds(SHEET)}>
     <div class="sheet__foot"><div class="end">
       <button class="btn btn--lg" type="button" data-hide="b-locking b-uploading">Cancel</button>
       <button class="btn btn--lg" type="button"{ds('b-locking')}>Stop and discard</button>
-      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="lock-why"{ds('b-write b-errors b-big')}>{LOCK}Lock and upload</button>
+      {''.join(f'<p class="foot-why" id="lock-why-{i}"{ds(k)}>{t}</p>' for i, (k, t) in enumerate(NOLOCK.items()))}
+      {''.join(f'<button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="lock-why-{i}"{ds(k)}>{LOCK}Lock and upload</button>' for i, k in enumerate(NOLOCK))}
       <button class="btn btn--primary btn--lg" type="button"{ds('b-ready b-leave')}>{LOCK}Lock and upload 4,812 messages</button>
-      <p class="visually-hidden" id="lock-why"{ds('b-write b-errors b-big')}>Choose a recipients file first.</p>
     </div></div>
   </section>
 </div>
@@ -209,10 +223,19 @@ CSS = V4CSS + '''
   .h-sub { font-size: var(--text-sm); color: var(--color-muted); margin: calc(var(--space-xs) * -1) 0 var(--space-sm); }
   .filed .icon { color: var(--color-ok); }
   .note--warn p { display: flex; gap: var(--space-xs); align-items: start; }
+  .img-box--wait { display: inline-grid; place-items: center; width: 20rem; max-width: 100%; box-sizing: border-box; padding: var(--space-sm); text-align: center; height: 6rem; border: 1.5px dashed var(--color-rule-2); color: var(--color-ink-2); }
+  .img-box--bad { display: inline-flex; width: auto; max-width: 100%; box-sizing: border-box; align-items: center; gap: var(--space-xs); padding: 0 var(--space-lg); height: 6rem; color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); font-weight: 600; }
+  .bad-link { color: var(--color-bad); text-decoration: underline wavy var(--color-bad); text-underline-offset: 0.2em; background: var(--color-bad-soft); font-weight: 600; }
+  .sheet__body > *, .part, .msgb, .editor--b { min-width: 0; }
+  .img-box--wait { display: grid; width: auto; max-width: 20rem; height: auto; min-height: 6rem; }
+  .msgb .body-err { padding: var(--space-xs) var(--space-md) 0; }
+  .sheet__foot .end { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .foot-why { flex-basis: 100%; text-align: right; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); margin: 0; }
+  .checking { display: flex; align-items: start; gap: var(--space-xs); }
   .locking { display: grid; gap: var(--space-sm); padding: var(--space-xl) 0; }
   .locking__h { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; }
   progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
   progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
-  @media (max-width: 40rem) { .src { grid-template-columns: minmax(0, 1fr); } .a-hint { padding-inline: var(--space-md); } .sheet__foot .end { flex-direction: column-reverse; width: 100%; } .sheet__foot .end .btn { width: 100%; white-space: normal; min-height: 48px; height: auto; padding-block: var(--space-xs); } }'''
+  @media (max-width: 40rem) { .src { grid-template-columns: minmax(0, 1fr); } .a-hint { padding-inline: var(--space-md); } .sheet__foot .end { flex-direction: column-reverse; width: 100%; } .foot-why { text-align: left; } .sheet__foot .end .btn { width: 100%; white-space: normal; min-height: 48px; height: auto; padding-block: var(--space-xs); } }'''
 
 page('protected.html', 'Payslip, Nov 2026', 'Password-protected email (UX-71, SA-66): choose protection when creating, the inbox email with {{protectedlink}}, the protected message and recipients with passwords, locking in the browser, and a test.', STATES, 'draft', body, CSS)
