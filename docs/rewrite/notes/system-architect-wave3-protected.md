@@ -260,10 +260,13 @@ Unchanged code path. A protected Message A always has a field, so a test needs a
 the chosen row's real link; the officer unlocks it with that row's password, which is the only way to see Message B again.
 Each test unlock counts against that message's 5 tries.
 
-**Test status covers Message B through the import.** For a protected campaign `messageHash` adds the id of the ready import, so
-a new upload (new Message B) makes the last test `changed` and Send asks for the D-106 acknowledgement again. `test-send.ts`
-passes the import id it filled from; send compares against the import it sends. The hash prefix stays `v2`; standard
-campaigns are unaffected.
+**Test status covers Message B through the import.** A new upload (new Message B) must make the last test `changed`, so Send
+asks for the D-106 acknowledgement again; standard campaigns are unaffected. **As built (d0bee51, accepted):** instead of adding
+the import id to `messageHash`, the import flip sets `last_test_sent_hash = 'stale:import'` when a protected campaign's new
+import becomes ready, in its transaction under the flip lock; a test sent after that matches again. Condition: test-send's
+hash write takes the flip lock (`lockCampaignImports`) and, for a protected campaign, writes `'stale:import'` instead of the
+hash if the ready import is no longer the one it filled the test from, so a flip landing while the test's SES calls run can't
+be overwritten by a `current` hash for the old file.
 
 ## 9. Migration `0015` (fullstack-engineer-2, first in the wave)
 
