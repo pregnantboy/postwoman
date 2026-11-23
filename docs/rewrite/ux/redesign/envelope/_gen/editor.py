@@ -15,9 +15,11 @@ STATES = ['toolbar', 'toolbar-table', 'unavailable-tip', 'menu-style', 'menu-col
           'fallback', 'link-fallback', 'image-fallback', 'fallback-flagged',
           # UX-72 (S-138, S-036, SA-67 §4-§5, §10): upload an image or attach a file; the virus check; what's refused
           'image-chosen', 'image-big', 'image-type', 'image-limit', 'drop', 'uploading', 'checking', 'infected', 'scan-failed',
-          'attach-checking', 'attach-ready', 'attach-unsupported', 'attach-type', 'attach-big']
+          'attach-checking', 'attach-ready', 'attach-unsupported', 'attach-type', 'attach-big',
+          # SA-70 notes: the attachment daily limit; contents not matching the type (wrong_type); a file that isn't the officer's
+          'attach-limit', 'wrong-type', 'not-yours']
 # D-134 (1): save never rejects; a foreign image saves and becomes a message problem that blocks test and send.
-REJECTED = ['image-flagged', 'fallback-flagged', 'infected', 'scan-failed', 'attach-unsupported']
+REJECTED = ['image-flagged', 'fallback-flagged', 'infected', 'scan-failed', 'attach-unsupported', 'wrong-type', 'not-yours']
 # Test and send wait while a file is uploading or being checked (SA-67 §7.1, file_checking names the file)
 WAITING = {'uploading': 'flu-poster.png', 'checking': 'flu-poster.png', 'attach-checking': 'clinic-map.pdf'}
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
@@ -93,6 +95,8 @@ BODIES['scan-failed'] = with_img(f'<span class="img-box img-box--bad" role="img"
 BODIES['attach-checking'] = with_att(f'<span class="att att--wait">{CLIP}clinic-map.pdf, checking for viruses…</span>')
 BODIES['attach-ready'] = with_att(f'<a class="att" href="#">{CLIP}clinic-map.pdf</a> (1.2 MB)')
 BODIES['attach-unsupported'] = with_att(f'<span class="att att--bad">{ALERT}payslip-guide.pdf</span>')
+BODIES['wrong-type'] = with_img(f'<span class="img-box img-box--bad" role="img" aria-label="flu-poster.png, not a real PNG">{ALERT}flu-poster.png</span>')
+BODIES['not-yours'] = with_att(f'<span class="att att--bad">{ALERT}clinic-map.pdf</span>')
 
 
 def by_look(table, wrap):
@@ -127,7 +131,10 @@ FLAG = {  # D-134 (4), one copy function in contracts
     'infected': 'flu-poster.png has a virus. It was deleted. Remove it from the message.',
     'scan-failed': 'flu-poster.png couldn’t be checked for viruses. Remove it and upload it again.',
     'attach-unsupported': 'payslip-guide.pdf couldn’t be checked for viruses, so it can’t be used. Password-protected files can’t be checked. Remove it from the message.',
-    'attach-type': 'clinic-map.zip can’t be attached. Attach a PDF, Office, image, CSV or text file.',
+    'attach-type': 'clinic-map.zip can’t be attached. <a class="link" href="#">See the file types you can attach</a>',
+    'attach-limit': 'You’ve reached today’s limit of 20 attachments or 1 GB. Try again tomorrow.',
+    'wrong-type': 'flu-poster.png isn’t really a PNG. Remove it and upload the real file.',
+    'not-yours': 'clinic-map.pdf isn’t a file you uploaded. Remove it and upload your own copy.',
     'attach-big': 'site-video.mp4 is 64 MB. Attachments can be up to 50 MB.',
 }
 flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())

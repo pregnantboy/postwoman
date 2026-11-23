@@ -10,9 +10,9 @@ STATES = ['loading', 'firstfail', '9a', '9a-slow', '9b', '9c', '9d', '9e', '9e-p
           # UX-70 (S-064, S-065): Refresh pressed, and Sending as reduced motion shows it (nothing moves)
           'refreshing', 'reduced',
           # UX-72 (S-056, SA-68 §6): retry failed and unsent emails after Sent; unconfirmed is opt-in
-          'retry-confirm', 'retry-unconfirmed', 'retry-failed']
-EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late reschedule-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed refreshing reduced', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted retry-confirm retry-unconfirmed retry-failed'}
-DIALOG = 'retry-confirm retry-unconfirmed retry-failed stop-confirm stop-failed resume-confirm resume-failed reschedule reschedule-past cancel-confirm cancel-failed'
+          'retry-confirm', 'retry-unconfirmed', 'retry-failed', 'unconf-only', 'retry-unconf-only']
+EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late reschedule-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed refreshing reduced', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted retry-confirm retry-unconfirmed retry-failed unconf-only retry-unconf-only'}
+DIALOG = 'retry-confirm retry-unconfirmed retry-failed retry-unconf-only stop-confirm stop-failed resume-confirm resume-failed reschedule reschedule-past cancel-confirm cancel-failed'
 SCHED = 'scheduled scheduled-list'
 CLOCK = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 STOP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
@@ -146,7 +146,8 @@ body = f'''<main id="main" class="container">
           <button class="btn btn--primary" type="button" data-show="stopped">Resume sending</button>
           <a class="btn" href="#" download data-hide="halting halted">Download report</a>
           <a class="btn btn--primary" href="#" download data-show="halting halted">Download report</a>
-          <button class="btn" type="button" data-show="9e-problems" data-hide="report-deleted">Retry 3 failed emails</button>
+          <button class="btn" type="button" data-show="9e-problems" data-hide="report-deleted unconf-only retry-unconf-only">Retry 3 failed emails</button>
+          <button class="btn" type="button" data-show="unconf-only retry-unconf-only">Retry 2 unconfirmed emails</button>
           <button class="btn" type="button" data-show="halted">Resume sending</button>
           <button class="btn" type="button" aria-disabled="true" aria-describedby="resume-why" data-show="halting">Resume sending</button>
           <p class="muted small" id="resume-why" data-show="halting">You can resume in a few seconds, once the last emails finish.</p>
@@ -212,8 +213,8 @@ body = f'''<main id="main" class="container">
 <p class="visually-hidden" role="status"><span data-show="cancel-too-late">Sending started before your cancel reached us.</span><span data-show="reschedule-too-late">Sending started before your new time reached us.</span><span data-show="9b">Sending started.</span><span data-show="9c firstfail">Couldn’t refresh. Retrying.</span><span data-show="9d">Sending finished. Sent to 4,812 of 4,812.</span><span data-show="9e">Sending finished. Sent to 4,800 of 4,812.</span><span data-show="9e-problems">Sending finished. Sent to 4,795 of 4,812.</span><span data-show="9f">Sending finished. Nobody was left to send to.</span><span data-show="stopping">Stopping.</span><span data-show="stopped">Sending stopped. Sent to 1,262 of 4,812.</span><span data-show="halting">Sending halted: too many emails bounced.</span><span data-show="halted">You can resume sending now.</span><span data-show="report-downloading">Downloading the report.</span></p>
 </main>
 <div class="scrim" data-show="{DIALOG}">
-  <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="retry-h" aria-describedby="retry-sum" data-show="retry-confirm retry-unconfirmed retry-failed">
-    <header><h2 class="title" id="retry-h">Retry failed emails?</h2></header>
+  <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="retry-h" aria-describedby="retry-sum" data-show="retry-confirm retry-unconfirmed retry-failed retry-unconf-only">
+    <header><h2 class="title" id="retry-h"><span data-hide="retry-unconf-only">Retry failed emails?</span><span data-show="retry-unconf-only">Retry unconfirmed emails?</span></h2></header>
     <div class="sheet__body">
       <div class="note note--error" role="alert" tabindex="-1" data-show="retry-failed">{ALERT}<div><p><strong>We couldn’t start the retry. Nothing was sent.</strong></p><p>Try again in a minute. If it keeps happening, <a class="link" href="#">contact us</a>.</p></div></div>
       <div id="retry-sum">
@@ -222,18 +223,21 @@ body = f'''<main id="main" class="container">
           <p class="stamp stamp--live" aria-hidden="true">Starts<small>now</small></p>
           <dl class="envelope__to">
             <dt class="lbl">To</dt>
-            <dd data-hide="retry-unconfirmed"><strong class="count">3 <small>recipients</small></strong><p>Emails that failed</p></dd>
+            <dd data-hide="retry-unconfirmed retry-unconf-only"><strong class="count">3 <small>recipients</small></strong><p>Emails that failed</p></dd>
+            <dd data-show="retry-unconf-only"><strong class="count">2 <small>recipients</small></strong><p>Unconfirmed emails</p></dd>
             <dd data-show="retry-unconfirmed"><strong class="count">5 <small>recipients</small></strong><p>Emails that failed, and 2 unconfirmed</p></dd>
           </dl>
         </div>
-        <label class="check unconf"><input type="checkbox" data-hide="retry-unconfirmed" aria-describedby="unconf-d"><input type="checkbox" checked data-show="retry-unconfirmed" aria-label="Also retry 2 unconfirmed emails" aria-describedby="unconf-d"><span>Also retry 2 unconfirmed emails<small id="unconf-d">They may have arrived, so these people could get it twice.</small></span></label>
-        <dl class="facts"><dt>Not sent again</dt><dd>Delivered, bounced and reported as spam</dd></dl>
+        <p class="unconf-only" data-show="retry-unconf-only">{WARN}<span>These emails may have arrived, so some people could get it twice.</span></p>
+        <label class="check unconf" data-hide="retry-unconf-only"><input type="checkbox" data-hide="retry-unconfirmed" aria-describedby="unconf-d"><input type="checkbox" checked data-show="retry-unconfirmed" aria-label="Also retry 2 unconfirmed emails" aria-describedby="unconf-d"><span>Also retry 2 unconfirmed emails<small id="unconf-d">They may have arrived, so these people could get it twice.</small></span></label>
+        <dl class="facts"><dt>Not sent again</dt><dd>Delivered, bounced, reported as spam, and refused by the email service</dd></dl>
       </div>
     </div>
     <div class="sheet__foot">
       <button class="btn btn--lg" type="button">Go back</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="retry-confirm">Send to 3 recipients</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="retry-unconfirmed">Send to 5 recipients</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="retry-unconf-only">Send to 2 recipients</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="retry-failed">Try again</button>
     </div>
   </section>
@@ -386,6 +390,7 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .sheet .stamp { width: 84px; min-height: 92px; }
   #retry-sum { display: grid; gap: var(--space-sm); }
   .unconf { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); align-items: start; font-weight: 600; }
+  .unconf-only { display: flex; gap: var(--space-xs); align-items: start; font-weight: 600; } .unconf-only .icon { color: var(--color-warn); margin-top: var(--space-2xs); }
   .unconf small { display: block; font-weight: 400; color: var(--color-ink-2); }
   .rename { vertical-align: middle; margin-left: var(--space-xs); }
   .sheet__body > div > p + p { margin-top: var(--space-xs); }

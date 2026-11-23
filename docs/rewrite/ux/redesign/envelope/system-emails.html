@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en-SG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>System emails - Postman</title>
-<meta name="description" content="System emails to the officer (UX-72, SA-68): finished, finished with problems, halted, scheduled send didn’t start, API key expiry at 28 days and the last reminder.">
-<meta name="states" content="sent problems halted not-started key-28 key-1">
+<meta name="description" content="System emails to the officer (UX-72, SA-68): finished, finished with problems, halted, scheduled send didn’t start, the BCC me copy, API key expiry at 28 days and the last reminder.">
+<meta name="states" content="sent problems halted not-started bcc key-28 key-1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <style>
@@ -10,6 +10,7 @@
   .em { max-width: 40rem; margin: 24px auto; background: #fff; border: 1px solid #d0d0d0; }
   .hdr { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; padding: 12px 16px; border-bottom: 1px solid #e0e0e0; font-size: 13px; color: #555; }
   .hdr dd { margin: 0; color: #222; }
+  .copy { display: block; padding: 8px 12px; background: #f0f0f0; font-size: 13px; color: #444; }
   .bd { padding: 16px 20px; } .bd p { margin: 0 0 12px; } a { color: #1f2f5c; }
   @media (max-width: 40rem) { .em { margin: 8px; } }
 </style></head>
@@ -26,6 +27,9 @@
 </article><article class="em" data-show="not-started">
   <dl class="hdr"><dt>From</dt><dd>Postman &lt;donotreply@mail.postman.gov.sg&gt;</dd><dt>To</dt><dd>officer@example.gov.sg</dd><dt>Subject</dt><dd><strong>Didn’t start: Flu jab reminder, Nov 2026</strong></dd></dl>
   <div class="bd"><p>Your campaign Flu jab reminder, Nov 2026 was scheduled for Fri 20 Nov 2026, 9:00 am SGT, but it hasn’t started. Nothing was sent.</p><p>We’re looking into it. You can change the time or cancel the schedule from the campaign.</p><p><a href="#">postman.gov.sg/campaigns/1047</a></p><p>Postman</p></div>
+</article><article class="em" data-show="bcc">
+  <dl class="hdr"><dt>From</dt><dd>Ministry of Health via Postman &lt;info@mail.postman.gov.sg&gt;</dd><dt>To</dt><dd>officer@example.gov.sg</dd><dt>Subject</dt><dd><strong>Your free flu jab is ready, Tan Ah Kow</strong></dd></dl>
+  <div class="bd"><p><span class="copy">Your copy of Flu jab reminder, Oct 2026: the email sent to its first recipient when sending started.</span></p><p>Dear Tan Ah Kow,</p><p>Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p></div>
 </article><article class="em" data-show="key-28">
   <dl class="hdr"><dt>From</dt><dd>Postman &lt;donotreply@mail.postman.gov.sg&gt;</dd><dt>To</dt><dd>officer@example.gov.sg</dd><dt>Subject</dt><dd><strong>Your Postman API key expires in 28 days</strong></dd></dl>
   <div class="bd"><p>Your API key Payroll system (ending a7K2q) expires on Sat 19 Dec 2026, 3:15 pm SGT. After that, emails sent with it are refused.</p><p>Create a new key and switch your system to it before then: <a href="#">postman.gov.sg/settings/api-keys</a></p><p>How to change keys: <a href="#">guide.postman.gov.sg/api/keys#rotate</a></p><p>Key owner: officer@example.gov.sg</p><p>Postman</p></div>

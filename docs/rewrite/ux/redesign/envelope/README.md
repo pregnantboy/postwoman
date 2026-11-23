@@ -1031,3 +1031,24 @@ content. Sent from the OTP sender (`MAIL_FROM`).
 
 sloplint `--scope app` on `editor.html`, `list.html` and `status.html`: 0 FAIL, 2 WARN carried over (69 on `status.html`, and
 F4, the danger button as `lists.html`).
+
+**After SA-70 (system-architect, pass, D-164).**
+- **Editor, new states:**
+  - `attach-limit`: "You've reached today's limit of 20 attachments or 1 GB. Try again tomorrow."
+  - `wrong-type`: contents don't match the type after the scan: "flu-poster.png isn't really a PNG. Remove it and upload the
+    real file."
+  - `not-yours`: `file_unusable` or `not_found`: "clinic-map.pdf isn't a file you uploaded. Remove it and upload your own copy."
+  - `attach-type` now reads "clinic-map.zip can't be attached." with a "See the file types you can attach" link (S-103), not
+    a partial list.
+- **Image placeholders:** they never load the image URL until the file is `ready` (SA-67 §6). They show only the file name.
+- **List, `menu-stopping`:** Delete is unavailable on a row still stopping (`still_stopping`), with "Stopping. Try again in a
+  moment."
+- **Status:**
+  - The Retry button's count is the server's `retryable` (failed + not sent), not the Failed row. "Not sent again" now
+    includes "refused by the email service".
+  - When only unconfirmed emails are left (`unconf-only`), the button reads "Retry 2 unconfirmed emails". It opens the sheet
+    with the warning stated, not as a checkbox (`retry-unconf-only`): "These emails may have arrived, so some people could get
+    it twice."
+- **System emails, `bcc`:** the BCC me copy (B) comes from "<agency> via Postman" with the campaign's subject, and a line above
+  the body: "Your copy of Flu jab reminder, Oct 2026: the email sent to its first recipient when sending started." The wording
+  goes to fullstack-engineer, who builds it (`kind=bcc_copy`).
