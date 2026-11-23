@@ -78,7 +78,10 @@ reloads and is readable by any script on the origin for the life of the tab, so 
 in-app navigation guard the draft page already uses, `CampaignLayout.tsx:189-193`). After a successful upload Message B is
 gone; to change it the officer types it again and uploads again. The officer sees Message B again only through a test send.
 Message B is sanitised with the shared allowlist (`packages/templating`) before encryption, and image sources follow the same
-rule as Message A (S-033, including uploaded images from SA-67).
+rule as Message A (S-033, including uploaded images from SA-67). The server never sees Message B, so SA-67's `file_checking`
+and `file_unusable` blockers can't guard it: **the browser refuses to encrypt while any uploaded image in Message B isn't
+`ready`** (it polls `GET /api/files/:id` as the editor does), or a pending or infected image would be sealed into every
+ciphertext and show broken in every unlocked message.
 
 Message B is filled per row with the same `template()` as Message A (legacy `hydrateTemplate`), so fallbacks (S-038) work.
 Fields are the CSV's columns. The password is a column like any other; legacy let Message B print it and so do we (harmless:
@@ -174,6 +177,8 @@ these tests only.
 | `POST /api/protected/kdf { id }` | 200 `{ kdf: { alg, iterations, salt } }`; 404 `not_found` for an unknown id or a malformed one |
 | `POST /api/protected/unlock { id, key }` (`key` = b64url of 32 bytes) | 200 `{ payload }`; 403 `wrong_password { triesLeft }`; 429 `locked { retryAt }` or 429 `rate_limited { retryAt }`; 404 `not_found` |
 
+- Both calls are `POST`s under `/api/`, so `route()`'s CSRF check applies (arch §4.2): the unlock script sends
+  `x-postwoman-csrf: 1` (same origin, so nothing else changes). `/p` is served before `spa.ts`'s `index.html` fallback.
 - The verifier check is `timingSafeEqual(sha256(key), password_hash)`. Reads use the writer (arch §5.4: citizen routes).
 - `protected_messages` rows are found by id alone. The campaign's state doesn't matter: a soft-deleted or redacted campaign's
   links keep working (D-049).
@@ -284,6 +289,7 @@ Dropping `recipient` is a data-minimisation call: the unlock needs only the id, 
 - M12 The unlock page renders the message only inside a `sandbox=""` iframe, after the allowlist sanitiser; a `<script>` or
   `onerror` in a payload never runs (e2e with a crafted payload).
 - M13 The unlock page loads none of the officer SPA's chunks.
+- M13a The officer page won't encrypt while an uploaded image in Message B isn't `ready`.
 
 ## Questions for PM
 

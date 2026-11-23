@@ -50,8 +50,8 @@ IE-58 already set out the infra side (§1.5 items 1-6). This note accepts most o
 4. GuardDuty scans the object; the result reaches worker-jobs through SQS `scan-results` (IE-58 item 4). The handler finds the
    row by `s3_key` and applies §5. A reconciler step reads `GetObjectTagging` for rows `pending` over 5 minutes (IE-58), and
    marks a row whose object never arrived (`NoSuchKey` an hour after presign) `abandoned`.
-5. The editor polls `GET /api/files/:fileId` (new `ownFile` policy: `id`, `owner_user_id`, `removed_at IS NULL`; same 404
-   rule as the other policies) every 2 s while `pending`, then shows the result. Locally a fake scanner in `packages/testkit`
+5. The editor polls `GET /api/files/:fileId` (new `ownFile` policy: `id`, `owner_user_id`, `status <> 'removed'`; same 404
+   rule as the other policies; `touch: false` like the other polls, so waiting on a scan doesn't keep a session alive) every 2 s while `pending`, then shows the result. Locally a fake scanner in `packages/testkit`
    writes the tag and the event on PUT, so the stack runs the same path.
 
 Keys are built from ids, never the filename (CloudTrail keeps keys): images `images/<uuid>.<png|jpg|gif>`, attachments
@@ -118,7 +118,10 @@ refused in the browser before upload and by the api (400 `fields`).
 **Agreed with IE-58 items 1, 2 and 6.**
 - **Images:** `<FILES_PUBLIC_ORIGIN>/images/<uuid>.<ext>`, served by CloudFront from the bucket, which the bucket policy
   lets read only `images/*` tagged `NO_THREATS_FOUND`. The app doesn't serve them and doesn't check status per fetch: the tag
-  gate is the check. One reason this beats a 302 from the api (which I'd first sketched): the email's image URL never
+  gate is the check. So the **public gate is the scan tag, not `status`**: CloudFront serves an image as soon as GuardDuty
+  tags it clean, a moment before the worker's signature check sets `ready` or `wrong_type`. That window is safe because of
+  IE-58's response headers (`nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, the signed image type);
+  `pending` only stops the officer using the file. One reason this beats a 302 from the api (which I'd first sketched): the email's image URL never
   touches the api, so Apple Mail's delivery-time fetches at the send rate (IE-58: about 350 a second during a big send) can't
   compete with officers or trip the site-wide per-IP WAF rule.
 - **Attachments:** `<APP_ORIGIN>/a/<uuid>`, no filename in the path (paths aren't masked in WAF logs; IE-58). `auth: 'public'`.
@@ -142,7 +145,8 @@ refused in the browser before upload and by the api (400 `fields`).
 - **App CSP:** `img-src` adds `FILES_PUBLIC_ORIGIN`; `connect-src` adds the attachments bucket's regional origin, derived from
   the presigner at start-up like `uploadsOrigin` (`apps/api/src/app.ts:73`). **Preview CSP** (`apps/api/src/campaigns.ts`) and
   the **unlock page CSP** (SA-66 §6.3) add `FILES_PUBLIC_ORIGIN` to `img-src`. Attachment links need no CSP change.
-- Protected Message B may use uploaded images; the browser applies the same predicate before encrypting (SA-66 §3.3).
+- Protected Message B may use uploaded images; the browser applies the same predicate before encrypting, and refuses to
+  encrypt until each one is `ready`, since no server blocker can see Message B (SA-66 §3.3).
 
 ## 7. Test and send
 

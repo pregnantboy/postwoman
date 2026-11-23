@@ -149,7 +149,8 @@ IE-58 item 8 proposed enqueuing `completion:<runId>` after commit; that id has a
 - Each tick holds a session advisory lock `pg_try_advisory_lock(4003, 0)` on its own connection (the `LOCK_IMPORT` pattern in
   `import.ts`), no transaction across SES calls; a tick that can't take it exits, so overlapping ticks can't double-send.
 - Runs: `notified_at IS NULL AND status IN ('done', 'halted')`, served by a partial index; campaigns: `status = 'scheduled'
-  AND scheduled_at < now() - interval '15 minutes' AND schedule_failed_notified_at IS NULL`.
+  AND scheduled_at < now() - interval '15 minutes' AND schedule_failed_notified_at IS NULL`. Reschedule, cancel and the
+  start set `schedule_failed_notified_at = NULL`, so a later failure of the same campaign emails again.
 - Per item: send, then set the marker (the digest's order: a crash repeats at most one email). An SES failure leaves it
   unmarked for the next tick; after 2 days it is marked with a log line and `notify_gave_up` metric.
 - Recipient: the campaign owner's `users.email`, nobody else (campaigns have no notification contacts; IE-58 item 8 assumed
@@ -175,7 +176,8 @@ IE-58 item 8 proposed enqueuing `completion:<runId>` after commit; that id has a
   same job.
 - Recipients: the key's `notification_contacts`, or the owner when it has none (legacy `helper.ts`). One SES message per
   address (contacts don't see each other). Allowlist outside production; blacklisted addresses skipped.
-- Send, then mark, once every address has been tried; if every address failed, unmarked for the next day.
+- Send to every address, then mark. If any address failed, the key stays unmarked and the next day's run sends that stage
+  to all its addresses again (one repeat for those who got it; a contact never silently misses a stage).
 - Content (UX-72): label (escaped), last five characters, expiry date and time in SGT, the owner's address, a link to the API
   keys page and the docs site's rotation page (S-103). On stage 1, that it is the last reminder (legacy).
 - Metrics: `api_key_reminders_sent{stage}`, heartbeat `job_heartbeat{job=api_key_expiry}` (IE-58). No audit rows (system email).
