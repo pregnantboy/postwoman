@@ -221,6 +221,16 @@ describe('downloads and blockers (SA-67 §6, §7, M16, M17)', () => {
     await q(`UPDATE files SET status = 'ready' WHERE id = $1`, [img.fileId]);
     await q(`UPDATE files SET status = 'infected' WHERE id = $1`, [att.fileId]);
     expect(await uploads.fileBlockers(app.db, campaignId, body, origins)).toEqual([{ code: 'file_unusable', fileId: att.fileId, name: 'form.pdf', reason: 'infected' }]);
+    // A ref of the wrong kind names no row (SA-70): the attachment's id as an image, the image's id as /a/, another extension.
+    await q(`UPDATE files SET status = 'ready'`);
+    const crossed = `<img src="${origins.files}/images/${att.fileId}.png"><img src="${origins.files}/images/${img.fileId}.jpg"><a href="${origins.app}/a/${img.fileId}">x</a>`;
+    expect(await uploads.fileBlockers(app.db, campaignId, crossed, origins)).toEqual([
+      { code: 'file_unusable', fileId: att.fileId, reason: 'not_found' },
+      { code: 'file_unusable', fileId: img.fileId, reason: 'not_found' },
+      { code: 'file_unusable', fileId: img.fileId, reason: 'not_found' },
+    ]);
+    expect((await uploads.unreadyImages(app.db, campaignId, crossed, origins)).map((i) => i.status)).toEqual(['not_found', 'not_found']);
+    await q(`UPDATE files SET status = 'infected' WHERE id = $1`, [att.fileId]);
     // Another officer's campaign pasting the same links: not_found, no name.
     const [{ id: other }] = await q(`INSERT INTO users (email) VALUES ($1) RETURNING id`, [`x${n}@moh.gov.sg`]);
     const theirs = (await campaigns.createCampaign(app.db, { owner: { id: Number(other), email: 'x' }, name: 'X', kind: 'standard', ip: null })).id;

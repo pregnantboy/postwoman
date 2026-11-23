@@ -244,23 +244,35 @@ export async function reconcileFiles(deps: { db: DbWriter; store: FileStore }): 
 // ponytail: attachment links by a regex over the stored (sanitised) body, not a parser: it can only find too many (a URL
 // in the text), and one it misses costs only the officer, since /a/<id> is 404 or 410 until ready (SA-67 §7.1 gate 2).
 export async function fileBlockers(db: DbWriter, campaignId: number, html: string, origins: Origins): Promise<SendBlocker[]> {
-  const image = new RegExp(`^${esc(origins.files)}/images/(${UUID})\\.(png|jpg|gif)$`);
-  const link = new RegExp(`${esc(origins.app)}/a/(${UUID})(?![0-9a-f-])`, 'g');
-  const ids = [...new Set([...imageSrcs(html).map((s) => image.exec(s)?.[1]), ...[...html.matchAll(link)].map((m) => m[1])].filter((x): x is string => !!x))];
-  if (!ids.length) return [];
-  const rows = await db
-    .select({ id: files.id, name: files.originalName, status: files.status })
-    .from(files)
-    .where(and(inArray(files.id, ids), sql`${files.ownerUserId} = (SELECT owner_user_id FROM campaigns WHERE id = ${campaignId})`));
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return ids.flatMap((id): SendBlocker[] => {
+  // Each reference names its row exactly: an image by its key (an attachment's id, or the wrong extension, under
+  // images/ would pass here and then not load), an attachment link by an attachment row (SA-70 on FE-138).
+  const refs = new Map<string, { id: string; key: string | null }>();
+  for (const src of imageSrcs(html)) {
+    const m = image(origins).exec(src);
+    if (m) refs.set(`i:${m[1]}.${m[2]}`, { id: m[1]!, key: `images/${m[1]}.${m[2]}` });
+  }
+  for (const m of html.matchAll(new RegExp(`${esc(origins.app)}/a/(${UUID})(?![0-9a-f-])`, 'g'))) refs.set(`a:${m[1]}`, { id: m[1]!, key: null });
+  if (!refs.size) return [];
+  const byId = await ownRows(db, campaignId, [...refs.values()].map((r) => r.id));
+  return [...refs.values()].flatMap(({ id, key }): SendBlocker[] => {
     const f = byId.get(id);
     // fileId is the id already in the officer's own body, so the page can name the file from its link or alt text.
-    if (!f) return [{ code: 'file_unusable', fileId: id, reason: 'not_found' }];
+    if (!f || (key ? f.s3Key !== key : f.kind !== 'attachment')) return [{ code: 'file_unusable', fileId: id, reason: 'not_found' }];
     if (f.status === 'ready') return [];
     if (f.status === 'pending') return [{ code: 'file_checking', fileId: id, name: f.name }];
     return [{ code: 'file_unusable', fileId: id, name: f.name, reason: f.status as FileUnusableReason }];
   });
+}
+
+const image = (origins: Origins) => new RegExp(`^${esc(origins.files)}/images/(${UUID})\\.(png|jpg|gif)$`);
+
+/** The campaign owner's files among `ids`, by id; another officer's aren't there (the 404 rule). */
+async function ownRows(db: DbWriter, campaignId: number, ids: string[]) {
+  const rows = await db
+    .select({ id: files.id, kind: files.kind, s3Key: files.s3Key, name: files.originalName, status: files.status })
+    .from(files)
+    .where(and(inArray(files.id, ids), sql`${files.ownerUserId} = (SELECT owner_user_id FROM campaigns WHERE id = ${campaignId})`));
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
 /**
@@ -269,21 +281,16 @@ export async function fileBlockers(db: DbWriter, campaignId: number, html: strin
  * image has no name here (as the 404 rule).
  */
 export async function unreadyImages(db: DbWriter, campaignId: number, html: string, origins: Origins): Promise<{ url: string; name: string | null; status: FileStatus | 'not_found' }[]> {
-  const image = new RegExp(`^${esc(origins.files)}/images/(${UUID})\\.(png|jpg|gif)$`);
   const found = [...new Set(imageSrcs(html))].flatMap((url) => {
-    const id = image.exec(url)?.[1];
-    return id ? [{ url, id }] : [];
+    const m = image(origins).exec(url);
+    return m ? [{ url, id: m[1]!, key: `images/${m[1]}.${m[2]}` }] : [];
   });
   if (!found.length) return [];
-  const rows = await db
-    .select({ id: files.id, name: files.originalName, status: files.status })
-    .from(files)
-    .where(and(inArray(files.id, found.map((f) => f.id)), sql`${files.ownerUserId} = (SELECT owner_user_id FROM campaigns WHERE id = ${campaignId})`));
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return found.flatMap(({ url, id }) => {
+  const byId = await ownRows(db, campaignId, found.map((f) => f.id));
+  return found.flatMap(({ url, id, key }) => {
     const f = byId.get(id);
-    if (f?.status === 'ready') return [];
-    return [{ url, name: f?.name ?? null, status: (f?.status ?? 'not_found') as FileStatus | 'not_found' }];
+    const mine = f?.s3Key === key ? f : undefined;
+    if (mine?.status === 'ready') return [];
+    return [{ url, name: mine?.name ?? null, status: (mine?.status ?? 'not_found') as FileStatus | 'not_found' }];
   });
 }
-
