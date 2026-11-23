@@ -24,3 +24,26 @@ list, the 404, the Sent moment). Artwork: `_gen/mascot.py`. Pages: `_gen/mascot_
 - **Palette:** only Envelope tokens: kraft, kraft rule, navy, navy deep, ink, ink 2, paper, stamp red.
 - **Pose files:** `poses/*.svg`, one self-contained file per pose for `<img alt="">` (fullstack-engineer-4's delivery). Each
   carries its own finite motion and reduced-motion stop, and is 1.2 to 1.5 kB gzip. Written by `mascot.write_poses()`.
+
+## Alternatives (human, 2026-11-23): `alternatives.html`
+
+Five characters for the human to pick from, all on the same paper, palette and filter. Each is shown in its hero pose, in the
+four working poses (waving hello, carrying letters, puzzled, resting) at large and at 64 px, and in a landing sketch set in a
+small world of its own. Artwork: `_gen/mascots_alt.py`. Page: `_gen/mascots_alt_page.py`.
+
+1. **Letter carrier:** the current mascot, for comparison. Its world is the letterbox wall.
+2. **Otter postie:** a local otter in a postie's cap. It rests floating on its back with a letter on its belly; its world is
+   the river.
+3. **Kingfisher courier:** a collared kingfisher that flies the letter in its beak; its world is the rooftops.
+4. **Envelope:** the letter itself, with a flap that opens like a smile; its world is the desk and the stack.
+5. **Paper plane:** an origami plane with no person or animal to read anything into; its world is the block skyline.
+
+No national symbols, no other organisation's marks, nothing modelled on an existing mascot. Gzip per pose, on top of the
+shared 0.3 kB filter:
+- **Letter carrier:** 0.3 to 0.4 kB (it also shares its 1.5 kB parts sheet)
+- **Otter postie:** 0.5 to 0.8 kB
+- **Kingfisher courier:** 0.5 to 0.6 kB
+- **Envelope:** 0.4 to 0.6 kB
+- **Paper plane:** 0.4 to 0.5 kB
+
+Whichever is picked is rebuilt as a parts sheet with fasteners, like option 1, before the landing directions.
