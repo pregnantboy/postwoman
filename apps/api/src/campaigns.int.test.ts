@@ -217,7 +217,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     const res = await call('GET', `/api/campaigns/${id}`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      id, name: 'Draft', kind: 'standard', status: 'draft', version: 1, updatedAt: expect.any(String), scheduledAt: null,
+      id, name: 'Draft', kind: 'standard', status: 'draft', version: 1, updatedAt: expect.any(String), scheduledAt: null, bccMe: false,
       message: { fromName: null, subject: null, previewText: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
       sender: { address: 'donotreply@postwoman.localhost', via: 'via Postman' },
       officerEmail: 'a@moh.gov.sg',

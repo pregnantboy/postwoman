@@ -1,21 +1,23 @@
 // Public interface of the campaigns module. Other modules import only this file (lint rule postwoman/module-boundaries).
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import type {
-  CampaignKind,
-  CampaignListPage,
-  CampaignMessage,
-  CampaignSort,
-  CampaignStatus,
-  CampaignStatusFilter,
-  CreatedCampaign,
-  RenamedCampaign,
-  SavedMessage,
+import {
+  CAMPAIGN_NAME_MAX,
+  type CampaignKind,
+  type CampaignListPage,
+  type CampaignMessage,
+  type CampaignSort,
+  type CampaignStatus,
+  type CampaignStatusFilter,
+  type CreatedCampaign,
+  type RenamedCampaign,
+  type SavedMessage,
 } from '@postwoman/contracts';
 import { emailTemplateClient, TemplateError } from '@postwoman/templating';
 import * as admin from '../admin/index.js';
 import * as delivery from '../delivery/index.js';
 import { AppError } from '../errors.js';
 import { type Db, type DbWriter, withTx } from '../db/index.js';
+import * as recipients from '../recipients/index.js';
 import { campaigns, emailTemplates } from './schema.js';
 
 export { messageHash, previewEmail, sendTest, testStatus, themedFor, type TestSendDeps } from './test-send.js';
@@ -132,6 +134,8 @@ export interface Draft {
   updatedAt: Date;
   /** Set while scheduled, and kept as history once it starts (D-155 (2)); null after a cancel. */
   scheduledAt: Date | null;
+  /** BCC me (S-035): the officer gets one copy of the first recipient's email when sending starts (D-164 Q-A1). */
+  bccMe: boolean;
   message: CampaignMessage;
   /** The last test as stored (SA-23 P-7, P-15); its status against the message is testStatus(). */
   lastTest: { hash: string | null; sentAt: Date | null; to: string[]; rowNo: number | null };
@@ -148,6 +152,7 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
       version: campaigns.version,
       updatedAt: campaigns.updatedAt,
       scheduledAt: campaigns.scheduledAt,
+      bccMe: campaigns.bccMe,
       fromName: emailTemplates.fromName,
       subject: emailTemplates.subject,
       previewText: emailTemplates.previewText,
@@ -251,9 +256,10 @@ export function saveMessage(
 }
 
 /**
- * Renames a draft (D-096): owner and draft in the WHERE, conditional on `version` like the message save
- * (arch §5.1), so a rename in another tab gets the same conflict handling; bumps the version and audits
- * `campaign.renamed` in the same transaction. The name is already trimmed and checked (D-065).
+ * Renames a campaign in any state but deleted (D-096 as amended by D-164 Q-A6, legacy parity: campaign.routes.ts:76-81
+ * checks ownership only). Conditional on `version` like the message save (arch §5.1), so a rename in another tab gets
+ * the same conflict handling; bumps the version and audits `campaign.renamed` in the same transaction. The name never
+ * reaches citizens and nothing locks on it (SA-68 §4.1). The name is already trimmed and checked (D-065).
  */
 export function renameCampaign(
   db: DbWriter,
@@ -264,12 +270,11 @@ export function renameCampaign(
     const [renamed] = await tx
       .update(campaigns)
       .set({ name: input.name, version: sql`${campaigns.version} + 1`, updatedAt: sql`now()` })
-      .where(and(owned, eq(campaigns.status, 'draft'), eq(campaigns.version, input.version)))
+      .where(and(owned, eq(campaigns.version, input.version)))
       .returning({ version: campaigns.version, updatedAt: campaigns.updatedAt, name: campaigns.name });
     if (!renamed) {
-      const [current] = await tx.select({ status: campaigns.status, version: campaigns.version, updatedAt: campaigns.updatedAt }).from(campaigns).where(owned);
+      const [current] = await tx.select({ version: campaigns.version, updatedAt: campaigns.updatedAt }).from(campaigns).where(owned);
       if (!current) throw new AppError(404, 'not_found', 'Not found');
-      if (current.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
       throw new AppError(409, 'version_conflict', 'The draft was saved somewhere else', undefined, {
         currentVersion: current.version,
         updatedAt: current.updatedAt.toISOString(),
@@ -310,4 +315,107 @@ export async function setKeepDuplicates(db: DbWriter, input: { id: number; owner
   const [current] = await db.select({ status: campaigns.status }).from(campaigns).where(owned);
   if (!current) throw new AppError(404, 'not_found', 'Not found');
   throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+}
+
+/**
+ * BCC me (S-035, SA-68 §5): drafts only, an absolute value, owner in the WHERE, no version bump and no audit row,
+ * as setKeepDuplicates. It lives on the campaign, not the message, so it changes neither the message hash nor the
+ * test status; the send reads it once (a campaign can't change after it leaves draft). A test send ignores it.
+ */
+export async function setBccMe(db: DbWriter, input: { id: number; ownerId: number; bccMe: boolean }): Promise<void> {
+  const owned = and(eq(campaigns.id, input.id), eq(campaigns.ownerUserId, input.ownerId), isNull(campaigns.deletedAt));
+  const updated = await db
+    .update(campaigns)
+    .set({ bccMe: input.bccMe, updatedAt: sql`now()` })
+    .where(and(owned, eq(campaigns.status, 'draft')))
+    .returning({ id: campaigns.id });
+  if (updated.length) return;
+  const [current] = await db.select({ status: campaigns.status }).from(campaigns).where(owned);
+  if (!current) throw new AppError(404, 'not_found', 'Not found');
+  throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+}
+
+/**
+ * Soft delete (S-022, SA-68 §3, D-164 Q-A4). Locks in the D-152 order: the flip lock (so it can't interleave with an
+ * import flip, a send or a schedule), the campaign FOR NO KEY UPDATE (SES events keep inserting counter rows, whose
+ * foreign key takes KEY SHARE), then the latest run FOR SHARE. Drafts, sent campaigns and stopped or halted ones whose
+ * stop job has finished are deleted (a stopped one gives up Resume); scheduled and sending are 409 `not_deletable`,
+ * a run still stopping 409 `still_stopping`. Unlike legacy (campaign.middleware.ts:184-204: destroy, no status check),
+ * nothing is removed: citizens' unsubscribe, protected and file links keep working, and redaction still runs (D-022).
+ */
+export function deleteCampaign(db: DbWriter, input: { id: number; ownerId: number; ip: string | null }): Promise<void> {
+  return withTx(db, async (tx) => {
+    await recipients.lockCampaignImports(tx, input.id);
+    const { rows } = await tx.execute(sql`
+      SELECT name, status FROM campaigns WHERE id = ${input.id} AND owner_user_id = ${input.ownerId} AND deleted_at IS NULL FOR NO KEY UPDATE`);
+    const campaign = rows[0] as { name: string; status: string } | undefined;
+    if (!campaign) throw new AppError(404, 'not_found', 'Not found');
+    if (campaign.status === 'scheduled' || campaign.status === 'sending') {
+      throw new AppError(409, 'not_deletable', 'Cancel the schedule or stop sending before deleting', undefined, { status: campaign.status });
+    }
+    if (campaign.status === 'stopped' || campaign.status === 'halted') {
+      const run = (await tx.execute(sql`SELECT finished_at FROM campaign_runs WHERE campaign_id = ${input.id} ORDER BY id DESC LIMIT 1 FOR SHARE`)).rows[0] as
+        | { finished_at: Date | null }
+        | undefined;
+      if (!run?.finished_at) throw new AppError(409, 'still_stopping', 'Sending is still stopping. Try again in a few seconds.');
+    }
+    await tx.execute(sql`UPDATE campaigns SET deleted_at = now(), updated_at = now() WHERE id = ${input.id}`);
+    await admin.audit(tx, {
+      action: 'campaign.deleted',
+      actorUserId: input.ownerId,
+      actorIp: input.ip,
+      resourceType: 'campaign',
+      resourceId: input.id,
+      details: { status: campaign.status, name: campaign.name },
+    });
+  });
+}
+
+/** "Copy of <name>", cut to the name limit (D-065), as legacy's default (DuplicateCampaignModal.tsx). */
+export const copyName = (name: string) => `Copy of ${name}`.slice(0, CAMPAIGN_NAME_MAX).trim();
+
+/**
+ * Duplicate (S-022, SA-68 §4): a new draft of the same kind with the source's message only (subject, preview text,
+ * body, sender name, reply-to and its fields), audited `campaign.created { kind, duplicatedFrom }`, in one transaction.
+ * Not copied: recipients, keep-duplicates, BCC me, schedule, test status, report (legacy email.service.ts:413-460 copied
+ * the template and `protect` too). Uploaded files are referenced by URL, never copied (SA-67 §8). The source isn't
+ * locked: a racing autosave gives either version, both valid drafts. Any status, but not deleted (404).
+ */
+export function duplicateCampaign(
+  db: DbWriter,
+  input: { id: number; owner: { id: number }; name?: string; ip: string | null },
+): Promise<CreatedCampaign> {
+  return withTx(db, async (tx) => {
+    const [source] = await tx
+      .select({
+        name: campaigns.name,
+        kind: campaigns.kind,
+        subject: emailTemplates.subject,
+        previewText: emailTemplates.previewText,
+        bodyHtml: emailTemplates.bodyHtml,
+        fromName: emailTemplates.fromName,
+        replyTo: emailTemplates.replyTo,
+        params: emailTemplates.params,
+      })
+      .from(campaigns)
+      .innerJoin(emailTemplates, eq(emailTemplates.campaignId, campaigns.id))
+      .where(and(eq(campaigns.id, input.id), eq(campaigns.ownerUserId, input.owner.id), isNull(campaigns.deletedAt)));
+    if (!source) throw new AppError(404, 'not_found', 'Not found');
+    const { name, kind, ...message } = source;
+    const [row] = await tx
+      .insert(campaigns)
+      .values({ ownerUserId: input.owner.id, name: input.name ?? copyName(name), kind, status: 'draft', targetType: 'import' })
+      .returning({ id: campaigns.id, name: campaigns.name, kind: campaigns.kind, version: campaigns.version });
+    const created = row! as CreatedCampaign;
+    await tx.insert(emailTemplates).values({ campaignId: created.id, ...message });
+    await admin.audit(tx, {
+      action: 'campaign.created',
+      actorUserId: input.owner.id,
+      actorIp: input.ip,
+      resourceType: 'campaign',
+      resourceId: created.id,
+      details: { kind: created.kind, duplicatedFrom: input.id },
+    });
+    return created;
+  });
 }

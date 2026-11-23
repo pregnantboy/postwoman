@@ -69,15 +69,23 @@ describe('PUT /api/campaigns/:id/name (D-096)', () => {
     expect((await api('PUT', `/api/campaigns/${id}/message`, { version: renamed.version, subject: 'x' })).status).toBe(200);
   });
 
-  it('a stale version is a conflict; names follow the create rule; only the owner; only drafts', async () => {
+  it('a stale version is a conflict; names follow the create rule; only the owner; any state but deleted (D-164 Q-A6)', async () => {
     const api = await as(a);
     const { id, version } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as { id: number; version: number };
     const stale = await api('PUT', `/api/campaigns/${id}/name`, { version: version + 5, name: 'New' });
     expect([stale.status, ((await stale.json()) as { code: string }).code]).toEqual([409, 'version_conflict']);
     for (const name of ['   ', 'x'.repeat(101), 'a\u0000b']) expect((await api('PUT', `/api/campaigns/${id}/name`, { version, name })).status).toBe(400);
     expect((await (await as(b))('PUT', `/api/campaigns/${id}/name`, { version, name: 'Mine' })).status).toBe(404);
-    await q(`UPDATE campaigns SET status = 'sending' WHERE id = $1`, [id]);
-    const sent = await api('PUT', `/api/campaigns/${id}/name`, { version, name: 'Late' });
-    expect([sent.status, ((await sent.json()) as { code: string }).code]).toEqual([409, 'not_editable']);
+    // Legacy parity (campaign.routes.ts:76-81): sending and sent campaigns rename too, still under the version check.
+    let v = version;
+    for (const status of ['sending', 'sent']) {
+      await q(`UPDATE campaigns SET status = $2 WHERE id = $1`, [id, status]);
+      const res = await api('PUT', `/api/campaigns/${id}/name`, { version: v, name: `Late ${status}` });
+      expect(res.status, status).toBe(200);
+      v = ((await res.json()) as RenamedCampaign).version;
+    }
+    expect(await q(`SELECT name, status FROM campaigns WHERE id = $1`, [id])).toEqual([{ name: 'Late sent', status: 'sent' }]);
+    await q(`UPDATE campaigns SET deleted_at = now() WHERE id = $1`, [id]);
+    expect((await api('PUT', `/api/campaigns/${id}/name`, { version: v, name: 'Gone' })).status).toBe(404);
   });
 });

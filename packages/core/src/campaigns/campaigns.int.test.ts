@@ -1,6 +1,6 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { campaigns, createDb, createWriterDb, runMigrations, type JobsQueue } from '../index.js';
+import { campaigns, createDb, createWriterDb, lists, runMigrations, type JobsQueue } from '../index.js';
 
 // A soft-deleted campaign is gone to every entry point of the campaigns module, as server_user (FE-136,
 // before S-022 adds the delete): 404 like a missing id, and the scheduled-send poller never starts or counts it.
@@ -45,6 +45,9 @@ describe('a soft-deleted campaign (S-022 groundwork)', () => {
       ['saveMessage', () => campaigns.saveMessage(app.db, { ...base, ownerEmail: owner.email, message: { subject: 'Hi' } })],
       ['renameCampaign', () => campaigns.renameCampaign(app.db, { ...base, name: 'New', ip: null })],
       ['setKeepDuplicates', () => campaigns.setKeepDuplicates(app.db, { id: gone.id, ownerId: owner.id, keepDuplicates: true })],
+      ['setBccMe', () => campaigns.setBccMe(app.db, { id: gone.id, ownerId: owner.id, bccMe: true })],
+      ['deleteCampaign', () => campaigns.deleteCampaign(app.db, { id: gone.id, ownerId: owner.id, ip: null })],
+      ['duplicateCampaign', () => campaigns.duplicateCampaign(app.db, { id: gone.id, owner, ip: null })],
       ['startSend', () => campaigns.startSend(app.db, send)],
       ['scheduleSend', () => campaigns.scheduleSend(app.db, { ...send, scheduledAt: future })],
       ['reschedule', () => campaigns.reschedule(app.db, { campaignId: gone.id, owner, ip: null, scheduledAt: future })],
@@ -67,5 +70,30 @@ describe('a soft-deleted campaign (S-022 groundwork)', () => {
     expect(await campaigns.startScheduled(app.db, Number(id))).toBeNull();
     expect(await campaigns.startDue({ db: app.db, jobs, paused: false })).toEqual({ started: [], skipped: 0, failed: [], enqueueLost: [], overdue: 0 });
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [id])).toEqual([{ status: 'scheduled' }]);
+  });
+
+  it('delete racing Send now ends in one consistent state: deleted and never sent, or sending and not deleted (M26)', async () => {
+    const [{ id }] = await q(`INSERT INTO users (email) VALUES ('c@moh.gov.sg') RETURNING id`);
+    const owner = { id: Number(id), email: 'c@moh.gov.sg' };
+    for (let i = 0; i < 6; i++) {
+      const listId = (await lists.createList(app.db, { ownerId: owner.id, name: `L${i}`, ip: null })).id;
+      await q(`INSERT INTO mailing_list_members (list_id, recipient_normalised, params) VALUES ($1, 'x@example.com', '{"recipient":"x@example.com"}')`, [listId]);
+      await q(`UPDATE mailing_lists SET member_count = 1, columns = '{recipient}' WHERE id = $1`, [listId]);
+      const c = await campaigns.createCampaign(app.db, { owner, name: 'Race', kind: 'standard', ip: null });
+      await q(`UPDATE email_templates SET from_name = 'MOH', subject = 'Hi', body_html = '<p>Hi</p>' WHERE campaign_id = $1`, [c.id]);
+      await lists.setTarget(app.db, { campaignId: c.id, ownerId: owner.id, ip: null, target: { type: 'list', listId } });
+      const [{ version }] = await q(`SELECT version FROM campaigns WHERE id = $1`, [c.id]);
+      const send = campaigns.startSend(app.db, { campaignId: c.id, owner, ip: null, version, allowlist: null, sendWithoutTest: true });
+      const del = campaigns.deleteCampaign(app.db, { id: c.id, ownerId: owner.id, ip: null });
+      const [s1, d1] = await Promise.allSettled([send, del]);
+      const [row] = await q(`SELECT status, deleted_at IS NOT NULL AS deleted, (SELECT count(*)::int FROM campaign_runs WHERE campaign_id = $1) AS runs FROM campaigns WHERE id = $1`, [c.id]);
+      if (d1.status === 'fulfilled') {
+        expect(s1).toMatchObject({ status: 'rejected', reason: { status: 404 } });
+        expect(row).toEqual({ status: 'draft', deleted: true, runs: 0 });
+      } else {
+        expect([s1.status, d1.reason]).toMatchObject(['fulfilled', { status: 409, code: 'not_deletable' }]);
+        expect(row).toEqual({ status: 'sending', deleted: false, runs: 1 });
+      }
+    }
   });
 });

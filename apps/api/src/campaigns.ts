@@ -40,11 +40,14 @@ const listQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 
-// Rename (D-096): the same name rule as create (D-065), under the draft's version check.
+// Rename (D-096, any state since D-164 Q-A6): the same name rule as create (D-065), under the version check.
 const renameBody = z.strictObject({
   version: z.number().int().positive(),
   name: createBody.shape.name,
 });
+// Duplicate (S-022): a given name follows create's rule; none means "Copy of <name>".
+const duplicateBody = z.strictObject({ name: createBody.shape.name.optional() }).optional();
+const bccBody = z.strictObject({ bccMe: z.boolean() });
 
 // Drafts take anything typed (D-067); only sizes are capped, and the body cap says so (SA J8).
 const saveBody = z
@@ -134,6 +137,36 @@ export function campaignRoutes(
     handler: async ({ params, body: { version, ...message } }, req, res) => {
       const saved: SavedMessage = await campaigns.saveMessage(db, { id: params.campaignId, ownerId: req.user!.id, ownerEmail: req.user!.email, version, message });
       res.json(saved);
+    },
+  });
+
+  // Delete (S-022, SA-68 §3): soft, audited; 409 while scheduled, sending or still stopping.
+  route(app, {
+    method: 'delete', path: '/api/campaigns/:campaignId', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: noBody,
+    handler: async ({ params }, req, res) => {
+      await campaigns.deleteCampaign(db, { id: params.campaignId, ownerId: req.user!.id, ip: req.ip ?? null });
+      res.status(204).end();
+    },
+  });
+
+  // Duplicate (S-022, SA-68 §4): any status; the message only, as a new draft.
+  route(app, {
+    method: 'post', path: '/api/campaigns/:campaignId/duplicate', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: duplicateBody,
+    handler: async ({ params, body }, req, res) => {
+      const created: CreatedCampaign = await campaigns.duplicateCampaign(db, { id: params.campaignId, owner: req.user!, name: body?.name, ip: req.ip ?? null });
+      res.status(201).json(created);
+    },
+  });
+
+  // BCC me (S-035, SA-68 §5): drafts only, an absolute value, no version bump.
+  route(app, {
+    method: 'put', path: '/api/campaigns/:campaignId/bcc', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: bccBody,
+    handler: async ({ params, body }, req, res) => {
+      await campaigns.setBccMe(db, { id: params.campaignId, ownerId: req.user!.id, bccMe: body.bccMe });
+      res.json(body);
     },
   });
 

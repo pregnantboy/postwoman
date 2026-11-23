@@ -82,6 +82,8 @@ export interface CampaignDraft {
   updatedAt: string;
   /** Set while scheduled and kept once it starts (S-054, D-155 (2)); null if never scheduled or cancelled. */
   scheduledAt: string | null;
+  /** BCC me (S-035): one copy of the first recipient's email to the officer when sending starts (D-164 Q-A1). */
+  bccMe: boolean;
   message: CampaignMessage;
   /** The one sender address (MAIL_FROM, D-052; Q-027 open) and the suffix added to every sender name (D-066). */
   sender: { address: string; via: string };
