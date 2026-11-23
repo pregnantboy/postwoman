@@ -210,7 +210,19 @@ these tests only.
 - States (UX-71): password form; deriving ("Opening your message…"); wrong password with tries left; locked until a time
   (SGT); 429 rate limited ("Wait a few minutes, then try again", D-148 (3)); link not found; the message.
 - **Showing the message:** the decrypted HTML is sanitised again with the shared allowlist (as legacy re-sanitised), then shown
-  in `<iframe sandbox="" srcdoc>` (no scripts, opaque origin), like the email preview (arch §8.2). The page's CSP:
+  in an `<iframe srcdoc>` sized to its content (D-165, FE-133: a payslip in a fixed box with its own scroll is poor on a phone):
+  1. `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, exactly. Never `allow-scripts`, `allow-forms`
+     or `allow-top-navigation*`: scripts plus same-origin is the combination that can lift a sandbox; without scripts nothing
+     in the frame runs, reads cookies or storage, or fetches. The popup tokens let links work: before building the srcdoc the
+     page sets every link to `target="_blank" rel="noopener noreferrer"`.
+  2. The srcdoc starts with its own `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src <IMAGE_HOSTS> <FILES_PUBLIC_ORIGIN>; style-src 'unsafe-inline'">`.
+     Policies add up, so this tightens the inherited one; with no `'self'`, nothing in the frame can request `APP_ORIGIN`,
+     which matters because a same-origin frame's requests would carry a signed-in officer's Lax session cookie.
+  3. Order unchanged: decrypt, sanitise (allowlist and the S-033 image rule), srcdoc. The HTML never enters the page's own DOM
+     (its styles could restyle the page, e.g. a fake password box).
+  4. The page sets the frame's height from `contentDocument.documentElement.scrollHeight` on load, on each image's load and
+     on a ResizeObserver on the frame's body. No fixed height, no inner scroll.
+  The officer preview frame (`Preview.tsx`) keeps `sandbox=""`. The page's CSP:
   `default-src 'none'; script-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' <the preview's img-src> <FILES_PUBLIC_ORIGIN>; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
   (a `srcdoc` frame inherits it; `FILES_PUBLIC_ORIGIN` is SA-67's uploaded-image origin).
 - Above the message, the S-072 notice: only trust links that end in `.gov.sg`, and don't share this page's link.
@@ -286,8 +298,10 @@ Dropping `recipient` is a data-minimisation call: the unlock needs only the id, 
   `locked` even if correct; 100 parallel wrong keys produce exactly 5 compares; a correct key resets the count.
 - M10 Per-IP: the 301st failed try from one IP in 15 minutes is 429; successful unlocks and kdf reads don't count.
 - M11 No URL path, log line, metric label or audit row contains a message id, key, verifier or payload (pino test on both `POST` routes and `GET /p?id=`).
-- M12 The unlock page renders the message only inside a `sandbox=""` iframe, after the allowlist sanitiser; a `<script>` or
-  `onerror` in a payload never runs (e2e with a crafted payload).
+- M12 The message frame's sandbox has no `allow-scripts`, `allow-forms` or top-navigation token, and its srcdoc carries the
+  inner CSP; a crafted payload with `<script>`, `onerror`, a `javascript:` link, a `<form>` and `<img src="/api/campaigns">`
+  runs nothing, submits nothing and makes no request to `APP_ORIGIN` (e2e watches the network); links open in a new tab; the
+  frame's height fits its content.
 - M13 The unlock page loads none of the officer SPA's chunks.
 - M13a The officer page won't encrypt while an uploaded image in Message B isn't `ready`.
 
