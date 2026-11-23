@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.33: P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.34: wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -1185,8 +1185,8 @@ ceiling is being hit); `rate_limited{limiter=transactional_recipients}` (api).
 
 ### 1.5 P0 wave 3: uploads, protected email, system emails, landing, docs (IE-58, D-159)
 
-**Draft before SA-66, SA-67 and SA-68.** Points marked *proposed (SA-xx)* are the infra position for that note to
-accept or overrule. Wave 3 adds **one new kind of resource: CloudFront**, for two public, token-free origins (uploaded
+**Ruled in D-164** (738d259), with SA-66..SA-68 as amended. Points still marked *proposed (SA-xx)* were accepted by that
+note unless the text says otherwise. Wave 3 adds **one new kind of resource: CloudFront**, for two public, token-free origins (uploaded
 images and the docs site). Everything else is a bucket prefix, an SQS queue, IAM, WAF scoping, alarms and config keys.
 The per-story Pulumi list is in §13.
 
@@ -1266,8 +1266,7 @@ crosses the ALB, the WAF or an api task.
     (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-quotas-guardduty.html`).
   - **Not protected: the `uploads` bucket** (recipient CSVs and the protected-email file, §1.1). Those files are parsed as
     text by `jobs:import`, never served or mailed, and deleted after the import. Scanning them would add cost and a delay
-    to every import for no reader. If the PM wants them scanned anyway, it is a second plan on `uploads`, and
-    `jobs:import` then waits for the tag.
+    to every import for no reader. The human ruled no plan on `uploads` (D-164).
 - **The GuardDuty role** (`postwoman-<env>-guardduty-malware-s3`), per
   `docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`:
   - Trust: `malware-protection-plan.guardduty.amazonaws.com`, `sts:AssumeRole`.
@@ -1332,7 +1331,7 @@ crosses the ALB, the WAF or an api task.
   to save a few dollars.
 
 **5. Lifecycle and retention.** D-022's 30-day rule is about recipient data, not campaign content. The content rules are:
-- **Kept, all of them, in wave 3** (SA-67 §8, Q-U3; I withdrew my 7-day deletion of never-referenced uploads in IE-59).
+- **Kept, all of them, in wave 3** (SA-67 §8, Q-U3 ruled in D-164; I withdrew my 7-day deletion of never-referenced uploads in IE-59).
   "Referenced" can't be seen for images used only in protected Message B, which is encrypted in the browser, and a wrong
   delete breaks mail already sent. Deleting or duplicating a campaign never touches objects; a duplicate points at the
   same key. Storage is cheap (500 GB is about $12 a month), and the daily per-officer limits bound growth. A cleanup with
@@ -1426,7 +1425,7 @@ was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
   site-wide WAF rule covers the endpoint; no rule of its own.
 - Budget: §1.2 (16).
 
-**11. Docs site (S-103, Fumadocs).** Two options; infra recommends (b).
+**11. Docs site (S-103, Fumadocs).** Two options; **(b) ruled** (D-164).
 - (a) **The api serves the static export** at `/guide/*` from its image, like the SPA: no new resource or hostname. But a
   Next.js static export puts the page data in inline `<script>` tags, so `/guide/*` would need `script-src
   'unsafe-inline'` on the origin that holds the officer's session cookie (`__Host-pw_sess`, path `/`). An XSS in a docs
@@ -2756,7 +2755,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   7. **Deploy order:** the two transactional configuration sets and their grants first (the api refuses to start in
      production without the names, and SES rejects an unknown set). Then `migrate` (`0012`, `0013`, `0014`), then
      worker-jobs, worker-send, api, as before.
-- **P0 wave 3 checklist for Pulumi (IE-58, draft before SA-66..SA-68 are ruled; §1.5).** New: two CloudFront
+- **P0 wave 3 checklist for Pulumi (IE-58, as ruled in D-164; §1.5).** New: two CloudFront
   distributions, one SQS queue pair, one EventBridge rule. IE-62 rewrites this as built. Per story:
   1. **S-036, S-138 uploads (§1.5 items 1-6):**
      - Bucket `attachments` (already in §1; now built): prefixes `images/` and `files/`; SSE-KMS `files` with Bucket Key;
@@ -2768,7 +2767,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        GuardDuty role); deny setting that tag by anyone but the GuardDuty role; allow `cloudfront.amazonaws.com`
        `s3:GetObject` on `images/*` with `aws:SourceArn` = the `files` distribution.
      - **GuardDuty Malware Protection for S3 (D-163, §1.5 item 4):** one protection plan on `attachments`, whole
-       bucket (`images/` and `files/`), tagging on. Not on `uploads`. Role `postwoman-<env>-guardduty-malware-s3`, trusted
+       bucket (`images/` and `files/`), tagging on. **No plan on `uploads`** (human, D-164). Role `postwoman-<env>-guardduty-malware-s3`, trusted
        by `malware-protection-plan.guardduty.amazonaws.com`, with the permissions listed in §1.5 item 4: the managed
        EventBridge rule, read and tag on `attachments/*`, bucket notification and `ListBucket`, the validation object, and
        `kms:Decrypt` and `GenerateDataKey` on `files` through S3. The bucket policy's tag gate is above: anything not
@@ -2799,19 +2798,18 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        > 5 min and DLQ > 0. In `us-east-1`: CloudFront `BytesDownloaded` > 100 GB in a day (both distributions).
   2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
      prefix `/api/protected/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
-     first. Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
-  3. **S-022, S-035, S-038, S-056:** nothing (app and data only), if Q-A1 rules BCC option (B): one copy per campaign
-     through `rl:ses:other`, tag `kind=bcc_copy`, no `delivery_id`. Under (A), Bcc on every email, SES counts two
-     recipients per message, so the campaign limiter takes two slots and §9's send times and daily quota double for
-     those campaigns. That would need a §9 line and a limiter change before it is built.
+     first. The unlock page is a separate Vite entry in the image (D-164), served by the api at `/p` before the SPA
+     fallback: nothing for Pulumi. Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
+  3. **S-022, S-035, S-038, S-056:** nothing (app and data only). BCC me is option (B) (D-164): one copy per campaign
+     through `rl:ses:other`, tag `kind=bcc_copy`, no `delivery_id`. No §9 capacity change.
   4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
      sends on `pw-<env>-no-tracking`). Schedulers live in the app (`api-key-expiry` 08:00 `Asia/Singapore`; the hourly
      counter job). Alarm `job_heartbeat{job=api_key_expiry}` missing for 26 h (notify; missing data breaching). SA-68's `notify` tick
      (every 60 s): alarm `job_heartbeat{job=notify}` missing for 5 min (notify) and `notify_gave_up` > 0 (notify).
-     Migration `0017` if SA-68 needs one.
+     Migration `0017` (SA-68 §9).
   5. **S-064, S-065, S-101:** nothing (in the image).
-  6. **S-100 landing:** nothing (in the image). The canary on `/` keeps checking the CSP header.
-  7. **S-103 docs (§1.5 item 11, option (b)):** bucket `docs` (Block Public Access, SSE-S3, versioning off, TLS-only
+  6. **S-100 landing:** nothing (in the image; a lazy chunk of the app entry, D-164). The canary on `/` keeps checking the CSP header.
+  7. **S-103 docs (§1.5 item 11, option (b), ruled in D-164):** bucket `docs` (Block Public Access, SSE-S3, versioning off, TLS-only
      policy, allow `cloudfront.amazonaws.com` `s3:GetObject` with the distribution's `aws:SourceArn`). Distribution
      **`guide`**: alias `guide.<app hostname>`, `us-east-1` certificate, Route 53 alias records; OAC; default root object
      `index.html`; CloudFront Function (viewer request) adding `index.html` to directory paths; 403 and 404 →
@@ -2937,3 +2935,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-23 | team-lead (D-163) | Q-I19; GuardDuty asked for by the human | CloudFront accepted; scanning named concretely | §1.5 item 4 rewritten: plan on `attachments` (both prefixes), `uploads` not scanned and why, the GuardDuty role's trust and permissions, two not-clean-unless-proven gates (bucket policy and `scan_status`, 15-min timeout), EventBridge → `scan-results` + DLQ → worker-jobs with a tag reconcile, local fake scanner (`SCANNER=fake`, EICAR, ElasticMQ queue), alarms; §13 and Q-I19 updated |
 | 2026-11-23 | system-architect → infra-expert (SA-69) | IE-58 §1.5, §13 at 8cae8bc | Cross-review, per item | All 12 items agreed. Applied: SA-66 took every IE-59 point (32d5934), so item 7 is rewritten as agreed (`/p?id=`, ids in bodies, 300 failures per IP, CSP, keep-alive); expiry reminders use one column `api_keys.reminded_days`; the counter is defined as campaign shards' sent-to, without transactional; §13 notes that Q-A1 (A) would double SES use for those campaigns |
 | 2026-11-23 | infra-expert → system-architect (IE-59, SA-68) | `notes/system-architect-wave3-actions.md` (3bab96d) | Campaign actions, retry, notifications | Agreed throughout (BCC (B), retry by widening Resume, Postgres-marker `notify` tick, stage column). Added: the `bcc_copy` tag without `delivery_id`, `notify` heartbeat and `notify_gave_up` alarms, the restore note (item 8) |
+| 2026-11-23 | team-lead (D-164, 738d259) | PM-16 rulings | §13 to match | v0.34: §1.5 and §13 marked as ruled; no GuardDuty plan on `uploads` (human); uploads kept (Q-U3); BCC (B), no §9 change; unlock page a separate entry, landing a lazy chunk; docs option (b); migration `0017` confirmed |
