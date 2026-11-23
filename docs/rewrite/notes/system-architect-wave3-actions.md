@@ -178,8 +178,9 @@ IE-58 item 8 proposed enqueuing `completion:<runId>` after commit; that id has a
 - Each tick holds a session advisory lock `pg_try_advisory_lock(4003, 0)` on its own connection (the `LOCK_IMPORT` pattern in
   `import.ts`), no transaction across SES calls; a tick that can't take it exits, so overlapping ticks can't double-send.
 - Runs: `notified_at IS NULL AND status IN ('done', 'halted')`, served by a partial index; campaigns: `status = 'scheduled'
-  AND scheduled_at < now() - interval '15 minutes' AND schedule_failed_notified_at IS NULL`. Reschedule, cancel and the
-  start set `schedule_failed_notified_at = NULL`, so a later failure of the same campaign emails again.
+  AND scheduled_at < now() - interval '15 minutes' AND (schedule_failed_notified_at IS NULL OR schedule_failed_notified_at < scheduled_at)`.
+  Nothing resets the marker (FE-126): a reschedule or a cancel-then-schedule must pick a time after now, and the mark was
+  set before now, so a later failure of the same campaign emails again; a start leaves `scheduled`. `schedule.ts` is untouched.
 - Per item: send, then set the marker (the digest's order: a crash repeats at most one email). An SES failure leaves it
   unmarked for the next tick; after 2 days it is marked with a log line and `notify_gave_up` metric.
 - Recipient: the campaign owner's `users.email`, nobody else (campaigns have no notification contacts; IE-58 item 8 assumed
