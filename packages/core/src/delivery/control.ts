@@ -159,17 +159,22 @@ export async function stopRun(deps: StopDeps, runId: number): Promise<{ finished
 }
 
 /**
- * Resume (SA-54 §4, D-146 (d)): a new `retry` run over the campaign's unsent and failed rows, made by
- * materialise. 409 `not_resumable` unless the campaign is stopped or halted, `still_stopping` until the stop
- * job has finished, `report_deleted` after the 30 days. The run's total is the initial run's (the campaign's),
- * and its halt baselines are the sums now, so old bounces don't halt it at once. The caller adds jobs:materialise.
+ * Resume and retry (SA-54 §4, D-146 (d); S-056, SA-68 §6): a new `retry` run over the campaign's unsent and
+ * failed rows, made by materialise. 409 `not_resumable` unless the campaign is stopped, halted or sent,
+ * `still_stopping` until the stop job has finished, `report_deleted` after the 30 days, `nothing_to_retry` with
+ * no failed or unsent row (rejected rows are never retried). The run's total is the initial run's (the
+ * campaign's), and its halt baselines are the sums now, so old bounces don't halt it at once. The caller adds
+ * jobs:materialise.
  */
 export function resumeCampaign(db: DbWriter, input: { campaignId: number; owner: { id: number }; ip: string | null }): Promise<{ runId: number }> {
   return withTx(db, async (tx) => {
     const { campaign, run } = await lockLatest(tx, input.campaignId, input.owner.id);
-    if (!run || (campaign.status !== 'stopped' && campaign.status !== 'halted')) throw new AppError(409, 'not_resumable', 'This campaign is not stopped');
+    if (!run || !['stopped', 'halted', 'sent'].includes(campaign.status)) throw new AppError(409, 'not_resumable', 'This campaign is not stopped or sent');
     if (!run.finished_at) throw new AppError(409, 'still_stopping', 'Sending is still stopping. Try again in a few seconds.');
     if (campaign.redacted_at) throw new AppError(409, 'report_deleted', 'The recipients of this campaign were deleted after 30 days');
+    // Under the campaign lock, so a second click can't count the same rows (it gets not_resumable).
+    const left = (await tx.execute(sql`SELECT coalesce(sum(failed + unsent), 0)::int AS n FROM campaign_stats_shards WHERE campaign_id = ${input.campaignId}`)).rows[0] as { n: number };
+    if (!left.n) throw new AppError(409, 'nothing_to_retry', "Nothing is left to retry: every email was sent, or can't be sent again");
     const { rows } = await tx.execute(sql`
       INSERT INTO campaign_runs (campaign_id, kind, status, import_id, recipient_count, halt_base_hard, halt_base_sent)
       SELECT ${input.campaignId}, 'retry', 'materialising', f.import_id, f.recipient_count, tot.h, tot.s

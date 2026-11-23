@@ -53,6 +53,7 @@ export async function runStatus(db: DbWriter, campaignId: number): Promise<Campa
   const recipientCount = Number(r.recipient_count);
   const status = r.status as RunState;
   const stopped = status === 'stopped' || status === 'halted';
+  const retryable = { failedOrUnsent: counts.failed + counts.unsent, unconfirmed: counts.unconfirmed };
   return {
     runId: Number(r.id),
     status: status === 'stopped' && !r.finished_at ? 'stopping' : status,
@@ -65,6 +66,8 @@ export async function runStatus(db: DbWriter, campaignId: number): Promise<Campa
     finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null,
     stoppedAt: r.stopped_at ? new Date(r.stopped_at as string).toISOString() : null,
     canResume: stopped && !!r.finished_at && !r.redacted_at,
+    canRetry: (stopped || status === 'done') && !!r.finished_at && !r.redacted_at && retryable.failedOrUnsent + retryable.unconfirmed > 0,
+    retryable,
     report: { until: iso(r.report_until), deletedAt: iso(r.redacted_at) },
     halt: status === 'halted' ? { hardBounces: Number(r.halt_hard), sent: Number(r.halt_sent) } : null,
     asOf: new Date(r.as_of as string).toISOString(),

@@ -139,13 +139,16 @@ it('Stop while Starting is 409 not_stoppable_yet; a halted run shows its hard bo
   expect(await (await call(`/api/campaigns/${campaignId}/run`)).json()).toMatchObject({ status: 'halted', halt: { hardBounces: 11, sent: 202 }, canResume: false });
 });
 
-it('Resume: 202 with the new retry run Starting, materialise added; 409 before the stop has finished', async () => {
+it('Resume: 202 with the new retry run Starting, materialise added; 409 before the stop has finished, and with nothing to retry (SA-68 §6)', async () => {
   const { campaignId, runId } = await sentCampaign(a, { status: 'running', recipientCount: 2 });
   const call = await as(a);
   await call(`/api/campaigns/${campaignId}/stop`, 'POST');
   const early = await call(`/api/campaigns/${campaignId}/resume`, 'POST');
   expect([early.status, ((await early.json()) as { code: string }).code]).toEqual([409, 'still_stopping']);
   await q(`UPDATE campaign_runs SET finished_at = now() WHERE id = $1`, [runId]);
+  const none = await call(`/api/campaigns/${campaignId}/resume`, 'POST'); // the stop job marked nothing unsent
+  expect([none.status, ((await none.json()) as { code: string }).code]).toEqual([409, 'nothing_to_retry']);
+  await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, unsent) VALUES ($1, 0, 2)`, [campaignId]);
   const res = await call(`/api/campaigns/${campaignId}/resume`, 'POST');
   expect(res.status).toBe(202);
   const run = (await res.json()) as CampaignRunStatus;

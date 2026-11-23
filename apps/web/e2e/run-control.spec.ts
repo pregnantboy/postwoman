@@ -22,7 +22,7 @@ function runOf(status: CampaignRunStatus['status'], counts: RunCounts, over: Ove
   const counted = Object.values(counts).reduce((a, b) => a + b, 0);
   return {
     runId: 1, status, recipientCount: TOTAL, counts, problems: null, notFinished: TOTAL - counted, invalidAddresses: 0, startedAt: iso(T0), finishedAt: null, stoppedAt: null,
-    canResume: false, halt: null, report: { until: null, deletedAt: null }, asOf: iso(T0 + 2 * MIN), ...over,
+    canResume: false, canRetry: false, retryable: { failedOrUnsent: 0, unconfirmed: 0 }, halt: null, report: { until: null, deletedAt: null }, asOf: iso(T0 + 2 * MIN), ...over,
   };
 }
 const stoppingRun = () => runOf('stopping', { ...STOPPED, delivered: 1200, accepted: 54 }, { stoppedAt: iso(T0 + 2 * MIN) });

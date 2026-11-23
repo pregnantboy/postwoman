@@ -6,7 +6,7 @@ const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, comp
 const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
   const c = { ...zero, ...counts };
   const counted = Object.values(c).reduce((a, b) => a + b, 0);
-  return { runId: 1, status, recipientCount, counts: c, problems: null, notFinished: recipientCount - counted, invalidAddresses: 0, startedAt: '', finishedAt: null, stoppedAt: null, canResume: false, halt: null, report: { until: null, deletedAt: null }, asOf: '' };
+  return { runId: 1, status, recipientCount, counts: c, problems: null, notFinished: recipientCount - counted, invalidAddresses: 0, startedAt: '', finishedAt: null, stoppedAt: null, canResume: false, canRetry: false, retryable: { failedOrUnsent: 0, unconfirmed: 0 }, halt: null, report: { until: null, deletedAt: null }, asOf: '' };
 };
 
 describe('status rows (D-102 (7) as amended by D-155 (3))', () => {

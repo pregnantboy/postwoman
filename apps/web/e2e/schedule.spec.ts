@@ -29,7 +29,7 @@ const LIST_REVIEW: RecipientsReview = {
 };
 const run = (over: Partial<CampaignRunStatus> = {}): CampaignRunStatus => ({
   runId: 1, status: 'materialising', recipientCount: 0, notFinished: 0, invalidAddresses: 300, problems: null, startedAt: iso(NINE_TOMORROW), finishedAt: null, stoppedAt: null,
-  canResume: false, halt: null, report: { until: null, deletedAt: null }, asOf: iso(NINE_TOMORROW),
+  canResume: false, canRetry: false, retryable: { failedOrUnsent: 0, unconfirmed: 0 }, halt: null, report: { until: null, deletedAt: null }, asOf: iso(NINE_TOMORROW),
   counts: { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 },
   ...over,
 });

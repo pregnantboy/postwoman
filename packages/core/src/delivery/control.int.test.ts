@@ -1,7 +1,7 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type SendQueue } from '../index.js';
-import { finishIfDone, finishRun, haltIfOver, materialise, resumeCampaign, runStatus, stopCampaign, stopRun } from './index.js';
+import { finishIfDone, finishRun, haltIfOver, materialise, redact, resumeCampaign, runStatus, stopCampaign, stopRun } from './index.js';
 
 // Stop, auto-halt and resume (S-055, S-057; SA-54 §3-§5, D-147) against real Postgres; the send queue is a recorder.
 let pgc: TestPostgres;
@@ -337,5 +337,75 @@ describe('the finish and the totals across runs (FE-124)', () => {
       problems: false,
     });
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
+  });
+});
+
+// S-056 (SA-68 §6, D-164 Q-A5): retry is Resume widened to a sent campaign.
+describe('retry errored (S-056, SA-68 §6)', () => {
+  /** A sent campaign of `n`: rows 2-5 as `set` says (row → status), the rest accepted; rows and counters together. */
+  async function sent(n: number, set: Record<number, string>) {
+    const { campaign, run } = await running(n);
+    await q(`UPDATE deliveries SET status = 'accepted' WHERE first_run_id = $1`, [run]);
+    for (const [row, status] of Object.entries(set)) await q(`UPDATE deliveries SET status = $3 WHERE first_run_id = $1 AND import_row_no = $2`, [run, row, status]);
+    const by = Object.entries(set).reduce<Record<string, number>>((a, [, st]) => ({ ...a, [st]: (a[st] ?? 0) + 1 }), {});
+    const cols = ['accepted', ...Object.keys(by)];
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, ${cols.join(', ')}) VALUES ($1, 0, ${cols.map((_, i) => `$${i + 2}`).join(', ')})`, [
+      campaign,
+      n - Object.keys(set).length,
+      ...Object.values(by),
+    ]);
+    expect(await finishRun(app.db, run)).toBe(true);
+    return { campaign, run };
+  }
+
+  it('from sent: only failed rows go again; rejected, unconfirmed and sent rows stay (M29); the status says what is retryable', async () => {
+    const { campaign, run } = await sent(10, { 2: 'failed', 3: 'failed', 4: 'rejected', 5: 'unconfirmed' });
+    expect(await runStatus(app.db, campaign)).toMatchObject({ status: 'done', canResume: false, canRetry: true, retryable: { failedOrUnsent: 2, unconfirmed: 1 } });
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    expect(await statuses(run)).toEqual({ accepted: 6, queued: 2, rejected: 1, unconfirmed: 1 });
+    expect(await q(`SELECT import_row_no FROM deliveries WHERE active_run_id = $1 ORDER BY 1`, [runId])).toEqual([{ import_row_no: 2 }, { import_row_no: 3 }]);
+    expect(await runStatus(app.db, campaign)).toMatchObject({ runId, status: 'running', recipientCount: 10, notFinished: 2, canRetry: false });
+  });
+
+  it('nothing to retry is 409 nothing_to_retry, and the status offers none; a draft is not_resumable', async () => {
+    const { campaign } = await sent(5, { 2: 'rejected', 3: 'bounced' });
+    expect(await runStatus(app.db, campaign)).toMatchObject({ canRetry: false, retryable: { failedOrUnsent: 0, unconfirmed: 0 } });
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'nothing_to_retry' });
+    await q(`UPDATE campaigns SET status = 'draft' WHERE id = $1`, [campaign]);
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ status: 409, code: 'not_resumable' });
+  });
+
+  it('a double click makes one retry run; the second is not_resumable and the campaign is sending', async () => {
+    const { campaign } = await sent(10, { 2: 'failed' });
+    const results = await Promise.allSettled([1, 2].map(() => resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'not_resumable' } });
+    expect(await q(`SELECT kind, count(*)::int n FROM campaign_runs WHERE campaign_id = $1 GROUP BY kind ORDER BY kind`, [campaign])).toEqual([
+      { kind: 'initial', n: 1 },
+      { kind: 'retry', n: 1 },
+    ]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+  });
+
+  it('retry racing the night’s redaction ends one way: redacted and report_deleted, or a retry run and not redacted; no deadlock', async () => {
+    const { campaign, run } = await sent(10, { 2: 'failed' });
+    await q(`UPDATE campaign_runs SET finished_at = now() - interval '31 days' WHERE id = $1`, [run]);
+    const night = () => new Date('2026-11-24T02:00:00+08:00');
+    const hold = await app.pool.connect();
+    try {
+      await hold.query('BEGIN');
+      await hold.query(`SELECT 1 FROM campaigns WHERE id = $1 FOR NO KEY UPDATE`, [campaign]);
+      const both = Promise.allSettled([redact(app.db, night), resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })]);
+      while ((await q(`SELECT 1 FROM pg_locks WHERE NOT granted`)).length < 2) await new Promise((r) => setTimeout(r, 10));
+      await hold.query('ROLLBACK');
+      const [, resumed] = await both;
+      const [{ redacted, status }] = await q(`SELECT redacted_at IS NOT NULL AS redacted, status FROM campaigns WHERE id = $1`, [campaign]);
+      if (resumed.status === 'fulfilled') expect({ redacted, status }).toEqual({ redacted: false, status: 'sending' });
+      else expect([redacted, status, resumed.reason.code]).toEqual([true, 'sent', 'report_deleted']);
+    } finally {
+      hold.release();
+    }
   });
 });

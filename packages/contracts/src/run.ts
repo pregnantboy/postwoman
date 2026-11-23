@@ -50,6 +50,13 @@ export interface CampaignRunStatus {
   stoppedAt: string | null;
   /** Resume is open: stopped or halted, finished stopping, recipients not yet deleted (SA-54 §4). */
   canResume: boolean;
+  /**
+   * Retry is open (S-056, SA-68 §6): the run finished (Sent, Stopped or Halted), recipients not yet deleted, and
+   * something is retryable. Not read from the Failed row: rejected rows are never retried.
+   */
+  canRetry: boolean;
+  /** What a retry would send: failed and unsent rows, and unconfirmed ones only when the officer asks (D-022). */
+  retryable: { failedOrUnsent: number; unconfirmed: number };
   /** A halted run's hard bounces and the emails SES accepted since it started: the rule's H and S (D-147 (5)). */
   halt: { hardBounces: number; sent: number } | null;
   /** The report (S-062): kept until 30 days after the latest run finished (null while sending); deletedAt once deleted. */
