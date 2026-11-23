@@ -215,10 +215,12 @@ these tests only.
      or `allow-top-navigation*`: scripts plus same-origin is the combination that can lift a sandbox; without scripts nothing
      in the frame runs, reads cookies or storage, or fetches. The popup tokens let links work: before building the srcdoc the
      page sets every link to `target="_blank" rel="noopener noreferrer"`.
-  2. The srcdoc starts with its own `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src <IMAGE_HOSTS> <FILES_PUBLIC_ORIGIN>; style-src 'unsafe-inline'">`.
-     Policies add up, so this tightens the inherited one; with no `'self'`, nothing in the frame can request `APP_ORIGIN`,
-     which matters because a same-origin frame's requests would carry a signed-in officer's Lax session cookie.
-  3. Order unchanged: decrypt, sanitise (allowlist and the S-033 image rule), srcdoc. The HTML never enters the page's own DOM
+  2. The srcdoc starts with its own `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src <IMAGE_HOSTS> <FILES_PUBLIC_ORIGIN> <APP_ORIGIN>/email/; style-src 'unsafe-inline'">`.
+     Policies add up, so this tightens the inherited one; no `'self'` and no `data:`, so nothing in the frame can request
+     `APP_ORIGIN` beyond the crest path the email theme uses (`theme/letter.ts:43`; a CSP source with a path matches only
+     that path), which matters because a same-origin frame's requests would carry a signed-in officer's Lax session cookie.
+  3. Order unchanged: decrypt, sanitise (allowlist **and** the S-033 image rule with the uploaded-image case, `field: false`;
+     `sanitiseEmailHtml` alone doesn't drop images, ADR-0005 put that rule in `template()`), srcdoc. The HTML never enters the page's own DOM
      (its styles could restyle the page, e.g. a fake password box).
   4. The page sets the frame's height from `contentDocument.documentElement.scrollHeight` on load, on each image's load and
      on a ResizeObserver on the frame's body. No fixed height, no inner scroll.
