@@ -45,7 +45,7 @@ Legacy: `legacy/frontend/src/components/landing/Landing.tsx`.
   - a long soft shadow: `3px 5px 7px`
 - **No SVG filters in the scenes, and no images other than the poses.**
 
-**Weight.** Each page's own markup and CSS, gzip -9, on top of the shared `app.css`:
+**Weight.** Each page's own markup and CSS, gzip -9, on top of the shared `app.css`. Once built, the markup part counts toward the 15 kB landing chunk and the CSS goes in a route-level `landing.css` (see Buildability):
 
 | | Scene markup and CSS | Pose files it loads (gzip) |
 |---|---|---|
@@ -86,4 +86,26 @@ screen stays calm: the form is on a plain page, and the street rises next to it 
 
 ## Buildability (fullstack-engineer)
 
-Asked about the landing JS, the 15 kB landing chunk cap, and the bytes. Answer: pending.
+**Verdict (2026-11-24, on 0a145ce):** A, B and C can all be built as designed.
+
+1. **JavaScript: all three fit the 15 kB landing chunk cap.**
+   - None needs JavaScript beyond the sign-in form; each page's `<script>` is only the mock harness.
+   - Built, the scene markup becomes JSX inside the landing chunk, so the markup part of the 2.6 to 3.3 kB counts toward
+     the cap. The CSS part doesn't. Both together are far under it.
+   - There's no landing chunk yet (FE-144), so nothing to measure against today.
+2. **CSS: a route-level stylesheet.** `landing.css` is imported by the landing module, and `@source not` keeps
+   `src/landing` out of `globals.css` (infra.md). It counts only against the signed-out first load, never the shared
+   `index-*.css`, which has 4.3 kB of headroom. FE-144 reports the figure.
+3. **Compositing: no concerns, and no `will-change` or `contain` needed.**
+   - Every keyframe animates only `transform` and `opacity`.
+   - The box-shadows and B's letter `drop-shadow` sit on elements that don't change during the animation, so they're
+     painted once and then moved.
+   - A permanent `will-change` would hold layers in memory after the motion ends.
+   - The real per-frame cost is the animated pose `<img>`, which D-174 and S-064 already cover. If a phone shows jank at
+     build time, add `contain: paint` on the scene first.
+4. **Separate timelines (scene and pose): acceptable.** Both motions are short, decorative and finite, and they don't hand
+   off to each other.
+   - On a slow connection the pose may start after the scene has settled. That still reads fine.
+   - No `loading="lazy"` on a pose that animates in the first screen. A's wave and B's carry are eager.
+   - In C, panels 3 (wave) and 4 (send) are animated and lazy, so each plays its finite motion when it scrolls into view.
+     The engineer accepted that as fine. The other two panels are stills.
