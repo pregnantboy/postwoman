@@ -1,0 +1,170 @@
+# Mascot round 2: the letter carrier as real cut paper (UX-69, D-172, D-173)
+
+`compare.html` shows option 0 (the current flat carrier, b97bba6) beside three paper-cut directions. Each direction has a
+hero pose, the four working poses at large size and at 64 px, a landing crop, an empty state and a sending sketch. Every
+figure on the page is the real pose file in an `<img>`.
+
+- Art: `../../_gen/mascot_r2.py`. Page: `../../_gen/mascot_r2_page.py`.
+- Shots: `shots/compare-1280.jpg`, plus `shots/compare-320-part1.jpg` (options 0 and 1) and `-part2.jpg` (options 2 and 3).
+  The phone page is too tall for one capture, so it is shot in two halves. Shots were taken in Orca's browser with the
+  `<source>` elements removed, so they show the still twins (what reduced motion shows), which are the end of each motion.
+- Pose files: `<direction>/poses/{hero,wave,carry,puzzled,rest,send}.svg`, plus `wave-still`, `carry-still` and
+  `send-still`. Each file is self-contained, with its own filters, motion and reduced-motion stop.
+
+## The three directions
+
+1. **Kraft cut (`a/`):** warm and chunky. A big-headed child-proportioned postie cut from smooth kraft, cream and slate papers.
+   Each piece casts a soft shadow on the piece below, and there is a fleck of grain in the paper. Short-sleeved shirt,
+   shorts, a torn kraft scrap underfoot.
+2. **Torn collage (`b/`):** playful and handmade. Taller, with a smaller oval head. The big pieces are torn, with a white
+   fibre core along every tear. The uniform is cut from printed papers: a pinstripe tunic with a pinking-shear hem, dotted
+   trousers with a cream turn-up, and an airmail-stripe satchel. Flat torn cap with a wide visor.
+3. **Pop-up (`c/`):** solid and sculptural. A folded-card postie in navy: an A-line body with a crease down the middle,
+   the far half of the face and each limb in shade, visible card thickness under every piece, a long strong shadow. Stands
+   on a pop-up tab.
+
+All three keep the carrier's identity from round 1: a peaked cap with an envelope badge, a uniform, a satchel on a
+cross-body strap. The face and hands stay kraft paper, not a skin tone, as in round 1, so nobody is singled out.
+
+## Layers (back to front)
+
+Shared rig: arms turn on pins at the shoulders, legs on pins at the hips (as `mascot.py`), so poses and motion carry over.
+
+| Layer | a Kraft cut | b Torn collage | c Pop-up |
+|---|---|---|---|
+| Ground | torn kraft scrap with fibre edge | none | pop-up tab |
+| Prop (rest) | parcel with a tape stripe | same | same |
+| Legs (each its own piece) | kraft leg, knee patch, cream sock, bark shoe | dotted trouser leg, cream turn-up, sock, shoe | kraft leg, knee patch, sock, ink shoe, shaded half |
+| Back arm | sleeve, forearm with elbow patch, round hand | pinstripe sleeve, forearm, hand | sleeve, forearm, hand, shaded half |
+| Lower body | bark shorts | dotted trousers (torn) | kraft shorts |
+| Torso | slate shirt, cream collar, pocket | pinstripe tunic, pinking hem, fibre core, collar | navy folded card, shaded half, crease, collar |
+| Strap, satchel, flap, stamp button | kraft deep strap, kraft satchel | kraft strap, airmail satchel (torn) | bark strap, kraft satchel |
+| Head | two ears, face, two hair tufts, eyes with highlights, blush, mouth (open smile, "o", or closed) | same, torn face | same, squarer face with a fold |
+| Cap | crown, band, visor, envelope badge | torn flat cap, band, badge | crown, band, visor, badge |
+| Front arm | as back arm, holding letters in carry | same | same |
+| Extras | letters (hero, send), question mark (puzzled), "z" (rest) | same | same |
+
+## Palette
+
+The Envelope tokens are kraft `#ead9bc`, kraft rule `#dfc9a4`, navy `#1f2f5c`, navy deep `#142045`, ink `#221d17`,
+ink 2 `#3a3229`, paper `#fffcf6` and stamp red `#c8402a`. Proposed new tokens, for the PM and the design system to accept
+or not:
+
+- **kraft deep** `#c8b48e` (already used in round 1 art; the shaded face of kraft)
+- **cream** `#f4ead6` (the second paper in the torn strips)
+- **bark** `#7a5a3c` and **bark deep** `#5b4130` (shorts, hair, shoes, shadow colour in a)
+- **slate** `#5d7186` and **slate deep** `#465a6f` (the one cool accent, the uniform in a and b)
+- **blush** `#e7a487` (cheeks and tongue)
+
+Option c swaps slate for navy, so it adds no cool colour; it still uses kraft deep, bark (the strap) and blush.
+
+## Shadow and texture recipe
+
+- **Light:** one light source, top-left, so every shadow falls down and to the right.
+- **Per-piece shadow:** each cut piece carries one `feDropShadow`. In an `<img>`, every file has its own copy of the filter.
+  - a: `dx 1.2, dy 1.8, blur 1.3`, bark deep at 38 %
+  - b: `dx .8, dy 1.3, blur .8`, ink at 33 %. Tighter, like paper glued flat.
+  - c: `dx 3, dy 4.5, blur 2.2`, ink at 32 %. Long, so the card stands off the page.
+- **Hand-cut edges:** no perfect vector curves. Each shape is a smooth curve through the midpoints of a jittered polygon,
+  seeded so a rerun is byte-identical. Coordinates are rounded to half a unit in a 160 × 200 box.
+- **Torn edges (b, a's scrap and the landing strips):** the outline is walked in 3.4-unit steps with sideways noise and
+  drawn as straight segments, because tears are jagged. A cream copy torn with a different seed sits under the colour and
+  about 1.5 units larger; that is the white fibre core. No displacement filter.
+- **Card thickness (c):** the same shape nudged `1.3, 1.7`, in a 70 % darker shade of its own colour, under the piece.
+- **Grain (a only):** one `feTurbulence` pass, turned into sparse bark specks, inside the figure's alpha. It is applied once
+  to the whole figure, never to a moving part. In `wave.svg` the waving arm is drawn outside the filtered group. In
+  `carry.svg` the whole body bobs, so the moving file has no grain and its still twin does. At app sizes you can't see the
+  difference.
+- **Printed papers (b):** three tiny SVG patterns: pinstripe, dots, and airmail stripes.
+
+## Sizes (gzip -9, per file, filters included)
+
+| | hero | wave | carry | puzzled | rest | send | stills (wave, carry, send) | filters and papers |
+|---|---|---|---|---|---|---|---|---|
+| 0 Current | 1.2 to 1.5 kB a pose | | | | | | | |
+| a Kraft cut | 2.9 | 2.8 | 3.0 | 2.8 | 2.4 | 3.4 | 2.7, 2.8, 3.1 | 324 B |
+| b Torn collage | 3.2 | 3.1 | 3.3 | 3.1 | 3.0 | 3.7 | 2.9, 3.1, 3.4 | 375 B |
+| c Pop-up | 2.5 | 2.4 | 2.6 | 2.4 | 2.3 | 2.9 | 2.2, 2.4, 2.7 | 164 B |
+
+A screen loads one pose at a time, so a screen's cost is one file, 2.3 to 3.7 kB. The whole set for one direction, with its
+stills, is about 26 to 32 kB, loaded only by the screens that use each pose.
+
+The landing worlds are inline SVG in the page, not pose files:
+- **a, torn strips:** 5.2 kB gzip
+- **b, collage strips:** 5.4 kB gzip
+- **c, pop-up flats:** 0.6 kB gzip
+
+Rounding to half a unit (instead of 0.1) took about a quarter off every pose and is invisible at these sizes.
+
+**What I'd cut if 3 kB is a hard cap:**
+- **b:** tear in 4-unit steps instead of 3.4, and drop the fibre core on the face (keep it on the uniform and cap). That
+  brings b to about 2.8 kB.
+- **The sending sketch, all directions:** draw the six orbiting letters as `<use>` of one letter instead of six copies.
+- **The 64 px slots:** a separate small file without knee and elbow patches, eye highlights or tongue, which can't be seen
+  at 64 px anyway.
+
+## Render cost
+
+Measured in Orca's browser on a desktop Mac. Each file was rasterised 60 times to a canvas at 200 to 260 px wide, at a new
+size each time so nothing came from the raster cache, then again with the filters stripped.
+
+| | with filters | without |
+|---|---|---|
+| 0 Current | 1.7 to 2.0 ms | 0.16 ms |
+| a | 1.2 to 1.8 ms | 0.22 ms |
+| b | 1.1 to 1.3 ms | 0.37 ms |
+| c | 1.4 to 1.6 ms | 0.35 ms |
+
+All three cost about what the current carrier already costs. The filters are most of it, roughly 1 to 1.6 ms a raster on
+desktop. A still pose rasterises once per size. An animated `<img>` SVG re-rasterises while it moves, for 2.4 to 3.8 s. A
+mid-range phone will be several times slower than these desktop figures; that is for fullstack-engineer to check on a
+device.
+
+## Motion
+
+Motion is CSS inside each file. It is finite, done within 4 s, and has a `prefers-reduced-motion` stop inside the file.
+- **wave:** the arm waves twice.
+- **carry:** legs swing four steps and the body bobs.
+- **send:** six letters orbit in from small and settle in an arc over the postie's head (after Headway's orbiting cards),
+  while the postie walks.
+
+Each animated file has a `-still` twin. The page picks between them with
+`<picture><source srcset="x.svg" media="(prefers-reduced-motion: no-preference)"><img src="x-still.svg" alt=""></picture>`,
+because Chromium doesn't apply reduced motion inside an SVG shown as `<img>` (FE-142).
+
+## Research
+
+- **Technique,** from the PM's brief (not reopened here):
+  - separate pieces, each with its own shadow, from one light source
+  - torn edges with an off-white core, torn at angles
+  - imperfect cut edges
+  - grain kept cheap
+  - a warm limited palette
+
+  Artists named in the brief were studied for technique only. No character is modelled on any of them.
+- **Layouts,** also from the brief:
+  - **Town:** character as hero, headline beside it, tilted tape labels. This is the landing crop's structure.
+  - **Headway:** cards orbiting a mascot. This became the sending sketch.
+  - **Gusto, Air, Typeform:** small mascots in working screens. These set the 64 px and empty-state checks.
+- **Not used:**
+  - The Mobbin tools and web search weren't available in this session, so I didn't open the Mobbin links and found
+    nothing beyond the brief.
+  - The stock reference isn't in the repo and wasn't looked for.
+
+## Rejected, and why
+
+- **Copying the reference's figure:** spiky hair, a striped cream-and-kraft shirt, brown shorts and a mid-jump over a
+  puddle together would resemble the stock image (D-172). Kept its technique and palette; kept our own cap, uniform and
+  satchel. Hair is two soft tufts under the cap; the hero strides with letters, not a jump.
+- **A skin tone for face and hands:** round 1's rule stands (kraft paper, nobody singled out). Kraft sits naturally in this
+  palette.
+- **`feDisplacementMap` torn edges** (used in round 1's "tall" variation): drawn tears cost bytes once and nothing at render
+  time; displacement costs render time on every raster.
+- **Grain on every piece, or on moving parts:** a filter on a moving part, or on any ancestor of one, runs again every
+  frame. Grain is one pass on the still figure, in a only.
+- **One builder with a settings table:** that is how round 1's variations came out looking alike. The rig is shared; the
+  silhouette, edges, shadows and papers differ per direction.
+
+## Buildability (fullstack-engineer)
+
+Asked about the total bytes, the filter cost on a mid-range phone, and the `<picture>` swap. Answer: pending.
