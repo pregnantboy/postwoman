@@ -1,11 +1,23 @@
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { precompress } from './precompress.js';
 
+/** Dev only: /p?id=… is the citizen unlock page, as the api serves it in AWS (apps/api/src/protected.ts). */
+const unlockPage = (): Plugin => ({
+  name: 'postwoman-unlock-page',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url === '/p' || req.url?.startsWith('/p?')) req.url = `/unlock.html${req.url.slice(2)}`;
+      next();
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), precompress()],
+  plugins: [react(), tailwindcss(), precompress(), unlockPage()],
   // Everything `/` loads statically in one file (IE-57, infra.md §1.2 (14)): otherwise each lazy route that shares an
   // entry module splits it into its own small chunk, all still loaded on `/` (FE-116: +1.2 kB of overhead).
   build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'app', tags: ['$initial'] }] } } } },
