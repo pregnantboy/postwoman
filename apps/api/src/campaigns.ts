@@ -187,7 +187,7 @@ export function campaignRoutes(
     method: 'get', path: '/api/campaigns/:campaignId/preview', auth: 'session', access: ownCampaign, touch: false,
     params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(1).optional() }), body: noBody,
     handler: async ({ params, query }, req, res) => {
-      const preview: EmailPreview = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
+      const preview: EmailPreview = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN, filesOrigin: config.FILES_PUBLIC_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res.set('Cache-Control', 'no-store').json(preview); // row params are citizen data
     },
   });
@@ -200,7 +200,7 @@ export function campaignRoutes(
     // `v` only makes the iframe reload after a save; the server ignores it.
     params: idParam('campaignId'), query: z.strictObject({ rowNo: z.coerce.number().int().min(1).optional(), v: z.string().max(40).optional() }), body: noBody,
     handler: async ({ params, query }, req, res) => {
-      const { html } = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
+      const { html } = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN, filesOrigin: config.FILES_PUBLIC_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res
         .set('Cache-Control', 'no-store')
         .set('Content-Security-Policy', previewCsp(config.APP_ORIGIN, config.FILES_PUBLIC_ORIGIN))

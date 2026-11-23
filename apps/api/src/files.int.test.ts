@@ -127,5 +127,8 @@ describe('test send blockers (SA-67 §7, M17)', () => {
     await q(`UPDATE files SET status = 'ready' WHERE id = $1`, [up.fileId]);
     const ok = await api('POST', `/api/campaigns/${id}/test-send`, { version, to: ['a@moh.gov.sg'] });
     expect(ok.status).toBe(200);
+    // The renderer keeps the uploaded image (S-138, M18), in the test email and the preview.
+    expect(JSON.stringify(sent.at(-1))).toContain(up.publicUrl);
+    expect(await (await api('GET', `/api/campaigns/${id}/preview.html`)).text()).toContain(up.publicUrl);
   });
 });

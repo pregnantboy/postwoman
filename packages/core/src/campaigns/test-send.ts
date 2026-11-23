@@ -96,19 +96,23 @@ async function rowFor(db: DbWriter, input: { campaignId: number; owner: { id: nu
  * The citizen email for one set of params: the same chain a test and a campaign send use (D12, SA-30 R14).
  * The renderer removes foreign images (S-033 row R); `onImageDropped` counts the body's for the worker.
  */
-/** `unsubLink` is the worker's per-delivery link (S-070); test sends and the preview keep the fixed test page. */
+/**
+ * `unsubLink` is the worker's per-delivery link (S-070); test sends and the preview keep the fixed test page.
+ * `filesOrigin` (FILES_PUBLIC_ORIGIN) keeps uploaded images (S-138, SA-67 §6.1); without it they are removed.
+ */
 export function themedFor(
   message: CampaignMessage,
   params: Record<string, string>,
   appOrigin: string,
   onImageDropped?: () => void,
   unsubLink = `${appOrigin}/unsubscribe/test`,
+  filesOrigin?: string,
 ) {
   return renderEmail({
     subject: emailRenderer.template(message.subject ?? '', params),
     // Fields in the preview text are filled like the subject's (D-091); blank uses the body (P-16).
     previewText: message.previewText && emailRenderer.template(message.previewText, params),
-    body: emailRenderer.template(message.bodyHtml ?? '', params, { onImageDropped }),
+    body: emailRenderer.template(message.bodyHtml ?? '', params, { onImageDropped, filesOrigin }),
     fromName: message.fromName,
     unsubLink, // the test page as legacy (legacy/backend/src/core/services/unsubscriber.service.ts:71-73)
     assetOrigin: appOrigin,
@@ -136,7 +140,7 @@ export function previewParams(fields: string[], row: { recipient: string; params
  * that doesn't parse is a 409 `template_invalid` (the page says why). The caller has checked ownership.
  */
 export async function previewEmail(
-  deps: { db: DbWriter; appOrigin: string },
+  deps: { db: DbWriter; appOrigin: string; filesOrigin: string },
   input: { campaignId: number; owner: { id: number; email: string }; rowNo?: number },
 ): Promise<EmailPreview> {
   const draft = await getDraft(deps.db, input.campaignId, input.owner.id);
@@ -145,7 +149,7 @@ export async function previewEmail(
   // The CSV's row, or a list campaign's member (campaignSource); a missing rowNo is a 404 there.
   const row = await rowFor(deps.db, input);
   const params = previewParams(await messageFields(deps.db, input.campaignId), row);
-  const { subject, preheader, html } = themedFor(draft.message, params, deps.appOrigin);
+  const { subject, preheader, html } = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   return { subject, preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
 }
 
@@ -212,7 +216,7 @@ export async function sendTest(
   await takeTestSends(deps.redis, input.owner.id, addresses.length);
 
   // The row's own address fills {{recipient}}; the test goes only to `addresses`.
-  const themed = themedFor(draft.message, row ? { ...row.params, recipient: row.recipient } : {}, deps.appOrigin);
+  const themed = themedFor(draft.message, row ? { ...row.params, recipient: row.recipient } : {}, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   const sent: string[] = [];
   const failed: TestSendResult['failed'] = [];
   for (const address of addresses) {
