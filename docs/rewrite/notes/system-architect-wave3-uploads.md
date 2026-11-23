@@ -151,6 +151,12 @@ refused in the browser before upload and by the api (400 `fields`).
   `filesOrigin` comes from config `FILES_PUBLIC_ORIGIN` on the server (api and both workers; the renderer passes it, ADR-0005
   row R) and from the api at run time in the browser (IE-58 item 6; FE-138 picks the field or `<meta>`). An origin match, not
   a host match, so local `http://localhost:8333/…` works and production refuses an `http:` value (IE-58).
+  **As built (FE-138, ef28ef0, accepted):** `FILES_PUBLIC_ORIGIN` is a prefix, because path-style SeaweedFS puts the bucket in
+  the path locally (`http://localhost:8333/attachments`); in AWS it is the bare CloudFront origin, and production config
+  refuses anything but a bare `https:` origin. The match (`contracts/src/images.ts#isUploadedImageSrc`) is
+  `src.startsWith(prefix + '/')` with the rest exactly `^/images/<uuid>\.(png|jpg|gif)$` (lower-case, no query, fragment, `..`
+  or extra segment), **and `new URL(src).href === src`**, so the string judged is exactly what the browser fetches (no tab,
+  newline, backslash or percent-encoding the URL parser would rewrite).
 - The flag copy (`IMAGE_HOSTS_RULE`) adds "or upload it here" (UX-72).
 - **App CSP:** `img-src` adds `FILES_PUBLIC_ORIGIN`; `connect-src` adds the attachments bucket's regional origin, derived from
   the presigner at start-up like `uploadsOrigin` (`apps/api/src/app.ts:73`). **Preview CSP** (`apps/api/src/campaigns.ts`) and
