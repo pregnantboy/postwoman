@@ -740,6 +740,42 @@ unlock page. Neither is a D-075 budget today; both are reported from wave 3 on.
 | S-103 docs site | `apps/docs/`, another origin (§1.5 item 11) | 0 | no import from `apps/web` into the docs build or back |
 | S-058, S-081 | worker only | 0 | — |
 
+*Which number the gate uses (reconciled 2026-11-23, at de537a5).* The vite build log printed `index-*.js … gzip: 149.24 kB`
+for the same file that measures **144.3 kB** in the gate. Nothing grew: the two numbers come from different methods.
+- **The gate** (`apps/web/e2e/editor.spec.ts:367-399`, D-075) gzips each script the browser loads on `/` with Node's
+  `gzipSync` (level 6) and divides by **1024** against `150 * 1024`. Every figure in §1.2 uses this method.
+- **The vite log** uses its own gzip and divides by **1000**. On this file it reads about 3.4% higher than the gate:
+  149.24 for 147,797 bytes (Node level 6; level 9 gives 147,542). Vite's 149.07 at 11ed919 was the same file I measured
+  as 144.2. **Don't plan against the vite log.** Its 150 sits at about 145 in the gate.
+- At de537a5: home JS **144.7 kB** (entry 144.3 + runtime 0.4), **5.3 kB left**; editor chunk 142.5 (vite log 147.54). 3ff87ed's
+  +0.09 kB is real and included.
+- To measure quickly without Playwright: `vite build --outDir <tmp>`, then sum
+  `zlib.gzipSync(file).length / 1024` over the `.js` files that `<tmp>/index.html` references.
+
+*Two budgets once `/` is the landing page (FE-142, FE-144).* The gate loads `/` with no session, so after S-100 it would
+measure the landing. fullstack-engineer-4 splits it:
+- **Signed-in home JS < 150 kB:** mocked session, measured at `/campaigns`. It counts the entry, including the eager
+  `Root` that checks the session at `/` (keep that Root under about 0.5 kB: one session fetch and a `Navigate`).
+- **Signed-out first load:** the entry plus the landing chunk, with the **landing chunk ≤ 15 kB** and no landing chunk
+  modulepreloaded by `index.html`. Its CSS goes in its own chunk (`@source not` for `src/landing` in `globals.css`, plus a
+  `landing.css` the module imports), so the shared `index-*.css` (4.3 kB left) doesn't grow. FE-144 reports both CSS
+  figures.
+
+*Cost of a separate entry for the landing (or unlock) page* (option (6) to `main`; SA-66 §6.3 already picks one for
+unlock).
+- **Bytes:** about 60 kB gzip if the page renders with React (react plus react-dom client), and roughly 5-15 kB if it is
+  plain TS and CSS. The signed-out first load today is about 145 kB plus the landing chunk.
+- **Work:**
+  - a second `rolldownOptions.input`;
+  - `spa.ts` serving that HTML: on the unlock path for unlock, or at `/` when there's no `__Host-pw_sess` cookie for
+    the landing (`Vary: Cookie`, `no-cache`);
+  - a bundle-test line per entry.
+- **Risk to check first:** the `$initial` chunk group (`vite.config.ts:30`, (14)) puts every module a user-defined entry
+  imports statically into the one `app` chunk. With a second entry, the shared modules (React, Envelope components)
+  could land in `app`, and the small page would then load the officer bundle. The group needs scoping per entry (a
+  second group, or a `test` on the officer graph). Whoever adds the first second entry measures both entries before and
+  after.
+
 - Wave 3 should add about 1 kB to `/` in total (landing route, nav links, list menu). D-142 still applies: more than about
   1 kB gzip on `/` needs a lazy route or names what it removes.
 - The bundle test (`apps/web/e2e/editor.spec.ts`) should also assert that `index.html` modulepreloads no `landing`,
