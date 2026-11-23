@@ -210,7 +210,7 @@ these tests only.
 - States (UX-71): password form; deriving ("Opening your message…"); wrong password with tries left; locked until a time
   (SGT); 429 rate limited ("Wait a few minutes, then try again", D-148 (3)); link not found; the message.
 - **Showing the message:** the decrypted HTML is sanitised again with the shared allowlist (as legacy re-sanitised), then shown
-  in an `<iframe srcdoc>` sized to its content (D-165, FE-133: a payslip in a fixed box with its own scroll is poor on a phone):
+  in an `<iframe srcdoc>` sized to its content (D-165, D-166, FE-133: a payslip in a fixed box with its own scroll is poor on a phone):
   1. `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, exactly. Never `allow-scripts`, `allow-forms`
      or `allow-top-navigation*`: scripts plus same-origin is the combination that can lift a sandbox; without scripts nothing
      in the frame runs, reads cookies or storage, or fetches. The popup tokens let links work: before building the srcdoc the
