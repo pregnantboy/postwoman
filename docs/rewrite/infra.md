@@ -756,9 +756,10 @@ for the same file that measures **144.3 kB** in the gate. Nothing grew: the two 
 *Unlock entry as built (1fc6c6e, D-164).* A separate build (`vite build -c vite.unlock.config.ts`, run by the web build
 script, so the Dockerfile picks it up). Its own config also avoids the `$initial` group question. Gate method: `unlock.html`
 loads **9.1 kB** JS plus a 1.2 kB Worker, well under the proposed 80 kB cap. The officer entry is unchanged at 144.8 kB, with
-`index-*.js` byte-identical. The unlock assets need the same `.br`/`.gz` siblings as the app's (the precompress plugin,
-IE-51); without them `spa.ts` sends about 26 kB raw. The bundle test should also assert the unlock cap and that
-`unlock.html` loads no officer chunk (M13).
+`index-*.js` byte-identical. **Precompressed since 2501a6a.** The shared `apps/web/precompress.ts` is used by both builds. On the wire: `unlock-*.js`
+is 8.7 kB brotli (27.0 kB raw) and the Worker 0.6 kB brotli. Gate method: 9.9 kB after D-165's sanitising and sizing code.
+`unlock.spec.ts` asserts the unlock JS stays under 80 kB, that it loads no officer chunk (M13), and that every asset has
+`.br` and `.gz` siblings. The officer entry was 144.9 kB at that tree (other commits since 1fc6c6e).
 
 *Two budgets once `/` is the landing page (FE-142, FE-144).* The gate loads `/` with no session, so after S-100 it would
 measure the landing. fullstack-engineer-4 splits it:
