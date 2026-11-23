@@ -28,7 +28,7 @@ const workers = ROLES[role].map((queue) =>
   queue === 'jobs'
     ? createJobsWorker({
         connection,
-        imports: { db, pool, uploads: createUploadSource(config) },
+        imports: { db, pool, uploads: createUploadSource(config), appOrigin: config.APP_ORIGIN },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
         reconcile: { db, jobs: jobsQueue, send: sendQueue, startsPaused: config.SEND_STARTS_PAUSED },
         // The report digest: rl:ses:other on its own client, not the blocking one (S-062).
