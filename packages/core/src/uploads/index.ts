@@ -255,10 +255,11 @@ export async function fileBlockers(db: DbWriter, campaignId: number, html: strin
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.flatMap((id): SendBlocker[] => {
     const f = byId.get(id);
-    if (!f) return [{ code: 'file_unusable', reason: 'not_found' }];
+    // fileId is the id already in the officer's own body, so the page can name the file from its link or alt text.
+    if (!f) return [{ code: 'file_unusable', fileId: id, reason: 'not_found' }];
     if (f.status === 'ready') return [];
-    if (f.status === 'pending') return [{ code: 'file_checking', name: f.name }];
-    return [{ code: 'file_unusable', name: f.name, reason: f.status as FileUnusableReason }];
+    if (f.status === 'pending') return [{ code: 'file_checking', fileId: id, name: f.name }];
+    return [{ code: 'file_unusable', fileId: id, name: f.name, reason: f.status as FileUnusableReason }];
   });
 }
 

@@ -34,6 +34,7 @@ export interface SendBlocker {
   place?: 'link' | 'image';
   label?: string;
   /** For file_checking and file_unusable (SA-67 §7). */
+  fileId?: string;
   name?: string;
   reason?: FileUnusableReason;
   /** For not_allowlisted: how many recipients are outside the allowlist. */

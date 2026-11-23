@@ -46,7 +46,8 @@ export interface TestBlocker {
   fallback?: string;
   place?: 'link' | 'image';
   label?: string;
-  /** For file_checking and file_unusable: the officer's name for the file (absent for not_found), and why. */
+  /** For file_checking and file_unusable: the file's id (as in the body), the officer's name for it (absent for not_found), and why. */
+  fileId?: string;
   name?: string;
   reason?: FileUnusableReason;
 }

@@ -215,18 +215,18 @@ describe('downloads and blockers (SA-67 §6, §7, M16, M17)', () => {
     const att = await uploads.createFile(deps(), { campaignId, owner, request: { kind: 'attachment', filename: 'form.pdf', size: 5, contentType: '' }, ip: null });
     const body = `<p><img src="${img.publicUrl}" alt=""> <a href="${att.publicUrl}">form.pdf</a></p>`;
     expect(await uploads.fileBlockers(app.db, campaignId, body, origins)).toEqual([
-      { code: 'file_checking', name: 'crest.png' },
-      { code: 'file_checking', name: 'form.pdf' },
+      { code: 'file_checking', fileId: img.fileId, name: 'crest.png' },
+      { code: 'file_checking', fileId: att.fileId, name: 'form.pdf' },
     ]);
     await q(`UPDATE files SET status = 'ready' WHERE id = $1`, [img.fileId]);
     await q(`UPDATE files SET status = 'infected' WHERE id = $1`, [att.fileId]);
-    expect(await uploads.fileBlockers(app.db, campaignId, body, origins)).toEqual([{ code: 'file_unusable', name: 'form.pdf', reason: 'infected' }]);
+    expect(await uploads.fileBlockers(app.db, campaignId, body, origins)).toEqual([{ code: 'file_unusable', fileId: att.fileId, name: 'form.pdf', reason: 'infected' }]);
     // Another officer's campaign pasting the same links: not_found, no name.
     const [{ id: other }] = await q(`INSERT INTO users (email) VALUES ($1) RETURNING id`, [`x${n}@moh.gov.sg`]);
     const theirs = (await campaigns.createCampaign(app.db, { owner: { id: Number(other), email: 'x' }, name: 'X', kind: 'standard', ip: null })).id;
     expect(await uploads.fileBlockers(app.db, theirs, body, origins)).toEqual([
-      { code: 'file_unusable', reason: 'not_found' },
-      { code: 'file_unusable', reason: 'not_found' },
+      { code: 'file_unusable', fileId: img.fileId, reason: 'not_found' },
+      { code: 'file_unusable', fileId: att.fileId, reason: 'not_found' },
     ]);
   });
 });
