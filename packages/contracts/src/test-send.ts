@@ -1,4 +1,5 @@
 // Test send (S-050, J4, D-022, D-083, D-084, D-086; SA-23 P-7..P-9, P-13, D10-D16).
+import type { FileUnusableReason } from './files.js';
 
 /** Test emails per officer per rolling hour; each address counts as one, all or nothing (D-084). */
 export const TEST_SEND_LIMIT = 20;
@@ -26,6 +27,8 @@ export type TestBlockerCode =
   | 'template_invalid'
   | 'image_host_not_allowed' // an <img> not on IMAGE_HOSTS over https (S-033, D-134 (1))
   | 'fallback_in_attribute' // a {{field|fallback}} in a link address or image source: text only (D-160 (2))
+  | 'file_checking' // an uploaded image or attachment is still being checked for viruses (SA-67 §7)
+  | 'file_unusable' // an uploaded file failed its checks, or isn't the officer's (SA-67 §7)
   | 'recipients_needed' // the message has fields and there is no checked file (D-086)
   | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
   | 'field_missing' // a message field isn't a column in the file (D-083)
@@ -41,6 +44,9 @@ export interface TestBlocker {
   fallback?: string;
   place?: 'link' | 'image';
   label?: string;
+  /** For file_checking and file_unusable: the officer's name for the file (absent for not_found), and why. */
+  name?: string;
+  reason?: FileUnusableReason;
 }
 /** fallback_in_attribute's fix in saved content, for the page's blocker lists (D-160 (2), UX-72 README (c)). */
 export const attributeFallbackFix = (fallback: string, place: 'link' | 'image', label = '') =>

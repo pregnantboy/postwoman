@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { users } from '../identity/schema.js';
 import { imports, mailingLists } from '../recipients/schema.js';
@@ -86,21 +86,4 @@ export const protectedMessages = pgTable(
     check('protected_messages_payload_check', sql`${t.payload} LIKE 'v2.%'`),
     check('protected_messages_kdf_check', sql`${t.kdfParams}->>'alg' = 'PBKDF2-SHA256' AND (${t.kdfParams}->>'iterations')::int >= 600000`),
   ],
-);
-
-// F-22, F-58.
-export const commonAttachments = pgTable(
-  'common_attachments',
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    ownerUserId: ref().notNull().references(() => users.id),
-    originalName: text().notNull(),
-    contentType: text().notNull(),
-    size: bigint({ mode: 'number' }).notNull(),
-    sha256: text().notNull(),
-    scanStatus: text().notNull().default('pending'),
-    s3Key: text().notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [check('common_attachments_scan_status_check', isIn(t.scanStatus, ['pending', 'clean', 'infected']))],
 );

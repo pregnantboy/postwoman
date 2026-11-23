@@ -87,6 +87,8 @@ export interface CampaignDraft {
   message: CampaignMessage;
   /** The one sender address (MAIL_FROM, D-052; Q-027 open) and the suffix added to every sender name (D-066). */
   sender: { address: string; via: string };
+  /** FILES_PUBLIC_ORIGIN, so the editor applies the same S-033 rule to uploaded images as the server (SA-67 §6.1). */
+  filesOrigin: string;
   officerEmail: string;
   lastTest: LastTest;
 }

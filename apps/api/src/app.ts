@@ -4,10 +4,11 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { IMAGE_HOSTS, type ApiErrorBody } from '@postwoman/contracts';
-import { AppError, type JobsQueue, type Uploads } from '@postwoman/core';
+import { AppError, type FileUploads, type JobsQueue, type Uploads } from '@postwoman/core';
 import { apiKeyRoutes, createAuthenticateApiKey } from './api-keys.js';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
+import { fileRoutes } from './files.js';
 import { recipientRoutes } from './recipients.js';
 import { runRoutes } from './run.js';
 import { sendRoutes } from './send.js';
@@ -33,6 +34,7 @@ export function createApp({
   logger,
   auth,
   uploads,
+  files,
   jobs,
   spa,
   routes,
@@ -40,8 +42,10 @@ export function createApp({
   logger: Logger;
   auth?: AuthDeps;
   uploads?: Uploads;
+  /** The attachments bucket (S-036, S-138): file uploads and attachment downloads; needs `auth`. */
+  files?: FileUploads;
   jobs?: JobsQueue;
-  spa?: { dir: string; uploadsOrigin?: string };
+  spa?: { dir: string; uploadsOrigin?: string; filesUploadOrigin?: string };
   routes?: (app: Express) => void;
 }): Express {
   const app = express();
@@ -71,8 +75,10 @@ export function createApp({
   // the editor stores inline style attributes (infra.md §1). connect-src adds the uploads bucket, which
   // the browser PUTs CSVs to directly (infra.md §1.1). img-src adds the hosts a message may use, so the
   // compose sheet shows a body's images (D-127); data: stays for the paper texture.
-  const connectSrc = ["'self'", ...(spa?.uploadsOrigin ? [spa.uploadsOrigin] : [])];
-  const imgSrc = ["'self'", 'data:', ...IMAGE_HOSTS.map((h) => `https://${h}`)];
+  // S-036, S-138 (SA-67 §6.1): the browser PUTs files to the attachments bucket, and the editor shows uploaded images
+  // from FILES_PUBLIC_ORIGIN (a path locally, so the trailing / makes it a prefix).
+  const connectSrc = ["'self'", ...new Set([spa?.uploadsOrigin, spa?.filesUploadOrigin].filter((o): o is string => !!o))];
+  const imgSrc = ["'self'", 'data:', ...IMAGE_HOSTS.map((h) => `https://${h}`), ...(auth ? [`${auth.config.FILES_PUBLIC_ORIGIN}/`] : [])];
   app.use(middleware(helmet({ contentSecurityPolicy: { directives: { fontSrc: ["'self'"], connectSrc, imgSrc } } })));
   app.use(middleware(logging));
   app.use(middleware(express.json({ limit: BODY_LIMIT })));
@@ -100,6 +106,7 @@ export function createApp({
     runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
     if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST });
+    if (files) fileRoutes(app, { db: auth.db, redis: auth.redis, files, origins: { files: auth.config.FILES_PUBLIC_ORIGIN, app: auth.config.APP_ORIGIN } });
     unsubscribeRoutes(app, {
       db: auth.db,
       redis: auth.redis,

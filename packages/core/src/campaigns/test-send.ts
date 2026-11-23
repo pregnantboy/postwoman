@@ -22,7 +22,8 @@ import { getDraft, keepsDuplicates, messageFields } from './index.js';
 /**
  * The tested message's fingerprint (P-7, P-16): the stored (sanitised) fields, not the rendered email,
  * so every row matches. Reply-to as the mail goes out (blank is the officer), so filling in the default
- * isn't a change. `attachments` are common_attachments.sha256 values, none this sprint. 'v2' added the
+ * isn't a change. `attachments` stays empty: an uploaded file is a URL in the body, so a changed one is a changed
+ * body (SA-67 §7); kept in the form so existing hashes still match. 'v2' added the
  * preview text; a v1 hash never matches, so drafts tested before need a new test.
  */
 export function messageHash(message: CampaignMessage, ownerEmail: string, attachments: string[] = []): string {
@@ -154,6 +155,8 @@ export interface TestSendDeps {
   mailer: Mailer;
   /** APP_ORIGIN: the crest image and the test unsubscribe link (P-11). */
   appOrigin: string;
+  /** FILES_PUBLIC_ORIGIN: uploaded images pass the S-033 rule, and every uploaded file must be ready (SA-67 §7). */
+  filesOrigin: string;
   /** RECIPIENT_ALLOWLIST, parsed; null is everyone (D-101 (3)). */
   allowlist: Allowlist | null;
 }
@@ -197,7 +200,7 @@ export async function sendTest(
   const refused = addresses.flatMap((a, i) => (black.has(a) ? [{ path: `body.to.${i}`, message: BLACKLISTED }] : []));
   if (refused.length) throw new AppError(400, 'blacklisted', BLACKLISTED, refused);
 
-  const { blockers, fields, state, target } = await draftBlockers(db, input.campaignId, draft.message, 'test');
+  const { blockers, fields, state, target } = await draftBlockers(db, input.campaignId, draft.message, 'test', { files: deps.filesOrigin, app: deps.appOrigin });
   let row: Row | null = null;
   // A list campaign's fields come from its members (S-043).
   if ((state.ready || target.type === 'list') && !blockers.length) {

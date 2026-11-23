@@ -73,8 +73,8 @@ const testBody = z.strictObject({
 // The preview document's own policy: no scripts, no connections, no forms; images only from APP_ORIGIN
 // (the crest; plain http locally) and the message image hosts over https, no data: (IE-41, D-134 (6));
 // the theme's inline styles; framed only by the app.
-const previewCsp = (appOrigin: string) =>
-  `default-src 'none'; img-src ${[appOrigin, ...IMAGE_HOSTS.map((h) => `https://${h}`)].join(' ')}; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`;
+const previewCsp = (appOrigin: string, filesOrigin: string) =>
+  `default-src 'none'; img-src ${[appOrigin, ...IMAGE_HOSTS.map((h) => `https://${h}`), `${filesOrigin}/`].join(' ')}; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`;
 
 /** MAIL_FROM → the bare address, shown fixed on the Message step (D-052; info@mail.postman.gov.sg in production, D-099). */
 const senderAddress = (mailFrom: string) => /<([^>]+)>/.exec(mailFrom)?.[1] ?? mailFrom;
@@ -124,6 +124,7 @@ export function campaignRoutes(
           rowNo: lastTest.rowNo,
         },
         sender: { address: senderAddress(config.MAIL_FROM), via: VIA },
+        filesOrigin: config.FILES_PUBLIC_ORIGIN, // S-138: the editor's S-033 rule for uploaded images, at run time (SA-67 §6.1)
         officerEmail: req.user!.email,
       };
       res.json(body);
@@ -202,7 +203,7 @@ export function campaignRoutes(
       const { html } = await campaigns.previewEmail({ db, appOrigin: config.APP_ORIGIN }, { campaignId: params.campaignId, owner: req.user!, rowNo: query.rowNo });
       res
         .set('Cache-Control', 'no-store')
-        .set('Content-Security-Policy', previewCsp(config.APP_ORIGIN))
+        .set('Content-Security-Policy', previewCsp(config.APP_ORIGIN, config.FILES_PUBLIC_ORIGIN))
         .type('html')
         .send(html);
     },
@@ -218,7 +219,7 @@ export function campaignRoutes(
       const busy = (failed: TestSendResult['failed'] = []) =>
         failed.filter((f) => f.code === 'ses_busy').forEach(() => metric(req, 'ses_busy', { limiter: 'ses_other' }));
       const result: TestSendResult = await campaigns
-        .sendTest({ db, redis, mailer, appOrigin: config.APP_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST }, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...body })
+        .sendTest({ db, redis, mailer, appOrigin: config.APP_ORIGIN, filesOrigin: config.FILES_PUBLIC_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST }, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...body })
         .catch((err: unknown) => {
           logRateLimit(req, err);
           logImageBlocker(req, params.campaignId, err);

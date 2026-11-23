@@ -20,9 +20,9 @@ export type AccessPolicy<P = unknown, Q = unknown, B = unknown> = (
 export const publicAccess: AccessPolicy = () => true;
 
 // Owner policies (S-013, access.ts). A route with one of these params must use one, so a new
-// campaign, list or key route can't forget the check (legacy's /campaigns/:id/cancel did, SA-1 §6).
+// campaign, list, key or file route can't forget the check (legacy's /campaigns/:id/cancel did, SA-1 §6).
 const ownerPolicies = new WeakSet<object>();
-export const OWNED_PARAM = /:(campaignId|listId|keyId)\b/;
+export const OWNED_PARAM = /:(campaignId|listId|keyId|fileId)\b/;
 export function ownerPolicy<P extends AccessPolicy>(policy: P): P {
   ownerPolicies.add(policy);
   return policy;

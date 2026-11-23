@@ -1,5 +1,6 @@
 // Send (S-052a, S-051, J5, D-009, D-098; arch §6.1 step 3, §7.2).
 import type { CampaignStatus } from './index.js';
+import type { FileUnusableReason } from './files.js';
 import type { TestBlockerCode } from './test-send.js';
 
 /**
@@ -32,6 +33,9 @@ export interface SendBlocker {
   fallback?: string;
   place?: 'link' | 'image';
   label?: string;
+  /** For file_checking and file_unusable (SA-67 §7). */
+  name?: string;
+  reason?: FileUnusableReason;
   /** For not_allowlisted: how many recipients are outside the allowlist. */
   count?: number;
 }

@@ -22,6 +22,8 @@ export const extensionOf = (filename: string) => {
 };
 
 export type FileStatus = 'pending' | 'ready' | 'infected' | 'unsupported' | 'scan_failed' | 'wrong_type' | 'abandoned' | 'removed';
+/** Why a referenced file blocks a test or send; `not_found` is an unknown id or another officer's file (SA-67 §7). */
+export type FileUnusableReason = Exclude<FileStatus, 'pending' | 'ready'> | 'not_found';
 
 /** POST /api/campaigns/:id/files: the browser PUTs the file to `url` with exactly `headers`. */
 export interface FileUpload {

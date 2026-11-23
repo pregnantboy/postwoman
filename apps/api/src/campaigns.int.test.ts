@@ -220,6 +220,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
       id, name: 'Draft', kind: 'standard', status: 'draft', version: 1, updatedAt: expect.any(String), scheduledAt: null, bccMe: false,
       message: { fromName: null, subject: null, previewText: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
       sender: { address: 'donotreply@postwoman.localhost', via: 'via Postman' },
+      filesOrigin: 'http://localhost:8333/attachments',
       officerEmail: 'a@moh.gov.sg',
       lastTest: { status: 'none', sentAt: null, to: [], rowNo: null }, // FE-38, P-15
     });

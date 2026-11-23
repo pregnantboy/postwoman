@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   'campaign.deleted',
   'campaign.report_exported',
   'campaign.target_set', // a list or the campaign's own CSV (S-043)
+  'file.uploaded', // at presign: { fileId, kind, campaignId, filename, size } (SA-67 §9)
+  'file.infected', // system: GuardDuty found a threat; the object is deleted
   'list.created',
   'list.renamed',
   'list.members_imported',

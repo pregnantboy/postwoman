@@ -35,7 +35,7 @@ describe('migrations from empty, as migrator_user (B46)', () => {
       WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') AND NOT relispartition ORDER BY 1`);
     expect(rows.map((r) => r.tablename)).toEqual(
       [
-        'api_keys', 'audit_log', 'campaign_runs', 'campaign_stats_shards', 'campaigns', 'common_attachments',
+        'api_keys', 'audit_log', 'campaign_runs', 'campaign_stats_shards', 'campaigns', 'files',
         'deliveries', 'delivery_events', 'email_blacklist', 'email_templates', 'feature_flags', 'import_rows',
         'imports', 'mailing_list_members', 'mailing_lists', 'protected_messages', 'suppression_policy',
         'suppressions', 'transactional_email_recipients', 'transactional_emails', 'users',

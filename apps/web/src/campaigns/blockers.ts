@@ -45,7 +45,7 @@ export const textOf = (html: string) => new DOMParser().parseFromString(html, 't
  * The same predicate and copy as the server (contracts); an empty src loads nothing, as there.
  */
 export const imageProblemOf = (html: string) =>
-  [...new DOMParser().parseFromString(html, 'text/html').images].map((i) => (i.getAttribute('src') ?? '').trim()).filter(Boolean).map(imageSrcProblem).find(Boolean) ?? null;
+  [...new DOMParser().parseFromString(html, 'text/html').images].map((i) => (i.getAttribute('src') ?? '').trim()).filter(Boolean).map((src) => imageSrcProblem(src)).find(Boolean) ?? null;
 
 /**
  * The editor emits HTML already through the server's sanitiser (SA J3), so the client's body is

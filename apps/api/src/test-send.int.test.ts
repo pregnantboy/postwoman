@@ -362,8 +362,8 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     const csp = res.headers.get('content-security-policy')!;
     expect(csp).toContain("default-src 'none'");
-    // IE-41, D-134 (6): APP_ORIGIN and the five hosts over https, nothing else (no https:, no data:).
-    expect(csp).toContain('img-src https://pw.example.gov.sg https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg;');
+    // IE-41, D-134 (6): APP_ORIGIN, the five hosts over https and uploaded images (S-138, SA-67 §6.1), nothing else (no https:, no data:).
+    expect(csp).toContain('img-src https://pw.example.gov.sg https://file.go.gov.sg https://file.for.sg https://file.for.edu.sg https://postman.gov.sg https://api.postman.gov.sg http://localhost:8333/attachments/;');
     expect(csp).not.toContain('script-src'); // nothing may run (falls back to default-src 'none')
     const html = await res.text();
     expect(html.startsWith('<!DOCTYPE html>')).toBe(true);

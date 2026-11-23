@@ -6,6 +6,7 @@ import type { DbWriter } from '../db/index.js';
 import * as identity from '../identity/index.js';
 import * as lists from '../lists/index.js';
 import * as recipients from '../recipients/index.js';
+import * as uploads from '../uploads/index.js';
 import { messageFields } from './index.js';
 
 // What stops a test or a send, on the server (SA-30 P-3): one list for both, the same as the campaign
@@ -22,7 +23,7 @@ export function parses(message: CampaignMessage): boolean {
   }
 }
 
-function messageBlockers(message: CampaignMessage): SendBlocker[] {
+function messageBlockers(message: CampaignMessage, filesOrigin?: string): SendBlocker[] {
   const out: SendBlocker[] = [];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ code: 'sender_name_missing' });
@@ -33,7 +34,7 @@ function messageBlockers(message: CampaignMessage): SendBlocker[] {
   if (!parses(message)) out.push({ code: 'template_invalid' });
   // S-033 (D-134 (1)): saved like any draft, but never tested or sent, including a body stored before
   // the check. An empty src (a scheme the sanitiser dropped) loads nothing.
-  const foreign = imageSrcs(message.bodyHtml ?? '').find((src) => src && !isAllowedImageSrc(src));
+  const foreign = imageSrcs(message.bodyHtml ?? '').find((src) => src && !isAllowedImageSrc(src, { filesOrigin }));
   if (foreign !== undefined) {
     const host = imageHost(foreign);
     out.push({ code: 'image_host_not_allowed', ...(host && { host }) });
@@ -58,9 +59,14 @@ export interface Blocked {
  * The message and recipients blockers. A test needs a checked file only when the message has fields
  * (D-086); a send always does. Send-only checks (receiving rows, the test, the allowlist) are the
  * caller's, since they need the counts it reads anyway. Pass the writer, or a transaction on it.
+ * `origins` lets uploaded images through the S-033 rule and checks every uploaded file is ready (SA-67 §7);
+ * without it an uploaded image is a foreign one.
  */
-export async function draftBlockers(db: DbWriter, campaignId: number, message: CampaignMessage, mode: 'test' | 'send'): Promise<Blocked> {
-  const blockers = messageBlockers(message);
+export async function draftBlockers(db: DbWriter, campaignId: number, message: CampaignMessage, mode: 'test' | 'send', origins?: uploads.Origins): Promise<Blocked> {
+  const blockers = messageBlockers(message, origins?.files);
+  if (origins) {
+    blockers.push(...(await uploads.fileBlockers(db, campaignId, message.bodyHtml ?? '', origins)));
+  }
   const fields = await messageFields(db, campaignId);
   const [state, target] = await Promise.all([recipients.importState(db, campaignId), lists.targetOf(db, campaignId)]);
   if (target.type === 'list') {
