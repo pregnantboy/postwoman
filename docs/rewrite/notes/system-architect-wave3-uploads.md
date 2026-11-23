@@ -128,7 +128,10 @@ refused in the browser before upload and by the api (400 `fields`).
   gate is the check. So the **public gate is the scan tag, not `status`**: CloudFront serves an image as soon as GuardDuty
   tags it clean, a moment before the worker's signature check sets `ready` or `wrong_type`. That window is safe because of
   IE-58's response headers (`nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`, the signed image type);
-  `pending` only stops the officer using the file. One reason this beats a 302 from the api (which I'd first sketched): the email's image URL never
+  `pending` only stops the officer using the file. The editor may put the URL into the draft as soon as the upload starts; it leaves the
+  officer's browser only through a test or a send, which need `ready`, so no copy can be cached unclean or as `wrong_type`
+  except by the uploader, and no CloudFront invalidation is needed (IE-59). The editor shows a placeholder, never fetches
+  the URL, until `ready`. One reason this beats a 302 from the api (which I'd first sketched): the email's image URL never
   touches the api, so Apple Mail's delivery-time fetches at the send rate (IE-58: about 350 a second during a big send) can't
   compete with officers or trip the site-wide per-IP WAF rule.
 - **Attachments:** `<APP_ORIGIN>/a/<uuid>`, no filename in the path (paths aren't masked in WAF logs; IE-58). `auth: 'public'`.
