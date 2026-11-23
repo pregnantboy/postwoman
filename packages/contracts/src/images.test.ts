@@ -48,4 +48,32 @@ describe('isAllowedImageSrc and imageSrcProblem (S-033)', () => {
     expect(isAllowedImageSrc('cid:logo', { field: false })).toBe(true);
     expect(isAllowedImageSrc('https://file.for.sg/p.png', { field: false })).toBe(true);
   });
+
+  it('S-138: an uploaded image is exactly <filesOrigin>/images/<uuid>.<png|jpg|gif> (SA-67 §6.1, M18)', () => {
+    const id = '0b6f2a4e-8c1d-4f3a-9e2b-7d5c6a1b2c3d';
+    for (const filesOrigin of ['https://files.postman.gov.sg', 'http://localhost:8333/attachments']) {
+      for (const ext of ['png', 'jpg', 'gif']) {
+        expect(isAllowedImageSrc(`${filesOrigin}/images/${id}.${ext}`, { filesOrigin }), ext).toBe(true);
+        expect(isAllowedImageSrc(`${filesOrigin}/images/${id}.${ext}`, { field: false, filesOrigin })).toBe(true);
+      }
+      for (const bad of [
+        `${filesOrigin}/files/${id}`, // an attachment key is never an image
+        `${filesOrigin}/images/${id}.svg`,
+        `${filesOrigin}/images/${id}.png?x=1`,
+        `${filesOrigin}/images/${id}.png#x`,
+        `${filesOrigin}/images/../files/${id}.png`,
+        `${filesOrigin}/images/${id.toUpperCase()}.png`,
+        `${filesOrigin}/images/x/${id}.png`,
+        `${filesOrigin}/other/${id}.png`,
+        `${filesOrigin}.evil.example/images/${id}.png`,
+        `${filesOrigin}@evil.example/images/${id}.png`,
+      ]) {
+        expect(isAllowedImageSrc(bad, { filesOrigin }), bad).toBe(false);
+        expect(imageSrcProblem(bad, filesOrigin), bad).not.toBeNull();
+      }
+    }
+    // Without the setting, no upload passes.
+    expect(isAllowedImageSrc(`https://files.postman.gov.sg/images/${id}.png`)).toBe(false);
+    expect(imageSrcProblem(`https://files.postman.gov.sg/images/${id}.png`, 'https://files.postman.gov.sg')).toBeNull();
+  });
 });

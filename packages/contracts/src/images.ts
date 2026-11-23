@@ -20,14 +20,24 @@ const urlOf = (src: string) => {
   }
 };
 
+const UPLOADED = /^\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|gif)$/;
+
+/**
+ * An image uploaded in the editor (S-138, SA-67 §6.1): exactly `<filesOrigin>/images/<uuid>.<png|jpg|gif>`, nothing
+ * else under it. `filesOrigin` is FILES_PUBLIC_ORIGIN: an origin in AWS (CloudFront), and origin plus the bucket path
+ * locally, where path-style SeaweedFS puts the bucket in the path. Unset: no uploads are allowed.
+ */
+export const isUploadedImageSrc = (src: string, filesOrigin: string | undefined): boolean =>
+  !!filesOrigin && src.startsWith(`${filesOrigin}/`) && UPLOADED.test(src.slice(filesOrigin.length));
+
 /**
  * Whether a message may load an image from `src` (entities decoded, as the browser reads it): https on
- * exactly one of IMAGE_HOSTS (URL.host, so no subdomain or other port; :443 is dropped), or `cid:`.
- * A src that is only a `{{field}}` is allowed in a stored body; the renderer passes `field: false`,
- * since by then the field is filled (row R).
+ * exactly one of IMAGE_HOSTS (URL.host, so no subdomain or other port; :443 is dropped), an uploaded
+ * image (isUploadedImageSrc), or `cid:`. A src that is only a `{{field}}` is allowed in a stored body;
+ * the renderer passes `field: false`, since by then the field is filled (row R).
  */
-export function isAllowedImageSrc(src: string, { field = true }: { field?: boolean } = {}): boolean {
-  if (src.startsWith('cid:') || (field && FIELD_ONLY.test(src))) return true;
+export function isAllowedImageSrc(src: string, { field = true, filesOrigin }: { field?: boolean; filesOrigin?: string } = {}): boolean {
+  if (src.startsWith('cid:') || (field && FIELD_ONLY.test(src)) || isUploadedImageSrc(src, filesOrigin)) return true;
   const url = urlOf(src);
   return url?.protocol === 'https:' && (IMAGE_HOSTS as readonly string[]).includes(url.host);
 }
@@ -43,8 +53,8 @@ export const imageHost = (src: string): string | undefined => urlOf(src)?.host |
 export const imageHostFix = (host?: string) => `Replace ${host ? `the image from ${host}` : "an image that isn't a web address"}. ${IMAGE_HOSTS_RULE}`;
 
 /** The fix for an image `src`, worded for the officer (D-134 (4)); null if it's allowed. */
-export function imageSrcProblem(src: string): string | null {
-  if (isAllowedImageSrc(src)) return null;
+export function imageSrcProblem(src: string, filesOrigin?: string): string | null {
+  if (isAllowedImageSrc(src, { filesOrigin })) return null;
   const url = urlOf(src);
   if (url?.protocol === 'http:' && (IMAGE_HOSTS as readonly string[]).includes(url.host)) return 'Enter the full image address, starting with https://.';
   return imageHostFix(url?.host || undefined);

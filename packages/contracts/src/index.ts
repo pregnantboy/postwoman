@@ -117,3 +117,4 @@ export * from './email.js';
 export * from './send.js';
 export * from './run.js';
 export * from './images.js';
+export * from './files.js';
