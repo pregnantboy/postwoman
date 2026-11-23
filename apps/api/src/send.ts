@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import { z } from 'zod';
 import type { CampaignScheduled, ScheduleCancelled, SendStarted } from '@postwoman/contracts';
-import { campaigns, delivery, type Allowlist, type DbWriter, type JobsQueue } from '@postwoman/core';
+import { campaigns, delivery, type Allowlist, type DbWriter, type JobsQueue, type uploads } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
 import { logImageBlocker } from './metrics.js';
 import { noBody, noQuery, route } from './route.js';
@@ -14,13 +14,13 @@ const at = z.iso.datetime({ offset: true });
 const scheduleBody = sendBody.extend({ scheduledAt: at });
 const rescheduleBody = z.strictObject({ scheduledAt: at });
 
-export function sendRoutes(app: Express, { db, jobs, allowlist }: { db: DbWriter; jobs: JobsQueue; allowlist: Allowlist | null }) {
+export function sendRoutes(app: Express, { db, jobs, allowlist, origins }: { db: DbWriter; jobs: JobsQueue; allowlist: Allowlist | null; origins: uploads.Origins }) {
   route(app, {
     method: 'post', path: '/api/campaigns/:campaignId/send', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: sendBody,
     handler: async ({ params, body }, req, res) => {
       const started: SendStarted = await campaigns
-        .startSend(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, version: body.version, sendWithoutTest: body.sendWithoutTest, allowlist })
+        .startSend(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, version: body.version, sendWithoutTest: body.sendWithoutTest, allowlist, origins })
         .catch((err: unknown) => {
           logImageBlocker(req, params.campaignId, err);
           throw err;
@@ -39,7 +39,7 @@ export function sendRoutes(app: Express, { db, jobs, allowlist }: { db: DbWriter
     handler: async ({ params, body }, req, res) => {
       const { scheduledAt, ...send } = body;
       const scheduled: CampaignScheduled = await campaigns
-        .scheduleSend(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...send, scheduledAt, allowlist })
+        .scheduleSend(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, ...send, scheduledAt, allowlist, origins })
         .catch((err: unknown) => {
           logImageBlocker(req, params.campaignId, err);
           throw err;

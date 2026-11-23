@@ -105,7 +105,7 @@ export function createApp({
     campaignRoutes(app, auth);
     runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
-    if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST });
+    if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST, origins: { files: auth.config.FILES_PUBLIC_ORIGIN, app: auth.config.APP_ORIGIN } });
     if (files) fileRoutes(app, { db: auth.db, redis: auth.redis, files, origins: { files: auth.config.FILES_PUBLIC_ORIGIN, app: auth.config.APP_ORIGIN } });
     unsubscribeRoutes(app, {
       db: auth.db,

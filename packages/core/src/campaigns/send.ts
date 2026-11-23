@@ -7,6 +7,7 @@ import * as delivery from '../delivery/index.js';
 import { AppError } from '../errors.js';
 import * as lists from '../lists/index.js';
 import * as recipients from '../recipients/index.js';
+import type * as uploads from '../uploads/index.js';
 import { draftBlockers } from './blockers.js';
 import { getDraft } from './index.js';
 import { messageHash, testStatus } from './test-send.js';
@@ -20,6 +21,8 @@ export interface SendInput {
   ip: string | null;
   version: number;
   allowlist: Allowlist | null;
+  /** FILES_PUBLIC_ORIGIN and APP_ORIGIN: uploaded images and attachments pass the checks (S-036, S-138). Without them they block, fail-closed. */
+  origins?: uploads.Origins;
   sendWithoutTest?: boolean;
 }
 
@@ -79,7 +82,7 @@ export async function checkSendable(tx: Tx, input: SendInput) {
   // The reads below run in this transaction, on the writer, so they see the locked state.
   const w = tx as unknown as DbWriter;
   const draft = (await getDraft(w, input.campaignId, input.owner.id))!;
-  const { blockers, state, target } = await draftBlockers(w, input.campaignId, draft.message, 'send');
+  const { blockers, state, target } = await draftBlockers(w, input.campaignId, draft.message, 'send', input.origins);
   // A newer file still being checked blocks (recipients_checking); a failed one leaves the ready one in use (D-087).
   // A list campaign counts its members now, through the list's unsubscribes (SA-59 §7).
   const usable = target.type === 'list' ? !target.deleted : state.pending?.status !== 'processing' && !!state.ready;

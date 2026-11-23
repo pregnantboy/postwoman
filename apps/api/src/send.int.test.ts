@@ -58,7 +58,7 @@ beforeEach(async () => {
   mail.length = 0;
   jobsDown = false;
   await redis.flushall();
-  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'email_blacklist', 'suppressions', 'email_templates', 'campaigns']) await q(`DELETE FROM ${t}`);
+  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'email_blacklist', 'suppressions', 'email_templates', 'files', 'campaigns']) await q(`DELETE FROM ${t}`);
 });
 
 async function as(userId: number) {
@@ -123,6 +123,19 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     expect(job).toMatchObject({ name: 'materialise', data: { runId: started.runId } });
     // The page shows the campaign as sending (read-only from here, D-098).
     expect(await read(await api('GET', `/api/campaigns/${id}`))).toMatchObject({ status: 'sending' });
+  });
+
+  it('an uploaded image passes the send checks once its file is ready, through FILES_PUBLIC_ORIGIN (S-138, SA-67)', async () => {
+    const api = await as(a);
+    const { id, version } = await ready(api, { tested: false });
+    const fileId = crypto.randomUUID();
+    await q(`UPDATE email_templates SET body_html = $2 WHERE campaign_id = $1`, [id, `<p>Dear {{name}}</p><img src="http://localhost:8333/attachments/images/${fileId}.png">`]);
+    await q(`INSERT INTO files (id, owner_user_id, campaign_id, kind, original_name, content_type, size, s3_key) VALUES ($1, $2, $3, 'image', 'crest.png', 'image/png', 10, $4)`, [
+      fileId, a, id, `images/${fileId}.png`,
+    ]);
+    expect(await read(await send(api, id, version, { sendWithoutTest: true }))).toMatchObject({ code: 'send_blocked', blockers: [{ code: 'file_checking', fileId, name: 'crest.png' }] });
+    await q(`UPDATE files SET status = 'ready' WHERE id = $1`, [fileId]);
+    expect((await send(api, id, version, { sendWithoutTest: true })).status).toBe(202);
   });
 
   it("404 for another officer's campaign or one that doesn't exist; 400 without a version (R1)", async () => {
