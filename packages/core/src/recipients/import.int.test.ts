@@ -82,6 +82,14 @@ describe('jobs:import', () => {
     expect(deleted).toContain(late.key);
   });
 
+  it('a campaign deleted while its file was checked takes no file: the import is superseded and its rows go (SA-68 §3)', async () => {
+    const { id } = await upload('recipient\na@example.com');
+    await q(`UPDATE campaigns SET deleted_at = now() WHERE id = $1`, [campaign]);
+    await runImport(deps, id);
+    expect((await imp(id)).status).toBe('superseded');
+    expect(await rows(id)).toEqual([]);
+  });
+
   it('flags row problems, keeps spreadsheet row numbers, then flips to ready and deletes the file', async () => {
     const csv = [
       '﻿Recipient,Na​me,Clinic', // row 1: BOM, zero-width space, capitals (legacy header rule)
@@ -272,7 +280,7 @@ describe('enqueueImport (R3, D-084 (6))', () => {
 describe('jobs:import, protected campaign', () => {
   const HEADER = 'recipient,id,salt,iterations,verifier,payload';
   const b64 = (n: number, c = 'A') => c.repeat(n);
-  const sealedLine = (recipient: string, id = crypto.randomUUID(), iterations = 600000, payload = `v2.${b64(16)}.${b64(40, 'B')}`) =>
+  const sealedLine = (recipient: string, id: string = crypto.randomUUID(), iterations = 600000, payload = `v2.${b64(16)}.${b64(40, 'B')}`) =>
     [recipient, id, b64(22), iterations, b64(43, 'C'), payload].join(',');
   const pdeps = () => ({ ...deps, appOrigin: 'https://pw.example.gov.sg' });
   const messages = (id: number) => q(`SELECT id, campaign_id, payload, password_hash, kdf_params FROM protected_messages WHERE import_id = $1 ORDER BY id`, [id]);
