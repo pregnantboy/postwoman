@@ -887,3 +887,25 @@ row is gone, so the time appears once.
 
 Ruled (D-161): after Sent the sync line reads "Results can take a few hours to arrive. Updates every minute. Updated
 11:20:14 am SGT" with Refresh; the separate "numbers may still change" sentence is gone.
+
+## UX-72 (part): fallback values (S-038, D-160)
+
+`editor.html` states `fallback`, `link-fallback`, `image-fallback`, `fallback-flagged`; `recipients.html` states
+`review-fallback`, `review-fallback-missing`. Shots `shots/editor-<state>-*.jpg`, `shots/recipients-<state>-*.jpg`.
+
+- **(a) The chip.** `{{name|there}}` is one field chip, drawn exactly as typed: `{{name` and `}}` in the chip's navy 600,
+  `|there` in the same chip at weight 400. One look in the editor, the subject, the campaign page and the review, so the
+  officer always sees the fallback where they wrote it. A fallback field is never drawn as unknown (dashed danger), because a
+  missing column is met (D-160 (1)). If the same field is also used without a fallback, it's required, and plain
+  `{{name}}` chips follow the existing rules.
+- **(b) Review: yes, list it.** The field check shows a fallback-only field so the officer sees what those rows get:
+  - Column present, some rows empty: check mark, "`{{name|there}}` **120 rows empty**. They see “there”." plus Download (CSV).
+    Not a warning, because nothing is wrong.
+  - Column present and full: check mark and the chip, as any field.
+  - Column missing: info mark, "`{{name|there}}` Not in your file, so everyone sees “there”."
+  - A column used this way is listed here, so it doesn't appear again under "other columns".
+- **(c) Blocker copy.** In the link and image dialogs, the field error above Web address or Image address reads:
+  "Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the address." Insert is held until it's fixed. In
+  saved content (paste, legacy HTML: save never strips, D-160 (2)), the link is drawn in danger with a wavy underline, and the
+  message flag reads "Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the link “Book your slot”." For an
+  image: "… from the image “<alt text>”." Send and test are held with the existing "Fix the flagged section first: Message."

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recipients - Postman</title>
 <meta name="description" content="Recipients on the campaign page (D-118): choosing a mailing list or a CSV file, every file error, and the review in a side panel.">
-<meta name="states" content="choose-list choose-loading choose-error choose-nolists upload upload-replace err-excel err-type err-size err-column review-list review review-invalid review-zero review-missing review-keep-error review-kept review-find">
+<meta name="states" content="choose-list choose-loading choose-error choose-nolists upload upload-replace err-excel err-type err-size err-column review-list review review-invalid review-zero review-missing review-keep-error review-kept review-find review-fallback review-fallback-missing">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -171,6 +171,8 @@
   .nw { white-space: nowrap; }
   .invalid { display: grid; gap: var(--space-xs); }
   .invalid h3 { font-size: var(--text-md); }
+  .field .fb { font-weight: 400; }
+  .fields .opt .icon { color: var(--color-accent); }
   .keep { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-sm); align-items: start; padding: var(--space-md); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
   .keep input { accent-color: var(--color-accent); width: 20px; height: 20px; margin: var(--space-3xs) 0 0; }
   .keep label { font-weight: 600; }
@@ -429,7 +431,7 @@
       <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" data-show="choose-loading choose-error">Use this list</button></div></div>
   </section>
 </div>
-<div class="scrim scrim--drawer" data-show="review-list review review-invalid review-zero review-missing review-keep-error review-kept review-find">
+<div class="scrim scrim--drawer" data-show="review-list review review-invalid review-zero review-missing review-keep-error review-kept review-find review-fallback review-fallback-missing">
   <section class="drawer" role="dialog" aria-modal="true" aria-labelledby="rv-title" tabindex="-1">
     <header class="drawer__head">
       <h2 class="title" id="rv-title">Recipients</h2>
@@ -475,7 +477,9 @@
 
         <h2>Fields in your message</h2>
         <ul class="fields">
-          <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><span class="field">{{name}}</span> </span></li>
+          <li data-hide="review-fallback review-fallback-missing"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><span class="field">{{name}}</span> </span></li>
+          <li data-show="review-fallback"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><span class="field">{{name<span class="fb">|there</span>}}</span> <strong>120 rows empty</strong>. They see “there”. <a class="link" href="#">Download (CSV)</a></span></li>
+          <li class="opt" data-show="review-fallback-missing"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><span><span class="field">{{name<span class="fb">|there</span>}}</span> Not in your file, so everyone sees “there”.</span></li>
           <li><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><span class="field">{{clinic}}</span></span></li>
           <li class="warn" data-hide="review-missing"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span><span class="field">{{date}}</span> <strong>41 rows empty</strong>. <a class="link" href="#">Download (CSV)</a></span></li>
           <li class="bad" data-show="review-missing"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span><span class="field">date</span> <strong>not in your file</strong>. Add the column and upload again, or <a class="link" href="#">edit the message</a>.</span></li>

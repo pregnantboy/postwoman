@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flu jab reminder, Oct 2026 - Postman</title>
 <meta name="description" content="The message editor (UX-52): toolbar states, the link, image and table dialogs, and a flagged image from a host outside the allow-list (S-033, D-134).">
-<meta name="states" content="toolbar toolbar-table unavailable-tip menu-style menu-colour editor-loading link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error image-flagged">
+<meta name="states" content="toolbar toolbar-table unavailable-tip menu-style menu-colour editor-loading link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error image-flagged fallback link-fallback image-fallback fallback-flagged">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -141,6 +141,8 @@
   .mtable tr:nth-child(2) td:first-child { background: var(--color-accent-soft); }
   .img-box--bad { display: inline-flex; gap: var(--space-xs); width: auto; height: 6rem; padding: 0 var(--space-lg); color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); font-weight: 600; }
   .img-box--bad .icon { width: 16px; height: 16px; }
+  .field .fb { font-weight: 400; }
+  .bad-link { color: var(--color-bad); text-decoration: underline wavy var(--color-bad); text-underline-offset: 0.2em; background: var(--color-bad-soft); font-weight: 600; }
   /* The editor's dialogs: a native <dialog> (focus return keeps the caret), drawn as the app's sheet */
   .sheet--rte { animation: sheet-in var(--dur-short) var(--ease-out); }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(8px); } }
@@ -160,7 +162,7 @@
     <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
   </div>
 </header>
-<main id="main" class="container" data-inert-in="link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error image-flagged">
+<main id="main" class="container" data-inert-in="link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error image-flagged link-fallback image-fallback">
   <a class="back link" href="list.html">Back to campaigns</a>
   <div class="desk">
   <article class="letter" aria-labelledby="camp-h">
@@ -170,11 +172,11 @@
       <div class="letter__tools">
         <div class="tool__row">
           <a class="btn" href="preview-test.html#preview" aria-describedby="test-line"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
-          <button class="btn btn--primary" type="button" aria-describedby="send-hint" data-show="toolbar toolbar-table unavailable-tip menu-style menu-colour editor-loading link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
-          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-show="image-flagged"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+          <button class="btn btn--primary" type="button" aria-describedby="send-hint" data-show="toolbar toolbar-table unavailable-tip menu-style menu-colour editor-loading link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error fallback link-fallback image-fallback"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-show="image-flagged fallback-flagged"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
         </div>
-        <p class="visually-hidden" id="send-hint" data-show="toolbar toolbar-table unavailable-tip menu-style menu-colour editor-loading link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error">You’ll see a summary before anything is sent.</p>
-        <p class="tool__line why" id="send-why" data-show="image-flagged">Fix the flagged section first: Message.</p>
+        <p class="visually-hidden" id="send-hint" data-show="toolbar toolbar-table unavailable-tip menu-style menu-colour editor-loading link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error fallback link-fallback image-fallback">You’ll see a summary before anything is sent.</p>
+        <p class="tool__line why" id="send-why" data-show="image-flagged fallback-flagged">Fix the flagged section first: Message.</p>
         <p class="tool__line" id="test-line">No test sent yet. Recommended.</p>
       </div>
     </header>
@@ -267,7 +269,7 @@
           <span class="tb-end">
             <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button><span class="tb-loading" role="status">Loading editor…</span>
           </span>
-        </div></div><div class="tbwrap" data-show="link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error image-flagged"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+        </div></div><div class="tbwrap" data-show="link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error image-flagged fallback link-fallback image-fallback fallback-flagged"><div class="toolbar" role="toolbar" aria-label="Message formatting">
           <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
           <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="true" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
           <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
@@ -280,7 +282,8 @@
           </span>
         </div></div>
         <p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="image-flagged"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Replace the image from evil.example. Images can only come from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg, at an address starting with https://.</span></p>
-        <div class="editor" data-show="toolbar unavailable-tip menu-style menu-colour link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"><p><strong>Dear <span class="field">{{name}}</span>,</strong></p>
+        <p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="fallback-flagged"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the link “Book your slot”.</span></p>
+        <div class="editor" data-show="toolbar unavailable-tip menu-style menu-colour link-add link-edit link-error image-add image-host image-format image-alt image-decorative table-add table-error link-fallback image-fallback" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"><p><strong>Dear <span class="field">{{name}}</span>,</strong></p>
           <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
           <h3>What to bring</h3>
           <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
@@ -298,6 +301,15 @@
 </div><div class="editor" data-show="image-flagged" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true" aria-describedby="msg-flag-message" aria-invalid="true"><p><strong>Dear <span class="field">{{name}}</span>,</strong></p>
           <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
           <p><span class="img-box img-box--bad" role="img" aria-label="Image from evil.example, not allowed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Image from evil.example</span></p>
+          <h3>What to bring</h3>
+          <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          <p>Ministry of Health</p></div><div class="editor" data-show="fallback" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"><p><strong>Dear <span class="field">{{name<span class="fb">|there</span>}}</span>,</strong></p>
+          <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
+          <h3>What to bring</h3>
+          <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
+          <p>Ministry of Health</p></div><div class="editor" data-show="fallback-flagged" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true" aria-describedby="msg-flag-message" aria-invalid="true"><p><strong>Dear <span class="field">{{name}}</span>,</strong></p>
+          <p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p>
+          <p><a class="bad-link" href="#" aria-invalid="true" title="">Book your slot</a> at least a day ahead.</p>
           <h3>What to bring</h3>
           <ul><li>Your NRIC</li><li>Your appointment letter (this email is enough)</li></ul>
           <p>Ministry of Health</p></div>
@@ -324,10 +336,22 @@
     <div class="sheet__body"><div class="field-row"><label for="rte-text-x">Link text</label><p class="hint" id="rte-text-x-hint">Leave blank to show the address</p><input class="input" id="rte-text-x" type="text" value="HealthHub" aria-describedby="rte-text-x-hint"></div><div class="field-row"><label for="rte-url-x">Web address</label><p class="hint" id="rte-url-x-hint">Or a field, such as {{link}}</p><p class="err" id="rte-url-x-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Enter a web address or a field.</span></p><input class="input" id="rte-url-x" type="text" value="" aria-describedby="rte-url-x-hint rte-url-x-err" aria-invalid="true"></div></div>
     <div class="sheet__foot"><div class="end"><button class="btn" type="button">Cancel</button><button class="btn btn--primary" type="submit">Insert link</button></div></div>
   </section>
+</div><div class="scrim" data-show="link-fallback">
+  <section class="sheet sheet--narrow sheet--rte" role="dialog" aria-modal="true" aria-labelledby="rte-dialog-title-link-fallback">
+    <header><h2 class="title" id="rte-dialog-title-link-fallback">Add link</h2></header>
+    <div class="sheet__body"><div class="field-row"><label for="rte-text-f">Link text</label><p class="hint" id="rte-text-f-hint">Leave blank to show the address</p><input class="input" id="rte-text-f" type="text" value="Book your slot" aria-describedby="rte-text-f-hint"></div><div class="field-row"><label for="rte-url-f">Web address</label><p class="hint" id="rte-url-f-hint">Or a field, such as {{link}}</p><p class="err" id="rte-url-f-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the address.</span></p><input class="input" id="rte-url-f" type="text" value="{{booking_link|https://go.gov.sg/flu}}" aria-describedby="rte-url-f-hint rte-url-f-err" aria-invalid="true"></div></div>
+    <div class="sheet__foot"><div class="end"><button class="btn" type="button">Cancel</button><button class="btn btn--primary" type="submit">Insert link</button></div></div>
+  </section>
 </div><div class="scrim" data-show="image-add">
   <section class="sheet sheet--narrow sheet--rte" role="dialog" aria-modal="true" aria-labelledby="rte-dialog-title-image-add">
     <header><h2 class="title" id="rte-dialog-title-image-add">Add image</h2></header>
     <div class="sheet__body"><div class="field-row"><label for="rte-src-image-add">Image address</label><p class="hint" id="rte-src-image-add-hint">Upload the image to file.go.gov.sg and paste its link here</p><input class="input" id="rte-src-image-add" type="url" value="" aria-describedby="rte-src-image-add-hint" autofocus></div><div class="field-row"><label for="rte-alt-image-add">Alt text</label><p class="hint" id="rte-alt-image-add-hint">What the image shows, for people who can’t see it</p><input class="input" id="rte-alt-image-add" type="text" value="" aria-describedby="rte-alt-image-add-hint"></div><label class="check"><input type="checkbox" id="rte-dec-image-add">The image is decorative (no alt text)</label><div class="field-row"><label for="rte-ilink-image-add">Link to (optional)</label><p class="hint" id="rte-ilink-image-add-hint">A web address or a field</p><input class="input" id="rte-ilink-image-add" type="text" value="" aria-describedby="rte-ilink-image-add-hint"></div></div>
+    <div class="sheet__foot"><div class="end"><button class="btn" type="button">Cancel</button><button class="btn btn--primary" type="submit">Insert image</button></div></div>
+  </section>
+</div><div class="scrim" data-show="image-fallback">
+  <section class="sheet sheet--narrow sheet--rte" role="dialog" aria-modal="true" aria-labelledby="rte-dialog-title-image-fallback">
+    <header><h2 class="title" id="rte-dialog-title-image-fallback">Add image</h2></header>
+    <div class="sheet__body"><div class="field-row"><label for="rte-src-image-fallback">Image address</label><p class="hint" id="rte-src-image-fallback-hint">Upload the image to file.go.gov.sg and paste its link here</p><p class="err" id="rte-src-image-fallback-err"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Fallbacks work in text only. Remove “|https://file.go.gov.sg/flu-poster-2026.png” from the address.</span></p><input class="input" id="rte-src-image-fallback" type="url" value="{{poster|https://file.go.gov.sg/flu-poster-2026.png}}" aria-describedby="rte-src-image-fallback-hint rte-src-image-fallback-err" aria-invalid="true"></div><div class="field-row"><label for="rte-alt-image-fallback">Alt text</label><p class="hint" id="rte-alt-image-fallback-hint">What the image shows, for people who can’t see it</p><input class="input" id="rte-alt-image-fallback" type="text" value="Flu jab poster" aria-describedby="rte-alt-image-fallback-hint"></div><label class="check"><input type="checkbox" id="rte-dec-image-fallback">The image is decorative (no alt text)</label><div class="field-row"><label for="rte-ilink-image-fallback">Link to (optional)</label><p class="hint" id="rte-ilink-image-fallback-hint">A web address or a field</p><input class="input" id="rte-ilink-image-fallback" type="text" value="" aria-describedby="rte-ilink-image-fallback-hint"></div></div>
     <div class="sheet__foot"><div class="end"><button class="btn" type="button">Cancel</button><button class="btn btn--primary" type="submit">Insert image</button></div></div>
   </section>
 </div><div class="scrim" data-show="image-host">

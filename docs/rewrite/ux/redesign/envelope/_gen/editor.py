@@ -10,9 +10,11 @@ STATES = ['toolbar', 'toolbar-table', 'unavailable-tip', 'menu-style', 'menu-col
           'link-add', 'link-edit', 'link-error',
           'image-add', 'image-host', 'image-format', 'image-alt', 'image-decorative',
           'table-add', 'table-error',
-          'image-flagged']
+          'image-flagged',
+          # UX-72 (S-038, D-160): a field with a fallback; a fallback in a link or image address (dialog error, and saved content flagged)
+          'fallback', 'link-fallback', 'image-fallback', 'fallback-flagged']
 # D-134 (1): save never rejects; a foreign image saves and becomes a message problem that blocks test and send.
-REJECTED = ['image-flagged']
+REJECTED = ['image-flagged', 'fallback-flagged']
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 HOSTS = 'file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg'
 
@@ -65,10 +67,15 @@ BODY_TABLE = BODY_OK.replace('<p>Ministry of Health</p>', '''<h3>Clinic hours</h
           <p>Ministry of Health</p>''')
 BODY_BAD = BODY_OK.replace('<h3>What to bring</h3>', f'<p>{BAD_IMG}</p>\n          <h3>What to bring</h3>')
 BODIES = {s: BODY_OK for s in STATES}
+# The fallback is drawn inside the chip at regular weight, exactly as typed, so it reads as part of the field.
+FB = '<span class="field">{{name<span class="fb">|there</span>}}</span>'
+BODIES['fallback'] = BODY_OK.replace(f"Dear {F('name')},", f"Dear {FB},")
+FB_LINK = 'https://go.gov.sg/flu'
+BAD_LINK = f'<a class="bad-link" href="#" aria-invalid="true" title="">Book your slot</a>'
+BODIES['fallback-flagged'] = BODY_OK.replace('<h3>What to bring</h3>', f'<p>{BAD_LINK} at least a day ahead.</p>\n          <h3>What to bring</h3>')
 BODIES['toolbar-table'] = BODY_TABLE
 BODIES['editor-loading'] = BODY_OK + '\n'  # its own block: the idle body has its own role and tabindex
-for s in REJECTED:
-    BODIES[s] = BODY_BAD
+BODIES['image-flagged'] = BODY_BAD
 
 
 def by_look(table, wrap):
@@ -94,6 +101,7 @@ bodies = by_look(BODIES, body_block)
 
 FLAG = {  # D-134 (4), one copy function in contracts
     'image-flagged': f'Replace the image from evil.example. Images can only come from {HOSTS}, at an address starting with https://.',
+    'fallback-flagged': f'Fallbacks work in text only. Remove “|{FB_LINK}” from the link “Book your slot”.',
 }
 flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())
 
@@ -141,7 +149,9 @@ DIALOGS = ''.join([
     dialog('link-edit', 'Edit link', 'Save link', fr('rte-url-e', 'Web address', 'Or a field, such as {{link}}', value='https://www.healthhub.sg') +
            '<p><button class="btn btn--sm" type="button">Remove link</button></p>'),
     dialog('link-error', 'Add link', 'Insert link', fr('rte-text-x', 'Link text', 'Leave blank to show the address', value='HealthHub') + fr('rte-url-x', 'Web address', 'Or a field, such as {{link}}', 'Enter a web address or a field.')),
+    dialog('link-fallback', 'Add link', 'Insert link', fr('rte-text-f', 'Link text', 'Leave blank to show the address', value='Book your slot') + fr('rte-url-f', 'Web address', 'Or a field, such as {{link}}', 'Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the address.', '{{booking_link|https://go.gov.sg/flu}}')),
     image('image-add'),
+    image('image-fallback', '{{poster|https://file.go.gov.sg/flu-poster-2026.png}}', 'Fallbacks work in text only. Remove “|https://file.go.gov.sg/flu-poster-2026.png” from the address.', 'Flu jab poster'),
     image('image-host', 'https://evil.example/poster.png', f'This image is on evil.example. Images can only come from {HOSTS}.', 'Flu jab poster'),
     image('image-format', 'flu-poster.png', 'Enter the full image address, starting with https://.', 'Flu jab poster'),
     image('image-alt', SRC, '', '', 'Describe the image, or tick “The image is decorative”.'),
@@ -204,6 +214,8 @@ CSS = v4.CSS + '''
   .mtable tr:nth-child(2) td:first-child { background: var(--color-accent-soft); }
   .img-box--bad { display: inline-flex; gap: var(--space-xs); width: auto; height: 6rem; padding: 0 var(--space-lg); color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); font-weight: 600; }
   .img-box--bad .icon { width: 16px; height: 16px; }
+  .field .fb { font-weight: 400; }
+  .bad-link { color: var(--color-bad); text-decoration: underline wavy var(--color-bad); text-underline-offset: 0.2em; background: var(--color-bad-soft); font-weight: 600; }
   /* The editor's dialogs: a native <dialog> (focus return keeps the caret), drawn as the app's sheet */
   .sheet--rte { animation: sheet-in var(--dur-short) var(--ease-out); }
   @keyframes sheet-in { from { opacity: 0; transform: translateY(8px); } }

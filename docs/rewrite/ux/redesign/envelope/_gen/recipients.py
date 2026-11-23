@@ -6,13 +6,15 @@ ERRS = {
     'err-size': ('flu-oct.csv is 240 MB. The limit is 200 MB.', 'Delete unused columns, or split it into 2 files.'),
     'err-column': ('No recipient column', 'Rename the email column (now “Email”) to <strong>recipient</strong>, then upload again.'),
 }
-STATES = ['choose-list', 'choose-loading', 'choose-error', 'choose-nolists', 'upload', 'upload-replace'] + list(ERRS) + ['review-list', 'review', 'review-invalid', 'review-zero', 'review-missing', 'review-keep-error', 'review-kept', 'review-find']
+STATES = ['choose-list', 'choose-loading', 'choose-error', 'choose-nolists', 'upload', 'upload-replace'] + list(ERRS) + ['review-list', 'review', 'review-invalid', 'review-zero', 'review-missing', 'review-keep-error', 'review-kept', 'review-find',
+          # UX-72 (S-038, D-160 (1)): a field used only with a fallback, listed as met, with what those rows get
+          'review-fallback', 'review-fallback-missing']
 E = ' '.join(ERRS)
 
 errs = ''.join(f'''
       <div class="note note--error" role="alert" tabindex="-1" data-show="{k}">{WARN}<div><p><strong>{t}</strong></p><p>{d}</p>{'<button class="btn btn--sm" type="button">Try again</button>' if k == 'err-network' else ''}</div></div>''' for k, (t, d) in ERRS.items())
 
-RV = 'review-list review review-invalid review-zero review-missing review-keep-error review-kept review-find'
+RV = 'review-list review review-invalid review-zero review-missing review-keep-error review-kept review-find review-fallback review-fallback-missing'
 LEFT = [('312', 'Invalid addresses', 'We can’t send to these. Fix them in your file and upload it again, or send without them.', '<button class="link nw" type="button" aria-expanded="false" aria-controls="invalid-rows" data-hide="review-invalid">View</button><button class="link nw" type="button" aria-expanded="true" aria-controls="invalid-rows" data-show="review-invalid">Hide</button>', 'None. Every address can receive email.'),
         ('48', '<span data-hide="review-kept">Repeated addresses removed</span><span data-show="review-kept">Repeated addresses kept</span>', '<span data-hide="review-kept">Each person gets one email.</span><span data-show="review-kept">These people get one email per row.</span>', '<a class="link" href="#">Download (CSV)</a>', 'None in your file.'),
         ('27', '<span data-hide="review-list">Unsubscribed</span><span data-show="review-list">Unsubscribed from this list</span>', '<span data-hide="review-list">They unsubscribed from an email you sent before, so they won’t get this one.</span><span data-show="review-list">They used the unsubscribe link in an email sent to this list.</span>', '<a class="link" href="#">Download (CSV)</a>', 'None in your file.'),
@@ -123,7 +125,9 @@ dialog = f'''<div class="scrim" data-show="{CH} {FILE}">
 
         <h2>Fields in your message</h2>
         <ul class="fields">
-          <li>{CHECK}<span><span class="field">{{{{name}}}}</span> </span></li>
+          <li data-hide="review-fallback review-fallback-missing">{CHECK}<span><span class="field">{{{{name}}}}</span> </span></li>
+          <li data-show="review-fallback">{CHECK}<span><span class="field">{{{{name<span class="fb">|there</span>}}}}</span> <strong>120 rows empty</strong>. They see “there”. <a class="link" href="#">Download (CSV)</a></span></li>
+          <li class="opt" data-show="review-fallback-missing">{INFO}<span><span class="field">{{{{name<span class="fb">|there</span>}}}}</span> Not in your file, so everyone sees “there”.</span></li>
           <li>{CHECK}<span><span class="field">{{{{clinic}}}}</span></span></li>
           <li class="warn" data-hide="review-missing">{WARN}<span><span class="field">{{{{date}}}}</span> <strong>41 rows empty</strong>. <a class="link" href="#">Download (CSV)</a></span></li>
           <li class="bad" data-show="review-missing">{WARN}<span><span class="field">date</span> <strong>not in your file</strong>. Add the column and upload again, or <a class="link" href="#">edit the message</a>.</span></li>
@@ -201,6 +205,8 @@ CSS = bcss + '''
   .nw { white-space: nowrap; }
   .invalid { display: grid; gap: var(--space-xs); }
   .invalid h3 { font-size: var(--text-md); }
+  .field .fb { font-weight: 400; }
+  .fields .opt .icon { color: var(--color-accent); }
   .keep { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-sm); align-items: start; padding: var(--space-md); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
   .keep input { accent-color: var(--color-accent); width: 20px; height: 20px; margin: var(--space-3xs) 0 0; }
   .keep label { font-weight: 600; }
