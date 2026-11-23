@@ -34,8 +34,14 @@ const workers = ROLES[role].map((queue) =>
         imports: { db, pool, uploads: createUploadSource(config), appOrigin: config.APP_ORIGIN },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
         reconcile: { db, jobs: jobsQueue, send: sendQueue, startsPaused: config.SEND_STARTS_PAUSED },
-        // The report digest: rl:ses:other on its own client, not the blocking one (S-062).
-        retention: { mailer: createSesMailer(config, createRedis(config.REDIS_URL)), appOrigin: config.APP_ORIGIN, allowlist: config.RECIPIENT_ALLOWLIST },
+        // System mail (the report digest, jobs:notify, key reminders): rl:ses:other on its own client, not the blocking one (S-062, S-058, S-081).
+        retention: {
+          mailer: createSesMailer(config, createRedis(config.REDIS_URL)),
+          appOrigin: config.APP_ORIGIN,
+          allowlist: config.RECIPIENT_ALLOWLIST,
+          guideUrl: config.GUIDE_URL,
+          filesOrigin: config.FILES_PUBLIC_ORIGIN,
+        },
         logger,
       })
     : createSendWorker({
@@ -48,6 +54,7 @@ const workers = ROLES[role].map((queue) =>
           ses: delivery.createCampaignSes(config),
           mailFrom: config.MAIL_FROM,
           appOrigin: config.APP_ORIGIN,
+          filesOrigin: config.FILES_PUBLIC_ORIGIN,
           tokenKeys: suppression.parseTokenKeys(config.UNSUBSCRIBE_TOKEN_KEYS),
           configurationSet: config.SES_CONFIGURATION_SET_TRACKING,
           allowlist: config.RECIPIENT_ALLOWLIST,

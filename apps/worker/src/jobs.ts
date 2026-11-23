@@ -1,11 +1,11 @@
 import { WorkerPro, type JobPro } from '@taskforcesh/bullmq-pro';
 import type { Logger } from 'pino';
-import { campaigns, delivery, JOBS_QUEUE, lists, recipients, transactional, type JobsQueue, type Redis } from '@postwoman/core';
+import { campaigns, delivery, JOBS_QUEUE, lists, notifications, recipients, transactional, type JobsQueue, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 /**
  * The `jobs` queue worker (worker-jobs, arch §4.3): imports, materialise, the reconciler, scheduled starts
- * (S-054), stop-run and the nightly redaction and weekly report digest (S-055, S-062); the rest join as they land. Job data carries ids only; logs name the job, never rows or
+ * (S-054), stop-run, the nightly redaction and weekly report digest (S-055, S-062) and system emails (S-058, S-081); the rest join as they land. Job data carries ids only; logs name the job, never rows or
  * file names (IE-21).
  */
 export function createJobsWorker({
@@ -20,8 +20,8 @@ export function createJobsWorker({
   imports: recipients.ImportDeps;
   materialise: delivery.MaterialiseDeps;
   reconcile: delivery.ReconcileDeps;
-  /** The report digest's mail; absent, the digest isn't processed (tests that don't need it). */
-  retention?: Omit<Parameters<typeof delivery.sendReportDigest>[0], 'db'>;
+  /** System mail (the report digest, jobs:notify); absent, neither is processed (tests that don't need it). */
+  retention?: Omit<Parameters<typeof delivery.sendReportDigest>[0], 'db'> & { guideUrl: string; filesOrigin: string };
   logger: Logger;
 }) {
   const worker = new WorkerPro(
@@ -65,6 +65,14 @@ export function createJobsWorker({
         if (failed) logger.error({ officers: failed }, 'report digest: some sends failed');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'report_digest' });
       }
+      if (job.name === notifications.NOTIFY_JOB && retention) return notifyTick({ db: reconcile.db, pool: imports.pool, ...retention }, logger);
+      if (job.name === notifications.API_KEY_EXPIRY_JOB && retention) {
+        const { sent, failed } = await notifications.sendExpiryReminders({ db: reconcile.db, ...retention });
+        for (const [stage, n] of Object.entries(sent)) metric(logger, 'worker-jobs', 'api_key_reminders_sent', n, { stage });
+        // Counts only, no address or key (IE-21). Those keys are tried again tomorrow.
+        if (failed) logger.error({ keys: failed }, 'api key expiry reminders: some sends failed');
+        return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'api_key_expiry' });
+      }
       if (job.name === PARTITION_JOB) {
         // pg_partman makes the coming deliveries/delivery_events partitions ahead (arch §5.2, infra.md §9).
         await imports.pool.query('SELECT ops.run_partition_maintenance()');
@@ -97,7 +105,8 @@ export const PARTITION_JOB = 'partition_maintenance';
  * BullMQ job schedulers (arch §7.2), one per type, upserted when a jobs-role worker starts and every 5 minutes
  * after (main.ts), so a Redis flush heals without a restart (SA-60 §3): the reconciler every minute (SA-30
  * P-10), scheduled starts every 15 s (S-054), partition maintenance every hour (its heartbeat alarms after
- * 2 h), redaction at 03:00 and the report digest Mondays 09:00, in SGT (infra.md §1.3 item 7).
+ * 2 h), redaction at 03:00, API key expiry reminders at 08:00 and the report digest Mondays 09:00, in SGT (infra.md
+ * §1.3 item 7, §1.5 item 9), and jobs:notify every minute (SA-68 §7).
  */
 export async function scheduleJobs(jobs: JobsQueue) {
   const opts = { removeOnComplete: true, removeOnFail: true };
@@ -107,6 +116,24 @@ export async function scheduleJobs(jobs: JobsQueue) {
   await jobs.upsertJobScheduler('partition-maintenance', { every: 3_600_000 }, { name: PARTITION_JOB, opts });
   await jobs.upsertJobScheduler('redaction', sgt('0 3 * * *'), { name: delivery.REDACTION_JOB, opts });
   await jobs.upsertJobScheduler('report-digest', sgt('0 9 * * 1'), { name: delivery.REPORT_DIGEST_JOB, opts });
+  await jobs.upsertJobScheduler('notify', { every: 60_000 }, { name: notifications.NOTIFY_JOB, opts });
+  await jobs.upsertJobScheduler('api-key-expiry', sgt('0 8 * * *'), { name: notifications.API_KEY_EXPIRY_JOB, opts });
+}
+
+/**
+ * One jobs:notify tick (S-058, S-035; SA-68 §7): completion emails, failed starts and BCC copies. The heartbeat
+ * after every tick, one that found the lock taken or nothing due included; it alarms when missing 5 minutes (IE-59).
+ */
+async function notifyTick(deps: notifications.NotifyDeps, logger: Logger) {
+  const r = await notifications.notifyTick(deps);
+  if (r.sent || r.skipped) logger.info({ sent: r.sent, skipped: r.skipped }, 'notify: system emails');
+  // Counts only: an officer's address never goes in a log (IE-21). Failed ones are tried again next tick.
+  if (r.failed) logger.warn({ failed: r.failed }, 'notify: some sends failed');
+  if (r.gaveUp) {
+    logger.error({ gaveUp: r.gaveUp }, 'notify: gave up after 2 days of failed sends');
+    metric(logger, 'worker-jobs', 'notify_gave_up', r.gaveUp);
+  }
+  metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'notify' });
 }
 
 /** One tick plus its metrics (infra.md §7.1); the heartbeat only after it succeeded, so a missing one alarms. */

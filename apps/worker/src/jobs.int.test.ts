@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { QueuePro } from '@taskforcesh/bullmq-pro';
-import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, JOBS_QUEUE, recipients, runMigrations } from '@postwoman/core';
+import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, JOBS_QUEUE, notifications, recipients, runMigrations } from '@postwoman/core';
 import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -101,7 +101,7 @@ describe('jobs worker', () => {
     }
   });
 
-  it('schedules the reconciler (every minute), scheduled starts (15 s), partition maintenance (hourly), redaction and the report digest (SGT); a maintenance run heartbeats (FE-50, IE-25, S-062)', { timeout: 60_000 }, async () => {
+  it('schedules the reconciler (every minute), scheduled starts (15 s), partition maintenance (hourly), redaction, the report digest and key expiry reminders (SGT), notify (every minute); a maintenance run heartbeats (FE-50, IE-25, S-062, S-058, S-081)', { timeout: 60_000 }, async () => {
     const connection = createRedis(redisUrl, { blocking: true });
     const producer = createRedis(redisUrl);
     const jobs = createJobsQueue(producer);
@@ -114,6 +114,7 @@ describe('jobs worker', () => {
       materialise: { db: app.db, send, chunkSize: 50 },
       reconcile: { db: app.db, jobs, send },
       imports: { db: app.db, pool: app.pool, uploads: { get: async () => null, delete: async () => undefined } },
+      retention: { mailer: { send: async () => undefined }, appOrigin: 'https://pw.example.gov.sg', allowlist: null, guideUrl: 'https://guide.example.gov.sg', filesOrigin: 'https://files.example.gov.sg' },
     });
     try {
       await scheduleJobs(jobs);
@@ -122,9 +123,11 @@ describe('jobs worker', () => {
       // Upserted, not duplicated, on every start and every 5 minutes (SA-60 §3): the cron ones keep their next run.
       await scheduleJobs(jobs);
       expect(await cronNext()).toEqual(before);
-      expect((await jobs.getDelayed()).filter((j) => /redaction|report-digest/.test(j.repeatJobKey ?? ''))).toHaveLength(2);
+      expect((await jobs.getDelayed()).filter((j) => /redaction|report-digest|api-key-expiry/.test(j.repeatJobKey ?? ''))).toHaveLength(3);
       const schedulers = await jobs.getJobSchedulers();
       expect(schedulers.map((j) => [j.key, j.every ?? `${j.pattern} ${j.tz}`]).sort()).toEqual([
+        ['api-key-expiry', '0 8 * * * Asia/Singapore'],
+        ['notify', 60_000],
         ['partition-maintenance', 3_600_000],
         ['reconciler', 60_000],
         ['redaction', '0 3 * * * Asia/Singapore'],
@@ -136,6 +139,12 @@ describe('jobs worker', () => {
       expect(lines.some((l) => l.event === 'job_heartbeat' && l.job === 'partition_maintenance')).toBe(true);
       // The reconciler ran too (its first scheduled run is immediate) and beat.
       await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'reconciler'));
+      // notify's first run is immediate too, and beats with nothing due (its alarm is 5 minutes missing, IE-59).
+      await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'notify'));
+      expect(lines.some((l) => l.event === 'job_heartbeat' && l.job === 'notify')).toBe(true);
+      await jobs.add(notifications.API_KEY_EXPIRY_JOB, {}, { removeOnComplete: true });
+      await until(async () => lines.some((l) => l.event === 'job_heartbeat' && l.job === 'api_key_expiry'));
+      expect(lines.some((l) => l.event === 'job_heartbeat' && l.job === 'api_key_expiry')).toBe(true);
       expect(lines.filter((l) => l.msg === 'job failed')).toEqual([]);
     } finally {
       await worker.close();
@@ -143,6 +152,8 @@ describe('jobs worker', () => {
       await jobs.removeJobScheduler('partition-maintenance');
       await jobs.removeJobScheduler('redaction');
       await jobs.removeJobScheduler('report-digest');
+      await jobs.removeJobScheduler('notify');
+      await jobs.removeJobScheduler('api-key-expiry');
       await jobs.close();
       await send.close();
       connection.disconnect();

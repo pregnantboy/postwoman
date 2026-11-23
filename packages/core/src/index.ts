@@ -32,3 +32,4 @@ export * as delivery from './delivery/index.js';
 export * as suppression from './suppression/index.js';
 export * as transactional from './transactional/index.js';
 export * as protectedEmail from './protected/index.js';
+export * as notifications from './notifications/index.js';
