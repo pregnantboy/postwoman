@@ -169,14 +169,15 @@ these tests only.
 | Route | Answer |
 |---|---|
 | `GET /p/:id` | The unlock page (§6.3). Same page for any id, so it says nothing about whether the id exists. `Cache-Control: no-store`, `Referrer-Policy: no-referrer` |
-| `GET /api/p/:id` | 200 `{ kdf: { alg, iterations, salt } }`; 404 `not_found` for an unknown id or a malformed one. Per-IP limited |
-| `POST /api/p/:id { key }` (`key` = b64url of 32 bytes) | 200 `{ payload }`; 403 `wrong_password { triesLeft }`; 429 `locked { retryAt }` or 429 `rate_limited { retryAt }`; 404 `not_found` |
+| `GET /api/protected/:id` | 200 `{ kdf: { alg, iterations, salt } }`; 404 `not_found` for an unknown id or a malformed one. Per-IP limited |
+| `POST /api/protected/:id { key }` (`key` = b64url of 32 bytes) | 200 `{ payload }`; 403 `wrong_password { triesLeft }`; 429 `locked { retryAt }` or 429 `rate_limited { retryAt }`; 404 `not_found` |
 
 - The verifier check is `timingSafeEqual(sha256(key), password_hash)`. Reads use the writer (arch §5.4: citizen routes).
 - `protected_messages` rows are found by id alone. The campaign's state doesn't matter: a soft-deleted or redacted campaign's
   links keep working (D-049).
-- The id is half a capability. pino-http logs these paths as `/p/:id` and `/api/p/:id` (the id replaced), bodies are never
-  logged (arch §4.2), and no metric or audit row carries an id or key.
+- Logs: request bodies (the key) are never logged (arch §4.2). The id in the path may be logged, as IE-58 item 7 says: it
+  opens nothing without the password, and WAF logs record paths anyway. No metric label or audit row carries an id, key,
+  verifier or payload.
 - No audit rows (citizen reads, as unsubscribe page views). Metrics: `protected_unlock{result=ok|wrong|locked|rate_limited|not_found}`.
 
 ### 6.2 Limits (D-023), in Redis, OTP-style Lua (arch §5.1)
@@ -186,7 +187,7 @@ these tests only.
   answer 429 `locked`. Only then compare. A correct key deletes the tries key. Spending the try before the compare means 100
   parallel guesses still get only 5 compares (legacy OTP read-compare-write let them share a try, arch §5.1).
 - **Per IP:** failed tries (403 and 404) per IP, fixed 15-minute window, limit 100: `rl:unlock:fail:ip:<ip>`. Successes
-  don't count, so citizens behind one mobile-carrier NAT opening their own mail aren't blocked. `GET /api/p/:id` per IP,
+  don't count, so citizens behind one mobile-carrier NAT opening their own mail aren't blocked. `GET /api/protected/:id` per IP,
   limit 300 per 15 minutes: `rl:unlock:kdf:ip:<ip>`. Both answer 429 `rate_limited`. The WAF rate rule in front is IE-58's.
 - What this buys: one message gets at most 5 guesses per 15 minutes, 480 a day. A date of birth alone (about 36,500 values)
   falls in about 76 days of continuous guessing by someone holding the link; DOB plus 4 NRIC characters doesn't fall in any
@@ -202,8 +203,8 @@ these tests only.
   (SGT); 429 rate limited ("Wait a few minutes, then try again", D-148 (3)); link not found; the message.
 - **Showing the message:** the decrypted HTML is sanitised again with the shared allowlist (as legacy re-sanitised), then shown
   in `<iframe sandbox="" srcdoc>` (no scripts, opaque origin), like the email preview (arch §8.2). The page's CSP:
-  `default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src <image hosts as the preview>; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
-  (a `srcdoc` frame inherits it; IE-58 checks it against the uploaded-image host from SA-67).
+  `default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src <the preview's img-src> <FILES_PUBLIC_ORIGIN>; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
+  (a `srcdoc` frame inherits it; `FILES_PUBLIC_ORIGIN` is SA-67's uploaded-image origin).
 - Above the message, the S-072 notice: only trust links that end in `.gov.sg`, and don't share this page's link.
 
 ## 7. Import changes (`packages/core/src/recipients/import.ts`, fullstack-engineer-2)
@@ -276,7 +277,7 @@ Dropping `recipient` is a data-minimisation call: the unlock needs only the id, 
 - M9 Unlock: unknown id and malformed id both 404; a wrong key is 403 with `triesLeft`; the 6th try within 15 minutes is 429
   `locked` even if correct; 100 parallel wrong keys produce exactly 5 compares; a correct key resets the count.
 - M10 Per-IP: the 101st failed unlock from one IP in 15 minutes is 429; successful unlocks don't count.
-- M11 No log line, metric label or audit row contains a protected message id, key, verifier or payload (pino test on `/p/:id` and `/api/p/:id`).
+- M11 No log line contains a key, verifier or payload, and no metric label or audit row a message id (pino test on `POST /api/protected/:id`).
 - M12 The unlock page renders the message only inside a `sandbox=""` iframe, after the allowlist sanitiser; a `<script>` or
   `onerror` in a payload never runs (e2e with a crafted payload).
 - M13 The unlock page loads none of the officer SPA's chunks.
