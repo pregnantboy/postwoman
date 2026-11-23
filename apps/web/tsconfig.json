@@ -17,5 +17,5 @@
       "@postwoman/crypto-protected": ["../../packages/crypto-protected/src/index.ts"]
     }
   },
-  "include": ["src", "e2e", "e2e-stack", "vite.config.ts", "vite.unlock.config.ts", "playwright.config.ts", "playwright.stack.config.ts"]
+  "include": ["src", "e2e", "e2e-stack", "vite.config.ts", "vite.unlock.config.ts", "precompress.ts", "playwright.config.ts", "playwright.stack.config.ts"]
 }

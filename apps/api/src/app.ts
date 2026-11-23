@@ -113,7 +113,7 @@ export function createApp({
       tokenKeys: auth.config.UNSUBSCRIBE_TOKEN_KEYS,
       links: { contact: auth.config.CONTACT_URL, terms: auth.config.TERMS_URL, privacy: auth.config.PRIVACY_URL },
     });
-    protectedRoutes(app, { db: auth.db, redis: auth.redis, spaDir: spa?.dir });
+    protectedRoutes(app, { db: auth.db, redis: auth.redis, spaDir: spa?.dir, filesOrigin: auth.config.FILES_PUBLIC_ORIGIN });
   }
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.

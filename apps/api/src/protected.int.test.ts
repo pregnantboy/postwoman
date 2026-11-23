@@ -25,7 +25,7 @@ const q = async (text: string, params: unknown[] = []) => (await db.pool.query(t
 const logs: string[] = [];
 const H = '<p>Your payslip</p>';
 const spa = mkdtempSync(join(tmpdir(), 'pw-spa-'));
-writeFileSync(join(spa, 'unlock.html'), '<!doctype html><title>Unlock</title>');
+writeFileSync(join(spa, 'unlock.html'), '<!doctype html><meta name="pw-files-origin" content="%FILES_ORIGIN%"><title>Unlock</title>');
 writeFileSync(join(spa, 'index.html'), '<!doctype html><title>Officer</title>');
 
 beforeAll(async () => {
@@ -110,7 +110,9 @@ describe('protected unlock routes (SA-66 §6.1)', () => {
   it('GET /p is the unlock page, not the officer app, with its own CSP, no-store and no referrer', async () => {
     const res = await fetch(`${base}/p?id=${id}&utm_source=mail`);
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain('<title>Unlock</title>');
+    const html = await res.text();
+    expect(html).toContain('<title>Unlock</title>');
+    expect(html).toContain(`content="${config.FILES_PUBLIC_ORIGIN}"`);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('referrer-policy')).toBe('no-referrer');
     const csp = res.headers.get('content-security-policy')!;
@@ -118,5 +120,7 @@ describe('protected unlock routes (SA-66 §6.1)', () => {
     expect(csp).toContain("worker-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toMatch(/script-src[^;]*unsafe/);
+    expect(csp).toContain(`${config.FILES_PUBLIC_ORIGIN}/`);
+    expect(csp).not.toContain('data:');
   });
 });

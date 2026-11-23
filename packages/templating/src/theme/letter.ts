@@ -22,15 +22,16 @@ export const BODY_CSS = `    :root { color-scheme: light; supported-color-scheme
 
 /**
  * A decrypted protected message (already sanitised) as a page in the email's look: the masthead and the body card, no
- * footer (the unlock page has its own notice). For `<iframe sandbox srcdoc>`; `assetOrigin` serves the crest.
+ * footer (the unlock page has its own notice). For `<iframe sandbox srcdoc>`; `assetOrigin` serves the crest; `csp` is the
+ * frame's own policy, the first thing in its head (D-165).
  */
-export function letter(body: string, assetOrigin: string): string {
+export function letter(body: string, assetOrigin: string, csp: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="${csp.replace(/"/g, '&quot;')}">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <base target="_blank">
   <style>
 ${BODY_CSS}    body { margin: 0; background-color: #f6f1e7; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 24px; color: #221d17; }
     .pw-card { max-width: 600px; margin: 0 auto; background-color: #fffcf6; border: 1px solid #e2d8c6; border-radius: 6px; overflow: hidden; }

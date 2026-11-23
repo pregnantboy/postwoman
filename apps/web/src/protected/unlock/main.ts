@@ -1,13 +1,13 @@
 import { open, type KdfParams, type Key } from '@postwoman/crypto-protected';
 import type { ProtectedKdf, ProtectedUnlocked } from '@postwoman/contracts';
-import { letter, sanitiseEmailHtml } from '@postwoman/templating/unlock';
+import { frameCsp, letter, sanitiseUnlocked } from '@postwoman/templating/unlock';
 import { answerFor, type Answer } from './copy.js';
 import './unlock.css';
 
 // The citizen unlock page (S-044, S-072; SA-66 §5, §6.3; legacy/frontend/src/components/protected/Protected.tsx). Plain
 // DOM, no React, so citizens don't download the officer app. The password never leaves the page: a Worker derives K_auth
-// (sent) and K_enc (kept), and the payload opens here. The message is sanitised again and shown only in a sandboxed
-// frame with no scripts (M12).
+// (sent) and K_enc (kept), and the payload opens here. Then decrypt, sanitise, srcdoc (D-165): the message never enters
+// this page's DOM, only a frame with no scripts and its own CSP, sized to its content.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = $<HTMLFormElement>('form');
@@ -20,6 +20,8 @@ const id = new URLSearchParams(location.search).get('id') ?? '';
 let kdf: KdfParams | null = null;
 let busy = false;
 let lockedUntil = 0;
+const filesMeta = document.querySelector<HTMLMetaElement>('meta[name="pw-files-origin"]')?.content ?? '';
+const filesOrigin = filesMeta.startsWith('http') ? filesMeta : undefined;
 
 function setState(state: 'form' | 'opening' | Answer['state'] | 'message', error?: string) {
   document.body.dataset.state = state;
@@ -88,9 +90,9 @@ form.addEventListener('submit', async (e) => {
     const res = await post('/api/protected/unlock', { id, key: keys.key });
     if (!res.ok) return refused(answerFor(res.status, await res.json().catch(() => ({}))));
     const { payload } = (await res.json()) as ProtectedUnlocked;
-    const html = sanitiseEmailHtml(await open(payload, keys.encKey, id));
+    const html = sanitiseUnlocked(await open(payload, keys.encKey, id), filesOrigin);
     pw.value = '';
-    $<HTMLIFrameElement>('frame').srcdoc = letter(html, location.origin);
+    show$(letter(html, location.origin, frameCsp(location.origin, filesOrigin)));
     setState('message');
     document.title = 'Your message · Postman';
     $('message').focus();
@@ -100,6 +102,26 @@ form.addEventListener('submit', async (e) => {
     busy = false;
   }
 });
+
+/**
+ * The message in the frame, as tall as its content (D-165): allow-same-origin lets this page read the frame's height, never
+ * run anything in it. Measured on load, on each image load and on any resize after.
+ */
+function show$(srcdoc: string) {
+  const frame = $<HTMLIFrameElement>('frame');
+  const fit = () => {
+    const doc = frame.contentDocument;
+    if (doc) frame.style.height = `${doc.documentElement.scrollHeight}px`;
+  };
+  frame.addEventListener('load', () => {
+    const doc = frame.contentDocument;
+    if (!doc) return;
+    fit();
+    for (const img of doc.images) img.addEventListener('load', fit);
+    new ResizeObserver(fit).observe(doc.documentElement);
+  }, { once: true });
+  frame.srcdoc = srcdoc;
+}
 
 show.addEventListener('click', () => {
   const shown = pw.type === 'password';

@@ -1,26 +1,35 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type Route } from '@playwright/test';
-import { CSP } from '../../api/src/protected-page.js';
+import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 import { seal } from '@postwoman/crypto-protected';
+import { unlockCsp, withFilesOrigin } from '../../api/src/protected-page.js';
 
-// The citizen unlock page (FE-132, UX-71 unlock.html, SA-66 §6.3): the separate build at /unlock.html (the api serves it
-// at /p), with the api's CSP, real v2 crypto at a low iteration count, and the two api calls mocked. The routes and
-// limits themselves: apps/api/src/protected.int.test.ts, packages/core/src/protected/unlock.int.test.ts.
+// The citizen unlock page (FE-132, UX-71 unlock.html, SA-66 §6.3, D-165): the separate build at /unlock.html (the api serves
+// it at /p), with the api's CSP and files-origin meta, real v2 crypto at a low iteration count, and the two api calls
+// mocked. The routes and limits themselves: apps/api/src/protected.int.test.ts, packages/core/src/protected/unlock.int.test.ts.
 
-// The sandboxed frame takes no script, so axe can't go in; its content is the officer's message, not the page.
+// Legacy mode: axe's default finishRun opens a page of its own, which this context refuses; legacy runs in each frame,
+// the message frame included (allow-same-origin, D-165).
 const axe = async (page: Page) =>
-  expect((await new AxeBuilder({ page }).exclude('#frame').withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).setLegacyMode(true).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
 const ITER = 1000;
+const FILES = 'https://files.example.gov.sg';
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const json = (r: Route, status: number, body: unknown) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-/** The page with the api's CSP; `unlock` answers POST /api/protected/unlock. Returns the bodies the page sent and every script it loaded. */
+/** The page as the api serves it; `unlock` answers POST /api/protected/unlock. Returns what the page sent, its scripts and every request. */
 async function serve(page: Page, sealed: Awaited<ReturnType<typeof seal>>, unlock: (r: Route) => Promise<void>, kdfStatus = 200) {
   const sent: unknown[] = [];
   const scripts: string[] = [];
-  page.on('request', (r) => ['script', 'worker'].includes(r.resourceType()) && scripts.push(new URL(r.url()).pathname));
+  const requests: Request[] = [];
+  page.on('request', (r) => {
+    requests.push(r);
+    if (['script', 'worker'].includes(r.resourceType())) scripts.push(new URL(r.url()).pathname);
+  });
   await page.route('**/unlock.html*', async (r) => {
     const res = await r.fetch();
-    await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': CSP } });
+    await r.fulfill({ response: res, body: withFilesOrigin(await res.text(), FILES), headers: { ...res.headers(), 'content-security-policy': unlockCsp(FILES) } });
   });
   await page.route('**/api/protected/kdf', (r) => {
     sent.push(r.request().postDataJSON());
@@ -31,36 +40,59 @@ async function serve(page: Page, sealed: Awaited<ReturnType<typeof seal>>, unloc
     return unlock(r);
   });
   await page.goto(`/unlock.html?id=${sealed.id}`);
-  return { sent, scripts };
+  return { sent, scripts, requests };
 }
 const password = (page: Page) => page.getByLabel('Password', { exact: true });
 const openButton = (page: Page) => page.getByRole('button', { name: 'Open message' });
 
-test('the right password opens the message in a sandboxed frame; a planted script never runs (M12); no officer chunk loads (M13)', async ({ page }) => {
-  const evil = '<p>Your payslip</p><img src="x" onerror="parent.__pwned=1"><script>parent.__pwned=1</script><a href="https://www.gov.sg">gov.sg</a>';
+test('M12 (D-165): the message opens in its frame; nothing planted runs or loads, links open new tabs, the frame fits; no officer chunk (M13)', async ({ page }) => {
+  const uploaded = `${FILES}/images/3f2504e0-4f89-41d3-9a0c-0305e82c3301.png`;
+  const evil =
+    '<p>Your payslip</p><table><tr><th>Net pay</th><td>$3,360.00</td></tr></table><script>parent.__pwned=1</script>' +
+    '<img src="x" onerror="parent.__pwned=1"><a href="javascript:parent.__pwned=1">j</a><form action="/api/campaigns" method="post"><button>Go</button></form>' +
+    `<img src="/api/campaigns" alt="a"><img src="https://evil.example/p.png" alt="e"><img src="https://file.go.gov.sg/ok.png" alt="Allowed"><img src="${uploaded}" alt="Uploaded">` +
+    '<p><a href="https://www.gov.sg" target="_self">gov.sg</a></p>';
   const sealed = await seal('S1234567D', evil, { iterations: ITER });
-  const { sent, scripts } = await serve(page, sealed, (r) => json(r, 200, { payload: sealed.payload }));
+  for (const host of ['https://file.go.gov.sg/**', `${FILES}/**`, 'https://evil.example/**']) await page.context().route(host, (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  const { sent, scripts, requests } = await serve(page, sealed, (r) => json(r, 200, { payload: sealed.payload }));
   await password(page).fill(' S1234567D ');
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(password(page)).toHaveAttribute('type', 'text');
   await openButton(page).click();
   const frame = page.frameLocator('#frame');
   await expect(frame.getByText('Your payslip')).toBeVisible();
+  await expect(frame.getByRole('img', { name: 'Uploaded' })).toBeVisible();
   await expect(page.getByText('Only trust links that end in .gov.sg.')).toBeVisible();
-  await expect(page.locator('#frame')).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
-  expect(await frame.locator('script, [onerror]').count()).toBe(0);
+  expect(await frame.locator('script, [onerror], form, img[src^="/"], img[src*="evil"]').count()).toBe(0);
   expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
-  // A link in the message opens in a new tab (allow-popups, <base target="_blank">), under the page's CSP.
+  // The frame asks nothing of this origin but the crest under /email/, and nothing of a foreign host.
+  const fromFrame = requests.filter((r) => r.frame() !== page.mainFrame()).map((r) => new URL(r.url()));
+  const origin = new URL(page.url()).origin;
+  expect(fromFrame.filter((u) => u.origin === origin && !u.pathname.startsWith('/email/'))).toEqual([]);
+  expect(fromFrame.filter((u) => u.host === 'evil.example')).toEqual([]);
+  // As tall as its content: no scrollbar of its own.
+  const [height, content] = await page.locator('#frame').evaluate((f: HTMLIFrameElement) => [f.getBoundingClientRect().height, f.contentDocument!.documentElement.scrollHeight]);
+  expect(content).toBeGreaterThan(200);
+  expect(Math.abs(height - content)).toBeLessThanOrEqual(1);
+  // Every link opens a new tab with no opener.
+  await expect(frame.getByRole('link', { name: 'gov.sg' })).toHaveAttribute('rel', 'noopener noreferrer');
   await page.context().route('https://www.gov.sg/**', (r) => r.fulfill({ body: 'gov.sg' }));
   const [tab] = await Promise.all([page.context().waitForEvent('page'), frame.getByRole('link', { name: 'gov.sg' }).click()]);
   expect(tab.url()).toBe('https://www.gov.sg/');
+  expect(await tab.evaluate(() => window.opener)).toBeNull();
   await tab.close();
-  await expect(frame.getByText('Your payslip')).toBeVisible();
   // M2 at the page: the password is never sent; only the id and K_auth.
   expect(sent).toEqual([{ id: sealed.id }, { id: sealed.id, key: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) }]);
   expect(JSON.stringify(sent)).not.toContain('S1234567D');
-  // M13: one small script and its Worker, nothing of the officer app.
-  expect(scripts.filter((s) => !/\/assets\/(unlock|derive\.worker)-[\w-]+\.js$/.test(s))).toEqual([]);
+  // M13 and the budget (IE-60): one small script and its Worker, nothing of the officer app; under 80 kB gzip; and
+  // each with the .br and .gz siblings the api serves (a config split can't drop them unseen).
+  const own = scripts.filter((s) => /\/assets\/(unlock|derive\.worker)-[\w-]+\.js$/.test(s));
+  expect(scripts.filter((s) => !own.includes(s))).toEqual([]);
+  const dist = (p: string) => new URL(`../dist${p}`, import.meta.url);
+  const gz = own.filter((s) => s.includes('/unlock-')).reduce((n, s) => n + gzipSync(readFileSync(dist(s))).length, 0);
+  console.log(`Unlock page JS: ${(gz / 1024).toFixed(1)} kB gzip`);
+  expect(gz, 'unlock entry JS, gzip').toBeLessThan(80 * 1024);
+  for (const s of own) for (const ext of ['.br', '.gz']) expect(existsSync(dist(s + ext)), s + ext).toBe(true);
   await axe(page);
   for (const w of [1280, 320]) {
     await page.setViewportSize({ width: w, height: 720 });

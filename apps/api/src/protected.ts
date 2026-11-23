@@ -1,11 +1,11 @@
-import { existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Express } from 'express';
 import { z } from 'zod';
 import type { ProtectedKdf, ProtectedUnlocked } from '@postwoman/contracts';
 import { protectedEmail, type DbWriter, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
-import { CSP } from './protected-page.js';
+import { unlockCsp, withFilesOrigin } from './protected-page.js';
 import { noBody, noParams, publicAccess, route } from './route.js';
 
 // The citizen unlock (S-044, S-072; SA-66 §6). Public, on APP_ORIGIN like /unsubscribe; both calls are POSTs under /api/,
@@ -17,8 +17,9 @@ const unlockBody = z.strictObject({ id: z.string().max(100), key: z.string().max
 // Mail clients and safe-link proxies add their own params.
 const anyQuery = z.looseObject({});
 
-export function protectedRoutes(app: Express, { db, redis, spaDir }: { db: DbWriter; redis: Redis; spaDir?: string }) {
+export function protectedRoutes(app: Express, { db, redis, spaDir, filesOrigin }: { db: DbWriter; redis: Redis; spaDir?: string; filesOrigin: string }) {
   const deps = { db, redis };
+  const csp = unlockCsp(filesOrigin);
 
   route(app, {
     method: 'post', path: '/api/protected/kdf', auth: 'public', access: publicAccess,
@@ -39,13 +40,24 @@ export function protectedRoutes(app: Express, { db, redis, spaDir }: { db: DbWri
 
   // The unlock page, a separate small build (vite.unlock.config.ts) beside the officer app: the same page for any id,
   // so it says nothing about whether one exists.
-  const page = spaDir && join(spaDir, 'unlock.html');
+  let page: string | null | undefined; // read once, on first request
+  const unlockHtml = () => {
+    if (page === undefined) {
+      try {
+        page = spaDir ? withFilesOrigin(readFileSync(join(spaDir, 'unlock.html'), 'utf8'), filesOrigin) : null;
+      } catch {
+        page = null;
+      }
+    }
+    return page;
+  };
   route(app, {
     method: 'get', path: '/p', auth: 'public', access: publicAccess,
     params: noParams, query: anyQuery, body: noBody,
     handler: (_i, _req, res) => {
-      if (!page || !existsSync(page)) return res.status(404).json({ code: 'not_found', message: 'Not found' });
-      res.set({ 'Content-Security-Policy': CSP, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' }).sendFile(page);
+      const html = unlockHtml();
+      if (!html) return res.status(404).json({ code: 'not_found', message: 'Not found' });
+      res.set({ 'Content-Security-Policy': csp, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' }).type('html').send(html);
     },
   });
 }
