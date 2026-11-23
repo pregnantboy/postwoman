@@ -11,6 +11,7 @@ import { AppError } from '../errors.js';
 import * as identity from '../identity/index.js';
 import type { Mailer } from '../providers/index.js';
 import * as recipients from '../recipients/index.js';
+import * as uploads from '../uploads/index.js';
 import { campaigns } from './schema.js';
 import { draftBlockers, parses } from './blockers.js';
 import { getDraft, keepsDuplicates, messageFields } from './index.js';
@@ -119,6 +120,9 @@ export function themedFor(
   });
 }
 
+const PLACEHOLDER = 'display:inline-block;padding:24px 16px;border:1px dashed #9aa3b5;border-radius:4px;color:#4a5468;font-size:14px;';
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
 // With no recipients file, each field shows as a {{name}} chip (campaign-page.html "mail-tokens"). A
 // _url/_link field is wrapped in a link by template(), so it gets the plain {{name}} instead.
 const CHIP = 'background-color:#e8edf7;color:#1f2f5c;font-weight:600;border:1px solid #c9d3ea;border-radius:5px;padding:0 4px;white-space:nowrap;';
@@ -149,8 +153,14 @@ export async function previewEmail(
   // The CSV's row, or a list campaign's member (campaignSource); a missing rowNo is a 404 there.
   const row = await rowFor(deps.db, input);
   const params = previewParams(await messageFields(deps.db, input.campaignId), row);
-  const { subject, preheader, html } = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
-  return { subject, preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
+  const themed = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
+  // An uploaded image that isn't ready yet is its name in a box, not a broken image (UX-72): its URL is 403 until clean.
+  let html = themed.html;
+  for (const img of await uploads.unreadyImages(deps.db, input.campaignId, draft.message.bodyHtml ?? '', { files: deps.filesOrigin, app: deps.appOrigin })) {
+    const label = img.status === 'pending' ? `${img.name}: Checking for viruses…` : (img.name ?? 'This image can’t be used');
+    html = html.replace(new RegExp(`<img\\b[^>]*\\bsrc="${img.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`, 'g'), () => `<span style="${PLACEHOLDER}">${esc(label)}</span>`);
+  }
+  return { subject: themed.subject, preheader: themed.preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
 }
 
 export interface TestSendDeps {

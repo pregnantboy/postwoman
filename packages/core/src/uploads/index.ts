@@ -261,3 +261,28 @@ export async function fileBlockers(db: DbWriter, campaignId: number, html: strin
     return [{ code: 'file_unusable', name: f.name, reason: f.status as FileUnusableReason }];
   });
 }
+
+/**
+ * The uploaded images in a body that aren't ready, by URL, for the preview's placeholder (UX-72): a pending image's
+ * URL answers 403 until it is clean, so the preview shows its name instead of a broken image. Another officer's
+ * image has no name here (as the 404 rule).
+ */
+export async function unreadyImages(db: DbWriter, campaignId: number, html: string, origins: Origins): Promise<{ url: string; name: string | null; status: FileStatus | 'not_found' }[]> {
+  const image = new RegExp(`^${esc(origins.files)}/images/(${UUID})\\.(png|jpg|gif)$`);
+  const found = [...new Set(imageSrcs(html))].flatMap((url) => {
+    const id = image.exec(url)?.[1];
+    return id ? [{ url, id }] : [];
+  });
+  if (!found.length) return [];
+  const rows = await db
+    .select({ id: files.id, name: files.originalName, status: files.status })
+    .from(files)
+    .where(and(inArray(files.id, found.map((f) => f.id)), sql`${files.ownerUserId} = (SELECT owner_user_id FROM campaigns WHERE id = ${campaignId})`));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return found.flatMap(({ url, id }) => {
+    const f = byId.get(id);
+    if (f?.status === 'ready') return [];
+    return [{ url, name: f?.name ?? null, status: (f?.status ?? 'not_found') as FileStatus | 'not_found' }];
+  });
+}
+
