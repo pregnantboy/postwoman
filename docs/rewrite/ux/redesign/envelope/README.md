@@ -1038,6 +1038,8 @@ F4, the danger button as `lists.html`).
   - `wrong-type`: contents don't match the type after the scan: "flu-poster.png isn't really a PNG. Remove it and upload the
     real file."
   - `not-yours`: `file_unusable` or `not_found`: "clinic-map.pdf isn't a file you uploaded. Remove it and upload your own copy."
+    The server never names another officer's file, so the name comes from the link text or alt text in the body. With
+    neither, it reads "This file isn't one you uploaded. Remove it and upload your own copy."
   - `attach-type` now reads "clinic-map.zip can't be attached." with a "See the file types you can attach" link (S-103), not
     a partial list.
 - **Image placeholders:** they never load the image URL until the file is `ready` (SA-67 §6). They show only the file name.
