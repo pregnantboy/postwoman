@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email citizens, safely and at scale - Postman</title>
+<meta name="description" content="Round 4, Direction C, Storyboard: a title card with the sign-in, then four pop-up panels of one send with the postie at work.">
+<meta name="states" content="count nocount">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./../../app.css">
+<style>
+  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .so { display: grid; place-items: center; min-height: calc(100dvh - 28px - 64px); padding: var(--space-lg) var(--space-md); }
+  .so__col { width: min(100%, 28rem); display: grid; gap: var(--space-md); }
+  .so__mark { justify-self: center; font-size: var(--text-xl); }
+  .so__mark .mark { width: 45px; height: 32px; }
+  /* Card paper with the compose sheet's 6 px kraft edge (D-133 (1)); a rule, no shadow */
+  .card { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xl) var(--space-xl) var(--space-lg); }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-kraft); }
+  .card h1 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+  .so .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }
+  ::selection { background: var(--color-accent); color: var(--color-accent-ink); }
+  .lbar .container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-lg); min-height: 64px; }
+  .lbar nav { display: flex; gap: var(--space-lg); font-size: var(--text-sm); font-weight: 600; }
+  .lbar nav a { color: var(--color-ink); text-underline-offset: 0.25em; }
+  .lbar nav a:hover { color: var(--color-accent); }
+  .go { display: grid; gap: var(--space-xs); max-width: 34rem; }
+  .go label { font-weight: 600; }
+  .go__row { display: flex; gap: var(--space-xs); }
+  .go__row .input { flex: 1; min-width: 0; min-height: 48px; }
+  .go__row .btn { flex: none; }
+  .input::placeholder { color: var(--color-muted); }
+  .ex { display: inline-block; font-size: var(--text-xs); font-weight: 600; padding: 0 var(--space-xs); border: var(--rule-hair) solid currentColor; border-radius: var(--radius-pill); }
+  .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .go__row { flex-direction: column; } .go__row .btn { width: 100%; } }
+  :root { --cut: 1.3px 1.7px 0; --cast: 3px 5px 7px rgb(34 29 23 / .28); --kraft-deep: #c8b48e; --kraft-edge: #9c8c72; --navy-edge: #152040; --paper-edge: #b2b0ac; --cream: #f4ead6; }
+  .pop { box-shadow: var(--cut) var(--edge, var(--kraft-edge)), var(--cast); }
+  .postie img { display: block; width: 100%; height: auto; }
+  .plate { padding: var(--space-2xs) var(--space-sm); background: var(--color-paper-2); border-radius: 3px; font-size: var(--text-sm); color: var(--color-ink-2); box-shadow: var(--cut) var(--paper-edge), var(--cast); }
+  .plate strong { color: var(--color-ink); font-size: var(--text-lg); letter-spacing: -0.02em; }
+  .plate .ex { margin-left: var(--space-xs); }
+  .sub { font-size: var(--text-lg); color: var(--color-ink-2); }
+  /* A flat that folds up from the page: hinged at its foot */
+  .up { transform-origin: 50% 100%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .up { animation: up 700ms calc(var(--d, 0) * 1ms) cubic-bezier(.2, .9, .3, 1.15) both; }
+    @keyframes up { from { transform: perspective(600px) rotateX(82deg); } }
+  }
+  /* A storyboard pinned to kraft board: the title card, then four pop-up panels of one send, each with the postie at work */
+  .pc { background: var(--color-kraft); padding-block: var(--space-xl) var(--space-2xl); }
+  .board { display: grid; gap: var(--space-lg); }
+  .title { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; gap: var(--space-lg); padding: var(--space-xl) var(--space-xl) 0; background: var(--color-paper-2); border-radius: 4px; --edge: var(--paper-edge); }
+  .title__copy { display: grid; gap: var(--space-md); align-self: center; padding-bottom: var(--space-xl); }
+  .title__copy h1 { font-size: var(--text-6xl); line-height: .95; letter-spacing: -0.04em; max-width: 11ch; }
+  .title__copy .plate { justify-self: start; }
+  .title__guy { width: min(100%, 17rem); justify-self: center; }
+  .board__h { font-size: var(--text-2xl); letter-spacing: -0.02em; }
+  .strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); counter-reset: none; }
+  .pan { position: relative; display: grid; align-content: start; gap: var(--space-xs); padding: var(--space-md); background: var(--color-paper-2); border-radius: 4px; --edge: var(--paper-edge); }
+  .pan:nth-child(2n) { transform: rotate(.6deg); } .pan:nth-child(2n+1) { transform: rotate(-.5deg); }
+  .pan__n { position: absolute; left: var(--space-sm); top: var(--space-sm); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--color-accent); color: var(--color-accent-ink); font-weight: 700; }
+  .pan__art { height: 11rem; display: grid; place-items: end center; background: var(--cream); border-radius: 3px; box-shadow: inset 0 -1.75rem 0 var(--color-kraft-2); }
+  .pan__art img { width: auto; height: 10rem; } .pan__art--send img { height: 10.5rem; }
+  .pan h2 { font-size: var(--text-lg); margin-top: var(--space-xs); }
+  .pan p { color: var(--color-ink-2); font-size: var(--text-sm); }
+  /* Panels fold up in turn (.up, staggered by --d); each settles at its own slight tilt, the fold's end value */
+  @media (max-width: 64rem) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .title__copy h1 { font-size: var(--text-5xl); } }
+  @media (max-width: 40rem) {
+    .pc { padding-block: var(--space-md) var(--space-xl); }
+    .title { grid-template-columns: 1fr; padding: var(--space-lg) var(--space-md) 0; }
+    .title__copy { padding-bottom: 0; } .title__copy h1 { font-size: var(--text-3xl); }
+    .title__guy { width: 10rem; }
+    .strip { grid-template-columns: 1fr; }
+    .pan__art { height: 9rem; } .pan__art img { height: 8.5rem; } .pan__art--send img { height: 9rem; }
+  }
+</style>
+</head>
+<body data-default="count">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+
+<header class="lbar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#">Guide</a><a href="#">Contact us</a></nav>
+  </div>
+</header>
+<main id="main" class="pc">
+  <div class="container">
+    <section class="board" aria-labelledby="pc-h">
+      <div class="title pop">
+        <div class="title__copy">
+          <h1 id="pc-h">Email citizens, safely and at scale.</h1>
+          <p class="sub">For Singapore public officers.</p>
+          <form class="go " novalidate aria-label="Sign in">
+        <label for="ec">Sign in with your .gov.sg email</label>
+        <div class="go__row"><input class="input" id="ec" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
+      </form>
+          <p class="plate" data-show="count"><strong>61,482,309</strong> emails sent with Postman <span class="ex">Example</span></p>
+        </div>
+        <div class="title__guy postie" aria-hidden="true"><picture><source srcset="../../mascot/round-2/c/poses/wave.svg" media="(prefers-reduced-motion: no-preference)"><img class="pc__img" src="../../mascot/round-2/c/poses/wave-still.svg" alt="" width="160" height="200"></picture></div>
+      </div>
+      <h2 class="board__h">One send, start to finish</h2>
+      <ol class="strip"><li class="pan pop up" style="--d: 500">
+          <span class="pan__n" aria-hidden="true">1</span>
+          <div class="pan__art postie" aria-hidden="true"><img class="pc__img" src="../../mascot/round-2/c/poses/hero.svg" alt="" width="160" height="200" loading="lazy"></div>
+          <h2>Write it once</h2><p>Add each person’s name and details from your list, and every email is their own.</p>
+        </li><li class="pan pop up" style="--d: 950">
+          <span class="pan__n" aria-hidden="true">2</span>
+          <div class="pan__art postie" aria-hidden="true"><img class="pc__img" src="../../mascot/round-2/c/poses/puzzled.svg" alt="" width="160" height="200" loading="lazy"></div>
+          <h2>Check the list</h2><p>Addresses that can’t work are flagged before anything goes out.</p>
+        </li><li class="pan pop up" style="--d: 1400">
+          <span class="pan__n" aria-hidden="true">3</span>
+          <div class="pan__art postie" aria-hidden="true"><picture><source srcset="../../mascot/round-2/c/poses/wave.svg" media="(prefers-reduced-motion: no-preference)"><img class="pc__img" src="../../mascot/round-2/c/poses/wave-still.svg" alt="" width="160" height="200" loading="lazy"></picture></div>
+          <h2>Send a test</h2><p>See it in your own inbox first, exactly as citizens will.</p>
+        </li><li class="pan pop up" style="--d: 1850">
+          <span class="pan__n" aria-hidden="true">4</span>
+          <div class="pan__art postie pan__art--send" aria-hidden="true"><picture><source srcset="../../mascot/round-2/c/poses/send.svg" media="(prefers-reduced-motion: no-preference)"><img class="pc__img" src="../../mascot/round-2/c/poses/send-still.svg" alt="" width="220" height="208" loading="lazy"></picture></div>
+          <h2>Send and track</h2><p>Send to thousands, then follow every delivery and bounce.</p>
+        </li></ol>
+    </section>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>

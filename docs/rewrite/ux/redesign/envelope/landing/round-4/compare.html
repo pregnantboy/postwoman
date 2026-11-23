@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing round 4: the pop-up postie's world - Postman</title>
+<meta name="description" content="D-170 landing round 4: three directions where the pop-up postie and its world are the page (pop-up book, void deck, storyboard).">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../app.css">
+<style>
+  .cmp { padding-block: var(--space-xl) var(--space-2xl); display: grid; gap: var(--space-2xl); }
+  .cmp h1 { font-size: var(--text-4xl); } .cmp__lede { font-size: var(--text-lg); color: var(--color-ink-2); max-width: 64ch; margin-top: var(--space-xs); }
+  .dir { display: grid; gap: var(--space-md); padding-top: var(--space-xl); border-top: var(--rule-hair) solid var(--color-rule-2); }
+  .dir__head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-md); }
+  .dir__n { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--color-accent); color: var(--color-accent-ink); font-weight: 700; font-size: var(--text-lg); }
+  .dir h2 { font-size: var(--text-3xl); } .dir__idea { font-size: var(--text-lg); color: var(--color-ink-2); max-width: 66ch; margin-block: var(--space-xs); }
+  .dir__meta { font-size: var(--text-sm); color: var(--color-ink-2); max-width: 80ch; }
+  .dir__shots { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: var(--space-md); align-items: start; }
+  .dir__shots figure { margin: 0; display: grid; gap: var(--space-2xs); } .dir__shots img { display: block; width: 100%; height: auto; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
+  .dir__shots figcaption { font-size: var(--text-sm); color: var(--color-muted); }
+  @media (max-width: 52rem) { .dir__shots { grid-template-columns: 1fr; } .ph { max-width: 240px; } .cmp h1 { font-size: var(--text-3xl); } .dir h2 { font-size: var(--text-2xl); } .dir__idea { font-size: var(--text-md); } }
+</style>
+</head>
+<body>
+<main id="main" class="container cmp">
+  <div><h1>The pop-up postie’s world, three ways</h1><p class="cmp__lede">Landing round 4 (D-170). The postie picked in D-175 and its world are the page: the headline and sign-in sit inside the scene. Each direction is a real page; open it to see the motion. The shots show where the motion ends.</p></div>
+  
+  <section class="dir" aria-labelledby="d-A">
+    <div class="dir__head"><p class="dir__n" aria-hidden="true">A</p><div><h2 id="d-A">Pop-up book</h2><p class="dir__idea">The first screen is an open pop-up book on a kraft desk. The left page carries the headline and sign-in; on the right page the street folds up out of the gutter (four blocks, a letterbox bank, the road) and the postie pops up on a tab and waves.</p>
+      <p class="dir__meta"><strong>Motion:</strong> Flats fold up in turn, then the postie (1.7 s); the wave runs to 2.7 s. Nothing moves under reduced motion.</p>
+      <p class="dir__meta"><strong>Weight:</strong> scene markup and CSS 2.6 kB gzip, no JS; pose files wave-still.svg 2.3 kB, wave.svg 2.4 kB (hashed assets, cached with the app).</p>
+      <p><a class="link" href="a-pop-up-book.html">Open the page</a> · <a class="link" href="a-pop-up-book.html#nocount">without the counter</a></p></div></div>
+    <div class="dir__shots">
+      <figure><img src="shots/a-pop-up-book-count-1280.jpg" alt="Pop-up book at 1280 px wide, end of its motion"><figcaption>Desktop, 1280</figcaption></figure>
+      <figure class="ph"><img src="shots/a-pop-up-book-count-320.jpg" alt="Pop-up book at 320 px wide"><figcaption>Phone, 320</figcaption></figure>
+    </div>
+  </section>
+  <section class="dir" aria-labelledby="d-B">
+    <div class="dir__head"><p class="dir__n" aria-hidden="true">B</p><div><h2 id="d-B">Void deck</h2><p class="dir__idea">A full-width HDB letterbox bank cut from navy card. The sign-in is the door of one big letterbox in the middle, unit #01-POSTMAN, and the postie stands on the deck posting letters into the boxes beside it.</p>
+      <p class="dir__meta"><strong>Motion:</strong> Three letters leave the satchel and land in three slots (3.0 s); the postie walks on the spot to 3.2 s. Nothing moves under reduced motion.</p>
+      <p class="dir__meta"><strong>Weight:</strong> scene markup and CSS 3.3 kB gzip, no JS; pose files carry-still.svg 2.4 kB, carry.svg 2.6 kB (hashed assets, cached with the app).</p>
+      <p><a class="link" href="b-void-deck.html">Open the page</a> · <a class="link" href="b-void-deck.html#nocount">without the counter</a></p></div></div>
+    <div class="dir__shots">
+      <figure><img src="shots/b-void-deck-count-1280.jpg" alt="Void deck at 1280 px wide, end of its motion"><figcaption>Desktop, 1280</figcaption></figure>
+      <figure class="ph"><img src="shots/b-void-deck-count-320.jpg" alt="Void deck at 320 px wide"><figcaption>Phone, 320</figcaption></figure>
+    </div>
+  </section>
+  <section class="dir" aria-labelledby="d-C">
+    <div class="dir__head"><p class="dir__n" aria-hidden="true">C</p><div><h2 id="d-C">Storyboard</h2><p class="dir__idea">A storyboard pinned to kraft board. The title card holds the headline, sign-in and the postie; below it four pop-up panels tell one send: write it once, check the list, send a test, send and track, with the postie in a working pose in each.</p>
+      <p class="dir__meta"><strong>Motion:</strong> Panels fold up one after another (2.55 s); the postie waves to 2.7 s and the letters orbit in panel 4 to 3.7 s. Nothing moves under reduced motion.</p>
+      <p class="dir__meta"><strong>Weight:</strong> scene markup and CSS 2.8 kB gzip, no JS; pose files hero.svg 2.5 kB, puzzled.svg 2.4 kB, send-still.svg 2.7 kB, send.svg 3.0 kB, wave-still.svg 2.3 kB, wave.svg 2.4 kB (hashed assets, cached with the app).</p>
+      <p><a class="link" href="c-storyboard.html">Open the page</a> · <a class="link" href="c-storyboard.html#nocount">without the counter</a></p></div></div>
+    <div class="dir__shots">
+      <figure><img src="shots/c-storyboard-count-1280.jpg" alt="Storyboard at 1280 px wide, end of its motion"><figcaption>Desktop, 1280</figcaption></figure>
+      <figure class="ph"><img src="shots/c-storyboard-count-320.jpg" alt="Storyboard at 320 px wide"><figcaption>Phone, 320</figcaption></figure>
+    </div>
+  </section>
+</main>
+</body>
+</html>

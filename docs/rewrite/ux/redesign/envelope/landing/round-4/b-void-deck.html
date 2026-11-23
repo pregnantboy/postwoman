@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email citizens, safely and at scale - Postman</title>
+<meta name="description" content="Round 4, Direction B, Void deck: a full-width HDB letterbox bank; the sign-in is the door of one big letterbox and the postie posts letters beside it.">
+<meta name="states" content="count nocount">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./../../app.css">
+<style>
+  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .so { display: grid; place-items: center; min-height: calc(100dvh - 28px - 64px); padding: var(--space-lg) var(--space-md); }
+  .so__col { width: min(100%, 28rem); display: grid; gap: var(--space-md); }
+  .so__mark { justify-self: center; font-size: var(--text-xl); }
+  .so__mark .mark { width: 45px; height: 32px; }
+  /* Card paper with the compose sheet's 6 px kraft edge (D-133 (1)); a rule, no shadow */
+  .card { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xl) var(--space-xl) var(--space-lg); }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-kraft); }
+  .card h1 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+  .so .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }
+  ::selection { background: var(--color-accent); color: var(--color-accent-ink); }
+  .lbar .container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-lg); min-height: 64px; }
+  .lbar nav { display: flex; gap: var(--space-lg); font-size: var(--text-sm); font-weight: 600; }
+  .lbar nav a { color: var(--color-ink); text-underline-offset: 0.25em; }
+  .lbar nav a:hover { color: var(--color-accent); }
+  .go { display: grid; gap: var(--space-xs); max-width: 34rem; }
+  .go label { font-weight: 600; }
+  .go__row { display: flex; gap: var(--space-xs); }
+  .go__row .input { flex: 1; min-width: 0; min-height: 48px; }
+  .go__row .btn { flex: none; }
+  .input::placeholder { color: var(--color-muted); }
+  .ex { display: inline-block; font-size: var(--text-xs); font-weight: 600; padding: 0 var(--space-xs); border: var(--rule-hair) solid currentColor; border-radius: var(--radius-pill); }
+  .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .go__row { flex-direction: column; } .go__row .btn { width: 100%; } }
+  :root { --cut: 1.3px 1.7px 0; --cast: 3px 5px 7px rgb(34 29 23 / .28); --kraft-deep: #c8b48e; --kraft-edge: #9c8c72; --navy-edge: #152040; --paper-edge: #b2b0ac; --cream: #f4ead6; }
+  .pop { box-shadow: var(--cut) var(--edge, var(--kraft-edge)), var(--cast); }
+  .postie img { display: block; width: 100%; height: auto; }
+  .plate { padding: var(--space-2xs) var(--space-sm); background: var(--color-paper-2); border-radius: 3px; font-size: var(--text-sm); color: var(--color-ink-2); box-shadow: var(--cut) var(--paper-edge), var(--cast); }
+  .plate strong { color: var(--color-ink); font-size: var(--text-lg); letter-spacing: -0.02em; }
+  .plate .ex { margin-left: var(--space-xs); }
+  .sub { font-size: var(--text-lg); color: var(--color-ink-2); }
+  /* A flat that folds up from the page: hinged at its foot */
+  .up { transform-origin: 50% 100%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .up { animation: up 700ms calc(var(--d, 0) * 1ms) cubic-bezier(.2, .9, .3, 1.15) both; }
+    @keyframes up { from { transform: perspective(600px) rotateX(82deg); } }
+  }
+  /* The void deck of an HDB block: a full-width navy letterbox bank cut from card; the sign-in is the door of one big box */
+  .pb { padding: 0; }
+  .deck { position: relative; display: grid; justify-items: center; padding: var(--space-xl) var(--space-md) 7rem; background: var(--cream); overflow: clip; }
+  .deck__pillar { position: absolute; left: 2%; top: 0; bottom: 4rem; width: 4rem; background: var(--color-kraft-2); box-shadow: var(--cut) var(--kraft-edge), var(--cast); }
+  .deck__wall { --edge: var(--navy-edge); position: relative; z-index: 1; display: grid; grid-template-columns: 1fr minmax(0, 30rem) 1fr; gap: var(--space-sm); align-items: stretch;
+    width: min(100%, 76rem); padding: var(--space-sm); background: var(--color-accent); border-radius: 6px; }
+  .bank { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: start; }
+  .box { position: relative; height: 64px; border-radius: 3px; background: #d6dcea; box-shadow: inset 0 -2px 0 rgb(20 32 69 / .3); }
+  .box b { position: absolute; left: 22%; right: 22%; top: 16px; height: 5px; border-radius: 3px; background: var(--color-accent-hover); }
+  .box small { position: absolute; left: 6px; bottom: 4px; font-size: .625rem; font-weight: 600; color: var(--color-accent-hover); }
+  .box--hit::before { content: ""; position: absolute; left: 30%; right: 30%; top: 10px; height: 9px; background: var(--color-paper-2); border-radius: 1px; box-shadow: 0 1px 1px rgb(34 29 23 / .3); }
+  /* The big box: paper door, a slot at the top, its unit number at the foot */
+  .door { position: relative; display: grid; align-content: start; gap: var(--space-sm); padding: var(--space-2xl) var(--space-lg) var(--space-xl); background: var(--color-paper-2); border-radius: 4px; box-shadow: var(--cut) var(--paper-edge); }
+  .door h1 { font-size: var(--text-5xl); line-height: .95; letter-spacing: -0.035em; max-width: 11ch; }
+  .door__slot { position: absolute; left: 25%; right: 25%; top: var(--space-md); height: 8px; border-radius: 4px; background: var(--color-accent-hover); }
+  .door__no { justify-self: end; margin-top: var(--space-sm); font-size: var(--text-xs); font-weight: 700; color: var(--color-muted); letter-spacing: .04em; }
+  .deck__floor { position: absolute; left: 0; right: 0; bottom: 0; height: 7.5rem; background: var(--kraft-deep); box-shadow: 0 -2px 0 #8c7d63; }
+  .pb__guy { position: absolute; z-index: 2; right: max(2%, calc(50% - 40rem)); bottom: 2.5rem; width: 13rem; }
+  .pb__count { position: absolute; z-index: 2; left: max(var(--space-md), calc(50% - 37rem)); bottom: 2.75rem; }
+  .flies { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .fly { position: absolute; right: calc(max(2%, calc(50% - 40rem)) + 6.5rem); bottom: 9rem; width: 24px; opacity: 0; }
+  .ltr { display: block; width: 24px; height: 16px; filter: drop-shadow(1px 2px 1px rgb(34 29 23 / .3)); }
+  /* The one moment (about 3.6 s): three letters leave the satchel for three boxes in the right-hand bank */
+  @media (prefers-reduced-motion: no-preference) {
+    .fly { animation: fly 1s calc(300ms + var(--n) * 800ms) cubic-bezier(.4, 0, .2, 1) both; }
+    .fly:nth-child(1) { --tx: -60px; --ty: -330px; } .fly:nth-child(2) { --tx: -180px; --ty: -250px; } .fly:nth-child(3) { --tx: -110px; --ty: -170px; }
+    .box--hit::before { animation: land 200ms calc(1200ms + var(--n) * 800ms) both; }
+    @keyframes land { from { opacity: 0; } }
+    @keyframes fly { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 12% { opacity: 1; } 60% { transform: translate(calc(var(--tx) * .5), calc(var(--ty) * .9)) scale(1.15) rotate(-10deg); } 90% { opacity: 1; transform: translate(var(--tx), var(--ty)) scale(.8); } 100% { opacity: 0; transform: translate(var(--tx), calc(var(--ty) + 6px)) scale(.5); } }
+  }
+  @media (max-width: 75rem) { .deck__wall { grid-template-columns: 1fr minmax(0, 27rem) 1fr; } .bank { grid-template-columns: repeat(3, 1fr); } .box:nth-child(4n) { display: none; } .fly { display: none; } .box--hit::before { animation: none; } }
+  @media (max-width: 52rem) {
+    .deck { padding: var(--space-md) var(--space-sm) 10rem; }
+    .deck__pillar { display: none; }
+    .deck__wall { grid-template-columns: 1fr; padding: var(--space-xs); }
+    .bank { grid-template-columns: repeat(4, 1fr); gap: 4px; } .box, .box:nth-child(4n) { display: block; height: 40px; } .box:nth-child(n+9) { display: none; } .box small { font-size: .5rem; }
+    .box b { top: 10px; height: 4px; } .box--hit::before { top: 5px; height: 7px; }
+    .door { padding: var(--space-xl) var(--space-md) var(--space-md); } .door h1 { font-size: var(--text-3xl); }
+    .pb__guy { width: 9rem; right: var(--space-sm); bottom: 1.5rem; } .pb__count { position: relative; z-index: 2; left: auto; bottom: auto; justify-self: start; margin-top: var(--space-md); max-width: 11rem; } .deck__floor { height: 6rem; }
+  }
+</style>
+</head>
+<body data-default="count">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+
+<header class="lbar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#">Guide</a><a href="#">Contact us</a></nav>
+  </div>
+</header>
+<main id="main" class="pb">
+  <section class="deck" aria-labelledby="pb-h">
+    <div class="deck__pillar" aria-hidden="true"></div>
+    <div class="deck__wall pop">
+      <div class="bank" aria-hidden="true"><span class="box"><b></b><small>#12-101</small></span><span class="box"><b></b><small>#12-103</small></span><span class="box box--hit" style="--n: 0"><b></b><small>#12-105</small></span><span class="box"><b></b><small>#12-107</small></span><span class="box"><b></b><small>#12-109</small></span><span class="box"><b></b><small>#12-111</small></span><span class="box"><b></b><small>#12-113</small></span><span class="box"><b></b><small>#12-115</small></span><span class="box"><b></b><small>#11-101</small></span><span class="box"><b></b><small>#11-103</small></span><span class="box"><b></b><small>#11-105</small></span><span class="box"><b></b><small>#11-107</small></span><span class="box"><b></b><small>#11-109</small></span><span class="box box--hit" style="--n: 1"><b></b><small>#11-111</small></span><span class="box"><b></b><small>#11-113</small></span><span class="box"><b></b><small>#11-115</small></span></div>
+      <div class="door">
+        <span class="door__slot" aria-hidden="true"></span>
+        <h1 id="pb-h">Email citizens, safely and at scale.</h1>
+        <p class="sub">For Singapore public officers.</p>
+        <form class="go " novalidate aria-label="Sign in">
+        <label for="eb">Sign in with your .gov.sg email</label>
+        <div class="go__row"><input class="input" id="eb" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
+      </form>
+        <span class="door__no" aria-hidden="true">#01-POSTMAN</span>
+      </div>
+      <div class="bank" aria-hidden="true"><span class="box"><b></b><small>#10-101</small></span><span class="box"><b></b><small>#10-103</small></span><span class="box"><b></b><small>#10-105</small></span><span class="box"><b></b><small>#10-107</small></span><span class="box"><b></b><small>#10-109</small></span><span class="box box--hit" style="--n: 2"><b></b><small>#10-111</small></span><span class="box"><b></b><small>#10-113</small></span><span class="box"><b></b><small>#10-115</small></span><span class="box"><b></b><small>#09-101</small></span><span class="box"><b></b><small>#09-103</small></span><span class="box"><b></b><small>#09-105</small></span><span class="box"><b></b><small>#09-107</small></span><span class="box"><b></b><small>#09-109</small></span><span class="box"><b></b><small>#09-111</small></span><span class="box"><b></b><small>#09-113</small></span><span class="box"><b></b><small>#09-115</small></span></div>
+    </div>
+    <div class="deck__floor" aria-hidden="true"></div>
+    <div class="flies" aria-hidden="true"><span class="fly" style="--n: 0"><svg class="ltr" viewBox="0 0 24 16" aria-hidden="true"><rect x=".75" y=".75" width="22.5" height="14.5" rx="1.5" fill="#fffcf6" stroke="#8c7d63"/><path d="m1.5 1.5 10.5 7.5 10.5-7.5" fill="none" stroke="#8c7d63"/><rect x="17" y="2.5" width="4.5" height="4.5" fill="#c8402a"/></svg></span><span class="fly" style="--n: 1"><svg class="ltr" viewBox="0 0 24 16" aria-hidden="true"><rect x=".75" y=".75" width="22.5" height="14.5" rx="1.5" fill="#fffcf6" stroke="#8c7d63"/><path d="m1.5 1.5 10.5 7.5 10.5-7.5" fill="none" stroke="#8c7d63"/><rect x="17" y="2.5" width="4.5" height="4.5" fill="#c8402a"/></svg></span><span class="fly" style="--n: 2"><svg class="ltr" viewBox="0 0 24 16" aria-hidden="true"><rect x=".75" y=".75" width="22.5" height="14.5" rx="1.5" fill="#fffcf6" stroke="#8c7d63"/><path d="m1.5 1.5 10.5 7.5 10.5-7.5" fill="none" stroke="#8c7d63"/><rect x="17" y="2.5" width="4.5" height="4.5" fill="#c8402a"/></svg></span></div>
+    <div class="pb__guy postie" aria-hidden="true"><picture><source srcset="../../mascot/round-2/c/poses/carry.svg" media="(prefers-reduced-motion: no-preference)"><img class="pb__img" src="../../mascot/round-2/c/poses/carry-still.svg" alt="" width="160" height="200"></picture></div>
+    <div class="pb__count"><p class="plate" data-show="count"><strong>61,482,309</strong> emails sent with Postman <span class="ex">Example</span></p></div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>
