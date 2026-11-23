@@ -23,6 +23,8 @@ Rules for every page:
 - OGP house style: British spelling, sentence case, contractions, Oxford comma, no em dashes, numerals for 10 and above, dates as
   30 June 2026, times as 9:30 am.
 - One screenshot per page at most, unless a step can't be found without one. Screenshots never replace the text.
+- Every subheading has a fixed anchor, shown as `[#id]` after it (Fumadocs' custom heading id syntax; FE-146 confirms it against
+  the installed version). Links from the app target these, so rewording a heading never breaks them. The anchor is never shown.
 
 ## Site structure
 
@@ -67,18 +69,22 @@ never by guessing.
 
 ### Home (`index`)
 
-**Postman: email the public, safely**
+Structure (ux-designer, 2026-11-23): the wordmark, one line on what Postman is, then the groups as links. No hero; UX-73
+fits the look to the picked landing direction.
 
-Postman lets public officers email large groups of people from a CSV file. You write the email, upload your recipients, send
-yourself a test, then send. Postman shows you who'll get it before you send, and what happened to every email afterwards.
+**Postman guide**
 
-It's free for government agencies. You need a `.gov.sg` email address.
+Postman lets public officers email large groups of people from a CSV file. You need a `.gov.sg` email address.
 
-- New to Postman? Start with [Sign in](sign-in), then [Create a campaign](create-a-campaign).
-- Sending soon? Check [Your recipients file](recipients-file) and [Send a test](send-a-test).
-- Something went wrong? See [Sending status and report](status) or [contact us](https://go.gov.sg/postman-contact-us).
+- **Get started**: [Sign in](sign-in), [Create a campaign](create-a-campaign), [Rename, duplicate or delete a campaign](manage-campaigns)
+- **Write**: [Write your message](write-your-message), [Personalise with fields](fields), [Add an image](add-an-image),
+  [Attach a file](attach-a-file), [Password-protected email](protected-email)
+- **Recipients**: [Your recipients file](recipients-file), [Who won't get your email](left-out), [Mailing lists](mailing-lists)
+- **Send**: [Send a test](send-a-test), [Send your campaign](send), [Schedule a send](schedule), [Sending status and report](status),
+  [Stop and resume sending](stop-and-resume), [Bounces, spam and unsubscribes](bounces-and-unsubscribes)
+- **For developers**: [API keys](api/keys), [Send email with the API](api/transactional)
 
-Citizens see your email as "*your agency* via Postman" from `info@mail.postman.gov.sg` (D-066, D-099).
+Something wrong? [Contact us](https://go.gov.sg/postman-contact-us).
 
 Screenshot: none. The landing page (S-100) is the visual entry; this page is text.
 
@@ -95,12 +101,12 @@ You sign in with a one-time code sent to your `.gov.sg` work email. There's no p
 
 The first time you sign in, Postman creates your account.
 
-**If the code doesn't arrive**
+**If the code doesn't arrive [#no-code]**
 
 Check your junk folder. If you ask again too soon, Postman says **Code already sent**: use the code you already have. A code stops
 working once it expires or has been tried too many times; ask for a new one.
 
-**Why was I signed out?**
+**Why was I signed out? [#signed-out]**
 
 Postman signs you out after 30 minutes without use, or 12 hours after you signed in, whichever comes first. It warns you 2 minutes
 before. Your drafts are saved, so sign in again and carry on.
@@ -122,7 +128,7 @@ and **Test**, then **Send**.
 
 Your campaign is saved as a draft as you go. You can leave and come back to it from **Campaigns** at any time.
 
-**Set who it's from**
+**Set who it's from [#sender]**
 
 Under **From**, select **Add sender** and enter the sender name. Recipients see it as "*sender name* via Postman". Use letters,
 numbers, spaces, dashes and underscores only. **Replies go to** is your own email unless you change it.
@@ -164,17 +170,17 @@ case-sensitive: `{{Name}}` and `{{name}}` are the same.
 
 You can use a field in the subject too.
 
-**Links from your file**
+**Links from your file [#links]**
 
 A column whose name ends in `_url` or `_link` turns into a link when you use it as a field. [Placeholder: confirm the exact
 auto-link behaviour wording with fullstack-engineer-2 against `packages/templating/` and the S-032 fixtures.]
 
-**If a field isn't in your file**
+**If a field isn't in your file [#missing-field]**
 
 Postman won't send until every field in the message has a column. It shows "Message uses {{clinic}}, which isn't in your
 recipients". Add the column to your file and upload it again, or take the field out of the message.
 
-**If some rows are empty** [Placeholder: S-038 fallback values, FE-131 in progress. Draft: "Write a fallback after a bar, like
+**If some rows are empty [#fallbacks]** [Placeholder: S-038 fallback values, FE-131 in progress. Draft: "Write a fallback after a bar, like
 `{{name|there}}`. Anyone whose name is empty gets 'Dear there,'." Confirm syntax and what the missing-column check does once FE-131
 lands.]
 
@@ -197,7 +203,7 @@ Draft pending SA-67 (uploads note) and UX-72 (editor mockups). Every fact below 
 Images can be [placeholder: types, for example PNG, JPG or GIF] up to [placeholder: size limit]. Add alt text so people using
 screen readers know what the image shows.
 
-**Using an image link instead**
+**Using an image link instead [#image-links]**
 
 You can still add an image by its web address, but only from these sites, over https: file.go.gov.sg, file.for.sg,
 file.for.edu.sg, postman.gov.sg or api.postman.gov.sg. If an image comes from anywhere else, Postman saves your draft but won't
@@ -250,11 +256,11 @@ siti.nur@example.com,Siti Nur,Tampines Polyclinic
 Not sure which columns you need? On the campaign page, select **Add recipients** and download the sample file: it has a column for
 every field already in your message.
 
-**Save it as CSV from Excel**
+**Save it as CSV from Excel [#save-as-csv]**
 
 In Excel, choose **File** > **Save As** and pick **CSV UTF-8**. Other formats, like `.xlsx`, won't upload.
 
-**Upload it**
+**Upload it [#upload]**
 
 1. Under **To**, select **Add recipients**.
 2. Choose **A CSV file, for this campaign only**.
@@ -263,7 +269,7 @@ In Excel, choose **File** > **Save As** and pick **CSV UTF-8**. Other formats, l
 
 A file can have up to 1,000,000 rows and be up to 200 MB.
 
-**If the upload fails**
+**If the upload fails [#upload-errors]**
 
 Postman tells you what to fix: for example, no `recipient` column, a file that isn't CSV, or too many columns. Fix the file and
 select **Upload a different file**.
@@ -358,12 +364,12 @@ change this screen in this wave.]
 
 Results can arrive for a few hours, so numbers may still change.
 
-**Download the report**
+**Download the report [#report]**
 
 Select **Download report** for a CSV with every recipient, their status, the reason and the time. It's available for 30 days after
 sending, until the date shown; then Postman deletes the recipient data (D-022).
 
-**If it says "Sent with problems" or "Halted"**
+**If it says "Sent with problems" or "Halted" [#problems]**
 
 "Sent with problems" means some emails bounced, failed, were reported as spam, or are unconfirmed. "Halted" means Postman stopped
 the send by itself: it does this when more than 10 emails,
@@ -382,12 +388,12 @@ Source: `apps/web/src/campaigns/RunStatus.tsx`, `RunControl.tsx`; report S-062; 
 
 Postman protects citizens, and your agency's reputation, by not emailing people who can't or don't want to get your emails.
 
-**Bounces and spam reports**
+**Bounces and spam reports [#bounces]**
 
 If an email to someone bounces permanently, or they report it as spam, no government email from Postman goes to them again. You'll
 see them under **Bounced or spam before** the next time they're in a recipients file.
 
-**Unsubscribes**
+**Unsubscribes [#unsubscribes]**
 
 Every email has an unsubscribe link in the footer. When someone unsubscribes from your email, they won't get your future campaigns
 from Postman. Other officers' campaigns aren't affected. If they unsubscribed from a mailing list, they're only left out of that
@@ -415,12 +421,12 @@ A mailing list is a group of people you email again and again, like a newsletter
 
 A list can have up to 1,000,000 recipients.
 
-**Change who's on it**
+**Change who's on it [#change-members]**
 
 Open the list and select **Update the list**. You can **Add recipients**, **Remove recipients** or **Replace all recipients**.
 Postman shows what will change before it saves. Replacing all recipients can't be undone.
 
-**Use it for a campaign**
+**Use it for a campaign [#use-a-list]**
 
 Under **To**, select **Add recipients**, then **A mailing list**. Postman sends to whoever is on the list when sending starts.
 
@@ -459,12 +465,12 @@ sent can't be taken back.
 
 The status page shows **Not sent** for everyone still waiting.
 
-**Resume**
+**Resume [#resume]**
 
 Select **Resume sending**. Postman sends to everyone not sent yet, and retries emails that failed. It skips anyone who
 unsubscribed, bounced or reported spam since sending started. Nobody gets the email twice.
 
-**If Postman stopped it ("Halted")**
+**If Postman stopped it ("Halted") [#halted]**
 
 Postman halts a send by itself when too many emails bounce: more than 10, and more than 1 in 20. See
 [Sending status and report](status) for what to do next.
@@ -568,17 +574,27 @@ guide link (S-101, FE-145) goes to the home page; these deep links are a short p
 | Where in the app | Links to |
 |---|---|
 | Top bar **Guide** | `index` |
-| Recipients upload dialog, under the file box | `recipients-file` |
-| Review panel **What these mean** | `left-out` (the panel's own disclosure stays; the link is for more) |
-| Editor image and attachment controls (S-138, S-036) | `add-an-image`, `attach-a-file` |
+| Recipients upload dialog, under the file box | `recipients-file#upload` |
+| Recipients upload errors (not CSV, wrong encoding) | `recipients-file#save-as-csv`; other upload errors `recipients-file#upload-errors` |
+| Review panel **What these mean** | `left-out` (one page, one topic; the panel's own disclosure stays) |
+| Editor `{{` field menu, and the missing-field blocker | `fields`; the blocker goes to `fields#missing-field` |
+| Fallback hint (S-038, UX-72) | `fields#fallbacks` |
+| Editor image control (S-138) | `add-an-image`; the "image from another site" hold goes to `add-an-image#image-links` |
+| Editor attachment control (S-036) | `attach-a-file` |
 | Status page **What each status means** | `status` |
+| Status page, Sent with problems or Halted | `status#problems` |
+| **Download report** | `status#report` |
+| **Stop sending** dialog | `stop-and-resume` |
+| Recipients step, **A mailing list** | `mailing-lists#use-a-list` |
+| Sign-in "signed out" notice | `sign-in#signed-out` |
+| Protected email controls (S-072, UX-71) | `protected-email` [anchors once the page is written] |
 
-Each is one link, added where a help line already exists, so it doesn't add copy (D-156 (3)).
+A page's own top is the link when the page covers one control; an anchor when it covers several. Each is one link, added where a help line already exists, so it doesn't add copy (D-156 (3)).
 
 ## Open questions
 
 1. Answered: `main` added six pages (see "Pages added after review").
-2. ux-designer (UX-73): does the docs home need the landing direction's hero, or is plain text enough? I've assumed plain text.
+2. Answered: plain text, no hero; deep links point at heading anchors (ux-designer, 2026-11-23).
 3. infra-expert (IE-58): the docs site's host name (for example `guide.postman.gov.sg`). Legacy's guide was
    `https://postman-v1.guides.gov.sg/` (`legacy/frontend/src/locales/en/messages.po:255-256`); the guide link and the sitemap need
    the new one.
