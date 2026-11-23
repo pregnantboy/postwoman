@@ -98,6 +98,8 @@ export async function listCampaigns(
       // The Sent column's finish time (D-102): one indexed lookup per row on the page.
       finishedAt: sql<string | null>`(SELECT max(r.finished_at) FROM campaign_runs r WHERE r.campaign_id = "campaigns"."id")`,
       problems: delivery.problemsSql(sql`"campaigns"."id"`),
+      // Delete is refused until the stop job finishes (still_stopping); the row menu says so (D-167). One indexed lookup.
+      stopping: sql<boolean>`"campaigns"."status" IN ('stopped', 'halted') AND (SELECT r.finished_at FROM campaign_runs r WHERE r.campaign_id = "campaigns"."id" ORDER BY r.id DESC LIMIT 1) IS NULL`,
       total: sql<number>`count(*) OVER ()`.mapWith(Number),
     })
     .from(campaigns)
@@ -118,6 +120,7 @@ export async function listCampaigns(
       scheduledAt: r.scheduledAt?.toISOString() ?? null,
       finishedAt: r.finishedAt ? new Date(r.finishedAt).toISOString() : null,
       problems: r.problems,
+      stopping: r.stopping,
     })),
     total,
     page: opts.page,

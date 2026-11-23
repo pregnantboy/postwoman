@@ -56,6 +56,8 @@ export interface CampaignListItem {
   finishedAt: string | null;
   /** The latest run is done with problems: the "Sent with problems" badge (D-117 (1)); null until done. */
   problems: boolean | null;
+  /** Stopped or halted, and the latest run's stop job hasn't finished: Delete waits (S-022, D-167). */
+  stopping: boolean;
 }
 export interface CampaignListPage {
   items: CampaignListItem[];

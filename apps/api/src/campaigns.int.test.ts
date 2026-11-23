@@ -132,7 +132,7 @@ describe('campaign list (S-020)', () => {
     const page = await list(await as(a));
     expect(names(page)).toEqual(['Flu jab reminder, Oct', 'flu results', 'Dengue alert 100%_off', 'Flu clinic change', 'Flu jab reminder, Sep']);
     expect(page).toMatchObject({ total: 5, page: 1, pageSize: 10 });
-    expect(page.items[0]).toEqual({ id: expect.any(Number), name: 'Flu jab reminder, Oct', kind: 'standard', status: 'draft', createdAt: expect.any(String), sentAt: null, scheduledAt: null, finishedAt: null, problems: null });
+    expect(page.items[0]).toEqual({ id: expect.any(Number), name: 'Flu jab reminder, Oct', kind: 'standard', status: 'draft', createdAt: expect.any(String), sentAt: null, scheduledAt: null, finishedAt: null, problems: null, stopping: false });
     expect(names(await list(await as(b)))).toEqual(["B's flu campaign"]);
   });
 
@@ -152,6 +152,22 @@ describe('campaign list (S-020)', () => {
     expect(names(await list(call, '?status=draft'))).toEqual(['Flu jab reminder, Oct']);
     expect(names(await list(call, '?status=attention'))).toEqual(['Dengue alert 100%_off', 'Flu clinic change']);
     expect((await call('GET', '/api/campaigns?status=cancelled')).status).toBe(400);
+  });
+
+  it('flags a stopped or halted row whose stop job hasn’t finished (D-167, delete waits)', async () => {
+    const call = await as(a);
+    const [{ id }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Stopping row', 'stopped') RETURNING id`, [a]);
+    const [{ id: imp }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status) VALUES ($1, 'k', 'f.csv', 'ready') RETURNING id`, [id]);
+    await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id, status, finished_at) VALUES ($1, 'initial', $2, 'done', now())`, [id, imp]);
+    const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id, status) VALUES ($1, 'retry', $2, 'stopped') RETURNING id`, [id, imp]);
+    const row = async () => (await list(call, '?q=Stopping%20row')).items[0]!.stopping;
+    expect(await row()).toBe(true); // the latest run, not any earlier finished one
+    await q(`UPDATE campaign_runs SET finished_at = now() WHERE id = $1`, [run]);
+    expect(await row()).toBe(false);
+    expect((await list(call)).items.every((i) => typeof i.stopping === 'boolean')).toBe(true);
+    // beforeEach deletes every campaign, so take the run and import rows that point at this one with it.
+    await q(`DELETE FROM campaign_runs WHERE campaign_id = $1`, [id]);
+    await q(`DELETE FROM imports WHERE campaign_id = $1`, [id]);
   });
 
   it('sorts by created or sent; never-sent last both ways', async () => {
