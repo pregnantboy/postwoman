@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.32: P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.33: P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -45,6 +45,7 @@ Legacy facts come from `docs/rewrite/notes/infra-expert-legacy-survey.md` (IE-1)
 1. [Component to AWS service map](#1-component-to-aws-service-map)
    - [1.3 P0 wave 1: unsubscribe, run control, reports](#13-p0-wave-1-unsubscribe-run-control-reports-ie-47-d-146-d-147)
    - [1.4 P0 wave 2: lists, schedule, progress, API keys, transactional](#14-p0-wave-2-lists-schedule-progress-api-keys-transactional-ie-53-d-153)
+   - [1.5 P0 wave 3: uploads, protected email, system emails, landing, docs](#15-p0-wave-3-uploads-protected-email-system-emails-landing-docs-ie-58-d-159)
 2. [Accounts and environments](#2-accounts-and-environments)
 3. [Network layout](#3-network-layout)
 4. [IAM and least privilege](#4-iam-and-least-privilege)
@@ -76,9 +77,9 @@ the static `web` SPA.
 | PostgreSQL (source of truth for per-recipient state) | RDS PostgreSQL + read replica (`legacy/backend/src/core/loaders/sequelize.loader.ts:20-27`) | **Aurora PostgreSQL 17 (existing; D-050, D-051)**, engine **17.10 or later** (ships pg_partman 5.4.3; local and tests use `postgres:17.11`, so target 17.11), with the `pg_partman` extension installed by the human once per environment (§9). Prod: writer + 1 Aurora Replica in the other AZ, both `db.r7g.large`; the app uses the **cluster (writer) endpoint** and the **reader endpoint**. Two DB users: **`migrator_user`** (owns the schema, runs migrations) and **`server_user`** (`api` and both workers). **Password auth** with the credentials in the DB URLs, held in Secrets Manager; **TLS required** (`rds.force_ssl = 1`; the app verifies the full chain and hostname with the bundled ap-southeast-1 RDS CA from `DB_SSL_ROOT_CERT`, D-053). No IAM DB auth for now (D-051). **No RDS Proxy** (agreed, §3) | §9 covers sizing and the partitioning/vacuum plan. Aurora's shared storage gives readers sub-second lag and failover in under a minute |
 | SES event path | SNS → HTTPS callback with the secret in the URL (`legacy/README.md:171-197`) | SES configuration sets → SNS topic `ses-events` → SQS `provider-events` (+ DLQ, maxReceiveCount 10). Raw message delivery on. The queue policy allows `sqs:SendMessage` only from that topic ARN. SSE-KMS (`data` key; the SNS service principal is granted `kms:GenerateDataKey`/`Decrypt`). Visibility timeout 60 s, retention 4 days. Full settings in §6.2 | No public endpoint (D-006). Authenticity comes from the queue policy, so the app does not need to check SNS signatures |
 | Email sending | SES SMTP via nodemailer (`legacy/shared/src/clients/mail-client.class/index.ts:40-48`) | SES API v2 `SendEmail` in `ap-southeast-1` with the task role, through the **`email` VPC interface endpoint** (the SES *API* endpoint, port 443; AWS documents it alongside the SMTP endpoint at `docs.aws.amazon.com/ses/latest/dg/send-email-set-up-vpc-endpoints.html`) | No SMTP passwords. §6 covers identities, configuration sets and quotas |
-| S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; deleted after import, 7-day backstop, §1.1), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`, S3 Bucket Key on), Block Public Access, TLS-only bucket policy; versioning on all **except `uploads`** (§1.1). **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, max age 3000 s; `attachments` also exposes `ETag` (browser multipart, S-044), `uploads` exposes nothing (§1.1). App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
-| Attachment malware scan (D-006) | None | GuardDuty Malware Protection for S3 on `attachments` only. EventBridge scan-result event → `worker` updates `scan_status`. Bucket policy **denies `GetObject` unless the tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND`**, except for the GuardDuty malware-protection role. That role (trusted by `malware-protection-plan.guardduty.amazonaws.com`) needs S3 read/tag permissions and `kms:Decrypt`/`GenerateDataKey` on `files` via S3 (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`). The bucket policy also **denies tagging `GuardDutyMalwareScanStatus` by any other principal**, so nobody can forge a clean tag. Copies, including the legacy migration copy, must not carry source tags | CSVs are not scanned: they are parsed as text and never served. SES virus-scans every outbound message, which covers transactional attachments |
-| "Separate download host" (architecture §8.2) | Inline from the API (`legacy/backend/src/core/routes/common-attachment.routes.ts`) | The API keeps `/v1/attachments/:id/:name`, checks `scan_status`, then returns a 302 to a **5-minute presigned S3 GET** with `response-content-disposition=attachment` and `response-content-type=application/octet-stream` | The S3 regional endpoint already is a different origin from the app, so there is no extra hostname, certificate or CloudFront, and it stays in-region |
+| S3 | Upload + common-attachments buckets (`legacy/backend/src/core/config.ts:242-246,745-756`) | `uploads` (CSV; deleted after import, 7-day backstop, §1.1), `attachments` (kept while links in sent emails must resolve), `exports` (lifecycle delete after 7 days), `audit` (Object Lock, §11). All: SSE-KMS (`files`, S3 Bucket Key on), Block Public Access, TLS-only bucket policy; versioning on all **except `uploads`** (§1.1). **Bucket CORS** on `uploads` and `attachments` only (browsers PUT to presigned URLs): allowed origin = the app hostname (no `*`), methods `PUT`, headers `content-type`, max age 3000 s; neither exposes headers (single PUTs; §1.1, §1.5 item 3). `attachments` holds `images/` (served by CloudFront, §1.5 item 1) and `files/` (S-036 downloads). App S3 clients that presign set `requestChecksumCalculation: 'WHEN_REQUIRED'`; the SDK default signs a checksum of the empty body into presigned PUT URLs and S3 rejects the upload (found with the local stand-in, D-041) | |
+| Attachment malware scan (D-006) | None | GuardDuty Malware Protection for S3 on `attachments` only (both `images/` and `files/`, §1.5 item 4). EventBridge scan-result event → SQS `scan-results` → `worker-jobs` updates `scan_status`. Bucket policy **denies `GetObject` unless the tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND`**, except for the GuardDuty malware-protection role. That role (trusted by `malware-protection-plan.guardduty.amazonaws.com`) needs S3 read/tag permissions and `kms:Decrypt`/`GenerateDataKey` on `files` via S3 (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`). The bucket policy also **denies tagging `GuardDutyMalwareScanStatus` by any other principal**, so nobody can forge a clean tag. Copies, including the legacy migration copy, must not carry source tags | CSVs are not scanned: they are parsed as text and never served. SES virus-scans every outbound message, which covers transactional attachments |
+| "Separate download host" (architecture §8.2) | Inline from the API (`legacy/backend/src/core/routes/common-attachment.routes.ts`) | The API keeps a download route (path and filename handling *proposed* in §1.5 item 2, not under `/v1`), checks `scan_status`, then returns a 302 to a **5-minute presigned S3 GET** with `response-content-disposition=attachment` and `response-content-type=application/octet-stream` | The S3 regional endpoint already is a different origin from the app, so there is no extra hostname, certificate or CloudFront, and it stays in-region |
 | Secrets | One shared Secrets Manager JSON dumped to `.env` (`legacy/backend/docker-entrypoint.sh:4`) | Secrets Manager, one secret per purpose, injected by ECS (§5) | |
 | Scheduled jobs | SST Lambdas + Cronitor (`legacy/sst/stacks/MyStack.ts`) | BullMQ job schedulers in the `jobs` queue (architecture §4.1). Each job emits a success metric; the alarm treats missing data as breaching | No extra runtime. Jobs no longer call the public API with an API key (`legacy/sst/packages/core/src/util/email.ts:18-20`) |
 | Images | One ECR repo shared by all environments (`legacy/.github/workflows/deploy-worker.yml:137`) | ECR per environment account, immutable tags, scan on push | |
@@ -702,6 +703,48 @@ loads. Build only; the SA-64 stack run covers behaviour.
   only `assets/` and `email/`, unchanged since wave 2 started (`git diff 25b53a5 HEAD -- apps/web/public` is empty).
 - **IE-57: all D-075 budgets green; closed.**
 
+**16. Wave 3 budget baseline (IE-60, at 11ed919, 2026-11-23).** Plain and `VITE_EDITOR_HARNESS=1` builds into a scratch
+directory, Node `gzipSync`, KiB, files `index.html` loads.
+
+| Budget | Measured (harness = plain) | Limit | Headroom |
+|---|---|---|---|
+| Home JS (entry 144.2 + runtime 0.4) | **144.6 kB** | 150 (D-075) | **5.4 kB** |
+| Home CSS (`index-*.css`) | 10.7 kB | 15 | 4.3 kB |
+| Fonts (`bricolage-grotesque-latin-opsz-normal-Cre6nC2_.woff2`, same file) | 75.1 kB | 150 | 74.9 kB |
+| Editor chunk (`RichTextEditor-*.js`, lazy) | **142.5 kB** | 150 (D-133 (8)) | **7.5 kB** |
+
+- The same as (15) (144.7 there is rounding). Lazy and unbudgeted: `CampaignPage` 31.7 kB (holds `RunStatus`,
+  `FromSection`, `RenameDialog`, the send sheet), templating `src-*.js` 9.1, `ListPage` 8.6, `ApiKeysPage` 5.1.
+
+*Does `/` count as home JS?* Yes, measured as before: home JS is what `index.html` loads, and every visitor loads it,
+signed in or not. A signed-in officer at `/` goes to `/campaigns`, so the landing page costs the entry only its lazy route
+line, about 0.1 kB. **The second number to watch is a signed-out visitor's first load:** the 144.6 kB entry (which holds
+`CampaignsPage` and `CampaignLayout`, `routes.tsx:9-10`) plus the landing chunk. The same is true of a citizen on the
+unlock page. Neither is a D-075 budget today; both are reported from wave 3 on.
+
+*Where wave 3 lands.*
+
+| Story and surface | Lands in | Cost on `/` | Keeps it there if |
+|---|---|---|---|
+| S-064 sending animation (status page) | `RunStatus.tsx` in lazy `CampaignPage` | 0 JS; CSS about 0.2-0.5 kB if its keyframes go in `index-*.css` | CSS or inline SVG, no animation library (D-159 (f)); keyframes inside `prefers-reduced-motion: no-preference`; animate `transform` and `opacity` only (§1.2 (4)) |
+| S-065 "Updates automatically · Updated …" and Refresh | `RunStatus.tsx` | 0 | reuse the existing 5 s poll (`RunStatus.tsx`, paused while hidden); the time with the existing `Intl` formatter in `api.ts`, no date library; reserve the line's space so updates don't shift layout |
+| S-056 retry | `RunStatus.tsx`, send sheet (lazy) | 0 | dialogs in `CampaignPage`'s graph |
+| S-138, S-036 upload controls | **editor chunk** (7.5 kB left) | 0 | reuse the XHR PUT with progress in `recipients/upload.ts:58-66`, which is already in the entry, so it costs the editor nothing; Tiptap `Image` is already in the chunk. Toolbar buttons, file input and the drop handler should come to about 1-2 kB. The upload state machine (presign, PUT, wait for the scan) goes in a module the editor `import()`s on the first pick or drop. Each new `lucide-react` icon is 0.3-1 kB. **The FE-139 message and the FE-140 commit state the editor chunk size**; above 148 kB, say what moves out |
+| S-037, S-044, S-072 officer side (protection toggle, Message B, `recipient,password` upload) | `CampaignPage` graph or its own lazy route | 0 | nothing under `apps/web/src/protected/` imported by `routes.tsx`, `shell.tsx`, `CampaignsPage.tsx` or `CampaignLayout.tsx` |
+| PBKDF2 Web Worker | its own asset: `new Worker(new URL('./pbkdf2.worker.ts', import.meta.url), { type: 'module' })` | 0 | WebCrypto only, no crypto library. The app CSP sets no `worker-src`, so it falls back to `script-src 'self'`: a same-origin worker file loads, a `blob:` or `data:` worker is blocked. Don't build one from a string. 43 ms per derivation on a fast core (§1.5 item 7), so use a pool, not one worker |
+| Unlock page (citizen) | lazy route | 0 (but the citizen loads the 144.6 kB entry first) | Option for SA-66 and FE-133: a second Vite entry (`unlock.html` in `build.rollupOptions.input`) served by the api on the unlock path, holding only the unlock form, WebCrypto and the sandboxed message frame. D-147 made the other citizen page (unsubscribe) plain HTML for the same reason |
+| S-100 landing page | lazy route at `/` for signed-out visitors | about 0.1 kB | the index route moves out of `RequireSession` and checks the session the way `NotFound` does (`routes.tsx:27-30`), showing nothing until it answers; nothing under `apps/web/src/landing/` imported statically. **Landing budget, proposed:** chunk ≤ 15 kB JS; CSS in its own lazy chunk; images ≤ 100 kB in total at 1280 (responsive `srcset`, AVIF or WebP); no new font file. If the signed-out first load proves too slow in IE-61, the fallback is a `landing.html` entry the api serves at `/` when there's no `__Host-pw_sess` cookie (`Vary: Cookie`, `no-cache`) |
+| S-101 nav, guide and contact links | `shell.tsx`, `Footer.tsx` (on `/`) | about 0.1-0.3 kB | text links; the guide URL from config like `CONTACT_URL` |
+| S-022 rename, delete, duplicate on the list | `CampaignsPage.tsx` (**on `/`**) | about 1-3 kB if static | the row menu loads the three dialogs with `import()` when opened. Reusing `RenameDialog` (now in lazy `CampaignPage`) statically would pull it into the entry |
+| S-035 BCC me, S-038 fallback hint | `FromSection.tsx` (lazy), templating (lazy) | 0 | keep the templating `import()` dynamic |
+| S-103 docs site | `apps/docs/`, another origin (§1.5 item 11) | 0 | no import from `apps/web` into the docs build or back |
+| S-058, S-081 | worker only | 0 | — |
+
+- Wave 3 should add about 1 kB to `/` in total (landing route, nav links, list menu). D-142 still applies: more than about
+  1 kB gzip on `/` needs a lazy route or names what it removes.
+- The bundle test (`apps/web/e2e/editor.spec.ts`) should also assert that `index.html` modulepreloads no `landing`,
+  `protected` or worker chunk.
+
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
 As ruled in D-147 on SA-53 (`notes/system-architect-wave1-suppression.md`) and SA-54
@@ -1102,6 +1145,206 @@ lookup, bounded by the WAF's site-wide per-IP rule (§1).
 *Metrics and alarms added by IE-56* (worker-jobs unless stated; in §13): `tx_hard_bounce`, `tx_complaint`;
 `ses_busy{limiter=ses_tx}` from `/v1` (alarm like the existing `ses_busy`: > 10 in 5 min means the transactional 60/s
 ceiling is being hit); `rate_limited{limiter=transactional_recipients}` (api).
+
+### 1.5 P0 wave 3: uploads, protected email, system emails, landing, docs (IE-58, D-159)
+
+**Draft before SA-66, SA-67 and SA-68.** Points marked *proposed (SA-xx)* are the infra position for that note to
+accept or overrule. Wave 3 adds **one new kind of resource: CloudFront**, for two public, token-free origins (uploaded
+images and the docs site). Everything else is a bucket prefix, an SQS queue, IAM, WAF scoping, alarms and config keys.
+The per-story Pulumi list is in §13.
+
+**Why CloudFront now, when D-027 kept it off the app.** D-027's reasons were citizen URLs (unsubscribe tokens, unlock
+links) whose query strings edge logs would record, TLS ending outside Singapore for personal-data-adjacent pages, and an
+edge that buys little for Singapore users. Uploaded images and docs pages carry no token and no personal data in the
+URL, and they are public by design once a campaign is sent. What CloudFront buys there is load isolation (below). The
+app, the unlock page and attachment downloads stay on the ALB. Caveats, all for the human: an ACM certificate in
+`us-east-1` per distribution; CloudFront metrics and any CloudFront WAF live in `us-east-1` (metadata only); and copies
+of officer-uploaded images are cached at edges outside Singapore. **Assumption Q-I19.**
+
+**1. Uploaded images in emails (S-138): public delivery.** An image URL in a sent email must work for years, so it can't
+be presigned (7 days at most) and it can't depend on a session.
+- **Why not through the api**, like the crest under `/email/*`. Apple Mail Privacy Protection fetches remote images when
+  the message is delivered, so fetches follow the send rate: 350 recipients/s × a 300 kB image is about 105 MB/s
+  (840 Mbit/s) through two api tasks for the length of a 1M send, competing with officers. Gmail and Apple fetch through
+  proxy pools, which the site-wide per-IP WAF rule (50,000 per 5 min, §1) could block mid-campaign. Egress costs the same
+  either way ($0.12/GB from the ALB or CloudFront's Singapore group, and CloudFront's first 1 TB a month is free).
+- **Distribution `files`**, hostname `files.<app hostname>` (Q-009). Origin: the existing `attachments` bucket through
+  **origin access control** (OAC); the bucket policy lets CloudFront read `images/*` only, so any other path is 403. `GET`/`HEAD` only, HTTPS
+  redirect, TLS 1.2_2021 minimum, HTTP/2 and 3, price class 200, no standard logs. Managed cache policy
+  `CachingOptimized` (no cookies, query strings or headers in the key, so `?x=` can't bypass the cache).
+- **Bucket policy:** allow `cloudfront.amazonaws.com` `s3:GetObject` on `images/*` with `aws:SourceArn` = the
+  distribution. The existing deny on `GetObject` unless `GuardDutyMalwareScanStatus=NO_THREATS_FOUND` (§1) applies to
+  CloudFront too, so an unscanned or infected image is 403 at the edge. `files` key policy: `kms:Decrypt` for
+  `cloudfront.amazonaws.com` with the same `aws:SourceArn` and `kms:EncryptionContext:aws:s3:arn` = the bucket.
+- **Error caching:** custom error TTL **0 s** for 403 and 404 on this distribution. Otherwise a fetch before the scan
+  finishes (a test send, the officer's own preview) caches a 403 for the default 10 s per edge.
+- **Response headers policy:** `Cache-Control: public, max-age=31536000, immutable` (overrides origin; every upload is a
+  new key, never overwritten); `X-Content-Type-Options: nosniff`; `Content-Security-Policy: default-src 'none'; sandbox`;
+  `Cross-Origin-Resource-Policy: cross-origin`; HSTS one year. With `nosniff` and the CSP, a file that isn't an image
+  can't run anything even if its type is wrong.
+- **Types** *proposed (SA-67)*: PNG, JPEG and GIF only. **No SVG** (it can carry script); no WebP (Outlook for Windows
+  doesn't show it). Key `images/<uuid>.<png|jpg|gif>`, extension from the type the api accepted, never the filename.
+
+**2. Attachments (S-036).** The §1 design stands: the api checks `scan_status` and answers with a 302 to a **5-minute
+presigned GET** carrying `response-content-disposition=attachment` and `response-content-type=application/octet-stream`.
+Downloads are citizen clicks, not automatic fetches, so the ALB carries them easily, and the link stays in-region.
+- Key `files/<uuid>`. The officer's filename lives only in Postgres: CloudTrail data events keep keys for 400 days, and
+  filenames like `Tan_Ah_Kow_payslip.pdf` are personal data. *Proposed (SA-67):* the email link carries no filename
+  either (legacy put it in the path, `legacy/backend/src/core/routes/common-attachment.routes.ts`), because paths, unlike
+  query strings, aren't masked in WAF logs. The 302 sets the download name RFC 6266 style (`filename*=UTF-8''…`). Legacy
+  wrote the raw name into an `inline` header with the officer's own content type
+  (`legacy/backend/src/core/middlewares/file-attachment.middleware.ts:150-154`): not repeated.
+- *Proposed (SA-67):* not under `/v1`, which is the Bearer-key public API. A path like `/a/<id>` on `APP_ORIGIN`.
+- The api needs `s3:GetObject` on `attachments/files/*` (presigning) plus `kms:Decrypt` on `files`. It has no read on
+  `images/*`.
+
+**3. Upload path (both kinds).** As CSVs (§1.1): the browser PUTs straight to S3 with a presigned URL, so no file
+crosses the ALB, the WAF or an api task.
+- `Content-Length` signed, as §1.1 (S-036 cap 50 MiB; image cap *proposed (SA-67)* 5 MiB).
+- **`Content-Type` signed too**, unlike CSVs: presign with `getSignedUrl(client, command, { expiresIn: 300,
+  signableHeaders: new Set(['content-type']) })` (`RequestPresigningArguments`, `@smithy/types`). S3 then refuses a PUT
+  whose type differs from the one the api accepted, so the stored type is the one CloudFront serves. FE-138 proves it on
+  SeaweedFS as §1.1 did for size: a PUT with another `Content-Type` gets 403. Attachments are always signed as
+  `application/octet-stream`; their real type check is server-side.
+- After the scan passes, worker-jobs reads the first bytes (`Range: bytes=0-15`) and checks the magic number matches the
+  type, so a mislabelled file is refused before the officer can use it.
+- Bucket CORS on `attachments`: origin = the app origin, `PUT`, header `content-type`, max age 3000, **no exposed
+  headers** (single PUT; the old `ETag` note in §1 was for a multipart plan that isn't happening).
+- CSP `connect-src` adds the bucket's regional origin, derived from the presigner as `uploadsOrigin` is
+  (`apps/api/src/app.ts:73`).
+- Per-officer limits in Redis `rl:*` *proposed (SA-67)*: 100 images and 20 attachments a day, 1 GiB in total. They cap
+  what one stolen session can turn into free public hosting.
+
+**4. Malware scanning (D-006), both prefixes.** **GuardDuty Malware Protection for S3** on the `attachments` bucket (the
+§1 row), now covering `images/` too: polyglot files are images.
+- Quotas: 100 GB per object (fixed), 25 protected buckets per account; tags written are `NO_THREATS_FOUND`,
+  `THREATS_FOUND`, `UNSUPPORTED`, `ACCESS_DENIED` and `FAILED`
+  (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-quotas-guardduty.html`).
+- **Fail closed:** the bucket policy serves only `NO_THREATS_FOUND`, so a password-protected archive (`UNSUPPORTED`) never
+  works. The officer is told it couldn't be scanned (SA-67's copy).
+- **Result path:** EventBridge rule on `aws.guardduty` "GuardDuty Malware Protection Object Scan Result" for this bucket →
+  SQS **`scan-results`** (+ DLQ, maxReceiveCount 5; SSE-KMS `data`; queue policy `events.amazonaws.com` with the rule's
+  `aws:SourceArn`; key policy lets `events.amazonaws.com` use `data`) → worker-jobs, the same consumer pattern as
+  `provider-events`.
+- **Backstop:** a missed event leaves a row `scanning`. The reconciler reads `GetObjectTagging` for rows `scanning` for
+  over 5 minutes and applies the tag.
+- **Cost:** $0.09 per GB scanned plus about $0.215 per 1,000 objects, after a free 1 GB and 1,000 objects a month
+  (`aws.amazon.com/guardduty/pricing`, us-east-1 figures; Singapore not shown, verify). At 20,000 uploads and 50 GB a
+  month: about $9.
+- **Rejected:** ClamAV on Lambda or Fargate. It needs signature updates through the NAT, a scaling story and patching,
+  for a few dollars saved.
+- Metrics: `upload_scan{result=clean|threats_found|unsupported|failed|access_denied}` and `upload_scan_wait_ms` (presign
+  to result; worker-jobs, no dimensions beyond `result`, upload id as a property). Alarms: `threats_found` > 0 (notify
+  security; the object is already unreadable); `failed` + `access_denied` > 0 in 15 min (notify, usually a KMS or role
+  mistake); `upload_scan_wait_ms` p95 > 300,000 (notify).
+
+**5. Lifecycle and retention.** D-022's 30-day rule is about recipient data, not campaign content. The content rules are:
+- **Never used:** an upload that no saved message references 7 days after upload is deleted by a step in the nightly
+  `redaction` job (rows and objects). Lifecycle can't see references, so this is app work; SA-67 owns "referenced".
+- **Used in a sent campaign:** kept, because sent emails point at it. Deleting or duplicating a campaign doesn't delete
+  or copy objects; a duplicate references the same key. Storage is cheap (500 GB is about $12 a month), so infra
+  proposes no expiry. A fixed period, if the PM wants one, breaks images in old emails after it.
+- **Infected:** worker-jobs deletes all versions on `THREATS_FOUND`, after recording an audit row. Lifecycle backstop
+  filtered on tag `GuardDutyMalwareScanStatus=THREATS_FOUND`: expire current and noncurrent versions after 1 day.
+- Versioning stays on. Noncurrent versions expire after 30 days, so a delete is final within a month.
+  `AbortIncompleteMultipartUpload` 1 day.
+- **Takedown runbook** (an image found abusive after sending): ops deletes every version of the key, creates a
+  CloudFront invalidation for `/images/<key>`, and the app marks the row removed. Emails then show a broken image.
+
+**6. Allow-list and CSP (S-033).** `IMAGE_HOSTS` is a compile-time list (`packages/contracts/src/images.ts:9`), but the
+files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`** (api and both workers), for example
+`https://files.<app hostname>`. It joins the S-033 allowed hosts in the editor check and the renderer, the app CSP
+`img-src` (`apps/api/src/app.ts:74`) and the preview CSP `img-src`. Locally it points at SeaweedFS with anonymous read on
+`images/` only; production refuses an `http:` value. The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
+attachment key can't be embedded as an image.
+
+**7. Protected email unlock (S-037, S-044, S-072).** Path *proposed (SA-66)*; written here as `POST /api/protected/*`.
+Legacy had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
+- **App limits (D-023):** 5 failed tries per message, then 15 minutes locked; per IP, *proposed (SA-66)*: 100 **failed**
+  tries per 15 minutes across all messages, in Redis. Count failures only: one carrier NAT IP can carry many citizens
+  unlocking the same campaign the morning it lands. The per-message lock stops guessing one message, and the per-IP limit
+  stops trying 5 guesses on each of many messages.
+- **WAF rule:** per source IP, `POST` with path prefix `/api/protected/`, 300-s window, limit **1,000**, Block with the
+  same custom 429 JSON body as the OTP rule. It counts every try, success or not, so it sits well above the app limit and
+  the app's own 429 normally comes first. Count mode first, as for the other rate rules; Q-I18's NAT caveat applies.
+- **Logs:** the request body (the password proof) is never logged by the app; WAF never logs bodies. The message id in
+  the path is fine to log: it opens nothing without the password.
+- **Referrer:** helmet's default `Referrer-Policy: no-referrer` stays, so links inside an unlocked message don't send the
+  unlock URL to other sites.
+- **Unlock page weight:** a lazy SPA route under `/` still loads the 144.6 kB officer entry before its own chunk; see
+  §1.2 (16) for the option of its own small entry.
+- **PBKDF2 cost in the officer's browser** (measured, Node 24 WebCrypto on an Apple M5 Pro): 43 ms per derivation at 600k
+  iterations, one per recipient. 10,000 recipients take about 7 minutes on one core there, and several times that on an
+  older agency laptop or a virtual desktop. Legacy used 4,000 iterations
+  (`legacy/frontend/src/services/crypto.service.ts:15`), 150 times less. For SA-66: a pool of Web Workers and progress
+  shown, or a recipient cap for protected campaigns.
+
+**8. System emails against the D-155 (4a) split (S-058, S-081).**
+- Both are sent like the weekly digest: through **`rl:ses:other`** (never `rl:ses:tx`), with `RECIPIENT_ALLOWLIST`, the
+  configuration set **`pw-<env>-no-tracking`**, from worker-jobs, one email at a time. Tags `kind=completion` and
+  `kind=api_key_expiry` (and the ids as tags), so ingest and the `ses_events{kind}` metric tell them apart.
+- **No number in §1.4 item 7 moves.** S-058 sends one email per run that finishes, halts or fails to start (D-022), to
+  the officer and the campaign's notification contacts: a few recipients per run, a few hundred a day at most. S-081
+  sends one daily batch of a handful. Both sit inside the 30/s reserve with OTP, test sends and the digest.
+- *Proposed (SA-68):* the completion email is a `jobs:notify` job, enqueued in the transaction's after-commit step with
+  job id `completion:<runId>`, so worker-send never waits on SES for it and a redelivered finalize sends once. Bounces
+  from officer and contact addresses enter `email_blacklist` as OTP bounces do (D-101 (3)).
+- No new IAM: worker-jobs already holds `ses:SendEmail` on the identity and the no-tracking set (wave 1 digest).
+
+**9. Expiry-reminder schedule (S-081).** Legacy ran a Lambda at 00:00 UTC (08:00 SGT) and matched keys whose expiry day
+was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
+`legacy/sst/packages/functions/src/cron-jobs/api-key-expiry/cron.ts`), so a day the job missed was a reminder lost.
+- A BullMQ job scheduler **`api-key-expiry`** on worker-jobs, pattern `0 8 * * *`, `tz: 'Asia/Singapore'`, re-upserted
+  with the others every 5 minutes (§1.4 item 2). No EventBridge, no Lambda, no API key.
+- *Proposed (SA-68):* send the most recent threshold crossed and not yet sent (a row per key and threshold, unique), not
+  an exact-day match. A missed day then sends late instead of never, and a re-run sends nothing twice.
+- Heartbeat `job_heartbeat{job=api_key_expiry}` after each run; alarm when missing for 26 h (notify; missing data
+  breaching). Failures already raise `job_failed`.
+
+**10. Landing page at `/` (S-100).** No infra change: the api serves the same `index.html` (`no-cache`) and hashed
+`/assets/*` (immutable) for every visitor (§1 `web` row).
+- **CSP:** the app CSP covers it. Images and illustrations ship in the build, not from another host; no third-party
+  script, font or analytics. A video or map embed would need a CSP change through the PM.
+- **Counter** (F-90, D-159 (g) "only if cheap"). Legacy summed `statistics.sent` on every page view, unauthenticated, with
+  no cache (`legacy/backend/src/core/middlewares/stats.middleware.ts:11`,
+  `legacy/backend/src/core/services/stats.service.ts:285`). It is cheap if the number is computed by a job, not a visit:
+  worker-jobs sums the stats shards once an hour into Redis `stats:sent_total`; a public `GET /api/stats` reads that key
+  and answers `Cache-Control: public, max-age=600`. Missing key: answer without the number, never compute it inline. The
+  site-wide WAF rule covers the endpoint; no rule of its own.
+- Budget: §1.2 (16).
+
+**11. Docs site (S-103, Fumadocs).** Two options; infra recommends (b).
+- (a) **The api serves the static export** at `/guide/*` from its image, like the SPA: no new resource or hostname. But a
+  Next.js static export puts the page data in inline `<script>` tags, so `/guide/*` would need `script-src
+  'unsafe-inline'` on the origin that holds the officer's session cookie (`__Host-pw_sess`, path `/`). An XSS in a docs
+  page could then call `/api` as the officer. Docs changes would also need an app deploy.
+- (b) **S3 + CloudFront on `guide.<app hostname>`** (Q-009). Legacy's guide was a separate site too
+  (`https://postman-v1.guides.gov.sg/`, `legacy/frontend/src/locales/en/messages.po:256`).
+  - Bucket `docs` (Block Public Access, SSE-S3: public content, no CMK needed, versioning off); OAC; default root object
+    `index.html`.
+  - A CloudFront Function on viewer request rewrites `/path/` and `/path` to `/path/index.html`. Build with
+    `trailingSlash: true`. S3's REST origin doesn't resolve directory indexes.
+  - Custom error response: 403 and 404 → `/404.html` with status 404 (OAC without `ListBucket` returns 403 for a missing
+    key).
+  - Cache: managed `CachingOptimized`. CI uploads `_next/static/*` with `Cache-Control: public, max-age=31536000,
+    immutable` and HTML and the search index with `max-age=0, must-revalidate`, then invalidates `/*`. One path, within
+    the 1,000 free a month.
+  - Response headers policy: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+    img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';
+    frame-ancestors 'none'`, plus HSTS, `nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
+    `'unsafe-inline'` is acceptable here: the origin has no cookies, sessions or forms.
+  - Search must be static: Fumadocs' prebuilt index, fetched same-origin. There's no server for its search route.
+  - Images unoptimised (`images.unoptimized: true` for export), screenshots from the e2e suite compressed. Export about
+    20 MB at most; FE-146 reports the size and IE-61 checks it.
+  - Deploy: a CI OIDC role **`docs-deploy`** (§4.2) with `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket` on `docs`
+    and `cloudfront:CreateInvalidation` on that distribution only. Staging and prod; dev doesn't need one.
+  - No WAF on this distribution (static, Shield Standard). A CloudFront `BytesDownloaded` alarm in `us-east-1` notifies
+    on more than 100 GB in a day, for both distributions.
+
+**12. Cost (prod, added to §10).** CloudFront: 1 TB and 10M requests a month free, then $0.12/GB and $0.012 per 10,000
+HTTPS requests (`aws.amazon.com/cloudfront/pricing/pay-as-you-go`). If every one of 11M monthly emails carried a
+150 kB image, that's about 1.6 TB, about $75; a realistic share is under the free tier. Docs: about $0. GuardDuty
+scanning: about $10. SQS, EventBridge and the CloudFront Function: under $1. So **$10-85 a month**, mostly images.
 
 ## 2. Accounts and environments
 
@@ -2083,7 +2326,8 @@ finishes Sent, possibly past 25 min (sweep tail). `reconciler_reenqueued` and `r
 | ElastiCache (Redis OSS) | 20 | 20 | 290 | 2 × `cache.m7g.large`; dev/staging 1 × `t4g.small`. Valkey would be ~20% less |
 | NAT gateways | 45 | 45 | 100 | 1 / 1 / 2; low egress |
 | VPC interface endpoints | 0 | 0 | 115 | 6 × 2 AZs |
-| S3 | 5 | 5 | 25 | Attachments, growing from zero; 500 GB assumed after the first year |
+| S3 | 5 | 5 | 25 | Attachments and uploaded images, growing from zero; 500 GB assumed after the first year |
+| CloudFront (wave 3: `files`, `guide`) | 0 | 0 | 75 | 1 TB and 10M requests a month free; worst case every email carries a 150 kB image (§1.5 item 12); docs about $0 |
 | AWS WAF (regional) | 15 | 15 | 25 | 1 web ACL, ~10 rules (IE-40 adds the session and site-wide rate rules), ~5 M requests; WAF logs to CloudWatch add little at this volume |
 | SES | 1 | 5 | 1,100 | 11 M emails × $0.10 per 1,000; no dedicated IPs; tenants not included |
 | SNS + SQS | 1 | 2 | 25 | ~25 M events/month (no `SEND`) |
@@ -2091,7 +2335,7 @@ finishes Sent, possibly past 25 min (sweep tail). `reconciler_reenqueued` and `r
 | CloudWatch | 25 | 40 | 160 | 50 GB logs/month, 4 canaries, alarms, EMF metrics |
 | GuardDuty (incl. S3 malware), CloudTrail data events, Security Hub/Config | 20 | 30 | 100 | Lower if the landing zone already pays |
 | AWS Backup, ECR, Route 53, DNS Firewall, misc | 10 | 10 | 40 | |
-| **AWS total (USD / month)** | **~250** | **~345** | **~2,815** | Prod ≈ $1,715 fixed + ≈ $1,100 SES (linear with volume) |
+| **AWS total (USD / month)** | **~250** | **~345** | **~2,890** | Prod ≈ $1,715 fixed + ≈ $1,100 SES (linear with volume) + up to $75 CloudFront (wave 3, usually under the free tier) |
 | **BullMQ Pro licence** (not AWS) | — | — | **TBD** | Vendor quote needed; a team licence may cover all environments. Procurement is open (Q-013). Not in the AWS total |
 
 **One-off:** the 500k-recipient load test costs about $50 of SES ($100 with the optional 1M run), plus a day of staging at prod size
@@ -2399,6 +2643,63 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   7. **Deploy order:** the two transactional configuration sets and their grants first (the api refuses to start in
      production without the names, and SES rejects an unknown set). Then `migrate` (`0012`, `0013`, `0014`), then
      worker-jobs, worker-send, api, as before.
+- **P0 wave 3 checklist for Pulumi (IE-58, draft before SA-66..SA-68 are ruled; §1.5).** New: two CloudFront
+  distributions, one SQS queue pair, one EventBridge rule. IE-62 rewrites this as built. Per story:
+  1. **S-036, S-138 uploads (§1.5 items 1-6):**
+     - Bucket `attachments` (already in §1; now built): prefixes `images/` and `files/`; SSE-KMS `files` with Bucket Key;
+       versioning on, noncurrent versions expire after 30 days; lifecycle rule filtered on tag
+       `GuardDutyMalwareScanStatus=THREATS_FOUND` expiring current and noncurrent versions after 1 day;
+       `AbortIncompleteMultipartUpload` 1 day. CORS: the app origin, `PUT`, header `content-type`, max age 3000, no
+       exposed headers. `protect`, `retainOnDelete`.
+     - Bucket policy: TLS only; deny `s3:GetObject` unless tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND` (except the
+       GuardDuty role); deny setting that tag by anyone but the GuardDuty role; allow `cloudfront.amazonaws.com`
+       `s3:GetObject` on `images/*` with `aws:SourceArn` = the `files` distribution.
+     - GuardDuty Malware Protection plan for the bucket (whole bucket, tagging on), with its role (§1 row). EventBridge
+       rule for its scan-result events from this bucket → SQS `scan-results` (SSE-KMS `data`, visibility 60 s, retention
+       4 d, redrive to `scan-results-dlq` at maxReceiveCount 5; queue policy `events.amazonaws.com` with the rule's
+       `aws:SourceArn`). `data` key policy: `events.amazonaws.com` `kms:GenerateDataKey`, `kms:Decrypt`.
+     - `files` key policy: `cloudfront.amazonaws.com` `kms:Decrypt` with `aws:SourceArn` = the distribution and
+       `kms:EncryptionContext:aws:s3:arn` = the bucket ARN.
+     - CloudFront distribution **`files`**: alias `files.<app hostname>`, ACM certificate in `us-east-1`, Route 53 alias
+       records (A and AAAA). OAC (S3, sign always). One default behaviour to the bucket; the bucket policy limits CloudFront to
+       `images/*`, so other paths are 403. `GET`/`HEAD`, redirect to HTTPS, `TLSv1.2_2021`, HTTP/2
+       and 3, price class 200, standard logging off. Cache policy `CachingOptimized`. Custom error responses 403 and 404
+       with error-caching TTL 0. Response headers policy: `Cache-Control: public, max-age=31536000, immutable`
+       (override), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`,
+       `Cross-Origin-Resource-Policy: cross-origin`, HSTS 31536000.
+     - IAM: api `s3:PutObject` on `attachments/images/*` and `attachments/files/*`, `s3:GetObject` on
+       `attachments/files/*` (presigned downloads), `kms:GenerateDataKey` and `kms:Decrypt` on `files` (conditions as
+       §1.1, with this bucket's ARN). worker-jobs `s3:GetObject`, `s3:GetObjectTagging`, `s3:DeleteObject`,
+       `s3:DeleteObjectVersion` on `attachments/*`, `s3:ListBucket` and `s3:ListBucketVersions` on the bucket,
+       `kms:Decrypt` on `files`, `sqs:ReceiveMessage` and `sqs:DeleteMessage` on `scan-results`. worker-send: nothing.
+     - Plain env: `S3_BUCKET_ATTACHMENTS` (api, worker-jobs); `FILES_PUBLIC_ORIGIN=https://files.<app hostname>` (api,
+       worker-send, worker-jobs); `SCAN_RESULTS_QUEUE_URL` (worker-jobs). Names are proposals until FE-138 adds them to
+       `packages/core/src/config.ts`.
+     - Migration `0016`.
+     - Alarms (worker-jobs, notify): `upload_scan{result=threats_found}` > 0; `upload_scan{result=failed}` +
+       `{result=access_denied}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
+       > 5 min and DLQ > 0. In `us-east-1`: CloudFront `BytesDownloaded` > 100 GB in a day (both distributions).
+  2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
+     prefix `/api/protected/` (the path SA-66 rules), 300-s window, limit 1,000, Block with the 429 JSON body, Count
+     first. Migration `0015`. No secret or key: passwords never reach the server.
+  3. **S-022, S-035, S-038, S-056:** nothing (app and data only).
+  4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
+     sends on `pw-<env>-no-tracking`). Schedulers live in the app (`api-key-expiry` 08:00 `Asia/Singapore`; the hourly
+     counter job). Alarm `job_heartbeat{job=api_key_expiry}` missing for 26 h (notify; missing data breaching).
+     Migration `0017` if SA-68 needs one.
+  5. **S-064, S-065, S-101:** nothing (in the image).
+  6. **S-100 landing:** nothing (in the image). The canary on `/` keeps checking the CSP header.
+  7. **S-103 docs (§1.5 item 11, option (b)):** bucket `docs` (Block Public Access, SSE-S3, versioning off, TLS-only
+     policy, allow `cloudfront.amazonaws.com` `s3:GetObject` with the distribution's `aws:SourceArn`). Distribution
+     **`guide`**: alias `guide.<app hostname>`, `us-east-1` certificate, Route 53 alias records; OAC; default root object
+     `index.html`; CloudFront Function (viewer request) adding `index.html` to directory paths; 403 and 404 →
+     `/404.html` with status 404; `CachingOptimized`; the response headers policy of §1.5 item 11. CI role `docs-deploy`
+     (OIDC, §4.2): `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on `docs`, `cloudfront:CreateInvalidation` on
+     `guide`. Staging and prod. The guide URL goes to the api as plain env (name from FE-145, like `CONTACT_URL`).
+  8. **Deploy order:** bucket, GuardDuty plan, EventBridge rule, queues and KMS grants; then the `files` distribution and
+     its DNS; then `migrate` (`0015`, `0016`, `0017`), then worker-jobs, worker-send, api. worker-jobs must have
+     `SCAN_RESULTS_QUEUE_URL` before the api offers uploads, or every upload waits for the reconciler. Docs deploy on
+     their own.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -2449,6 +2750,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | [Q-013] | BullMQ Pro licence for government production | Cost line §10 |
 | Q-I15 (D-046) | *Answered (D-051):* Aurora PostgreSQL ≥ 17.10; the human installs pg_partman (§9); passwords in the DB URLs with TLS, no IAM DB auth for now; same user names everywhere | — |
 | Q-I14 [Q-022] | *Withdrawn:* legacy-hosted logos (D-045) | — |
+| Q-I19 | Wave 3 puts two CloudFront distributions in front of public, token-free content: officer-uploaded email images (`files.<app hostname>`) and the docs site (`guide.<app hostname>`). Their certificates and CloudFront metrics are in `us-east-1`, and copies of the images are cached at edges outside Singapore. Acceptable for content that is public once sent, or must images stay in-region (then the api serves them, with the load and WAF costs in §1.5 item 1)? | Residency (§11) vs api load during large sends |
 | Q-I18 | How many officers reach Postwoman from one public IP (GSIB or agency internet gateways, proxies, virtual-desktop egress), and do those gateways keep the client IP in `X-Forwarded-For`? IE-40 assumes up to about 100 busy officers behind one IP and keys on the source IP only (a forwarded header can be spoofed) | Sizes the site-wide per-IP WAF rule (§1, limit 50,000 per 5 min). Too low blocks a whole agency mid-campaign; the Count-mode period in prod measures it before Block |
 
 ## 15. Review log
@@ -2509,3 +2811,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-60) | `notes/system-architect-wave2-schedule.md` (b9a6e0a) | Schedule and progress note | Agree: 15 s DB poll (replaces my delayed-job proposal), 5-min scheduler re-upsert, timestamptz + offset + DB clock, counts from shards. Added: per-campaign failure isolation, lag alarm 2 min plus `scheduled_overdue` and a heartbeat (lag alone can't see a dead poller), re-upsert test, `SEND_STARTS_PAUSED` for restores (§8). §1.4 item 2 updated |
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-59) | `notes/system-architect-wave2-lists.md` (39abc94) | Lists note | Agree on the snapshot-as-import design, uploads, counts and logs. Asked: apply locks `FOR NO KEY UPDATE` (send's `FOR KEY SHARE` would hit the 10 s `lock_timeout`), upsert skips unchanged rows, CSV deleted at check, unapplied list imports purged after 7 days, `list_apply_ms`/`list_snapshot_ms` alarms. §1.4 item 4 updated |
 | 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
+| 2026-11-23 | infra-expert (IE-58, IE-60) | D-159; no SA-66..SA-68 drafts yet; build at 11ed919 | Wave 3 infra; wave 3 budgets | v0.33: new §1.5 (CloudFront `files` for uploaded images with OAC behind the scan-tag deny, error TTL 0, `nosniff` + sandbox CSP; attachments keep the presigned 302 without filenames in keys or links; `Content-Type` signed on presigned PUTs; GuardDuty on both prefixes with an EventBridge → SQS result path and a tag reconcile; retention by reference, takedown runbook; `FILES_PUBLIC_ORIGIN`; unlock WAF rule 1,000/5 min over D-023's app limits; PBKDF2 43 ms per derivation measured; system emails in the 30/s reserve; `api-key-expiry` 08:00 SGT with catch-up; hourly cached counter; docs on S3 + CloudFront, not the app origin, because of inline scripts). §1.2 (16): home JS 144.6, editor 142.5, landing and unlock first loads named; §13 wave 3 checklist; §10 CloudFront line; Q-I19. Sent for SA-69 |
