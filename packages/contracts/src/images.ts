@@ -28,7 +28,8 @@ const UPLOADED = /^\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
  * locally, where path-style SeaweedFS puts the bucket in the path. Unset: no uploads are allowed.
  */
 export const isUploadedImageSrc = (src: string, filesOrigin: string | undefined): boolean =>
-  !!filesOrigin && src.startsWith(`${filesOrigin}/`) && UPLOADED.test(src.slice(filesOrigin.length));
+  // href === src: judge exactly the string the browser fetches (the parser drops tabs, turns \ into /, SA-67 §6.1).
+  !!filesOrigin && src.startsWith(`${filesOrigin}/`) && UPLOADED.test(src.slice(filesOrigin.length)) && urlOf(src)?.href === src;
 
 /**
  * Whether a message may load an image from `src` (entities decoded, as the browser reads it): https on

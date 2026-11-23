@@ -1,4 +1,4 @@
-import { SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
+import { GetQueueAttributesCommand, SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { createDb, createWriterDb, runMigrations, uploads, type FileStore } from '@postwoman/core';
 import { startElasticMq, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
@@ -62,6 +62,16 @@ it('the fake scanner and the consumer take an upload from pending to ready, or i
     await sqs.send(new SendMessageCommand({ QueueUrl: queueUrl, MessageBody: JSON.stringify(uploads.scanEvent('attachments', 'images/a.png', 'THREATS_FOUND')) }));
     await new Promise((r) => setTimeout(r, 1500));
     expect(await statusOf(img)).toBe('ready');
+    // Another bucket's result, or another GuardDuty event, changes nothing and doesn't wait for the DLQ.
+    const other = await row('images/c.png', 'image', 'image/png', 'c.png');
+    await sqs.send(new SendMessageCommand({ QueueUrl: queueUrl, MessageBody: JSON.stringify(uploads.scanEvent('uploads', 'images/c.png', 'THREATS_FOUND')) }));
+    await sqs.send(new SendMessageCommand({ QueueUrl: queueUrl, MessageBody: JSON.stringify({ source: 'aws.guardduty', 'detail-type': 'GuardDuty Finding', detail: {} }) }));
+    const left = async () => {
+      const { Attributes: a = {} } = await sqs.send(new GetQueueAttributesCommand({ QueueUrl: queueUrl, AttributeNames: ['ApproximateNumberOfMessages', 'ApproximateNumberOfMessagesNotVisible'] }));
+      return Number(a.ApproximateNumberOfMessages) + Number(a.ApproximateNumberOfMessagesNotVisible);
+    };
+    await until(async () => (await left()) === 0);
+    expect(await statusOf(other)).toBe('pending');
   } finally {
     await consumer.stop();
   }

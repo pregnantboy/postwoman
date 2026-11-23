@@ -90,8 +90,15 @@ describe('scan results (D-163, infra.md §1.5 item 4)', () => {
     expect(['NO_THREATS_FOUND', 'THREATS_FOUND', 'UNSUPPORTED', 'ACCESS_DENIED', 'FAILED'].map((r) => {
       const parsed = parseScanEvent(JSON.stringify(scanEvent('attachments', `images/${ID}.png`, r as never)));
       expect(parsed).toEqual({ bucket: 'attachments', key: `images/${ID}.png`, result: r });
-      return statusForScan(parsed.result);
+      return statusForScan(parsed!.result);
     })).toEqual([null, 'infected', 'unsupported', 'scan_failed', 'scan_failed']);
+  });
+
+  it('a post-scan action failure (the tag not written) is FAILED; another GuardDuty detail-type is null', () => {
+    const object = { bucketName: 'attachments', objectKey: 'files/x' };
+    const failed = { source: 'aws.guardduty', 'detail-type': 'GuardDuty Malware Protection Post Scan Action Failed', detail: { s3ObjectDetails: object, postScanActions: [{ failureReason: 'MAX_TAG_LIMIT_EXCEEDED' }] } };
+    expect(parseScanEvent(JSON.stringify(failed))).toEqual({ bucket: 'attachments', key: 'files/x', result: 'FAILED' });
+    expect(parseScanEvent(JSON.stringify({ source: 'aws.guardduty', 'detail-type': 'GuardDuty Finding', detail: {} }))).toBeNull();
   });
 
   it('refuses anything else', () => {
@@ -100,7 +107,6 @@ describe('scan results (D-163, infra.md §1.5 item 4)', () => {
       'not json',
       '{}',
       JSON.stringify({ ...ok, source: 'aws.s3' }),
-      JSON.stringify({ ...ok, 'detail-type': 'GuardDuty Finding' }),
       JSON.stringify({ ...ok, detail: { ...ok.detail, scanResultDetails: { scanResultStatus: 'MAYBE' } } }),
       JSON.stringify({ ...ok, detail: { ...ok.detail, s3ObjectDetails: { bucketName: 'attachments' } } }),
     ]) expect(() => parseScanEvent(bad), bad).toThrow();

@@ -58,11 +58,18 @@ async function loop(deps: ScanDeps, signal: AbortSignal) {
 }
 
 /** One receive: each result applied on its own (a bad one waits for the DLQ, the rest go on), then the handled deleted. */
-export async function handleScanBatch(deps: Pick<ScanDeps, 'db' | 'sqs' | 'queueUrl' | 'store' | 'logger'>, messages: Message[]) {
+export async function handleScanBatch(deps: Pick<ScanDeps, 'db' | 'sqs' | 'queueUrl' | 'store' | 'bucket' | 'logger'>, messages: Message[]) {
   const handled: Message[] = [];
   for (const message of messages) {
     try {
-      const { key, result } = uploads.parseScanEvent(message.Body ?? '');
+      const event = uploads.parseScanEvent(message.Body ?? '');
+      // Another GuardDuty event, or another bucket's: nothing of ours to change.
+      if (!event || event.bucket !== deps.bucket) {
+        deps.logger.warn({ sqsMessageId: message.MessageId, bucket: event?.bucket }, 'scan results: not an attachments scan result, deleted');
+        handled.push(message);
+        continue;
+      }
+      const { key, result } = event;
       const status = await uploads.applyScan(deps, key, result);
       if (status) metric(deps.logger, 'worker-jobs', 'upload_scan', 1, { result: status }, { key });
       handled.push(message);

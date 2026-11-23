@@ -67,6 +67,10 @@ describe('isAllowedImageSrc and imageSrcProblem (S-033)', () => {
         `${filesOrigin}/other/${id}.png`,
         `${filesOrigin}.evil.example/images/${id}.png`,
         `${filesOrigin}@evil.example/images/${id}.png`,
+        // The string judged must be the one fetched (SA-67 §6.1): the URL parser rewrites these.
+        `${filesOrigin}/images/${id.slice(0, 4)}\t${id.slice(4)}.png`,
+        `${filesOrigin}\\images/${id}.png`,
+        `${filesOrigin}/images/%2e%2e/${id}.png`,
       ]) {
         expect(isAllowedImageSrc(bad, { filesOrigin }), bad).toBe(false);
         expect(imageSrcProblem(bad, filesOrigin), bad).not.toBeNull();

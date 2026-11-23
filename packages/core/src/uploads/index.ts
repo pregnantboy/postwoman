@@ -155,7 +155,13 @@ export async function applyScan(deps: { db: DbWriter; store: FileStore }, key: s
   if (!row) return null;
   let status: Final | null = statusForScan(result);
   if (!status) {
-    const head = await deps.store.head(key, 4096);
+    // In AWS this read goes through the bucket's tag gate, and the tag can land after the event: a 403 means "not
+    // tagged yet", so the row stays pending for the backstop, never wrong_type (infra.md §1.5 item 4).
+    const head = await deps.store.head(key, 4096).catch((err: unknown) => {
+      if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 403) return 'denied' as const;
+      throw err;
+    });
+    if (head === 'denied') return null;
     status = head && matchesSignature({ kind: row.kind as FileKind, contentType: row.contentType, name: row.name }, head) ? 'ready' : 'wrong_type';
   }
   const updated = await withTx(deps.db, async (tx) => {

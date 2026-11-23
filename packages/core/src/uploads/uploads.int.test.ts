@@ -143,6 +143,17 @@ describe('scan results (SA-67 §5, M15, M22)', () => {
     }
   });
 
+  it('clean, but the first-bytes read is refused (the tag not landed yet, AWS): stays pending for the backstop', async () => {
+    const { store, objects } = fakeStore();
+    const f = await upload();
+    objects.set(f.key, { body: PNG, tag: null });
+    const denied: FileStore = { ...store, head: async () => Promise.reject(Object.assign(new Error('AccessDenied'), { $metadata: { httpStatusCode: 403 } })) };
+    expect(await uploads.applyScan({ db: app.db, store: denied }, f.key, 'NO_THREATS_FOUND')).toBeNull();
+    expect(await statusOf(f.fileId)).toBe('pending');
+    expect(objects.has(f.key)).toBe(true);
+    expect(await uploads.applyScan({ db: app.db, store }, f.key, 'NO_THREATS_FOUND')).toBe('ready');
+  });
+
   it('the fake scanner tags arrived objects and publishes GuardDuty events that applyScan takes', async () => {
     const { store, objects } = fakeStore();
     const clean = await upload();
@@ -156,7 +167,7 @@ describe('scan results (SA-67 §5, M15, M22)', () => {
     expect(await uploads.fakeScan({ db: app.db, store, bucket: 'attachments', publish: async (b) => void sent.push(b) })).toBe(3);
     expect(objects.get(eicar.key)?.tag).toBe('THREATS_FOUND');
     for (const body of sent) {
-      const e = uploads.parseScanEvent(body);
+      const e = uploads.parseScanEvent(body)!;
       await uploads.applyScan({ db: app.db, store }, e.key, e.result);
     }
     expect([await statusOf(clean.fileId), await statusOf(eicar.fileId), await statusOf(locked.fileId), await statusOf(notYet.fileId)]).toEqual(['ready', 'infected', 'unsupported', 'pending']);
