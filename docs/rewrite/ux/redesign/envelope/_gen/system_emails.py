@@ -17,6 +17,9 @@ EMAILS = {
         'Your campaign Polling station change stopped itself on Mon 7 Sep 2026, 6:34 pm SGT, because too many emails bounced: 14 of the first 240.',
         'Sent to 226 of 4,798. The rest weren’t sent.',
         f'See what to do next: {LINK("postman.gov.sg/campaigns/1031")}']),
+    'nobody': ('Nothing sent: Flu clinic change, Sep', [
+        'Your campaign Flu clinic change, Sep finished on Tue 15 Sep 2026, 9:30 am SGT. Everyone unsubscribed or bounced before sending started, so nothing was sent.',
+        LINK('postman.gov.sg/campaigns/1029')]),
     'not-started': ('Didn’t start: Flu jab reminder, Nov 2026', [
         'Your campaign Flu jab reminder, Nov 2026 was scheduled for Fri 20 Nov 2026, 9:00 am SGT, but it hasn’t started. Nothing was sent.',
         'We’re looking into it. You can change the time or cancel the schedule from the campaign.',

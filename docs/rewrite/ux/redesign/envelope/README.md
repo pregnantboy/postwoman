@@ -1020,11 +1020,14 @@ and their recommended Q-U1..Q-U4 and Q-A1..Q-A6, not yet ruled. The fallback par
 - `retry-unconfirmed`: the opt-in "Also retry 2 unconfirmed emails. They may have arrived, so these people could get it
   twice." The count and the button become 5 (Q-A5: offered at once).
 - `retry-failed`
+- On Stopped and Halted, Resume sending stays the only button, even though the server's `canRetry` is true there too.
 - Rename beside the title.
 
 **System emails (`system-emails.html`, S-058, S-081).** Plain, like the digest and the OTP email. No recipient data or message
 content. Sent from the OTP sender (`MAIL_FROM`).
 - `sent`, `problems`, `halted`: name, time in SGT, the counts as the status page gives them, a link.
+- `nobody` (fullstack-engineer, FE-125): a run with nobody left to send to: "Nothing sent: <name>", with the status page's
+  sentence.
 - `not-started`: a scheduled send not started 15 minutes after its time (Q-A3): "Nothing was sent."
 - `key-28`: label, last five characters, expiry in SGT, links to the API keys page and the guide's rotation page, and the
   owner. `key-1` adds "This is the last reminder." No email on the officer's own Stop (Q-A2).

@@ -2,7 +2,7 @@
 <html lang="en-SG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>System emails - Postman</title>
 <meta name="description" content="System emails to the officer (UX-72, SA-68): finished, finished with problems, halted, scheduled send didn’t start, the BCC me copy, API key expiry at 28 days and the last reminder.">
-<meta name="states" content="sent problems halted not-started bcc key-28 key-1">
+<meta name="states" content="sent problems halted nobody not-started bcc key-28 key-1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <style>
@@ -24,6 +24,9 @@
 </article><article class="em" data-show="halted">
   <dl class="hdr"><dt>From</dt><dd>Postman &lt;donotreply@mail.postman.gov.sg&gt;</dd><dt>To</dt><dd>officer@example.gov.sg</dd><dt>Subject</dt><dd><strong>Halted: Polling station change</strong></dd></dl>
   <div class="bd"><p>Your campaign Polling station change stopped itself on Mon 7 Sep 2026, 6:34 pm SGT, because too many emails bounced: 14 of the first 240.</p><p>Sent to 226 of 4,798. The rest weren’t sent.</p><p>See what to do next: <a href="#">postman.gov.sg/campaigns/1031</a></p><p>Postman</p></div>
+</article><article class="em" data-show="nobody">
+  <dl class="hdr"><dt>From</dt><dd>Postman &lt;donotreply@mail.postman.gov.sg&gt;</dd><dt>To</dt><dd>officer@example.gov.sg</dd><dt>Subject</dt><dd><strong>Nothing sent: Flu clinic change, Sep</strong></dd></dl>
+  <div class="bd"><p>Your campaign Flu clinic change, Sep finished on Tue 15 Sep 2026, 9:30 am SGT. Everyone unsubscribed or bounced before sending started, so nothing was sent.</p><p><a href="#">postman.gov.sg/campaigns/1029</a></p><p>Postman</p></div>
 </article><article class="em" data-show="not-started">
   <dl class="hdr"><dt>From</dt><dd>Postman &lt;donotreply@mail.postman.gov.sg&gt;</dd><dt>To</dt><dd>officer@example.gov.sg</dd><dt>Subject</dt><dd><strong>Didn’t start: Flu jab reminder, Nov 2026</strong></dd></dl>
   <div class="bd"><p>Your campaign Flu jab reminder, Nov 2026 was scheduled for Fri 20 Nov 2026, 9:00 am SGT, but it hasn’t started. Nothing was sent.</p><p>We’re looking into it. You can change the time or cancel the schedule from the campaign.</p><p><a href="#">postman.gov.sg/campaigns/1047</a></p><p>Postman</p></div>
