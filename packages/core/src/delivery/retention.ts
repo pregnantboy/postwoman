@@ -68,7 +68,10 @@ export async function redact(db: DbWriter, now: () => Date = () => new Date()): 
       }
     }
     const imports = (await db.execute(sql`SELECT id FROM imports WHERE campaign_id = ${campaignId}`)).rows as { id: string }[];
+    // A draft never sent, so its protected messages back no link: they go too. A sent campaign's stay (D-049, SA-66 M5).
+    const draft = !first && (await db.execute(sql`SELECT 1 FROM campaigns WHERE id = ${campaignId} AND status = 'draft'`)).rows.length > 0;
     for (const imp of imports) {
+      if (draft) await db.execute(sql`DELETE FROM protected_messages WHERE import_id = ${imp.id}`);
       for (;;) {
         const { rowCount } = await db.execute(sql`
           DELETE FROM import_rows WHERE import_id = ${imp.id} AND row_no IN (SELECT row_no FROM import_rows WHERE import_id = ${imp.id} ORDER BY row_no LIMIT ${BATCH})`);

@@ -26,7 +26,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'import_rows', 'imports', 'suppressions', 'email_blacklist', 'campaigns']) await q(`DELETE FROM ${t}`);
+  for (const t of ['campaign_stats_shards', 'deliveries', 'campaign_runs', 'protected_messages', 'import_rows', 'imports', 'suppressions', 'email_blacklist', 'campaigns']) await q(`DELETE FROM ${t}`);
 });
 
 /** A campaign of `owner` whose run finished `daysAgo` days ago, in `status`, with 3 recipients materialised. */
@@ -115,7 +115,7 @@ describe('redaction (SA-54 §7)', () => {
 });
 
 describe('deleted campaigns (SA-68 §3, M24)', () => {
-  it('a deleted sent campaign is redacted 30 days after its run like any other; a deleted draft the next night', async () => {
+  it('a deleted sent campaign is redacted 30 days after its run like any other; a deleted draft the next night, its protected messages too', async () => {
     const sent = await finished(a, 'Deleted sent', 31);
     const recent = await finished(a, 'Deleted recent', 29);
     const [{ id: draft }] = await q(`INSERT INTO campaigns (owner_user_id, name, status, deleted_at) VALUES ($1, 'Deleted draft', 'draft', now()) RETURNING id`, [a]);
@@ -126,12 +126,19 @@ describe('deleted campaigns (SA-68 §3, M24)', () => {
     await q(`INSERT INTO import_rows (import_id, row_no, recipient_normalised) SELECT $1, g, 'r' || g || '@example.com' FROM generate_series(2, 4) g`, [importId]);
     const [{ id: kept }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Live draft', 'draft') RETURNING id`, [a]);
     await q(`UPDATE campaigns SET deleted_at = now() WHERE id IN ($1, $2)`, [sent, recent]);
+    // Protected messages: the draft's go with it (they back no link); a sent campaign's stay for its links (SA-66 M5).
+    const kdf = JSON.stringify({ alg: 'PBKDF2-SHA256', iterations: 600000, salt: 's' });
+    const sentImport = (await q(`SELECT id FROM imports WHERE campaign_id = $1`, [sent]))[0].id;
+    await q(`INSERT INTO protected_messages (campaign_id, import_id, payload, password_hash, kdf_params) VALUES ($1, $2, 'v2.x', 'h', $5), ($3, $4, 'v2.y', 'h', $5)`, [
+      draft, importId, sent, sentImport, kdf,
+    ]);
 
     expect((await redact(app.db, night)).sort()).toEqual([sent, Number(draft)].sort());
     expect(await rowsOf(sent)).toEqual({ deliveries: 0, importRows: 0, redacted: true });
     expect(await rowsOf(Number(draft))).toEqual({ deliveries: 0, importRows: 0, redacted: true });
     expect(await rowsOf(recent)).toEqual({ deliveries: 3, importRows: 3, redacted: false });
     expect((await rowsOf(Number(kept))).redacted).toBe(false);
+    expect(await q(`SELECT payload FROM protected_messages ORDER BY payload`)).toEqual([{ payload: 'v2.y' }]);
     expect(await redact(app.db, night)).toEqual([]);
   });
 });
