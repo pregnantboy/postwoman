@@ -27,6 +27,8 @@ describe('S-038 fallback values', () => {
   it('a field used only with a fallback is not one the recipients file must have', () => {
     expect(emailTemplateClient.parseTemplate('{{name|there}} {{clinic}}').variables).toEqual(['clinic']);
     expect(emailTemplateClient.parseTemplate('{{name|there}} {{NAME}}').variables).toEqual(['name']);
+    expect(emailTemplateClient.parseTemplate('{{name|there}} {{clinic}} {{date|soon}}').fallbacks).toEqual(['name', 'date']);
+    expect(emailTemplateClient.parseTemplate('{{name|there}} {{NAME}}').fallbacks).toEqual([]);
   });
 
   it('checks the field name as before', () => {

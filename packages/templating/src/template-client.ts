@@ -27,12 +27,13 @@ export class TemplateClient {
 
   /**
    * The fields a template uses, lower-cased and unique (except those used only with a fallback,
-   * S-038), and with `params` the tokens to join
+   * S-038, which are in `fallbacks`), and with `params` the tokens to join
    * (legacy parseTemplate :66-158). Throws TemplateError with legacy's messages for blank or
    * invalid keywords, and when `recipient` has no value.
    */
-  parseTemplate(templateBody: string, params?: Record<string, string>): { variables: string[]; tokens: string[] } {
+  parseTemplate(templateBody: string, params?: Record<string, string>): { variables: string[]; fallbacks: string[]; tokens: string[] } {
     const variables = new Set<string>();
+    const fallbacks = new Set<string>();
     const tokens: string[] = [];
     // Keys match case-insensitively; a later duplicate wins, as lodash mapKeys (legacy :76). A Map, so
     // {{constructor}} with no such column is empty; legacy's plain object rendered Object's own function (SA-26).
@@ -55,7 +56,7 @@ export class TemplateClient {
             );
           }
           // A field used only with a fallback isn't one the recipients file must have (S-038).
-          if (fallback === undefined) variables.add(key);
+          (fallback === undefined ? variables : fallbacks).add(key);
           if (!params) continue;
           const given = dict.get(key);
           const value = fallback === undefined || given?.trim() ? given : fallback;
@@ -74,7 +75,8 @@ export class TemplateClient {
           );
         }
       }
-      return { variables: [...variables], tokens };
+      // A field also used without a fallback is required, so only in variables.
+      return { variables: [...variables], fallbacks: [...fallbacks].filter((f) => !variables.has(f)), tokens };
     } catch (err) {
       const message = (err as Error).message;
       if (message.includes('Unclosed tag')) {
