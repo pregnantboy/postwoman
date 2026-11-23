@@ -520,8 +520,11 @@ signing in.
 2. Name the system and where it runs, and add who looks after it (up to 10 contacts, one per line).
 3. Select **Create key**, then copy the key. This is the only time you'll see it.
 
-Postman shows each key's last 5 characters and when it was last used. Keys expire 6 months after they're created; to change
-keys, create a new one, switch your system to it, then delete the old one. Deleting a key stops the system using it straight
+Postman shows each key's last 5 characters and when it was last used.
+
+**Change a key before it expires [#rotate]**
+
+Keys expire 6 months after they're created. To change keys, create a new one, switch your system to it, then delete the old one. Deleting a key stops the system using it straight
 away. [Placeholder: expiry reminder emails, S-081, once FE-127 lands.]
 
 Source: `apps/web/src/settings/`; S-080; key format and expiry D-155, `system-architect-wave2-api.md`.
@@ -599,6 +602,7 @@ guide link (S-101, FE-145) goes to the home page; these deep links are a short p
 | **Stop sending** dialog | `stop-and-resume` |
 | Recipients step, **A mailing list** | `mailing-lists#use-a-list` |
 | Sign-in "signed out" notice | `sign-in#signed-out` |
+| API key expiry reminder emails (S-081, worker) | `api/keys#rotate` (as `${GUIDE_URL}/api/keys/#rotate`) |
 | Protected email controls (S-072, UX-71) | `protected-email` [anchors once the page is written] |
 
 A page's own top is the link when the page covers one control; an anchor when it covers several. Each is one link, added where a help line already exists, so it doesn't add copy (D-156 (3)).
