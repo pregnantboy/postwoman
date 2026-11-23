@@ -59,6 +59,7 @@
   .pa__core .pa__date { font-size: var(--text-sm); }
   .pa__core .ex { font-size: var(--text-xs); }
   .go { position: relative; z-index: 1; }
+  .pa__n { position: relative; z-index: 1; color: var(--color-ink-2); font-size: var(--text-sm); } .pa__n strong { font-size: var(--text-xl); color: var(--color-ink); letter-spacing: -0.02em; }
   .pa__run { padding-block: var(--space-xl) var(--space-2xl); }
   .pa__run h2 { font-size: var(--text-2xl); margin-bottom: var(--space-lg); }
   .pa__env { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); align-items: start; }
@@ -122,6 +123,7 @@
         <label for="ea">Sign in with your .gov.sg email</label>
         <div class="go__row"><input class="input" id="ea" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
       </form>
+      <p class="pa__n" data-show="count"><strong>61,482,309</strong> emails sent with Postman</p>
     </div>
   </section>
   <section class="pa__run container" aria-labelledby="pa-run">

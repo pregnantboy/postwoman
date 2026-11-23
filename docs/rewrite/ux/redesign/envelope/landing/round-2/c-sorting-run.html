@@ -81,10 +81,11 @@
   .pm small { display: block; font-weight: 400; font-size: var(--text-xs); }
   .pm--live { color: var(--color-accent); background: var(--color-accent-soft); }
   .bar { display: block; height: 8px; border-radius: 4px; background: var(--color-rule); margin-top: var(--space-xs); overflow: hidden; } .bar span { display: block; width: 26%; height: 100%; background: var(--color-accent); }
-  /* The one moment: letters run the belt from the file to the inbox; the bad rows never leave the sheet. */
+  /* The one moment: letters run the belt from the file to the inbox twice, all done by 4.9 s (WCAG 2.2.2), then the
+     belt rests; the bad rows never leave the sheet. */
   @media (prefers-reduced-motion: no-preference) {
-    .ltr { left: 0 !important; display: block !important; animation: pc-run 3.2s linear infinite both; }
-    .ltr:nth-child(2) { animation-delay: -0.8s; } .ltr:nth-child(3) { animation-delay: -1.6s; } .ltr:nth-child(4) { animation-delay: -2.4s; }
+    .ltr { left: 0 !important; display: block !important; animation: pc-run 2s linear 2 both; }
+    .ltr:nth-child(2) { animation-delay: 0.3s; } .ltr:nth-child(3) { animation-delay: 0.6s; } .ltr:nth-child(4) { animation-delay: 0.9s; }
     .track { container-type: inline-size; }
     @keyframes pc-run { 0% { transform: translateX(-10px) scale(0.6); opacity: 0; } 15% { transform: translateX(10cqw) scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(100cqw - 30px)) scale(0.8); opacity: 0; } }
   }

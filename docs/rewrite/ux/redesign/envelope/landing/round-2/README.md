@@ -14,7 +14,7 @@ Shots in `shots/`, full pages at 1280 and 320, states `count` and `nocount`. Ope
 under `prefers-reduced-motion`):
 - A: the postmark lands, then the cancelling machine runs the lines.
 - B: the rows flip in, then 9:30 am turns to Sent and stays lit.
-- C: letters run the belt, looping.
+- C: letters run the belt twice and rest, all within 5 seconds (WCAG 2.2.2).
 
 **All data is example data** and says so on the page (the "Example" tags). That covers campaigns, names, counts and 61,482,309.
 
@@ -72,3 +72,10 @@ Checks:
 - C: the belt uses container query units (`cqw`) to run the full track. At 320 the track turns vertical and still.
 - Every section with off-edge geometry has `overflow-x: clip` (A's hero, B's board, C's belt).
 - Generator: `python3 _gen/landing2.py`. Shots: `FULL=1 node _gen/shoot2.mjs <abs path>`.
+
+## After FE-142 (fullstack-engineer-4)
+
+- A: the count is also real text under the sign-in row (state `count`). The ring is `aria-hidden` and is clipped at 320.
+- B: the flap cells are 0.9em wide, so every letter sits inside its cell.
+- C: the belt runs twice in under 5 seconds and then rests, instead of looping for ever (WCAG 2.2.2 Pause, Stop, Hide).
+- Landing CSS goes in its own `landing.css` with the lazy chunk (infra.md §1.2 (16)), so home CSS is unchanged.

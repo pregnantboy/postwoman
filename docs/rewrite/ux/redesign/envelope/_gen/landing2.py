@@ -64,6 +64,7 @@ A = f'''{HEAD}
         <div class="pa__core"><span class="ex">Example</span><strong>Sent</strong><span>4,812 of 4,812</span><span class="pa__date">30 Oct 2026, 11:04 am SGT</span></div>
       </div>
       {signin('ea')}
+      <p class="pa__n" data-show="count"><strong>{N}</strong> emails sent with Postman</p>
     </div>
   </section>
   <section class="pa__run container" aria-labelledby="pa-run">
@@ -99,6 +100,7 @@ A_CSS = BASE + f'''
   .pa__core .pa__date {{ font-size: var(--text-sm); }}
   .pa__core .ex {{ font-size: var(--text-xs); }}
   .go {{ position: relative; z-index: 1; }}
+  .pa__n {{ position: relative; z-index: 1; color: var(--color-ink-2); font-size: var(--text-sm); }} .pa__n strong {{ font-size: var(--text-xl); color: var(--color-ink); letter-spacing: -0.02em; }}
   .pa__run {{ padding-block: var(--space-xl) var(--space-2xl); }}
   .pa__run h2 {{ font-size: var(--text-2xl); margin-bottom: var(--space-lg); }}
   .pa__env {{ grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); align-items: start; }}
@@ -184,7 +186,7 @@ B_CSS = BASE + '''
   .flaps { display: grid; gap: var(--space-xs); }
   .line { display: flex; flex-wrap: wrap; gap: var(--space-xs) 0.4em; }
   .w { display: flex; gap: var(--space-2xs); }
-  .w span { position: relative; display: grid; place-items: center; width: 0.78em; height: 1.1em; background: var(--cell); border-radius: 3px; font-weight: 700; line-height: 1; letter-spacing: 0; }
+  .w span { position: relative; display: grid; place-items: center; width: 0.9em; height: 1.1em; background: var(--cell); border-radius: 3px; font-weight: 700; line-height: 1; letter-spacing: 0; }
   .w span::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--board); }
   .board__bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-xs) var(--space-lg); padding-bottom: var(--space-sm); border-bottom: 1px solid var(--cell); color: var(--board-dim); font-weight: 600; }
   .board__bar .ex { color: var(--board-dim); margin-left: var(--space-xs); }
@@ -324,10 +326,11 @@ C_CSS = BASE + '''
   .pm small { display: block; font-weight: 400; font-size: var(--text-xs); }
   .pm--live { color: var(--color-accent); background: var(--color-accent-soft); }
   .bar { display: block; height: 8px; border-radius: 4px; background: var(--color-rule); margin-top: var(--space-xs); overflow: hidden; } .bar span { display: block; width: 26%; height: 100%; background: var(--color-accent); }
-  /* The one moment: letters run the belt from the file to the inbox; the bad rows never leave the sheet. */
+  /* The one moment: letters run the belt from the file to the inbox twice, all done by 4.9 s (WCAG 2.2.2), then the
+     belt rests; the bad rows never leave the sheet. */
   @media (prefers-reduced-motion: no-preference) {
-    .ltr { left: 0 !important; display: block !important; animation: pc-run 3.2s linear infinite both; }
-    .ltr:nth-child(2) { animation-delay: -0.8s; } .ltr:nth-child(3) { animation-delay: -1.6s; } .ltr:nth-child(4) { animation-delay: -2.4s; }
+    .ltr { left: 0 !important; display: block !important; animation: pc-run 2s linear 2 both; }
+    .ltr:nth-child(2) { animation-delay: 0.3s; } .ltr:nth-child(3) { animation-delay: 0.6s; } .ltr:nth-child(4) { animation-delay: 0.9s; }
     .track { container-type: inline-size; }
     @keyframes pc-run { 0% { transform: translateX(-10px) scale(0.6); opacity: 0; } 15% { transform: translateX(10cqw) scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(100cqw - 30px)) scale(0.8); opacity: 0; } }
   }
