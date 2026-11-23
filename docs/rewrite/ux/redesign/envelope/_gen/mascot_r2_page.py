@@ -55,7 +55,7 @@ def world(k):
     # c: a pop-up book: stand-up flats with strong shadows on a page that folds at the gutter
     s = SH.format(k=k, d=6, b=4, o=.3)
     s += f'<rect width="640" height="360" fill="{CREAM2}"/>'
-    s += f'<path d="M0 0h320v360H0z" fill="#221d17" opacity=".04"/>'
+    s += f'<path class="gutter" d="M0 0h320v360H0z" fill="#221d17" opacity=".04"/>'
     blocks = [(350, 150, 60, 130, KRAFT2), (420, 100, 70, 180, KRAFT), (500, 70, 60, 210, KRAFT2), (570, 140, 60, 140, KRAFT3)]   # the right-hand page only: the left page carries the headline
     for x, y, w, h, c in blocks:
         s += f'<g {f}><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="{c}"/>'
@@ -63,7 +63,7 @@ def world(k):
         s += '</g>'
     s += f'<g {f}><path d="M-10 280q170-30 330-8t340-6v120H-10z" fill="{KRAFT3}"/></g>'
     s += f'<g {f}><path d="M-10 316q200-24 340 0t330-4v60H-10z" fill="{NAVY}"/></g>'
-    s += f'<path d="M320 0v360" stroke="#221d17" stroke-opacity=".18" stroke-width="2"/>'
+    s += f'<path class="gutter" d="M320 0v360" stroke="#221d17" stroke-opacity=".18" stroke-width="2"/>'   # the book's fold
     return s
 
 
@@ -179,7 +179,7 @@ CSS = '''  .alt { padding-block: var(--space-xl) var(--space-2xl); display: grid
   .send__line { font-size: var(--text-md); }
   .send__bar { width: 100%; max-width: 22rem; height: 8px; border-radius: 4px; background: var(--color-paper-3); overflow: clip; }
   .send__bar span { display: block; width: 25%; height: 100%; background: var(--color-accent); }
-  @media (max-width: 52rem) { .opt__head { grid-template-columns: 10rem minmax(0, 1fr); gap: var(--space-md); } .poses { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pair { grid-template-columns: minmax(0, 1fr); } .town { grid-template-columns: minmax(0, 1fr); } .town__h { font-size: var(--text-4xl); } .town__tapes { position: static; justify-items: start; padding: 0 var(--space-xl); order: 3; } .town__guy { width: 13rem; } }
+  @media (max-width: 52rem) { .opt__head { grid-template-columns: 10rem minmax(0, 1fr); gap: var(--space-md); } .poses { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pair { grid-template-columns: minmax(0, 1fr); } .town { grid-template-columns: minmax(0, 1fr); } .town__h { font-size: var(--text-4xl); } .town__tapes { position: static; justify-items: start; padding: 0 var(--space-xl); order: 3; } .town__guy { width: 13rem; } .gutter { display: none; } }
   @media (max-width: 40rem) { .opt__head { grid-template-columns: minmax(0, 1fr); } .opt__hero { width: 12rem; } .poses { grid-template-columns: minmax(0, 1fr); } .po { grid-template-columns: minmax(0, 9rem) 64px; justify-content: space-between; } .alt > div > h1 { font-size: var(--text-3xl); } .opt h2 { font-size: var(--text-2xl); } .opt__why { font-size: var(--text-md); } .town__copy { padding: var(--space-lg) var(--space-md); } .town__h { font-size: var(--text-3xl); } .town__tapes { padding: 0 var(--space-md); } .go__row { flex-direction: column; } .empty { grid-template-columns: minmax(0, 1fr); } .empty__guy { width: 7rem; } .send__guy { width: 12rem; } }'''
 
 html = f'''<!doctype html>

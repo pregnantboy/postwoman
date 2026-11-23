@@ -62,6 +62,10 @@ Option c swaps slate for navy, so it adds no cool colour; it still uses kraft de
 
 - **Light:** one light source, top-left, so every shadow falls down and to the right.
 - **Per-piece shadow:** each cut piece carries one `feDropShadow`. In an `<img>`, every file has its own copy of the filter.
+  The filter region is a share of each piece's own box, so there are two copies of the same shadow: `s` (25 % margin) for
+  the big pieces and `t` (120 % margin) for pieces under 22 units across (shoes, hands, letters, the question mark's dot).
+  One region for everything either clips the small pieces' shadows square or, as a whole-canvas `userSpaceOnUse` region,
+  costs 3 to 5 times the render time.
   - a: `dx 1.2, dy 1.8, blur 1.3`, bark deep at 38 %
   - b: `dx .8, dy 1.3, blur .8`, ink at 33 %. Tighter, like paper glued flat.
   - c: `dx 3, dy 4.5, blur 2.2`, ink at 32 %. Long, so the card stands off the page.
@@ -82,12 +86,12 @@ Option c swaps slate for navy, so it adds no cool colour; it still uses kraft de
 | | hero | wave | carry | puzzled | rest | send | stills (wave, carry, send) | filters and papers |
 |---|---|---|---|---|---|---|---|---|
 | 0 Current | 1.2 to 1.5 kB a pose | | | | | | | |
-| a Kraft cut | 2.9 | 2.8 | 3.0 | 2.8 | 2.4 | 3.4 | 2.7, 2.8, 3.1 | 324 B |
-| b Torn collage | 3.2 | 3.1 | 3.3 | 3.1 | 3.0 | 3.7 | 2.9, 3.1, 3.4 | 375 B |
-| c Pop-up | 2.5 | 2.4 | 2.6 | 2.4 | 2.3 | 2.9 | 2.2, 2.4, 2.7 | 164 B |
+| a Kraft cut | 3.0 | 2.8 | 3.0 | 2.8 | 2.4 | 3.4 | 2.7, 2.8, 3.1 | 345 B |
+| b Torn collage | 3.2 | 3.1 | 3.3 | 3.1 | 3.0 | 3.7 | 3.0, 3.1, 3.4 | 400 B |
+| c Pop-up | 2.5 | 2.4 | 2.6 | 2.4 | 2.3 | 3.0 | 2.2, 2.4, 2.7 | 188 B |
 
 A screen loads one pose at a time, so a screen's cost is one file, 2.3 to 3.7 kB. The whole set for one direction, with its
-stills, is about 26 to 32 kB, loaded only by the screens that use each pose.
+stills, is about 23 kB (c), 26 kB (a) or 29 kB (b), loaded only by the screens that use each pose.
 
 The landing worlds are inline SVG in the page, not pose files:
 - **a, torn strips:** 5.2 kB gzip
@@ -97,23 +101,24 @@ The landing worlds are inline SVG in the page, not pose files:
 Rounding to half a unit (instead of 0.1) took about a quarter off every pose and is invisible at these sizes.
 
 **What I'd cut if 3 kB is a hard cap:**
-- **b:** tear in 4-unit steps instead of 3.4, and drop the fibre core on the face (keep it on the uniform and cap). That
-  brings b to about 2.8 kB.
+- **b:** tear in 4-unit steps instead of 3.4, and cut the face plain (keep the tears and fibre on the uniform and cap).
+  Measured: 2.8 to 3.1 kB a pose.
 - **The sending sketch, all directions:** draw the six orbiting letters as `<use>` of one letter instead of six copies.
 - **The 64 px slots:** a separate small file without knee and elbow patches, eye highlights or tongue, which can't be seen
   at 64 px anyway.
 
 ## Render cost
 
-Measured in Orca's browser on a desktop Mac. Each file was rasterised 60 times to a canvas at 200 to 260 px wide, at a new
+Measured in Orca's browser on a desktop Mac, with the committed and the current files run side by side because other
+work on the machine moved absolute numbers by up to 5 times between runs. Each file was rasterised 60 times to a canvas at 200 to 260 px wide, at a new
 size each time so nothing came from the raster cache, then again with the filters stripped.
 
 | | with filters | without |
 |---|---|---|
 | 0 Current | 1.7 to 2.0 ms | 0.16 ms |
-| a | 1.2 to 1.8 ms | 0.22 ms |
-| b | 1.1 to 1.3 ms | 0.37 ms |
-| c | 1.4 to 1.6 ms | 0.35 ms |
+| a | 1.3 to 2.3 ms | 0.23 ms |
+| b | 1.1 to 1.3 ms | 0.38 ms |
+| c | 1.5 to 1.8 ms | 0.33 ms |
 
 All three cost about what the current carrier already costs. The filters are most of it, roughly 1 to 1.6 ms a raster on
 desktop. A still pose rasterises once per size. An animated `<img>` SVG re-rasterises while it moves, for 2.4 to 3.8 s. A
@@ -122,9 +127,9 @@ device.
 
 ## Motion
 
-Motion is CSS inside each file. It is finite, done within 4 s, and has a `prefers-reduced-motion` stop inside the file.
+Motion is CSS inside each file. It is finite, done within 3.7 s, and has a `prefers-reduced-motion` stop inside the file.
 - **wave:** the arm waves twice.
-- **carry:** legs swing four steps and the body bobs.
+- **carry:** the legs swing in turn for four steps, starting and ending at rest, and the body rises 4 units with each step.
 - **send:** six letters orbit in from small and settle in an arc over the postie's head (after Headway's orbiting cards),
   while the postie walks.
 

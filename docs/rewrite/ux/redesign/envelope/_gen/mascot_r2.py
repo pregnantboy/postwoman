@@ -96,6 +96,20 @@ def smooth_ring(cx, cy, rx, ry=None, k=14):
     return ring(cx, cy, rx, ry, k)
 
 
+def shadows(dx, dy, blur, col, op):
+    """Two copies of the piece shadow. The filter region is a share of each piece's own box, so a small piece (a shoe,
+    the dot of the question mark, a letter) needs a far bigger share than the body to hold the same shadow; one big
+    region for all (or a whole-canvas user-space region) costs 3 to 5 times the render time."""
+    ds = f'<feDropShadow dx="{dx}" dy="{dy}" stdDeviation="{blur}" flood-color="{col}" flood-opacity="{op}"/></filter>'
+    return (f'<filter id="s" x="-25%" y="-25%" width="160%" height="160%" color-interpolation-filters="sRGB">{ds}'
+            f'<filter id="t" x="-120%" y="-120%" width="360%" height="360%" color-interpolation-filters="sRGB">{ds}')
+
+
+def fid(pts):
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return 's' if min(max(xs) - min(xs), max(ys) - min(ys)) >= 22 else 't'
+
+
 def darker(hexc, f=0.78):
     v = [int(hexc[i:i + 2], 16) for i in (1, 3, 5)]
     return '#' + ''.join(f'{max(0, int(c * f)):02x}' for c in v)
@@ -110,17 +124,17 @@ class Kraft:
     hip = dict(y=150, x=(70, 90))
     leg_len, arm_len = 36, 32
     uniform, uniform2, lower = SLATE, SLATE2, BROWN
-    filters = ('<filter id="s" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">'
-               f'<feDropShadow dx="1.2" dy="1.8" stdDeviation="1.3" flood-color="{BROWN2}" flood-opacity=".38"/></filter>'
+    filters = (shadows(1.2, 1.8, 1.3, BROWN2, .38) +
                # grain: a few warm specks in the paper, applied once to the still part of the figure (never to a moving limb)
-               '<filter id="g" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'
+               '<filter id="g" x="-5%" y="-5%" width="115%" height="115%" color-interpolation-filters="sRGB">'
                '<feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="1" seed="3"/>'
                '<feColorMatrix values="0 0 0 0 .36 0 0 0 0 .27 0 0 0 0 .18 2.6 0 0 0 -2"/>'
                '<feComposite in2="SourceAlpha" operator="in"/>'
                '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge></filter>')
     grain = True
 
-    def piece(self, pts, fill, seed, big=False, f='s'):
+    def piece(self, pts, fill, seed, big=False, f=None):
+        f = f or fid(pts)
         return f'<path d="{blob(pts, seed)}" fill="{fill}" filter="url(#{f})"/>'
 
     def flat(self, pts, fill, seed):  # a detail glued flat on a piece: no shadow of its own
@@ -135,14 +149,14 @@ class Torn(Kraft):
     hip = dict(y=136, x=(72, 88))
     leg_len, arm_len = 50, 40
     uniform, uniform2, lower = 'url(#pin)', SLATE2, 'url(#dot)'
-    filters = ('<filter id="s" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">'
-               f'<feDropShadow dx=".8" dy="1.3" stdDeviation=".8" flood-color="{INK}" flood-opacity=".33"/></filter>'
+    filters = (shadows(.8, 1.3, .8, INK, .33) +
                f'<pattern id="pin" width="5" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="10" fill="{SLATE}"/><path d="M2.5 0v10" stroke="{CREAM2}" stroke-opacity=".45" stroke-width=".7"/></pattern>'
                f'<pattern id="dot" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="{KRAFT3}"/><circle cx="1.5" cy="1.5" r=".9" fill="{BROWN}"/><circle cx="4.5" cy="4.5" r=".9" fill="{BROWN}"/></pattern>'
                f'<pattern id="air" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="{CREAM}"/><rect width="3" height="12" fill="{RED}"/><rect x="6" width="3" height="12" fill="{SLATE2}"/></pattern>')
     grain = False
 
-    def piece(self, pts, fill, seed, big=False, f='s'):
+    def piece(self, pts, fill, seed, big=False, f=None):
+        f = f or fid(pts)
         if not big:
             return f'<path d="{blob(pts, seed)}" fill="{fill}" filter="url(#{f})"/>'
         # the fibre core shows on the torn side: a cream tear a little bigger than the colour, under it
@@ -158,11 +172,11 @@ class PopUp(Kraft):
     hip = dict(y=144, x=(69, 91))
     leg_len, arm_len = 36, 34
     uniform, uniform2, lower = NAVY, DEEP, KRAFT3
-    filters = ('<filter id="s" x="-40%" y="-40%" width="190%" height="190%" color-interpolation-filters="sRGB">'
-               f'<feDropShadow dx="3" dy="4.5" stdDeviation="2.2" flood-color="{INK}" flood-opacity=".32"/></filter>')
+    filters = shadows(3, 4.5, 2.2, INK, .32)
     grain = False
 
-    def piece(self, pts, fill, seed, big=False, f='s'):
+    def piece(self, pts, fill, seed, big=False, f=None):
+        f = f or fid(pts)
         d = blob(pts, seed, .3)
         edge = darker(fill, .7) if fill.startswith('#') else DEEP
         # thickness: the same cut, nudged down-right, in the paper's darker cut face
@@ -185,8 +199,12 @@ POSES = {
 }
 MOTION = {
     'wave': '.ra{animation:w 2.4s ease-in-out .3s both}@keyframes w{0%,100%{transform:rotate(-150deg)}20%,60%{transform:rotate(-120deg)}40%,80%{transform:rotate(-150deg)}}',
-    'carry': '.ll,.rl{animation:s .8s ease-in-out 4}.rl{animation-direction:reverse}.bob{animation:b .4s ease-in-out 8}'
-             '@keyframes s{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-14deg)}}@keyframes b{50%{transform:translateY(-2px)}}',
+    # each leg swings from its own rest angle (ll 16, rl -14) and back, so nothing jumps at the start or end; the body
+    # rises at each step from its rest lift of -2
+    'carry': '.ll{animation:s .8s ease-in-out 4}.rl{animation:t .8s ease-in-out 4}.bob{animation:b .4s ease-in-out 8}'
+             '@keyframes s{0%,100%{transform:rotate(16deg)}50%{transform:rotate(-14deg)}}'
+             '@keyframes t{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}'
+             '@keyframes b{0%,100%{transform:translateY(-2px)}50%{transform:translateY(-6px)}}',
 }
 
 
