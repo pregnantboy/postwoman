@@ -9,8 +9,8 @@
 export const IMAGE_HOSTS = ['file.go.gov.sg', 'file.for.sg', 'file.for.edu.sg', 'postman.gov.sg', 'api.postman.gov.sg'] as const;
 
 // As KEYWORD_REGEX in packages/templating/src/xss-options.ts: {{field|fallback}} too, which isn't an
-// image problem but its own blocker, fallback_in_attribute (D-160 (2)).
-const FIELD_ONLY = /^{{\s*?\w+\s*?(\|[^{}"'<>`]*)?}}$/;
+// image problem but its own blocker, fallback_in_attribute (D-160 (2)). The editor's link dialog keeps one as typed.
+export const FIELD_ONLY = /^{{\s*?\w+\s*?(\|[^{}"'<>`]*)?}}$/;
 
 const urlOf = (src: string) => {
   try {

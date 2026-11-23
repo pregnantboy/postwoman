@@ -4,7 +4,7 @@ import { imageSrcError, linkHref } from './RichTextEditor.js';
 
 describe('linkHref (legacy RichTextEditor.tsx:104-123)', () => {
   it('keeps field-only, http(s) and mailto links as typed', () => {
-    for (const url of ['{{link}}', '{{ link }}', 'https://go.gov.sg/{{id}}', 'http://a.sg', 'mailto:a@b.gov.sg']) expect(linkHref(url)).toBe(url);
+    for (const url of ['{{link}}', '{{ link }}', '{{form_url|https://go.gov.sg/x}}', 'https://go.gov.sg/{{id}}', 'http://a.sg', 'mailto:a@b.gov.sg']) expect(linkHref(url)).toBe(url);
   });
   it('adds https:// to a bare address', () => {
     expect(linkHref(' www.gov.sg ')).toBe('https://www.gov.sg');

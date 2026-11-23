@@ -21,7 +21,7 @@ import {
   TableIcon,
   UnderlineIcon,
 } from 'lucide-react';
-import { IMAGE_HOSTS, IMAGE_HOSTS_RULE, imageHost, isAllowedImageSrc } from '@postwoman/contracts';
+import { FIELD_ONLY, IMAGE_HOSTS, IMAGE_HOSTS_RULE, imageHost, isAllowedImageSrc } from '@postwoman/contracts';
 import { Field } from '@/components/field';
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,9 +71,11 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigat
  */
 const TB =
   'inline-flex h-8 min-w-8 cursor-pointer items-center justify-center gap-1 rounded-md border border-transparent text-sm text-foreground hover:bg-muted aria-pressed:bg-accent aria-pressed:text-primary aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent [&_svg]:size-4 [&_svg]:shrink-0';
-const FIELD_ONLY = /^{{\s*\w+\s*}}$/;
 
-/** Field-only URLs stay as typed (legacy RichTextEditor.tsx:104-123); bare hosts get https://. */
+/**
+ * Field-only URLs stay as typed (legacy RichTextEditor.tsx:104-123), with a fallback too, so the server's
+ * fallback_in_attribute blocker sees it rather than a valid https://{{…}} (D-160 (2)); bare hosts get https://.
+ */
 export function linkHref(input: string): string {
   const url = input.trim();
   if (FIELD_ONLY.test(url) || /^(https?:|mailto:)/i.test(url)) return url;
