@@ -129,7 +129,7 @@ time, announced, never AWS; mocked Playwright one at a time. Additions:
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-124 | Test-only commits before the changes | checklist; `delivery/*`, `stats.ts`, `send.ts`, `RunStatus.tsx`, `apps/worker/src/` | test commits | Current run-status, stats and polling invariants without a test get one; no product code changed; green | todo |
+| FE-124 | Test-only commits before the changes | checklist; `delivery/*`, `stats.ts`, `send.ts`, `RunStatus.tsx`, `apps/worker/src/` | test commits | Current run-status, stats and polling invariants without a test get one; no product code changed; green | done (6c4d09f, b24bf19) |
 | FE-125 | Buildability check of UX-70 and the retry part of UX-72 | `status.html`; IE-60 | message to ux-designer and `main` | Each state mapped to code; animation cost against home JS; risks named with options | todo |
 | FE-126 | Build S-056 retry and S-058 completion email server | SA-68 as ruled | `delivery/`, `notifications/`, retry route, tests | Retry per SA-68 with a two-connection lock-order test; counts and totals agree across runs; completion email per trigger, deduped; unit and int tests | todo |
 | FE-127 | Build S-081 expiry reminders | SA-68 as ruled; IE-58 | `notifications/`, worker job, tests | 28/14/3/1-day emails to notification contacts, idempotent across restarts, internal job only; tests with a fake clock | todo |
