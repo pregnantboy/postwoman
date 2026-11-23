@@ -46,9 +46,15 @@ describe('D-160 (2): a fallback in a link address or image source', () => {
     expect(emailTemplateClient.filterXSS('<img src="{{u|<b>}}">')).toBe('<img src>');
   });
 
-  it('is found as "|fallback" with where, the first one only; text fallbacks are not', () => {
-    expect(attributeFallback('<a href="{{form_url| https://go.gov.sg/x }}">go</a><img src="{{img|y}}">')).toEqual({ fallback: '|https://go.gov.sg/x', place: 'link' });
-    expect(attributeFallback('<p>{{name|there}}</p><img src="{{img|}}">')).toEqual({ fallback: '|', place: 'image' });
+  it('is found as "|fallback" with where and its label, the first one only; text fallbacks are not', () => {
+    expect(attributeFallback('<a href="{{form_url| https://go.gov.sg/x?a=1&amp;b=2 }}">Book <b>your</b>\n slot</a><img src="{{img|y}}">')).toEqual({
+      fallback: '|https://go.gov.sg/x?a=1&b=2',
+      place: 'link',
+      label: 'Book your slot',
+    });
+    expect(attributeFallback('<p>{{name|there}}</p><img alt="Clinic &amp; map" src="{{img|}}">')).toEqual({ fallback: '|', place: 'image', label: 'Clinic & map' });
+    expect(attributeFallback('<img src="{{img|y}}"><a href="{{u|x}}">go')).toEqual({ fallback: '|y', place: 'image', label: '' });
+    expect(attributeFallback('<a href="{{u|x}}">go <i>now')).toEqual({ fallback: '|x', place: 'link', label: 'go now' });
     expect(attributeFallback('<p title="{{a|b}}">{{name|there}}</p><a href="{{form_url}}">go</a>')).toBeNull();
   });
 });

@@ -34,7 +34,7 @@ export interface BlockerInput {
   /** The message's fields now (useTemplateCheck), so a missing-field blocker follows edits; review.fields until it loads. */
   messageFields?: string[];
   /** The body's first {{field|x}} in a link or image source (useTemplateCheck, D-160 (2)). */
-  attributeFallback?: { fallback: string; place: 'link' | 'image' } | null;
+  attributeFallback?: { fallback: string; place: 'link' | 'image'; label: string } | null;
 }
 
 /** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
@@ -69,7 +69,7 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
   const image = imageProblemOf(message.bodyHtml ?? '');
   if (image) out.push({ text: image, section: 'message', kind: 'fix', field: 'bodyHtml' });
   // The server's fallback_in_attribute: fallbacks work in text only (D-160 (2)).
-  if (attributeFallback) out.push({ text: attributeFallbackFix(attributeFallback.fallback, attributeFallback.place), section: 'message', kind: 'fix', field: 'bodyHtml' });
+  if (attributeFallback) out.push({ text: attributeFallbackFix(attributeFallback.fallback, attributeFallback.place, attributeFallback.label), section: 'message', kind: 'fix', field: 'bodyHtml' });
   // The same check as the server's template_invalid (core campaigns/test-send.ts), on subject, preview text and body.
   if (templateProblem) {
     out.push({

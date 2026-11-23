@@ -37,12 +37,14 @@ export interface TestBlocker {
   field?: string;
   /** For image_host_not_allowed: the first foreign image's host; absent if it isn't a web address. */
   host?: string;
-  /** For fallback_in_attribute: the first one, as written ("|x"), and where. */
+  /** For fallback_in_attribute: the first one, as written ("|x"), where, and the link text or alt text. */
   fallback?: string;
   place?: 'link' | 'image';
+  label?: string;
 }
-/** fallback_in_attribute's fix, for the page's blocker lists (D-160 (2); final copy from UX-72). */
-export const attributeFallbackFix = (fallback: string, place: 'link' | 'image') => `Fallbacks work in text only. Remove "${fallback}" from this ${place}.`;
+/** fallback_in_attribute's fix in saved content, for the page's blocker lists (D-160 (2), UX-72 README (c)). */
+export const attributeFallbackFix = (fallback: string, place: 'link' | 'image', label = '') =>
+  `Fallbacks work in text only. Remove “${fallback}” from ${label ? `the ${place} “${label}”` : `this ${place}`}.`;
 /** 409 when the test is blocked. */
 export interface TestBlockedBody {
   code: 'test_blocked';

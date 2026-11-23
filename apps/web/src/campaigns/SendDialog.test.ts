@@ -33,7 +33,7 @@ describe('blockerLine', () => {
     const rule = 'Images can only come from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg, at an address starting with https://.';
     expect(blockerLine({ code: 'image_host_not_allowed', host: 'evil.example' }, undefined)).toEqual([`Replace the image from evil.example. ${rule}`, 'message']);
     expect(blockerLine({ code: 'image_host_not_allowed' }, undefined)).toEqual([`Replace an image that isn't a web address. ${rule}`, 'message']);
-    expect(blockerLine({ code: 'fallback_in_attribute', fallback: '|x', place: 'link' }, undefined)).toEqual(['Fallbacks work in text only. Remove "|x" from this link.', 'message']);
+    expect(blockerLine({ code: 'fallback_in_attribute', fallback: '|x', place: 'link', label: 'Form' }, undefined)).toEqual(['Fallbacks work in text only. Remove “|x” from the link “Form”.', 'message']);
     expect(blockerLine({ code: 'brand_new' as never }, undefined)).toEqual(['Something on the campaign changed. Check it and try again.', null]);
   });
 });

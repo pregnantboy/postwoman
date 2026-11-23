@@ -42,7 +42,7 @@ export function blockerLine(b: SendBlocker, filename: string | undefined): [stri
     case 'body_missing': return ['Write your message', 'message'];
     case 'template_invalid': return ['Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}', 'message'];
     case 'image_host_not_allowed': return [imageHostFix(b.host), 'message'];
-    case 'fallback_in_attribute': return [attributeFallbackFix(b.fallback ?? '|', b.place ?? 'link'), 'message'];
+    case 'fallback_in_attribute': return [attributeFallbackFix(b.fallback ?? '|', b.place ?? 'link', b.label), 'message'];
     case 'recipients_needed': return ['Add recipients', 'to'];
     case 'recipients_checking': return ['Recipients are still being checked: wait for checking to finish', 'to'];
     case 'field_missing': return [`Message uses {{${b.field}}}, which isn't in your recipients`, 'to'];

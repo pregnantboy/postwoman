@@ -15,7 +15,7 @@ export interface TemplateCheck {
   /** The message's fields as the server derives them (lower-cased, without `recipient`); undefined while loading or if it doesn't parse. */
   fields: string[] | undefined;
   /** The body's first {{field|x}} in a link or image source (D-160 (2)); null if none, undefined while loading. */
-  attributeFallback: { fallback: string; place: 'link' | 'image' } | null | undefined;
+  attributeFallback: { fallback: string; place: 'link' | 'image'; label: string } | null | undefined;
 }
 
 /**

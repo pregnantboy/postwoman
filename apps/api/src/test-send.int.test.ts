@@ -450,7 +450,7 @@ describe('D-160 (2): a fallback in a link address is kept on save and blocks', (
     expect(await res.json()).toEqual({
       code: 'test_blocked',
       message: expect.any(String),
-      blockers: [{ code: 'fallback_in_attribute', fallback: '|https://go.gov.sg/x', place: 'link' }],
+      blockers: [{ code: 'fallback_in_attribute', fallback: '|https://go.gov.sg/x', place: 'link', label: 'Form' }],
     });
     expect(mail).toHaveLength(0);
   });
