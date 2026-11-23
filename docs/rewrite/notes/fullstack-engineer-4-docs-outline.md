@@ -43,25 +43,22 @@ Home, then four groups in the order an officer does the work. Slugs are the MDX 
 | Send | Send your campaign | `send` | How do I send it, and what happens when I do? |
 | Send | Sending status and report | `status` | Did it arrive? What do these numbers mean? |
 | Send | Bounces, spam and unsubscribes | `bounces-and-unsubscribes` | Why did some emails fail, and what happens to those people next time? |
+| Recipients | Mailing lists | `mailing-lists` | How do I keep one list of people and reuse it? |
+| Send | Schedule a send | `schedule` | How do I send it later, or change the time? |
+| Send | Stop and resume sending | `stop-and-resume` | How do I stop a send, and what happens if Postman stops it? |
+| Write | Password-protected email | `protected-email` | How do I send something private, like a result or a letter? |
+| Get started | Rename, duplicate or delete a campaign | `manage-campaigns` | How do I tidy up or reuse a campaign? |
+| For developers | API keys | `api/keys` | How do I let my agency's system send email through Postman? |
+| For developers | Send email with the API | `api/transactional` | What request do I send, and what comes back? |
 
 "Write your message" is not in the S-103 list but the fields, image and attachment pages hang off it; it stays short.
 
-## Also needed? (question for `main`)
+## Pages added after review
 
-These are built, or being built this wave, and officers will need them, but they are outside the S-103 topic list. I haven't added
-them. Each would be one page in the groups above.
-
-| Page | Slug | Why | State |
-|---|---|---|---|
-| Mailing lists | `mailing-lists` | Built in wave 2 (S-042, S-043); the recipients step offers a list or a CSV | built |
-| Schedule a send | `schedule` | Built in wave 2 (S-054) | built |
-| Stop and resume sending | `stop-and-resume` | Built in wave 1 (S-055); also where a halted send is explained (S-057) | built |
-| Password-protected email | `protected-email` | Wave 3 (S-037, S-044, S-072); legacy had its own guide (`link.guideEmailPasswordProtectedUrl` in `legacy/frontend/src/locales/en/messages.po:223-224`) | wave 3 |
-| Rename, duplicate or delete a campaign | `manage-campaigns` | Wave 3 (S-022) | wave 3 |
-| API keys and the transactional API | `api` | Built in wave 2 (S-080, S-082); its reader is a developer, so it may belong in a separate section | built |
-
-My suggestion: add the first three now (they're built and the status page already points at stop and resume), and the
-protected-email page with S-072. The API page is a different reader; it needs its own outline if wanted.
+`main` added six pages to S-103's scope (2026-11-23): mailing lists, schedule, and stop and resume now, since they're built;
+API keys and the transactional API as their own "For developers" group, since their reader is an integrator, not an officer
+sending campaigns; protected email with S-072 and rename, duplicate or delete with S-022. Direction C's "Use the API" link
+(UX-69) goes to `api/keys`. The new rows sit in the table above in their groups; their drafts follow the S-103 pages below.
 
 ## Draft text per page
 
@@ -323,7 +320,7 @@ When **To**, **From** and **Message** are done, **Send** is ready. If something 
 
 1. Select **Send**.
 2. Check the summary: the campaign, the subject, how many people it goes to, and your last test.
-3. Under **When to send**, choose **Now**, or a time you pick (see [Schedule a send](schedule) if that page is added).
+3. Under **When to send**, choose **Now**, or a time you pick (see [Schedule a send](schedule)).
 4. Select **Send to** *n* **recipients**.
 
 Sending starts in a few seconds. You can leave the page; sending carries on.
@@ -405,6 +402,130 @@ Screenshot: `docs-shots.spec.ts: unsubscribe-page` (the citizen's unsubscribe pa
 Source: global blacklist S-063, `apps/web/src/campaigns/ReviewPanel.tsx`; unsubscribe scopes S-070, D-013, D-022; citizen page
 `apps/web/e2e/unsubscribe.spec.ts`.
 
+### Mailing lists (`mailing-lists`)
+
+**Keep a mailing list and reuse it**
+
+A mailing list is a group of people you email again and again, like a newsletter's subscribers. Only you see your lists.
+
+1. Go to **Mailing lists** and select **Create a list**.
+2. Give it a name, then upload a CSV file (the same format as a [recipients file](recipients-file)), or select **Paste email
+   addresses** and paste one per line. Pasted recipients have no fields.
+3. Postman checks the addresses and shows who'll be added before anything is saved.
+
+A list can have up to 1,000,000 recipients.
+
+**Change who's on it**
+
+Open the list and select **Update the list**. You can **Add recipients**, **Remove recipients** or **Replace all recipients**.
+Postman shows what will change before it saves. Replacing all recipients can't be undone.
+
+**Use it for a campaign**
+
+Under **To**, select **Add recipients**, then **A mailing list**. Postman sends to whoever is on the list when sending starts.
+
+People who unsubscribe from a list stay unsubscribed from it, even if you upload them again.
+
+You can't delete a list while a scheduled or sending campaign uses it.
+
+Screenshot: `docs-shots.spec.ts: list-page` (a list with members and its **Update the list** button).
+
+Source: `apps/web/src/lists/`; S-042, S-043; `packages/contracts/src/lists.ts` (`LIST_MAX_MEMBERS`); D-155.
+
+### Schedule a send (`schedule`)
+
+**Send your campaign later**
+
+1. Select **Schedule** (or **Send**, then **At a time I choose** under **When to send**).
+2. Pick the date and time. Times are Singapore time (SGT), and it must be in the future.
+3. Confirm. The campaign shows when it will start.
+
+Until it starts, you can **Change the send time** or **Cancel schedule**. Cancelling makes it a draft again. To edit the email,
+cancel the schedule first.
+
+If it sends to a mailing list, it goes to whoever is on the list when sending starts. Anyone who unsubscribes before then is left
+out.
+
+Screenshot: `docs-shots.spec.ts: scheduled` (a scheduled campaign with its start time and both buttons).
+
+Source: `apps/web/src/campaigns/Scheduled.tsx`, `SendDialog.tsx`; S-054.
+
+### Stop and resume sending (`stop-and-resume`)
+
+**Stop a send that's under way**
+
+Select **Stop sending**, then confirm. No new emails go out. Emails already handed over finish in a few seconds. Emails already
+sent can't be taken back.
+
+The status page shows **Not sent** for everyone still waiting.
+
+**Resume**
+
+Select **Resume sending**. Postman sends to everyone not sent yet, and retries emails that failed. It skips anyone who
+unsubscribed, bounced or reported spam since sending started. Nobody gets the email twice.
+
+**If Postman stopped it ("Halted")**
+
+Postman halts a send by itself when too many emails bounce: more than 10, and more than 1 in 20. See
+[Sending status and report](status) for what to do next.
+
+Screenshot: `docs-shots.spec.ts: stopped` (a stopped send with **Resume sending**).
+
+Source: `apps/web/src/campaigns/RunControl.tsx`, `RunStatus.tsx`; S-055, S-057; halt threshold D-147 (5),
+`packages/core/src/delivery/control.ts`.
+
+### Password-protected email (`protected-email`)
+
+Written with S-072, after SA-66 is ruled and UX-71 approved. Legacy's guide is the starting point for what officers ask
+(`link.guideEmailPasswordProtectedUrl`, `legacy/frontend/src/locales/en/messages.po:223-224`; flow in
+`legacy/frontend/src/components/dashboard/create/email/ProtectedEmailRecipients.tsx`). Must cover, from D-159 (a): turning it on
+when creating the campaign; the `recipient,password` CSV and that mailing lists can't be used; the link field `{{protectedlink}}` in
+the email everyone gets; that Postman never sees the passwords; what citizens see on the unlock page, including the 5-try
+lockout. [Placeholder: labels and steps from UX-71.]
+
+Screenshot: `docs-shots.spec.ts: protected-recipients` [placeholder: state, once UX-71 is approved].
+
+### Rename, duplicate or delete a campaign (`manage-campaigns`)
+
+Written with S-022, after SA-68 is ruled and UX-72 approved. Must cover: rename from the campaign page; duplicate copies the
+message as "Copy of …" and not the recipients [placeholder: confirm against SA-68]; delete, and that a scheduled or sending
+campaign can't be deleted. [Placeholder: labels from UX-72.]
+
+### API keys (`api/keys`)
+
+**Let your agency's system send email through Postman**
+
+An API key lets a system (say, your agency's appointment booking system) send single emails through Postman without anyone
+signing in.
+
+1. Go to **API keys** and select **Create an API key**.
+2. Name the system and where it runs, and add who looks after it (up to 10 contacts, one per line).
+3. Select **Create key**, then copy the key. This is the only time you'll see it.
+
+Postman shows each key's last 5 characters and when it was last used. Keys expire 6 months after they're created; to change
+keys, create a new one, switch your system to it, then delete the old one. Deleting a key stops the system using it straight
+away. [Placeholder: expiry reminder emails, S-081, once FE-127 lands.]
+
+Source: `apps/web/src/settings/`; S-080; key format and expiry D-155, `system-architect-wave2-api.md`.
+
+### Send email with the API (`api/transactional`)
+
+**Send an email from your system**
+
+Draft scope only; FE-146 writes it from the contract fixtures, not from memory:
+
+- `POST /v1/transactional/email/send` with the key as a bearer token; request fields, limits (cc and bcc up to 49 each),
+  responses and errors exactly as the legacy contract (`legacy/backend/src/email/routes/email-transactional.routes.ts`, fixtures
+  in `legacy/backend/src/email/routes/tests/`), since existing integrators already use it.
+- `GET /v1/transactional/email/:emailId` and `GET /v1/transactional/email` to check what happened.
+- Blacklisted recipients are refused; the rate limit; bodies kept 30 days (D-022).
+- No attachments yet (S-090).
+
+One example request and response, copied from the fixtures. [Placeholder: whether to render the OpenAPI spec with Fumadocs'
+OpenAPI integration or write it by hand; decide in FE-146 once the spec's shape is known.]
+
+Source: `apps/api/src/` `/v1` routes; S-082; `docs/rewrite/notes/system-architect-wave2-api.md`.
+
 ## Screenshots
 
 All guide images come from one new stack spec, `apps/web/e2e-stack/docs-shots.spec.ts`, gated like `screenshots.spec.ts`
@@ -432,6 +553,10 @@ All guide images come from one new stack spec, `apps/web/e2e-stack/docs-shots.sp
 | `send-summary` | Send your campaign | The send summary |
 | `status-sent` | Sending status and report | Finished, one bounce |
 | `unsubscribe-page` | Bounces, spam and unsubscribes | Citizen unsubscribe page |
+| `list-page` | Mailing lists | A list with members |
+| `scheduled` | Schedule a send | Scheduled campaign |
+| `stopped` | Stop and resume sending | Stopped send, Resume visible |
+| `protected-recipients` | Password-protected email | After UX-71 |
 
 Each image gets alt text that says what the step needs from it, written in the MDX, not "screenshot of".
 
@@ -452,7 +577,7 @@ Each is one link, added where a help line already exists, so it doesn't add copy
 
 ## Open questions
 
-1. `main`: add the "Also needed?" pages, and which ones?
+1. Answered: `main` added six pages (see "Pages added after review").
 2. ux-designer (UX-73): does the docs home need the landing direction's hero, or is plain text enough? I've assumed plain text.
 3. infra-expert (IE-58): the docs site's host name (for example `guide.postman.gov.sg`). Legacy's guide was
    `https://postman-v1.guides.gov.sg/` (`legacy/frontend/src/locales/en/messages.po:255-256`); the guide link and the sitemap need
