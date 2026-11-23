@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Password-protected message · Postman</title>
+  </head>
+  <!-- S-044, S-072 (UX-71 unlock.html, SA-66 §6.3). States by data-state: form, opening, wrong, locked, rate, notfound, message. -->
+  <body data-state="form">
+    <main id="unlock" class="un-page">
+      <p class="un-mark">Postman</p>
+      <form class="un-card" id="form" novalidate>
+        <h1>This message is password-protected</h1>
+        <label for="pw">Password</label>
+        <p class="un-hint" id="pw-hint">The email you got says what it is.</p>
+        <p class="un-err" id="pw-err" role="alert" hidden></p>
+        <div class="un-pw">
+          <input id="pw" name="password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pw-hint" required />
+          <button type="button" id="show" aria-pressed="false" aria-controls="pw">Show</button>
+        </div>
+        <button type="submit" id="open">Open message</button>
+        <p class="un-sr" role="status" id="status"></p>
+      </form>
+      <div class="un-card" id="notfound" hidden>
+        <h1>This link doesn’t work</h1>
+        <p>Check that you opened the whole link from the email. If it still doesn’t work, contact the agency that sent it.</p>
+      </div>
+    </main>
+    <main id="message" class="un-msg" tabindex="-1" hidden>
+      <p class="un-mark">Postman</p>
+      <p class="un-trust"><strong>Only trust links that end in .gov.sg.</strong> Don’t share the link to this page.</p>
+      <iframe id="frame" title="Your message" sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+    </main>
+    <script type="module" src="/src/protected/unlock/main.ts"></script>
+  </body>
+</html>

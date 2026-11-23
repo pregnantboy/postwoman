@@ -84,6 +84,9 @@ importers:
       '@postwoman/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@postwoman/crypto-protected':
+        specifier: workspace:*
+        version: link:../../packages/crypto-protected
       '@tiptap/core':
         specifier: ^3.32.0
         version: 3.32.0(@tiptap/pm@3.32.0)

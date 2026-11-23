@@ -2,30 +2,15 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Express } from 'express';
 import { z } from 'zod';
-import { IMAGE_HOSTS, type ProtectedKdf, type ProtectedUnlocked } from '@postwoman/contracts';
+import type { ProtectedKdf, ProtectedUnlocked } from '@postwoman/contracts';
 import { protectedEmail, type DbWriter, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
+import { CSP } from './protected-page.js';
 import { noBody, noParams, publicAccess, route } from './route.js';
 
 // The citizen unlock (S-044, S-072; SA-66 §6). Public, on APP_ORIGIN like /unsubscribe; both calls are POSTs under /api/,
 // so route()'s CSRF header check applies (the page sends it). The id is in the body or `?id=`, never a path (IE-59), and
 // pino drops query strings and bodies. No audit rows (citizen reads).
-
-// The page's own policy (SA-66 §6.3): its script and Worker from this origin; the message in a srcdoc frame, which
-// inherits this, so inline styles and the hosts a message may load images from are allowed there.
-const CSP = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "worker-src 'self'",
-  "connect-src 'self'",
-  "font-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: ${IMAGE_HOSTS.map((h) => `https://${h}`).join(' ')}`,
-  "frame-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-].join('; ');
 
 const body = z.strictObject({ id: z.string().max(100) });
 const unlockBody = z.strictObject({ id: z.string().max(100), key: z.string().max(100) });

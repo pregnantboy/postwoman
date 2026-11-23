@@ -12,6 +12,10 @@
       "types": "./dist/template.d.ts",
       "default": "./dist/template.js"
     },
+    "./unlock": {
+      "types": "./dist/unlock.d.ts",
+      "default": "./dist/unlock.js"
+    },
     "./theme": {
       "types": "./dist/theme/index.d.ts",
       "default": "./dist/theme/index.js"

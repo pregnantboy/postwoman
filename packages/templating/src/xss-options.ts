@@ -61,3 +61,6 @@ export const XSS_EMAIL_OPTION: IFilterXSSOptions = {
     onAttr: (_name: string, value: string) => (/url\s*\(/i.test(value) ? '' : undefined),
   },
 };
+
+/** The email allowlist on its own, for the unlock page's decrypted message (SA-66 §6.3), without the template client. */
+export const sanitiseEmailHtml = (html: string) => xss.filterXSS(html, XSS_EMAIL_OPTION);
