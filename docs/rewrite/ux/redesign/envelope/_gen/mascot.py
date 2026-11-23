@@ -137,4 +137,8 @@ def write_poses(out):
         s = standalone(k)
         open(f'{out}/{k}.svg', 'w').write(s)
         sizes[k] = len(gzip.compress(s.encode(), 9))
+        if k in POSE_MOTION:  # the still twin for <picture>: reduced motion inside an <img> isn't reliable (FE-142)
+            still = re.sub(r'<style>.*?</style>', '', s)
+            open(f'{out}/{k}-still.svg', 'w').write(still)
+            sizes[k + '-still'] = len(gzip.compress(still.encode(), 9))
     return sizes
