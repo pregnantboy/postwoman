@@ -1,6 +1,176 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-11-19, P0 wave 2 started, D-153)
+## Resume here (2026-11-23, wave 3 planned, D-159)
+
+- **State:** P0 waves 1 and 2 are done (D-152, D-158). Wave 3 (protected email, campaign actions and uploads, expiry reminders, landing page, docs site, sending animation and auto-update) is planned below and the team is spawned. Gate-free work runs now: design notes, cross-reviews, mockups, test-only commits, S-038. Server code waits for its note to be ruled; screen code waits for the human's go-ahead on the mockups. The landing page directions are the first human gate (PM-17).
+- **Decisions:** D-153 (process), D-154 (stack OK, fewer full runs), D-156 (copy rules for every new screen), D-159 (wave 3 scope, S-138 new, S-012/S-083 deferred).
+- **Budgets:** home JS 144.7 of 150 kB (IE-57); editor chunk 142.5 of 150 kB; CSS 15 kB; fonts 150 kB. New pages are lazy routes.
+- **Open for the launch wave:** S-005, S-102, S-111, S-052b staging run (all need the human's S-006 Pulumi staging).
+- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2, fullstack-engineer-3, fullstack-engineer-4 (D-159 (6)). The PM is reached with `SendMessage` `to: "main"`.
+
+# Wave 3 (D-159): protected email, uploads, campaign actions, landing page, docs site
+
+Stories (backlog.md): **S-037**, **S-044**, **S-072** protected email (together, D-153); **S-022** rename, delete, duplicate;
+**S-035** BCC me; **S-036** attachment upload; **S-038** fallback values; **S-138** image upload in the editor (new); **S-056** retry
+errored; **S-058** completion email; **S-081** API key expiry reminders; **S-064** sending animation; **S-065** status page
+auto-update (human: important); **S-100** landing page (human: most important of the public pages); **S-101** navigation, guide and
+contact links, error page; **S-103** docs site (Fumadocs). Not in this wave: S-012, S-083 (deferred, Q-002); S-005, S-102, S-111
+(launch wave).
+
+**Order.** (1) In parallel, now: UX-69 landing directions (first); SA-66 protected email note, SA-67 uploads note, SA-68 campaign
+actions, retry and notifications note (IE-59 cross-reviews all three); IE-58 infra note (SA-69 cross-reviews); IE-60 budget baseline;
+UX-70..UX-72 mockups; test-only commits FE-124, FE-130, FE-136; FE-131 S-038 (no note: D-025 and the legacy fixtures are the spec);
+FE-143 docs outline (prose, no code). (2) **Human gate PM-17:** landing direction picked; then UX-73 (docs site and nav in the picked
+direction). (3) PM rules each note (PM-16). Server work then starts without waiting for the human: FE-126, FE-127, FE-132, FE-137,
+FE-138. (4) Buildability FE-125, FE-133, FE-139, FE-142; SA-70 drift check. (5) **Human gate PM-18:** whole-screen mockups, in this
+order: status animation and auto-update, protected email, editor uploads and campaign actions, landing build, docs and nav. No screen
+code before its go-ahead. (6) Screens FE-128, FE-134, FE-140, FE-144..FE-146; reviews SA-70, UX-74. (7) IE-62 budgets, SA-71 sweep.
+(8) Fixes FE-129, FE-135, FE-141, FE-147. (9) PM-19 docs, PM-20 close, stop for the human's review.
+
+**Scope rulings (D-159, earlier decisions).** (a) Protected email: v2 is PBKDF2-SHA256 via WebCrypto, 600k iterations in a Web
+Worker, iteration count stored per message; unlock page 5 failed tries per message then a 15-minute lockout, plus per-IP limits
+(D-023). Passwords never reach the server in plain text; recipients from a one-off CSV only, never a mailing list (D-024): the
+recipients step must show the list option unavailable for a protected campaign. Legacy `/p/1` links are out of scope (D-045).
+(b) S-138 is new (legacy took images by URL only). Storage, public URL lifetime, limits, scanning and the allow-list/CSP change are
+for SA-67 and IE-58 to propose and the PM to rule. S-036 keeps its AC (≤ 50 MB, content-type check and malware scan before the link
+works, D-006). (c) S-038's pre-pass must leave every legacy template byte-identical (D-025; the S-032 fixtures prove it).
+(d) S-058 emails on finish, halt or a failed scheduled send (D-022, deliberate change). S-058 and S-081 are system emails: reuse the
+OTP sender path; IE says how they count against the D-155 (4a) quota split. (e) S-056 retries errored and unsent only; a sent
+campaign can't be re-sent; counts and totals agree across retry runs (SA-34); D-152 lock order. (f) S-065 folds the existing
+"Couldn't refresh" state in; the status region still announces state changes only (D-102). S-064 is decorative, `aria-hidden`,
+still under `prefers-reduced-motion`, CSS or SVG, no animation library. (g) Landing page at `/` for signed-out visitors: sign-in,
+guide and contact links, counter only if cheap (F-90). (h) Every new screen follows the D-156 copy rules.
+
+**Specs.** `CLAUDE.md`; `apps/web/DESIGN.md` (Envelope, locked); `apps/web/PRODUCT.md`; `docs/rewrite/architecture.md` (§5, §6, §7,
+§8); ADR-0003, ADR-0004; `backlog.md` rows above; `legacy-inventory.md` F-12, F-13, F-15, F-21, F-21b, F-22, F-25, F-28, F-33, F-49,
+F-51, F-71, F-90, F-94, F-96; decisions D-006, D-022..D-025, D-045, D-102, D-142..D-159; wave 2 notes
+`notes/system-architect-wave2-*.md`; mockups `docs/rewrite/ux/redesign/envelope/` (README, `_gen/`, `tokens.css`, `app.css`,
+`status.html`, `editor.html`, `recipients.html`, `list.html`, `confirm.html`, `errors.html`, `signin.html`, `email.html`); safety
+checklist `notes/system-architect-redesign-checklist.md`; `infra.md` §1, §6, §13. Legacy references (cite them):
+`legacy/frontend/src/components/dashboard/create/email/ProtectedEmailRecipients.tsx`, `legacy/frontend/src/services/protect-csv.service.ts`,
+`legacy/frontend/src/services/crypto.service.ts`, `legacy/frontend/src/components/protected/Protected.tsx`,
+`legacy/backend/src/core/services/protected.service.ts` (S-037, S-044, S-072);
+`legacy/frontend/src/components/common/rich-text-editor/controls/InlineAttachmentControl.tsx`,
+`legacy/backend/src/core/routes/common-attachment.routes.ts`, `legacy/backend/src/core/middlewares/file-attachment.middleware.ts` (S-036);
+`legacy/frontend/src/components/common/rich-text-editor/` (S-138, image by URL today); `legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx`,
+`legacy/frontend/src/components/dashboard/create/duplicate-campaign-modal/DuplicateCampaignModal.tsx`,
+`legacy/backend/src/core/routes/campaign.routes.ts` (S-022, S-035); `legacy/frontend/src/components/dashboard/create/email/EmailTemplate.tsx` (S-035);
+`legacy/frontend/src/components/common/progress-details/ProgressDetails.tsx`, `legacy/docs/sending.md`, the `/retry` routes in
+`legacy/backend/src/*/routes/*-campaign.routes.ts` (S-056); `legacy/worker/src/core/loaders/message-worker/index.ts` (`finalize`, S-058);
+`legacy/sst/packages/functions/src/cron-jobs/api-key-expiry/` (S-081); `legacy/frontend/src/components/landing/Landing.tsx`,
+`legacy/backend/src/core/routes/stats.routes.ts` (S-100); `legacy/frontend/src/components/common/nav-bar/NavBar.tsx`,
+`legacy/frontend/src/components/error/Error.tsx` (S-101). If `legacy/` is missing, run `scripts/fetch-legacy.sh`. Skills:
+`secure-auth` for S-037/S-044/S-072 and the upload routes; `production-crud` for S-022, S-036, S-138.
+
+**Rules.** As wave 2 (the "Rules" list in the wave 2 section below): own paths only, `git commit -m ... -- <paths>` with the
+Co-Authored-By trailer, no push or PR; reviewers send pass/fail with file:line to the author and `main`; only the PM rules on design,
+layout or scope; screenshots at 1280×720 and 320 in `apps/web/ux-review/`; tests per D-154 (3); stack per D-154 (1), one run at a
+time, announced, never AWS; mocked Playwright one at a time. Additions:
+- **Migrations are serialised:** fullstack-engineer-2 `0015` (protected email), then fullstack-engineer-3 `0016` (uploads, campaign
+  actions), then fullstack-engineer `0017` (retry, notifications) if needed. Announce before generating.
+- **Budgets:** home JS 144.7/150 kB; editor chunk 142.5/150 kB, so the upload controls must say their chunk cost before they're built
+  (IE-60); the landing page and docs site must not add to the signed-in home JS.
+- **File split.** fullstack-engineer (S-056, S-058, S-081, S-064, S-065): `apps/web/src/campaigns/RunStatus.tsx`, `StatusBadge.tsx`,
+  the send sheet and status code, `apps/worker/src/`, `packages/core/src/delivery/` (except `materialise.ts`),
+  `packages/core/src/campaigns/send.ts`, new `packages/core/src/notifications/`, `apps/api/src/run.ts`, `send.ts`, retry routes.
+  fullstack-engineer-2 (S-037, S-044, S-072, S-038): `packages/crypto-protected/`, `packages/templating/`, `packages/core/src/recipients/`,
+  new `packages/core/src/protected/`, `apps/api/src/recipients.ts`, protected and unlock routes, `apps/web/src/recipients/`,
+  `ReviewPanel.tsx`, new `apps/web/src/protected/`. fullstack-engineer-3 (S-022, S-035, S-036, S-138):
+  `packages/core/src/campaigns/` (except `send.ts`), new `packages/core/src/uploads/`, the S-033 allow-list code, attachment and image
+  routes, `apps/web/src/editor/`, `CampaignsPage.tsx`, `CampaignLayout.tsx`, `FromSection.tsx` and the message fields, rename, delete
+  and duplicate dialogs. fullstack-engineer-4 (S-100, S-101, S-103): new `apps/docs/`, new `apps/web/src/landing/`, `NotFound` and the
+  error page, `Footer.tsx`. **Shared files** (small, additive, announced, committed in the same step): as wave 2, plus
+  `apps/web/src/shell.tsx` (nav: fullstack-engineer-4 leads), `packages/core/src/providers/uploads.ts`, `pnpm-workspace.yaml`, CSP in
+  `apps/api/src/app.ts`.
+
+## Wave 3: product-manager
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| PM-16 | Rulings and decision log | SA-66..SA-68, IE-58 and cross-reviews; messages | `decisions.md` | Each note ruled before its server build starts; every disagreement settled and logged | todo |
+| PM-17 | Human gate: landing page direction | UX-69; FE-142 | Landing Directions artifact | The human picks a direction (or asks for changes); logged before UX-73 and FE-144 | todo |
+| PM-18 | Human gate: wave 3 mockups | UX-70..UX-73; FE-125, FE-133, FE-139, FE-142; SA-70 | Wave 3 Mockups artifact | Go-ahead (or changes) logged per surface before its screen code | todo |
+| PM-19 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md`, `legacy-inventory.md` | Statuses and AC match what was built | todo |
+| PM-20 | Close wave 3, plan the launch wave | SA-71, IE-62 | `decisions.md`, `tasks.md` | Gates shown green; launch wave (S-005, S-102, S-111, S-052b) planned for the human | todo |
+
+## Wave 3: system-architect
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| SA-66 | Protected email note (S-037, S-044, S-072) | D-023, D-024, D-045; arch §5, §6, §8; `packages/crypto-protected/`; `materialise.ts`; legacy F-28/F-33 files (Specs); `secure-auth` skill | `docs/rewrite/notes/system-architect-wave3-protected.md` | Rules on: v2 payload format and known-answer test vectors; what the server stores and never sees; how `materialise` and the send path treat a protected campaign (Message A with `{{protectedlink}}` per recipient); one-off CSV only and how the recipients step blocks lists; no draft of Message B and the leave-page warning; unlock route, D-023 lockout and per-IP limits, 429 page; test send of a protected campaign; schema for `0015`; invariants as testable lines | todo |
+| SA-67 | Uploads note (S-036 attachments, S-138 images) | D-006, D-159 (2); S-033 code and `system-architect-s033.md`; `packages/core/src/providers/uploads.ts`; `infra.md` §1; legacy F-22 files (Specs) | `docs/rewrite/notes/system-architect-wave3-uploads.md` | Rules on: upload flow (presigned PUT as for CSVs or through the API), size and type limits, scan before use and what the officer sees meanwhile, public URL format and lifetime, what happens to files when a campaign is deleted or duplicated, ownership and audit, the S-033 allow-list and app CSP change, citizen-facing download headers; schema for `0016`; invariants | todo |
+| SA-68 | Campaign actions, retry and notifications note (S-022, S-035, S-056, S-058, S-081) | arch §6, §7; D-022, D-152; SA-34; wave 2 schedule note; `send.ts`, `delivery/*`, `stats.ts`; `api_keys` table; legacy files (Specs) | `docs/rewrite/notes/system-architect-wave3-actions.md` | Rules on: soft delete and which states block it; what duplicate copies; BCC applied at send time; retry as a new run (errored and unsent only, unconfirmed opt-in), counts and totals across runs, lock order; completion email triggers and dedupe; expiry reminder job (28/14/3/1, idempotent, internal, not the public API); invariants | todo |
+| SA-69 | Cross-review IE-58 | infra-expert's IE-58 | message to infra-expert and `main` | Agree or disagree per point | todo |
+| SA-70 | Drift check of mockups, then review build ranges | UX-70..UX-73; SA-66..SA-68 as ruled; FE-124..FE-147 commits | messages to authors and `main`; checklist section M | Every ruled behaviour kept in the mockups or a deliberate change sent to `main`; each build range pass/fail with file:line | todo |
+| SA-71 | Final invariants sweep | full stack run | checklist file | Every invariant (old and new) shown by a passing test | todo |
+
+## Wave 3: infra-expert
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| IE-58 | Infra note for wave 3 | `infra.md` §1, §6, §7, §13; SA-66..SA-68 drafts; backlog rows | `infra.md` new section + §13 + message to system-architect and `main` | Covers: public delivery of uploaded images and attachments (bucket, CloudFront, cache, headers, abuse); malware scanning option and its cost; lifecycle and retention; unlock page behind WAF and its rate limits; system emails (S-058, S-081) against the D-155 (4a) quota split; the expiry-reminder schedule; landing page at `/` (caching, CSP); docs site static hosting (S3 + CloudFront); everything the human's Pulumi needs, per story | todo |
+| IE-59 | Cross-review SA-66, SA-67, SA-68 | the three notes | messages to system-architect and `main` | Agree or disagree per point; ops items added (metrics, no passwords, keys or addresses in logs) | todo |
+| IE-60 | Budget baseline for wave 3 | `pnpm --filter @postwoman/web build`; `routes.tsx`, `RunStatus.tsx`, editor chunk | `infra.md` §1.2 + message to the four engineers | States headroom for the animation and auto-update line on the status page, the upload controls in the editor chunk, the protected-email Web Worker, and the landing route (does `/` count as home JS?) | todo |
+| IE-61 | Review the landing build and docs site delivery | FE-144, FE-146 builds | message to fullstack-engineer-4 and `main` | Landing adds nothing to signed-in home JS; docs static export size, cache headers and CSP checked | todo |
+| IE-62 | Final budgets and §13 | builds after the screens | `infra.md` | All D-075 budgets green, or the overage and an option to `main`; §13 matches what was built | todo |
+
+## Wave 3: ux-designer
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| UX-69 | Landing page: 2 or 3 directions (first) | DESIGN.md; backlog S-100; F-90 and `legacy/frontend/src/components/landing/Landing.tsx`; `signin.html` | `docs/rewrite/ux/redesign/envelope/landing/` (one whole page per direction at 1280 and 320, real copy, sign-in, guide and contact links, optional counter) + `shots/` | 2 or 3 complete, distinct directions on whole screens (not swatches); each one sentence on its idea; D-156 copy; sloplint clean; sent to `main` | todo |
+| UX-70 | Mockups: sending animation and auto-update (S-064, S-065) | `status.html`; backlog S-064, S-065; D-102 | updated `status.html` (Starting, Sending, Sent, couldn't refresh, reduced motion) + `shots/` | Every state at 1280 and 320; animation storyboard or CSS prototype in the page; "Updates automatically · Updated …" with Refresh; sent to `main` | todo |
+| UX-71 | Mockups: protected email | `editor.html`, `recipients.html`, `confirm.html`; SA-66 draft; legacy F-28/F-33 files | `envelope/protected.html` (turn protection on, Message A with `{{protectedlink}}`, Message B, leave-page warning, `recipient,password` upload and errors, lists unavailable, test send) and `envelope/unlock.html` (citizen page: password, wrong, locked out, 429, ".gov.sg links only" notice) + `shots/` | Every state at 1280 and 320; sent to `main` | todo |
+| UX-72 | Mockups: editor uploads and campaign actions | `editor.html`, `list.html`, `campaign-v4.html`, `email.html`; SA-67, SA-68 drafts | updated `editor.html` (image upload and drag-drop, attachment upload, scanning, failed, too big), `list.html` (rename, delete, duplicate), BCC me, retry on `status.html`, fallback-value hint, completion and expiry reminder emails + `shots/` | Every state at 1280 and 320; sent to `main` | todo |
+| UX-73 | Mockups: docs site and nav (after PM-17) | picked landing direction; backlog S-101, S-103; F-94, F-96; `errors.html` | `envelope/docs/` (home, article, search), nav with guide and contact links, error page + `shots/` | In the picked direction; Fumadocs-buildable (check with fullstack-engineer-4); sent to `main` | todo |
+| UX-74 | Review built surfaces, critique, DESIGN.md | screenshots; built app | findings to authors and `main`; `.impeccable/critique/`; `apps/web/DESIGN.md` | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours; every P0/P1 sent to `main`; DESIGN.md describes what was built | todo |
+
+## Wave 3: fullstack-engineer (S-056, S-058, S-081, S-064, S-065; status page, worker)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-124 | Test-only commits before the changes | checklist; `delivery/*`, `stats.ts`, `send.ts`, `RunStatus.tsx`, `apps/worker/src/` | test commits | Current run-status, stats and polling invariants without a test get one; no product code changed; green | todo |
+| FE-125 | Buildability check of UX-70 and the retry part of UX-72 | `status.html`; IE-60 | message to ux-designer and `main` | Each state mapped to code; animation cost against home JS; risks named with options | todo |
+| FE-126 | Build S-056 retry and S-058 completion email server | SA-68 as ruled | `delivery/`, `notifications/`, retry route, tests | Retry per SA-68 with a two-connection lock-order test; counts and totals agree across runs; completion email per trigger, deduped; unit and int tests | todo |
+| FE-127 | Build S-081 expiry reminders | SA-68 as ruled; IE-58 | `notifications/`, worker job, tests | 28/14/3/1-day emails to notification contacts, idempotent across restarts, internal job only; tests with a fake clock | todo |
+| FE-128 | Screens (after PM-18): animation, auto-update, retry | UX-70, UX-72 as approved | `apps/web/src/campaigns/`, tests | Per mockup at 1280 and 320; every state; reduced motion; mocked e2e, axe, screenshots; home JS change reported | todo |
+| FE-129 | Review fixes and gates | SA/IE/UX findings | fix commits | Every finding fixed or disputed in writing to `main`; all gates green | todo |
+
+## Wave 3: fullstack-engineer-2 (S-037, S-044, S-072, S-038; protected email, templating)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-130 | Test-only commits for templating, recipients and crypto paths | `packages/templating/`, `recipients/`, `packages/crypto-protected/` | test commits | Tests for each path exist before the change; green | todo |
+| FE-131 | Build S-038 fallback values (starts now) | D-025; S-032 fixtures; `packages/templating/` | templating pre-pass, tests | `{{name\|there}}` renders the fallback when the field is empty or missing; every S-032 legacy fixture still byte-identical; missing-column check treats a field with a fallback as satisfied | todo |
+| FE-132 | Build S-037, S-044, S-072 server and crypto | SA-66 as ruled; migration `0015`; `secure-auth` skill | `packages/crypto-protected/`, `packages/core/src/protected/`, unlock route, tests | v2 known-answer tests; server never sees plain passwords; one-off CSV only; D-023 lockout and per-IP limits; invariants as tests | todo |
+| FE-133 | Buildability check of UX-71 | `protected.html`, `unlock.html`; IE-60 | message to ux-designer and `main` | Each state mapped to code; Web Worker and chunk plan; risks named with options | todo |
+| FE-134 | Screens (after PM-18): protected compose, recipients, unlock page | UX-71 as approved | `apps/web/src/protected/`, `apps/web/src/recipients/`, tests | Per mockup at 1280 and 320; every state; lazy route; mocked e2e, axe, screenshots | todo |
+| FE-135 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing to `main`; all gates green | todo |
+
+## Wave 3: fullstack-engineer-3 (S-022, S-035, S-036, S-138; campaign actions, uploads)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-136 | Test-only commits for campaign, editor and allow-list paths | `packages/core/src/campaigns/`, S-033 allow-list code, `apps/web/src/editor/` | test commits | Tests for each path exist before the change; green | todo |
+| FE-137 | Build S-022 and S-035 server | SA-68 as ruled; `production-crud` skill | `packages/core/src/campaigns/`, routes, tests | Soft delete blocked for scheduled and sending; duplicate copies the message only as "Copy of …"; BCC applied at send time; ownership checks and audit; tests | todo |
+| FE-138 | Build S-036 and S-138 server | SA-67, IE-58 as ruled; migration `0016`; `secure-auth`, `production-crud` skills | `packages/core/src/uploads/`, upload routes, allow-list and CSP change, tests | Limits, type check and scan gate per SA-67; public URLs per the ruling; uploaded host in the allow-list and `img-src`; no file served before it passes; tests incl. a fake scanner | todo |
+| FE-139 | Buildability check of UX-72 (editor and campaign actions) | `editor.html`, `list.html`; IE-60 | message to ux-designer and `main` | Each state mapped to code; editor chunk cost of the upload controls; risks named with options | todo |
+| FE-140 | Screens (after PM-18): uploads in the editor, rename, delete, duplicate, BCC | UX-72 as approved | `apps/web/src/editor/`, campaign list and page, tests | Per mockup at 1280 and 320; every state; editor chunk ≤ 150 kB; mocked e2e, axe, screenshots | todo |
+| FE-141 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing to `main`; all gates green | todo |
+
+## Wave 3: fullstack-engineer-4 (S-100, S-101, S-103; landing, nav, docs site)
+
+| ID | Task | Inputs | Output | Definition of done | Status |
+|---|---|---|---|---|---|
+| FE-142 | Buildability check of UX-69 directions, then UX-73 | `envelope/landing/`, later `envelope/docs/`; IE-60 | message to ux-designer and `main` | Per direction: route plan, budget, anything unbuildable named; for UX-73, what Fumadocs gives and what needs custom work | todo |
+| FE-143 | Docs outline (prose only, starts now) | backlog S-103; the built app; README sign-in and send walkthroughs; `content-design-principles` skill | `docs/rewrite/notes/fullstack-engineer-4-docs-outline.md` | Page list and draft text for each S-103 topic plus image and attachment upload (S-138, S-036); screenshots named by the e2e spec that will make them; sent to ux-designer and `main` | todo |
+| FE-144 | Build the landing page (after PM-17 and PM-18) | picked direction | `apps/web/src/landing/`, routes, tests | Per mockup at 1280 and 320; signed-out visitors at `/`, signed-in go to Campaigns; no change to signed-in home JS; mocked e2e, axe, screenshots | todo |
+| FE-145 | Build S-101 nav, guide and contact links, error page (after PM-18) | UX-73 as approved; F-94, F-96 | `shell.tsx` (announced), `Footer.tsx`, error page, tests | Unknown routes show the error page; guide link to the docs site, contact link to the FormSG form (D-061); mocked e2e, axe | todo |
+| FE-146 | Build the docs site (after PM-18) | UX-73 as approved; FE-143 outline | `apps/docs/` (Fumadocs, MDX, search, static export), tests | Content per FE-143 reviewed with the content-design guide; screenshots from the e2e suite; builds in CI; delivery per IE-58 | todo |
+| FE-147 | Review fixes and gates | findings | fix commits | Every finding fixed or disputed in writing to `main`; all gates green | todo |
+
+
+## Previous state (2026-11-19, P0 wave 2 started, D-153)
 
 - **State:** P0 wave 1 is done (D-152, SA-58 at d2359fc). P0 wave 2 (templates, lists, schedule, progress, API keys, transactional API) is planned below and the team is spawned. Gate-free work runs now: design notes, cross-reviews, mockups, test-only commits, S-032. Server code waits for its note to be ruled; screen code waits for the human's go-ahead on the mockups (PM-12).
 - **Decisions:** D-146 (wave plan), D-152 (lock order), D-153 (wave 2 scope; S-072 to wave 3, human kept it), D-154 (standing local stack OK, fullstack-engineer-3, fewer full runs), D-155 (wave 2 design rulings).
@@ -94,7 +264,7 @@ carries S-063's deferred rule: a blacklisted main recipient is rejected as legac
 | PM-12 | Human gate on the wave 2 mockups | UX-62 (first), UX-63, UX-64; FE-109, FE-115, SA-63 | Envelope Mockups artifact republished | Go-ahead (or changes) logged before code on the lists pages, recipients step, schedule, progress or API keys page | done: go-ahead 2026-11-20 on the UX-68 trimmed mockups (D-157) |
 | PM-13 | Backlog, PRODUCT.md, inventory | build outcome | `backlog.md`, `apps/web/PRODUCT.md`, `legacy-inventory.md` | Statuses and AC match what was built | done: 73dcc34, 0bbc707, wave 2 stories marked done (D-158) |
 | PM-15 | Republish trimmed mockups for PM-12 | UX-68, SA-65 | Wave 2 Mockups artifact (same URL), before/after word counts | Human sees trimmed screens; go-ahead or changes logged | done: artifact FNH4tpRVhTrJmQhDiEeFxd version 2 |
-| PM-14 | Plan wave 3 (S-072 with S-037, S-044; P1s) | wave 2 outcome | `tasks.md` wave 3 tables | Written after wave 2 lands | todo |
+| PM-14 | Plan wave 3 (S-072 with S-037, S-044; P1s) | wave 2 outcome | `tasks.md` wave 3 tables | Written after wave 2 lands | done: human set scope 2026-11-23 (D-159); tables in Wave 3 |
 
 ## Wave 2: system-architect
 
@@ -417,51 +587,51 @@ the foundation (fullstack-engineer) edits; the other asks them.
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| UX-46 | Redraw the remaining campaign-page states in the v4 layout | `campaign.html` (27 states, the list to cover), `campaign-v4.html`, D-117, D-118, D-120 | `campaign-v4.html` + `shots/` | Every state in `campaign.html` exists in v4 (saving, save failed, blockers, importing, sending, sent, etc.) or is ruled out by the PM; 1280 and 320; sloplint clean | todo |
-| UX-47 | Message-on-the-sheet spec | D-120 (1); old `MessageView.tsx` behaviour; `ux/mockups/campaign-page.html` editor states | `campaign-v4.html` states + DESIGN.md section | Read-only first paint and the "Loading editor…" state (D-121 (1)), toolbar, fields insert, unknown-field warning, save states, autosave failure, and keyboard order drawn and written down | todo |
-| UX-48 | Review the foundation and Storybook stories | FE-73 commits; Storybook | findings to fullstack-engineer and the PM | Tokens, type, paper texture and primitives match DESIGN.md in every story; pass/fail with file:line | todo |
-| UX-49 | Review each built surface | FE-74, FE-75, FE-78..FE-80 screenshots in `apps/web/ux-review/` | findings to the author and the PM | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | todo |
+| UX-46 | Redraw the remaining campaign-page states in the v4 layout | `campaign.html` (27 states, the list to cover), `campaign-v4.html`, D-117, D-118, D-120 | `campaign-v4.html` + `shots/` | Every state in `campaign.html` exists in v4 (saving, save failed, blockers, importing, sending, sent, etc.) or is ruled out by the PM; 1280 and 320; sloplint clean | superseded by later waves (D-159) |
+| UX-47 | Message-on-the-sheet spec | D-120 (1); old `MessageView.tsx` behaviour; `ux/mockups/campaign-page.html` editor states | `campaign-v4.html` states + DESIGN.md section | Read-only first paint and the "Loading editor…" state (D-121 (1)), toolbar, fields insert, unknown-field warning, save states, autosave failure, and keyboard order drawn and written down | superseded by later waves (D-159) |
+| UX-48 | Review the foundation and Storybook stories | FE-73 commits; Storybook | findings to fullstack-engineer and the PM | Tokens, type, paper texture and primitives match DESIGN.md in every story; pass/fail with file:line | superseded by later waves (D-159) |
+| UX-49 | Review each built surface | FE-74, FE-75, FE-78..FE-80 screenshots in `apps/web/ux-review/` | findings to the author and the PM | Matches the mockups at 1280 and 320; focus, contrast, reduced motion, forced colours | superseded by later waves (D-159) |
 | UX-50 | Re-critique | built app | `apps/web/.impeccable/critique/<ts>__src-campaigns.md` | `/impeccable critique apps/web/src/campaigns` above 26/40; every P0/P1 sent to the PM | done (33/40, be0731a, D-130) |
 
 ## Build v4: fullstack-engineer (foundation, list, campaign page)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-72 | Test-only commits before any restyle (D-111 (5)) | SA-37 checklist; existing tests in `apps/web/src/campaigns/`, `apps/web/e2e-stack/` | test commits | Every invariant in the checklist that has no test gets one, against the current UI; all green; no product code changed | todo |
-| FE-73 | Foundation and Storybook spike | DESIGN.md; D-115 (fonts), D-116 (Storybook), `infra.md` §1.2 | `apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, Storybook config and stories for the primitives | Tokens, Bricolage via `opsz.css`, paper texture (hidden in forced colours), primitives restyled; D-121 (2): `/email/*` max-age=86400 and checklist H2, H3 (img-src), H4, H6, H9, H11, H12 built and tested; Storybook runs locally with stories for every primitive; budgets measured; gates green | todo |
-| FE-74 | Campaign list and create/rename dialogs | `list.html`; D-110, D-117 (2) | `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`, `RenameDialog.tsx`, tests | Per mockup at 1280 and 320; uses fullstack-engineer-2's status badge; Sort and filters per D-117 (2); e2e, axe, screenshots | todo |
-| FE-75 | Campaign page as the v4 compose window | `campaign-v4.html` (after UX-46/47); D-118, D-119, D-120 | `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`, tests | From in place; To row opens fullstack-engineer-2's upload dialog and review panel; message written on the sheet, editor lazy-loaded on first use (D-121 (1)); "Preview and test" then "Send" (paper-plane icon) top right; Send never flashes enabled; every blocker and save state; e2e, axe, screenshots | todo |
-| FE-76 | Review fixes and run the gates | SA/IE/UX/PM/Codex findings | fix commits | Every finding fixed or disputed in writing to the PM; lint, typecheck, unit, int, stack e2e and budgets green | todo |
+| FE-72 | Test-only commits before any restyle (D-111 (5)) | SA-37 checklist; existing tests in `apps/web/src/campaigns/`, `apps/web/e2e-stack/` | test commits | Every invariant in the checklist that has no test gets one, against the current UI; all green; no product code changed | superseded by later waves (D-159) |
+| FE-73 | Foundation and Storybook spike | DESIGN.md; D-115 (fonts), D-116 (Storybook), `infra.md` §1.2 | `apps/web/src/styles/`, `components/ui/`, `shell.tsx`, `Footer.tsx`, Storybook config and stories for the primitives | Tokens, Bricolage via `opsz.css`, paper texture (hidden in forced colours), primitives restyled; D-121 (2): `/email/*` max-age=86400 and checklist H2, H3 (img-src), H4, H6, H9, H11, H12 built and tested; Storybook runs locally with stories for every primitive; budgets measured; gates green | superseded by later waves (D-159) |
+| FE-74 | Campaign list and create/rename dialogs | `list.html`; D-110, D-117 (2) | `CampaignsPage.tsx`, `CreateCampaignDialog.tsx`, `RenameDialog.tsx`, tests | Per mockup at 1280 and 320; uses fullstack-engineer-2's status badge; Sort and filters per D-117 (2); e2e, axe, screenshots | superseded by later waves (D-159) |
+| FE-75 | Campaign page as the v4 compose window | `campaign-v4.html` (after UX-46/47); D-118, D-119, D-120 | `CampaignPage.tsx`, `CampaignLayout.tsx`, `sections.tsx`, `FromSection.tsx`, `MessageView.tsx`, tests | From in place; To row opens fullstack-engineer-2's upload dialog and review panel; message written on the sheet, editor lazy-loaded on first use (D-121 (1)); "Preview and test" then "Send" (paper-plane icon) top right; Send never flashes enabled; every blocker and save state; e2e, axe, screenshots | superseded by later waves (D-159) |
+| FE-76 | Review fixes and run the gates | SA/IE/UX/PM/Codex findings | fix commits | Every finding fixed or disputed in writing to the PM; lint, typecheck, unit, int, stack e2e and budgets green | superseded by later waves (D-159) |
 
 ## Build v4: fullstack-engineer-2 (dialogs, status, shared rules)
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| FE-77 | Prep: state map of the Preview and test dialog (no code) | `preview-test.html`; `TestDialog.tsx`, `Preview.tsx` and tests; D-083, D-084, D-086, D-106, D-110, D-119 | `docs/rewrite/notes/fullstack-engineer-2-preview-test-map.md` | Every mockup state mapped to an API response or client state; anything with no backing named to the PM | todo |
-| FE-78 | Preview and test dialog | FE-77; `preview-test.html` | `TestDialog.tsx` (renamed if useful), `Preview.tsx`, tests | One dialog at `#preview`: row picker, find, letter preview, "Send a test to me" (up to 5, remembered per browser, cleared on sign-out); all 16 states; focus as in DESIGN.md; e2e, axe, screenshots | todo |
-| FE-79 | Send dialog, status page, shared badge and problem rules | `confirm.html`, `status.html`; D-102, D-106, D-110 (3a), D-117 (1) | `SendDialog.tsx`, `RunStatus.tsx`, badge component, `packages/core` `failedCount()`/`runHasProblems()` + SQL parity test | Per mockups; "Sent with problems" computed on the server; D-106 warning and checkbox; every error path kept; e2e, axe, screenshots | todo |
-| FE-80 | Upload dialog and review panel | `recipients.html`; D-008, D-118 | `UploadDialog.tsx`, `ReviewPanel.tsx`, tests | `#upload` and `#review`; progress shown in the To row; "Upload a different file" while checking; late error focus rule; counts, dedupe opt-out | todo |
-| FE-81 | Review fixes | findings | fix commits | Every finding fixed or disputed to the PM; gates green | todo |
+| FE-77 | Prep: state map of the Preview and test dialog (no code) | `preview-test.html`; `TestDialog.tsx`, `Preview.tsx` and tests; D-083, D-084, D-086, D-106, D-110, D-119 | `docs/rewrite/notes/fullstack-engineer-2-preview-test-map.md` | Every mockup state mapped to an API response or client state; anything with no backing named to the PM | superseded by later waves (D-159) |
+| FE-78 | Preview and test dialog | FE-77; `preview-test.html` | `TestDialog.tsx` (renamed if useful), `Preview.tsx`, tests | One dialog at `#preview`: row picker, find, letter preview, "Send a test to me" (up to 5, remembered per browser, cleared on sign-out); all 16 states; focus as in DESIGN.md; e2e, axe, screenshots | superseded by later waves (D-159) |
+| FE-79 | Send dialog, status page, shared badge and problem rules | `confirm.html`, `status.html`; D-102, D-106, D-110 (3a), D-117 (1) | `SendDialog.tsx`, `RunStatus.tsx`, badge component, `packages/core` `failedCount()`/`runHasProblems()` + SQL parity test | Per mockups; "Sent with problems" computed on the server; D-106 warning and checkbox; every error path kept; e2e, axe, screenshots | superseded by later waves (D-159) |
+| FE-80 | Upload dialog and review panel | `recipients.html`; D-008, D-118 | `UploadDialog.tsx`, `ReviewPanel.tsx`, tests | `#upload` and `#review`; progress shown in the To row; "Upload a different file" while checking; late error focus rule; counts, dedupe opt-out | superseded by later waves (D-159) |
+| FE-81 | Review fixes | findings | fix commits | Every finding fixed or disputed to the PM; gates green | superseded by later waves (D-159) |
 
 ## Build v4: system-architect
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| SA-42 | Drift check of v4 and Preview and test against the checklist | `campaign-v4.html`, `preview-test.html`, SA-37 checklist, D-119, D-120 | new section in the checklist file; findings to the PM | Every invariant and copy line present, or its removal covered by a decision | todo |
-| SA-43 | Review fullstack-engineer's ranges | FE-72..FE-76 commits | checklist log; messages | Pass/fail per item with file:line; no behaviour change outside the decisions | todo |
-| SA-44 | Review fullstack-engineer-2's ranges | FE-78..FE-81 commits | same | Same; D-106 gate, D-086 gating, problem rule parity verified in tests | todo |
-| SA-45 | Cross-review IE-36 and IE-39 | infra-expert's findings | message to infra-expert and the PM | Agree or disagree per point; disagreements to the PM | todo |
+| SA-42 | Drift check of v4 and Preview and test against the checklist | `campaign-v4.html`, `preview-test.html`, SA-37 checklist, D-119, D-120 | new section in the checklist file; findings to the PM | Every invariant and copy line present, or its removal covered by a decision | superseded by later waves (D-159) |
+| SA-43 | Review fullstack-engineer's ranges | FE-72..FE-76 commits | checklist log; messages | Pass/fail per item with file:line; no behaviour change outside the decisions | superseded by later waves (D-159) |
+| SA-44 | Review fullstack-engineer-2's ranges | FE-78..FE-81 commits | same | Same; D-106 gate, D-086 gating, problem rule parity verified in tests | superseded by later waves (D-159) |
+| SA-45 | Cross-review IE-36 and IE-39 | infra-expert's findings | message to infra-expert and the PM | Agree or disagree per point; disagreements to the PM | superseded by later waves (D-159) |
 | SA-46 | Final invariants sweep | stack e2e run (with the human's OK) | checklist file | Every invariant shown by a passing test | done (bca855e: stack 50 passed, 1 skipped; unit 672/672) |
 
 ## Build v4: infra-expert
 
 | ID | Task | Inputs | Output | Definition of done | Status |
 |---|---|---|---|---|---|
-| IE-36 | Review the foundation bundle | FE-73 commits; `pnpm --filter web build` output | messages; `infra.md` | Font, CSS and JS budgets measured on /login and /campaigns/:id with dialogs open (D-111); CSP holds; pass/fail with file:line | todo |
-| IE-37 | Storybook delivery check | FE-73 Storybook config | message | Storybook is dev-only, not in the production bundle or image; CI impact stated | todo |
-| IE-38 | Cross-review SA-42 | SA-42 | message to system-architect and the PM | Anything ops-facing added | todo |
-| IE-39 | Final budgets on every route | build after FE-74..FE-80 | `infra.md` | All D-075 budgets green, or a concrete overage and option to the PM | todo |
-| IE-40 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | todo |
+| IE-36 | Review the foundation bundle | FE-73 commits; `pnpm --filter web build` output | messages; `infra.md` | Font, CSS and JS budgets measured on /login and /campaigns/:id with dialogs open (D-111); CSP holds; pass/fail with file:line | superseded by later waves (D-159) |
+| IE-37 | Storybook delivery check | FE-73 Storybook config | message | Storybook is dev-only, not in the production bundle or image; CI impact stated | superseded by later waves (D-159) |
+| IE-38 | Cross-review SA-42 | SA-42 | message to system-architect and the PM | Anything ops-facing added | superseded by later waves (D-159) |
+| IE-39 | Final budgets on every route | build after FE-74..FE-80 | `infra.md` | All D-075 budgets green, or a concrete overage and option to the PM | superseded by later waves (D-159) |
+| IE-40 | Keep infra.md in step | phase outcome | `infra.md` | Matches what was built; anything for the human's Pulumi listed | superseded by later waves (D-159) |
 
 # Redesign phase (D-108): new visual system and campaign journey
 

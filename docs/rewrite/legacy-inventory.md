@@ -23,7 +23,7 @@ Supporting surveys (full file lists, line refs):
   - **M**: used by a meaningful subset of officers, or needed for compliance/safety.
   - **L**: niche, onboarding-only, internal tooling, or retired.
 - **Disposition**: `rebuild` (same behaviour), `change` (rebuild differently; reason given),
-  `drop` (human-approved; decision ID given).
+  `drop` (human-approved; decision ID given), `new` (not in legacy; decision ID given).
 
 ## 1. Access and accounts
 
@@ -53,6 +53,7 @@ Supporting surveys (full file lists, line refs):
 |---|---|---|---|---|---|---|
 | F-20 | Email template: from name, from address, subject, rich-text body, reply-to | email | `FE/components/dashboard/create/email/EmailTemplate.tsx`, `BE/email/routes/email-campaign.routes.ts`, `BE/email/services/email-template.service.ts` | H | rebuild | |
 | F-21 | Rich-text editor: bold/italic/underline, colours, H1/H2/H4, align, nested lists, links (variables allowed), images by URL from allowed hosts, tables, Word paste | email | `FE/components/common/rich-text-editor/**` | H | change | draft-js is unmaintained (FE-1). Rebuild on a maintained editor; **enforce allowed image hosts on the server too** (today browser-only, FE-1). |
+| F-21b | Image upload in the editor (not in legacy: legacy takes images by URL from allowed hosts only, so officers host them on go.gov.sg or file.go.gov.sg first) | email | none; nearest is the image control in `FE/components/common/rich-text-editor/**` (by URL) | M | new | Added by the human 2026-11-23 (D-159 (2)); backlog S-138. Pairs with F-22, which Postwoman also keeps as an in-app upload. |
 | F-22 | Inline file attachment link (≤ 50 MB, public UUID link) | email | `FE/components/common/rich-text-editor/controls/InlineAttachmentControl.tsx`, `BE/core/routes/common-attachment.routes.ts`, `BE/core/middlewares/file-attachment.middleware.ts` | M | change | Keep the feature; add content-type checks and malware scanning (SA-1 §6, FE-1). |
 | F-23 | Templating: `{{keyword}}` case-insensitive, `_url`/`_link` auto-link, `\n` → newline, per-channel HTML sanitisation | all | `legacy/shared/src/templating/*.ts` | H | rebuild | Byte-level parity required so existing templates render the same (FE-1). |
 | F-24 | Email theme: agency logo toggle, `.gov.sg` masthead, preheader, footer + unsubscribe link | email | `legacy/shared/src/theme/index.ts`, `BE/email/services/email-template.service.ts` | H | rebuild | |
