@@ -167,4 +167,4 @@ because Chromium doesn't apply reduced motion inside an SVG shown as `<img>` (FE
 
 ## Buildability (fullstack-engineer)
 
-Asked about the total bytes, the filter cost on a mid-range phone, and the `<picture>` swap. Answer: pending.
+Not checked yet. On 2026-11-24 fullstack-engineer couldn't be reached from the design session, so the questions (total bytes, filter cost on a mid-range phone, the `<picture>` swap) went to the PM to pass on. Their answer goes here.
