@@ -62,6 +62,13 @@ test('uploads: signed type and length are enforced by S3; scans take images and 
   // /a/<id> is on APP_ORIGIN, another origin than the page here: a no-store 302 to SeaweedFS, which serves an
   // octet-stream attachment; an infected one's link is gone for good.
   expect((await page.request.get(virusUrl, { maxRedirects: 0 })).status()).toBe(410);
+  // Never before clean, through the app gate (locally the bucket is readable without auth, so a direct S3 GET proves
+  // nothing; the tag gate is a staging check): an attachment not yet uploaded or scanned is 404 at /a/.
+  const unscanned = await page.request.post(`/api/campaigns/${result.campaignId}/files`, {
+    headers: { 'x-postwoman-csrf': '1' },
+    data: { kind: 'attachment', filename: 'later.pdf', size: 5, contentType: 'application/pdf' },
+  });
+  expect((await page.request.get(((await unscanned.json()) as { publicUrl: string }).publicUrl, { maxRedirects: 0 })).status()).toBe(404);
   const redirect = await page.request.get(attUrl, { maxRedirects: 0 });
   expect([redirect.status(), redirect.headers()['cache-control']]).toEqual([302, 'no-store']);
   const download = await page.request.get(attUrl);
