@@ -43,6 +43,7 @@ export const IMPORT_ERRORS = [
   'malformed_csv', // csv-parse can't read it: an unclosed quote, or a row over 1 MB (D-087)
   'list_changed', // list uploads: the list changed after the diff was computed (SA-59 §6)
   'too_many_members', // list uploads: the result would pass the 1M cap
+  'protected_format', // a protected campaign's file isn't the browser's recipient,id,salt,iterations,verifier,payload (SA-66 §7)
   'internal',
 ] as const;
 export type ImportError = (typeof IMPORT_ERRORS)[number];

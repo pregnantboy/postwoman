@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { users } from '../identity/schema.js';
-import { mailingLists } from '../recipients/schema.js';
+import { imports, mailingLists } from '../recipients/schema.js';
 
 // architecture.md §5.1 Campaigns. No `cancelled` status: cancelling a schedule returns to draft (S-054).
 export const campaigns = pgTable(
@@ -66,16 +66,27 @@ export const emailTemplates = pgTable('email_templates', {
   params: text().array().notNull().default(sql`'{}'`),
 });
 
-// F-28, D-023. One format; kdf_params carries the iteration count. Kept forever (D-049).
-export const protectedMessages = pgTable('protected_messages', {
-  id: uuid().primaryKey().defaultRandom(),
-  campaignId: ref().notNull().references(() => campaigns.id),
-  recipient: text().notNull(),
-  payload: text().notNull(),
-  passwordHash: text().notNull(),
-  kdfParams: jsonb().notNull(),
-  createdAt: createdAt(),
-});
+// F-28, D-023; v2 per SA-66 §5, §9. Written by the import of a protected file, one per row; no recipient (an address
+// kept forever would outlive D-022's 30 days). Kept forever once sent (D-049); a superseded import's are deleted with it.
+export const protectedMessages = pgTable(
+  'protected_messages',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    campaignId: ref().notNull().references(() => campaigns.id),
+    importId: ref().notNull().references(() => imports.id),
+    payload: text().notNull(),
+    /** base64url SHA-256 of K_auth (SA-66 §5). */
+    passwordHash: text().notNull(),
+    /** { alg: 'PBKDF2-SHA256', iterations, salt } */
+    kdfParams: jsonb().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('protected_messages_import_idx').on(t.importId),
+    check('protected_messages_payload_check', sql`${t.payload} LIKE 'v2.%'`),
+    check('protected_messages_kdf_check', sql`${t.kdfParams}->>'alg' = 'PBKDF2-SHA256' AND (${t.kdfParams}->>'iterations')::int >= 600000`),
+  ],
+);
 
 // F-22, F-58.
 export const commonAttachments = pgTable(
