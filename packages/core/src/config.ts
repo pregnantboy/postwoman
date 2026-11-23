@@ -78,6 +78,9 @@ const schema = z.object({
   // Footer legal pages (D-077): legacy's until Postwoman has its own (legacy/frontend/src/locales/en/messages.po:259-268).
   TERMS_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-legal-tnc'),
   PRIVACY_URL: z.url({ protocol: /^https$/ }).default('https://go.gov.sg/postman-privacy'),
+  // The officer guide (S-101, S-103): the nav's Guide link and the S-081 expiry emails' key rotation link. Legacy's guide
+  // until the docs site exists (legacy/frontend/src/locales/en/messages.po:255-256). No trailing slash; callers add paths.
+  GUIDE_URL: z.url({ protocol: /^https$/ }).transform((u) => u.replace(/\/+$/, '')).default('https://postman-v1.guides.gov.sg'),
   // "Tell us how this went" after a send (F-93, D-100 (4)): a prefix the page appends the officer's address to.
   // Legacy's FormSG form and its email field (legacy/frontend/src/components/dashboard/create/util.ts:47-49).
   FEEDBACK_URL: z.url({ protocol: /^https$/ }).default('https://form.gov.sg/6465cefc1e7d8b0012576d6a?6357af36c23cd700125f9d7c='),
@@ -139,6 +142,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   // The legacy defaults are real pages, but production must choose them on purpose (D-077).
   { key: 'TERMS_URL', services: ['api'], ok: (_c, env) => !!env.TERMS_URL },
   { key: 'PRIVACY_URL', services: ['api'], ok: (_c, env) => !!env.PRIVACY_URL },
+  { key: 'GUIDE_URL', services: ['api', 'worker'], ok: (_c, env) => !!env.GUIDE_URL },
   // else every officer shares the ALB's IP bucket
   { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
