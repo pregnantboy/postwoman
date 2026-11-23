@@ -22,3 +22,5 @@ list, the 404, the Sent moment). Artwork: `_gen/mascot.py`. Pages: `_gen/mascot_
 - **Size:** the shared symbol sheet is about 1.5 kB gzip once; each pose adds about 0.3 to 0.4 kB. Poses share the one sheet.
 - **Decorative:** every figure is `aria-hidden` and never the only carrier of information.
 - **Palette:** only Envelope tokens: kraft, kraft rule, navy, navy deep, ink, ink 2, paper, stamp red.
+- **Pose files:** `poses/*.svg`, one self-contained file per pose for `<img alt="">` (fullstack-engineer-4's delivery). Each
+  carries its own finite motion and reduced-motion stop, and is 1.2 to 1.5 kB gzip. Written by `mascot.write_poses()`.

@@ -101,3 +101,40 @@ if __name__ == '__main__':
     print('sheet', gz(SHEET), 'B gzip')
     for k in POSES:
         print(k, gz(figure(k)), 'B gzip')
+
+
+# ---- standalone pose files (FE-4's delivery: one self-contained .svg per pose, shown as <img alt="">). Each carries the parts
+# it uses, its own motion (finite, done within 5 s) and its own reduced-motion stop; ids are prefixed per file.
+POSE_MOTION = {
+    'wave': '.m-ra{animation:w 2.4s ease-in-out .3s both}@keyframes w{0%,100%{transform:rotate(-150deg)}20%,60%{transform:rotate(-118deg)}40%,80%{transform:rotate(-150deg)}}',
+    'walk': '.m-ll{animation:s .8s linear 4}.m-rl{animation:s .8s linear 4 reverse}.m-la{animation:s .8s linear 4 reverse}.m-ra{animation:s .8s linear 4}'
+            '@keyframes s{0%,50%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}',
+    'post': '.m-ra{animation:p .9s cubic-bezier(.16,1,.3,1) .3s both}@keyframes p{from{transform:rotate(-150deg)}}',
+}
+
+
+def standalone(pose):
+    import re as _re
+    svg = figure(pose)
+    used = set(_re.findall(r'href="#([\w-]+)"', svg))
+    defs = _re.search(r'<defs>(.*)</defs>', SHEET, _re.S)[1]
+    keep = _re.search(r'<filter id="pc".*?</filter>', defs, _re.S)[0] + ''.join(_re.findall(r'<symbol id="(?:' + '|'.join(sorted(used)) + r')".*?</symbol>', defs, _re.S))
+    motion = POSE_MOTION.get(pose, '')
+    style = f'<style>{motion}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>' if motion else ''
+    body = svg.replace(' aria-hidden="true" focusable="false"', '').replace('class="mascot "', '').replace(' class="mascot  "', '')
+    body = _re.sub(r'<svg[^>]*viewBox="([^"]+)"[^>]*>', lambda m: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{m[1]}">{style}<defs>{keep}</defs>', body, 1)
+    p = pose
+    body = body.replace('id="pc"', f'id="{p}-pc"').replace('url(#pc)', f'url(#{p}-pc)')
+    body = _re.sub(r'(id="|href="#)m-', rf'\1{p}-m-', body)
+    return _re.sub(r'\s+', ' ', body)
+
+
+def write_poses(out):
+    import os as _os
+    _os.makedirs(out, exist_ok=True)
+    sizes = {}
+    for k in POSES:
+        s = standalone(k)
+        open(f'{out}/{k}.svg', 'w').write(s)
+        sizes[k] = len(gzip.compress(s.encode(), 9))
+    return sizes
