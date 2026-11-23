@@ -1,7 +1,7 @@
 import { startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type SendQueue } from '../index.js';
-import { finishRun, haltIfOver, materialise, resumeCampaign, stopCampaign, stopRun } from './index.js';
+import { finishIfDone, finishRun, haltIfOver, materialise, resumeCampaign, runStatus, stopCampaign, stopRun } from './index.js';
 
 // Stop, auto-halt and resume (S-055, S-057; SA-54 §3-§5, D-147) against real Postgres; the send queue is a recorder.
 let pgc: TestPostgres;
@@ -279,6 +279,63 @@ describe('the retry run (SA-54 §4, D-146 (b)(d))', () => {
     const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner) });
     await materialise({ db: app.db, send, chunkSize: 50 }, runId);
     expect(await q(`SELECT status FROM campaign_runs WHERE id = $1`, [runId])).toEqual([{ status: 'done' }]);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
+  });
+});
+
+// FE-124: pinned before S-056 (retry) and S-058 (completion email), which hang off these.
+describe('the finish and the totals across runs (FE-124)', () => {
+  it('a finish happens once: of five racing finishes (chunks and the reconciler), one is true; again is false', async () => {
+    const { campaign, run } = await running(10);
+    await sentSome(campaign, run, 10);
+    const results = await Promise.all([...[1, 2, 3].map(() => finishRun(app.db, run)), ...[1, 2].map(() => finishIfDone(app.db, run, campaign))]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await finishRun(app.db, run)).toBe(false);
+    expect(await finishIfDone(app.db, run, campaign)).toBe(false);
+    expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
+  });
+
+  it("a retry run reads the campaign's total and counts: not finished is what it re-queued; done once those are sent", async () => {
+    const { campaign, run } = await running(100);
+    await sentSome(campaign, run, 40);
+    await q(`UPDATE deliveries SET status = 'failed', error_class = 'rejected_permanent' WHERE first_run_id = $1 AND import_row_no IN (42, 43)`, [run]);
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, failed) VALUES ($1, 5, 2)`, [campaign]);
+    await stopCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    await stopRun({ db: app.db, send }, run); // 58 unsent
+    expect(await runStatus(app.db, campaign)).toMatchObject({
+      runId: run,
+      status: 'stopped',
+      recipientCount: 100,
+      counts: { accepted: 40, failed: 2, unsent: 58 },
+      notFinished: 0,
+      canResume: true,
+    });
+
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner) });
+    expect(await runStatus(app.db, campaign)).toMatchObject({ runId, status: 'materialising', recipientCount: 100, notFinished: 0, problems: null, canResume: false });
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    expect(await runStatus(app.db, campaign)).toMatchObject({
+      runId,
+      status: 'running',
+      recipientCount: 100,
+      counts: { accepted: 40, failed: 0, unsent: 0 },
+      notFinished: 60,
+      problems: null,
+      canResume: false,
+    });
+
+    // The retry's rows are sent (rows and counters together, as the result write does).
+    await q(`UPDATE deliveries SET status = 'accepted' WHERE active_run_id = $1 AND status = 'queued'`, [runId]);
+    await q(`UPDATE campaign_stats_shards SET accepted = accepted + 60 WHERE campaign_id = $1 AND shard = 3`, [campaign]);
+    expect(await finishIfDone(app.db, runId, campaign)).toBe(true);
+    expect(await runStatus(app.db, campaign)).toMatchObject({
+      runId,
+      status: 'done',
+      recipientCount: 100,
+      counts: { accepted: 100, failed: 0, unsent: 0 },
+      notFinished: 0,
+      problems: false,
+    });
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sent' }]);
   });
 });
