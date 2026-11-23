@@ -340,6 +340,19 @@ describe('jobs:import, protected campaign', () => {
     expect(await messages(big.id)).toEqual([]);
   });
 
+  it('M8: a new upload on a tested protected campaign makes the last test stale; a standard campaign keeps its test', async () => {
+    const first = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
+    await runImport(pdeps(), first.id);
+    await q(`UPDATE campaigns SET last_test_sent_hash = 'h' WHERE id = $1`, [campaign]);
+    const second = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
+    await runImport(pdeps(), second.id);
+    expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [campaign]))[0].last_test_sent_hash).toBe('stale:import');
+    await q(`UPDATE campaigns SET kind = 'standard', last_test_sent_hash = 'h' WHERE id = $1`, [campaign]);
+    const third = await upload('recipient\na@example.com');
+    await runImport(pdeps(), third.id);
+    expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [campaign]))[0].last_test_sent_hash).toBe('h');
+  });
+
   it('a standard campaign with the same header is just a CSV', async () => {
     await q(`UPDATE campaigns SET kind = 'standard' WHERE id = $1`, [campaign]);
     const { id } = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);

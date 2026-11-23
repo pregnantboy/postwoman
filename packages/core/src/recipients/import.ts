@@ -431,6 +431,10 @@ async function flip(db: DbWriter, campaignId: number, importId: number, r: Check
     const old = await tx.execute(sql`
       UPDATE imports SET status = 'superseded' WHERE campaign_id = ${campaignId} AND id < ${importId} AND status IN ('ready', 'failed')
       RETURNING id`);
+    // A protected campaign's file is its Message B (SA-66 §8, M8): a new one makes the last test `changed`, so Send asks
+    // again (D-106). The hash covers only Message A, so it's marked stale here rather than widened.
+    await tx.execute(sql`
+      UPDATE campaigns SET last_test_sent_hash = 'stale:import' WHERE id = ${campaignId} AND kind = 'protected' AND last_test_sent_hash IS NOT NULL`);
     await tx.execute(sql`
       UPDATE imports SET status = 'ready', row_count = ${r.dataRows}, invalid_count = ${r.invalid}, duplicate_count = ${r.duplicates},
         columns = ${textArray(r.columns)}, empty_counts = ${JSON.stringify(r.emptyCounts)}::jsonb, etag = ${r.etag}
