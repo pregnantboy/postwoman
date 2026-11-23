@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -38,6 +39,11 @@ export const campaignRuns = pgTable(
     // The campaign's hard bounces and accepted rows when the run began: the halt counts from here (SA-54 §5).
     haltBaseHard: integer().notNull().default(0),
     haltBaseSent: integer().notNull().default(0),
+    // A retry run that also re-sends unconfirmed rows, as the officer asked (S-056, SA-68 §6).
+    includeUnconfirmed: boolean().notNull().default(false),
+    // When the owner's completion email went (S-058, SA-68 §7) and the BCC me copy (S-035, D-164 Q-A1).
+    notifiedAt: tstz(),
+    bccCopySentAt: tstz(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -46,6 +52,7 @@ export const campaignRuns = pgTable(
     // The latest-run lookup (ORDER BY id DESC LIMIT 1) of the status poll (FE-56) and problemsSql (SA-44 P1): with id in the
     // index it is one probe; on campaign_id alone the planner walked campaign_runs_pkey backwards.
     index('campaign_runs_campaign_idx').on(t.campaignId, t.id),
+    index('campaign_runs_notify_idx').on(t.id).where(sql`${t.notifiedAt} IS NULL`),
   ],
 );
 

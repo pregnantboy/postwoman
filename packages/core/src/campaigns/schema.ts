@@ -32,6 +32,8 @@ export const campaigns = pgTable(
     // Recipient data deleted 30 days after the last run finished (S-062, SA-54 §7); the digest's marker.
     redactedAt: tstz(),
     reportExpiryNotifiedAt: tstz(),
+    // The "didn't start" email (S-058, D-164 Q-A3): sent again only for a later scheduled_at (SA-68 §7).
+    scheduleFailedNotifiedAt: tstz(),
     createdAt: createdAt(),
   },
   (t) => [
