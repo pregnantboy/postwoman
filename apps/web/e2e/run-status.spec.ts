@@ -10,7 +10,7 @@ const counts = { accepted: 1, delivered: 0, opened: 0, bounced: 0, complained: 0
 
 /** Campaign 7, sent; GET /run answers with `run.status` and `run.finishedAt`, `asOf` from the page clock unless set. Returns the run polls. */
 async function sending(page: Page) {
-  const run = { status: 'running' as 'running' | 'done' | 'stopping' | 'stopped', finishedAt: null as string | null, asOf: null as string | null };
+  const run = { status: 'running' as 'running' | 'done' | 'stopping' | 'stopped', finishedAt: null as string | null, asOf: null as string | null, fail: false };
   const polls: number[] = [];
   await page.clock.install({ time: T0 - 1_000 });
   await page.clock.pauseAt(T0); // only runFor moves time, so each pace is exact
@@ -29,6 +29,7 @@ async function sending(page: Page) {
   await page.route('/api/campaigns/7/run', async (r) => {
     const now = await page.evaluate(() => Date.now());
     polls.push(now);
+    if (run.fail) return r.fulfill({ status: 503, json: { code: 'unavailable', message: '' } });
     const done = run.status === 'done';
     const stopped = run.status === 'stopping' || run.status === 'stopped';
     const c = done ? { ...counts, accepted: 0, delivered: 3 } : stopped ? { ...counts, unsent: 2 } : counts;
@@ -100,4 +101,23 @@ test('Stopping polls every 5 s; once Stopped it slows to every 60 s, like Sent (
   await expect(page.getByRole('heading', { level: 2, name: 'Stopped: sent to 1 of 3' })).toBeVisible();
   await after(page, polls, 59_000, 4);
   await after(page, polls, 1_000, 5);
+});
+
+// FE-124: pinned before S-065 folds this state into the auto-update line.
+test("a failed poll keeps the numbers and the 5 s pace; Refresh now polls at once and clears it, then the pace goes on", async ({ page }) => {
+  const { run, polls } = await sending(page);
+  run.fail = true;
+  await after(page, polls, 5_000, 2);
+  const note = page.getByText(/^Couldn't refresh at .* Retrying…/);
+  await expect(note).toBeVisible();
+  await expect(page.locator('p[role="status"]').first()).toHaveText("Couldn't refresh. Retrying.");
+  await expect(page.getByRole('heading', { level: 2, name: 'Sending: 1 of 3 done' })).toBeVisible();
+  await after(page, polls, 5_000, 3);
+
+  run.fail = false;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect.poll(() => polls.length).toBe(4);
+  await expect(note).toBeHidden();
+  await after(page, polls, 4_900, 4);
+  await after(page, polls, 100, 5);
 });
