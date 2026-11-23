@@ -1295,26 +1295,44 @@ files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`**
 `images/` only; production refuses an `http:` value. The browser runs the S-033 check too, and one image serves every environment, so a `VITE_*` build-time value can't carry the host: the api hands it to the SPA at run time (a field on the session response or a `<meta>` that `spa.ts` writes into `index.html`; FE-138 picks). The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
 attachment key can't be embedded as an image.
 
-**7. Protected email unlock (S-037, S-044, S-072).** Path *proposed (SA-66)*; written here as `POST /api/protected/*`.
-Legacy had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
-- **App limits (D-023):** 5 failed tries per message, then 15 minutes locked; per IP, *proposed (SA-66)*: 100 **failed**
-  tries per 15 minutes across all messages, in Redis. Count failures only: one carrier NAT IP can carry many citizens
-  unlocking the same campaign the morning it lands. The per-message lock stops guessing one message, and the per-IP limit
-  stops trying 5 guesses on each of many messages.
-- **WAF rule:** per source IP, `POST` with path prefix `/api/protected/`, 300-s window, limit **1,000**, Block with the
-  same custom 429 JSON body as the OTP rule. It counts every try, success or not, so it sits well above the app limit and
-  the app's own 429 normally comes first. Count mode first, as for the other rate rules; Q-I18's NAT caveat applies.
-- **Logs:** the request body (the password proof) is never logged by the app; WAF never logs bodies. The message id in
-  the path is fine to log: it opens nothing without the password.
-- **Referrer:** helmet's default `Referrer-Policy: no-referrer` stays, so links inside an unlocked message don't send the
-  unlock URL to other sites.
-- **Unlock page weight:** a lazy SPA route under `/` still loads the 144.6 kB officer entry before its own chunk; see
-  §1.2 (16) for the option of its own small entry.
-- **PBKDF2 cost in the officer's browser** (measured, Node 24 WebCrypto on an Apple M5 Pro): 43 ms per derivation at 600k
-  iterations, one per recipient. 10,000 recipients take about 7 minutes on one core there, and several times that on an
-  older agency laptop or a virtual desktop. Legacy used 4,000 iterations
-  (`legacy/frontend/src/services/crypto.service.ts:15`), 150 times less. For SA-66: a pool of Web Workers and progress
-  shown, or a recipient cap for protected campaigns.
+**7. Protected email unlock (S-037, S-044, S-072).** SA-66 (`notes/system-architect-wave3-protected.md`, de537a5) has the
+routes `GET /p/:id`, `GET /api/p/:id` (KDF parameters) and `POST /api/p/:id`. IE-59 points are in brackets. Legacy had no
+limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
+- **App limits:** D-023's per-message limit (5 tries, then 15 minutes locked, with each try spent before the compare),
+  plus failed tries per IP across all messages. Only failures count, because one carrier-NAT or agency egress IP can carry
+  many citizens unlocking the same campaign. [IE-59] The per-IP limit is 300 per 15 minutes, as unsubscribe has
+  (`rl:unsub:ip`), not SA-66's 100. An agency mailing its own staff (payslips) has every unlock come from one gateway IP,
+  and the per-message lock already bounds guessing. [IE-59] SA-66 limits KDF `GET`s to 300 per 15 minutes per IP, and that
+  count includes successes, so the same gateway would hit it on the busy morning. Count only `GET` 404s, in the same
+  failed-tries bucket. The site-wide WAF rule bounds load.
+- **WAF rule:** per source IP, `POST` with path prefix `/api/p/`, 300-s window, limit **1,000**, Block with the same
+  custom 429 JSON body as the OTP rule. It counts every try, success or not, so it sits above the app limit and the app's
+  429 normally comes first. Count mode first; Q-I18's NAT caveat applies.
+- **Logs:** bodies are never logged by the app, and WAF never logs bodies. [IE-59] WAF logs, and their sampled requests,
+  keep the **URI path**: data protection masks the query string but not the path. So `/p/<id>` and `/api/p/<id>` would put
+  the id, which SA-66 calls half a capability, in `aws-waf-logs-*` for up to 400 days, whatever pino does. Proposal, as D-147
+  did for unsubscribe (`/unsubscribe?t=`): email link `/p?id=<id>`, and the id in the JSON body of both API calls
+  (`POST /api/p/kdf {id}`, `POST /api/p/unlock {id, key}`). No log then holds it, and pino needs no path rewrite.
+- **Metrics and alarms:** `protected_unlock{result}` (SA-66 §6.1). Alarms (api, notify, missing data not breaching):
+  `rate_limited` > 0 in 3 consecutive 5-min periods (to learn whether 300 is too tight); `locked` > 50 in 5 min (guessing
+  across many messages); `not_found` > 100 in 5 min (enumeration or a broken link in a sent campaign).
+- **Referrer:** `Referrer-Policy: no-referrer` (helmet's default and SA-66 §6.1), so links inside an unlocked message don't
+  send the unlock URL to other sites.
+- **The page** is a separate small Vite entry (SA-66 §6.3), served by the api with its own CSP and `no-store`; the hashed
+  assets stay `immutable` under `/assets/`. [IE-59] The CSP needs `font-src 'self'` (the Envelope font; `default-src
+  'none'` blocks it otherwise) and `img-src 'self'` (the page's own images), plus `FILES_PUBLIC_ORIGIN` beside the image
+  hosts, because the `srcdoc` frame inherits the policy and Message B may hold uploaded images (item 6). Budget: FE-133
+  reports the entry's JS. Proposed cap 80 kB gzip (with React about 60; plain TS much less). The `$initial` chunk group
+  must not pull it into the officer `app` chunk (§1.2 (16)).
+- **PBKDF2 in the officer's browser:** 43-48 ms per derivation at 600k iterations on an Apple M5 Pro core (mine and SA-66
+  §4.2), one per recipient, and several times that on agency laptops. Legacy used 4,000 iterations
+  (`legacy/frontend/src/services/crypto.service.ts:15`). SA-66 proposes a Worker pool and a 10,000-row cap (Q-P2).
+  [IE-59] Encryption can run longer than the **30-minute idle timeout** (`packages/core/src/identity/sessions.ts:6`) with
+  no request in between, so the session would end and the presign would fail at the end. While encrypting, the page calls
+  the "stay signed in" route every 5 minutes, and it presigns only after encryption finishes (presigned URLs live 300 s).
+  The 12-hour absolute limit isn't a concern at 10,000 rows.
+- **Storage:** `protected_messages` is never redacted (D-049). At about 3 kB a row, 1M protected rows a year is about
+  3 GB a year in Aurora and its backups. No partitioning needed.
 
 **8. System emails against the D-155 (4a) split (S-058, S-081).**
 - Both are sent like the weekly digest: through **`rl:ses:other`** (never `rl:ses:tx`), with `RECIPIENT_ALLOWLIST`, the
@@ -2717,8 +2735,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        `{result=access_denied}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
        > 5 min and DLQ > 0. In `us-east-1`: CloudFront `BytesDownloaded` > 100 GB in a day (both distributions).
   2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
-     prefix `/api/protected/` (the path SA-66 rules), 300-s window, limit 1,000, Block with the 429 JSON body, Count
-     first. Migration `0015`. No secret or key: passwords never reach the server.
+     prefix `/api/p/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
+     first. Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
   3. **S-022, S-035, S-038, S-056:** nothing (app and data only).
   4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
      sends on `pw-<env>-no-tracking`). Schedulers live in the app (`api-key-expiry` 08:00 `Asia/Singapore`; the hourly
