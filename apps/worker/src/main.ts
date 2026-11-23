@@ -1,9 +1,10 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, suppression } from '@postwoman/core';
+import { createDb, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, suppression } from '@postwoman/core';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
+import { startScanConsumer } from './scan.js';
 import { createSendWorker } from './send.js';
 
 // `all` locally; `send` and `jobs` are the two ECS services (architecture.md §4.3).
@@ -18,6 +19,8 @@ const config = loadConfig(process.env, 'worker');
 // worker-jobs must have it, or bounces and complaints would never reach the blacklist.
 const jobsRole = (ROLES[role] as readonly string[]).includes('jobs');
 if (jobsRole && config.NODE_ENV === 'production' && !config.SES_EVENTS_QUEUE_URL) throw new Error('Invalid config: SES_EVENTS_QUEUE_URL');
+// Upload scan results (S-036, S-138; D-163): without them no upload ever becomes usable.
+if (jobsRole && config.NODE_ENV === 'production' && !config.SCAN_RESULTS_QUEUE_URL) throw new Error('Invalid config: SCAN_RESULTS_QUEUE_URL');
 const logger = pino({ level: config.LOG_LEVEL });
 const connection = createRedis(config.REDIS_URL, { blocking: true });
 const { db, pool, end } = createDb(config, logger);
@@ -57,17 +60,29 @@ const events =
   jobsRole && config.SES_EVENTS_QUEUE_URL
     ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger, jobs: jobsQueue })
     : null;
+const scans =
+  jobsRole && config.SCAN_RESULTS_QUEUE_URL
+    ? startScanConsumer({
+        db,
+        sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }),
+        queueUrl: config.SCAN_RESULTS_QUEUE_URL,
+        store: createFileStore(config),
+        bucket: config.S3_BUCKET_ATTACHMENTS,
+        logger,
+        fake: config.SCANNER === 'fake',
+      })
+    : null;
 if (jobsRole) await scheduleJobs(jobsQueue); // the reconciler, scheduled starts, partition maintenance, redaction, digest
 // Again every 5 minutes: a Redis flush without a restart would otherwise lose every scheduler (SA-60 §3).
 const reupsert = jobsRole
   ? setInterval(() => scheduleJobs(jobsQueue).catch((err: Error) => logger.error({ err: err.message }, 'scheduleJobs failed')), 300_000)
   : undefined;
 if (config.SEND_STARTS_PAUSED) logger.warn('SEND_STARTS_PAUSED: no scheduled starts, no re-added send chunks');
-logger.info({ role, queues: ROLES[role], sesEvents: !!events }, 'worker started');
+logger.info({ role, queues: ROLES[role], sesEvents: !!events, scans: scans ? config.SCANNER : null }, 'worker started');
 
 process.on('SIGTERM', async () => {
   clearInterval(reupsert);
-  await Promise.all([...workers.map((w) => w.close()), events?.stop()]);
+  await Promise.all([...workers.map((w) => w.close()), events?.stop(), scans?.stop()]);
   connection.disconnect();
   await end();
 });

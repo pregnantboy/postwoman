@@ -36,6 +36,10 @@ x-jobs-env: &jobs-env
   # SES events ingest (FE-54, infra.md §6.2): the fake SES's events on ElasticMQ.
   SES_EVENTS_QUEUE_URL: http://sqs:9324/000000000000/provider-events
   SQS_ENDPOINT: http://sqs:9324
+  # Upload scans (S-036, S-138; infra.md §1.5 item 4): no GuardDuty locally, so the fake tags new objects in the
+  # attachments bucket and puts GuardDuty-shaped results on ElasticMQ, and the same consumer reads them.
+  SCANNER: fake
+  SCAN_RESULTS_QUEUE_URL: http://sqs:9324/000000000000/scan-results
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
