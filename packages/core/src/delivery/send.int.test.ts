@@ -43,15 +43,18 @@ beforeEach(async () => {
   await hook({});
 });
 
-// R30: the counters are the rows (after every pipeline test).
+// R30: the counters are the rows (after every pipeline test). Every run's recipient_count is the campaign total, the
+// initial run's: a retry run repeats it, so the total is never a sum over runs (SA-68 §6, M30).
 afterEach(async () => {
   for (const c of campaigns) {
     const [counts] = await q(
       `SELECT (SELECT jsonb_object_agg(status, n) FROM (SELECT status, count(*)::int n FROM deliveries WHERE campaign_id = $1 AND status NOT IN ('queued', 'sending') GROUP BY status) x) AS rows,
               (SELECT count(*)::int FROM deliveries WHERE campaign_id = $1 AND status IN ('queued', 'sending')) AS open,
-              (SELECT sum(recipient_count)::int FROM campaign_runs WHERE campaign_id = $1) AS total`,
+              (SELECT recipient_count FROM campaign_runs WHERE campaign_id = $1 AND kind = 'initial') AS total,
+              (SELECT array_agg(DISTINCT recipient_count) FROM campaign_runs WHERE campaign_id = $1) AS totals`,
       [c],
     );
+    expect(counts.totals, `every run of campaign ${c} has the campaign total`).toEqual([counts.total]);
     const [shards] = await q(
       `SELECT sum(accepted)::int accepted, sum(delivered)::int delivered, sum(failed)::int failed, sum(unconfirmed)::int unconfirmed, sum(bounced)::int bounced, sum(unsent)::int unsent
        FROM campaign_stats_shards WHERE campaign_id = $1`,
