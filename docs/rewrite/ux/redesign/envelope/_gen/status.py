@@ -68,7 +68,8 @@ REFRESH = '<button class="btn btn--sm" type="button">Refresh</button>'
 LIVE_SYNC = [('9a 9a-slow', '10:56:04'), ('9b', '10:58:05'), ('stopping', '10:58:07'), ('halting', '10:59:02')]
 AFTER_SYNC = [('9d 9e 9e-problems', '11:20:14'), ('stopped', '11:02:10'), ('halted', '11:03:40')]
 SYNC_LINE = ''.join(f'<p class="sync" data-show="{st}" data-hide="refreshing report-deleted">{SYNC}<span>Updates every 5 seconds. Updated {t} am SGT</span>{REFRESH}</p>' for st, t in LIVE_SYNC)
-SYNC_LINE += ''.join(f'<p class="sync" data-show="{st}" data-hide="report-deleted report-downloading">{SYNC}<span>Updates every minute. Updated {t} am SGT</span>{REFRESH}</p>' for st, t in AFTER_SYNC)
+# D-161: after Sent the late-results sentence joins the sync line, so the fact is said once.
+SYNC_LINE += ''.join(f'<p class="sync" data-show="{st}" data-hide="report-deleted report-downloading">{SYNC}<span>{"Results can take a few hours to arrive. " if st.startswith("9d") else ""}Updates every minute. Updated {t} am SGT</span>{REFRESH}</p>' for st, t in AFTER_SYNC)
 SYNC_LINE += f'<p class="sync" data-show="refreshing">{SYNC}<span>Updates every 5 seconds. Updated 10:58:05 am SGT</span><button class="btn btn--sm" type="button" aria-disabled="true">{SPIN}Refreshing…</button></p>'
 # 9c and firstfail fold into the same slot and the same Refresh button.
 SYNC_LINE += f'<p class="sync note note--error" data-show="9c">{WARN}<span>Couldn’t refresh at 10:58:35 am SGT. Showing numbers from 10:58:05 am SGT. Retrying…</span>{REFRESH}</p>'
@@ -150,7 +151,6 @@ body = f'''<main id="main" class="container">
         <p class="muted small" data-show="{REPORT_OK}">Available until 29 Nov 2026</p>
         <p class="status-line" role="status" data-show="report-downloading">{CHECK}<span>Downloading {FILE}. A large file can take a minute.</span></p>
         <p class="muted small" data-show="report-deleted">The report and recipient details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay.</p>
-        <p class="muted" data-show="9d 9e 9e-problems">Results can arrive for a few hours, so numbers may still change.</p>
         <p data-show="9f">Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>
 {SYNC_LINE}
       </div>

@@ -864,7 +864,7 @@ Shots: `shots/status-<state>-1280.jpg` and `-320.jpg`.
 **Auto-update (S-065).** One sync line sits under the run and above the counts it describes. The side panel's "Updated"
 row is gone, so the time appears once.
 - Starting, Sending, Stopping, Halting: "Updates every 5 seconds. Updated 10:58:05 am SGT" and a small Refresh button.
-- Sent, Stopped, Halted (the 24 h of 60 s polls): "Updates every minute. Updated 11:20:14 am SGT" and Refresh. After those
+- Sent, Stopped, Halted (the 24 h of 60 s polls): "Updates every minute. Updated 11:20:14 am SGT" and Refresh, with "Results can take a few hours to arrive." first after Sent (D-161). After those
   24 hours, or once the report is deleted, the line goes away.
 - Refresh fetches at once. While the fetch runs the button reads "Refreshing…" with a spinner and is `aria-disabled`.
   Focus stays on it.
@@ -885,5 +885,5 @@ row is gone, so the time appears once.
 - `prefers-reduced-motion: reduce`: nothing moves. The letters are hidden and the lines are solid (state `reduced`).
 - Counts and the bar never animate (DESIGN.md Motion). There is no home JS cost; the CSS adds under 1 kB.
 
-For the PM: after Sent, "Results can arrive for a few hours, so numbers may still change." and the sync line both talk about
-changing numbers. I kept both because the first says why. Cut it if that counts as saying it twice.
+Ruled (D-161): after Sent the sync line reads "Results can take a few hours to arrive. Updates every minute. Updated
+11:20:14 am SGT" with Refresh; the separate "numbers may still change" sentence is gone.

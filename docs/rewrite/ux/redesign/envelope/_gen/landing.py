@@ -119,7 +119,7 @@ STEPS = [
     ('Upload recipients', 'Every address is checked before anything is sent.', 'Preparing a recipients file'),
     ('Write your message', 'Add fields like {{name}} from your file.', 'Personalising a message'),
     ('Send a test', 'See it in your own inbox first.', 'Sending a test'),
-    ('Send and track', 'See what was delivered, bounced or unsubscribed.', 'Reading delivery results'),
+    ('Send and track', 'See what was delivered or bounced.', 'Reading delivery results'),
 ]
 steps = ''.join(f'<li class="c__step"><h3>{t}</h3><p>{d}</p><a class="link" href="#">{l}</a></li>' for t, d, l in STEPS)
 C = f'''{HEAD}
