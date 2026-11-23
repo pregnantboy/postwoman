@@ -1374,6 +1374,16 @@ had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/prot
   hosts, because the `srcdoc` frame inherits the policy and Message B may hold uploaded images (item 6). Budget: FE-133
   reports the entry's JS. Proposed cap 80 kB gzip (with React about 60; plain TS much less). The `$initial` chunk group
   must not pull it into the officer `app` chunk (§1.2 (16)).
+- **Message frame (D-165):** `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, so the page can
+  size the frame to the message. Two conditions keep that safe:
+  - **`allow-scripts` is never added.** With `allow-same-origin` it would let the message script the parent and remove
+    its own sandbox. A test asserts the exact sandbox value.
+  - **Every link in Message B gets `rel="noopener noreferrer"`** (sanitiser), so a page it opens outside the sandbox
+    can't reach `window.opener` and redirect the unlock tab (reverse tabnabbing). The parent's `no-referrer` is
+    inherited by the `srcdoc` document as well.
+  - A `srcdoc` document gets the parent's CSP **and** its own `<meta>` policy; both apply. The meta policy's `img-src` must
+    list the same image hosts and `FILES_PUBLIC_ORIGIN`, or uploaded images break inside the frame only.
+  - No WAF change.
 - **PBKDF2 in the officer's browser:** 43-48 ms per derivation at 600k iterations on an Apple M5 Pro core (mine and SA-66
   §4.2), one per recipient, and several times that on agency laptops. Legacy used 4,000 iterations
   (`legacy/frontend/src/services/crypto.service.ts:15`). SA-66 proposes a Worker pool and a 10,000-row cap (Q-P2).
@@ -2936,3 +2946,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-23 | system-architect → infra-expert (SA-69) | IE-58 §1.5, §13 at 8cae8bc | Cross-review, per item | All 12 items agreed. Applied: SA-66 took every IE-59 point (32d5934), so item 7 is rewritten as agreed (`/p?id=`, ids in bodies, 300 failures per IP, CSP, keep-alive); expiry reminders use one column `api_keys.reminded_days`; the counter is defined as campaign shards' sent-to, without transactional; §13 notes that Q-A1 (A) would double SES use for those campaigns |
 | 2026-11-23 | infra-expert → system-architect (IE-59, SA-68) | `notes/system-architect-wave3-actions.md` (3bab96d) | Campaign actions, retry, notifications | Agreed throughout (BCC (B), retry by widening Resume, Postgres-marker `notify` tick, stage column). Added: the `bcc_copy` tag without `delivery_id`, `notify` heartbeat and `notify_gave_up` alarms, the restore note (item 8) |
 | 2026-11-23 | team-lead (D-164, 738d259) | PM-16 rulings | §13 to match | v0.34: §1.5 and §13 marked as ruled; no GuardDuty plan on `uploads` (human); uploads kept (Q-U3); BCC (B), no §9 change; unlock page a separate entry, landing a lazy chunk; docs option (b); migration `0017` confirmed |
+| 2026-11-23 | team-lead (D-165, 15e2491) | Unlock message frame sandbox | Ops and security check | No objection. §1.5 item 7: never `allow-scripts` beside `allow-same-origin` (tested); `rel="noopener noreferrer"` on Message B links; the srcdoc meta CSP lists the same image hosts; no WAF change |
