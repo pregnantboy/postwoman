@@ -52,7 +52,7 @@
   .sync .btn[aria-disabled="true"] { cursor: progress; }
   /* S-064: letters leave along the filled part of the bar; the postmark's cancellation lines flow. Decorative, aria-hidden,
      CSS only, and only while the run is moving (Starting, Sending). 9c pauses it: we can't confirm sending is moving. */
-  .run { position: relative; padding-top: 16px; }
+  .run { position: relative; padding-top: var(--space-md); }
   .flight { position: absolute; left: 0; top: 0; width: var(--p); height: 12px; overflow: visible; pointer-events: none; color: var(--color-accent); display: none; }
   .flight i { position: absolute; inset: 0; }
   .flight svg { position: absolute; left: -8px; top: 0; width: 16px; height: 11px; }

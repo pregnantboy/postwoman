@@ -140,8 +140,8 @@ css = '''  .tools { display: grid; grid-template-columns: minmax(0, 24rem) minma
   .menu button[aria-disabled="true"] { color: var(--color-muted); }
   .menu__why { padding: 0 var(--space-xs) var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
   .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs) var(--space-md); margin: 0; } .facts dt { color: var(--color-muted); } .facts dd { margin: 0; }
-  /* Delete is the primary action of its own confirm; danger, not navy, so it isn't mistaken for Send */
-  .btn--danger { background: var(--color-bad); border-color: var(--color-bad); } .btn--danger:hover { background: #7f2015; border-color: #7f2015; }
+  /* Delete is the primary action of its own confirm, danger as lists.html's Delete list */
+  .btn--danger { background: var(--color-bad); border-color: var(--color-bad); }
   .status-line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); margin-bottom: var(--space-sm); } .status-line .icon { color: var(--color-ok); margin-top: var(--space-2xs); }
   .sk { display: inline-block; height: 0.9em; border-radius: 4px; background: var(--color-paper-3); vertical-align: middle; }
   .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); margin-top: var(--space-md); color: var(--color-muted); }

@@ -12,9 +12,14 @@ STATES = ['toolbar', 'toolbar-table', 'unavailable-tip', 'menu-style', 'menu-col
           'table-add', 'table-error',
           'image-flagged',
           # UX-72 (S-038, D-160): a field with a fallback; a fallback in a link or image address (dialog error, and saved content flagged)
-          'fallback', 'link-fallback', 'image-fallback', 'fallback-flagged']
+          'fallback', 'link-fallback', 'image-fallback', 'fallback-flagged',
+          # UX-72 (S-138, S-036, SA-67 §4-§5, §10): upload an image or attach a file; the virus check; what's refused
+          'image-chosen', 'image-big', 'image-type', 'image-limit', 'drop', 'uploading', 'checking', 'infected', 'scan-failed',
+          'attach-checking', 'attach-ready', 'attach-unsupported', 'attach-type', 'attach-big']
 # D-134 (1): save never rejects; a foreign image saves and becomes a message problem that blocks test and send.
-REJECTED = ['image-flagged', 'fallback-flagged']
+REJECTED = ['image-flagged', 'fallback-flagged', 'infected', 'scan-failed', 'attach-unsupported']
+# Test and send wait while a file is uploading or being checked (SA-67 §7.1, file_checking names the file)
+WAITING = {'uploading': 'flu-poster.png', 'checking': 'flu-poster.png', 'attach-checking': 'clinic-map.pdf'}
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 HOSTS = 'file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg'
 
@@ -74,8 +79,20 @@ FB_LINK = 'https://go.gov.sg/flu'
 BAD_LINK = f'<a class="bad-link" href="#" aria-invalid="true" title="">Book your slot</a>'
 BODIES['fallback-flagged'] = BODY_OK.replace('<h3>What to bring</h3>', f'<p>{BAD_LINK} at least a day ahead.</p>\n          <h3>What to bring</h3>')
 BODIES['toolbar-table'] = BODY_TABLE
-BODIES['editor-loading'] = BODY_OK + '\n'  # its own block: the idle body has its own role and tabindex
+BODIES['editor-loading'] = BODY_OK + '\n'
+BODIES['drop'] = BODY_OK + '\n\n'  # its own block for the drop overlay  # its own block: the idle body has its own role and tabindex
 BODIES['image-flagged'] = BODY_BAD
+CLIP = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6L14 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+AT = '<h3>What to bring</h3>'
+def with_img(box): return BODY_OK.replace(AT, f'<p>{box}</p>\n          {AT}')
+def with_att(chip): return BODY_OK.replace('<p>Ministry of Health</p>', f'<p>Clinic map: {chip}</p>\n          <p>Ministry of Health</p>')
+BODIES['uploading'] = with_img('<span class="img-box img-box--wait" role="img" aria-label="flu-poster.png, uploading, 60%">Uploading flu-poster.png…<span class="bar"><span style="width: 60%"></span></span></span>')
+BODIES['checking'] = with_img('<span class="img-box img-box--wait" role="img" aria-label="flu-poster.png, checking for viruses">Checking flu-poster.png for viruses…</span>')
+BODIES['infected'] = with_img(f'<span class="img-box img-box--bad" role="img" aria-label="flu-poster.png, has a virus">{ALERT}flu-poster.png</span>')
+BODIES['scan-failed'] = with_img(f'<span class="img-box img-box--bad" role="img" aria-label="flu-poster.png, couldn’t be checked">{ALERT}flu-poster.png</span>')
+BODIES['attach-checking'] = with_att(f'<span class="att att--wait">{CLIP}clinic-map.pdf, checking for viruses…</span>')
+BODIES['attach-ready'] = with_att(f'<a class="att" href="#">{CLIP}clinic-map.pdf</a> (1.2 MB)')
+BODIES['attach-unsupported'] = with_att(f'<span class="att att--bad">{ALERT}payslip-guide.pdf</span>')
 
 
 def by_look(table, wrap):
@@ -85,8 +102,12 @@ def by_look(table, wrap):
     return ''.join(wrap(h, sts) for h, sts in groups.items())
 
 
+import re as _re
+_ATT = tb('Attach file', CLIP, extra=' aria-haspopup="dialog"')
+TOOLBARS = {k: _re.sub(r'(<button class="tb"[^>]*aria-label="Image"[^>]*>.*?</button>)', lambda m: m[1] + _ATT, v, count=1) for k, v in TOOLBARS.items()}
 toolbars = by_look(TOOLBARS, lambda h, sts: f'<div class="tbwrap" data-show="{" ".join(sts)}">{h}</div>')
 BAD_ATTRS = ' aria-describedby="msg-flag-message" aria-invalid="true"'
+DROP = '<div class="dropzone" aria-hidden="true"><p>Drop to upload flu-poster.png</p></div>'
 
 
 def body_block(h, sts):
@@ -94,7 +115,8 @@ def body_block(h, sts):
     if sts == ['editor-loading']:
         return f'<div class="editor editor--idle" data-show="{show}" role="textbox" aria-multiline="true" aria-label="Message" tabindex="0">{h}</div>'
     bad = BAD_ATTRS if sts[0] in REJECTED else ''
-    return f'<div class="editor" data-show="{show}" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"{bad}>{h}</div>'
+    drop = ' editor--drop' if sts == ['drop'] else ''
+    return f'<div class="editor{drop}" data-show="{show}" role="textbox" aria-multiline="true" aria-label="Message" contenteditable="true"{bad}>{h}{DROP if drop else ""}</div>'
 
 
 bodies = by_look(BODIES, body_block)
@@ -102,12 +124,18 @@ bodies = by_look(BODIES, body_block)
 FLAG = {  # D-134 (4), one copy function in contracts
     'image-flagged': f'Replace the image from evil.example. Images can only come from {HOSTS}, at an address starting with https://.',
     'fallback-flagged': f'Fallbacks work in text only. Remove “|{FB_LINK}” from the link “Book your slot”.',
+    'infected': 'flu-poster.png has a virus. It was deleted. Remove it from the message.',
+    'scan-failed': 'flu-poster.png couldn’t be checked for viruses. Remove it and upload it again.',
+    'attach-unsupported': 'payslip-guide.pdf couldn’t be checked for viruses, so it can’t be used. Password-protected files can’t be checked. Remove it from the message.',
+    'attach-type': 'clinic-map.zip can’t be attached. Attach a PDF, Office, image, CSV or text file.',
+    'attach-big': 'site-video.mp4 is 64 MB. Attachments can be up to 50 MB.',
 }
 flags = '\n        '.join(f'<p class="row-err body-err" id="msg-flag-message" tabindex="-1" data-show="{s}">{WARN}<span>{t}</span></p>' for s, t in FLAG.items())
 
 SAVED = f'<span class="muted saved">{CHECK}Saved</span>'
-LIVE = ' '.join(s for s in STATES if s not in REJECTED)
-HEADER_ROWS = f'''<section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button">Edit sender</button></div></div></section>
+LIVE = ' '.join(s for s in STATES if s not in REJECTED and s not in WAITING)
+WAIT_WHY = ''.join(f'<p class="tool__line why" id="send-wait-{k}" data-show="{k}">Wait for the virus check on {v}.</p>' for k, v in WAITING.items())
+HEADER_ROWS = f'''<section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Health via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span><label class="check bcc"><input type="checkbox">Email me a copy when sending starts</label></div><div class="hf__act"><button class="btn btn--sm" type="button">Edit sender</button></div></div></section>
       <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2><div class="hf__value"><span class="pill"><strong>4,812 recipients</strong> from flu-oct.csv</span></div><div class="hf__act"><a class="btn btn--sm" href="recipients.html#review">Review</a><a class="btn btn--sm" href="recipients.html#upload-replace">Upload a different file</a></div></div></section>'''
 
 
@@ -130,16 +158,21 @@ def dialog(states, title, submit, body, extra=''):
 </div>'''
 
 
-UPLOAD_HINT = 'Upload the image to file.go.gov.sg and paste its link here'
+UPLOAD_HINT = 'From file.go.gov.sg or another allowed site'
 ALT_HINT = 'What the image shows, for people who can’t see it'
 LINK_HINT = 'A web address or a field'
 SRC = 'https://file.go.gov.sg/flu-poster-2026.png'
 
 
-def image(state, src='', src_err='', alt='', alt_err='', decorative=False):
+def image(state, src='', src_err='', alt='', alt_err='', decorative=False, file='', file_err=''):
     altf = fr(f'rte-alt-{state}', 'Alt text', ALT_HINT, alt_err, alt, ' aria-disabled="true" readonly' if decorative else '')
+    desc = f' aria-describedby="up-err-{state}"' if file_err else ''
+    up = (f'<p class="filed">{CHECK}<span><strong>{file}</strong>, 820 KB</span> <button class="link" type="button">Choose a different image</button></p>' if file else
+          (f'<p class="err" id="up-err-{state}" role="alert">{ALERT}<span>{file_err}</span></p>' if file_err else '') +
+          f'<div class="zone"><p>Drag an image here, or</p><button class="btn btn--sm" type="button"{desc}>Choose image</button><p class="muted">PNG, JPEG or GIF, up to 5 MB</p></div>')
+    url = f'<details class="by-url"{" open" if src else ""}><summary>Use an image address instead</summary>' + fr(f'rte-src-{state}', 'Image address', UPLOAD_HINT, src_err, src, '', 'url') + '</details>'
     return dialog(state, 'Add image', 'Insert image',
-                  fr(f'rte-src-{state}', 'Image address', UPLOAD_HINT, src_err, src, ' autofocus' if not src else '', 'url') + altf +
+                  '<div class="field-row"><span class="lbl">Image</span>' + up + '</div>' + (url if not file else '') + altf +
                   f'<label class="check"><input type="checkbox" id="rte-dec-{state}"{" checked" if decorative else ""}>The image is decorative (no alt text)</label>' +
                   fr(f'rte-ilink-{state}', 'Link to (optional)', LINK_HINT))
 
@@ -151,6 +184,10 @@ DIALOGS = ''.join([
     dialog('link-error', 'Add link', 'Insert link', fr('rte-text-x', 'Link text', 'Leave blank to show the address', value='HealthHub') + fr('rte-url-x', 'Web address', 'Or a field, such as {{link}}', 'Enter a web address or a field.')),
     dialog('link-fallback', 'Add link', 'Insert link', fr('rte-text-f', 'Link text', 'Leave blank to show the address', value='Book your slot') + fr('rte-url-f', 'Web address', 'Or a field, such as {{link}}', 'Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the address.', '{{booking_link|https://go.gov.sg/flu}}')),
     image('image-add'),
+    image('image-chosen', alt='Flu jab poster', file='flu-poster.png'),
+    image('image-big', file_err='flu-poster.png is 7.2 MB. Images can be up to 5 MB.'),
+    image('image-type', file_err='flu-poster.webp isn’t a PNG, JPEG or GIF.'),
+    image('image-limit', file_err='You’ve uploaded 100 images today, the most for one day. Try again tomorrow, or use an image address.'),
     image('image-fallback', '{{poster|https://file.go.gov.sg/flu-poster-2026.png}}', 'Fallbacks work in text only. Remove “|https://file.go.gov.sg/flu-poster-2026.png” from the address.', 'Flu jab poster'),
     image('image-host', 'https://evil.example/poster.png', f'This image is on evil.example. Images can only come from {HOSTS}.', 'Flu jab poster'),
     image('image-format', 'flu-poster.png', 'Enter the full image address, starting with https://.', 'Flu jab poster'),
@@ -175,9 +212,11 @@ body = f'''<main id="main" class="container"{{inert_main}}>
           <a class="btn" href="preview-test.html#preview" aria-describedby="test-line">{EYE}Preview and test</a>
           <button class="btn btn--primary" type="button" aria-describedby="send-hint" data-show="{LIVE}">{PLANE}Send</button>
           <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-show="{' '.join(REJECTED)}">{PLANE}Send</button>
+          {''.join(f'<button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-wait-{k}" data-show="{k}">{PLANE}Send</button>' for k in WAITING)}
         </div>
         <p class="visually-hidden" id="send-hint" data-show="{LIVE}">You’ll see a summary before anything is sent.</p>
         <p class="tool__line why" id="send-why" data-show="{' '.join(REJECTED)}">Fix the flagged section first: Message.</p>
+        {WAIT_WHY}
         <p class="tool__line" id="test-line">No test sent yet. Recommended.</p>
       </div>
     </header>
@@ -214,6 +253,22 @@ CSS = v4.CSS + '''
   .mtable tr:nth-child(2) td:first-child { background: var(--color-accent-soft); }
   .img-box--bad { display: inline-flex; gap: var(--space-xs); width: auto; height: 6rem; padding: 0 var(--space-lg); color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); font-weight: 600; }
   .img-box--bad .icon { width: 16px; height: 16px; }
+  /* UX-72: uploads. A placeholder of the image's size until it's clean (its URL answers 403 till then, SA-67 §5) */
+  .img-box--wait { display: inline-grid; align-content: center; gap: var(--space-xs); width: 20rem; height: 10rem; padding: var(--space-md); text-align: center; border: 1.5px dashed var(--color-rule-2); color: var(--color-ink-2); }
+  .img-box .bar { display: block; height: 6px; border-radius: 3px; background: var(--color-rule); overflow: hidden; } .img-box .bar span { display: block; height: 100%; background: var(--color-accent); }
+  .att { display: inline-flex; align-items: center; gap: var(--space-2xs); font-weight: 600; }
+  a.att { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+  .att--wait { color: var(--color-ink-2); font-weight: 400; }
+  .att--bad { color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); border-radius: 4px; padding: 0 var(--space-2xs); }
+  .editor--drop { position: relative; }
+  .dropzone { position: absolute; inset: var(--space-xs); display: grid; place-items: center; border: 2px dashed var(--color-accent); border-radius: var(--radius-card); background: color-mix(in srgb, var(--color-accent-soft) 85%, transparent); color: var(--color-accent); font-weight: 600; font-size: var(--text-lg); text-align: center; padding: var(--space-md); }
+  .bcc { display: flex; min-height: 32px; margin-top: var(--space-2xs); font-size: var(--text-sm); }
+  .zone { display: grid; justify-items: center; gap: var(--space-2xs); padding: var(--space-md); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); }
+  .zone p { margin: 0; }
+  .lbl { font-weight: 600; }
+  .filed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); } .filed .icon { color: var(--color-ok); }
+  .by-url summary { cursor: pointer; color: var(--color-accent); font-weight: 600; }
+  .by-url[open] summary { margin-bottom: var(--space-xs); }
   .field .fb { font-weight: 400; }
   .bad-link { color: var(--color-bad); text-decoration: underline wavy var(--color-bad); text-underline-offset: 0.2em; background: var(--color-bad-soft); font-weight: 600; }
   /* The editor's dialogs: a native <dialog> (focus return keeps the caret), drawn as the app's sheet */

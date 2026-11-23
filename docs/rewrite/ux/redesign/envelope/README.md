@@ -952,3 +952,66 @@ Trimming spaces around passwords (Q-P4) happens silently in the browser; it gets
 | `message` | The S-072 notice, "Only trust links that end in .gov.sg. Don't share the link to this page.", over the message in the citizen email's own look (a sandboxed frame in the build) |
 
 sloplint `--scope app`: 0 FAIL, 0 REFLEX, 0 WARN on both files.
+
+## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
+
+Designed to system-architect's SA-67 and SA-68 drafts (`docs/rewrite/notes/system-architect-wave3-uploads.md`, `-actions.md`)
+and their recommended Q-U1..Q-U4 and Q-A1..Q-A6, not yet ruled. The fallback part (S-038) is in the section above.
+
+**Editor (`editor.html`, S-138, S-036).**
+- **Toolbar:** Attach file (paperclip) after Image. At 1280 this wraps Insert field onto a second toolbar row, as the toolbar
+  already does at narrower widths.
+- **Image dialog:** upload first ("Drag an image here, or Choose image", "PNG, JPEG or GIF, up to 5 MB"). "Use an image address
+  instead" is a disclosure that keeps the S-033 address path.
+- **States:**
+  - `image-chosen`: file chosen, alt text filled.
+  - `image-big`: "flu-poster.png is 7.2 MB. Images can be up to 5 MB."
+  - `image-type`: "flu-poster.webp isn't a PNG, JPEG or GIF."
+  - `image-limit`: "You've uploaded 100 images today, the most for one day. Try again tomorrow, or use an image address."
+- **In the message:**
+  - `drop`: an overlay reading "Drop to upload flu-poster.png".
+  - `uploading`, `checking`: a placeholder the image's size, reading "Uploading flu-poster.png…" with a bar, then "Checking
+    flu-poster.png for viruses…". Send waits with "Wait for the virus check on flu-poster.png."
+  - `infected`: "flu-poster.png has a virus. It was deleted. Remove it from the message."
+  - `scan-failed`: "… couldn't be checked for viruses. Remove it and upload it again."
+  - In these two, the image shows as the flagged box and Send says "Fix the flagged section first: Message."
+- **Attachments:** an inline link at the cursor, `clinic-map.pdf (1.2 MB)`, as legacy's `InlineAttachmentControl`.
+  - `attach-checking`
+  - `attach-ready`
+  - `attach-unsupported`: "payslip-guide.pdf couldn't be checked for viruses, so it can't be used. Password-protected files
+    can't be checked. Remove it from the message." (Q-U4: refused)
+  - Refused in the browser: `attach-type` ("clinic-map.zip can't be attached. Attach a PDF, Office, image, CSV or text file.")
+    and `attach-big` ("site-video.mp4 is 64 MB. Attachments can be up to 50 MB.").
+- **BCC me (S-035):** a checkbox on the From row, "Email me a copy when sending starts". That's Q-A1 (B), one copy. If the PM
+  picks (A), the label becomes "Send me a copy of every email" and needs a cost note.
+
+**Campaign list (`list.html`, S-022).**
+- Each row has an Actions button (⋯) with Duplicate and Delete. Rename stays on the campaign page and, now, the status page
+  (every state, Q-A6), so there's one path for it.
+- **Duplicate:** `dup` and `dup-protected` open a dialog named "Copy of …" with what's copied and what isn't, as S-022's AC
+  asks. For a protected campaign it adds "the protected message, which Postman never stored. Write it again in the copy."
+- **Delete:**
+  - `menu-locked`: Delete is unavailable on a sending row, with "Stop sending first." A scheduled row reads "Cancel the
+    schedule first."
+  - Confirms: `delete` (a draft, "You can't undo this."); `delete-sent` (the status page and report go, links in sent emails
+    keep working); `delete-stopped` (can't be resumed; Q-A4).
+  - `delete-failed`, then `deleted`: "Deleted Flu jab reminder, Oct 2026."
+
+**Status (`status.html`, S-056).**
+- After Sent with problems: "Retry 3 failed emails" next to Download report.
+- `retry-confirm` is the Resume sheet's shape: To 3 recipients, "Emails that failed", and "Not sent again: Delivered,
+  bounced and reported as spam".
+- `retry-unconfirmed`: the opt-in "Also retry 2 unconfirmed emails. They may have arrived, so these people could get it
+  twice." The count and the button become 5 (Q-A5: offered at once).
+- `retry-failed`
+- Rename beside the title.
+
+**System emails (`system-emails.html`, S-058, S-081).** Plain, like the digest and the OTP email. No recipient data or message
+content. Sent from the OTP sender (`MAIL_FROM`).
+- `sent`, `problems`, `halted`: name, time in SGT, the counts as the status page gives them, a link.
+- `not-started`: a scheduled send not started 15 minutes after its time (Q-A3): "Nothing was sent."
+- `key-28`: label, last five characters, expiry in SGT, links to the API keys page and the guide's rotation page, and the
+  owner. `key-1` adds "This is the last reminder." No email on the officer's own Stop (Q-A2).
+
+sloplint `--scope app` on `editor.html`, `list.html` and `status.html`: 0 FAIL, 2 WARN carried over (69 on `status.html`, and
+F4, the danger button as `lists.html`).
