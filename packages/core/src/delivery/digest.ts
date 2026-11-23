@@ -24,7 +24,7 @@ const day = (d: Date) => new Intl.DateTimeFormat('en-SG', { day: 'numeric', mont
 export async function sendReportDigest(deps: { db: DbWriter; mailer: Mailer; appOrigin: string; allowlist: Allowlist | null }): Promise<{ sent: number; failed: number }> {
   const { rows } = await deps.db.execute(sql`
     SELECT d.id, d.name, d.deletes_at, u.email FROM (${due(DIGEST_DAYS)}) d JOIN users u ON u.id = d.owner_user_id
-    JOIN campaigns c ON c.id = d.id WHERE c.report_expiry_notified_at IS NULL ORDER BY u.email, d.deletes_at, d.id`);
+    JOIN campaigns c ON c.id = d.id WHERE c.report_expiry_notified_at IS NULL AND c.deleted_at IS NULL ORDER BY u.email, d.deletes_at, d.id`);
   const byOfficer = new Map<string, { id: number; name: string; deletesAt: Date }[]>();
   for (const r of rows as { id: string; name: string; deletes_at: string; email: string }[]) {
     byOfficer.set(r.email, [...(byOfficer.get(r.email) ?? []), { id: Number(r.id), name: r.name, deletesAt: new Date(r.deletes_at) }]);

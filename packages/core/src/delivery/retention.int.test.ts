@@ -113,3 +113,25 @@ describe('redaction (SA-54 §7)', () => {
     expect(await rowsOf(half)).toEqual({ deliveries: 0, importRows: 0, redacted: true });
   });
 });
+
+describe('deleted campaigns (SA-68 §3, M24)', () => {
+  it('a deleted sent campaign is redacted 30 days after its run like any other; a deleted draft the next night', async () => {
+    const sent = await finished(a, 'Deleted sent', 31);
+    const recent = await finished(a, 'Deleted recent', 29);
+    const [{ id: draft }] = await q(`INSERT INTO campaigns (owner_user_id, name, status, deleted_at) VALUES ($1, 'Deleted draft', 'draft', now()) RETURNING id`, [a]);
+    const [{ id: importId }] = await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, $2, 'f.csv', 'ready', '{recipient}') RETURNING id`, [
+      draft,
+      `campaigns/${draft}/${crypto.randomUUID()}.csv`,
+    ]);
+    await q(`INSERT INTO import_rows (import_id, row_no, recipient_normalised) SELECT $1, g, 'r' || g || '@example.com' FROM generate_series(2, 4) g`, [importId]);
+    const [{ id: kept }] = await q(`INSERT INTO campaigns (owner_user_id, name, status) VALUES ($1, 'Live draft', 'draft') RETURNING id`, [a]);
+    await q(`UPDATE campaigns SET deleted_at = now() WHERE id IN ($1, $2)`, [sent, recent]);
+
+    expect((await redact(app.db, night)).sort()).toEqual([sent, Number(draft)].sort());
+    expect(await rowsOf(sent)).toEqual({ deliveries: 0, importRows: 0, redacted: true });
+    expect(await rowsOf(Number(draft))).toEqual({ deliveries: 0, importRows: 0, redacted: true });
+    expect(await rowsOf(recent)).toEqual({ deliveries: 3, importRows: 3, redacted: false });
+    expect((await rowsOf(Number(kept))).redacted).toBe(false);
+    expect(await redact(app.db, night)).toEqual([]);
+  });
+});

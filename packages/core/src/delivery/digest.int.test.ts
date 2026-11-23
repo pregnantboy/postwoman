@@ -57,6 +57,8 @@ describe('report digest (SA-54 §7, D-147 (8))', () => {
     await finished(a, 'Later', 10);
     await finished(a, 'Gone', 31);
     await q(`UPDATE campaigns SET redacted_at = now() WHERE name = 'Gone'`);
+    await finished(a, 'Deleted', 20);
+    await q(`UPDATE campaigns SET deleted_at = now() WHERE name = 'Deleted'`); // still redacted, never named (SA-68 §3)
     const theirs = await finished(b, 'Other officer', 20);
 
     expect(await sendReportDigest(deps({ exact: ['a@moh.gov.sg'], domains: [] }))).toEqual({ sent: 1, failed: 0 });
@@ -67,7 +69,7 @@ describe('report digest (SA-54 §7, D-147 (8))', () => {
     expect(mail!.html).toContain(`<a href="https://pw.example.gov.sg/campaigns/${sooner}">Dengue</a>`);
     expect(mail!.html).toContain(`<a href="https://pw.example.gov.sg/campaigns/${soon}">Flu &#60;jab&#62;</a>`);
     expect(mail!.html.indexOf('Dengue')).toBeLessThan(mail!.html.indexOf('Flu')); // soonest first
-    expect(mail!.html).not.toMatch(/Later|Gone|Other officer/);
+    expect(mail!.html).not.toMatch(/Later|Gone|Deleted|Other officer/);
     expect(mail!.text).toContain('- Flu <jab>: deleted on');
     expect((await q(`SELECT report_expiry_notified_at IS NOT NULL AS n FROM campaigns WHERE id = $1`, [theirs]))[0].n).toBe(false);
 

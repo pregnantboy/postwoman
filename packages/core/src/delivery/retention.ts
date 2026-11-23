@@ -9,13 +9,21 @@ export const REDACTION_JOB = 'redaction';
 const KEEP_DAYS = 30;
 const BATCH = 10_000;
 
-/** Campaigns whose recipient data is due for deletion `within` days from now. */
+/**
+ * Campaigns whose recipient data is due for deletion `within` days from now, deleted ones included: the 30 days
+ * hold whatever the officer did (D-022, SA-68 §3). The digest leaves deleted campaigns out itself.
+ */
 export const due = (within: number) => sql`
   SELECT c.id, c.owner_user_id, c.name, r.finished_at + make_interval(days => ${KEEP_DAYS}) AS deletes_at
   FROM campaigns c
   CROSS JOIN LATERAL (SELECT finished_at FROM campaign_runs WHERE campaign_id = c.id ORDER BY id DESC LIMIT 1) r
-  WHERE c.status IN ('sent', 'stopped', 'halted') AND c.redacted_at IS NULL AND c.deleted_at IS NULL
+  WHERE c.status IN ('sent', 'stopped', 'halted') AND c.redacted_at IS NULL
     AND r.finished_at < now() - make_interval(days => ${KEEP_DAYS - within})`;
+
+/** Due tonight: the above, plus deleted drafts, which never sent, so nothing waits for (SA-68 §3). */
+const dueTonight = sql`
+  SELECT id FROM (${due(0)}) d
+  UNION ALL SELECT id FROM campaigns WHERE status = 'draft' AND deleted_at IS NOT NULL AND redacted_at IS NULL`;
 
 const STOP_HOUR_SGT = 5; // D-147 (9): no new campaign after 05:00 SGT; the rest wait for the next night
 const sgtHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Asia/Singapore' }).format(d));
@@ -23,16 +31,17 @@ const sgtHour = (d: Date) => Number(new Intl.DateTimeFormat('en-GB', { hour: 'nu
 /**
  * jobs:redaction, nightly (SA-54 §7). Per campaign: lock it, re-check it's still due (a Resume in the meantime
  * makes it `sending`), set `redacted_at` and commit, so Resume answers 409 and the report 410 from then on;
- * then delete its `deliveries` and `import_rows` in 10k-row statements. Campaigns marked on an earlier night
- * with rows left (a crash, or the time budget mid-way) are finished first. Starts no campaign at or after
- * 05:00 SGT. Counts, suppressions, the blacklist and the audit log stay. Returns the campaigns finished.
+ * then delete its `deliveries` and `import_rows` in 10k-row statements. A deleted draft goes the night after.
+ * Campaigns marked on an earlier night with rows left (a crash, or the time budget mid-way) are finished first.
+ * Starts no campaign at or after 05:00 SGT. Counts, suppressions, the blacklist and the audit log stay. Returns
+ * the campaigns finished.
  */
 export async function redact(db: DbWriter, now: () => Date = () => new Date()): Promise<number[]> {
   // import_rows go last, so a campaign with any left may still have deliveries too.
   const halfDone = sql`
     SELECT c.id FROM campaigns c WHERE c.redacted_at IS NOT NULL
       AND EXISTS (SELECT 1 FROM imports i JOIN import_rows r ON r.import_id = i.id WHERE i.campaign_id = c.id)`;
-  const campaigns = (await db.execute(sql`${halfDone} UNION ALL SELECT id FROM (${due(0)}) d`)).rows as { id: string }[];
+  const campaigns = (await db.execute(sql`${halfDone} UNION ALL ${dueTonight}`)).rows as { id: string }[];
   const done: number[] = [];
   for (const { id } of campaigns) {
     if (sgtHour(now()) >= STOP_HOUR_SGT) break;
@@ -40,7 +49,7 @@ export async function redact(db: DbWriter, now: () => Date = () => new Date()): 
     const marked = await withTx(db, async (tx) => {
       const { rows } = await tx.execute(sql`SELECT redacted_at FROM campaigns WHERE id = ${campaignId} FOR NO KEY UPDATE`);
       if ((rows[0] as { redacted_at: Date | null } | undefined)?.redacted_at) return true;
-      const still = await tx.execute(sql`SELECT 1 FROM (${due(0)}) d WHERE d.id = ${campaignId}`);
+      const still = await tx.execute(sql`SELECT 1 FROM (${dueTonight}) d WHERE d.id = ${campaignId}`);
       if (!still.rows.length) return false;
       await tx.execute(sql`UPDATE campaigns SET redacted_at = now() WHERE id = ${campaignId}`);
       return true;
