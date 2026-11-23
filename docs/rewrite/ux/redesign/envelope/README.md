@@ -948,10 +948,10 @@ Trimming spaces around passwords (Q-P4) happens silently in the browser; it gets
   - `b-flag`: a Message B problem in the editor's own flag line (here a fallback in a link). Host and field problems use the
     same line.
 - **More file errors.** `b-errors` adds "Row 9: the message is too long for this row, over 256 KB once filled in.", and
-  `b-nocol` reads "staff-payslips.csv has no password column."
+  `b-nocol` reads "staff-payslips.csv has no password column." A missing recipient column reads the same, naming recipient.
 - **The server's check.** `b-checking` sits between uploading and done: the campaign page's "Checking… You can keep working."
-- **After Start again and a new upload,** the test line reads the campaign page's "Changed since your last test", never
-  current (SA-66 §8).
+- **After Start again and a new upload** (`done-changed`), the test line reads the campaign page's "Changed since your last test
+  (10:42 am SGT)", never current (SA-66 §8).
 - **Message B's fields before a file is chosen** are plain field chips, as on the campaign page before recipients are checked.
   They aren't drawn unknown: there's no file to be missing from yet. Missing columns show in the file check.
 

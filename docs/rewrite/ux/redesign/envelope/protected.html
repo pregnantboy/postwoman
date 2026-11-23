@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Payslip, Nov 2026 - Postman</title>
 <meta name="description" content="Password-protected email (UX-71, SA-66): choose protection when creating, the inbox email with {{protectedlink}}, the protected message and recipients with passwords, locking in the browser, and a test.">
-<meta name="states" content="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag b-checking done b-format test">
+<meta name="states" content="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag b-checking done done-changed b-format test">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -191,9 +191,10 @@
           <a class="btn" href="#test" aria-describedby="test-line"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
           <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
         </div>
-        <p class="tool__line why" id="send-why" data-hide="done test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
-        <p class="tool__line why" data-show="done test">Send a test first, or say you’ll skip it.</p>
-        <p class="tool__line" id="test-line">No test sent yet. Recommended.</p>
+        <p class="tool__line why" id="send-why" data-hide="done done-changed test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
+        <p class="tool__line why" data-show="done done-changed test">Send a test first, or say you’ll skip it.</p>
+        <p class="tool__line" id="test-line" data-hide="done-changed">No test sent yet. Recommended.</p>
+        <p class="tool__line" data-show="done-changed">Changed since your last test (10:42 am SGT)</p>
       </div>
     </header>
     <div class="fields">
@@ -203,11 +204,11 @@
           <span class="checking" data-show="b-checking"><span class="spinner" aria-hidden="true"></span><span><strong>Checking…</strong> You can keep working. We’ll show the count when it’s done.</span></span>
           <span class="todo" data-show="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag">Nobody yet. Write the protected message, then upload recipients and their passwords.</span>
           <p class="row-err" id="to-flag" tabindex="-1" data-show="b-format"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>This file couldn’t be read. Upload it again from this page.</span></p>
-          <span data-show="done test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Locked. The protected message isn’t stored: to change it, write it again.</span></span>
+          <span data-show="done done-changed test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Locked. The protected message isn’t stored: to change it, write it again.</span></span>
         </div>
         <div class="hf__act">
           <a class="btn btn--sm" href="#b-write" data-show="create create-protected draft a-missing a-field b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag b-format">Write protected message</a>
-          <a class="btn btn--sm" href="recipients.html#review" data-show="done test">Review</a><a class="btn btn--sm" href="#b-write" data-show="done test">Start again</a>
+          <a class="btn btn--sm" href="recipients.html#review" data-show="done done-changed test">Review</a><a class="btn btn--sm" href="#b-write" data-show="done done-changed test">Start again</a>
         </div></div></section>
       <div class="msg" id="sec-message" tabindex="-1" role="group" aria-label="Message">
         <div class="mrow"><label class="hf__label" for="subj">Subject</label><div class="hf__value"><input class="input input--subject" id="subj" value="Your payslip for November 2026"></div></div>

@@ -12,12 +12,12 @@ STATES = ['create', 'create-protected',
           'b-write', 'b-errors', 'b-nocol', 'b-big', 'b-ready', 'b-locking', 'b-leave', 'b-uploading',
           # SA-70 (D-164, M13a): the browser won't lock while an image in Message B is checking or failed, or Message B has a problem
           'b-image-checking', 'b-image-failed', 'b-flag',
-          'b-checking', 'done', 'b-format', 'test']
+          'b-checking', 'done', 'done-changed', 'b-format', 'test']
 SHEET = 'b-write b-errors b-nocol b-big b-ready b-locking b-leave b-uploading b-image-checking b-image-failed b-flag'
 NOLOCK = {'b-write b-errors b-nocol b-big': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.', 'b-image-failed b-flag': 'Fix the protected message first.'}
 DIALOGS = 'create create-protected test ' + SHEET
 NOFILE = 'create create-protected draft a-missing a-field ' + SHEET + ' b-format'
-HASFILE = 'done test'
+HASFILE = 'done done-changed test'
 BLOCKED = 'a-missing a-field b-format'
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 LOCK = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
@@ -64,9 +64,10 @@ PAGE = f'''<main id="main" class="container">
           <a class="btn" href="#test" aria-describedby="test-line">{EYE}Preview and test</a>
           <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why">{PLANE}Send</button>
         </div>
-        <p class="tool__line why" id="send-why" data-hide="done test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
-        <p class="tool__line why" data-show="done test">Send a test first, or say you’ll skip it.</p>
-        <p class="tool__line" id="test-line">No test sent yet. Recommended.</p>
+        <p class="tool__line why" id="send-why" data-hide="done done-changed test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
+        <p class="tool__line why" data-show="done done-changed test">Send a test first, or say you’ll skip it.</p>
+        <p class="tool__line" id="test-line" data-hide="done-changed">No test sent yet. Recommended.</p>
+        <p class="tool__line" data-show="done-changed">Changed since your last test (10:42 am SGT)</p>
       </div>
     </header>
     <div class="fields">
