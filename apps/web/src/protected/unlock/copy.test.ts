@@ -11,6 +11,6 @@ describe('unlock page copy (UX-71)', () => {
     expect(answerFor(429, { code: 'locked', retryAt: Date.UTC(2026, 10, 23, 8, 27) })).toMatchObject({ state: 'locked', error: 'Too many wrong tries. Try again after 4:27 pm SGT.' });
     expect(answerFor(429, { code: 'rate_limited' }).state).toBe('rate');
     expect(answerFor(404, {})).toEqual({ state: 'notfound' });
-    expect(answerFor(0, {}).state).toBe('wrong');
+    expect(answerFor(0, {}).state).toBe('error');
   });
 });

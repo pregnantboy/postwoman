@@ -29,7 +29,8 @@ function setState(state: 'form' | 'opening' | Answer['state'] | 'message', error
   $('message').hidden = state !== 'message';
   err.hidden = !error;
   err.textContent = error ?? '';
-  pw.setAttribute('aria-invalid', String(!!error && state !== 'rate'));
+  // Only a wrong password (or none typed) marks the field; a lock, the IP limit or a fault isn't the field's fault.
+  pw.setAttribute('aria-invalid', String(state === 'wrong'));
   pw.setAttribute('aria-describedby', error ? 'pw-hint pw-err' : 'pw-hint');
   const locked = state === 'locked';
   openButton.setAttribute('aria-disabled', String(locked || state === 'opening'));

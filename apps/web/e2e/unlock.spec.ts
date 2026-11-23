@@ -50,6 +50,12 @@ test('the right password opens the message in a sandboxed frame; a planted scrip
   await expect(page.locator('#frame')).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
   expect(await frame.locator('script, [onerror]').count()).toBe(0);
   expect(await page.evaluate(() => (window as { __pwned?: number }).__pwned)).toBeUndefined();
+  // A link in the message opens in a new tab (allow-popups, <base target="_blank">), under the page's CSP.
+  await page.context().route('https://www.gov.sg/**', (r) => r.fulfill({ body: 'gov.sg' }));
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), frame.getByRole('link', { name: 'gov.sg' }).click()]);
+  expect(tab.url()).toBe('https://www.gov.sg/');
+  await tab.close();
+  await expect(frame.getByText('Your payslip')).toBeVisible();
   // M2 at the page: the password is never sent; only the id and K_auth.
   expect(sent).toEqual([{ id: sealed.id }, { id: sealed.id, key: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) }]);
   expect(JSON.stringify(sent)).not.toContain('S1234567D');

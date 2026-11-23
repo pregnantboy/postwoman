@@ -10,6 +10,8 @@ export type Answer =
   | { state: 'wrong'; error: string }
   | { state: 'locked'; error: string; retryAt: number }
   | { state: 'rate'; error: string }
+  /** Offline or a server fault: nothing says the password was wrong. */
+  | { state: 'error'; error: string }
   | { state: 'notfound' };
 
 /** What a refused unlock or kdf means for the citizen; `body` is the api's JSON error. */
@@ -21,5 +23,5 @@ export function answerFor(status: number, body: { code?: string; triesLeft?: num
     const n = body.triesLeft ?? 0;
     return { state: 'wrong', error: `That password didn’t work. You have ${n} more ${n === 1 ? 'try' : 'tries'}.` };
   }
-  return { state: 'wrong', error: 'The message couldn’t be opened. Check your connection, then try again.' };
+  return { state: 'error', error: 'The message couldn’t be opened. Check your connection, then try again.' };
 }
