@@ -88,7 +88,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-035 | BCC me at send time (F-25) | Toggle applies to the send even if changed after upload | P1 | FE | S 1 | todo (wave 3, D-159) |
 | S-036 | File attachment links (F-22) | Upload ≤ 50 MB; content-type check and malware scan before the link works; link served as download with a safe content type | P1 | FE | M 5 | todo (wave 3, D-159) |
 | S-138 | Upload images in the editor (new, human 2026-11-23, D-159 (2)) | Officer adds an image to the message by upload or drag-and-drop, not only by URL; Postwoman checks type and size, scans it, and hosts it at a public URL mail clients can fetch; the uploaded host is in the S-033 allow-list and the app CSP `img-src`; images by URL from allowed hosts still work; storage, URL lifetime and limits as ruled from the system-architect and infra-expert notes; editor chunk budget (150 kB) still met | P1 | FE | M: new upload route + scan hook, editor image control, allow-list and CSP change, infra (bucket, public delivery); depends on S-036's scan path; risk medium (public hosting) | todo (wave 3, D-159) |
-| S-037 | Password-protected email, v2 (F-28) | Message A requires `{{protectedlink}}`; Message B encrypted in the browser with a stronger KDF tagged `v2`; officer warned before leaving the page (no draft of Message B) | P1 | FE | M 5 | todo (wave 3, D-159) |
+| S-037 | Password-protected email, v2 (F-28) | Message A requires `{{protectedlink}}`; Message B encrypted in the browser with a stronger KDF tagged `v2`; officer warned before leaving the page (no draft of Message B) | P1 | FE | M 5 | dropped (D-177), replaced by the Singpass epic |
 
 ## E4. Recipients and mailing lists (J3, J10)
 
@@ -98,7 +98,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | S-041 | Recipient review before send (F-31, F-32, D-008) | Shows valid, invalid (with reasons), duplicate and suppressed counts; downloadable invalid rows; de-duplicate on by default with an opt-out; validation at upload; depends on the data-model fix allowing kept duplicates (FE-3 C1, arch §5); field check shows each message field found/missing and counts of empty values (e.g. "41 rows have an empty date"); row problems list the first 20 rows plus a download of all of them | P0 | FE | M 5 | done (Sprint 5) |
 | S-042 | Mailing lists: create, upload members, edit, delete (M-01) | Officer-owned lists (Q-008a); members de-duplicated; list shows member and unsubscribed counts; audit logged; add members by paste (one address per line) or upload; "add" vs "replace all" shows a diff summary before saving; list detail page with columns, recent campaigns and used-by; delete blocked while a scheduled or sending campaign uses the list; uploads never resubscribe an unsubscribed member | P0 | FE | L 8 | done (wave 2: 8a6cb33, 00ab2c3, 1e68c99, c99ed4f; SA-64 90bdbf8) |
 | S-043 | Campaign targets a list or a one-off CSV (M-01) | Recipients step offers both; list campaigns snapshot members at send start | P0 | FE | M 3 | done (wave 2: 2dc514e, 00ab2c3; SA-64 90bdbf8) |
-| S-044 | Protected-email recipients (F-33) | `recipient,password` CSV validated and encrypted in the browser; passwords never sent to the server in plain text; one-off CSV only, never a mailing list (D-024) | P1 | FE | M 5 | todo (wave 3, D-159) |
+| S-044 | Protected-email recipients (F-33) | `recipient,password` CSV validated and encrypted in the browser; passwords never sent to the server in plain text; one-off CSV only, never a mailing list (D-024) | P1 | FE | M 5 | dropped (D-177), replaced by the Singpass epic |
 | S-045 | .xlsx upload (same as S-121) | Accepts .xlsx with the same rules as CSV | P2 | FE | — | todo |
 
 ## E5. Test, send, schedule, stop (J4, J5, G-03)
@@ -132,7 +132,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 | ID | Story | Acceptance criteria | Pri | Owner | Est | Status |
 |---|---|---|---|---|---|---|
 | S-070 | Unsubscribe v2 with one-click (F-55, D-013) | Opaque token links; RFC 8058 `List-Unsubscribe-Post`; per-list or per-officer suppression; optional reason asked after (D-022); "subscribe me back"; per-IP rate limit returns 429 with a friendly page | P0 | FE | M 5 | done (wave 1): officer scope only until lists (S-042); end-to-end unsubscribe through the fake inbox (9650540) |
-| S-072 | Protected email unlock page (F-28) | `v2` payloads for Postwoman campaigns decrypt in the browser; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page. Legacy `/p/1` links out of scope (D-045) | P1 | FE | S/M: ~5 files (crypto-protected v2 + known-answer tests, unlock page, one public route + D-023 limits); depends on S-010; risk low | todo (wave 3, D-159) |
+| S-072 | Protected email unlock page (F-28) | `v2` payloads for Postwoman campaigns decrypt in the browser; "only trust .gov.sg links" notice; per-IP rate limit returns 429 with a friendly page. Legacy `/p/1` links out of scope (D-045) | P1 | FE | S/M: ~5 files (crypto-protected v2 + known-answer tests, unlock page, one public route + D-023 limits); depends on S-010; risk low | dropped (D-177), replaced by the Singpass epic |
 
 ## E8. Programmatic API (J12)
 
