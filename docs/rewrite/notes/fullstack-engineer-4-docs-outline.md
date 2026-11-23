@@ -180,14 +180,26 @@ auto-link behaviour wording with fullstack-engineer-2 against `packages/templati
 Postman won't send until every field in the message has a column. It shows "Message uses {{clinic}}, which isn't in your
 recipients". Add the column to your file and upload it again, or take the field out of the message.
 
-**If some rows are empty [#fallbacks]** [Placeholder: S-038 fallback values, FE-131 in progress. Draft: "Write a fallback after a bar, like
-`{{name|there}}`. Anyone whose name is empty gets 'Dear there,'." Confirm syntax and what the missing-column check does once FE-131
-lands.]
+**If some rows are empty [#fallbacks]**
+
+Add a fallback after a bar: `{{name|there}}`. Anyone whose `name` is empty sees "there" instead, so "Dear {{name|there}}," becomes
+"Dear there,". Everyone else sees their own value. The fallback can have spaces and commas, like `{{name|valued resident}}`.
+
+A field that only ever has a fallback doesn't need a column in your file. If you also use it without one somewhere, like a plain
+`{{name}}` in the subject, the column is needed as usual.
+
+Fallbacks work in text only, not in a link or image address. If you put one there, Postman tells you which link to fix and holds
+the test and send until you remove it.
+
+The preview shows exactly what each recipient will get, fallback included.
+
+[Later, with the PM-18 screens (UX-72): the recipients review lists fallback-only fields with how many rows will see the
+fallback, and the field chip shows `{{name|there}}`. Add a line and the review screenshot then.]
 
 Screenshot: `docs-shots.spec.ts: field-menu` (the `{{` menu open in the editor).
 
 Source: `apps/web/src/campaigns/MessageView.tsx`, `templateCheck.ts`; templating parity S-032 (`legacy/shared/src/templating/template-client.ts`
-and the S-032 fixtures); fallback D-025, S-038.
+and the S-032 fixtures); fallback D-025, S-038, D-160, built in 66f2f6b.
 
 ### Add an image (`add-an-image`)
 
