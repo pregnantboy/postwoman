@@ -1196,7 +1196,7 @@ edge that buys little for Singapore users. Uploaded images and docs pages carry 
 URL, and they are public by design once a campaign is sent. What CloudFront buys there is load isolation (below). The
 app, the unlock page and attachment downloads stay on the ALB. Caveats, all for the human: an ACM certificate in
 `us-east-1` per distribution; CloudFront metrics and any CloudFront WAF live in `us-east-1` (metadata only); and copies
-of officer-uploaded images are cached at edges outside Singapore. **Assumption Q-I19.**
+of officer-uploaded images are cached at edges outside Singapore. **Q-I19 answered: the human accepted CloudFront for both (D-163).**
 
 **1. Uploaded images in emails (S-138): public delivery.** An image URL in a sent email must work for years, so it can't
 be presigned (7 days at most) and it can't depend on a session.
@@ -1252,28 +1252,78 @@ crosses the ALB, the WAF or an api task.
 - Per-officer limits in Redis `rl:*` *proposed (SA-67)*: 100 images and 20 attachments a day, 1 GiB in total. They cap
   what one stolen session can turn into free public hosting.
 
-**4. Malware scanning (D-006), both prefixes.** **GuardDuty Malware Protection for S3** on the `attachments` bucket (the
-§1 row), now covering `images/` too: polyglot files are images.
-- Quotas: 100 GB per object (fixed), 25 protected buckets per account; tags written are `NO_THREATS_FOUND`,
-  `THREATS_FOUND`, `UNSUPPORTED`, `ACCESS_DENIED` and `FAILED`
-  (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-quotas-guardduty.html`).
-- **Fail closed:** the bucket policy serves only `NO_THREATS_FOUND`, so a password-protected archive (`UNSUPPORTED`) never
-  works. The officer is told it couldn't be scanned (SA-67's copy).
-- **Result path:** EventBridge rule on `aws.guardduty` "GuardDuty Malware Protection Object Scan Result" for this bucket →
-  SQS **`scan-results`** (+ DLQ, maxReceiveCount 5; SSE-KMS `data`; queue policy `events.amazonaws.com` with the rule's
-  `aws:SourceArn`; key policy lets `events.amazonaws.com` use `data`) → worker-jobs, the same consumer pattern as
-  `provider-events`.
-- **Backstop:** a missed event leaves a row `scanning`. The reconciler reads `GetObjectTagging` for rows `scanning` for
-  over 5 minutes and applies the tag.
+**4. Malware scanning (D-006, D-163): GuardDuty Malware Protection for S3.** The human asked for it by name (D-163).
+- **What is protected.**
+  - One protection plan, on the **`attachments` bucket**, covering the whole bucket, i.e. both `images/` (S-138) and
+    `files/` (S-036). Images are scanned too, because a file can be a valid image and malware at once.
+  - Tagging is on: GuardDuty writes the object tag `GuardDutyMalwareScanStatus` = `NO_THREATS_FOUND`, `THREATS_FOUND`,
+    `UNSUPPORTED`, `ACCESS_DENIED` or `FAILED`.
+  - Quotas: 100 GB per object (S-036's cap is 50 MiB), 25 protected buckets per account
+    (`docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-quotas-guardduty.html`).
+  - **Not protected: the `uploads` bucket** (recipient CSVs and the protected-email file, §1.1). Those files are parsed as
+    text by `jobs:import`, never served or mailed, and deleted after the import. Scanning them would add cost and a delay
+    to every import for no reader. If the PM wants them scanned anyway, it is a second plan on `uploads`, and
+    `jobs:import` then waits for the tag.
+- **The GuardDuty role** (`postwoman-<env>-guardduty-malware-s3`), per
+  `docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3-iam-policy-prerequisite.html`:
+  - Trust: `malware-protection-plan.guardduty.amazonaws.com`, `sts:AssumeRole`.
+  - Permissions:
+    - `events:PutRule`, `DeleteRule`, `PutTargets`, `RemoveTargets` on `rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*`
+      (condition `events:ManagedBy = malware-protection-plan.guardduty.amazonaws.com`), and `events:DescribeRule`,
+      `ListTargetsByRule` on the same rules;
+    - `s3:GetObject`, `GetObjectVersion`, `GetObjectTagging`, `GetObjectVersionTagging`, `PutObjectTagging`,
+      `PutObjectVersionTagging` on `attachments/*`;
+    - `s3:PutBucketNotification`, `GetBucketNotification`, `ListBucket` on the bucket;
+    - `s3:PutObject` on `attachments/malware-protection-resource-validation-object` only;
+    - `kms:Decrypt` and `kms:GenerateDataKey` on the `files` key with `kms:ViaService = s3.ap-southeast-1.amazonaws.com`.
+  - The `files` key policy allows the role the same. No app role gets any GuardDuty permission.
+- **Not clean unless proven clean.** Two independent gates:
+  - **S3:** the bucket policy denies `s3:GetObject` (to every principal except the GuardDuty role, including the api's
+    presigned downloads and CloudFront) unless `s3:ExistingObjectTag/GuardDutyMalwareScanStatus` equals
+    `NO_THREATS_FOUND`. An object with no tag yet (scan pending, lost or never run) or any other value can't be read. It
+    also denies `s3:PutObjectTagging` and `s3:PutObjectVersionTagging` to everyone but the GuardDuty role, so the tag
+    can't be forged, and copies must never carry source tags.
+  - **App:** a `scan_status` column, `scanning` at upload. Only `clean` lets the officer insert the image or link, lets a
+    test or send go out, or lets the download route redirect. `threats_found`, `unsupported`, `failed` and
+    `access_denied` all mean "not usable", and the officer sees SA-67's copy (a password-protected archive is
+    `UNSUPPORTED`). A row still `scanning` after **15 minutes** becomes `failed`.
+- **How the result reaches the app.**
+  - EventBridge rule (default bus) on `source = aws.guardduty`, `detail-type = GuardDuty Malware Protection Object Scan
+    Result`, filtered on this bucket's name.
+  - The rule targets SQS **`scan-results`** (SSE-KMS `data`, visibility 60 s, retention 4 days, receive wait 20 s;
+    redrive to **`scan-results-dlq`**, 14 days, at maxReceiveCount 5). The queue policy allows `sqs:SendMessage` from
+    `events.amazonaws.com` with `aws:SourceArn` = the rule. The `data` key policy lets `events.amazonaws.com` use it.
+  - worker-jobs long-polls the queue, the same consumer pattern as `provider-events` (§6.2). It maps the event's
+    `scanResultDetails.scanResultStatus` and the object key to the row and sets `scan_status`. It is idempotent, because
+    a redelivered event sets the same value. For a clean object it then makes item 3's magic-byte check.
+  - **Backstop:** the reconciler reads `GetObjectTagging` for rows `scanning` for over 5 minutes and applies the tag,
+    so a lost event costs minutes, not the upload.
+- **Local stand-in (dev and tests). No GuardDuty, same code path.**
+  - Compose's ElasticMQ (`docker-compose.yml`, service `sqs`) gets the `scan-results` queue beside `provider-events`.
+  - A **fake scanner** runs only when `SCANNER=fake`, a config key that production refuses, like `SQS_ENDPOINT`. It
+    stands in for GuardDuty when the api records an upload as finished. It tags the SeaweedFS object and sends a
+    GuardDuty-shaped scan-result event to the local `scan-results` queue, and worker-jobs consumes it exactly as in AWS.
+    The result is chosen by content: the EICAR test string gives `THREATS_FOUND`, a file whose name contains
+    `unsupported` gives `UNSUPPORTED`, and anything else gives `NO_THREATS_FOUND`. An optional delay (a few seconds by
+    default) lets the "Scanning" state show in the UI.
+  - Unit and int tests use the same event shape: a captured sample event, fixtures for each status, a missing event that
+    the reconciler heals, and a redelivered event.
+  - **SeaweedFS doesn't enforce the tag-condition bucket policy**, so locally only the app gate is tested. Staging must
+    prove the S3 gate once: GET an unscanned image through CloudFront (403), the EICAR file (403 after the scan), and a
+    clean image (200).
+- **Metrics and alarms** (worker-jobs; no dimension beyond `result`, upload id as a property):
+  - Metrics: `upload_scan{result=clean|threats_found|unsupported|failed|access_denied|timed_out}` and
+    `upload_scan_wait_ms` (upload finished to result).
+  - Alarm: `threats_found` > 0 (notify security; the object is already unreadable and worker-jobs deletes it, item 5).
+  - Alarm: `failed` + `access_denied` + `timed_out` > 0 in 15 min (notify; usually a KMS or role mistake, or GuardDuty
+    trouble).
+  - Alarm: `upload_scan_wait_ms` p95 > 300,000 (notify).
+  - Alarm: SQS `scan-results` oldest message > 5 min, and `scan-results-dlq` > 0 (notify).
 - **Cost:** $0.09 per GB scanned plus about $0.215 per 1,000 objects, after a free 1 GB and 1,000 objects a month
-  (`aws.amazon.com/guardduty/pricing`, us-east-1 figures; Singapore not shown, verify). At 20,000 uploads and 50 GB a
-  month: about $9.
+  (`aws.amazon.com/guardduty/pricing`; these are us-east-1 figures, Singapore isn't shown, so verify). At 20,000 uploads
+  and 50 GB a month, about $9.
 - **Rejected:** ClamAV on Lambda or Fargate. It needs signature updates through the NAT, a scaling story and patching,
-  for a few dollars saved.
-- Metrics: `upload_scan{result=clean|threats_found|unsupported|failed|access_denied}` and `upload_scan_wait_ms` (presign
-  to result; worker-jobs, no dimensions beyond `result`, upload id as a property). Alarms: `threats_found` > 0 (notify
-  security; the object is already unreadable); `failed` + `access_denied` > 0 in 15 min (notify, usually a KMS or role
-  mistake); `upload_scan_wait_ms` p95 > 300,000 (notify).
+  to save a few dollars.
 
 **5. Lifecycle and retention.** D-022's 30-day rule is about recipient data, not campaign content. The content rules are:
 - **Never used:** an upload that no saved message references 7 days after upload is deleted by a step in the nightly
@@ -2709,10 +2759,16 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      - Bucket policy: TLS only; deny `s3:GetObject` unless tag `GuardDutyMalwareScanStatus=NO_THREATS_FOUND` (except the
        GuardDuty role); deny setting that tag by anyone but the GuardDuty role; allow `cloudfront.amazonaws.com`
        `s3:GetObject` on `images/*` with `aws:SourceArn` = the `files` distribution.
-     - GuardDuty Malware Protection plan for the bucket (whole bucket, tagging on), with its role (§1 row). EventBridge
-       rule for its scan-result events from this bucket → SQS `scan-results` (SSE-KMS `data`, visibility 60 s, retention
-       4 d, redrive to `scan-results-dlq` at maxReceiveCount 5; queue policy `events.amazonaws.com` with the rule's
-       `aws:SourceArn`). `data` key policy: `events.amazonaws.com` `kms:GenerateDataKey`, `kms:Decrypt`.
+     - **GuardDuty Malware Protection for S3 (D-163, §1.5 item 4):** one protection plan on `attachments`, whole
+       bucket (`images/` and `files/`), tagging on. Not on `uploads`. Role `postwoman-<env>-guardduty-malware-s3`, trusted
+       by `malware-protection-plan.guardduty.amazonaws.com`, with the permissions listed in §1.5 item 4: the managed
+       EventBridge rule, read and tag on `attachments/*`, bucket notification and `ListBucket`, the validation object, and
+       `kms:Decrypt` and `GenerateDataKey` on `files` through S3. The bucket policy's tag gate is above: anything not
+       `NO_THREATS_FOUND`, including no tag, is unreadable.
+     - EventBridge rule: `source = aws.guardduty`, `detail-type = GuardDuty Malware Protection Object Scan Result`, this
+       bucket → SQS **`scan-results`** (SSE-KMS `data`, visibility 60 s, retention 4 d, receive wait 20 s, redrive to
+       **`scan-results-dlq`** (14 d) at maxReceiveCount 5; queue policy `events.amazonaws.com` with the rule's
+       `aws:SourceArn`, TLS only). `data` key policy: `events.amazonaws.com` `kms:GenerateDataKey`, `kms:Decrypt`.
      - `files` key policy: `cloudfront.amazonaws.com` `kms:Decrypt` with `aws:SourceArn` = the distribution and
        `kms:EncryptionContext:aws:s3:arn` = the bucket ARN.
      - CloudFront distribution **`files`**: alias `files.<app hostname>`, ACM certificate in `us-east-1`, Route 53 alias
@@ -2728,11 +2784,11 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        `s3:DeleteObjectVersion` on `attachments/*`, `s3:ListBucket` and `s3:ListBucketVersions` on the bucket,
        `kms:Decrypt` on `files`, `sqs:ReceiveMessage` and `sqs:DeleteMessage` on `scan-results`. worker-send: nothing.
      - Plain env: `S3_BUCKET_ATTACHMENTS` (api, worker-jobs); `FILES_PUBLIC_ORIGIN=https://files.<app hostname>` (api,
-       worker-send, worker-jobs); `SCAN_RESULTS_QUEUE_URL` (worker-jobs). Names are proposals until FE-138 adds them to
+       worker-send, worker-jobs); `SCAN_RESULTS_QUEUE_URL` (worker-jobs); `SCANNER` is local only (`fake`), and production refuses it. Names are proposals until FE-138 adds them to
        `packages/core/src/config.ts`.
      - Migration `0016`.
      - Alarms (worker-jobs, notify): `upload_scan{result=threats_found}` > 0; `upload_scan{result=failed}` +
-       `{result=access_denied}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
+       `{result=access_denied}` + `{result=timed_out}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
        > 5 min and DLQ > 0. In `us-east-1`: CloudFront `BytesDownloaded` > 100 GB in a day (both distributions).
   2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
      prefix `/api/p/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
@@ -2805,7 +2861,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | [Q-013] | BullMQ Pro licence for government production | Cost line §10 |
 | Q-I15 (D-046) | *Answered (D-051):* Aurora PostgreSQL ≥ 17.10; the human installs pg_partman (§9); passwords in the DB URLs with TLS, no IAM DB auth for now; same user names everywhere | — |
 | Q-I14 [Q-022] | *Withdrawn:* legacy-hosted logos (D-045) | — |
-| Q-I19 | Wave 3 puts two CloudFront distributions in front of public, token-free content: officer-uploaded email images (`files.<app hostname>`) and the docs site (`guide.<app hostname>`). Their certificates and CloudFront metrics are in `us-east-1`, and copies of the images are cached at edges outside Singapore. Acceptable for content that is public once sent, or must images stay in-region (then the api serves them, with the load and WAF costs in §1.5 item 1)? | Residency (§11) vs api load during large sends |
+| Q-I19 | *Answered (D-163):* CloudFront in front of officer-uploaded email images (`files.<app hostname>`) and the docs site (`guide.<app hostname>`) is accepted, including edge caching outside Singapore and `us-east-1` certificates and metrics. Both hostnames join Q-009 | — |
 | Q-I18 | How many officers reach Postwoman from one public IP (GSIB or agency internet gateways, proxies, virtual-desktop egress), and do those gateways keep the client IP in `X-Forwarded-For`? IE-40 assumes up to about 100 busy officers behind one IP and keys on the source IP only (a forwarded header can be spoofed) | Sizes the site-wide per-IP WAF rule (§1, limit 50,000 per 5 min). Too low blocks a whole agency mid-campaign; the Count-mode period in prod measures it before Block |
 
 ## 15. Review log
@@ -2867,3 +2923,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-19 | infra-expert → system-architect (IE-54, SA-59) | `notes/system-architect-wave2-lists.md` (39abc94) | Lists note | Agree on the snapshot-as-import design, uploads, counts and logs. Asked: apply locks `FOR NO KEY UPDATE` (send's `FOR KEY SHARE` would hit the 10 s `lock_timeout`), upsert skips unchanged rows, CSV deleted at check, unapplied list imports purged after 7 days, `list_apply_ms`/`list_snapshot_ms` alarms. §1.4 item 4 updated |
 | 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
 | 2026-11-23 | infra-expert (IE-58, IE-60) | D-159; no SA-66..SA-68 drafts yet; build at 11ed919 | Wave 3 infra; wave 3 budgets | v0.33: new §1.5 (CloudFront `files` for uploaded images with OAC behind the scan-tag deny, error TTL 0, `nosniff` + sandbox CSP; attachments keep the presigned 302 without filenames in keys or links; `Content-Type` signed on presigned PUTs; GuardDuty on both prefixes with an EventBridge → SQS result path and a tag reconcile; retention by reference, takedown runbook; `FILES_PUBLIC_ORIGIN`; unlock WAF rule 1,000/5 min over D-023's app limits; PBKDF2 43 ms per derivation measured; system emails in the 30/s reserve; `api-key-expiry` 08:00 SGT with catch-up; hourly cached counter; docs on S3 + CloudFront, not the app origin, because of inline scripts). §1.2 (16): home JS 144.6, editor 142.5, landing and unlock first loads named; §13 wave 3 checklist; §10 CloudFront line; Q-I19. Sent for SA-69 |
+| 2026-11-23 | team-lead (D-163) | Q-I19; GuardDuty asked for by the human | CloudFront accepted; scanning named concretely | §1.5 item 4 rewritten: plan on `attachments` (both prefixes), `uploads` not scanned and why, the GuardDuty role's trust and permissions, two not-clean-unless-proven gates (bucket policy and `scan_status`, 15-min timeout), EventBridge → `scan-results` + DLQ → worker-jobs with a tag reconcile, local fake scanner (`SCANNER=fake`, EICAR, ElasticMQ queue), alarms; §13 and Q-I19 updated |
