@@ -1293,8 +1293,18 @@ crosses the ALB, the WAF or an api task.
     [IE-59] An object that exists but has no scan result after **15 minutes** becomes `scan_failed`, so a GuardDuty outage
     shows as an alarm and an error to the officer, not as "Checking…" for ever.
 - **How the result reaches the app.**
-  - EventBridge rule (default bus) on `source = aws.guardduty`, `detail-type = GuardDuty Malware Protection Object Scan
-    Result`, filtered on this bucket's name.
+  - EventBridge rule (default bus) on `source = aws.guardduty`, `detail-type` in [`GuardDuty Malware Protection Object
+    Scan Result`, `GuardDuty Malware Protection Post Scan Action Failed`], filtered on
+    `detail.s3ObjectDetails.bucketName` = this bucket. Event shapes:
+    `docs.aws.amazon.com/guardduty/latest/ug/monitor-with-eventbridge-s3-malware-protection.html`.
+  - Fields read: `detail.s3ObjectDetails.bucketName`, `.objectKey`, and `detail.scanResultDetails.scanResultStatus`.
+    `detail.scanStatus` is `COMPLETED`, `SKIPPED` (with `UNSUPPORTED` or `ACCESS_DENIED`) or `FAILED`, and nothing needs
+    to read it. Our keys are a uuid and an extension, so key encoding can't matter.
+  - **Post Scan Action Failed** means GuardDuty scanned the object but couldn't write the tag (a role or tag-limit
+    problem). The S3 gate then refuses the object for ever, so worker-jobs sets `scan_failed` (it alarms).
+  - **The tag can land after the event.** The magic-byte `Range` GET runs as worker-jobs' role, through the tag gate. A
+    403 there means "not tagged yet": leave the row `pending` and let the reconciler retry. The 15-minute rule ends it.
+    So a `ready` row also proves the tag exists.
   - The rule targets SQS **`scan-results`** (SSE-KMS `data`, visibility 60 s, retention 4 days, receive wait 20 s;
     redrive to **`scan-results-dlq`**, 14 days, at maxReceiveCount 5). The queue policy allows `sqs:SendMessage` from
     `events.amazonaws.com` with `aws:SourceArn` = the rule. The `data` key policy lets `events.amazonaws.com` use it.
@@ -2782,8 +2792,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        EventBridge rule, read and tag on `attachments/*`, bucket notification and `ListBucket`, the validation object, and
        `kms:Decrypt` and `GenerateDataKey` on `files` through S3. The bucket policy's tag gate is above: anything not
        `NO_THREATS_FOUND`, including no tag, is unreadable.
-     - EventBridge rule: `source = aws.guardduty`, `detail-type = GuardDuty Malware Protection Object Scan Result`, this
-       bucket → SQS **`scan-results`** (SSE-KMS `data`, visibility 60 s, retention 4 d, receive wait 20 s, redrive to
+     - EventBridge rule: `source = aws.guardduty`, `detail-type` in [`GuardDuty Malware Protection Object Scan Result`,
+       `GuardDuty Malware Protection Post Scan Action Failed`], `detail.s3ObjectDetails.bucketName` = this bucket → SQS **`scan-results`** (SSE-KMS `data`, visibility 60 s, retention 4 d, receive wait 20 s, redrive to
        **`scan-results-dlq`** (14 d) at maxReceiveCount 5; queue policy `events.amazonaws.com` with the rule's
        `aws:SourceArn`, TLS only). `data` key policy: `events.amazonaws.com` `kms:GenerateDataKey`, `kms:Decrypt`.
      - `files` key policy: `cloudfront.amazonaws.com` `kms:Decrypt` with `aws:SourceArn` = the distribution and
