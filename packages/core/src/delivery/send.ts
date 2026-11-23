@@ -44,6 +44,8 @@ export interface SendDeps {
   mailFrom: string;
   /** APP_ORIGIN: the crest and the unsubscribe link. */
   appOrigin: string;
+  /** FILES_PUBLIC_ORIGIN: uploaded images survive the renderer, as in the preview and test (S-138, SA-67 §6.1, M18). */
+  filesOrigin?: string;
   /** UNSUBSCRIBE_TOKEN_KEYS, parsed: each email's unsubscribe token (S-070). */
   tokenKeys: suppression.TokenKeys;
   /** SES_CONFIGURATION_SET_TRACKING: SES publishes events only for mail sent with a configuration set. */
@@ -179,7 +181,7 @@ async function sendOne(deps: SendDeps, run: RunInfo, message: CampaignMessage, r
     recipient: row.recipient,
   });
   const link = suppression.unsubscribeUrl(deps.appOrigin, token);
-  const themed = campaigns.themedFor(message, { ...row.params, recipient: row.recipient }, deps.appOrigin, () => dropped.n++, link);
+  const themed = campaigns.themedFor(message, { ...row.params, recipient: row.recipient }, deps.appOrigin, () => dropped.n++, link, deps.filesOrigin);
   const input = buildEmail(deps.mailFrom, {
     to: row.recipient,
     subject: themed.subject,

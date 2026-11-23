@@ -162,6 +162,15 @@ describe('send processor', () => {
     expect(suppression.readToken(tokenKeys, new URL(url).searchParams.get('t'))).toMatchObject({ scopeType: 'list', scopeId: Number(list) });
   });
 
+  it('S-138 (M18): an uploaded image under FILES_PUBLIC_ORIGIN reaches the citizen, as in the preview and test', async () => {
+    const { run, campaign } = await running(1);
+    const src = 'https://files.pw.example.gov.sg/images/0b5e6c1a-3f2d-4c7e-9a1b-2c3d4e5f6a7b.png';
+    await q(`UPDATE email_templates SET body_html = $2 WHERE campaign_id = $1`, [campaign, `<p>Dear {{name}}</p><img src="${src}">`]);
+    const result = await sendChunk(deps({ filesOrigin: 'https://files.pw.example.gov.sg' }), { runId: run, chunkNo: 0, lastAttempt: false });
+    expect(result).toMatchObject({ classes: { accepted: 1 }, imagesDropped: 0 });
+    expect(fake.messages[0]!.html).toContain(`<img src="${src}">`);
+  });
+
   it('S-033 row R: a foreign image a row value adds is removed and counted; the email still goes (D-134 (2))', async () => {
     const { run, campaign } = await running(3);
     await q(`UPDATE email_templates SET body_html = '<p>Dear {{name}}</p><img src="https://file.go.gov.sg/a.png">' WHERE campaign_id = $1`, [campaign]);
