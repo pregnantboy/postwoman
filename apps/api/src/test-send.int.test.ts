@@ -462,6 +462,17 @@ describe('M8: a protected test sent while a new file became ready is stale (SA-6
   });
 });
 
+describe('M6: protection is fixed at create (SA-66 §3.1)', () => {
+  it('no route takes kind: the message, name and BCC saves refuse it, and the campaign stays protected', async () => {
+    const api = await as(a);
+    const { id } = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'protected' }));
+    expect((await api('PUT', `/api/campaigns/${id}/message`, { version: 1, kind: 'standard' })).status).toBe(400);
+    expect((await api('PUT', `/api/campaigns/${id}/name`, { name: 'Pay 2', kind: 'standard' })).status).toBe(400);
+    expect((await api('PUT', `/api/campaigns/${id}/bcc`, { bccMe: true, kind: 'standard' })).status).toBe(400);
+    expect(await q(`SELECT kind FROM campaigns WHERE id = $1`, [id])).toEqual([{ kind: 'protected' }]);
+  });
+});
+
 describe('M7: a protected campaign takes only {{recipient}} and {{protectedlink}} (SA-66 §3.2)', () => {
   it('blocks without the link and for any other field, fallbacks included; not also field_missing', async () => {
     const api = await as(a);
