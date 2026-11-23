@@ -1348,41 +1348,35 @@ files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`**
 `images/` only; production refuses an `http:` value. The browser runs the S-033 check too, and one image serves every environment, so a `VITE_*` build-time value can't carry the host: the api hands it to the SPA at run time (a field on the session response or a `<meta>` that `spa.ts` writes into `index.html`; FE-138 picks). The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
 attachment key can't be embedded as an image.
 
-**7. Protected email unlock (S-037, S-044, S-072).** SA-66 (`notes/system-architect-wave3-protected.md`, de537a5) has the
-routes (bde93bc naming) `GET /p/:id`, `GET /api/protected/:id` (KDF parameters) and `POST /api/protected/:id`. IE-59 points are in brackets. Legacy had no
-limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
-- **App limits:** D-023's per-message limit (5 tries, then 15 minutes locked, with each try spent before the compare),
-  plus failed tries per IP across all messages. Only failures count, because one carrier-NAT or agency egress IP can carry
-  many citizens unlocking the same campaign. [IE-59] The per-IP limit is 300 per 15 minutes, as unsubscribe has
-  (`rl:unsub:ip`), not SA-66's 100. An agency mailing its own staff (payslips) has every unlock come from one gateway IP,
-  and the per-message lock already bounds guessing. [IE-59] SA-66 limits KDF `GET`s to 300 per 15 minutes per IP, and that
-  count includes successes, so the same gateway would hit it on the busy morning. Count only `GET` 404s, in the same
-  failed-tries bucket. The site-wide WAF rule bounds load.
+**7. Protected email unlock (S-037, S-044, S-072).** Agreed with SA-66 as revised in 32d5934 after IE-59 (SA-69). Legacy
+had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
+- **Ids stay out of paths.** The email link is `/p?id=<id>` (query strings are masked in WAF logs and dropped by the app
+  logger, as for `/unsubscribe?t=`, D-147). The calls are `POST /api/protected/kdf {id}` and
+  `POST /api/protected/unlock {id, key}`, with the id in the body, which is never logged. No log holds a message id.
+- **App limits:**
+  - per message, D-023: 5 tries, then 15 minutes locked; each try is spent before the compare.
+  - per IP: **300 failures per 15 minutes**, as `rl:unsub:ip`. Wrong keys and KDF 404s share one bucket; successes and
+    KDF reads don't count. One carrier-NAT or agency egress IP can carry many citizens unlocking the same campaign, and
+    the per-message lock already bounds guessing.
 - **WAF rule:** per source IP, `POST` with path prefix `/api/protected/`, 300-s window, limit **1,000**, Block with the same
-  custom 429 JSON body as the OTP rule. It counts every try, success or not, so it sits above the app limit and the app's
-  429 normally comes first. Count mode first; Q-I18's NAT caveat applies.
-- **Logs:** bodies are never logged by the app, and WAF never logs bodies. [IE-59] WAF logs, and their sampled requests,
-  keep the **URI path**: data protection masks the query string but not the path. So `/p/<id>` and `/api/protected/<id>` would put
-  the id, which SA-66 calls half a capability, in `aws-waf-logs-*` for up to 400 days, whatever pino does. Proposal, as D-147
-  did for unsubscribe (`/unsubscribe?t=`): email link `/p?id=<id>`, and the id in the JSON body of both API calls
-  (`POST /api/protected/kdf {id}`, `POST /api/protected/unlock {id, key}`; the WAF prefix stays `/api/protected/`). No log then holds it, and pino needs no path rewrite.
+  custom 429 JSON body as the OTP rule. It counts every call, success or not, so it sits above the app limit and the
+  app's 429 normally comes first. Count mode first; Q-I18's NAT caveat applies.
 - **Metrics and alarms:** `protected_unlock{result}` (SA-66 §6.1). Alarms (api, notify, missing data not breaching):
   `rate_limited` > 0 in 3 consecutive 5-min periods (to learn whether 300 is too tight); `locked` > 50 in 5 min (guessing
   across many messages); `not_found` > 100 in 5 min (enumeration or a broken link in a sent campaign).
 - **Referrer:** `Referrer-Policy: no-referrer` (helmet's default and SA-66 §6.1), so links inside an unlocked message don't
   send the unlock URL to other sites.
 - **The page** is a separate small Vite entry (SA-66 §6.3), served by the api with its own CSP and `no-store`; the hashed
-  assets stay `immutable` under `/assets/`. [IE-59] The CSP needs `font-src 'self'` (the Envelope font; `default-src
-  'none'` blocks it otherwise) and `img-src 'self'` (the page's own images), plus `FILES_PUBLIC_ORIGIN` beside the image
+  assets stay `immutable` under `/assets/`. The CSP includes `font-src 'self'` and `img-src 'self'`, plus `FILES_PUBLIC_ORIGIN` beside the image
   hosts, because the `srcdoc` frame inherits the policy and Message B may hold uploaded images (item 6). Budget: FE-133
   reports the entry's JS. Proposed cap 80 kB gzip (with React about 60; plain TS much less). The `$initial` chunk group
   must not pull it into the officer `app` chunk (§1.2 (16)).
 - **PBKDF2 in the officer's browser:** 43-48 ms per derivation at 600k iterations on an Apple M5 Pro core (mine and SA-66
   §4.2), one per recipient, and several times that on agency laptops. Legacy used 4,000 iterations
   (`legacy/frontend/src/services/crypto.service.ts:15`). SA-66 proposes a Worker pool and a 10,000-row cap (Q-P2).
-  [IE-59] Encryption can run longer than the **30-minute idle timeout** (`packages/core/src/identity/sessions.ts:6`) with
-  no request in between, so the session would end and the presign would fail at the end. While encrypting, the page calls
-  the "stay signed in" route every 5 minutes, and it presigns only after encryption finishes (presigned URLs live 300 s).
+  Encryption can run longer than the **30-minute idle timeout** (`packages/core/src/identity/sessions.ts:6`), so while
+  encrypting the page calls the D-059 activity route every 5 minutes, and it presigns only after encryption finishes
+  (presigned URLs live 300 s).
   The 12-hour absolute limit isn't a concern at 10,000 rows.
 - **Storage:** `protected_messages` is never redacted (D-049). At about 3 kB a row, 1M protected rows a year is about
   3 GB a year in Aurora and its backups. No partitioning needed.
@@ -1399,14 +1393,18 @@ limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.r
   SA-68's Postgres marker polled by worker-jobs is more durable; it needs only the job heartbeat. Bounces
   from officer and contact addresses enter `email_blacklist` as OTP bounces do (D-101 (3)).
 - No new IAM: worker-jobs already holds `ses:SendEmail` on the identity and the no-tracking set (wave 1 digest).
+- **Restore (§8):** after a point-in-time restore, runs that ended between the restore point and the incident have
+  `notified_at` null again, so their owners get a second completion email. That is acceptable, and the restore runbook
+  says so. Scheduled campaigns held by `SEND_STARTS_PAUSED` email their owners "hasn't started" after 15 minutes, which is
+  true.
 
 **9. Expiry-reminder schedule (S-081).** Legacy ran a Lambda at 00:00 UTC (08:00 SGT) and matched keys whose expiry day
 was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
 `legacy/sst/packages/functions/src/cron-jobs/api-key-expiry/cron.ts`), so a day the job missed was a reminder lost.
 - A BullMQ job scheduler **`api-key-expiry`** on worker-jobs, pattern `0 8 * * *`, `tz: 'Asia/Singapore'`, re-upserted
   with the others every 5 minutes (§1.4 item 2). No EventBridge, no Lambda, no API key.
-- *Proposed (SA-68):* send the most recent threshold crossed and not yet sent (a row per key and threshold, unique), not
-  an exact-day match. A missed day then sends late instead of never, and a re-run sends nothing twice.
+- SA-68 §8: send the current stage (28, 14, 3, 1) when it is lower than `api_keys.reminded_days`, then set that column,
+  instead of matching an exact day. One column, no table. A missed day then sends late instead of never, and a re-run sends nothing twice.
 - Heartbeat `job_heartbeat{job=api_key_expiry}` after each run; alarm when missing for 26 h (notify; missing data
   breaching). Failures already raise `job_failed`.
 
@@ -1417,7 +1415,9 @@ was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
 - **Counter** (F-90, D-159 (g) "only if cheap"). Legacy summed `statistics.sent` on every page view, unauthenticated, with
   no cache (`legacy/backend/src/core/middlewares/stats.middleware.ts:11`,
   `legacy/backend/src/core/services/stats.service.ts:285`). It is cheap if the number is computed by a job, not a visit:
-  worker-jobs sums the stats shards once an hour into Redis `stats:sent_total`; a public `GET /api/stats` reads that key
+  worker-jobs sums the campaign stats shards' sent-to count (accepted + delivered + opened + complained, SA-69) once an
+  hour into Redis `stats:sent_total`. Transactional mail isn't in the shards and isn't counted; the label's wording is the
+  PM's. a public `GET /api/stats` reads that key
   and answers `Cache-Control: public, max-age=600`. Missing key: answer without the number, never compute it inline. The
   site-wide WAF rule covers the endpoint; no rule of its own.
 - Budget: §1.2 (16).
@@ -2796,10 +2796,14 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
      prefix `/api/protected/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
      first. Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
-  3. **S-022, S-035, S-038, S-056:** nothing (app and data only).
+  3. **S-022, S-035, S-038, S-056:** nothing (app and data only), if Q-A1 rules BCC option (B): one copy per campaign
+     through `rl:ses:other`, tag `kind=bcc_copy`, no `delivery_id`. Under (A), Bcc on every email, SES counts two
+     recipients per message, so the campaign limiter takes two slots and §9's send times and daily quota double for
+     those campaigns. That would need a §9 line and a limiter change before it is built.
   4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
      sends on `pw-<env>-no-tracking`). Schedulers live in the app (`api-key-expiry` 08:00 `Asia/Singapore`; the hourly
-     counter job). Alarm `job_heartbeat{job=api_key_expiry}` missing for 26 h (notify; missing data breaching).
+     counter job). Alarm `job_heartbeat{job=api_key_expiry}` missing for 26 h (notify; missing data breaching). SA-68's `notify` tick
+     (every 60 s): alarm `job_heartbeat{job=notify}` missing for 5 min (notify) and `notify_gave_up` > 0 (notify).
      Migration `0017` if SA-68 needs one.
   5. **S-064, S-065, S-101:** nothing (in the image).
   6. **S-100 landing:** nothing (in the image). The canary on `/` keeps checking the CSP header.
@@ -2927,3 +2931,5 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-19 | infra-expert (IE-52, IE-53, IE-55) | c31711b; D-146..D-153; no SA-59..SA-61 drafts yet | Wave 1 as built; wave 2 infra; wave 2 budgets | v0.31: §13 wave 1 checked against the code (task env rows gain `UNSUBSCRIBE_TOKEN_KEYS` and the workers' no-tracking set; `unsubscribe{via, result}` not built, sent to `main`); new §1.4 (WAF `SizeRestrictions_BODY` and `CrossSiteScripting_BODY` vs autosave and `/v1`; schedule start from Postgres with the reconciler as backstop, DB clock, `+08:00` at the edges; counts from stats shards; lists reuse `uploads` under `lists/*`; API keys SHA-256 without a pepper; transactional limits, recipient-weighted SES rate, bodies nulled by `redaction`); §13 wave 2 checklist; §1.2 (13) budgets unchanged (home JS 147.2 kB) with a placement table. Sent for SA-62 |
 | 2026-11-23 | infra-expert (IE-58, IE-60) | D-159; no SA-66..SA-68 drafts yet; build at 11ed919 | Wave 3 infra; wave 3 budgets | v0.33: new §1.5 (CloudFront `files` for uploaded images with OAC behind the scan-tag deny, error TTL 0, `nosniff` + sandbox CSP; attachments keep the presigned 302 without filenames in keys or links; `Content-Type` signed on presigned PUTs; GuardDuty on both prefixes with an EventBridge → SQS result path and a tag reconcile; retention by reference, takedown runbook; `FILES_PUBLIC_ORIGIN`; unlock WAF rule 1,000/5 min over D-023's app limits; PBKDF2 43 ms per derivation measured; system emails in the 30/s reserve; `api-key-expiry` 08:00 SGT with catch-up; hourly cached counter; docs on S3 + CloudFront, not the app origin, because of inline scripts). §1.2 (16): home JS 144.6, editor 142.5, landing and unlock first loads named; §13 wave 3 checklist; §10 CloudFront line; Q-I19. Sent for SA-69 |
 | 2026-11-23 | team-lead (D-163) | Q-I19; GuardDuty asked for by the human | CloudFront accepted; scanning named concretely | §1.5 item 4 rewritten: plan on `attachments` (both prefixes), `uploads` not scanned and why, the GuardDuty role's trust and permissions, two not-clean-unless-proven gates (bucket policy and `scan_status`, 15-min timeout), EventBridge → `scan-results` + DLQ → worker-jobs with a tag reconcile, local fake scanner (`SCANNER=fake`, EICAR, ElasticMQ queue), alarms; §13 and Q-I19 updated |
+| 2026-11-23 | system-architect → infra-expert (SA-69) | IE-58 §1.5, §13 at 8cae8bc | Cross-review, per item | All 12 items agreed. Applied: SA-66 took every IE-59 point (32d5934), so item 7 is rewritten as agreed (`/p?id=`, ids in bodies, 300 failures per IP, CSP, keep-alive); expiry reminders use one column `api_keys.reminded_days`; the counter is defined as campaign shards' sent-to, without transactional; §13 notes that Q-A1 (A) would double SES use for those campaigns |
+| 2026-11-23 | infra-expert → system-architect (IE-59, SA-68) | `notes/system-architect-wave3-actions.md` (3bab96d) | Campaign actions, retry, notifications | Agreed throughout (BCC (B), retry by widening Resume, Postgres-marker `notify` tick, stage column). Added: the `bcc_copy` tag without `delivery_id`, `notify` heartbeat and `notify_gave_up` alarms, the restore note (item 8) |
