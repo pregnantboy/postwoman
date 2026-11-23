@@ -65,7 +65,7 @@ export async function runStatus(db: DbWriter, campaignId: number): Promise<Campa
     startedAt: new Date(r.created_at as string).toISOString(),
     finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null,
     stoppedAt: r.stopped_at ? new Date(r.stopped_at as string).toISOString() : null,
-    canResume: stopped && !!r.finished_at && !r.redacted_at,
+    canResume: stopped && !!r.finished_at && !r.redacted_at && retryable.failedOrUnsent > 0, // else Resume is nothing_to_retry
     canRetry: (stopped || status === 'done') && !!r.finished_at && !r.redacted_at && retryable.failedOrUnsent + retryable.unconfirmed > 0,
     retryable,
     report: { until: iso(r.report_until), deletedAt: iso(r.redacted_at) },

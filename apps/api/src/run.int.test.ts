@@ -121,6 +121,8 @@ it('Stop: 202 and the run reads Stopping until the stop job finishes it, then St
   expect(added).toContain(`stop-${runId}`);
   expect((await call(`/api/campaigns/${campaignId}/stop`, 'POST')).status).toBe(200);
   await q(`UPDATE campaign_runs SET finished_at = now() WHERE id = $1`, [runId]);
+  expect(await (await call(`/api/campaigns/${campaignId}/run`)).json()).toMatchObject({ status: 'stopped', canResume: false }); // nothing unsent: Resume would be nothing_to_retry
+  await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, unsent) VALUES ($1, 0, 2)`, [campaignId]); // as the stop job leaves it
   const stopped = (await (await call(`/api/campaigns/${campaignId}/run`)).json()) as CampaignRunStatus;
   expect(stopped).toMatchObject({ status: 'stopped', canResume: true, report: { deletedAt: null } });
   expect(Date.parse(stopped.report.until!) - Date.parse(stopped.finishedAt!)).toBe(30 * 24 * 3600_000); // UX-58 "Until <date>"

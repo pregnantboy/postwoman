@@ -95,11 +95,14 @@ describe('runStatus: the state word and "not finished" (SA-54 §2, P-9)', () => 
     const stopped = await campaign('stopped', 'stopped', 10, { delivered: 4 });
     expect(await runStatus(app.db, stopped)).toMatchObject({ status: 'stopping', notFinished: 6, canResume: false });
     await q(`UPDATE campaign_runs SET finished_at = now() WHERE campaign_id = $1`, [stopped]);
-    expect(await runStatus(app.db, stopped)).toMatchObject({ status: 'stopped', notFinished: 6, canResume: true });
+    expect(await runStatus(app.db, stopped)).toMatchObject({ status: 'stopped', notFinished: 6, canResume: false }); // nothing unsent or failed to resume (SA-68 §6)
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, unsent) VALUES ($1, 15, 6)`, [stopped]); // as the stop job leaves it
+    expect(await runStatus(app.db, stopped)).toMatchObject({ status: 'stopped', notFinished: 0, canResume: true });
 
     const halted = await campaign('halted', 'halted', 10, { delivered: 1, bounced: 11 });
     expect(await runStatus(app.db, halted)).toMatchObject({ status: 'halted', notFinished: 0, canResume: false });
     await q(`UPDATE campaign_runs SET finished_at = now() WHERE campaign_id = $1`, [halted]);
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, failed) VALUES ($1, 15, 1)`, [halted]);
     expect(await runStatus(app.db, halted)).toMatchObject({ status: 'halted', canResume: true });
   });
 });

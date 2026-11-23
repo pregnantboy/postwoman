@@ -4,7 +4,7 @@ import type { CampaignMessage } from '@postwoman/contracts';
 import { allows, type Allowlist } from '../allowlist.js';
 import * as campaigns from '../campaigns/index.js';
 import type { DbWriter } from '../db/index.js';
-import { runStatus } from '../delivery/index.js';
+import { runHasProblems, runStatus } from '../delivery/index.js';
 import type { Mail, Mailer } from '../providers/index.js';
 import * as recipients from '../recipients/index.js';
 import { systemMail, when } from './mail.js';
@@ -100,23 +100,28 @@ async function settle(deps: NotifyDeps, item: Item, out: NotifyResult) {
  */
 async function finishedRuns(deps: NotifyDeps): Promise<Item[]> {
   const { rows } = await deps.db.execute(sql`
-    SELECT r.id, r.campaign_id, r.status, coalesce(r.finished_at, r.stopped_at) AS at, coalesce(r.finished_at, r.stopped_at) < now() - ${GIVE_UP} AS stale, c.name, u.email
+    SELECT r.id, r.campaign_id, r.status, coalesce(r.finished_at, r.stopped_at) AS at, coalesce(r.finished_at, r.stopped_at) < now() - ${GIVE_UP} AS stale, c.name, u.email,
+      s.h - r.halt_base_hard AS halt_hard, s.s - r.halt_base_sent AS halt_sent
     FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id JOIN users u ON u.id = c.owner_user_id
+    CROSS JOIN LATERAL (SELECT coalesce(sum(hard_bounced), 0)::int AS h, coalesce(sum(accepted + delivered + opened + bounced + complained + rejected), 0)::int AS s
+      FROM campaign_stats_shards WHERE campaign_id = r.campaign_id) s
     WHERE r.notified_at IS NULL AND r.status IN ('done', 'halted') ORDER BY r.id`);
-  return (rows as { id: string; campaign_id: string; status: 'done' | 'halted'; at: string; stale: boolean; name: string; email: string }[]).map((r) => ({
+  type Row = { id: string; campaign_id: string; status: 'done' | 'halted'; at: string; stale: boolean; name: string; email: string; halt_hard: number; halt_sent: number };
+  return (rows as Row[]).map((r) => ({
     to: r.email,
     stale: r.stale,
     mark: sql`UPDATE campaign_runs SET notified_at = now() WHERE id = ${r.id}`,
     mail: async () => {
       const href = `${deps.appOrigin}/campaigns/${r.campaign_id}`;
       const tags = { kind: 'completion', campaign: r.campaign_id, run: r.id };
+      // Counts are the campaign's (every run's rows); the halt and the outcome are this run's, even once a retry is the latest.
       const s = (await runStatus(deps.db, Number(r.campaign_id)))!;
       const c = s.counts;
       const at = when(new Date(r.at));
       const total = s.recipientCount - c.skippedBlacklisted - c.skippedUnsubscribed;
       const sentTo = `Sent to ${n(c.accepted + c.delivered + c.opened + c.complained)} of ${n(total)}.`;
       if (r.status === 'halted') {
-        const why = s.halt ? `: ${n(s.halt.hardBounces)} of the first ${n(s.halt.sent)}` : '';
+        const why = `: ${n(r.halt_hard)} of the first ${n(r.halt_sent)}`;
         return systemMail(r.email, `Halted: ${r.name}`, [
           `Your campaign ${r.name} stopped itself on ${at}, because too many emails bounced${why}.`,
           `${sentTo} The rest weren't sent.`,
@@ -131,7 +136,8 @@ async function finishedRuns(deps: NotifyDeps): Promise<Item[]> {
       }
       const failed = c.failed + c.rejected;
       const counts = [sentTo, failed && `Failed: ${n(failed)}.`, c.unsent && `Not sent: ${n(c.unsent)}.`].filter(Boolean).join(' ');
-      return systemMail(r.email, `${s.problems ? 'Sent with problems' : 'Sent'}: ${r.name}`, [
+      const problems = runHasProblems({ status: 'done', recipientCount: s.recipientCount, counts: c });
+      return systemMail(r.email, `${problems ? 'Sent with problems' : 'Sent'}: ${r.name}`, [
         `Your campaign ${r.name} finished sending on ${at}.`,
         counts,
         { intro: s.retryable.failedOrUnsent ? 'You can retry the failed emails from the campaign:' : 'See delivery, bounces and spam reports:', href },

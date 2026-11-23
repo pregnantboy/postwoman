@@ -121,6 +121,15 @@ describe('completion email (S-058, M31)', () => {
     ]);
   });
 
+  it('a run retried before the tick still reads as itself: its halt numbers, its outcome', async () => {
+    const halted = await running('Halted then resumed');
+    await q(`UPDATE campaign_runs SET status = 'halted', stopped_at = now(), finished_at = now() WHERE id = $1`, [halted.run]);
+    await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, accepted, bounced, hard_bounced, unsent) VALUES ($1, 0, 1, 2, 2, 0)`, [halted.campaign]);
+    await q(`INSERT INTO campaign_runs (campaign_id, kind, status, import_id, recipient_count, halt_base_hard, halt_base_sent) SELECT campaign_id, 'retry', 'materialising', import_id, recipient_count, 2, 3 FROM campaign_runs WHERE id = $1`, [halted.run]);
+    await notifyTick(deps());
+    expect(mails[0]!.text).toContain(', because too many emails bounced: 2 of the first 3.');
+  });
+
   it('overlapping ticks send once: the second finds the lock taken or nothing due', async () => {
     await done();
     const results = await Promise.all([notifyTick(deps()), notifyTick(deps())]);

@@ -48,7 +48,7 @@ export interface CampaignRunStatus {
   finishedAt: string | null;
   /** When Stop was confirmed or the run halted, ISO 8601 (S-055, S-057). */
   stoppedAt: string | null;
-  /** Resume is open: stopped or halted, finished stopping, recipients not yet deleted (SA-54 §4). */
+  /** Resume is open: stopped or halted, finished stopping, recipients not yet deleted, something failed or unsent (SA-54 §4, SA-68 §6). */
   canResume: boolean;
   /**
    * Retry is open (S-056, SA-68 §6): the run finished (Sent, Stopped or Halted), recipients not yet deleted, and

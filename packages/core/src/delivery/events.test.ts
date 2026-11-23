@@ -33,6 +33,11 @@ describe('parseSesEvent (P-13 identity, infra.md §6.1)', () => {
     expect(e!.providerEventId).toMatch(/^Bounce:msg-1:[0-9a-f-]+-000000$/);
   });
 
+  it.each(['bcc_copy', 'completion', 'api_key_expiry'])('a %s bounce (system mail, no delivery id) blacklists the address and names no delivery (S-058, S-081, IE-59)', (kind) => {
+    const [e] = events('bounce@simulator.amazonses.com', { kind, campaign: '9' });
+    expect(e).toMatchObject({ type: 'Bounce', kind, deliveryId: null, blacklist: [{ address: 'bounce@simulator.amazonses.com', reason: 'hard_bounce' }] });
+  });
+
   it('a soft bounce blacklists nothing', () => {
     const [e] = events('transientbounce@simulator.amazonses.com');
     expect(e).toMatchObject({ errorCode: 'soft_bounce', blacklist: [] });
