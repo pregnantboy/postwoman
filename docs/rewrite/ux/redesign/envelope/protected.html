@@ -189,10 +189,10 @@
       <div class="letter__tools">
         <div class="tool__row">
           <a class="btn" href="#test" aria-describedby="test-line"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
-          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="done done-changed test"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+          <button class="btn btn--primary" type="button" data-show="done done-changed test"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
         </div>
         <p class="tool__line why" id="send-why" data-hide="done done-changed test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
-        <p class="tool__line why" data-show="done done-changed test">Send a test first, or say you’ll skip it.</p>
         <p class="tool__line" id="test-line" data-hide="done-changed">No test sent yet. Recommended.</p>
         <p class="tool__line" data-show="done-changed">Changed since your last test (10:42 am SGT)</p>
       </div>

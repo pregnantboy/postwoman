@@ -62,10 +62,10 @@ PAGE = f'''<main id="main" class="container">
       <div class="letter__tools">
         <div class="tool__row">
           <a class="btn" href="#test" aria-describedby="test-line">{EYE}Preview and test</a>
-          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why">{PLANE}Send</button>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{HASFILE}">{PLANE}Send</button>
+          <button class="btn btn--primary" type="button" data-show="{HASFILE}">{PLANE}Send</button>
         </div>
         <p class="tool__line why" id="send-why" data-hide="done done-changed test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
-        <p class="tool__line why" data-show="done done-changed test">Send a test first, or say you’ll skip it.</p>
         <p class="tool__line" id="test-line" data-hide="done-changed">No test sent yet. Recommended.</p>
         <p class="tool__line" data-show="done-changed">Changed since your last test (10:42 am SGT)</p>
       </div>
