@@ -45,7 +45,7 @@ Status: **draft for PM-16.**
 
 **Ruling proposed.** The browser encrypts and uploads a **protected file** through the existing presigned PUT. For a campaign
 with `kind = 'protected'`, `jobs:import` reads that file, writes one `protected_messages` row per data row, and writes
-`import_rows` whose params are exactly `{ recipient, protectedlink }`, with `protectedlink = <APP_ORIGIN>/p/<id>`. The import's
+`import_rows` whose params are exactly `{ recipient, protectedlink }`, with `protectedlink = <APP_ORIGIN>/p?id=<id>`. The import's
 `columns` are `['recipient', 'protectedlink']`. From there nothing is new: review, suppressions, dedupe, the allowlist, test send,
 send, Resume, retry, events, the report and redaction treat it as a CSV campaign. Message A is filled by `template()` like any body.
 
@@ -109,7 +109,9 @@ standard-issue laptop. One derivation per row, so at ~200 ms per row:
 
 The officer must keep the tab open throughout (the file is built in memory). So: encryption runs in a pool of
 `min(navigator.hardwareConcurrency - 1, 4)` dedicated Workers (D-023's Worker, one per core), the page shows rows done and an
-estimate, and Cancel discards everything. A cap on rows is Q-P2. Lowering iterations would trade the offline guess cost (only
+estimate, and Cancel discards everything. Encryption can outlast the 30-minute idle timeout with no request in between (IE-59), so
+while it runs the page sends the D-059 activity ping (`POST /api/auth/session`) every 5 minutes, and it presigns only once
+encryption has finished (presigned URLs last 300 s). A cap on rows is Q-P2. Lowering iterations would trade the offline guess cost (only
 relevant if the database leaks) for officer time; D-023 chose 600k, and the unlock limit (§6) is the main online defence.
 
 ### 4.3 Protected file (what the browser uploads)
@@ -168,16 +170,16 @@ these tests only.
 
 | Route | Answer |
 |---|---|
-| `GET /p/:id` | The unlock page (§6.3). Same page for any id, so it says nothing about whether the id exists. `Cache-Control: no-store`, `Referrer-Policy: no-referrer` |
-| `GET /api/protected/:id` | 200 `{ kdf: { alg, iterations, salt } }`; 404 `not_found` for an unknown id or a malformed one. Per-IP limited |
-| `POST /api/protected/:id { key }` (`key` = b64url of 32 bytes) | 200 `{ payload }`; 403 `wrong_password { triesLeft }`; 429 `locked { retryAt }` or 429 `rate_limited { retryAt }`; 404 `not_found` |
+| `GET /p?id=` | The unlock page (§6.3). Same page for any id, so it says nothing about whether the id exists. `Cache-Control: no-store`, `Referrer-Policy: no-referrer` |
+| `POST /api/protected/kdf { id }` | 200 `{ kdf: { alg, iterations, salt } }`; 404 `not_found` for an unknown id or a malformed one |
+| `POST /api/protected/unlock { id, key }` (`key` = b64url of 32 bytes) | 200 `{ payload }`; 403 `wrong_password { triesLeft }`; 429 `locked { retryAt }` or 429 `rate_limited { retryAt }`; 404 `not_found` |
 
 - The verifier check is `timingSafeEqual(sha256(key), password_hash)`. Reads use the writer (arch §5.4: citizen routes).
 - `protected_messages` rows are found by id alone. The campaign's state doesn't matter: a soft-deleted or redacted campaign's
   links keep working (D-049).
-- Logs: request bodies (the key) are never logged (arch §4.2). The id in the path may be logged, as IE-58 item 7 says: it
-  opens nothing without the password, and WAF logs record paths anyway. No metric label or audit row carries an id, key,
-  verifier or payload.
+- **The id never appears in a path** (IE-59): WAF logs keep URI paths for up to 400 days and mask only query strings, so
+  the email link carries it as `?id=` (as `/unsubscribe?t=`, D-147 (1)) and both API calls in the JSON body. pino already
+  drops query strings and bodies on citizen routes (arch §4.2). No metric label or audit row carries an id, key, verifier or payload.
 - No audit rows (citizen reads, as unsubscribe page views). Metrics: `protected_unlock{result=ok|wrong|locked|rate_limited|not_found}`.
 
 ### 6.2 Limits (D-023), in Redis, OTP-style Lua (arch §5.1)
@@ -186,9 +188,10 @@ these tests only.
   its expiry; else `INCR` tries (TTL 15 min from the first try); if tries now exceed 5, set the lock key for 15 minutes and
   answer 429 `locked`. Only then compare. A correct key deletes the tries key. Spending the try before the compare means 100
   parallel guesses still get only 5 compares (legacy OTP read-compare-write let them share a try, arch §5.1).
-- **Per IP:** failed tries (403 and 404) per IP, fixed 15-minute window, limit 100: `rl:unlock:fail:ip:<ip>`. Successes
-  don't count, so citizens behind one mobile-carrier NAT opening their own mail aren't blocked. `GET /api/protected/:id` per IP,
-  limit 300 per 15 minutes: `rl:unlock:kdf:ip:<ip>`. Both answer 429 `rate_limited`. The WAF rate rule in front is IE-58's.
+- **Per IP:** failed tries (unlock 403 and 404, and kdf 404) per IP, fixed 15-minute window, limit 300, as unsubscribe's
+  (IE-59): `rl:unlock:fail:ip:<ip>`, 429 `rate_limited`. Successes don't count, so citizens behind one carrier NAT, or staff
+  behind one agency gateway opening their payslips, aren't blocked; the per-message lock already bounds guessing. The WAF
+  rate rule in front is IE-58's.
 - What this buys: one message gets at most 5 guesses per 15 minutes, 480 a day. A date of birth alone (about 36,500 values)
   falls in about 76 days of continuous guessing by someone holding the link; DOB plus 4 NRIC characters doesn't fall in any
   useful time. Known cost, accepted in D-023: anyone with a forwarded link can lock the citizen out for 15 minutes at a time.
@@ -197,13 +200,13 @@ these tests only.
 ### 6.3 The page
 
 - **Not the officer SPA.** A separate small Vite entry (`apps/web/unlock.html` + its own script), served by the api for
-  `/p/:id`, so citizens don't download the officer app (home JS 144.7 of 150 kB) and nothing is added to it. PBKDF2 runs in a
+  `/p`, so citizens don't download the officer app (home JS 144.7 of 150 kB) and nothing is added to it. PBKDF2 runs in a
   dedicated Worker so the page stays responsive on slow phones. FE-133 confirms the entry and its size (IE-60).
 - States (UX-71): password form; deriving ("Opening your message…"); wrong password with tries left; locked until a time
   (SGT); 429 rate limited ("Wait a few minutes, then try again", D-148 (3)); link not found; the message.
 - **Showing the message:** the decrypted HTML is sanitised again with the shared allowlist (as legacy re-sanitised), then shown
   in `<iframe sandbox="" srcdoc>` (no scripts, opaque origin), like the email preview (arch §8.2). The page's CSP:
-  `default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src <the preview's img-src> <FILES_PUBLIC_ORIGIN>; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
+  `default-src 'none'; script-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' <the preview's img-src> <FILES_PUBLIC_ORIGIN>; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`
   (a `srcdoc` frame inherits it; `FILES_PUBLIC_ORIGIN` is SA-67's uploaded-image origin).
 - Above the message, the S-072 notice: only trust links that end in `.gov.sg`, and don't share this page's link.
 
@@ -268,7 +271,7 @@ Dropping `recipient` is a data-minimisation call: the unlock needs only the id, 
   exactly `recipient,id,salt,iterations,verifier,payload` (mocked e2e inspects the PUT body's first line and every API body).
 - M3 A protected campaign's import refuses any other header, including one with `password`, before writing a row (`protected_format`).
 - M4 A protected campaign's `import_rows.params` keys are exactly `recipient` and `protectedlink`, and the link is
-  `<APP_ORIGIN>/p/<id>` of a `protected_messages` row of the same import.
+  `<APP_ORIGIN>/p?id=<id>` of a `protected_messages` row of the same import.
 - M5 Superseding or failing an import deletes its `protected_messages`; redaction and campaign deletion of a sent campaign never do.
 - M6 A protected campaign can't target a list (`list_not_allowed`), and `kind` can't change after create.
 - M7 Test and send are blocked without `{{protectedlink}}` in the body, and with any field other than `recipient` or
@@ -276,8 +279,8 @@ Dropping `recipient` is a data-minimisation call: the unlock needs only the id, 
 - M8 A new upload on a tested protected campaign makes the test status `changed`.
 - M9 Unlock: unknown id and malformed id both 404; a wrong key is 403 with `triesLeft`; the 6th try within 15 minutes is 429
   `locked` even if correct; 100 parallel wrong keys produce exactly 5 compares; a correct key resets the count.
-- M10 Per-IP: the 101st failed unlock from one IP in 15 minutes is 429; successful unlocks don't count.
-- M11 No log line contains a key, verifier or payload, and no metric label or audit row a message id (pino test on `POST /api/protected/:id`).
+- M10 Per-IP: the 301st failed try from one IP in 15 minutes is 429; successful unlocks and kdf reads don't count.
+- M11 No URL path, log line, metric label or audit row contains a message id, key, verifier or payload (pino test on both `POST` routes and `GET /p?id=`).
 - M12 The unlock page renders the message only inside a `sandbox=""` iframe, after the allowlist sanitiser; a `<script>` or
   `onerror` in a payload never runs (e2e with a crafted payload).
 - M13 The unlock page loads none of the officer SPA's chunks.
