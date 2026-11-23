@@ -25,6 +25,7 @@ export type TestBlockerCode =
   | 'reply_to_invalid'
   | 'template_invalid'
   | 'image_host_not_allowed' // an <img> not on IMAGE_HOSTS over https (S-033, D-134 (1))
+  | 'fallback_in_attribute' // a {{field|fallback}} in a link address or image source: text only (D-160 (2))
   | 'recipients_needed' // the message has fields and there is no checked file (D-086)
   | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
   | 'field_missing' // a message field isn't a column in the file (D-083)
@@ -36,7 +37,12 @@ export interface TestBlocker {
   field?: string;
   /** For image_host_not_allowed: the first foreign image's host; absent if it isn't a web address. */
   host?: string;
+  /** For fallback_in_attribute: the first one, as written ("|x"), and where. */
+  fallback?: string;
+  place?: 'link' | 'image';
 }
+/** fallback_in_attribute's fix, for the page's blocker lists (D-160 (2); final copy from UX-72). */
+export const attributeFallbackFix = (fallback: string, place: 'link' | 'image') => `Fallbacks work in text only. Remove "${fallback}" from this ${place}.`;
 /** 409 when the test is blocked. */
 export interface TestBlockedBody {
   code: 'test_blocked';

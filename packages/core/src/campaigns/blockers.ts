@@ -1,5 +1,5 @@
 import { imageHost, isAllowedImageSrc, SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type RecipientsTarget, type SendBlocker } from '@postwoman/contracts';
-import { imageSrcs } from '@postwoman/templating';
+import { attributeFallback, imageSrcs } from '@postwoman/templating';
 import { emailRenderer } from '@postwoman/templating/template';
 import { plainText } from '@postwoman/templating/theme';
 import type { DbWriter } from '../db/index.js';
@@ -38,6 +38,9 @@ function messageBlockers(message: CampaignMessage): SendBlocker[] {
     const host = imageHost(foreign);
     out.push({ code: 'image_host_not_allowed', ...(host && { host }) });
   }
+  // D-160 (2): fallbacks work in text only; a save keeps one in a link or image source so this can say so.
+  const fallback = attributeFallback(message.bodyHtml ?? '');
+  if (fallback) out.push({ code: 'fallback_in_attribute', ...fallback });
   return out;
 }
 

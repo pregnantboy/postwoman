@@ -31,6 +31,12 @@ describe('isAllowedImageSrc and imageSrcProblem (S-033)', () => {
     ['mailto:a@b.sg', false, NOT_WEB],
     ['', false, NOT_WEB],
     ['{{photo}}x', false, NOT_WEB],
+    // D-160 (2): a {{field|fallback}} src is the fallback_in_attribute blocker's, not an image problem.
+    ['{{photo|https://file.go.gov.sg/p.png}}', true, null],
+    ['{{photo|"x}}', false, NOT_WEB],
+    ['{{photo|<x}}', false, NOT_WEB],
+    ['{{photo|`x}}', false, NOT_WEB],
+    ['{{photo|{x}}', false, NOT_WEB],
   ])('%j: allowed %s', (src, allowed, problem) => {
     expect(isAllowedImageSrc(src)).toBe(allowed);
     expect(imageSrcProblem(src)).toBe(problem);
@@ -38,6 +44,7 @@ describe('isAllowedImageSrc and imageSrcProblem (S-033)', () => {
 
   it('the renderer turns the field exception off: a filled field is judged as a URL', () => {
     expect(isAllowedImageSrc('{{photo}}', { field: false })).toBe(false);
+    expect(isAllowedImageSrc('{{photo|https://file.go.gov.sg/p.png}}', { field: false })).toBe(false);
     expect(isAllowedImageSrc('cid:logo', { field: false })).toBe(true);
     expect(isAllowedImageSrc('https://file.for.sg/p.png', { field: false })).toBe(true);
   });

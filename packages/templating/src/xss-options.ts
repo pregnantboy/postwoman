@@ -9,7 +9,9 @@ const { getDefaultCSSWhiteList, safeAttrValue } = xss;
 // survive save (legacy :68-69 had none on th); and a style declaration with url( is dropped
 // (D-068; legacy kept e.g. background:url(...), which loads remote content). The api applies
 // this on save and the editor's property test runs against it, so there is one allowlist.
-const KEYWORD_REGEX = /^{{\s*?\w+\s*?}}$/;
+// A whole-value {{field}}, or {{field|fallback}} (S-038) so a save keeps it for the D-160 blocker; the
+// fallback can't hold a quote, < >, backtick or brace, so the kept value can't leave its attribute.
+export const KEYWORD_REGEX = /^{{\s*?\w+\s*?(\|[^{}"'<>`]*)?}}$/;
 const isCid = (url: string) => url.startsWith('cid:');
 const DEFAULT_EMAIL_ATTRS = ['style'];
 

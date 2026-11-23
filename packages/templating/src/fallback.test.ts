@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emailTemplateClient } from './index.js';
+import { attributeFallback, emailTemplateClient } from './index.js';
 import { emailRenderer } from './template.js';
 
 // S-038 (D-025): {{field|fallback}}. legacy-parity.test.ts proves templates without a | still give legacy's bytes.
@@ -32,5 +32,23 @@ describe('S-038 fallback values', () => {
   it('checks the field name as before', () => {
     expect(() => t('{{|there}}')).toThrow('Blank template variable');
     expect(() => t('{{first-name|there}}')).toThrow('Invalid characters in the keyword: {{first-name}}');
+  });
+});
+
+describe('D-160 (2): a fallback in a link address or image source', () => {
+  it('survives a save instead of being stripped', () => {
+    const html = '<p><a href="{{form_url|https://go.gov.sg/x}}">go</a><img src="{{ img | x }}"></p>';
+    expect(emailTemplateClient.filterXSS(html)).toBe(html);
+  });
+
+  it('can never break out of its attribute: a quote or < in the fallback is stripped as before', () => {
+    expect(emailTemplateClient.filterXSS(`<a href='{{u|" onclick="x}}'>go</a>`)).toBe('<a href>go</a>');
+    expect(emailTemplateClient.filterXSS('<img src="{{u|<b>}}">')).toBe('<img src>');
+  });
+
+  it('is found as "|fallback" with where, the first one only; text fallbacks are not', () => {
+    expect(attributeFallback('<a href="{{form_url| https://go.gov.sg/x }}">go</a><img src="{{img|y}}">')).toEqual({ fallback: '|https://go.gov.sg/x', place: 'link' });
+    expect(attributeFallback('<p>{{name|there}}</p><img src="{{img|}}">')).toEqual({ fallback: '|', place: 'image' });
+    expect(attributeFallback('<p title="{{a|b}}">{{name|there}}</p><a href="{{form_url}}">go</a>')).toBeNull();
   });
 });

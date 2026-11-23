@@ -8,6 +8,7 @@ describe('flaggedImage (S-033, D-134 (4), D-140 (3))', () => {
     expect(flaggedImage(document, 'data:image/png;base64,AA')?.textContent).toBe('Image without a web address');
   });
   it('leaves allowed, field-only and empty srcs alone, as the blocker does', () => {
-    for (const src of ['https://file.go.gov.sg/a.png', '{{photo}}', '', '   ']) expect(flaggedImage(document, src)).toBeNull();
+    // A {{photo|x}} src is the fallback_in_attribute blocker's instead (D-160 (2)).
+    for (const src of ['https://file.go.gov.sg/a.png', '{{photo}}', '{{photo|x}}', '', '   ']) expect(flaggedImage(document, src)).toBeNull();
   });
 });

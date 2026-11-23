@@ -438,6 +438,24 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
 
 // S-033 (D-134 (1), (2)): test-send checks the stored body, including one saved before the check
 // (stored here with SQL), and the renderer removes any foreign image a row value adds (row R).
+describe('D-160 (2): a fallback in a link address is kept on save and blocks', () => {
+  it('saves {{field|x}} in an href as typed, then refuses the test with the fallback and where', async () => {
+    const api = await as(a);
+    const link = '<a href="{{form_url|https://go.gov.sg/x}}">Form</a>';
+    const { id, version } = await draft(api, { bodyHtml: BODY + link });
+    await readyFile(id);
+    expect(await q(`SELECT body_html FROM email_templates WHERE campaign_id = $1`, [id])).toEqual([{ body_html: BODY + link }]);
+    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      code: 'test_blocked',
+      message: expect.any(String),
+      blockers: [{ code: 'fallback_in_attribute', fallback: '|https://go.gov.sg/x', place: 'link' }],
+    });
+    expect(mail).toHaveLength(0);
+  });
+});
+
 describe('S-033 allowed image hosts on test-send', () => {
   it('S-033: sends a body with an image from every allowed host', async () => {
     const api = await as(a);
