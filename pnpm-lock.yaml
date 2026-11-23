@@ -63,6 +63,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@postwoman/crypto-protected':
+        specifier: workspace:*
+        version: link:../../packages/crypto-protected
       '@postwoman/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
@@ -211,6 +214,9 @@ importers:
       '@postwoman/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@postwoman/crypto-protected':
+        specifier: workspace:*
+        version: link:../crypto-protected
       '@postwoman/templating':
         specifier: workspace:*
         version: link:../templating

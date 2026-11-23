@@ -12,6 +12,7 @@ import { recipientRoutes } from './recipients.js';
 import { runRoutes } from './run.js';
 import { sendRoutes } from './send.js';
 import { transactionalRoutes } from './transactional.js';
+import { protectedRoutes } from './protected.js';
 import { serveSpa } from './spa.js';
 import { unsubscribeRoutes } from './unsubscribe.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
@@ -105,6 +106,7 @@ export function createApp({
       tokenKeys: auth.config.UNSUBSCRIBE_TOKEN_KEYS,
       links: { contact: auth.config.CONTACT_URL, terms: auth.config.TERMS_URL, privacy: auth.config.PRIVACY_URL },
     });
+    protectedRoutes(app, { db: auth.db, redis: auth.redis, spaDir: spa?.dir });
   }
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.

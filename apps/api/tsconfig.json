@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
-  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/contracts" }, { "path": "../../packages/testkit" }]
+  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/contracts" }, { "path": "../../packages/testkit" }, { "path": "../../packages/crypto-protected" }]
 }
