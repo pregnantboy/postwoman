@@ -744,8 +744,9 @@ unlock page. Neither is a D-075 budget today; both are reported from wave 3 on.
 for the same file that measures **144.3 kB** in the gate. Nothing grew: the two numbers come from different methods.
 - **The gate** (`apps/web/e2e/editor.spec.ts:367-399`, D-075) gzips each script the browser loads on `/` with Node's
   `gzipSync` (level 6) and divides by **1024** against `150 * 1024`. Every figure in §1.2 uses this method.
-- **The vite log** uses its own gzip and divides by **1000**. On this file it reads about 3.4% higher than the gate:
-  149.24 for 147,797 bytes (Node level 6; level 9 gives 147,542). Vite's 149.07 at 11ed919 was the same file I measured
+- **The vite log** comes from rolldown's native reporter. It divides by **1000** (its raw 469.43 kB is the file's 469,435
+  bytes) and uses its own, weaker gzip: about 149,240 bytes, where Node level 6 gives 147,797 and level 9 gives 147,542.
+  The two effects together make it read about 3.4% above the gate. Vite's 149.07 at 11ed919 was the same file I measured
   as 144.2. **Don't plan against the vite log.** Its 150 sits at about 145 in the gate.
 - At de537a5: home JS **144.7 kB** (entry 144.3 + runtime 0.4), **5.3 kB left**; editor chunk 142.5 (vite log 147.54). 3ff87ed's
   +0.09 kB is real and included.
