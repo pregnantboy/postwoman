@@ -121,6 +121,9 @@ export function themedFor(
 }
 
 const PLACEHOLDER = 'display:inline-block;padding:24px 16px;border:1px dashed #9aa3b5;border-radius:4px;color:#4a5468;font-size:14px;';
+// flagged-image.ts's box (editor.css .img-flag): dashed danger border and text, the alert icon, the file name.
+const FLAGGED = 'display:inline-flex;align-items:center;gap:8px;height:96px;padding:0 24px;border:1.5px dashed #a12a1c;border-radius:4px;background:#fbe9e6;color:#a12a1c;font-weight:600;font-size:14px;vertical-align:middle;';
+const ALERT = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 // With no recipients file, each field shows as a {{name}} chip (campaign-page.html "mail-tokens"). A
@@ -157,8 +160,9 @@ export async function previewEmail(
   // An uploaded image that isn't ready yet is its name in a box, not a broken image (UX-72): its URL is 403 until clean.
   let html = themed.html;
   for (const img of await uploads.unreadyImages(deps.db, input.campaignId, draft.message.bodyHtml ?? '', { files: deps.filesOrigin, app: deps.appOrigin })) {
-    const label = img.status === 'pending' ? `${img.name}: Checking for viruses…` : (img.name ?? 'This image can’t be used');
-    html = html.replace(new RegExp(`<img\\b[^>]*\\bsrc="${img.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`, 'g'), () => `<span style="${PLACEHOLDER}">${esc(label)}</span>`);
+    // Checking is the editor placeholder's neutral box and words; a failed or someone else's image is its flagged box.
+    const box = img.status === 'pending' ? `<span style="${PLACEHOLDER}">Checking ${esc(img.name ?? 'the image')} for viruses…</span>` : `<span style="${FLAGGED}">${ALERT}${esc(img.name ?? 'This image can’t be used')}</span>`;
+    html = html.replace(new RegExp(`<img\\b[^>]*\\bsrc="${img.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`, 'g'), () => box);
   }
   return { subject: themed.subject, preheader: themed.preheader, html, row: row && { rowNo: row.rowNo, recipient: row.recipient } };
 }

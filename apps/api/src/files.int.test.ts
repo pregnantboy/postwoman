@@ -126,8 +126,12 @@ describe('test send blockers (SA-67 §7, M17)', () => {
     expect(((await blocked.json()) as { blockers: unknown[] }).blockers).toEqual([{ code: 'file_checking', fileId: up.fileId, name: 'crest.png' }]);
     // While checking, the preview shows the file's name in a box, never the image's (403) URL (UX-72).
     const pending = await (await api('GET', `/api/campaigns/${id}/preview.html`)).text();
-    expect(pending).toContain('crest.png: Checking for viruses…');
+    expect(pending).toContain('Checking crest.png for viruses…');
     expect(pending).not.toContain(up.publicUrl);
+    await q(`UPDATE files SET status = 'infected' WHERE id = $1`, [up.fileId]);
+    const flagged = await (await api('GET', `/api/campaigns/${id}/preview.html`)).text();
+    expect(flagged).toMatch(/border:1\.5px dashed #a12a1c[^>]*><svg[^]*<\/svg>crest\.png<\/span>/);
+    await q(`UPDATE files SET status = 'pending' WHERE id = $1`, [up.fileId]);
     await q(`UPDATE files SET status = 'ready' WHERE id = $1`, [up.fileId]);
     const ok = await api('POST', `/api/campaigns/${id}/test-send`, { version, to: ['a@moh.gov.sg'] });
     expect(ok.status).toBe(200);
