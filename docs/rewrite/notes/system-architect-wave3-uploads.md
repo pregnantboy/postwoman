@@ -173,6 +173,8 @@ refused in the browser before upload and by the api (400 `fields`).
   - `file_unusable { name?, reason: 'infected' | 'unsupported' | 'wrong_type' | 'scan_failed' | 'abandoned' | 'removed' | 'not_found' }`.
     `not_found` covers an unknown id and another officer's file (one answer, as the 404 rule), so pasting a colleague's file
     link asks the officer to upload their own copy.
+  Both carry `fileId` (FE-139, accepted): the id is already in the officer's own body, so the page names each file from its
+  link text or alt text; for `not_found` it is only the pasted id echoed back, with no name or status.
 - A field value holding a files URL (a per-recipient image) is judged by the renderer's pattern only; if that file isn't clean,
   CloudFront answers 403 and the image doesn't show, as with any broken image.
 - `messageHash` is unchanged. The body holds each file's URL, every upload is a new id, and an object is never overwritten,
