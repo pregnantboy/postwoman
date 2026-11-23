@@ -1,7 +1,7 @@
-import { startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { sesEvents, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type SendQueue } from '../index.js';
-import { finishIfDone, finishRun, haltIfOver, materialise, redact, resumeCampaign, runStatus, stopCampaign, stopRun } from './index.js';
+import { applyEvents, finishIfDone, finishRun, haltIfOver, materialise, parseSesEvent, redact, resumeCampaign, runStatus, stopCampaign, stopRun } from './index.js';
 
 // Stop, auto-halt and resume (S-055, S-057; SA-54 §3-§5, D-147) against real Postgres; the send queue is a recorder.
 let pgc: TestPostgres;
@@ -226,7 +226,7 @@ describe('Resume (SA-54 §4)', () => {
       { kind: 'retry', status: 'materialising', recipient_count: 100, halt_base_hard: 12, halt_base_sent: 40 },
     ]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
-    expect((await audits(campaign)).at(-1)).toEqual({ action: 'campaign.resumed', actor_user_id: String(owner), actor_ip: by.ip, details: { runId, fromRunId: run } });
+    expect((await audits(campaign)).at(-1)).toEqual({ action: 'campaign.resumed', actor_user_id: String(owner), actor_ip: by.ip, details: { runId, fromRunId: run, includeUnconfirmed: false } });
     await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ code: 'not_resumable' });
   });
 });
@@ -387,6 +387,34 @@ describe('retry errored (S-056, SA-68 §6)', () => {
       { kind: 'retry', n: 1 },
     ]);
     expect(await q(`SELECT status FROM campaigns WHERE id = $1`, [campaign])).toEqual([{ status: 'sending' }]);
+  });
+
+  it('unconfirmed rows go only when asked (D-164 Q-A5): the run keeps the choice, so materialise re-runs pick the same set', async () => {
+    const { campaign, run } = await sent(10, { 2: 'unconfirmed', 3: 'unconfirmed', 4: 'rejected' });
+    await expect(resumeCampaign(app.db, { campaignId: campaign, ...as(owner) })).rejects.toMatchObject({ code: 'nothing_to_retry' });
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner), includeUnconfirmed: true });
+    expect(await q(`SELECT include_unconfirmed FROM campaign_runs WHERE id = $1`, [runId])).toEqual([{ include_unconfirmed: true }]);
+    expect((await audits(campaign)).at(-1)).toMatchObject({ action: 'campaign.resumed', details: { runId, fromRunId: run, includeUnconfirmed: true } });
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    await materialise({ db: app.db, send, chunkSize: 50 }, runId);
+    expect(await statuses(run)).toEqual({ accepted: 7, queued: 2, rejected: 1 });
+    expect(await q(`SELECT queued_count FROM campaign_runs WHERE id = $1`, [runId])).toEqual([{ queued_count: 2 }]);
+  });
+
+  it('a late Delivery for an unconfirmed row racing its retry ends one way: delivered and left, or re-queued and the event dropped', async () => {
+    const { campaign, run } = await sent(10, { 2: 'unconfirmed' });
+    const [{ id }] = await q(`UPDATE deliveries SET provider_message_id = 'msg-late' WHERE first_run_id = $1 AND import_row_no = 2 RETURNING id`, [run]);
+    const delivery = sesEvents({
+      messageId: 'msg-late', receivedAt: new Date().toISOString(), from: 'info@mail.postman.gov.sg', to: [`c${campaign}r2@example.com`], cc: [], bcc: [], replyTo: [], subject: 's', headers: [],
+      tags: [{ Name: 'delivery_id', Value: String(id) }, { Name: 'run_id', Value: String(run) }], configurationSet: 'pw-local-tracking',
+    }).map((e) => parseSesEvent(JSON.stringify(e))).filter((e) => e.type === 'Delivery');
+    const { runId } = await resumeCampaign(app.db, { campaignId: campaign, ...as(owner), includeUnconfirmed: true });
+    await Promise.all([applyEvents(app.db, delivery), materialise({ db: app.db, send, chunkSize: 50 }, runId)]);
+    const [row] = await q(`SELECT status, active_run_id FROM deliveries WHERE id = $1`, [id]);
+    expect([{ status: 'delivered', active_run_id: String(run) }, { status: 'queued', active_run_id: String(runId) }]).toContainEqual(row);
+    // Counters are the rows either way (R30).
+    const [c] = await q(`SELECT sum(delivered)::int delivered, sum(unconfirmed)::int unconfirmed FROM campaign_stats_shards WHERE campaign_id = $1`, [campaign]);
+    expect(c).toEqual(row.status === 'delivered' ? { delivered: 1, unconfirmed: 0 } : { delivered: 0, unconfirmed: 0 });
   });
 
   it('retry racing the night’s redaction ends one way: redacted and report_deleted, or a retry run and not redacted; no deadlock', async () => {

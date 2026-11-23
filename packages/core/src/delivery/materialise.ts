@@ -65,6 +65,7 @@ type Run = {
   keep_duplicates: boolean;
   target_type: string;
   mailing_list_id: string | null;
+  include_unconfirmed: boolean;
 };
 /** The run's created_at, read in SQL: a JS Date would drop its microseconds. */
 const runCreatedAt = (runId: number) => sql`(SELECT created_at FROM campaign_runs WHERE id = ${runId})`;
@@ -72,7 +73,7 @@ const runCreatedAt = (runId: number) => sql`(SELECT created_at FROM campaign_run
 /** The run, locked, so two materialise executions of one run take turns (a redelivered stalled job). */
 async function lockRun(tx: Tx, runId: number): Promise<Run | undefined> {
   const { rows } = await tx.execute(sql`
-    SELECT r.status, r.kind, r.campaign_id, r.import_id, r.queued_count, c.owner_user_id, c.keep_duplicates, c.target_type, c.mailing_list_id
+    SELECT r.status, r.kind, r.campaign_id, r.import_id, r.queued_count, r.include_unconfirmed, c.owner_user_id, c.keep_duplicates, c.target_type, c.mailing_list_id
     FROM campaign_runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = ${runId} FOR UPDATE OF r`);
   return rows[0] as Run | undefined;
 }
@@ -183,7 +184,8 @@ async function snapshotStep(db: DbWriter, runId: number): Promise<{ rows: number
  * after `last` (spreadsheet order, on the unique key) move to this run, re-checked against the blacklist and
  * unsubscribes with `classifiedRows`' joins, on the batch's own addresses (joining classifiedRows itself
  * hashed the whole import for every batch: quadratic on a 1M-row resume, SA-57): now `skipped_*`, or
- * `queued` with this run's chunk numbers. `unconfirmed`, accepted and bounced rows stay as they are (D-022).
+ * `queued` with this run's chunk numbers. Accepted and bounced rows stay as they are; `unconfirmed` ones too unless
+ * the run was asked to include them (D-022, SA-68 §6), stored on the run so a re-run picks the same set.
  * Moved rows are no longer unsent or failed, so a re-run after a crash finds only what's left; `last` only
  * saves rescanning in one execution. Locked in id order, as the ingest and the result write lock them.
  */
@@ -192,7 +194,7 @@ async function requeueBatch(tx: Tx, runId: number, run: Run, last: number, chunk
     WITH f AS (SELECT id, created_at FROM campaign_runs WHERE campaign_id = ${run.campaign_id} AND kind = 'initial'),
     pick AS (
       SELECT d.id FROM deliveries d, f WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.import_row_no > ${last}
-        AND d.status IN ('unsent', 'failed') ORDER BY d.import_row_no LIMIT ${BATCH_ROWS}),
+        AND (d.status IN ('unsent', 'failed') OR (${run.include_unconfirmed} AND d.status = 'unconfirmed')) ORDER BY d.import_row_no LIMIT ${BATCH_ROWS}),
     o AS (
       SELECT d.id, d.queued_at, d.status AS old, d.import_row_no, d.recipient FROM deliveries d, f
       WHERE d.first_run_id = f.id AND d.queued_at = f.created_at AND d.id IN (SELECT id FROM pick) ORDER BY d.id FOR UPDATE OF d),

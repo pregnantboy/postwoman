@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import { z } from 'zod';
 import { reportFilename, type CampaignRunStatus } from '@postwoman/contracts';
 import { AppError, delivery, recipients, type Db, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
@@ -72,12 +73,13 @@ export function runRoutes(app: Express, { db, dbRead, jobs }: { db: DbWriter; db
     },
   });
 
-  // Resume (S-055, D-146 (d)): a retry run over the unsent and failed rows; materialise is added after the commit.
+  // Resume and retry (S-055, S-056; D-146 (d), SA-68 §6): a retry run over the unsent and failed rows, and the
+  // unconfirmed ones when asked; materialise is added after the commit.
   route(app, {
     method: 'post', path: '/api/campaigns/:campaignId/resume', auth: 'session', access: ownCampaign,
-    params: idParam('campaignId'), query: noQuery, body: noBody,
-    handler: async ({ params }, req, res) => {
-      const { runId } = await delivery.resumeCampaign(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null });
+    params: idParam('campaignId'), query: noQuery, body: z.union([z.undefined(), z.strictObject({ includeUnconfirmed: z.boolean().optional() })]),
+    handler: async ({ params, body }, req, res) => {
+      const { runId } = await delivery.resumeCampaign(db, { campaignId: params.campaignId, owner: req.user!, ip: req.ip ?? null, includeUnconfirmed: body?.includeUnconfirmed });
       await delivery.enqueueMaterialise(jobs, runId).catch((err: unknown) => req.log.error({ err, runId }, 'could not enqueue jobs:materialise'));
       res.status(202).json(await current(params.campaignId));
     },
