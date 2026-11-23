@@ -1,5 +1,5 @@
 import type { TemplateProblem } from './templateCheck.js';
-import { imageSrcProblem, normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
+import { attributeFallbackFix, imageSrcProblem, normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
 // Things that stop a send (J5, D-067: drafts save anything, problems block sending), as the campaign
 // page's section flags (D-090, D-093, D-095; mockups/campaign-page.html "Notes for the build"). Each one
@@ -33,6 +33,8 @@ export interface BlockerInput {
   templateProblem?: TemplateProblem;
   /** The message's fields now (useTemplateCheck), so a missing-field blocker follows edits; review.fields until it loads. */
   messageFields?: string[];
+  /** The body's first {{field|x}} in a link or image source (useTemplateCheck, D-160 (2)). */
+  attributeFallback?: { fallback: string; place: 'link' | 'image' } | null;
 }
 
 /** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
@@ -52,7 +54,7 @@ export const imageProblemOf = (html: string) =>
  */
 const WHERE: Record<string, string> = { subject: ' (in the subject)', previewText: ' (in the preview text)', bodyHtml: ' (in the message)', unknown: '' };
 
-export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields }: BlockerInput): Blocker[] {
+export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields, attributeFallback }: BlockerInput): Blocker[] {
   const out: Blocker[] = [...recipientBlockers(recipients, messageFields)];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ text: 'Add a sender name', section: 'from', kind: 'todo', field: 'fromName' });
@@ -66,6 +68,8 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
   if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', section: 'message', kind: 'todo', field: 'bodyHtml' });
   const image = imageProblemOf(message.bodyHtml ?? '');
   if (image) out.push({ text: image, section: 'message', kind: 'fix', field: 'bodyHtml' });
+  // The server's fallback_in_attribute: fallbacks work in text only (D-160 (2)).
+  if (attributeFallback) out.push({ text: attributeFallbackFix(attributeFallback.fallback, attributeFallback.place), section: 'message', kind: 'fix', field: 'bodyHtml' });
   // The same check as the server's template_invalid (core campaigns/test-send.ts), on subject, preview text and body.
   if (templateProblem) {
     out.push({

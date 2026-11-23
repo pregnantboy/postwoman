@@ -14,6 +14,8 @@ export interface TemplateCheck {
   problem: TemplateProblem;
   /** The message's fields as the server derives them (lower-cased, without `recipient`); undefined while loading or if it doesn't parse. */
   fields: string[] | undefined;
+  /** The body's first {{field|x}} in a link or image source (D-160 (2)); null if none, undefined while loading. */
+  attributeFallback: { fallback: string; place: 'link' | 'image' } | null | undefined;
 }
 
 /**
@@ -27,10 +29,10 @@ export function useTemplateCheck(message: Pick<CampaignMessage, TemplateField>):
     ['bodyHtml', message.bodyHtml ?? ''],
   ];
   const key = JSON.stringify(parts);
-  const [check, setCheck] = useState<TemplateCheck>({ problem: undefined, fields: undefined });
+  const [check, setCheck] = useState<TemplateCheck>({ problem: undefined, fields: undefined, attributeFallback: undefined });
   useEffect(() => {
     let current = true;
-    void import('@postwoman/templating').then(({ emailTemplateClient }) => {
+    void import('@postwoman/templating').then(({ attributeFallback, emailTemplateClient }) => {
       if (!current) return;
       const variables = (text: string) => {
         try {
@@ -41,8 +43,9 @@ export function useTemplateCheck(message: Pick<CampaignMessage, TemplateField>):
       };
       // The verdict is the server's: all three joined. The part that fails on its own says where.
       const all = variables(parts.map(([, text]) => text).join(' '));
-      if (all) return setCheck({ problem: null, fields: all.filter((f) => f !== 'recipient') });
-      setCheck({ problem: parts.find(([, text]) => !variables(text))?.[0] ?? 'unknown', fields: undefined });
+      const fallback = attributeFallback(message.bodyHtml ?? '');
+      if (all) return setCheck({ problem: null, fields: all.filter((f) => f !== 'recipient'), attributeFallback: fallback });
+      setCheck({ problem: parts.find(([, text]) => !variables(text))?.[0] ?? 'unknown', fields: undefined, attributeFallback: fallback });
     });
     return () => {
       current = false;

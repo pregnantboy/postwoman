@@ -117,6 +117,14 @@ describe('section flags', () => {
     );
   });
 
+  it("a fallback in a link or image source flags Message, as the server's fallback_in_attribute (D-160 (2))", () => {
+    const at = (attributeFallback: BlockerInput['attributeFallback']) =>
+      blockersFor({ message: written, recipients: checked, lastTest: test('current'), attributeFallback }).map((b) => [b.section, b.kind, b.field, b.text]);
+    expect(at({ fallback: '|https://go.gov.sg/x', place: 'link' })).toEqual([['message', 'fix', 'bodyHtml', 'Fallbacks work in text only. Remove "|https://go.gov.sg/x" from this link.']]);
+    expect(at({ fallback: '|x', place: 'image' })[0]![3]).toBe('Fallbacks work in text only. Remove "|x" from this image.');
+    expect(at(null)).toEqual([]);
+  });
+
   it('test: none and changed are Recommended (never red, D-106), current is done', () => {
     expect(flags({ message: written, recipients: checked, lastTest: test('none') }).test).toBe('rec');
     expect(flags({ message: written, recipients: checked, lastTest: test('changed') }).test).toBe('rec');
