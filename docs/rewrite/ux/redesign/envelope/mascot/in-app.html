@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascot in the app - Postman</title>
+<meta name="description" content="Preview of the mascot in the app (UX-69 round 3): walking along the sending progress bar, sitting on a parcel for an empty campaign list, puzzled on the 404 page, posting a letter at Sent.">
+<meta name="states" content="preview">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../app.css">
+<style>
+  /* The walk: legs and arms swing on their fasteners, the body bobs. Off under reduced motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .walking .m-ll { animation: m-swing 0.6s ease-in-out infinite alternate; }
+    .walking .m-rl { animation: m-swing 0.6s ease-in-out infinite alternate-reverse; }
+    .walking .m-la { animation: m-swing 0.6s ease-in-out infinite alternate-reverse; }
+    .walking .m-ra { animation: m-swing 0.6s ease-in-out infinite alternate; }
+    .walking > g { animation: m-bob 0.3s ease-in-out infinite alternate; }
+    @keyframes m-swing { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+    @keyframes m-bob { to { transform: translateY(-2px); } }
+  }
+  .ia { padding-block: var(--space-xl); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
+  .ia__panel { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-lg); display: grid; gap: var(--space-sm); align-content: start; }
+  .ia__tag { font-size: var(--text-sm); color: var(--color-muted); }
+  .ia__h { font-size: var(--text-2xl); letter-spacing: -0.02em; }
+  .ia__row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-lg); align-items: center; }
+  .ia__row .btn { margin-top: var(--space-sm); }
+  .ia__run { position: relative; padding-top: 64px; }
+  .ia__walker { position: absolute; bottom: 4px; left: calc(var(--p) - 28px); }
+  progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
+  /* Sent: the arm drops the letter into the slot, once */
+  @media (prefers-reduced-motion: no-preference) {
+    .posting .m-ra { animation: m-post 900ms 300ms var(--ease-out) both; }
+    @keyframes m-post { from { transform: rotate(-150deg); } }
+  }
+  @media (max-width: 52rem) { .ia { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) { .ia__row { grid-template-columns: minmax(0, 1fr); justify-items: start; } .ia__row .mascot { width: 110px; height: auto; } }
+</style>
+</head>
+<body data-default="preview">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <filter id="pc" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.13  0 0 0 0 0.11  0 0 0 0 0.09  0.3 0 0 0 -0.11" result="g"/>
+    <feComposite in="g" in2="SourceAlpha" operator="in" result="gi"/>
+    <feMerge result="m"><feMergeNode in="SourceGraphic"/><feMergeNode in="gi"/></feMerge>
+    <feDropShadow in="m" dx="0" dy="1.6" stdDeviation="1.1" flood-color="#221d17" flood-opacity="0.3"/>
+  </filter>
+  <symbol id="m-leg" viewBox="-7 0 14 40" preserveAspectRatio="none" overflow="visible"><rect x="-6" y="0" width="12" height="34" rx="4" fill="#142045"/><path d="M-7 31h15a5 5 0 0 1 5 5v2H-7z" fill="#221d17"/></symbol>
+  <symbol id="m-arm" viewBox="-6 -4 12 40" overflow="visible"><rect x="-6" y="-4" width="12" height="32" rx="6" fill="#1f2f5c"/><circle cx="0" cy="30" r="6.5" fill="#ead9bc"/><circle cx="0" cy="0" r="1.8" fill="#dfc9a4"/></symbol>
+  <symbol id="m-body" viewBox="0 0 120 170" overflow="visible"><path d="M40 72h40q8 0 9 9l4 41q1 6-5 6H32q-6 0-5-6l4-41q1-9 9-9z" fill="#1f2f5c"/><path d="M52 72l8 14 8-14z" fill="#fffcf6"/><path d="M58 86h4v40h-4z" fill="#142045" opacity=".5"/><circle cx="60" cy="98" r="1.6" fill="#ead9bc"/><circle cx="60" cy="110" r="1.6" fill="#ead9bc"/></symbol>
+  <symbol id="m-strap" viewBox="0 0 120 170" overflow="visible"><path d="M43 72l6-2 44 50-6 4z" fill="#dfc9a4"/></symbol>
+  <symbol id="m-bag" viewBox="0 0 120 170" overflow="visible"><rect x="80" y="104" width="30" height="24" rx="3" fill="#ead9bc"/><path d="M80 107q0-3 3-3h24q3 0 3 3v8l-15 5-15-5z" fill="#dfc9a4"/><circle cx="95" cy="118" r="2.4" fill="#c8402a"/></symbol>
+  <symbol id="m-head" viewBox="0 0 120 170" overflow="visible"><rect x="55" y="62" width="10" height="12" rx="3" fill="#dfc9a4"/><circle cx="60" cy="46" r="22" fill="#ead9bc"/><path d="M38 44q2-14 22-16 20 2 22 16-6-6-22-6t-22 6z" fill="#3a3229"/><circle cx="52" cy="47" r="2.4" fill="#221d17"/><circle cx="68" cy="47" r="2.4" fill="#221d17"/><circle cx="47" cy="54" r="3.2" fill="#c8402a" opacity=".35"/><circle cx="73" cy="54" r="3.2" fill="#c8402a" opacity=".35"/><path d="M54 56q6 5 12 0" fill="none" stroke="#221d17" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="m-cap" viewBox="0 0 120 170" overflow="visible"><path d="M37 34q1-16 23-17 22 1 23 17z" fill="#1f2f5c"/><path d="M34 33h52q3 0 3 3t-3 3H34q-3 0-3-3t3-3z" fill="#142045"/><rect x="55" y="21" width="10" height="9" rx="1" fill="#fffcf6"/><rect x="57" y="23" width="6" height="5" fill="#c8402a"/></symbol>
+  <symbol id="m-head34" viewBox="0 0 120 170" overflow="visible"><rect x="56" y="62" width="10" height="12" rx="3" fill="#dfc9a4"/><ellipse cx="61" cy="46" rx="20" ry="22" fill="#ead9bc"/><path d="M41 44q3-14 21-16 18 2 19 14-7-5-20-5t-20 7z" fill="#3a3229"/><circle cx="60" cy="47" r="2.4" fill="#221d17"/><circle cx="73" cy="47" r="2.2" fill="#221d17"/><circle cx="76" cy="54" r="3" fill="#c8402a" opacity=".35"/><path d="M62 56q5 4 10 0" fill="none" stroke="#221d17" stroke-width="2" stroke-linecap="round"/><path d="M80 44q4 3 0 8" fill="#dfc9a4"/></symbol>
+  <symbol id="m-cap34" viewBox="0 0 120 170" overflow="visible"><path d="M40 34q1-16 22-17 21 1 21 17z" fill="#1f2f5c"/><path d="M42 33h48q6 0 6 3t-6 3H42q-3 0-3-3t3-3z" fill="#142045"/><rect x="62" y="21" width="9" height="9" rx="1" fill="#fffcf6"/><rect x="64" y="23" width="5" height="5" fill="#c8402a"/></symbol>
+  <symbol id="m-letter" viewBox="-12 -8 24 16" overflow="visible"><rect x="-12" y="-8" width="24" height="16" rx="1.5" fill="#fffcf6"/><path d="M-11 -7l11 8 11-8" fill="none" stroke="#8a7e6b" stroke-width="1.2"/><rect x="5" y="-6" width="5" height="5" fill="#c8402a"/></symbol>
+  <symbol id="m-slot" viewBox="0 0 60 80" overflow="visible"><rect x="0" y="10" width="60" height="70" rx="6" fill="#1f2f5c"/><path d="M0 16q0-14 30-14t30 14z" fill="#142045"/><rect x="12" y="26" width="36" height="6" rx="3" fill="#0b1330"/><rect x="18" y="44" width="24" height="16" rx="2" fill="#e8ecf5"/></symbol>
+  <symbol id="m-box" viewBox="0 0 70 50" overflow="visible"><rect x="0" y="6" width="70" height="44" rx="2" fill="#dfc9a4"/><rect x="0" y="0" width="70" height="10" rx="2" fill="#ead9bc"/><rect x="30" y="0" width="10" height="50" fill="#c8b48e"/></symbol>
+  <symbol id="m-q" viewBox="0 0 20 30" overflow="visible"><path d="M3 9q0-8 8-8t8 7q0 5-6 8-2 1-2 5h-5q0-6 4-8 4-2 4-5 0-3-3-3t-3 4z" fill="#1f2f5c"/><circle cx="9" cy="27" r="3" fill="#1f2f5c"/></symbol>
+  <symbol id="m-lock" viewBox="0 0 30 34" overflow="visible"><path d="M7 14V9a8 8 0 0 1 16 0v5" fill="none" stroke="#1f2f5c" stroke-width="4"/><rect x="2" y="13" width="26" height="20" rx="3" fill="#1f2f5c"/><circle cx="15" cy="22" r="3" fill="#fffcf6"/><rect x="14" y="23" width="2" height="6" fill="#fffcf6"/></symbol>
+</defs></svg>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a><a href="lists.html">Mailing lists</a><a href="api-keys.html">API keys</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main" class="container ia">
+  <h1 class="visually-hidden">Where the mascot goes</h1>
+  <section class="ia__panel" aria-label="Sending">
+    <p class="ia__tag">Status page, sending</p>
+    <h2 class="ia__h">Sending: 1,250 of 4,812 done</h2>
+    <div class="ia__run" style="--p: 26%">
+      <div class="ia__walker"><svg class="mascot walking" viewBox="-10 0 150 170" width="56" height="63" aria-hidden="true" focusable="false"><g class="m-body" transform="translate(0 -2)"><g transform="translate(53 124)"><g class="m-ll" style="--a: 18deg" transform="rotate(18)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="40"/></g></g><g transform="translate(67 124)"><g class="m-rl" style="--a: -16deg" transform="rotate(-16)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="40"/></g></g><g transform="translate(34 78)"><g class="m-la" style="--a: 28deg" transform="rotate(28)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g><use href="#m-body" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-strap" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-bag" filter="url(#pc)" y="0" width="120" height="170"/><g class="m-head" transform="rotate(3 60 64)"><use href="#m-head" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-cap" filter="url(#pc)" y="0" width="120" height="170"/></g><g transform="translate(86 78)"><g class="m-ra" style="--a: -24deg" transform="rotate(-24)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g></g></svg></div>
+      <progress max="4812" value="1250" aria-label="Sending progress">1,250 of 4,812 done</progress>
+    </div>
+    <p>You can leave this page. Sending carries on.</p>
+  </section>
+  <section class="ia__panel ia__empty" aria-label="No campaigns yet">
+    <p class="ia__tag">Campaign list, first use</p>
+    <div class="ia__row"><svg class="mascot " viewBox="-10 0 150 170" width="150" height="170" aria-hidden="true" focusable="false"><use href="#m-box" filter="url(#pc)" x="20" y="124" width="80" height="46"/><g class="m-body" transform="translate(0 0)"><g transform="translate(53 128)"><g class="m-ll" style="--a: 0deg" transform="rotate(0)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="24"/></g></g><g transform="translate(67 128)"><g class="m-rl" style="--a: 0deg" transform="rotate(0)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="24"/></g></g><g transform="translate(34 82)"><g class="m-la" style="--a: 24deg" transform="rotate(24)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g><use href="#m-body" filter="url(#pc)" y="4" width="120" height="170"/><use href="#m-strap" filter="url(#pc)" y="4" width="120" height="170"/><use href="#m-bag" filter="url(#pc)" y="4" width="120" height="170"/><g class="m-head" transform="rotate(-6 60 68)"><use href="#m-head" filter="url(#pc)" y="4" width="120" height="170"/><use href="#m-cap" filter="url(#pc)" y="4" width="120" height="170"/></g><g transform="translate(86 82)"><g class="m-ra" style="--a: -24deg" transform="rotate(-24)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g></g></svg><div><h2 class="ia__h">No campaigns yet</h2><button class="btn btn--primary btn--lg" type="button">Create campaign</button></div></div>
+  </section>
+  <section class="ia__panel" aria-label="Page not found">
+    <p class="ia__tag">404</p>
+    <div class="ia__row"><svg class="mascot " viewBox="-10 0 150 170" width="150" height="170" aria-hidden="true" focusable="false"><g class="m-body" transform="translate(0 0)"><g transform="translate(53 124)"><g class="m-ll" style="--a: 0deg" transform="rotate(0)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="40"/></g></g><g transform="translate(67 124)"><g class="m-rl" style="--a: 0deg" transform="rotate(0)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="40"/></g></g><g transform="translate(34 78)"><g class="m-la" style="--a: 10deg" transform="rotate(10)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g><use href="#m-body" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-strap" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-bag" filter="url(#pc)" y="0" width="120" height="170"/><g class="m-head" transform="rotate(12 60 64)"><use href="#m-head" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-cap" filter="url(#pc)" y="0" width="120" height="170"/></g><g transform="translate(86 78)"><g class="m-ra" style="--a: -160deg" transform="rotate(-160)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g><use href="#m-q" filter="url(#pc)" x="92" y="6" width="16" height="24"/></g></svg><div><h2 class="ia__h">Page not found</h2><p>Check the address, or go to the <a class="link" href="#">home page</a>.</p></div></div>
+  </section>
+  <section class="ia__panel" aria-label="Sent">
+    <p class="ia__tag">Status page, the moment it’s sent</p>
+    <div class="ia__row"><svg class="mascot posting" viewBox="-10 0 165 170" width="150" height="155" aria-hidden="true" focusable="false"><use href="#m-slot" filter="url(#pc)" x="104" y="64" width="44" height="60"/><g class="m-body" transform="translate(0 0)"><g transform="translate(53 124)"><g class="m-ll" style="--a: 0deg" transform="rotate(0)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="40"/></g></g><g transform="translate(67 124)"><g class="m-rl" style="--a: 6deg" transform="rotate(6)"><use href="#m-leg" filter="url(#pc)" x="-7.0" y="0" width="14" height="40"/></g></g><g transform="translate(34 78)"><g class="m-la" style="--a: 10deg" transform="rotate(10)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/></g></g><use href="#m-body" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-strap" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-bag" filter="url(#pc)" y="0" width="120" height="170"/><g class="m-head" transform="rotate(6 60 64)"><use href="#m-head" filter="url(#pc)" y="0" width="120" height="170"/><use href="#m-cap" filter="url(#pc)" y="0" width="120" height="170"/></g><g transform="translate(86 78)"><g class="m-ra" style="--a: -82deg" transform="rotate(-82)"><use href="#m-arm" filter="url(#pc)" x="-6.0" y="0" width="12" height="40"/><use href="#m-letter" filter="url(#pc)" x="-11" y="30" width="22" height="15"/></g></g></g></svg><div><h2 class="ia__h">Sent to 4,812 of 4,812</h2><p class="muted">Plays once when the run turns Sent on an open page, beside the postmark.</p></div></div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+</body>
+</html>
