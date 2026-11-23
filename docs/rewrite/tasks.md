@@ -1,12 +1,20 @@
 # Rewrite Plan v1 — shared task list
 
-## Resume here (2026-11-23, wave 3 planned, D-159)
+## Resume here (2026-11-24, wave 3 server work done, screens waiting on the human)
 
-- **State:** P0 waves 1 and 2 are done (D-152, D-158). Wave 3 (protected email, campaign actions and uploads, expiry reminders, landing page, docs site, sending animation and auto-update) is planned below and the team is spawned. Gate-free work runs now: design notes, cross-reviews, mockups, test-only commits, S-038. Server code waits for its note to be ruled; screen code waits for the human's go-ahead on the mockups. The landing page directions are the first human gate (PM-17).
-- **Decisions:** D-153 (process), D-154 (stack OK, fewer full runs), D-156 (copy rules for every new screen), D-159 (wave 3 scope, S-138 new, S-012/S-083 deferred).
-- **Budgets:** home JS 144.7 of 150 kB (IE-57); editor chunk 142.5 of 150 kB; CSS 15 kB; fonts 150 kB. New pages are lazy routes.
-- **Open for the launch wave:** S-005, S-102, S-111, S-052b staging run (all need the human's S-006 Pulumi staging).
-- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2, fullstack-engineer-3, fullstack-engineer-4 (D-159 (6)). The PM is reached with `SendMessage` `to: "main"`.
+- **State:** every wave 3 server range has passed SA-70: protected email (0015), uploads and GuardDuty scan (0016), retry, completion and expiry emails (0017), rename/delete/duplicate/BCC me, fallback values. Local stack runs them. Screens are not started: each waits for the human's PM-18 go-ahead.
+- **Human decisions pending:**
+  1. **PM-18 go-ahead or changes** on three surfaces, at the Wave 3 Mockups artifact (claude.ai/artifact/27V3nR786UJC1LmbhNdKbo): status page auto-update (the sending animation will be redrawn with the mascot, D-168, so approval covers the auto-update line and the animation rules, not the current letters-on-the-bar art), protected email (+ unlock "failed" state), editor uploads and campaign actions (+ system emails). Unblocks FE-128, FE-134, FE-140.
+  2. **Mascot and landing** (the human is designing these now): D-168 to D-171. The mascot is a human letter carrier; five variations are at mascot/variations.html (c0a3907). After the pick: ux-designer rebuilds it as parts + one SVG per pose + still twins, then 3 new landing directions around it (direction D, letterboxes, paused). Then UX-73 (docs site and nav), FE-144..FE-146. The landing counter question (drop, hide below a threshold, or seed with legacy's total; do API sends count) rides with the pick.
+  3. **Run `scripts/protected-timing.html`** (f963cb9) in Chrome on an agency laptop; if 10,000 rows take over about 30 min, WASM PBKDF2 follows (D-167).
+  4. Whether S-005 observability stays in the launch wave (asked, unanswered).
+- **Human's Pulumi (S-006):** infra.md §13 v0.34 lists wave 2 and wave 3 items (CloudFront `files.` and `guide.`, GuardDuty on the attachments bucket, `scan-results` queue and rule, GUIDE_URL, reminders schedule, WAF rules).
+- **After PM-18:** FE-128, FE-134, FE-140 screens; UX-74 review; SA-70 screen ranges; FE-129/135/141 fixes; IE-61 and IE-62 budgets; SA-71 sweep; PM-19 docs; PM-20 close and plan the launch wave.
+- **Launch wave (needs S-006 staging):** S-005, S-102, S-111, S-052b 500k staging run. Deferred, not dropped: S-012, S-083 (Q-002). P2s unchanged.
+- **Decisions this wave:** D-159 to D-171 (scope; fallback rulings D-160/D-162; status copy D-161; Q-I19 and GuardDuty D-163; PM-16 rulings D-164; unlock frame D-165/D-166; protected cap D-167; mascot D-168 to D-171).
+- **Budgets:** home JS 144.7 of 150 kB by the gate (never the vite log); editor chunk 142.5 of 150; CSS 10.7 of 15; landing chunk 15 kB max with its own stylesheet.
+- **Rules to keep:** shared tree, commit only your own paths; never suggest `git stash`; SVG as `<img>` ignores reduced motion in Chromium, so ship still twins via `<picture>`; hashes from `git log`.
+- **Team:** system-architect, infra-expert, ux-designer, fullstack-engineer, fullstack-engineer-2, fullstack-engineer-3, fullstack-engineer-4. The PM is reached with `SendMessage` `to: "main"`.
 
 # Wave 3 (D-159): protected email, uploads, campaign actions, landing page, docs site
 
