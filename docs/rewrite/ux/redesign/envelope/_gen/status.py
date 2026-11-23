@@ -6,8 +6,10 @@ STATES = ['loading', 'firstfail', '9a', '9a-slow', '9b', '9c', '9d', '9e', '9e-p
           'stop-confirm', 'stop-failed', 'stopping', 'stopped', 'resume-confirm', 'resume-failed', 'halting', 'halted',
           'report-downloading', 'report-deleted', 'stop-noreply',
           # UX-63 (S-054, SA-60): scheduled, change the time, cancel back to draft
-          'scheduled', 'scheduled-list', 'reschedule', 'reschedule-past', 'cancel-confirm', 'cancel-failed', 'cancel-too-late', 'reschedule-too-late']
-EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late reschedule-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
+          'scheduled', 'scheduled-list', 'reschedule', 'reschedule-past', 'cancel-confirm', 'cancel-failed', 'cancel-too-late', 'reschedule-too-late',
+          # UX-70 (S-064, S-065): Refresh pressed, and Sending as reduced motion shows it (nothing moves)
+          'refreshing', 'reduced']
+EXPAND = {'scheduled': 'reschedule reschedule-past cancel-confirm cancel-failed', '9a': 'cancel-too-late reschedule-too-late', 'stopping': 'stop-noreply', '9b': 'stop-confirm stop-failed refreshing reduced', 'stopped': 'resume-confirm resume-failed', '9e-problems': 'report-downloading report-deleted'}
 DIALOG = 'stop-confirm stop-failed resume-confirm resume-failed reschedule reschedule-past cancel-confirm cancel-failed'
 SCHED = 'scheduled scheduled-list'
 CLOCK = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
@@ -59,6 +61,19 @@ def postmark(show, cls, main, sub):
     return f'<p class="postmark {cls}" data-show="{show}">{waves}<span><span class="visually-hidden">Status: </span><strong>{main}</strong>{sub}</span></p>'
 
 
+SYNC = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5.2 5.2 0 0 0 3.4 5M3 9.5A5.2 5.2 0 0 0 12.6 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 2.5V5.3h2.8M13 13.5v-2.8h-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
+LETTER = '<svg viewBox="0 0 16 11"><rect x="0.75" y="0.75" width="14.5" height="9.5" rx="1" fill="var(--color-paper-2)" stroke="currentColor" stroke-width="1.5"/><path d="m1.5 1.5 6.5 5 6.5-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
+REFRESH = '<button class="btn btn--sm" type="button">Refresh</button>'
+# One slot under the run, above the counts it describes. Live: 5 s polls (RunStatus.tsx:23); after: 60 s for 24 h (:24-25).
+LIVE_SYNC = [('9a 9a-slow', '10:56:04'), ('9b', '10:58:05'), ('stopping', '10:58:07'), ('halting', '10:59:02')]
+AFTER_SYNC = [('9d 9e 9e-problems', '11:20:14'), ('stopped', '11:02:10'), ('halted', '11:03:40')]
+SYNC_LINE = ''.join(f'<p class="sync" data-show="{st}" data-hide="refreshing report-deleted">{SYNC}<span>Updates every 5 seconds. Updated {t} am SGT</span>{REFRESH}</p>' for st, t in LIVE_SYNC)
+SYNC_LINE += ''.join(f'<p class="sync" data-show="{st}" data-hide="report-deleted report-downloading">{SYNC}<span>Updates every minute. Updated {t} am SGT</span>{REFRESH}</p>' for st, t in AFTER_SYNC)
+SYNC_LINE += f'<p class="sync" data-show="refreshing">{SYNC}<span>Updates every 5 seconds. Updated 10:58:05 am SGT</span><button class="btn btn--sm" type="button" aria-disabled="true">{SPIN}Refreshing…</button></p>'
+# 9c and firstfail fold into the same slot and the same Refresh button.
+SYNC_LINE += f'<p class="sync note note--error" data-show="9c">{WARN}<span>Couldn’t refresh at 10:58:35 am SGT. Showing numbers from 10:58:05 am SGT. Retrying…</span>{REFRESH}</p>'
+SYNC_LINE += f'<p class="sync note note--error" data-show="firstfail">{WARN}<span>Couldn’t refresh at 10:57:03 am SGT. Retrying…</span>{REFRESH}</p>'
+
 body = f'''<main id="main" class="container">
   <div class="head">
     <a class="back link" href="list.html">Back to campaigns</a>
@@ -88,7 +103,7 @@ body = f'''<main id="main" class="container">
         {postmark(SCHED, 'postmark--live', 'Scheduled', '20 Nov 2026<br>9:00 am SGT')}
         {postmark('9a 9a-slow', 'postmark--live', 'Starting', '30 Oct 2026<br>10:56 am SGT')}
         {postmark('9b 9c', 'postmark--live', 'Sending', '30 Oct 2026<br>from 10:56 am SGT')}
-        {postmark('9d 9e', 'postmark--ok', 'Sent', '30 Oct 2026<br>11:04 am SGT')}
+        {postmark('9d', 'postmark--ok is-landing', 'Sent', '30 Oct 2026<br>11:04 am SGT')}{postmark('9e', 'postmark--ok', 'Sent', '30 Oct 2026<br>11:04 am SGT')}
         {postmark('9f', 'postmark--ok', 'Sent', '30 Oct 2026<br>10:56 am SGT')}
         {postmark('9e-problems', '', 'Sent with problems', '30 Oct 2026<br>11:04 am SGT')}
         {postmark('stopping', 'postmark--live', 'Stopping', '30 Oct 2026<br>10:58 am SGT')}
@@ -115,7 +130,7 @@ body = f'''<main id="main" class="container">
 
         <p data-show="9a 9a-slow">Sending begins in a few seconds. You can leave this page.</p>
         <p data-show="9a-slow"><strong>This is taking longer than usual.</strong> You don’t need to do anything, and nobody gets the email twice. If it’s still starting at 11:11 am SGT, <a class="link" href="#">contact us</a>.</p>
-        <progress value="1250" max="4812" aria-label="Sending progress" data-show="9b 9c">1,250 of 4,812 done</progress>
+        <div class="run" data-show="9b 9c" style="--p: 26%"><span class="flight" aria-hidden="true"><i>{LETTER}</i><i>{LETTER}</i><i>{LETTER}</i></span><progress value="1250" max="4812" aria-label="Sending progress">1,250 of 4,812 done</progress></div>
         <p data-show="9b 9c">You can leave this page. Sending carries on.</p>
         <div class="acts" data-show="9b 9c"><button class="btn" type="button">{STOP}Stop sending</button></div>
         <p data-show="stopping">No new emails go out. Emails already handed over finish in a few seconds.</p>
@@ -137,8 +152,7 @@ body = f'''<main id="main" class="container">
         <p class="muted small" data-show="report-deleted">The report and recipient details were deleted on 29 Nov 2026, 30 days after sending. The counts below stay.</p>
         <p class="muted" data-show="9d 9e 9e-problems">Results can arrive for a few hours, so numbers may still change.</p>
         <p data-show="9f">Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>
-        <p class="note note--error stale" data-show="9c">{WARN}<span>Couldn’t refresh at 10:58:35 am SGT. Showing numbers from 10:58:05 am SGT. Retrying…</span><button class="btn btn--sm" type="button">Refresh now</button></p>
-        <p class="note note--error stale" data-show="firstfail">{WARN}<span>Couldn’t refresh at 10:57:03 am SGT. Retrying…</span><button class="btn btn--sm" type="button">Refresh now</button></p>
+{SYNC_LINE}
       </div>
 
       <div class="table-card counts" data-show="9b 9c 9d 9e 9e-problems stopping stopped halting halted">
@@ -188,7 +202,6 @@ body = f'''<main id="main" class="container">
         <dt data-show="stopping stopped">Stopped</dt><dd data-show="stopping stopped">10:58 am SGT</dd>
         <dt data-show="halting halted">Halted</dt><dd data-show="halting halted">10:59 am SGT</dd>
         
-        <dt data-show="9a 9a-slow 9b 9c stopping halting">Updated</dt><dd data-show="9a 9a-slow">10:56:04 am SGT</dd><dd data-show="9b 9c">10:58:05 am SGT</dd><dd data-show="stopping">10:58:07 am SGT</dd><dd data-show="halting">10:59:02 am SGT</dd>
       </dl>
       <a class="btn btn--sm" href="#" target="_blank" rel="noopener" data-show="{SENT}">Tell us how this went<span class="visually-hidden"> (opens a form in a new tab)</span></a>
     </aside>
@@ -261,7 +274,9 @@ body = f'''<main id="main" class="container">
     </div>
   </section>
 </div>
-<script>if ('{DIALOG}'.split(' ').includes(location.hash.slice(1))) document.querySelector('main').inert = true;</script>'''
+<script>if ('{DIALOG}'.split(' ').includes(location.hash.slice(1))) document.querySelector('main').inert = true;
+  /* The app sets this from the run's status (Starting, Sending) and the last poll succeeding. */
+  if ('9a 9a-slow 9b refreshing stop-confirm stop-failed'.split(' ').includes(location.hash.slice(1) || document.body.dataset.default)) document.body.classList.add('moving');</script>'''
 
 import re
 body = re.sub(r'data-(show|hide)="([^"]*)"', lambda m: f'data-{m[1]}="' + ' '.join(t + (' ' + EXPAND[t] if t in EXPAND else '') for t in m[2].split()) + '"', body)
@@ -299,7 +314,32 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .result p { max-width: 64ch; color: var(--color-ink-2); }
   progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
   progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
-  .stale { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  /* S-065: the sync line. Not a live region; the status paragraph still announces state changes only (D-102). */
+  .sync { display: grid; grid-template-columns: auto auto auto; justify-content: start; gap: var(--space-xs) var(--space-sm); align-items: center; margin-top: var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); }
+  .sync:not(.note) { padding: var(--space-2xs) 0; }
+  .sync .icon { color: var(--color-muted); }
+  .sync.note .icon { color: var(--color-bad); }
+  .sync.note { color: var(--color-ink); }
+  .sync .btn[aria-disabled="true"] { cursor: progress; }
+  /* S-064: letters leave along the filled part of the bar; the postmark's cancellation lines flow. Decorative, aria-hidden,
+     CSS only, and only while the run is moving (Starting, Sending). 9c pauses it: we can't confirm sending is moving. */
+  .run { position: relative; padding-top: 16px; }
+  .flight { position: absolute; left: 0; top: 0; width: var(--p); height: 12px; overflow: visible; pointer-events: none; color: var(--color-accent); display: none; }
+  .flight i { position: absolute; inset: 0; }
+  .flight svg { position: absolute; left: -8px; top: 0; width: 16px; height: 11px; }
+  @media (prefers-reduced-motion: no-preference) {
+    body.moving .flight { display: block; }
+    body.moving .flight i { animation: fly 3.6s linear infinite both; }
+    body.moving .flight i:nth-child(2) { animation-delay: -1.2s; } body.moving .flight i:nth-child(3) { animation-delay: -2.4s; }
+    body.moving .postmark--live .waves path { stroke-dasharray: 6 4; animation: flow 1.2s linear infinite; }
+    .postmark.is-landing { animation: land 260ms ease-out both; }
+    @keyframes fly { 0% { transform: translateX(0); opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+    @keyframes flow { to { stroke-dashoffset: -20; } }
+    @keyframes land { from { transform: scale(1.15) rotate(-8deg); opacity: 0; } }
+  }
+  /* The reduced state draws what prefers-reduced-motion shows: Sending, still. */
+  body[data-state="reduced"] .flight { display: none !important; }
+  body[data-state="reduced"] .postmark .waves path { animation: none !important; stroke-dasharray: none !important; }
   .counts .tbl tbody th { font-weight: 600; white-space: nowrap; }
   .counts .tbl tbody th .icon { display: inline-block; vertical-align: -2px; margin-right: var(--space-xs); color: var(--color-warn); }
   .counts .means { color: var(--color-muted); font-size: var(--text-sm); }
@@ -321,6 +361,6 @@ CSS = '''  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --col
   .side dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs) var(--space-md); }
   .side dt { color: var(--color-muted); } .side dd { margin: 0; }
   @media (max-width: 60rem) { .envelope { grid-template-columns: minmax(0, 1fr); } .envelope__to, .postmark { grid-column: 1; grid-row: auto; } .postmark { justify-self: end; } .postmark .waves { display: none; } }
-  @media (max-width: 40rem) { .sheet .envelope .stamp { display: none; } .sheet__foot { flex-direction: column; } .sheet__foot .btn--primary { order: -2; } .sheet__foot .irrev { order: -3; } .counts .means { grid-row: 2; } .envelope { padding: var(--space-md); } .envelope__to .count { font-size: var(--text-4xl); } .result h2 { font-size: var(--text-2xl); } .counts .tbl tbody th { white-space: normal; } .stale { grid-template-columns: auto minmax(0, 1fr); } .stale .btn { grid-column: 2; justify-self: start; } }'''
+  @media (max-width: 40rem) { .sheet .envelope .stamp { display: none; } .sheet__foot { flex-direction: column; } .sheet__foot .btn--primary { order: -2; } .sheet__foot .irrev { order: -3; } .counts .means { grid-row: 2; } .envelope { padding: var(--space-md); } .envelope__to .count { font-size: var(--text-4xl); } .result h2 { font-size: var(--text-2xl); } .counts .tbl tbody th { white-space: normal; } .sync { grid-template-columns: auto minmax(0, 1fr); justify-content: stretch; } .sync .btn { grid-column: 2; justify-self: start; } }'''
 
 page('status.html', 'Flu jab reminder, Oct 2026: sending status', 'The status page: the envelope postmarked with the outcome, and what happened to each email, from starting to sent, stopped or halted.', STATES, '9e-problems', body, CSS)
