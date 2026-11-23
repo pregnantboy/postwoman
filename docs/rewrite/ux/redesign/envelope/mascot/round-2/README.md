@@ -1,5 +1,9 @@
 # Mascot round 2: the letter carrier as real cut paper (UX-69, D-172, D-173)
 
+**Status: the human picked c, Pop-up (D-175).** Only c is maintained from here: its animated files carry baked shadows
+(see Shadow recipe) and every root `<svg>` has a width and height. a and b stay as committed at e2d0b8f, for history; the
+generator no longer writes them.
+
 `compare.html` shows option 0 (the current flat carrier, b97bba6) beside three paper-cut directions. Each direction has a
 hero pose, the four working poses at large size and at 64 px, a landing crop, an empty state and a sending sketch. Every
 figure on the page is the real pose file in an `<img>`.
@@ -58,6 +62,37 @@ or not:
 
 Option c swaps slate for navy, so it adds no cool colour; it still uses kraft deep, bark (the strap) and blush.
 
+### Colours c actually uses (D-175, for the PM to accept)
+
+Read from the nine files in `c/poses/` and c's landing world.
+
+| Name | Hex | Status | Where |
+|---|---|---|---|
+| ink | `#221d17` | Envelope token | eyes, shadows, shading on the far half of face, body and limbs |
+| ink 2 | `#3a3229` | Envelope token | hair, shoes, mouth |
+| kraft | `#ead9bc` | Envelope token | face, ears, hands, legs |
+| kraft rule | `#dfc9a4` | Envelope token | satchel, envelope flaps, knee and elbow patches, the pop-up tab, parcel |
+| paper | `#fffcf6` | Envelope token | collar, socks, letters, badge, question mark, "z" |
+| navy | `#1f2f5c` | Envelope token | jacket, sleeves, cap crown |
+| navy deep | `#142045` | Envelope token | cap band and visor, the crease |
+| stamp red | `#c8402a` | Envelope token | satchel button, stamps on letters |
+| kraft deep | `#c8b48e` | proposed | shorts, satchel flap, the street's ground |
+| bark | `#7a5a3c` | proposed | satchel strap |
+| blush | `#e7a487` | proposed | cheeks, tongue |
+| cream | `#f4ead6` | proposed | the landing world's page (not in the pose files) |
+
+The card's cut faces are not tokens. Each one is 70 % of its face colour, computed by the generator (`darker()`):
+- `#a39783` (kraft)
+- `#9c8c72` (kraft rule)
+- `#8c7d63` (kraft deep)
+- `#b2b0ac` (paper)
+- `#152040` (navy)
+- `#0e1630` (navy deep)
+- `#28231c` (ink 2)
+- `#553e2a` (bark)
+
+I'd keep that as a rule ("a cut face is 70 % of its paper") rather than add eight tokens.
+
 ## Shadow and texture recipe
 
 - **Light:** one light source, top-left, so every shadow falls down and to the right.
@@ -69,6 +104,10 @@ Option c swaps slate for navy, so it adds no cool colour; it still uses kraft de
   - a: `dx 1.2, dy 1.8, blur 1.3`, bark deep at 38 %
   - b: `dx .8, dy 1.3, blur .8`, ink at 33 %. Tighter, like paper glued flat.
   - c: `dx 3, dy 4.5, blur 2.2`, ink at 32 %. Long, so the card stands off the page.
+- **Baked shadows in c's animated files (`wave`, `carry`, `send`):** an animated SVG in `<img>` re-rasterises whole every
+  frame, so these three files carry no filters at all. Each piece's shadow is the same cut again, offset `3, 4.5` like the
+  blurred one, unblurred, in ink at 20 %. Their `-still` twins and the still poses keep the blurred `feDropShadow`, since
+  they rasterise once. Side by side the baked shadow reads a touch crisper and is otherwise the same.
 - **Hand-cut edges:** no perfect vector curves. Each shape is a smooth curve through the midpoints of a jittered polygon,
   seeded so a rerun is byte-identical. Coordinates are rounded to half a unit in a 160 × 200 box.
 - **Torn edges (b, a's scrap and the landing strips):** the outline is walked in 3.4-unit steps with sideways noise and
@@ -88,7 +127,7 @@ Option c swaps slate for navy, so it adds no cool colour; it still uses kraft de
 | 0 Current | 1.2 to 1.5 kB a pose | | | | | | | |
 | a Kraft cut | 3.0 | 2.8 | 3.0 | 2.8 | 2.4 | 3.4 | 2.7, 2.8, 3.1 | 345 B |
 | b Torn collage | 3.2 | 3.1 | 3.3 | 3.1 | 3.0 | 3.7 | 3.0, 3.1, 3.4 | 400 B |
-| c Pop-up | 2.5 | 2.4 | 2.6 | 2.4 | 2.3 | 3.0 | 2.2, 2.4, 2.7 | 188 B |
+| c Pop-up | 2.5 | 2.4 (baked) | 2.6 (baked) | 2.4 | 2.3 | 3.0 (baked) | 2.3, 2.4, 2.7 | 188 B (stills only) |
 
 A screen loads one pose at a time, so a screen's cost is one file, 2.3 to 3.7 kB. The whole set for one direction, with its
 stills, is about 23 kB (c), 26 kB (a) or 29 kB (b), loaded only by the screens that use each pose.
@@ -119,11 +158,15 @@ size each time so nothing came from the raster cache, then again with the filter
 | a | 1.3 to 2.3 ms | 0.23 ms |
 | b | 1.1 to 1.3 ms | 0.38 ms |
 | c | 1.5 to 1.8 ms | 0.33 ms |
+| c animated, baked shadows (no filters) | 0.45 to 0.8 ms | |
 
 All three cost about what the current carrier already costs. The filters are most of it, roughly 1 to 1.6 ms a raster on
 desktop. A still pose rasterises once per size. An animated `<img>` SVG re-rasterises while it moves, for 2.4 to 3.8 s. A
 mid-range phone will be several times slower than these desktop figures; that is for fullstack-engineer to check on a
 device.
+
+c's animated files, with baked shadows, cost 0.45 to 0.8 ms a raster on the same desktop, against 1.7 to 2.0 ms for their
+filtered stills. That makes the per-frame cost about 3 to 4 times lower.
 
 ## Motion
 
@@ -170,6 +213,41 @@ because Chromium doesn't apply reduced motion inside an SVG shown as `<img>` (FE
 - **One builder with a settings table:** that is how round 1's variations came out looking alike. The rig is shared; the
   silhouette, edges, shadows and papers differ per direction.
 
-## Buildability (fullstack-engineer)
+## Buildability (fullstack-engineer, 2026-11-24, on 10cd6cc)
 
-Not checked yet. On 2026-11-24 fullstack-engineer couldn't be reached from the design session, so the questions (total bytes, filter cost on a mid-range phone, the `<picture>` swap) went to the PM to pass on. Their answer goes here.
+**Verdict:** a, b and c are all buildable, on condition that the animated files drop their filters. Measured with node
+zlib's default gzip level:
+- a: 2.33 to 3.28 kB
+- b: 2.85 to 3.57 kB
+- c: 2.15 to 2.86 kB, about 20 kB for the set
+
+`filter="url(#s)"` is applied 22 to 32 times per file.
+
+1. **Bytes: yes.** Each pose ships as a hashed asset: `import url from './x.svg?url'` into `<img>`, under `/assets/*` with
+   immutable caching (infra.md's illustration rule). That adds nothing to home JS or to the 15 kB landing chunk, so the
+   editor.spec gate isn't touched. Don't inline them.
+   - All files are over Vite's 4 kB raw inline limit. Any future 64 px file under 4 kB raw needs excluding, or Vite turns
+     it into a data URI.
+   - The landing hero loads eagerly with width and height. Empty states, 404 and sending use `loading="lazy"`.
+2. **Filter cost: conditional.** An animated `<img>` SVG re-rasterises the whole image every frame, so all the shadow
+   passes run each frame for 2.4 to 3.8 s. Keeping filters off the moving group only helps inline SVG. The phone isn't
+   measured; the engineer's estimate is 5 to 10 ms a frame on a mid-range phone, against a 16 ms frame. Required change:
+   animated files carry no filters. **Done for c:** baked shadows, see the recipe. They measure 0.45 to 0.8 ms a raster on
+   desktop. The phone check happens at build (D-174).
+3. **`<picture>` swap: yes,** as shipped here:
+   `<picture><source media="(prefers-reduced-motion: no-preference)" srcset="x.svg"><img src="x-still.svg" alt="" width=".." height=".."></picture>`.
+   - `alt=""` already hides the image from assistive tech. `aria-hidden` on the `<img>` is redundant; use one or the
+     other.
+   - Keep the in-file `@media` stop as a backup. Chromium ignores it in `<img>` (FE-142); Firefox and WebKit are untested.
+
+**Also requested:**
+- **No grain on a/wave.svg.** Moot, because a is no longer maintained (D-175). The engineer also asked whether
+  a/send-still.svg having no grain was intended: it wasn't. `send_svg()` never applied the grain pass. That is moot now too.
+- **Width and height on the root `<svg>`.** Done for c: 160 × 200, and 220 × 208 for send.
+
+**For build, not checked here:**
+- feDropShadow and in-file CSS animation in Safari, on a device.
+- Whether Chromium replays an `<img>` SVG's animation when the same URL mounts again. If it shows the end frame instead, add
+  a per-mount query string.
+- SVGO settings that keep the filter ids and the `<style>`.
+- CSP is fine (`img-src 'self'`), and the app is light-only, so there is no dark mode to handle.

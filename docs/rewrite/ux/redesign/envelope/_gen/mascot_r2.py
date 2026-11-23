@@ -174,13 +174,19 @@ class PopUp(Kraft):
     uniform, uniform2, lower = NAVY, DEEP, KRAFT3
     filters = shadows(3, 4.5, 2.2, INK, .32)
     grain = False
+    baked = False   # set while drawing an animated file (see svg())
 
     def piece(self, pts, fill, seed, big=False, f=None):
         f = f or fid(pts)
         d = blob(pts, seed, .3)
         edge = darker(fill, .7) if fill.startswith('#') else DEEP
         # thickness: the same cut, nudged down-right, in the paper's darker cut face
-        return f'<g filter="url(#{f})"><path d="{d}" fill="{edge}" transform="translate(1.3 1.7)"/><path d="{d}" fill="{fill}"/></g>'
+        card = f'<path d="{d}" fill="{edge}" transform="translate(1.3 1.7)"/><path d="{d}" fill="{fill}"/>'
+        if self.baked:
+            # An animated SVG in <img> re-rasterises whole every frame, so the moving files carry no filters: the shadow
+            # is the same cut again, offset like the blurred one and unblurred, in ink at low opacity (fullstack-engineer)
+            return f'<g><path d="{d}" fill="{INK}" opacity=".2" transform="translate(3 4.5)"/>{card}</g>'
+        return f'<g filter="url(#{f})">{card}</g>'
 
     def flat(self, pts, fill, seed):
         return f'<path d="{blob(pts, seed, .2)}" fill="{fill}"/>'
@@ -399,9 +405,17 @@ def front_arm(D, pose):
     return f'<g transform="translate(0 {dy})">{full[i:j]}</g>'
 
 
+def root(vb, w, h, style, defs):
+    # width and height give the <img> an intrinsic size before CSS sizes it (fullstack-engineer)
+    d = f'<defs>{defs}</defs>' if defs else ''
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}" width="{w}" height="{h}">{style}{d}'
+
+
 def svg(D, pose, still=False):
-    inner = figure(D, pose)
     motion = '' if still else MOTION.get(POSES[pose].get('move'), '')
+    if D.key == 'c' and motion:
+        D.baked = True
+    inner = figure(D, pose)
     style = f'<style>{motion}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>' if motion else ''
     g = inner
     if D.grain:
@@ -412,12 +426,18 @@ def svg(D, pose, still=False):
             g = f'<g filter="url(#g)">{inner}</g>'
         elif POSES[pose]['move'] == 'wave':
             g = f'<g filter="url(#g)">{figure(D, pose, arm_apart=True)}</g>{front_arm(D, pose)}'
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200">{style}<defs>{D.filters}</defs>{g}</svg>'
+    if D.key != 'c':   # a and b are frozen as committed at e2d0b8f (D-175 picked c), byte for byte
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200">{style}<defs>{D.filters}</defs>{g}</svg>'
+    out = root('0 0 160 200', 160, 200, style, '' if D.baked else D.filters) + g + '</svg>'
+    D.baked = False
+    return out
 
 
 def send_svg(D, still=False):
     """The sending moment: the postie walks with the bundle while six letters orbit and settle into an arc overhead
     (Headway's orbiting cards, as cut paper). Finite: done by 4 s; the still twin is the end state."""
+    if D.key == 'c' and not still:
+        D.baked = True
     fig = figure(D, 'carry')
     r = 100
     letters = ''.join(letter(80 + r * math.cos(math.radians(a)), 112 + r * .98 * math.sin(math.radians(a)), round((a - 270) * .5), 20, 10 + i, D)
@@ -425,8 +445,12 @@ def send_svg(D, still=False):
     motion = '' if still else (MOTION['carry'] + '.orb{transform-origin:80px 112px;animation:o 3.6s cubic-bezier(.2,.7,.2,1) .1s both}'
                                '@keyframes o{from{transform:rotate(-300deg) scale(.4);opacity:0}25%{opacity:1}}')
     style = f'<style>{motion}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>' if motion else ''
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -8 220 208">{style}<defs>{D.filters}</defs>'
-            f'{fig}<g class="orb">{letters}</g></svg>')
+    if D.key != 'c':
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -8 220 208">{style}<defs>{D.filters}</defs>'
+                f'{fig}<g class="orb">{letters}</g></svg>')
+    out = root('-30 -8 220 208', 220, 208, style, '' if D.baked else D.filters) + f'{fig}<g class="orb">{letters}</g></svg>'
+    D.baked = False
+    return out
 
 
 def gz(s):
@@ -436,6 +460,8 @@ def gz(s):
 def write():
     sizes = {}
     for k, D in DIRS.items():
+        if k != 'c':   # D-175: the human picked c; a and b stay as committed (e2d0b8f) for history
+            continue
         out = f'{OUT}/{k}/poses'
         os.makedirs(out, exist_ok=True)
         for pose in POSES:

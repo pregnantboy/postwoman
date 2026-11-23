@@ -87,7 +87,10 @@ def sizes_line(k):
     d = f'{OUT}/{k}/poses'
     g = lambda n: len(gzip.compress(open(f'{d}/{n}.svg', 'rb').read(), 9))
     parts = ', '.join(f'{t.split()[0].lower()} {g(p) / 1000:.1f}' for p, t in [('hero', 'Hero')] + WORK)
-    return f'Gzip per pose file, filters included: {parts} kB; sending sketch {g("send") / 1000:.1f} kB; filter and papers {gz(DIRS[k].filters)} B of that.'
+    line = f'Gzip per pose file, filters included: {parts} kB; sending sketch {g("send") / 1000:.1f} kB; filter and papers {gz(DIRS[k].filters)} B of that.'
+    if k == 'c':   # D-175: the picked direction's moving files are filter-free (fullstack-engineer)
+        line += ' The moving files (waving, carrying, sending) carry baked shadows and no filters; their still twins keep the blurred ones.'
+    return line
 
 
 sections = ''
