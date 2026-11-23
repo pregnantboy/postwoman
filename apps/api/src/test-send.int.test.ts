@@ -438,6 +438,24 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
 
 // S-033 (D-134 (1), (2)): test-send checks the stored body, including one saved before the check
 // (stored here with SQL), and the renderer removes any foreign image a row value adds (row R).
+describe('M7: a protected campaign takes only {{recipient}} and {{protectedlink}} (SA-66 §3.2)', () => {
+  it('blocks without the link and for any other field, fallbacks included; not also field_missing', async () => {
+    const api = await as(a);
+    const { id } = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'protected' }));
+    const { version } = await read(
+      await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'Hello {{name}}', previewText: '{{clinic|there}}', bodyHtml: '<p>Your payslip</p>' }),
+    );
+    await readyFile(id, ['recipient', 'protectedlink']);
+    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { blockers: unknown[] }).blockers).toEqual([
+      { code: 'protected_link_missing' },
+      { code: 'protected_field_not_allowed', field: 'name' },
+      { code: 'protected_field_not_allowed', field: 'clinic' },
+    ]);
+  });
+});
+
 describe('D-160 (2): a fallback in a link address is kept on save and blocks', () => {
   it('saves {{field|x}} in an href as typed, then refuses the test with the fallback and where', async () => {
     const api = await as(a);

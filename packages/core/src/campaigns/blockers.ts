@@ -1,7 +1,8 @@
 import { imageHost, isAllowedImageSrc, SENDER_NAME_PATTERN, type CampaignMessage, type RecipientsState, type RecipientsTarget, type SendBlocker } from '@postwoman/contracts';
-import { attributeFallback, imageSrcs } from '@postwoman/templating';
+import { attributeFallback, imageSrcs, protectedFieldProblems } from '@postwoman/templating';
 import { emailRenderer } from '@postwoman/templating/template';
 import { plainText } from '@postwoman/templating/theme';
+import { sql } from 'drizzle-orm';
 import type { DbWriter } from '../db/index.js';
 import * as identity from '../identity/index.js';
 import * as lists from '../lists/index.js';
@@ -67,7 +68,13 @@ export async function draftBlockers(db: DbWriter, campaignId: number, message: C
   if (origins) {
     blockers.push(...(await uploads.fileBlockers(db, campaignId, message.bodyHtml ?? '', origins)));
   }
-  const fields = await messageFields(db, campaignId);
+  // A protected campaign's Message A may use only recipient and protectedlink, and must use the link (SA-66 §3.2, M7).
+  const kind = ((await db.execute(sql`SELECT kind FROM campaigns WHERE id = ${campaignId}`)).rows[0] as { kind?: string } | undefined)?.kind;
+  const prot = kind === 'protected' ? protectedFieldProblems(message) : null;
+  if (prot?.linkMissing) blockers.push({ code: 'protected_link_missing' });
+  for (const field of prot?.notAllowed ?? []) blockers.push({ code: 'protected_field_not_allowed', field });
+  // A field that isn't allowed is that blocker only, not also field_missing.
+  const fields = (await messageFields(db, campaignId)).filter((f) => !prot?.notAllowed.includes(f));
   const [state, target] = await Promise.all([recipients.importState(db, campaignId), lists.targetOf(db, campaignId)]);
   if (target.type === 'list') {
     // A list is checked when it's uploaded, so there is no file to wait for; an empty one is no_receiving_rows.

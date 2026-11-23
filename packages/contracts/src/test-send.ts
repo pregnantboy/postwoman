@@ -33,10 +33,12 @@ export type TestBlockerCode =
   | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
   | 'field_missing' // a message field isn't a column in the file (D-083)
   | 'no_receiving_rows' // the message has fields and no row can receive the email
-  | 'list_missing'; // the campaign's mailing list was deleted (SA-59 §8)
+  | 'list_missing' // the campaign's mailing list was deleted (SA-59 §8)
+  | 'protected_link_missing' // a protected campaign's body has no {{protectedlink}} (SA-66 §3.2)
+  | 'protected_field_not_allowed'; // a protected campaign's message uses a field other than recipient or protectedlink (SA-66 §3.2)
 export interface TestBlocker {
   code: TestBlockerCode;
-  /** For field_missing. */
+  /** For field_missing and protected_field_not_allowed. */
   field?: string;
   /** For image_host_not_allowed: the first foreign image's host; absent if it isn't a web address. */
   host?: string;
