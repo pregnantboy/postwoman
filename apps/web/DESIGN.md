@@ -16,6 +16,10 @@ colors:
   kraft: "#ead9bc"
   kraft-rule: "#dfc9a4"
   stamp-red: "#c8402a"
+  kraft-deep: "#c8b48e"
+  bark: "#7a5a3c"
+  blush: "#e7a487"
+  cream: "#f4ead6"
   warning: "#854d0e"
   warning-soft: "#fdf2d8"
   warning-rule: "#f0d58f"
@@ -212,6 +216,21 @@ envelope as a committed surface.
   sent." and the couldn't-refresh line.
 - **Success** `#1d5b34` on `#e6f2e8`: the list's "Sent" chip and a clean Sent postmark (9d).
 
+### Mascot and landing art (D-175, D-176)
+The pop-up postie (`docs/rewrite/ux/redesign/envelope/mascot/round-2/c/`) and the landing scenes around it
+(`.../landing/round-4/`) are decoration: they never carry text, state or a control, so these colours have no contrast
+duty.
+- **Kraft deep** `#c8b48e`: the shaded face of kraft. The postie's shorts and satchel flap, the scenes' ground.
+- **Bark** `#7a5a3c`: the satchel strap.
+- **Blush** `#e7a487`: cheeks and tongue.
+- **Cream** `#f4ead6`: the landing world's page only. Not in the pose files, and not an app surface.
+- The art also uses ink, ink soft, kraft, kraft rule, card, navy, navy deep and stamp red.
+
+**Cut-face rule.** A piece of paper's visible thickness (its cut face) is 70 % of its own colour, per channel, drawn
+offset `1.3, 1.7` under the piece. For example, kraft `#ead9bc` has the cut face `#a39783`. These faces are derived, not
+tokens: the generator computes them, and a landing scene writes them out where it needs one
+(`box-shadow: 1.3px 1.7px 0 <cut face>`).
+
 ### Contrast pairs (WCAG 2.x, computed)
 
 | Pair | Ratio | Use |
@@ -230,7 +249,10 @@ envelope as a committed surface.
 ### Named rules
 - **One action colour.** Navy fills exactly one button per screen: Send, or the step that stands in its place
   (Try again, Send test, Done). Everything else is outlined on card.
-- **Kraft is the envelope.** No other surface uses kraft, so the envelope always reads as the campaign.
+- **Kraft is the envelope.** No other surface uses kraft, so the envelope always reads as the campaign. The mascot and
+  the landing scenes are paper art, not surfaces, and are the one exception (D-176). Their kraft never holds a control
+  or app content.
+- **Stamp red stays a stamp.** In the art it marks stamps on letters and the satchel's button only.
 
 ### Tailwind v4 variables
 
@@ -254,6 +276,8 @@ holds the colours and texture opacities. Radius, shadows, motion and type live i
   --brand-kraft: #ead9bc; --brand-kraft-rule: #dfc9a4; --brand-stamp: #c8402a;
   --ink-soft: #3a3229;
   --texture-fibre: 0.12; --texture-speck: 0.08;
+  /* mascot and landing art only (D-176): never a surface, text or state */
+  --brand-kraft-deep: #c8b48e; --brand-bark: #7a5a3c; --brand-blush: #e7a487; --brand-cream: #f4ead6;
 }
 @theme inline {
   --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
