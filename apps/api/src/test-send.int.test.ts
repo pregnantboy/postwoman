@@ -21,6 +21,8 @@ let b: number;
 const mail: Mail[] = [];
 const refuse = new Set<string>();
 const busy = new Set<string>();
+/** Runs inside the fake SES call, on another connection: what lands while a test is being sent. */
+let duringSend: (() => Promise<unknown>) | null = null;
 const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
 
 beforeAll(async () => {
@@ -39,6 +41,7 @@ beforeAll(async () => {
     send: async (m: Mail) => {
       if (refuse.has(m.to)) throw new Error('MessageRejected');
       if (busy.has(m.to)) throw new AppError(503, 'ses_busy', 'busy', undefined, { retryAfterSeconds: 1 });
+      await duringSend?.();
       mail.push(m);
     },
   };
@@ -56,6 +59,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   mail.length = 0;
+  duringSend = null;
   refuse.clear();
   busy.clear();
   await redis.flushall();
@@ -438,6 +442,26 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
 
 // S-033 (D-134 (1), (2)): test-send checks the stored body, including one saved before the check
 // (stored here with SQL), and the renderer removes any foreign image a row value adds (row R).
+describe('M8: a protected test sent while a new file became ready is stale (SA-66 §8)', () => {
+  it.each([
+    ['no new file: current', false, 'current'],
+    ['a new file flipped ready mid-send: changed', true, 'changed'],
+  ])('%s', async (_, flip, status) => {
+    const api = await as(a);
+    const { id } = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'protected' }));
+    const { version } = await read(await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'For {{recipient}}', bodyHtml: '<p>{{protectedlink}}</p>' }));
+    const first = await readyFile(id, ['recipient', 'protectedlink']);
+    if (flip) {
+      duringSend = async () => {
+        await q(`UPDATE imports SET status = 'superseded' WHERE id = $1`, [first]);
+        await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, 'k2', 'b.csv', 'ready', '{recipient,protectedlink}')`, [id]);
+      };
+    }
+    expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'] })).status).toBe(200);
+    expect(((await (await api('GET', `/api/campaigns/${id}`)).json()) as CampaignDraft).lastTest.status).toBe(status);
+  });
+});
+
 describe('M7: a protected campaign takes only {{recipient}} and {{protectedlink}} (SA-66 §3.2)', () => {
   it('blocks without the link and for any other field, fallbacks included; not also field_missing', async () => {
     const api = await as(a);

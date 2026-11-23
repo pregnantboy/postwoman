@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { TEST_SEND_LIMIT, type CampaignMessage, type EmailPreview, type TestSendResult, type TestStatus } from '@postwoman/contracts';
 import { emailRenderer } from '@postwoman/templating/template';
@@ -244,10 +244,18 @@ export async function sendTest(
   const hash = messageHash(draft.message, input.owner.email);
   const sentAt = new Date();
   await withTx(db, async (tx) => {
+    // A protected campaign's Message B is its file (SA-66 §8, M8): if another import became ready while the test was
+    // sent, the test showed the old one, so it's stored stale. The flip lock first (D-152 order), so no flip lands
+    // between this read and the write.
+    await recipients.lockCampaignImports(tx, input.campaignId);
+    const [now] = (await tx.execute(sql`
+      SELECT c.kind, (SELECT i.id FROM imports i WHERE i.campaign_id = c.id AND i.status = 'ready') AS ready_id
+      FROM campaigns c WHERE c.id = ${input.campaignId}`)).rows as { kind: string; ready_id: string | null }[];
+    const stale = now?.kind === 'protected' && Number(now.ready_id) !== row?.importId;
     // The hash gates send (P-7); the rest is what Review shows (P-15).
     await tx
       .update(campaigns)
-      .set({ lastTestSentHash: hash, lastTestSentAt: sentAt, lastTestTo: sent, lastTestRowNo: row?.rowNo ?? null })
+      .set({ lastTestSentHash: stale ? 'stale:import' : hash, lastTestSentAt: sentAt, lastTestTo: sent, lastTestRowNo: row?.rowNo ?? null })
       .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.ownerUserId, input.owner.id), isNull(campaigns.deletedAt)));
     // Exactly these keys (P-8): never the subject, body, sender name, params or the rendered email.
     await admin.audit(tx, {
