@@ -31,9 +31,9 @@ const CONSECUTIVE_LINEBREAK_REGEX = /(\s)*(<br\s*\/?>(\s)*(\n|\r\n)?){2,}/g;
 export class TemplateRenderer extends TemplateClient {
   /**
    * Fills the fields from `params` and sanitises the result (legacy :161-181). Missing fields
-   * render as nothing; a missing `recipient` throws TemplateError. Then, with the fields filled, every
-   * <img> not on an allowed host is removed whole (S-033, ADR 0005 row R): a {{field}} src or a value
-   * holding an <img> can't load from elsewhere, in a test, the preview or a send.
+   * render as nothing, or as their fallback (S-038); a missing `recipient` throws TemplateError.
+   * Then, with the fields filled, every <img> not on an allowed host is removed whole (S-033, ADR
+   * 0005 row R): a {{field}} src or a value holding an <img> can't load from elsewhere, in a test, the preview or a send.
    */
   template(templateBody: string, params: Record<string, string>, config?: Partial<TemplatingConfig>): string {
     const options = { ...DEFAULTS, ...config };
