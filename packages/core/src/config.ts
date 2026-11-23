@@ -87,6 +87,15 @@ const schema = z.object({
   S3_BUCKET_UPLOADS: z.string().default('uploads'),
   S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(), // also turns on path-style (SeaweedFS)
   S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // Uploaded images and attachments (S-036, S-138; SA-67, infra.md §1.5): images/<uuid>.<ext> and files/<uuid>.
+  S3_BUCKET_ATTACHMENTS: z.string().default('attachments'),
+  // Where uploaded images are public, no trailing slash (SA-67 §6.1): CloudFront's origin in AWS (D-163); locally
+  // SeaweedFS with the bucket in the path. The S-033 rule, img-src and the editor all read it.
+  FILES_PUBLIC_ORIGIN: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')).default('http://localhost:8333/attachments'),
+  // GuardDuty scan results on SQS (worker-jobs, infra.md §1.5 item 4). Unset locally = no scan consumer.
+  SCAN_RESULTS_QUEUE_URL: z.url({ protocol: /^https?$/ }).optional(),
+  // `fake`: worker-jobs tags new objects and sends GuardDuty-shaped results itself (local and tests; production refuses).
+  SCANNER: z.enum(['guardduty', 'fake']).default('guardduty'),
   // The fake SES locally (compose: http://ses:8005); AWS leaves it unset (D-082).
   SES_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // ElasticMQ locally (compose: http://sqs:9324); AWS leaves it unset (D-082). Replaces AWS_ENDPOINT_URL_SQS.
@@ -139,6 +148,11 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
   { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
   { key: 'SQS_ENDPOINT', services: ['worker'], ok: (c) => !c.SQS_ENDPOINT },
+  { key: 'SCANNER', services: ['worker'], ok: (c) => c.SCANNER !== 'fake' },
+  // Without it no upload ever becomes usable (D-163: not clean unless proven clean).
+  { key: 'SCAN_RESULTS_QUEUE_URL', services: ['worker'], ok: (c) => !!c.SCAN_RESULTS_QUEUE_URL },
+  // Emails carry these image URLs for years: production names its own https origin, with no path (CloudFront).
+  { key: 'FILES_PUBLIC_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
 ];
 
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. */

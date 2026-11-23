@@ -49,8 +49,8 @@ describe('loadConfig', () => {
 
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
-    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, SES_CONFIGURATION_SET_TX_TRACKING, SES_CONFIGURATION_SET_TX_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS'],
-    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN'],
+    ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, SES_CONFIGURATION_SET_TX_TRACKING, SES_CONFIGURATION_SET_TX_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
+    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, UNSUBSCRIBE_TOKEN_KEYS, SCAN_RESULTS_QUEUE_URL, FILES_PUBLIC_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
@@ -69,7 +69,11 @@ describe('loadConfig', () => {
       SES_EVENTS_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/111122223333/provider-events',
       APP_ORIGIN: 'https://postwoman.postman.gov.sg',
       UNSUBSCRIBE_TOKEN_KEYS: KEYS, // every campaign email's link (S-070)
+      SCAN_RESULTS_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/111122223333/scan-results', // D-163
+      FILES_PUBLIC_ORIGIN: 'https://files.postwoman.postman.gov.sg',
     };
+    // The fake scanner is local only (infra.md §1.5 item 4).
+    expect(() => loadConfig({ ...worker, SCANNER: 'fake' }, 'worker')).toThrow('Invalid config: SCANNER');
     // ElasticMQ is local only (IE-25).
     expect(() => loadConfig({ ...worker, SQS_ENDPOINT: 'http://sqs:9324' }, 'worker')).toThrow('Invalid config: SQS_ENDPOINT');
     expect(loadConfig(worker, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379', RECIPIENT_ALLOWLIST: { exact: [], domains: ['simulator.amazonses.com'] } });
@@ -94,8 +98,14 @@ describe('loadConfig', () => {
       OTP_HMAC_KEY: 'a-real-secret-from-secrets-manager',
       APP_ORIGIN: 'https://postwoman.postman.gov.sg/',
       UNSUBSCRIBE_TOKEN_KEYS: KEYS,
+      FILES_PUBLIC_ORIGIN: 'https://files.postwoman.postman.gov.sg/',
     };
-    expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem', APP_ORIGIN: 'https://postwoman.postman.gov.sg' });
+    expect(loadConfig(prod)).toMatchObject({ DB_SSL_ROOT_CERT: '/ca.pem', APP_ORIGIN: 'https://postwoman.postman.gov.sg', FILES_PUBLIC_ORIGIN: 'https://files.postwoman.postman.gov.sg' });
+    // S-138: image URLs in sent email: its own https origin, no path (SA-67 §6.1); locally the bucket path is fine.
+    for (const FILES_PUBLIC_ORIGIN of ['http://files.postwoman.postman.gov.sg', 'https://files.postwoman.postman.gov.sg/attachments', undefined]) {
+      expect(() => loadConfig({ ...prod, FILES_PUBLIC_ORIGIN }), String(FILES_PUBLIC_ORIGIN)).toThrow('Invalid config: FILES_PUBLIC_ORIGIN');
+    }
+    expect(loadConfig({ DATABASE_URL })).toMatchObject({ FILES_PUBLIC_ORIGIN: 'http://localhost:8333/attachments', S3_BUCKET_ATTACHMENTS: 'attachments', SCANNER: 'guardduty' });
     // S-070: the local token key never reaches production, even beside a real one; the format is checked everywhere.
     expect(() => loadConfig({ ...prod, UNSUBSCRIBE_TOKEN_KEYS: undefined })).toThrow('Invalid config: UNSUBSCRIBE_TOKEN_KEYS');
     expect(() => loadConfig({ ...prod, UNSUBSCRIBE_TOKEN_KEYS: `${KEYS},1:bG9jYWwtb25seS11bnN1YnNjcmliZS10b2tlbi1rZXk=` })).toThrow('Invalid config: UNSUBSCRIBE_TOKEN_KEYS');

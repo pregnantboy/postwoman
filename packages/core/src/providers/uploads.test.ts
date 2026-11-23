@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUploads } from './index.js';
+import { attachmentDisposition, createFileUploads, createUploads } from './index.js';
 
 const base = { region: 'ap-southeast-1', credentials: { accessKeyId: 'local', secretAccessKey: 'localsecret' } };
 
@@ -25,5 +25,25 @@ describe('createUploads presignPut (S-040, infra.md §1)', () => {
     const uploads = createUploads({ S3_BUCKET_UPLOADS: 'pw-uploads', S3_ENDPOINT: undefined, S3_PRESIGN_ENDPOINT: undefined }, base);
     const u = new URL((await uploads.presignPut('campaigns/1/a.csv', 1)).url);
     expect(u.host).toBe('pw-uploads.s3.ap-southeast-1.amazonaws.com');
+  });
+});
+
+describe('createFileUploads (S-036, S-138; infra.md §1.5 items 2-3)', () => {
+  const files = createFileUploads({ S3_BUCKET_ATTACHMENTS: 'attachments', S3_ENDPOINT: 'http://s3:8333', S3_PRESIGN_ENDPOINT: 'http://localhost:8333' }, base);
+
+  it('signs the length and the Content-Type, which the browser must send as given', async () => {
+    const { url, headers } = await files.presignPut('images/0b6f2a4e-8c1d-4f3a-9e2b-7d5c6a1b2c3d.png', 99, 'image/png');
+    const u = new URL(url);
+    expect(u.origin + u.pathname).toBe('http://localhost:8333/attachments/images/0b6f2a4e-8c1d-4f3a-9e2b-7d5c6a1b2c3d.png');
+    expect(u.searchParams.get('X-Amz-SignedHeaders')?.split(';')).toEqual(['content-length', 'content-type', 'host']);
+    expect(headers).toEqual({ 'content-type': 'image/png' });
+  });
+
+  it('downloads for 5 minutes as an octet-stream attachment under an encoded name', async () => {
+    const u = new URL(await files.presignDownload('files/x', 'Tán "report"\\.pdf'));
+    expect(u.searchParams.get('X-Amz-Expires')).toBe('300');
+    expect(u.searchParams.get('response-content-type')).toBe('application/octet-stream');
+    expect(u.searchParams.get('response-content-disposition')).toBe(`attachment; filename="T_n _report__.pdf"; filename*=UTF-8''T%C3%A1n%20%22report%22%5C.pdf`);
+    expect(attachmentDisposition("a'(b)*.pdf")).toBe(`attachment; filename="a'(b)*.pdf"; filename*=UTF-8''a%27%28b%29%2A.pdf`);
   });
 });

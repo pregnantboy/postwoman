@@ -5,7 +5,6 @@ import type { FileStatus } from '@postwoman/contracts';
 // Protection Object Scan Result" on SQS scan-results, and the same result is the object tag
 // GuardDutyMalwareScanStatus. The fake scanner (SCANNER=fake) writes both in the same shape.
 
-export const SCAN_TAG = 'GuardDutyMalwareScanStatus';
 export const SCAN_RESULTS = ['NO_THREATS_FOUND', 'THREATS_FOUND', 'UNSUPPORTED', 'ACCESS_DENIED', 'FAILED'] as const;
 export type ScanResult = (typeof SCAN_RESULTS)[number];
 

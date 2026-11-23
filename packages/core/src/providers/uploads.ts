@@ -1,9 +1,20 @@
 import type { Readable } from 'node:stream';
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client, type S3ClientConfig } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  GetObjectTaggingCommand,
+  HeadObjectCommand,
+  ListObjectVersionsCommand,
+  PutObjectCommand,
+  PutObjectTaggingCommand,
+  S3Client,
+  type S3ClientConfig,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from '../config.js';
 
 type S3Config = Pick<Config, 'S3_BUCKET_UPLOADS' | 'S3_ENDPOINT' | 'S3_PRESIGN_ENDPOINT'>;
+type FilesConfig = Pick<Config, 'S3_BUCKET_ATTACHMENTS' | 'S3_ENDPOINT' | 'S3_PRESIGN_ENDPOINT'>;
 
 export interface Uploads {
   /** Presigned PUT into the uploads bucket that S3 accepts only with a body of exactly `size` bytes. */
@@ -68,6 +79,106 @@ export function createUploadSource(config: S3Config, base: S3ClientConfig = {}):
     },
     async delete(Key) {
       await s3.send(new DeleteObjectCommand({ Bucket, Key }));
+    },
+  };
+}
+
+/** The api's side of the attachments bucket (S-036, S-138; infra.md §1.5 items 2-3): it signs, never reads. */
+export interface FileUploads {
+  /** Presigned PUT that S3 accepts only with exactly this length and Content-Type; the browser sends `headers`. */
+  presignPut(key: string, size: number, contentType: string): Promise<{ url: string; headers: Record<string, string>; expiresAt: Date }>;
+  /** A 5-minute download of an attachment, always application/octet-stream as an attachment under the officer's name. */
+  presignDownload(key: string, filename: string): Promise<string>;
+}
+
+const DOWNLOAD_URL_TTL_S = 300; // infra.md §1.5 item 2
+
+/** RFC 6266: an ASCII fallback plus the UTF-8 name, so no raw name reaches a header (legacy did, file-attachment.middleware.ts:150-154). */
+export function attachmentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const utf8 = encodeURIComponent(filename).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+}
+
+export function createFileUploads(config: FilesConfig, base: S3ClientConfig = {}): FileUploads {
+  const presigner = new S3Client(s3Options(config.S3_PRESIGN_ENDPOINT ?? config.S3_ENDPOINT, base));
+  const Bucket = config.S3_BUCKET_ATTACHMENTS;
+  return {
+    async presignPut(Key, size, contentType) {
+      // Content-Type signed too, unlike CSVs: S3 refuses a PUT of another type, so the stored type is the one served.
+      const command = new PutObjectCommand({ Bucket, Key, ContentLength: size, ContentType: contentType });
+      const url = await getSignedUrl(presigner, command, { expiresIn: UPLOAD_URL_TTL_S, signableHeaders: new Set(['content-type']) });
+      return { url, headers: { 'content-type': contentType }, expiresAt: new Date(Date.now() + UPLOAD_URL_TTL_S * 1000) };
+    },
+    async presignDownload(Key, filename) {
+      const command = new GetObjectCommand({
+        Bucket,
+        Key,
+        ResponseContentType: 'application/octet-stream',
+        ResponseContentDisposition: attachmentDisposition(filename),
+      });
+      return getSignedUrl(presigner, command, { expiresIn: DOWNLOAD_URL_TTL_S });
+    },
+  };
+}
+
+/** worker-jobs' side of the attachments bucket: the scan backstop, the signature check and deleting refused files. */
+export interface FileStore {
+  /** Whether the object has arrived. */
+  exists(key: string): Promise<boolean>;
+  /** Up to the first `n` bytes, or null if there is no object. */
+  head(key: string, n: number): Promise<Buffer | null>;
+  /** The GuardDuty scan tag, or null if there is none yet (or no object). */
+  scanTag(key: string): Promise<string | null>;
+  /** The fake scanner only: GuardDuty writes the tag in AWS, and the bucket policy lets nobody else (infra.md §1.5 item 4). */
+  setScanTag(key: string, value: string): Promise<void>;
+  /** Every version of the object (IE-58 item 5). */
+  deleteAll(key: string): Promise<void>;
+}
+
+const missing = (err: unknown) => ['NoSuchKey', 'NotFound'].includes((err as { name?: string }).name ?? '');
+export const SCAN_TAG_KEY = 'GuardDutyMalwareScanStatus';
+
+export function createFileStore(config: FilesConfig, base: S3ClientConfig = {}): FileStore {
+  const s3 = new S3Client(s3Options(config.S3_ENDPOINT, base));
+  const Bucket = config.S3_BUCKET_ATTACHMENTS;
+  return {
+    async exists(Key) {
+      try {
+        await s3.send(new HeadObjectCommand({ Bucket, Key }));
+        return true;
+      } catch (err) {
+        if (missing(err)) return false;
+        throw err;
+      }
+    },
+    async head(Key, n) {
+      try {
+        const r = await s3.send(new GetObjectCommand({ Bucket, Key, Range: `bytes=0-${n - 1}` }));
+        return Buffer.from(await r.Body!.transformToByteArray());
+      } catch (err) {
+        if (missing(err)) return null;
+        throw err;
+      }
+    },
+    async scanTag(Key) {
+      try {
+        const r = await s3.send(new GetObjectTaggingCommand({ Bucket, Key }));
+        return r.TagSet?.find((t) => t.Key === SCAN_TAG_KEY)?.Value ?? null;
+      } catch (err) {
+        if (missing(err)) return null;
+        throw err;
+      }
+    },
+    async setScanTag(Key, Value) {
+      await s3.send(new PutObjectTaggingCommand({ Bucket, Key, Tagging: { TagSet: [{ Key: SCAN_TAG_KEY, Value }] } }));
+    },
+    async deleteAll(Key) {
+      const r = await s3.send(new ListObjectVersionsCommand({ Bucket, Prefix: Key })).catch(() => null);
+      const versions = [...(r?.Versions ?? []), ...(r?.DeleteMarkers ?? [])].filter((v) => v.Key === Key && v.VersionId && v.VersionId !== 'null');
+      for (const v of versions) await s3.send(new DeleteObjectCommand({ Bucket, Key, VersionId: v.VersionId }));
+      // An unversioned bucket (SeaweedFS locally) has only the plain object.
+      if (!versions.length) await s3.send(new DeleteObjectCommand({ Bucket, Key }));
     },
   };
 }
