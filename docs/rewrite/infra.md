@@ -1283,10 +1283,12 @@ crosses the ALB, the WAF or an api task.
     `NO_THREATS_FOUND`. An object with no tag yet (scan pending, lost or never run) or any other value can't be read. It
     also denies `s3:PutObjectTagging` and `s3:PutObjectVersionTagging` to everyone but the GuardDuty role, so the tag
     can't be forged, and copies must never carry source tags.
-  - **App:** a `scan_status` column, `scanning` at upload. Only `clean` lets the officer insert the image or link, lets a
-    test or send go out, or lets the download route redirect. `threats_found`, `unsupported`, `failed` and
-    `access_denied` all mean "not usable", and the officer sees SA-67's copy (a password-protected archive is
-    `UNSUPPORTED`). A row still `scanning` after **15 minutes** becomes `failed`.
+  - **App:** `files.status` (SA-67 §5, bde93bc). The row is made at presign as `pending`. Only `ready` (a clean scan
+    **and** a matching signature) lets the officer insert the image or link, lets a test or send go out, or lets
+    `/a/<id>` redirect. `infected`, `unsupported` (for example a password-protected archive), `scan_failed` (`FAILED`,
+    `ACCESS_DENIED`), `wrong_type`, `abandoned` (no object an hour after presign) and `removed` are final and not usable.
+    [IE-59] An object that exists but has no scan result after **15 minutes** becomes `scan_failed`, so a GuardDuty outage
+    shows as an alarm and an error to the officer, not as "Checking…" for ever.
 - **How the result reaches the app.**
   - EventBridge rule (default bus) on `source = aws.guardduty`, `detail-type = GuardDuty Malware Protection Object Scan
     Result`, filtered on this bucket's name.
@@ -1294,14 +1296,14 @@ crosses the ALB, the WAF or an api task.
     redrive to **`scan-results-dlq`**, 14 days, at maxReceiveCount 5). The queue policy allows `sqs:SendMessage` from
     `events.amazonaws.com` with `aws:SourceArn` = the rule. The `data` key policy lets `events.amazonaws.com` use it.
   - worker-jobs long-polls the queue, the same consumer pattern as `provider-events` (§6.2). It maps the event's
-    `scanResultDetails.scanResultStatus` and the object key to the row and sets `scan_status`. It is idempotent, because
-    a redelivered event sets the same value. For a clean object it then makes item 3's magic-byte check.
-  - **Backstop:** the reconciler reads `GetObjectTagging` for rows `scanning` for over 5 minutes and applies the tag,
+    `scanResultDetails.scanResultStatus` and the object key to the row and updates only `WHERE status = 'pending'`, so
+    a redelivered event changes nothing. For a clean object it then makes item 3's magic-byte check.
+  - **Backstop:** the reconciler reads `GetObjectTagging` for rows `pending` for over 5 minutes (it needs `s3:ListBucket`, or a missing object answers 403, not `NoSuchKey`) and applies the tag,
     so a lost event costs minutes, not the upload.
 - **Local stand-in (dev and tests). No GuardDuty, same code path.**
   - Compose's ElasticMQ (`docker-compose.yml`, service `sqs`) gets the `scan-results` queue beside `provider-events`.
-  - A **fake scanner** runs only when `SCANNER=fake`, a config key that production refuses, like `SQS_ENDPOINT`. It
-    stands in for GuardDuty when the api records an upload as finished. It tags the SeaweedFS object and sends a
+  - A **fake scanner** runs only when `SCANNER=fake`, a config key that production refuses, like `SQS_ENDPOINT`. SA-67's flow has no completion call (the row is made at presign), so the fake polls: every second it
+    `HeadObject`s the objects of `pending` rows, and when one has arrived it tags the SeaweedFS object and sends a
     GuardDuty-shaped scan-result event to the local `scan-results` queue, and worker-jobs consumes it exactly as in AWS.
     The result is chosen by content: the EICAR test string gives `THREATS_FOUND`, a file whose name contains
     `unsupported` gives `UNSUPPORTED`, and anything else gives `NO_THREATS_FOUND`. An optional delay (a few seconds by
@@ -1312,10 +1314,10 @@ crosses the ALB, the WAF or an api task.
     prove the S3 gate once: GET an unscanned image through CloudFront (403), the EICAR file (403 after the scan), and a
     clean image (200).
 - **Metrics and alarms** (worker-jobs; no dimension beyond `result`, upload id as a property):
-  - Metrics: `upload_scan{result=clean|threats_found|unsupported|failed|access_denied|timed_out}` and
+  - Metrics: `upload_scan{result=ready|wrong_type|infected|unsupported|scan_failed|abandoned}` (SA-67's final states) and
     `upload_scan_wait_ms` (upload finished to result).
-  - Alarm: `threats_found` > 0 (notify security; the object is already unreadable and worker-jobs deletes it, item 5).
-  - Alarm: `failed` + `access_denied` + `timed_out` > 0 in 15 min (notify; usually a KMS or role mistake, or GuardDuty
+  - Alarm: `infected` > 0 (notify security; the object is already unreadable and worker-jobs deletes it, item 5).
+  - Alarm: `scan_failed` > 0 in 15 min (notify; usually a KMS or role mistake, or GuardDuty
     trouble).
   - Alarm: `upload_scan_wait_ms` p95 > 300,000 (notify).
   - Alarm: SQS `scan-results` oldest message > 5 min, and `scan-results-dlq` > 0 (notify).
@@ -1326,11 +1328,12 @@ crosses the ALB, the WAF or an api task.
   to save a few dollars.
 
 **5. Lifecycle and retention.** D-022's 30-day rule is about recipient data, not campaign content. The content rules are:
-- **Never used:** an upload that no saved message references 7 days after upload is deleted by a step in the nightly
-  `redaction` job (rows and objects). Lifecycle can't see references, so this is app work; SA-67 owns "referenced".
-- **Used in a sent campaign:** kept, because sent emails point at it. Deleting or duplicating a campaign doesn't delete
-  or copy objects; a duplicate references the same key. Storage is cheap (500 GB is about $12 a month), so infra
-  proposes no expiry. A fixed period, if the PM wants one, breaks images in old emails after it.
+- **Kept, all of them, in wave 3** (SA-67 §8, Q-U3; I withdrew my 7-day deletion of never-referenced uploads in IE-59).
+  "Referenced" can't be seen for images used only in protected Message B, which is encrypted in the browser, and a wrong
+  delete breaks mail already sent. Deleting or duplicating a campaign never touches objects; a duplicate points at the
+  same key. Storage is cheap (500 GB is about $12 a month), and the daily per-officer limits bound growth. A cleanup with
+  recorded references can be a later story.
+- `abandoned` rows have no object (the presign expired unused), so they cost nothing in S3.
 - **Infected:** worker-jobs deletes all versions on `THREATS_FOUND`, after recording an audit row. Lifecycle backstop
   filtered on tag `GuardDutyMalwareScanStatus=THREATS_FOUND`: expire current and noncurrent versions after 1 day.
 - Versioning stays on. Noncurrent versions expire after 30 days, so a delete is final within a month.
@@ -1346,7 +1349,7 @@ files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`**
 attachment key can't be embedded as an image.
 
 **7. Protected email unlock (S-037, S-044, S-072).** SA-66 (`notes/system-architect-wave3-protected.md`, de537a5) has the
-routes `GET /p/:id`, `GET /api/p/:id` (KDF parameters) and `POST /api/p/:id`. IE-59 points are in brackets. Legacy had no
+routes (bde93bc naming) `GET /p/:id`, `GET /api/protected/:id` (KDF parameters) and `POST /api/protected/:id`. IE-59 points are in brackets. Legacy had no
 limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
 - **App limits:** D-023's per-message limit (5 tries, then 15 minutes locked, with each try spent before the compare),
   plus failed tries per IP across all messages. Only failures count, because one carrier-NAT or agency egress IP can carry
@@ -1355,14 +1358,14 @@ limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.r
   and the per-message lock already bounds guessing. [IE-59] SA-66 limits KDF `GET`s to 300 per 15 minutes per IP, and that
   count includes successes, so the same gateway would hit it on the busy morning. Count only `GET` 404s, in the same
   failed-tries bucket. The site-wide WAF rule bounds load.
-- **WAF rule:** per source IP, `POST` with path prefix `/api/p/`, 300-s window, limit **1,000**, Block with the same
+- **WAF rule:** per source IP, `POST` with path prefix `/api/protected/`, 300-s window, limit **1,000**, Block with the same
   custom 429 JSON body as the OTP rule. It counts every try, success or not, so it sits above the app limit and the app's
   429 normally comes first. Count mode first; Q-I18's NAT caveat applies.
 - **Logs:** bodies are never logged by the app, and WAF never logs bodies. [IE-59] WAF logs, and their sampled requests,
-  keep the **URI path**: data protection masks the query string but not the path. So `/p/<id>` and `/api/p/<id>` would put
+  keep the **URI path**: data protection masks the query string but not the path. So `/p/<id>` and `/api/protected/<id>` would put
   the id, which SA-66 calls half a capability, in `aws-waf-logs-*` for up to 400 days, whatever pino does. Proposal, as D-147
   did for unsubscribe (`/unsubscribe?t=`): email link `/p?id=<id>`, and the id in the JSON body of both API calls
-  (`POST /api/p/kdf {id}`, `POST /api/p/unlock {id, key}`). No log then holds it, and pino needs no path rewrite.
+  (`POST /api/protected/kdf {id}`, `POST /api/protected/unlock {id, key}`; the WAF prefix stays `/api/protected/`). No log then holds it, and pino needs no path rewrite.
 - **Metrics and alarms:** `protected_unlock{result}` (SA-66 §6.1). Alarms (api, notify, missing data not breaching):
   `rate_limited` > 0 in 3 consecutive 5-min periods (to learn whether 300 is too tight); `locked` > 50 in 5 min (guessing
   across many messages); `not_found` > 100 in 5 min (enumeration or a broken link in a sent campaign).
@@ -1389,10 +1392,11 @@ limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.r
   configuration set **`pw-<env>-no-tracking`**, from worker-jobs, one email at a time. Tags `kind=completion` and
   `kind=api_key_expiry` (and the ids as tags), so ingest and the `ses_events{kind}` metric tell them apart.
 - **No number in §1.4 item 7 moves.** S-058 sends one email per run that finishes, halts or fails to start (D-022), to
-  the officer and the campaign's notification contacts: a few recipients per run, a few hundred a day at most. S-081
+  the officer (campaigns have no notification contacts; only API keys do): a few hundred a day at most. S-081
   sends one daily batch of a handful. Both sit inside the 30/s reserve with OTP, test sends and the digest.
-- *Proposed (SA-68):* the completion email is a `jobs:notify` job, enqueued in the transaction's after-commit step with
-  job id `completion:<runId>`, so worker-send never waits on SES for it and a redelivered finalize sends once. Bounces
+- *Proposed (SA-68):* worker-send never sends the completion email itself. [IE-59] I withdraw my after-commit
+  `jobs:notify` idea: BullMQ job ids can't contain `:` (arch §6.2), and a lost Redis job would lose the email.
+  SA-68's Postgres marker polled by worker-jobs is more durable; it needs only the job heartbeat. Bounces
   from officer and contact addresses enter `email_blacklist` as OTP bounces do (D-101 (3)).
 - No new IAM: worker-jobs already holds `ses:SendEmail` on the identity and the no-tracking set (wave 1 digest).
 
@@ -2787,11 +2791,10 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        worker-send, worker-jobs); `SCAN_RESULTS_QUEUE_URL` (worker-jobs); `SCANNER` is local only (`fake`), and production refuses it. Names are proposals until FE-138 adds them to
        `packages/core/src/config.ts`.
      - Migration `0016`.
-     - Alarms (worker-jobs, notify): `upload_scan{result=threats_found}` > 0; `upload_scan{result=failed}` +
-       `{result=access_denied}` + `{result=timed_out}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
+     - Alarms (worker-jobs, notify): `upload_scan{result=infected}` > 0; `upload_scan{result=scan_failed}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
        > 5 min and DLQ > 0. In `us-east-1`: CloudFront `BytesDownloaded` > 100 GB in a day (both distributions).
   2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
-     prefix `/api/p/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
+     prefix `/api/protected/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
      first. Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
   3. **S-022, S-035, S-038, S-056:** nothing (app and data only).
   4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
