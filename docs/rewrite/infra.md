@@ -1290,7 +1290,7 @@ crosses the ALB, the WAF or an api task.
     **and** a matching signature) lets the officer insert the image or link, lets a test or send go out, or lets
     `/a/<id>` redirect. `infected`, `unsupported` (for example a password-protected archive), `scan_failed` (`FAILED`,
     `ACCESS_DENIED`), `wrong_type`, `abandoned` (no object an hour after presign) and `removed` are final and not usable.
-    [IE-59] An object that exists but has no scan result after **15 minutes** becomes `scan_failed`, so a GuardDuty outage
+    [IE-59] A row with no scan result **20 minutes after presign** becomes `scan_failed` (aba27e2): the PUT URL lasts 5 minutes, so that is at least 15 minutes after the object arrived, and no `HeadObject` date is needed. A GuardDuty outage then
     shows as an alarm and an error to the officer, not as "Checking…" for ever.
 - **How the result reaches the app.**
   - EventBridge rule (default bus) on `source = aws.guardduty`, `detail-type` in [`GuardDuty Malware Protection Object
@@ -1357,8 +1357,9 @@ crosses the ALB, the WAF or an api task.
 **6. Allow-list and CSP (S-033).** `IMAGE_HOSTS` is a compile-time list (`packages/contracts/src/images.ts:9`), but the
 files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`** (api and both workers), for example
 `https://files.<app hostname>`. It joins the S-033 allowed hosts in the editor check and the renderer, the app CSP
-`img-src` (`apps/api/src/app.ts:74`) and the preview CSP `img-src`. Locally it points at SeaweedFS with anonymous read on
-`images/` only; production refuses an `http:` value. The browser runs the S-033 check too, and one image serves every environment, so a `VITE_*` build-time value can't carry the host: the api hands it to the SPA at run time (a field on the session response or a `<meta>` that `spa.ts` writes into `index.html`; FE-138 picks). The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
+`img-src` (`apps/api/src/app.ts:74`) and the preview CSP `img-src`. Locally it points at SeaweedFS (`http://localhost:8333/attachments`) with an `anonymous` read identity
+(`docker/seaweedfs/s3.json`, aba27e2). That identity covers the whole bucket, so locally `files/*` is readable too and only
+the app gate applies; in AWS only CloudFront reads `images/*`, and the tag gate holds; production refuses an `http:` value. The browser runs the S-033 check too, and one image serves every environment, so a `VITE_*` build-time value can't carry the host: the api hands it to the SPA at run time (a field on the session response or a `<meta>` that `spa.ts` writes into `index.html`; FE-138 picks). The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
 attachment key can't be embedded as an image.
 
 **7. Protected email unlock (S-037, S-044, S-072).** Agreed with SA-66 as revised in 32d5934 after IE-59 (SA-69). Legacy
