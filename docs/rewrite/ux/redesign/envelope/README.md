@@ -964,6 +964,7 @@ Trimming spaces around passwords (Q-P4) happens silently in the browser; it gets
 | `wrong` | "That password didn't work. You have 3 more tries." |
 | `locked` | "Too many wrong tries. Try again after 4:27 pm SGT." Open message is unavailable (Q-P5: a flat 15 minutes) |
 | `rate` | "Too many tries from your network. Wait a few minutes, then try again." |
+| `failed` | Offline or a server fault: "The message couldn't be opened. Check your connection, then try again." The password isn't marked wrong and no try is counted (fullstack-engineer-2's words, built in 272f64d) |
 | `notfound` | "This link doesn't work". Check the whole link, or contact the agency that sent it |
 | `message` | The S-072 notice, "Only trust links that end in .gov.sg. Don't share the link to this page.", over the message in the citizen email's own look (a sandboxed frame in the build) |
 

@@ -4,17 +4,19 @@ legacy/frontend/src/components/protected/Protected.tsx. The message shows in a s
 from common import INFO, WARN, SPIN, MARK
 from signedout import page
 
-STATES = ['form', 'opening', 'wrong', 'locked', 'rate', 'notfound', 'message']
+STATES = ['form', 'opening', 'wrong', 'locked', 'rate', 'failed', 'notfound', 'message']
 ALERT = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>'
 LOCK = '<svg class="lock" viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="21" width="30" height="21" rx="3"/><path d="M16 21v-6a8 8 0 0 1 16 0v6"/></svg>'
 ds = lambda s: f' data-show="{s}"'
-FORM = 'form opening wrong locked rate'
+FORM = 'form opening wrong locked rate failed'
 ERR = {
     'wrong': 'That password didn’t work. You have 3 more tries.',
     'locked': 'Too many wrong tries. Try again after 4:27 pm SGT.',
     'rate': 'Too many tries from your network. Wait a few minutes, then try again.',
 }
-errs = ''.join(f'<p class="err" id="pw-err-{s}" role="alert"{ds(s)}>{ALERT}<span>{t}</span></p>' for s, t in ERR.items())
+# Offline or a server fault (FE-2): the error slot, but the password isn't marked wrong, so the first input stays
+FAILED = '<p class="err" id="pw-err-failed" role="alert" data-show="failed">' + ALERT + '<span>The message couldn’t be opened. Check your connection, then try again.</span></p>'
+errs = FAILED + ''.join(f'<p class="err" id="pw-err-{s}" role="alert"{ds(s)}>{ALERT}<span>{t}</span></p>' for s, t in ERR.items())
 inputs = (f'<input class="input" id="pw" type="password" autocomplete="off" aria-describedby="pw-hint" data-hide="wrong locked rate">'
           + ''.join(f'<input class="input" type="password" aria-label="Password" value="••••••••" aria-invalid="true" aria-describedby="pw-hint pw-err-{s}"{ds(s)}>' for s in ERR))
 
