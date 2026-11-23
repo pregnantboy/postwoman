@@ -50,3 +50,20 @@ shared 0.3 kB filter:
 - **Paper plane:** 0.4 to 0.5 kB
 
 Whichever is picked is rebuilt as a parts sheet with fasteners, like option 1, before the landing directions.
+
+## Variations of the postie (human, 2026-11-23): `variations.html`
+
+The human wants the letter carrier, not animals, so `alternatives.html` is superseded. Five takes on the same postie, each in
+its hero pose, the four working poses at large and at 64 px, and a landing sketch. Artwork: `_gen/variations.py` (one builder,
+a settings table per take). Page: `_gen/variations_page.py`.
+
+1. **Current:** calm and dependable. Clean flat cut paper, cap and satchel. 0.3 to 0.4 kB a pose on its 1.5 kB parts sheet.
+2. **Chibi:** cheerful. A big head on a small body, the clearest at 64 px. 0.8 to 0.9 kB.
+3. **Tall, sun hat:** quietly proud. Slender, in a sun hat, a short-sleeved navy shirt with a dotted print and khaki shorts,
+   cut from torn paper with a white fibre edge (a displacement filter). 0.8 to 0.9 kB.
+4. **On a bicycle:** energetic. Chunky and rounded on a bicycle, in collage papers: a lined-envelope jacket and an airmail-stripe
+   satchel (SVG patterns). 0.9 to 1.0 kB.
+5. **Origami:** steady. Folded facets of light and shadow, with a satchel so full the letters stick out. 1.0 to 1.1 kB.
+
+The sizes for 2 to 5 are drawn inline (no shared parts sheet yet), and their papers and filters are shared on the page. The
+chosen take gets rebuilt as a parts sheet with fasteners, plus pose files and still twins, as option 1 has.
