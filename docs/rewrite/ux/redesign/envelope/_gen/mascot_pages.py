@@ -40,14 +40,14 @@ USES = [
     ('post', 'Posting a letter', 'Sent: drops the letter in the slot, once.'),
     ('sit', 'Sitting on a parcel', 'Empty states: no campaigns, no lists, no keys.'),
     ('puzzled', 'Puzzled', 'Errors and the 404 page.'),
-    ('protect', 'Holding a locked letter', 'Password-protected email and the unlock page.'),
+    ('protect', 'Holding a locked letter', 'Password-protected email and the citizen’s password page.'),
 ]
 LAYERS = [('1', 'Props behind', 'post slot, parcel'), ('2', 'Legs', 'turn at the hips'), ('3', 'Back arm', 'turns at the shoulder'),
           ('4', 'Jacket', 'fixed'), ('5', 'Satchel strap and bag', 'fixed; the bag flap can lift'), ('6', 'Head', 'neck, face, hair; tilts at the neck'),
           ('7', 'Cap', 'rides on the head'), ('8', 'Front arm', 'turns at the shoulder'), ('9', 'Props in hand', 'letter, lock, question mark')]
-PAL = [('Kraft', '#ead9bc', 'face, hands, satchel'), ('Kraft rule', '#dfc9a4', 'neck, strap, flap, fasteners'), ('Navy', '#1f2f5c', 'cap, jacket, arms'),
-       ('Navy deep', '#142045', 'brim, trousers'), ('Ink', '#221d17', 'eyes, smile, shoes'), ('Ink 2', '#3a3229', 'hair'),
-       ('Paper', '#fffcf6', 'collar, letter, badge'), ('Stamp red', '#c8402a', 'badge, satchel button, cheeks at 35%')]
+PAL = [('Kraft', 'var(--color-kraft)', 'face, hands, satchel'), ('Kraft rule', 'var(--color-kraft-2)', 'neck, strap, flap, fasteners'), ('Navy', 'var(--color-accent)', 'cap, jacket, arms'),
+       ('Navy deep', 'var(--color-accent-hover)', 'brim, trousers'), ('Ink', 'var(--color-ink)', 'eyes, smile, shoes'), ('Ink 2', 'var(--color-ink-2)', 'hair'),
+       ('Paper', 'var(--color-paper-2)', 'collar, letter, badge'), ('Stamp red', 'var(--color-stamp)', 'badge, satchel button, cheeks at 35%')]
 
 sizes = ''.join(f'<tr><th scope="row">{t}</th><td class="n">{gz(figure(k))} B</td></tr>' for k, t, _ in USES)
 poses = ''.join(f'''<figure class="pose"><div class="pose__big">{figure(k)}</div><div class="pose__small">{figure(k, 64)}<span>64 px</span></div>
@@ -118,8 +118,8 @@ inapp_body = f'''{SHEET}
 <main id="main" class="container ia">
   <h1 class="visually-hidden">Where the mascot goes</h1>
   <section class="ia__panel" aria-label="Sending">
-    <p class="ia__tag">Status page, sending</p>
-    <h2 class="ia__h">Sending: 1,250 of 4,812 done</h2>
+    <h2 class="ia__tag">Status page, sending</h2>
+    <p class="ia__h">Sending: 1,250 of 4,812 done</p>
     <div class="ia__run" style="--p: 26%">
       <div class="ia__walker">{figure('walk', 56, extra_cls='walking')}</div>
       <progress max="4812" value="1250" aria-label="Sending progress">1,250 of 4,812 done</progress>
@@ -127,16 +127,16 @@ inapp_body = f'''{SHEET}
     <p>You can leave this page. Sending carries on.</p>
   </section>
   <section class="ia__panel ia__empty" aria-label="No campaigns yet">
-    <p class="ia__tag">Campaign list, first use</p>
-    <div class="ia__row">{figure('sit', 150)}<div><h2 class="ia__h">No campaigns yet</h2><button class="btn btn--primary btn--lg" type="button">Create campaign</button></div></div>
+    <h2 class="ia__tag">Campaign list, first use</h2>
+    <div class="ia__row">{figure('sit', 150)}<div><p class="ia__h">No campaigns yet</p><button class="btn btn--primary btn--lg" type="button">Create campaign</button></div></div>
   </section>
   <section class="ia__panel" aria-label="Page not found">
-    <p class="ia__tag">404</p>
-    <div class="ia__row">{figure('puzzled', 150)}<div><h2 class="ia__h">Page not found</h2><p>Check the address, or go to the <a class="link" href="#">home page</a>.</p></div></div>
+    <h2 class="ia__tag">404</h2>
+    <div class="ia__row">{figure('puzzled', 150)}<div><p class="ia__h">Page not found</p><p>Check the address, or go to the <a class="link" href="#">home page</a>.</p></div></div>
   </section>
   <section class="ia__panel" aria-label="Sent">
-    <p class="ia__tag">Status page, the moment it’s sent</p>
-    <div class="ia__row">{figure('post', 150, extra_cls='posting')}<div><h2 class="ia__h">Sent to 4,812 of 4,812</h2><p class="muted">Plays once when the run turns Sent on an open page, beside the postmark.</p></div></div>
+    <h2 class="ia__tag">Status page, the moment it’s sent</h2>
+    <div class="ia__row">{figure('post', 150, extra_cls='posting')}<div><p class="ia__h">Sent to 4,812 of 4,812</p><p class="muted">Plays once when the run turns Sent on an open page, beside the postmark.</p></div></div>
   </section>
 </main>
 {FOOT.replace('{inert}', '')}'''
@@ -144,11 +144,12 @@ inapp_body = f'''{SHEET}
 INAPP_CSS = WALK + '''
   .ia { padding-block: var(--space-xl); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
   .ia__panel { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-lg); display: grid; gap: var(--space-sm); align-content: start; }
-  .ia__tag { font-size: var(--text-sm); color: var(--color-muted); }
+  .ia__tag { font-size: var(--text-sm); font-weight: 400; letter-spacing: 0; color: var(--color-muted); }
+  .ia__h { font-weight: 600; }
   .ia__h { font-size: var(--text-2xl); letter-spacing: -0.02em; }
   .ia__row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-lg); align-items: center; }
   .ia__row .btn { margin-top: var(--space-sm); }
-  .ia__run { position: relative; padding-top: 64px; }
+  .ia__run { position: relative; padding-top: var(--space-2xl); }
   .ia__walker { position: absolute; bottom: 4px; left: calc(var(--p) - 28px); }
   progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
   progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }

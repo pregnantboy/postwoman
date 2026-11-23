@@ -11,6 +11,8 @@ const browser = await chromium.launch({ executablePath: '/Applications/Google Ch
 // FULL=1 shoots 1280 as a full page too (the landing directions are judged whole).
 for (const [w, h, full] of [[1280, 720, !!process.env.FULL], [320, 640, true]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
+  // FULL (landing) shots show the end of each page's one motion: the reduced-motion render is that end state.
+  if (process.env.FULL) await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const s of states) {
     await page.goto('about:blank');
     await page.goto(`file://${file}#${s}`, { waitUntil: 'networkidle' });
@@ -18,7 +20,7 @@ for (const [w, h, full] of [[1280, 720, !!process.env.FULL], [320, 640, true]]) 
     // Shoot one-off entrance animations at their end state (the landing's postmark); spinners keep looping.
     if (!process.env.FULL) await page.evaluate(() => document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).forEach((a) => { try { a.finish(); } catch {} }));
     // finish() misses some delayed table-cell animations; on full-page landing shots let them run out too.
-    await page.waitForTimeout(process.env.FULL ? 2600 : 50);
+    await page.waitForTimeout(50);
     const p = join(out, `${basename(file, '.html')}-${s}-${w}.jpg`);
     // A dialog whose body scrolls (the test dialog) is shot as the phone sees it, scrolled to this state's own content.
     const scrolls = await page.evaluate(() => {
