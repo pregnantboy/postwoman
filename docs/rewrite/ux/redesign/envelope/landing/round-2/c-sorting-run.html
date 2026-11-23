@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email citizens, safely and at scale - Postman</title>
+<meta name="description" content="Round 2, Direction C, Sorting run: a recipients file turns into letters in citizens’ inboxes; the bad rows stay behind.">
+<meta name="states" content="count nocount">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./../../app.css">
+<style>
+  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .so { display: grid; place-items: center; min-height: calc(100dvh - 28px - 64px); padding: var(--space-lg) var(--space-md); }
+  .so__col { width: min(100%, 28rem); display: grid; gap: var(--space-md); }
+  .so__mark { justify-self: center; font-size: var(--text-xl); }
+  .so__mark .mark { width: 45px; height: 32px; }
+  /* Card paper with the compose sheet's 6 px kraft edge (D-133 (1)); a rule, no shadow */
+  .card { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xl) var(--space-xl) var(--space-lg); }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-kraft); }
+  .card h1 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+  .so .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }
+  ::selection { background: var(--color-accent); color: var(--color-accent-ink); }
+  .lbar .container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-lg); min-height: 64px; }
+  .lbar nav { display: flex; gap: var(--space-lg); font-size: var(--text-sm); font-weight: 600; }
+  .lbar nav a { color: var(--color-ink); text-underline-offset: 0.25em; }
+  .lbar nav a:hover { color: var(--color-accent); }
+  .go { display: grid; gap: var(--space-xs); max-width: 34rem; }
+  .go label { font-weight: 600; }
+  .go__row { display: flex; gap: var(--space-xs); }
+  .go__row .input { flex: 1; min-width: 0; min-height: 48px; }
+  .go__row .btn { flex: none; }
+  .input::placeholder { color: var(--color-muted); }
+  .ex { display: inline-block; font-size: var(--text-xs); font-weight: 600; padding: 0 var(--space-xs); border: var(--rule-hair) solid currentColor; border-radius: var(--radius-pill); }
+  .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .go__row { flex-direction: column; } .go__row .btn { width: 100%; } }
+  .pc__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); gap: var(--space-lg) var(--space-2xl); align-items: end; padding-block: var(--space-xl) var(--space-lg); }
+  .pc__h { font-size: clamp(2.5rem, 6.2vw, 5rem); line-height: 0.95; letter-spacing: -0.035em; max-width: 13ch; }
+  /* Stretch: kraft as a full-bleed band, the sorting belt (DESIGN.md keeps kraft for the envelope) */
+  .pc__run { background: var(--color-kraft); border-block: var(--rule-hair) solid var(--color-kraft-2); padding-block: var(--space-lg); overflow-x: clip; }
+  .pc__belt { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(5rem, 0.7fr) minmax(0, 1fr); align-items: center; gap: var(--space-md); }
+  figure { margin: 0; background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: 0 10px 24px -14px var(--color-shadow); overflow: hidden; }
+  figcaption { display: flex; justify-content: space-between; align-items: center; padding: var(--space-xs) var(--space-md); font-size: var(--text-sm); font-weight: 600; border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+  .sheet th { text-align: left; font-weight: 600; color: var(--color-muted); background: var(--color-paper-3); padding: var(--space-2xs) var(--space-sm); }
+  .sheet td { padding: var(--space-2xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); white-space: nowrap; }
+  .sheet .rn { color: var(--color-muted); text-align: right; width: 2rem; }
+  .why { display: block; font-size: var(--text-xs); font-weight: 600; }
+  .r-bad td { background: var(--color-bad-soft); } .r-bad .why { color: var(--color-bad); }
+  .r-rep td { background: var(--color-warn-soft); } .r-rep .why { color: var(--color-warn); }
+  .track { position: relative; height: 48px; border-top: 2px dashed var(--color-kraft-2); margin-top: var(--space-lg); }
+  .ltr { position: absolute; top: -16px; left: 0; width: 40px; height: 28px; fill: var(--color-paper-2); stroke: var(--color-accent); stroke-width: 2; stroke-linejoin: round; }
+  .ltr:nth-child(1) { left: 4%; } .ltr:nth-child(2) { left: 30%; } .ltr:nth-child(3) { left: 56%; } .ltr:nth-child(4) { display: none; }
+  .inbox ul { list-style: none; margin: 0; padding: 0; }
+  .inbox li { display: grid; padding: var(--space-xs) var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
+  .inbox li:first-child { border-top: 0; }
+  .inbox li span { color: var(--color-ink-2); }
+  .pc__n { margin-top: var(--space-md); font-size: var(--text-sm); color: var(--color-ink-2); } .pc__n strong { font-size: var(--text-xl); color: var(--color-ink); letter-spacing: -0.02em; }
+  .pc__how { position: relative; display: grid; gap: var(--space-2xl); padding-block: var(--space-2xl); }
+  .pc__how::before { content: ""; position: absolute; left: 50%; top: var(--space-2xl); bottom: var(--space-2xl); border-left: 2px dashed var(--color-rule-2); }
+  .leg { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2xl); align-items: center; }
+  .leg--r .frag { order: 2; }
+  .frag { justify-self: end; width: min(100%, 26rem); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-lg); }
+  .leg--r .frag { justify-self: start; }
+  .say { max-width: 30ch; font-size: var(--text-lg); color: var(--color-ink-2); } .say strong { display: block; color: var(--color-ink); font-size: var(--text-xl); letter-spacing: -0.02em; }
+  .leg--r .say { justify-self: end; text-align: right; }
+  .big { font-size: var(--text-5xl); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .frag--review ul { list-style: none; padding: 0; margin: var(--space-sm) 0 0; border-top: var(--rule-hair) solid var(--color-rule); }
+  .frag--review li { padding-top: var(--space-2xs); color: var(--color-ink-2); } .frag--review li span { display: inline-block; min-width: 2.5rem; font-weight: 700; color: var(--color-ink); }
+  .frag--letter { font-size: var(--text-xl); display: grid; gap: var(--space-xs); }
+  .frag--letter .arrow { font-size: var(--text-sm); color: var(--color-muted); }
+  .frag--status { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-lg); align-items: center; }
+  .pm { display: grid; place-content: center; text-align: center; width: 104px; height: 104px; border-radius: 50%; border: 3px double; transform: rotate(-8deg); font-weight: 700; line-height: 1.15; }
+  .pm small { display: block; font-weight: 400; font-size: var(--text-xs); }
+  .pm--live { color: var(--color-accent); background: var(--color-accent-soft); }
+  .bar { display: block; height: 8px; border-radius: 4px; background: var(--color-rule); margin-top: var(--space-xs); overflow: hidden; } .bar span { display: block; width: 26%; height: 100%; background: var(--color-accent); }
+  /* The one moment: letters run the belt from the file to the inbox; the bad rows never leave the sheet. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ltr { left: 0 !important; display: block !important; animation: pc-run 3.2s linear infinite both; }
+    .ltr:nth-child(2) { animation-delay: -0.8s; } .ltr:nth-child(3) { animation-delay: -1.6s; } .ltr:nth-child(4) { animation-delay: -2.4s; }
+    .track { container-type: inline-size; }
+    @keyframes pc-run { 0% { transform: translateX(-10px) scale(0.6); opacity: 0; } 15% { transform: translateX(10cqw) scale(1); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(100cqw - 30px)) scale(0.8); opacity: 0; } }
+  }
+  @media (max-width: 60rem) { .pc__hero { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) {
+    .pc__belt { grid-template-columns: minmax(0, 1fr); }
+    .sheet td:nth-child(3), .sheet th:nth-child(3) { display: none; }
+    .track { height: 40px; margin: 0 auto; width: 2px; border-top: 0; border-left: 2px dashed var(--color-kraft-2); container-type: normal; }
+    .ltr { left: -20px !important; top: 6px; } .ltr:nth-child(n+2) { display: none !important; }
+    @media (prefers-reduced-motion: no-preference) { .ltr { animation: none; } }
+    .pc__how::before { left: 16px; }
+    .leg, .leg--r { grid-template-columns: minmax(0, 1fr); gap: var(--space-md); padding-left: var(--space-xl); }
+    .leg--r .frag { order: 0; } .frag, .leg--r .frag { justify-self: stretch; width: auto; } .leg--r .say { justify-self: start; text-align: left; }
+    .big { font-size: var(--text-4xl); }
+  }
+</style>
+</head>
+<body data-default="count">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+
+<header class="lbar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#">Guide</a><a href="#">Contact us</a></nav>
+  </div>
+</header>
+<main id="main" class="pc">
+  <section class="container pc__hero">
+    <h1 class="pc__h">Email citizens, safely and at scale.</h1>
+    <form class="go " novalidate aria-label="Sign in">
+        <label for="ec">Sign in with your .gov.sg email</label>
+        <div class="go__row"><input class="input" id="ec" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
+      </form>
+  </section>
+  <section class="pc__run" aria-label="Example: a recipients file becoming emails">
+    <div class="container pc__belt">
+      <figure class="sheet">
+        <figcaption>flu-oct.csv <span class="ex">Example</span></figcaption>
+        <table><thead><tr><th></th><th>recipient</th><th>name</th></tr></thead><tbody><tr class="r-ok"><td class="rn">2</td><td>tan.ah.kow@example.com</td><td>Tan Ah Kow</td></tr><tr class="r-ok"><td class="rn">3</td><td>lim.mei@example.com</td><td>Lim Mei</td></tr><tr class="r-bad"><td class="rn">4</td><td>raj.k@@example.com<span class="why">Invalid, not sent</span></td><td>Rajesh K</td></tr><tr class="r-ok"><td class="rn">5</td><td>siti.n@example.com</td><td>Siti Nurhaliza</td></tr><tr class="r-rep"><td class="rn">6</td><td>lim.mei@example.com<span class="why">Repeated, sent once</span></td><td>Lim Mei</td></tr></tbody></table>
+      </figure>
+      <div class="track" aria-hidden="true"><svg class="ltr" viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="1" width="38" height="26" rx="2"/><path d="m2 3 18 13L38 3"/></svg><svg class="ltr" viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="1" width="38" height="26" rx="2"/><path d="m2 3 18 13L38 3"/></svg><svg class="ltr" viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="1" width="38" height="26" rx="2"/><path d="m2 3 18 13L38 3"/></svg><svg class="ltr" viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="1" width="38" height="26" rx="2"/><path d="m2 3 18 13L38 3"/></svg></div>
+      <figure class="inbox">
+        <figcaption>Inbox</figcaption>
+        <ul><li style="--i: 0"><strong>Ministry of Health via Postman</strong><span>Your free flu jab is ready, Tan Ah Kow</span></li><li style="--i: 1"><strong>Ministry of Health via Postman</strong><span>Your free flu jab is ready, Lim Mei</span></li><li style="--i: 2"><strong>Ministry of Health via Postman</strong><span>Your free flu jab is ready, Siti Nurhaliza</span></li></ul>
+      </figure>
+    </div>
+    <p class="container pc__n" data-show="count"><strong>61,482,309</strong> emails sent with Postman</p>
+  </section>
+  <section class="container pc__how" aria-labelledby="pc-how">
+    <h2 id="pc-how" class="visually-hidden">What Postman checks</h2>
+    <div class="leg">
+      <div class="frag frag--review"><p class="big">4,812</p><p>will receive this email</p><ul><li><span>312</span> invalid addresses</li><li><span>48</span> repeated, sent once</li><li><span>30</span> unsubscribed or bounced before</li></ul></div>
+      <p class="say"><strong>Checked before anything is sent.</strong> You see who gets it, and who doesn’t, before you press Send.</p>
+    </div>
+    <div class="leg leg--r">
+      <div class="frag frag--letter"><p>Dear <span class="field">{{name}}</span>,</p><p class="arrow" aria-hidden="true">becomes</p><p>Dear <strong>Tan Ah Kow</strong>,</p></div>
+      <p class="say"><strong>Each person’s own details.</strong> Columns in your file fill the fields, and you send yourself a test first.</p>
+    </div>
+    <div class="leg">
+      <div class="frag frag--status"><span class="pm pm--live">Sending<small>1,250 of 4,812</small></span><div><p class="big">26%</p><span class="bar"><span></span></span></div></div>
+      <p class="say"><strong>The real state, never a guess.</strong> Delivered, bounced and reported as spam, each counted as it happens.</p>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>

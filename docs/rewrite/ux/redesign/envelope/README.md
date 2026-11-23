@@ -909,3 +909,6 @@ Ruled (D-161): after Sent the sync line reads "Results can take a few hours to a
   saved content (paste, legacy HTML: save never strips, D-160 (2)), the link is drawn in danger with a wavy underline, and the
   message flag reads "Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the link “Book your slot”." For an
   image: "… from the image “<alt text>”." Send and test are held with the existing "Fix the flagged section first: Message."
+
+UX-70 follow-up (FE-125): both Sent and Sent with problems land when a run finishes on the open page. Stopped and Halted
+don't, because they're interruptions. 9f (nobody left) has no sync line.

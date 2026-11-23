@@ -16,7 +16,9 @@ for (const [w, h, full] of [[1280, 720, !!process.env.FULL], [320, 640, true]]) 
     await page.goto(`file://${file}#${s}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
     // Shoot one-off entrance animations at their end state (the landing's postmark); spinners keep looping.
-    await page.evaluate(() => document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).forEach((a) => a.finish()));
+    if (!process.env.FULL) await page.evaluate(() => document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).forEach((a) => { try { a.finish(); } catch {} }));
+    // finish() misses some delayed table-cell animations; on full-page landing shots let them run out too.
+    await page.waitForTimeout(process.env.FULL ? 2600 : 50);
     const p = join(out, `${basename(file, '.html')}-${s}-${w}.jpg`);
     // A dialog whose body scrolls (the test dialog) is shot as the phone sees it, scrolled to this state's own content.
     const scrolls = await page.evaluate(() => {
@@ -29,7 +31,10 @@ for (const [w, h, full] of [[1280, 720, !!process.env.FULL], [320, 640, true]]) 
       return true;
     });
     if (full && !scrolls) await page.addStyleTag({ content: '.scrim { position: absolute !important; min-height: 100%; align-items: start !important; } .actions { position: static !important; }' });
-    await page.screenshot({ path: p, fullPage: full && !scrolls, type: 'jpeg', quality: 78 });
+    // FULL at 1280: grow the viewport to the page instead of fullPage, whose capture drops some table rows (landing B).
+    if (process.env.FULL && w > 320) { await page.setViewportSize({ width: w, height: await page.evaluate(() => document.documentElement.scrollHeight) }); await page.waitForTimeout(300); }
+    await page.screenshot({ path: p, fullPage: full && !scrolls && !(process.env.FULL && w > 320), type: 'jpeg', quality: 78 });
+    if (process.env.FULL && w > 320) await page.setViewportSize({ width: w, height: h });
   }
   await page.close();
 }
