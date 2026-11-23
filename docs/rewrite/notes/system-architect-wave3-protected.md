@@ -100,21 +100,22 @@ before any encryption, with the same validator as the import (`normaliseEmail` f
 
 ### 4.2 Cost of 600k iterations, and why it needs a ruling
 
-PBKDF2-SHA256 at 600,000 iterations measured **46-48 ms per derivation** in Node 24's WebCrypto on an Apple M5 Pro (this
-note's vectors, 5 runs). A government laptop in a browser will be several times slower; FE-133 measures it in Chrome on a
-standard-issue laptop. One derivation per row, so at ~200 ms per row:
+PBKDF2-SHA256 at 600,000 iterations: **37-38 ms per derivation in Chrome on an Apple M5 Pro** (FE-133, f963cb9,
+`scripts/protected-timing.html`); Node 24 measured 46-48 ms serially. **Chrome runs WebCrypto PBKDF2 on one thread per tab:
+4 or 8 Workers at once take the same 37-38 ms each, so a Worker pool doesn't shorten the job** (Node does parallelise, which
+this table first assumed wrongly). One derivation per row, serial:
 
-| Rows | 1 Worker | 4 Workers |
+| Rows | M5 Pro (~38 ms/row) | Agency laptop (estimate, 120-240 ms/row) |
 |---|---|---|
-| 1,000 | ~3 min | ~1 min |
-| 10,000 | ~33 min | ~8 min |
-| 100,000 | ~5.5 h | ~1.4 h |
+| 1,000 | ~40 s | ~2-4 min |
+| 10,000 | ~6 min | ~20-40 min |
 
-The officer must keep the tab open throughout (the file is built in memory). So: encryption runs in a pool of
-`min(navigator.hardwareConcurrency - 1, 4)` dedicated Workers (D-023's Worker, one per core), the page shows rows done and an
+The officer must keep the tab open throughout (the file is built in memory). So: encryption runs in one dedicated Worker
+(D-023's Worker, which keeps the page responsive; more Workers buy nothing in Chrome), the page shows rows done and an
 estimate, and Cancel discards everything. Encryption can outlast the 30-minute idle timeout with no request in between (IE-59), so
 while it runs the page sends the D-059 activity ping (`POST /api/auth/session`) every 5 minutes, and it presigns only once
-encryption has finished (presigned URLs last 300 s). A cap on rows is Q-P2. Lowering iterations would trade the offline guess cost (only
+encryption has finished (presigned URLs last 300 s). The cap is 10,000 rows (D-164 Q-P2, kept by the human in D-167, who times it on an agency laptop; a WASM PBKDF2 in a Worker
+pool, which would parallelise with the same v2 format and vectors, comes back only if 10,000 rows take over about 30 minutes). Lowering iterations would trade the offline guess cost (only
 relevant if the database leaks) for officer time; D-023 chose 600k, and the unlock limit (§6) is the main online defence.
 
 ### 4.3 Protected file (what the browser uploads)
