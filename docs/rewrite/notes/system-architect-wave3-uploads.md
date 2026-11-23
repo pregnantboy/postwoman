@@ -48,11 +48,16 @@ IE-58 already set out the infra side (§1.5 items 1-6). This note accepts most o
    seconds of the PUT; the row must already be there.
 3. The browser PUTs (the existing `putFile`, given a type parameter; IE-60).
 4. GuardDuty scans the object; the result reaches worker-jobs through SQS `scan-results` (IE-58 item 4). The handler finds the
-   row by `s3_key` and applies §5. A reconciler step reads `GetObjectTagging` for rows `pending` over 5 minutes (IE-58), and
-   marks a row whose object never arrived (`NoSuchKey` an hour after presign) `abandoned`.
+   row by `s3_key` and applies §5. A reconciler step reads `GetObjectTagging` for rows `pending` over 5 minutes (IE-58) and
+   applies a tag it finds; a row whose object exists but still has no result **15 minutes after it arrived** becomes
+   `scan_failed` (D-163: a missing scan is not clean; otherwise a GuardDuty outage shows "Checking for viruses…" for ever);
+   a row whose object never arrived (`NoSuchKey` an hour after presign) becomes `abandoned`. The reconciler needs
+   `s3:ListBucket`, or a missing object answers 403 instead of `NoSuchKey` (IE-59).
 5. The editor polls `GET /api/files/:fileId` (new `ownFile` policy: `id`, `owner_user_id`, `status <> 'removed'`; same 404
-   rule as the other policies; `touch: false` like the other polls, so waiting on a scan doesn't keep a session alive) every 2 s while `pending`, then shows the result. Locally a fake scanner in `packages/testkit`
-   writes the tag and the event on PUT, so the stack runs the same path.
+   rule as the other policies; `touch: false` like the other polls, so waiting on a scan doesn't keep a session alive) every 2 s while `pending`, then shows the result. Locally, with `SCANNER=fake` (production refuses it), a
+   fake scanner polls every second, `HeadObject` on the objects of `pending` rows, and when one appears writes the tag and
+   sends the GuardDuty-shaped event to `scan-results` (EICAR → `THREATS_FOUND`, a name containing "unsupported" →
+   `UNSUPPORTED`), so the stack runs the same path with no app hook (IE-59).
 
 Keys are built from ids, never the filename (CloudTrail keeps keys): images `images/<uuid>.<png|jpg|gif>`, attachments
 `files/<uuid>` in the `attachments` bucket (IE-58). The api's IAM grant moves from `attachments/incoming/*` to these two
@@ -103,7 +108,9 @@ characters (else 400 `fields`). It is stored only in Postgres (IE-58: never in a
 - `UNSUPPORTED` → `unsupported` (for example a password-protected archive: it can't be scanned, so it is never served; fail
   closed, IE-58). `FAILED`, `ACCESS_DENIED` → `scan_failed` (alarmed, IE-58).
 - No object an hour after presign → `abandoned`.
-Ops takedown sets `removed` (runbook, IE-58 item 5). Only `ready` is usable. Every state but `pending` is final; the handler
+No result 15 minutes after the object arrived → `scan_failed`. Ops takedown sets `removed` (runbook, IE-58 item 5).
+Metric `upload_scan{result=ready|wrong_type|infected|unsupported|scan_failed|abandoned}`; alarms on `infected` > 0 and
+`scan_failed` > 0 in 15 minutes (IE-58 §13). Only `ready` is usable. Every state but `pending` is final; the handler
 updates only `WHERE status = 'pending'`, so a replayed event changes nothing.
 
 What the officer sees (UX-72 words it): while the PUT runs, progress; `pending` "Checking for viruses…" (an image shows a
@@ -162,7 +169,16 @@ refused in the browser before upload and by the api (400 `fields`).
 - `messageHash` is unchanged. The body holds each file's URL, every upload is a new id, and an object is never overwritten,
   so a changed attachment is a changed body. The reserved attachment list and the `sha256` column go (§9).
 
-## 8. Retention: keep uploads (disagrees with IE-58 item 5)
+### 7.1 Never served, linked or sent before clean (D-163)
+
+Three independent gates: (1) the bucket policy denies `GetObject` without the `NO_THREATS_FOUND` tag, a missing tag
+included, so CloudFront and presigned GETs both fail; (2) `/a/<id>` redirects only a `ready` row; (3) test and send are blocked
+while any referenced file isn't `ready`. A campaign whose image or attachment fails the scan can't be tested, sent or
+scheduled until the officer removes or replaces it (`file_unusable` names the file); one already scheduled or sending can't
+hold such a file, because the blockers ran before it left draft and a file's status never goes back to `ready`. A per-recipient
+image from a field (§7) isn't blocked but is still never served unclean (gate 1).
+
+## 8. Retention: keep uploads (IE-58 item 5 withdrawn in IE-59)
 
 IE-58 proposes deleting uploads that no saved message references 7 days after upload. I recommend **no automatic deletion in
 wave 3**, for these reasons:
@@ -226,6 +242,11 @@ as `campaign.recipients_imported` keeps the CSV's name) and `file.infected` (sys
 - M20 No S3 key, URL or metric contains the officer's file name.
 - M21 Deleting or duplicating a campaign changes no `files` row or object.
 - M22 A `THREATS_FOUND` result leaves the row `infected`, an audit row, and no object version.
+- M22a Never before clean: an object with no tag, or any tag but `NO_THREATS_FOUND`, is refused by the bucket policy
+  (staging check through CloudFront and a presigned GET; locally the fake's tag is checked by the app gates); `/a/<id>`
+  redirects only `ready`; test and send are blocked for any referenced file not `ready`.
+- M22b An object with no scan result 15 minutes after it arrived becomes `scan_failed`; a presign never used becomes
+  `abandoned` after an hour.
 
 ## Questions for PM
 

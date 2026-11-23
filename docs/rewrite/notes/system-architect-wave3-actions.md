@@ -80,11 +80,30 @@ stops: every officer view and action (404), the report, Resume and retry, the di
   duplicate gets Message A only; Message B never reached the server (SA-66).
 - A body with problems (foreign image, another officer's file) is copied as is; the blockers show them.
 
+### 4.1 Rename in every state (FE-136 input, legacy parity)
+
+Legacy lets the owner rename any campaign, sent ones included (`legacy/backend/src/core/routes/campaign.routes.ts:76-81`:
+`PUT /:campaignId` checks ownership only). Ours is draft-only (D-096, `campaigns/index.ts#renameCampaign`,
+`apps/api/src/rename.int.test.ts:72`). **Recommended: allow rename in every non-deleted state** (Q-A6). Nothing depends on the
+name staying fixed: it never reaches citizens (the From name is a separate field); audit rows record ids, and
+`campaign.renamed { name }` keeps the history; the report CSV, the digest, the completion email and the list read the name
+when they run, so they show the current one; no job, lock or key uses it. The rename still checks and bumps `version` (two tabs
+can't silently overwrite each other); a non-key `UPDATE`, so it doesn't conflict with Stop's or the ingest's locks. The
+`status = 'draft'` condition and its test change; owner fullstack-engineer-3.
+
 ## 5. BCC me (S-035)
 
 Setting: `PUT /api/campaigns/:campaignId/bcc { bccMe }`, drafts only, an absolute value without a version bump (as
-`keepDuplicates`, SA-23 P-2). The campaign can't change once sent, so reading `campaigns.bcc_me` when sending is "at send time"
-(F-25's fix). `campaign.send_started` details gain `bccMe`.
+`keepDuplicates`, SA-23 P-2). The flag lives on the campaign (`campaigns.bcc_me`, as legacy's `should_bcc_to_me`), not in the
+message, so changing it doesn't change the message hash or the test status. The campaign can't change once sent, so reading it
+when sending is "at send time" (F-25's fix). It is read once, by whatever sends the officer's copy: with (B) the `notify`
+tick; with (A) worker-send per chunk. A **test send ignores it**: a test already goes to addresses the officer typed.
+`campaign.send_started` details gain `bccMe`.
+
+Owners: fullstack-engineer-3 the route, the setting and the toggle on the From section (`packages/core/src/campaigns/`);
+fullstack-engineer the send side (`campaigns/send.ts` audit detail, the `notify` copy or, with (A), `delivery/send.ts` and
+`events.ts`). The (B) copy is tagged `kind=bcc_copy` with no `delivery_id`, so ingest treats its events like a test send's and
+they can't touch a citizen's row (IE-59).
 
 **What legacy's behaviour costs at Postwoman's scale (the reason for Q-A1):**
 1. **Event attribution.** SES events are applied to the delivery row by message id, without checking which address the
@@ -128,6 +147,11 @@ after commit, reconciler on demand. The run stores the flag (`campaign_runs.incl
   person gets the email twice. The sheet says so (UX-72's words). Q-A5.
 - **Counts and totals agree across runs** (SA-34): shards count the campaign's rows now, each move is a delta, and every run's
   `recipient_count` is the campaign total, so "Sent to N of M" keeps M and the counted sum equals M once the retry is `done`.
+- **`recipient_count` on a retry run is the campaign total again, not the requeued rows** (as built for Resume, D-147;
+  `control.ts#resumeCampaign` copies the initial run's). The status page and the halt read the latest run only, so this keeps
+  them right with no join. `queued_count` on the retry run is what it requeued. **R30 changes to match** (FE-124's check in
+  `send.int.test.ts:46-52`): "total" is the initial run's `recipient_count` (or the latest run's; they are equal), not the sum
+  over runs, and it adds that every run's `recipient_count` equals the initial run's.
 - **One-shot:** only a draft can be sent (`already_sent`); a retry never touches rows SES accepted.
 - **Lock order** unchanged (campaign, run, deliveries). Two-connection tests (FE-126): retry vs a late SES event on a failed
   row; retry vs redaction starting the same night; a double click (second gets `not_resumable`, the campaign is `sending`).
@@ -141,6 +165,11 @@ after commit, reconciler on demand. The run stores the flag (`campaign_runs.incl
 3. A **scheduled send that didn't start**: still `scheduled` 15 minutes after `scheduled_at` (Q-A3). Ops are paged at 2
    minutes (SA-60 §3); the officer hears at 15 so a short blip doesn't email them.
 Not on an officer's own Stop (Q-A2).
+
+Why not hang dedupe off `finishRun`'s once-only `true` (pinned in `control.int`): it is the right moment but not durable. A
+crash or Redis loss between that commit and the send loses the email, and halts and failed starts have no `finishRun`. The
+marker stays the dedupe. `finishRun` returning `true` may add an on-demand `notify` tick (`jobId` `notify-<runId>`), purely
+for latency.
 
 **Mechanism: a Postgres marker and a poll, not an after-commit job.** A `notify` job scheduler on `jobs` every 60 s. Redis
 loss or a crash between commit and enqueue can't lose an email, the same reasoning as the scheduled-start poll (SA-60 §3).
@@ -161,6 +190,11 @@ IE-58 item 8 proposed enqueuing `completion:<runId>` after commit; that id has a
 - Content (UX-72 words it): campaign name (HTML-escaped as `digest.ts#esc`), what happened, time in SGT, counts as the status
   page (Sent to N of M, Failed, Not sent), and a link to `<APP_ORIGIN>/campaigns/<id>`; for a halt, the bounce numbers; for a
   failed start, "it hasn't started". No recipient data, no message content.
+- Heartbeat `job_heartbeat{job=notify}` after every tick, including ticks that find nothing; alarms on it missing for 5
+  minutes and on `notify_gave_up` > 0 (IE-59). The tick holds one worker-jobs connection through its SES calls; it is the only
+  session-lock job that sends mail, so the 30/s reserve, not the pool, bounds it.
+- After a point-in-time restore, runs that ended after the restore point email again (`notified_at` is null in the restored
+  rows). Accepted: one repeat per run, to the officer only.
 - A retry that finishes sends its own email. A campaign deleted before its email goes still gets it (it finished; the link
   then 404s).
 
@@ -231,5 +265,6 @@ ALTER TABLE api_keys ADD COLUMN reminded_days smallint CHECK (reminded_days IN (
 - **Q-A3** "A scheduled send fails" = not started 15 minutes after its time (recommended), or another threshold.
 - **Q-A4** Delete is allowed for sent, stopped and halted campaigns (recommended); deleting a stopped one gives up Resume, which
   the confirm dialog says.
+- **Q-A6** Rename in every state, sent included (legacy parity, recommended; §4.1), or keep it draft-only (D-096).
 - **Q-A5** Retry of unconfirmed emails is offered as soon as the run finishes, with the "some may already have it" warning
   (recommended), or only an hour after it finishes, so late SES events can settle first (fewer doubles, one more state to show).
