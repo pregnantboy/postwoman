@@ -1243,7 +1243,7 @@ crosses the ALB, the WAF or an api task.
   whose type differs from the one the api accepted, so the stored type is the one CloudFront serves. FE-138 proves it on
   SeaweedFS as §1.1 did for size: a PUT with another `Content-Type` gets 403. Attachments are always signed as
   `application/octet-stream`; their real type check is server-side.
-- After the scan passes, worker-jobs reads the first bytes (`Range: bytes=0-15`) and checks the magic number matches the
+- After the scan passes, worker-jobs reads the first bytes (`Range: bytes=0-4095`, SA-67 §4; text attachments are checked as UTF-8 without NUL) and checks the magic number matches the
   type, so a mislabelled file is refused before the officer can use it.
 - Bucket CORS on `attachments`: origin = the app origin, `PUT`, header `content-type`, max age 3000, **no exposed
   headers** (single PUT; the old `ETag` note in §1 was for a multipart plan that isn't happening).
