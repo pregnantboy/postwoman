@@ -27,9 +27,11 @@ CSS = '''  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
   @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }'''
 
 
-def page(name, title, desc, states, default, body, css='', shells=None, masthead=MASTHEAD, font=FONT):
+def page(name, title, desc, states, default, body, css='', shells=None, masthead=MASTHEAD, font=FONT, root=''):
     """shells: {'out': states with the masthead, 'in': states with the signed-in bar}; default all signed out.
-    masthead, font: the plain-HTML unsubscribe page passes its own (a <details> masthead, no web font)."""
+    masthead, font: the plain-HTML unsubscribe page passes its own (a <details> masthead, no web font).
+    root: '../' for a page one folder down (landing/)."""
+    masthead = masthead.replace('src="../', f'src="{root}../')
     shells = shells or {'out': states, 'in': []}
     show = lambda sts: f' data-show="{" ".join(sts)}"' if sts != states else ''
     bar = BAR.replace('{inert}', show(shells['in'])) if shells['in'] else ''
@@ -42,7 +44,7 @@ def page(name, title, desc, states, default, body, css='', shells=None, masthead
 <meta name="description" content="{desc}">
 <meta name="states" content="{' '.join(states)}">
 {font}
-<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./{root}app.css">
 <style>
 {CSS}
 {css}
