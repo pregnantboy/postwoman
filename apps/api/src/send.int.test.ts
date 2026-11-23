@@ -101,9 +101,10 @@ const send = (api: Api, id: number, version: number, extra: object = {}) => api(
 const audits = (id: number) => q(`SELECT details FROM audit_log WHERE action = 'campaign.send_started' AND resource_id = $1`, [String(id)]);
 
 describe('POST /api/campaigns/:id/send (S-052a)', () => {
-  it('202: run materialising with its import, campaign sending, audit with exactly the P-5 keys, then the materialise job (R6, R7)', async () => {
+  it('202: run materialising with its import, campaign sending, audit with exactly the P-5 keys and bccMe (SA-68 §5), then the materialise job (R6, R7)', async () => {
     const api = await as(a);
     const { id, version, importId } = await ready(api);
+    await q(`UPDATE campaigns SET bcc_me = true WHERE id = $1`, [id]); // as fullstack-engineer-3's setting writes it
     const res = await send(api, id, version);
     expect(res.status).toBe(202);
     const started = (await res.json()) as SendStarted;
@@ -116,7 +117,7 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
     expect(new Date(c.sent_at).toISOString()).toBe(started.startedAt);
 
     const [{ last_test_sent_hash: hash }] = await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [id]);
-    expect((await audits(id)).map((r) => r.details)).toEqual([{ runId: started.runId, version, hash, importId, listId: null, willReceive: 2, keepDuplicates: false, test: 'current' }]);
+    expect((await audits(id)).map((r) => r.details)).toEqual([{ runId: started.runId, version, hash, importId, listId: null, willReceive: 2, keepDuplicates: false, bccMe: true, test: 'current' }]);
 
     const job = await jobs.getJob(`materialise-${started.runId}`);
     expect(job).toMatchObject({ name: 'materialise', data: { runId: started.runId } });
@@ -378,7 +379,7 @@ describe('schedule (S-054)', () => {
     expect((await api('GET', `/api/campaigns/${id}/run`)).status).toBe(404);
     expect(await read(await api('GET', `/api/campaigns/${id}`))).toMatchObject({ status: 'scheduled', scheduledAt });
     expect((await auditOf(id, 'campaign.scheduled')).map((r) => r.details)).toEqual([
-      { scheduledAt, version, hash: expect.any(String), importId: expect.any(Number), listId: null, willReceive: 2, keepDuplicates: false, test: 'none' },
+      { scheduledAt, version, hash: expect.any(String), importId: expect.any(Number), listId: null, willReceive: 2, keepDuplicates: false, bccMe: false, test: 'none' },
     ]);
     // Only a draft can be sent or scheduled; there is no one-click Send now on a scheduled campaign (D-155 (2) Q-S4).
     expect(await read(await send(api, id, version, { sendWithoutTest: true }))).toMatchObject({ code: 'already_sent', status: 'scheduled' });

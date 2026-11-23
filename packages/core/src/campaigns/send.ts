@@ -55,9 +55,9 @@ export function startSend(db: DbWriter, input: SendInput): Promise<SendStarted> 
 export async function lockOwnCampaign(tx: Tx, campaignId: number, ownerId: number) {
   await recipients.lockCampaignImports(tx, campaignId);
   const { rows } = await tx.execute(sql`
-    SELECT status, version, updated_at, keep_duplicates, scheduled_at FROM campaigns
+    SELECT status, version, updated_at, keep_duplicates, bcc_me, scheduled_at FROM campaigns
     WHERE id = ${campaignId} AND owner_user_id = ${ownerId} AND deleted_at IS NULL FOR UPDATE`);
-  const campaign = rows[0] as { status: string; version: number; updated_at: Date; keep_duplicates: boolean; scheduled_at: Date | null } | undefined;
+  const campaign = rows[0] as { status: string; version: number; updated_at: Date; keep_duplicates: boolean; bcc_me: boolean; scheduled_at: Date | null } | undefined;
   if (!campaign) throw new AppError(404, 'not_found', 'Not found');
   return campaign;
 }
@@ -104,6 +104,7 @@ export async function checkSendable(tx: Tx, input: SendInput) {
     listId: source!.listId,
     willReceive,
     keepDuplicates: campaign.keep_duplicates,
+    bccMe: campaign.bcc_me, // read at the start, as the copy is sent (SA-68 §5, D-164 Q-A1)
     test: test === 'changed' ? ('outdated' as const) : test, // D-106: whether a current test was sent
   };
 }
