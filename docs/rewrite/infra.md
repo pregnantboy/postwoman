@@ -1218,7 +1218,11 @@ be presigned (7 days at most) and it can't depend on a session.
 - **Response headers policy:** `Cache-Control: public, max-age=31536000, immutable` (overrides origin; every upload is a
   new key, never overwritten); `X-Content-Type-Options: nosniff`; `Content-Security-Policy: default-src 'none'; sandbox`;
   `Cross-Origin-Resource-Policy: cross-origin`; HSTS one year. With `nosniff` and the CSP, a file that isn't an image
-  can't run anything even if its type is wrong.
+  can't run anything even if its type is wrong. Keep both headers. The public gate is the GuardDuty tag alone, so CloudFront can serve
+  a clean-tagged object a moment before worker-jobs' signature check marks it `wrong_type` and deletes it (SA-67,
+  fdf3a1b). A copy cached in that window is served as the declared image type under `nosniff` and the sandbox CSP, so a
+  browser can't render it as anything else. No invalidation is needed: until the row is `ready`, nobody but the
+  uploader's own session knows the uuid.
 - **Types** *proposed (SA-67)*: PNG, JPEG and GIF only. **No SVG** (it can carry script); no WebP (Outlook for Windows
   doesn't show it). Key `images/<uuid>.<png|jpg|gif>`, extension from the type the api accepted, never the filename.
 
