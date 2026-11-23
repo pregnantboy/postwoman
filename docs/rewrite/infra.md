@@ -2835,7 +2835,13 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `index.html`; CloudFront Function (viewer request) adding `index.html` to directory paths; 403 and 404 →
      `/404.html` with status 404; `CachingOptimized`; the response headers policy of §1.5 item 11. CI role `docs-deploy`
      (OIDC, §4.2): `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on `docs`, `cloudfront:CreateInvalidation` on
-     `guide`. Staging and prod. The guide URL goes to the api as plain env (name from FE-145, like `CONTACT_URL`).
+     `guide`. Staging and prod.
+     - Plain env **`GUIDE_URL`** (6743403, `packages/core/src/config.ts:83,145`), **required in production on api,
+       worker-send and worker-jobs**. Both worker roles run as service `worker`, so both need it, though only
+       worker-jobs uses it (S-081 emails). The value must be `https://`, and any trailing slash is stripped. It is
+       `https://guide.<app hostname>` once the docs distribution exists; until then `https://postman-v1.guides.gov.sg`
+       (legacy's guide, also the local default). Set it before deploying the image that contains 6743403, or the
+       services refuse to start.
   8. **Deploy order:** bucket, GuardDuty plan, EventBridge rule, queues and KMS grants; then the `files` distribution and
      its DNS; then `migrate` (`0015`, `0016`, `0017`), then worker-jobs, worker-send, api. worker-jobs must have
      `SCAN_RESULTS_QUEUE_URL` before the api offers uploads, or every upload waits for the reconciler. Docs deploy on
