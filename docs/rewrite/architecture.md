@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.14 (2026-11-24, D-177/D-178: password-protected email replaced by Singpass-verified email, ADR 0006 proposed: citizen service §4, §4.2, `singpass_messages` §5.1, expiry §5.2, keys and citizen login §8, §9 row; v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -13,7 +13,9 @@ Legacy paths refer to `opengovsg/postmangovsg@a06cbe6` (D-005).
 ADRs: [0001 queue and send pipeline](adr/0001-bullmq-pro-queue-postgres-state.md) ·
 [0002 service shape](adr/0002-modular-monolith-two-deployables.md) ·
 [0003 mailing lists and suppression](adr/0003-mailing-lists-and-suppression.md) ·
-[0004 legacy link and key compatibility (superseded by D-045)](adr/0004-legacy-link-and-key-compatibility.md)
+[0004 legacy link and key compatibility (superseded by D-045)](adr/0004-legacy-link-and-key-compatibility.md) ·
+[0005 image hosts enforced in the renderer](adr/0005-image-hosts-enforced-in-the-renderer.md) ·
+[0006 Singpass-verified email (proposed)](adr/0006-singpass-verified-email.md)
 
 Naming (D-092): officers and citizens only ever see **Postman**; "Postwoman" is the codename in this repo and in
 internal identifiers (`@postwoman/*` packages, the `__Host-pw_sess` cookie, the `x-postwoman-csrf` header, the
@@ -51,15 +53,22 @@ flowchart LR
     web[Web SPA]
     api[api]
     worker[worker-send<br/>worker-jobs]
+    cit[citizen]
   end
 
   onegov[one.gov.sg OIDC]
+  singpass[Singpass FAPI 2.0]
+  kms[(KMS keys,<br/>separate key account)]
   ses[Amazon SES]
 
   officer --> web --> api
   ops --> web
   agency --> api
-  citizen -- unsubscribe, protected email,<br/>attachment links --> web
+  citizen -- unsubscribe,<br/>attachment links --> web
+  citizen -- Singpass-verified<br/>message link --> cit
+  cit -- login --> singpass
+  cit -- Decrypt, GenerateMac --> kms
+  worker -- GenerateDataKey,<br/>GenerateMac at import --> kms
   citizen -- one-click unsubscribe POST --> api
   api -- login --> onegov
   worker -- campaign mail, digests,<br/>completion emails --> ses --> citizen
@@ -108,14 +117,18 @@ expect a raw-SQL module for the send pipeline either way.
 One codebase (pnpm workspaces), **two deployables** (ADR 0002): `api` and `worker`. The worker image
 runs as two ECS services (infra-expert): **`worker-send`** (BullMQ `send` queue) and **`worker-jobs`**
 (BullMQ `jobs` queue + SQS event consumer). A 1M-row import or export can't starve sending, and the
-IAM grants stay narrow.
+IAM grants stay narrow. The api image also runs a third ECS service, **`citizen`**, for Singpass-verified email only: it
+alone holds the Singpass client keys and `Decrypt` on the message key (ADR 0006 §5, proposed).
 
 ```mermaid
 flowchart TB
   subgraph API[api - Express 5, ALB + regional WAF<br/>also serves the static web SPA]
     httpOfficer[Officer routes<br/>cookie session]
     httpPublic[Public API /v1<br/>API key, sync transactional]
-    httpCitizen[Citizen routes<br/>unsubscribe, one-click,<br/>protected unlock, attachments]
+    httpCitizen[Citizen routes<br/>unsubscribe, one-click,<br/>attachments]
+  end
+  subgraph CIT[citizen - same image, ALB paths /p, /p/*, /.well-known/jwks.json]
+    open[Singpass login,<br/>open message, ADR 0006]
   end
   subgraph WS[worker-send]
     send[send queue<br/>Pro groups per run<br/>global limiter]
@@ -134,6 +147,9 @@ flowchart TB
   gd[GuardDuty Malware<br/>Protection, attachments bucket]
 
   API --> pg & redis & s3 & sm & ses
+  CIT --> pg & redis & sm
+  CIT --> kmsk[(KMS singpass keys<br/>key account)]
+  jobs --> kmsk
   send --> redis & pg & ses
   jobs --> redis & pg & s3 & ses
   ses --> sns --> sqs --> ingest --> pg
@@ -145,7 +161,7 @@ flowchart TB
 | Module | Owns | Responsibilities | Main legacy reference |
 |---|---|---|---|
 | `identity` | `users`, `api_keys`, `feature_flags`; Redis `sess:*`, `otp:*` | OTP + one.gov.sg login for any `.gov.sg` address (D-052), sessions, API keys, flags (F-01, F-02, F-04, F-70) | `legacy/backend/src/core/services/auth.service.ts`, `one-gov-sg.service.ts`, `api-key.service.ts` |
-| `campaigns` | `campaigns`, `email_templates`, `protected_messages`, `common_attachments` | Drafts, templates, preview, test send (re-test required after the message changes, D-022), schedule, protected email, attachments (F-10..F-25, F-28, F-40, F-44, F-46) | `legacy/backend/src/core/routes/campaign.routes.ts`, `legacy/backend/src/email/` |
+| `campaigns` | `campaigns`, `email_templates`, `singpass_messages`, `common_attachments` | Drafts, templates, preview, test send (re-test required after the message changes, D-022), schedule, Singpass-verified email (ADR 0006), attachments (F-10..F-25, F-28, F-40, F-44, F-46) | `legacy/backend/src/core/routes/campaign.routes.ts`, `legacy/backend/src/email/` |
 | `recipients` | `mailing_lists`, `mailing_list_members`, `imports`, `import_rows`, `suppressions`, `suppression_policy`, `email_blacklist` | Import, validation, dedupe, lists, unsubscribe, blacklist (F-30..F-33, F-54..F-56, M-01) | `legacy/backend/src/core/services/upload.service.ts`, `parse-csv.service.ts`, `unsubscriber.service.ts` |
 | `delivery` | `campaign_runs`, `deliveries`, `delivery_events`, `campaign_stats_shards`; queue `send` | Materialise, send, stop/halt, stats, export, retention (F-15, F-48..F-52, G-03) | `legacy/docs/sending.md`, `legacy/worker/src/core/loaders/message-worker/` |
 | `transactional` | `transactional_emails`, `transactional_email_recipients`; Redis `rl:*` | Transactional email API (F-72), idempotency | `legacy/backend/src/email/routes/email-transactional.routes.ts` |
@@ -255,8 +271,13 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   pointing to the sunset notice.
 - Citizen routes, all on Postwoman's own hostname: `/unsubscribe?t=` and one-click `/unsubscribe/one-click?t=`
   (**acts on POST only**; a GET shows the page and changes nothing, so link scanners can't unsubscribe
-  people; FE-2 D2), `/p/:id` protected unlock, `/attachments/:id/:fileName`. Rate-limited per IP. No legacy
+  people; FE-2 D2), `/attachments/:id/:fileName`. Rate-limited per IP. No legacy
   paths are served (D-045).
+- Singpass-verified email, served by the **`citizen` service** (same image, ALB path rules; ADR 0006 §5, §6), plain HTML
+  pages: `GET /p?id=` (login page, identical for every id; with a citizen session, the message or "This message wasn't
+  sent to this Singpass account"), `POST /p/login` (PAR, 303 to Singpass), `GET /p/callback`, `POST /p/logout`,
+  `GET /p/test` (test-email target), `GET /.well-known/jwks.json`. The id is never in a path. Replaces the password
+  unlock (`/p` page, `POST /api/protected/kdf|unlock`, SA-66 §6; D-177). The api serves none of these.
 - **No provider callbacks** (SES via SQS only).
 
 ### 4.3 Local stack (docker-compose, D-018)
@@ -283,7 +304,7 @@ infra.md §12 matches this list.
 
 ## 5. Data model
 
-Postgres 17. `snake_case`, `bigint` identity ids starting at 1, UUIDs for protected messages and
+Postgres 17. `snake_case`, `bigint` identity ids starting at 1, UUIDs for Singpass-verified messages and
 attachments, `timestamptz`. The database starts empty: no legacy ids, offsets or mapping tables (D-045).
 Since S-008 the schema starts from one squashed migration, `packages/core/src/db/migrations/0000_init.sql` (D-054 (1)), and later changes are drizzle-kit migrations on top: `0001_campaign_version` (Sprint 3), `0002_imports_s3_key`, `0003_recipients`, `0004_malformed_csv`, `0005_test_send`, `0006_preview_text` (Sprint 5), `0007_send` (run `import_id`, `recipient_count`, `progress`, `progress_at`), `0008_campaign_runs_index` (`campaign_runs(campaign_id)`) (Sprint 6). Owner-scoped tables carry `owner_user_id`
 plus a nullable `team_id` reserved for G-01 (D-014). All access checks go through `canAccess(user, resource)`.
@@ -304,7 +325,7 @@ erDiagram
   campaign_runs ||--o{ deliveries : "one per recipient"
   deliveries ||--o{ delivery_events : "SES events"
   campaigns ||--o{ campaign_stats_shards : "16 counter shards"
-  campaigns ||--o{ protected_messages : has
+  campaigns ||--o{ singpass_messages : has
 ```
 
 ### 5.1 Tables (MVP)
@@ -342,7 +363,7 @@ Identity
 - `feature_flags(key, scope 'global'|'user', scope_id, value jsonb)` replaces `user_experimental` (F-04).
 
 Campaigns
-- `campaigns(id, owner_user_id, team_id, name, kind 'standard'|'protected', status 'draft'|'scheduled'|'sending'|'stopped'|'halted'|'sent',
+- `campaigns(id, owner_user_id, team_id, name, kind 'standard'|'singpass', status 'draft'|'scheduled'|'sending'|'stopped'|'halted'|'sent',
   target_type 'list'|'import', mailing_list_id null, bcc_me bool, scheduled_at, last_test_sent_hash, last_test_sent_at, last_test_to text[], last_test_row_no, keep_duplicates bool default false, **version int default 1**,
   **updated_at**, **sent_at null**, deleted_at, created_at)`. Index `(owner_user_id, created_at DESC) WHERE deleted_at IS NULL`
   serves the list (S-020); filters and the sent sort run over one officer's rows, which stay small.
@@ -399,9 +420,13 @@ Campaigns
   `row_no` is the spreadsheet row (header = 1, blank lines counted, a quoted multi-line cell is one row; D-083 (2),
   SA-23 P-13). `reason` (`invalid_email` | `missing_recipient` | `field_count`) is set exactly when `problem = 'invalid'`.
   The check still allows `blacklisted`/`unsubscribed`, but nothing writes them.
-- `protected_messages(id uuid, campaign_id, recipient, payload, password_hash, kdf_params jsonb)`: PBKDF2-SHA256 via
-  WebCrypto, 600k iterations, iteration count stored per message (F-28, D-023). No v1 (legacy 4000-iteration) format (D-045).
-  Protected campaigns always use `target_type='import'`: mailing lists never store passwords (D-024).
+- `singpass_messages(id uuid, campaign_id, import_id, row_no, id_mac bytea, mac_key, enc_v, ciphertext bytea, wrapped_key bytea,
+  expired_at, created_at)` (ADR 0006 §3; replaces `protected_messages`, D-177, D-178; forward migration `0018_singpass`).
+  One KMS data key per message, AES-256-GCM with the id as AAD; `id_mac` is a KMS HMAC of the normalised NRIC/FIN; no
+  recipient address, no NRIC/FIN, no Singpass identifiers. Written by `jobs:import` from the browser-built
+  `recipient,nric,message` file, whose object is deleted when the import ends. `campaigns.kind` is `'standard'|'singpass'`;
+  a Singpass campaign carries `singpass_retention_days` (30, 90, 365, 730) and always uses `target_type='import'`
+  (no NRIC lists, D-024's rule kept).
 - `common_attachments(id uuid, owner_user_id, original_name, content_type, size, sha256, scan_status 'pending'|'clean'|'infected', s3_key)` (F-22, F-58).
 
 Lists and suppression (ADR 0003; scopes per D-022)
@@ -498,12 +523,13 @@ Admin
   template table created by the migration **before** `create_parent` (passed as `p_template_table`),
   because template changes only reach children created afterwards. Maintenance always runs on the writer.
 - **Redaction (F-52, D-022): delete, not null.** A nightly `jobs:redaction` deletes `deliveries`
-  and `import_rows` for campaigns whose last run finished more than 30 days ago,
-  plus the S3 import CSV. Counts survive in `campaign_stats_shards`. Export is refused afterwards, as
+  and `import_rows` for campaigns whose last run finished more than 30 days ago
+  (the S3 import CSV is already gone: `jobs:import` deletes it when the import ends, `import.ts:371,381`). Counts survive in `campaign_stats_shards`. Export is refused afterwards, as
   in legacy (`legacy/backend/src/core/middlewares/campaign.middleware.ts#isCampaignRedacted`). Empty
   monthly partitions are dropped (typically after 2-3 months) (IE-4 #5).
-- `protected_messages` are **kept forever** and never redacted, so citizens' `/p/:id` links never expire
-  (D-049). The payload is encrypted with a key the server never sees.
+- `singpass_messages` are not touched by the 30-day redaction. They expire after the campaign's
+  `singpass_retention_days` (default 1 year, proposed in ADR 0006 §7, revisiting D-049): a nightly job nulls
+  `ciphertext` and `wrapped_key` and sets `expired_at`; the tombstone is deleted a year later.
 - Transactional bodies: 30 days. `delivery_events`: weekly partitions dropped after 30 days. `audit_log`: per government retention (infra.md placeholder: 2 years in S3, 1 year in the DB).
 - Vacuum: per-table `autovacuum_vacuum_scale_factor=0.01` on `deliveries`, a parameter group per
   infra.md, `REINDEX CONCURRENTLY` only when the bloat alarm fires (not scheduled). **No long transactions**: imports
@@ -549,7 +575,7 @@ written, the rest of it stays on the writer.
 | Audit-log queries for support | Recipient review counts once an import flips to `ready` (the officer goes straight from upload to review) |
 | Candidate scans by digest and reminder jobs (their per-row writes go to the writer) | Login (`users`), API-key lookup (a revoked key must fail at once), `canAccess` ownership checks |
 | | Send pipeline: materialise (`eligible_recipients()` must see an unsubscribe made seconds ago), claims, run-status checks, result writes, reconciler, sweeper, event ingest |
-| | Citizen routes: unsubscribe, one-click, protected unlock, attachment scan check |
+| | Citizen routes: unsubscribe, one-click, Singpass-verified open, attachment scan check |
 | | Transactional API, including `GET /v1/transactional/email/:id` (integrators poll right after `POST`) |
 | | Redaction and partition maintenance |
 
@@ -889,6 +915,11 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   policy; path ids are positive safe integers (else 400). Writes repeat the owner condition in their own
   `WHERE`. Collection routes (`POST`/`GET /api/campaigns`) filter by the session user. `team_id` joins the
   check with teams (D-014).
+- Citizens (ADR 0006 §6): Singpass Login, FAPI 2.0 (PAR, PKCE S256, DPoP, `private_key_jwt`, JWE ID token, `openid-client`
+  6.x), scope `openid user.identity`. State, nonce and verifier in Redis `spl:*` (10 min, single use) bound to a
+  `__Host-pw_spl` cookie. Only `account_type = standard`, `identity_coi = SG`, `acr` loa:2+, no `act` are accepted. The
+  citizen session is `__Host-pw_cit` (Lax, host-only), Redis `cit:*` holding only the identity MACs, 15 minutes absolute,
+  no account. Nothing from the ID token is stored.
 - Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
   rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.
   Ops can block an account by setting `users.disabled_at`: login answers 403 and any live session ends on
@@ -897,7 +928,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
 ### 8.2 Input, content, infra security (D-006)
 
 - No public callbacks. SES events via a queue-policy-restricted SQS.
-- Citizen URLs carry only opaque tokens (AES-GCM unsubscribe tokens, ADR 0003; protected-message UUIDs), never
+- Citizen URLs carry only opaque tokens (AES-GCM unsubscribe tokens, ADR 0003; Singpass-verified message UUIDs, in the query), never
   an email. There is no CloudFront (D-027): the SPA and API are served from the ALB in ap-southeast-1, and
   the shared logger drops query strings and the Referer header anyway (infra.md §7, §11 item 2).
 - Non-prod SES: staging has SES production access for load tests, so `api` and `worker-*` enforce a
@@ -962,7 +993,11 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   (the three ap-southeast-1 G1 roots, checked by the human against the RDS trust store).
   Redis: TLS + RBAC user from `rediss://<user>:<pass>@…` (Node's trust store; ElastiCache certs chain to public
   roots), private subnets.
-- Protected email: PBKDF2-SHA256 600k in the browser (D-023). Unlock rate-limited: 5 failed tries per message, then 15 minutes, plus per-IP limits.
+- Singpass-verified email (ADR 0006, D-178): messages encrypted under the `singpass-messages` KMS key and NRIC/FIN hashed
+  with the `singpass-id-mac` HMAC key, both in a separate key account and never deletable. `worker-jobs` may
+  `GenerateDataKey` and `GenerateMac`; only the `citizen` service may `Decrypt` (after a match) and `GenerateMac`; the api
+  has neither. CloudTrail on every `Decrypt` with a volume alarm. The Singpass client signing and encryption keys are a
+  Secrets Manager secret of the `citizen` service. Replaces PBKDF2 in the browser and the per-message try lock (D-023, D-177).
 
 ### 8.3 Audit logging
 
@@ -976,7 +1011,7 @@ bucket with Object Lock (COMPLIANCE), SSE-KMS and a PutObject-only role. Retenti
 | API keys | created, contacts changed, deleted, first use from a new IP per day |
 | Campaigns | created, renamed, recipients imported, test sent, send started, scheduled, rescheduled, schedule cancelled, stopped, resumed, halted (system), deleted, report exported |
 | Lists | created, members imported, member removed, list deleted |
-| Citizen | unsubscribe / resubscribe (scope recorded), one-click |
+| Citizen | unsubscribe / resubscribe (scope recorded), one-click. Singpass-verified opens write no row: CloudTrail's `Decrypt` record is the trail (ADR 0006 §5) |
 | Ops | user disabled, feature flag or `suppression_policy` changed (by audited migration or SQL) |
 
 ## 9. Legacy coexistence (D-045)
@@ -989,6 +1024,7 @@ and all mail goes from `info@mail.postman.gov.sg` (D-052, D-099), the address le
 |---|---|
 | Transactional API `/v1/transactional/email` (`legacy/backend/src/email/routes/email-transactional.routes.ts`) | **Same request/response contract**, including the legacy validation error body (4.2), on Postwoman's own hostname. Integrators change base URL and API key only (S-082). |
 | Unsubscribe v1 links, `/p/1/<uuid>`, `/v1/attachments/...`, `<name>_v1_<key>` API keys | Out of scope; not served or accepted (D-045). |
+| Password-protected email (`legacy/backend/src/core/services/protected.service.ts`, `legacy/frontend/src/components/protected/Protected.tsx`) | Not rebuilt (D-177). Legacy's password links keep working on legacy until it is switched off. Postwoman offers Singpass-verified email instead (ADR 0006). |
 | SES events for legacy mail | Stay with legacy. |
 
 Hostname (Q-009): Postwoman's own primary hostname (e.g. `app.postman.gov.sg`, the human to decide) serves
@@ -1024,7 +1060,7 @@ tRPC dashboard, Hono public API, Prisma, BullMQ (OSS), TipTap editor, a separate
 ## 11. Open questions (not decided here)
 
 Answered: earlier questions in D-015, D-022, D-029, D-045 (no migration, no legacy links; webhooks
-post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (Aurora, password URLs). Still open with the human:
+post-MVP as backlog S-123), D-049 (protected messages kept forever; revisited by ADR 0006 §7 after D-177) and D-051 (Aurora, password URLs). Still open with the human:
 
 1. Q-009: Postwoman's own primary hostname and its DNS owner (narrowed by D-045).
 2. Q-012: real volumes and SES quota (sets the limiter numbers and worker counts).
@@ -1126,6 +1162,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 | 13 | §7 Redis failover requirements (a) and (b) | Claim before send; re-derive jobs | Already designed: architecture §6.2 and §6.5, ADR 0001 decisions 5 and 8 |
 | 14 | §10 item 9 hostnames | All legacy hostnames point at the ALB | **Agreed** as the Q-009 default; detailed in migration.md |
 | 2026-10-28 | system-architect SA-30..SA-35, infra-expert IE-25/IE-26 (Sprint 6) | Send pipeline decisions before code (`notes/system-architect-sprint6-checklists.md` P-1..P-13), FE-47 spike, reviews of FE-48..FE-57 | Applied (v4.11): send route and materialise as built (4.2, 6.1); stats shards as current-status counters with deltas from `RETURNING` (5.1); limiter floor 7 jobs/s, pacing, concurrency 12 (6.2, D-103, D-104); reconciler probe instead of per-minute scans (6.5); ingest as built, events apply to `sending` rows (6.4, P-8 revised after IE-25); error classes amended (7.1: unverified MAIL FROM, missing config set, other 4xx and missing credentials pause the queue; connect timeout is not-sent; ambiguous written `unconfirmed` at once, D-104 (4a)); allowlist (8.2, D-101); `campaign.send_started` (8.3). IE-25 v0.13 mapped a suppression-list bounce to `skipped_blacklisted`; agreed `bounced` (6.4). Deviation logged: ADR-0003 §5 says skipped recipients are kept as `skipped_*` rows; materialise inserts only eligible rows for now, so S-062 adds them (ADR-0003 note). |
+| 2026-11-24 | human (D-177, D-178) | Password-protected email dropped; Singpass-verified email with KMS | Applied (v4.14): ADR 0006 (proposed, infra-expert review pending); `citizen` service (4, 4.2); `singpass_messages` replaces `protected_messages` (5, 5.1); expiry replaces keep-forever (5.2); citizen login, keys, audit (8.1-8.3); §9 row; §13 rows. Redaction text corrected: the import CSV is deleted when the import ends, not at redaction |
 
 ## 13. Backlog mapping (backlog.md v1.0)
 
@@ -1133,11 +1170,12 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever) and D-051 (A
 |---|---|
 | Monorepo, compose, migrations, audit, observability, Pulumi from infra.md (§3, §4.3, §8.3) | S-001, S-002, S-003, S-004, S-005, S-006 |
 | Identity: OTP, sessions (Lax), one.gov.sg, `canAccess` (§8.1) | S-010, S-011, S-012, S-013 |
-| Campaigns, editor, templating, theme, attachments, protected v2 (§4.1, §5.1) | S-020..S-023, S-030, S-031s/a/b, S-032..S-038 |
-| Imports, review, lists, targets (§5.1, §6.1, ADR 0003) | S-040..S-045 |
+| Campaigns, editor, templating, theme, attachments (§4.1, §5.1) | S-020..S-023, S-030, S-031s/a/b, S-032..S-036, S-038 (S-037 dropped, D-177) |
+| Singpass-verified email: officer upload, import with KMS, citizen service and login, expiry, password-code removal (§4.2, §5.1, §8, ADR 0006) | Singpass epic (stories to be written by the PM; S-037, S-044, S-072 dropped, D-177) |
+| Imports, review, lists, targets (§5.1, §6.1, ADR 0003) | S-040..S-043, S-045 (S-044 dropped, D-177) |
 | Send pipeline on BullMQ Pro (§6.2, §6.5, §7, ADR 0001) | S-050, S-051, S-052a (core), S-052b (resilience + load test at 360/s campaign rate, D-028), S-053 (suppression at send start), S-054..S-058 |
 | SES events, progress, export, blacklist (§6.4, §5.2) | S-060..S-063 |
-| Citizen routes: unsubscribe, one-click, protected unlock, attachments (§4.2, ADR 0003) | S-070, S-072, S-073 (legacy-link parts dropped by D-045; S-071 dropped) |
+| Citizen routes: unsubscribe, one-click, attachments (§4.2, ADR 0003) | S-070, S-073 (legacy-link parts dropped by D-045; S-071 dropped; S-072 dropped by D-177) |
 | Public API (§4.2) | S-080..S-083 |
 | Custom From, admin, notices | S-090..S-093 below the cut line (D-052; S-093 P2, D-033) |
 | Launch (§9; `migration.md` launch note) | S-111 (go-live/rollback runbook); S-113 agency DKIM below the cut line (D-052); migration stories dropped, S-112/S-114 below the cut line (D-045) |

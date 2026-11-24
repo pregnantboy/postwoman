@@ -15,7 +15,8 @@ T0 runbook, deltas, rollback, decommission) is in git history up to commit `39d0
 | Own primary hostname | Q-009, narrowed by D-045 to Postwoman's hostname and its DNS owner. Every link Postwoman sends uses it, so it must not change after launch. CNAME/ALIAS to the ALB, never A records; DNS-only if the zone is on Cloudflare | S-006 |
 | First login | None needed: any `.gov.sg` address can sign in by OTP and its user row is created then (D-052). No agencies, whitelist or admin user to seed | S-010 |
 | Transactional API integrators | Same `/v1/transactional/email` request/response contract (S-082). Integrators get a new Postwoman API key and change the base URL; legacy keys are not accepted | S-080, S-082 |
-| Go-live and rollback runbook | Go-live: deploy, smoke tests (officer login, test send, transactional send, unsubscribe, protected unlock, attachment download), then open logins. Rollback: switch Postwoman off; legacy is unaffected and nothing needs copying back | S-111 |
+| Singpass-verified email (ADR 0006) | Production Singpass Login app approved with the `user.identity` scope, JWKS registered, key account and keys in place before launch. Legacy's password-protected links stay on legacy until it is switched off; Postwoman has no password type (D-177), so nothing moves | Singpass epic |
+| Go-live and rollback runbook | Go-live: deploy, smoke tests (officer login, test send, transactional send, unsubscribe, Singpass-verified open with a staging Singpass test account, attachment download), then open logins. Rollback: switch Postwoman off; legacy is unaffected and nothing needs copying back | S-111 |
 
 Below the MVP cut line: pilot (S-114) and sunset notices (S-112) (D-045); custom From addresses (S-090), agency DKIM (S-113), admin console (S-091, S-092) (D-052).
 
@@ -27,3 +28,4 @@ Below the MVP cut line: pilot (S-114) and sunset notices (S-112) (D-045); custom
 | 2026-10-16 | product-manager / human (D-043, D-044) | No campaign migration; link artefacts only | Applied in v4 (history) |
 | 2026-10-16 | human (D-045) | Brand-new app, no data ported | Plan superseded; cut to this launch note |
 | 2026-10-16 | human (D-052) | One sender, any .gov.sg login, no admin | Sender and first-login rows rewritten; agency DKIM below the cut line |
+| 2026-11-24 | human (D-177, D-178) | Password-protected email replaced by Singpass-verified email | Smoke test and Singpass row updated (ADR 0006) |
