@@ -12,6 +12,7 @@ import { useDraft } from './CampaignLayout.js';
 import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
 import { RETENTION_WORDS } from './retention.js';
 import { dayWords } from './Singpass.js';
+import { Opened } from './Opened.js';
 import { Letter } from './Preview.js';
 import { ResumeDialog, StopDialog, type ControlOutcome } from './RunControl.js';
 import type { LateNote } from './Scheduled.js';
@@ -524,6 +525,7 @@ export function RunStatusPage() {
             </div>
           )}
 
+          {draft.kind === 'singpass' && run && phase !== 'starting' && <Opened sending={phase === 'sending'} />}
           <SentLetter deleted={!!deleted} />
         </div>
 

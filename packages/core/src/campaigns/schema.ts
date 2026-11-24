@@ -30,6 +30,8 @@ export const campaigns = pgTable(
     sentAt: tstz(), // set when sending starts; the list sorts by it (S-020)
     // How long a Singpass-verified campaign's messages can be opened, counted from the first run's start (ADR 0006 §7).
     singpassRetentionDays: smallint(),
+    // The final opened count, written by the expiry job before a campaign's last tombstones go (ADR 0006 §6a, S-151).
+    singpassOpenedCount: integer(),
     deletedAt: tstz(),
     // Recipient data deleted 30 days after the last run finished (S-062, SA-54 §7); the digest's marker.
     redactedAt: tstz(),

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -114,4 +115,57 @@ test('create a Singpass-verified campaign, write the private message, upload it,
   // The test says where its link goes (ADR 0006 §8).
   await page.getByRole('button', { name: 'Preview and test' }).click();
   await expect(page.getByRole('dialog')).toContainText('/p/test, not a real message');
+});
+
+const sql = (text: string) =>
+  execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
+
+test('S-151: after sending, the status page counts who opened and lists them by email, never the NRIC or link', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page);
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  const create = page.getByRole('dialog', { name: 'Create a campaign' });
+  const name = `Payslip ${Date.now()}`;
+  await create.getByRole('textbox', { name: 'Campaign name' }).fill(name);
+  await create.getByRole('radio', { name: /Singpass-verified email/ }).check();
+  await create.getByRole('button', { name: 'Create campaign' }).click();
+  await page.getByRole('button', { name: 'Add sender' }).click();
+  await page.getByRole('textbox', { name: 'Sender name' }).fill('Ministry of Manpower');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('textbox', { name: 'Sender name' })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Subject' }).fill('Your payslip');
+  await page.getByRole('textbox', { name: 'Message' }).click();
+  await page.keyboard.type('Log in with Singpass to open it: {{protectedlink}}');
+  await expect(page.getByText(/^Saved$/)).toBeVisible();
+
+  await toRow(page).getByRole('link', { name: 'Write private message' }).click();
+  await sheet(page).locator('[contenteditable=true]').click();
+  await page.keyboard.type('Dear {{name}}, here is your payslip.');
+  const tag = Date.now().toString(36);
+  await sheet(page).locator('input[type=file]').setInputFiles(csv('pay.csv', `recipient,nric,name\nann+${tag}@example.com,S0000000A,Ann\nbob+${tag}@example.com,S0000001B,Bob\ncat+${tag}@example.com,S0000002C,Cat\n`));
+  await sheet(page).getByRole('button', { name: 'Upload 3 messages' }).click();
+  await expect(toRow(page)).toContainText('3 recipients from pay.csv', { timeout: 30_000 });
+
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Send this campaign?' });
+  await dialog.getByRole('checkbox').check().catch(() => undefined); // "send without a test" when asked (D-106)
+  await dialog.getByRole('button', { name: 'Send to 3 recipients' }).click();
+  await expect(page.locator('#run-h')).toHaveText('Sent to 3 of 3', { timeout: 60_000 });
+
+  const opened = page.getByRole('region', { name: 'Opened' });
+  await expect(opened).toContainText('0 of 3 opened');
+  await expect(opened).toContainText('Nobody has opened theirs yet.');
+  // unlock records the first open (S-146); here the database stands in for it.
+  sql(`UPDATE singpass_messages SET first_opened_at = '2026-11-25T00:14:00Z' WHERE row_no = 3 AND campaign_id = (SELECT id FROM campaigns WHERE name = '${name}')`);
+  await page.reload();
+  await expect(opened).toContainText('1 of 3 opened', { timeout: 15_000 });
+  await expect(opened.getByRole('row', { name: new RegExp(`bob\\+${tag}@example.com Opened 25 Nov 2026, 8:14 am SGT`) })).toBeVisible();
+  await opened.getByRole('button', { name: /^Not opened/ }).click();
+  await expect(opened.getByRole('row')).toHaveCount(3); // header and the two not opened
+  await expect(opened).toContainText('Emails are removed 30 days after sending');
+  await expect(opened).not.toContainText(/S000000|\/p\?id=/);
+  await axe(page);
+  await shot(page, 'opened');
+  const csvText = await (await page.request.get((await opened.getByRole('link', { name: 'Download this list (CSV)' }).getAttribute('href'))!)).text();
+  expect(csvText).toBe(`email,opened,first_opened_sgt\r\nann+${tag}@example.com,no,\r\ncat+${tag}@example.com,no,\r\n`);
 });

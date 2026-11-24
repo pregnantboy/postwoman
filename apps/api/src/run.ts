@@ -1,9 +1,14 @@
 import type { Express } from 'express';
 import { z } from 'zod';
-import { reportFilename, type CampaignRunStatus } from '@postwoman/contracts';
-import { AppError, delivery, recipients, type Db, type DbWriter, type JobsQueue } from '@postwoman/core';
+import { OPENS_FILTERS, reportFilename, type CampaignRunStatus, type OpensPage } from '@postwoman/contracts';
+import { admin, AppError, delivery, recipients, singpass, withTx, type Db, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { idParam, ownCampaign } from './access.js';
 import { noBody, noQuery, route } from './route.js';
+
+const rowNo = z.coerce.number().int().min(1).max(10_000_000);
+const opensQuery = z.strictObject({ filter: z.enum(OPENS_FILTERS).optional(), q: z.string().max(254).optional(), after: rowNo.optional(), before: rowNo.optional() });
+/** "2026-11-25 08:14" in SGT, to the minute (D-188: exact, no rounding). */
+const sgt = (d: Date) => new Date(new Date(d).getTime() + 8 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ');
 
 // Run status (S-051, D-098 (2); SA-30 E15): the campaign page polls it after Send. Owner only; a
 // campaign with no run (a draft) is a 404 like a missing one. Stop, Resume and the report (S-055, S-062;
@@ -56,6 +61,39 @@ export function runRoutes(app: Express, { db, dbRead, jobs }: { db: DbWriter; db
       } finally {
         streams--;
       }
+    },
+  });
+
+  // Who opened a Singpass-verified message (S-151, ADR 0006 §6a, UX-74): the count, and the list while the emails exist.
+  // Owner only; polled with the status page, so not activity.
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/opens', auth: 'session', access: ownCampaign, touch: false,
+    params: idParam('campaignId'), query: opensQuery, body: noBody,
+    handler: async ({ params, query }, _req, res) => {
+      const page: OpensPage | null = await singpass.opens(db, params.campaignId, query);
+      if (!page) throw new AppError(404, 'not_found', 'Not found');
+      res.set('Cache-Control', 'no-store').json(page);
+    },
+  });
+
+  // "Download this list (CSV)": email, opened, first opened (SGT) only (UX-74); audited, as the report export is.
+  route(app, {
+    method: 'get', path: '/api/campaigns/:campaignId/opens.csv', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: z.strictObject({ filter: z.enum(OPENS_FILTERS).optional() }), body: noBody,
+    handler: async ({ params, query }, req, res) => {
+      const pages = await singpass.opensRows(db, params.campaignId, query.filter);
+      if (!pages) throw new AppError(410, 'list_deleted', 'The list of who opened is deleted 30 days after sending');
+      await withTx(db, (tx) => admin.audit(tx, { action: 'campaign.opens_exported', actorUserId: req.user!.id, actorIp: req.ip ?? null, resourceType: 'campaign', resourceId: params.campaignId, details: { filter: query.filter ?? 'everyone' } }));
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="who-opened.csv"', 'Cache-Control': 'no-store' });
+      const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
+      res.write(line(['email', 'opened', 'first_opened_sgt']));
+      let closed = false;
+      res.once('close', () => (closed = true));
+      for await (const page of pages) {
+        if (closed) break;
+        res.write(page.map((r) => line([r.email, r.firstOpenedAt ? 'yes' : 'no', r.firstOpenedAt ? sgt(r.firstOpenedAt) : ''])).join(''));
+      }
+      if (!closed) res.end();
     },
   });
 

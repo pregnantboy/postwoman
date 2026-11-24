@@ -35,12 +35,16 @@ export async function expireMessages(db: DbWriter, now: Date = new Date()): Prom
     }
   }
   // A campaign's messages all expire the same night, so campaigns pick the tombstones (the campaign_id index, no scan).
-  // S-151 writes campaigns.singpass_opened_count here before a campaign's last tombstones go (ADR §6a).
   const old = (await db.execute(sql`
     SELECT c.id FROM campaigns c WHERE c.kind = 'singpass' AND c.sent_at IS NOT NULL
       AND ${expiresAt} + make_interval(days => ${TOMBSTONE_DAYS}) <= ${at}::timestamptz
       AND EXISTS (SELECT 1 FROM singpass_messages m WHERE m.campaign_id = c.id)`)).rows as { id: string }[];
   for (const { id } of old) {
+    // The count first, so "N of M opened" outlives the tombstones (§6a): the messages the initial run sent.
+    await db.execute(sql`
+      UPDATE campaigns SET singpass_opened_count = (SELECT count(*) FROM singpass_messages m
+        WHERE m.import_id = (SELECT import_id FROM campaign_runs WHERE campaign_id = ${id} AND kind = 'initial') AND m.first_opened_at IS NOT NULL)
+      WHERE id = ${id} AND singpass_opened_count IS NULL`);
     for (;;) {
       const { rowCount } = await db.execute(sql`
         DELETE FROM singpass_messages WHERE id IN (SELECT id FROM singpass_messages WHERE campaign_id = ${id}

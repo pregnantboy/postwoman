@@ -25,6 +25,7 @@ export const AUDIT_ACTIONS = [
   'campaign.halted',
   'campaign.deleted',
   'campaign.report_exported',
+  'campaign.opens_exported', // who opened a Singpass-verified message, { filter } (S-151)
   'campaign.target_set', // a list or the campaign's own CSV (S-043)
   'campaign.singpass_retention_set', // { retentionDays }, until sending starts (ADR 0006 §7)
   'file.uploaded', // at presign: { fileId, kind, campaignId, filename, size } (SA-67 §9)

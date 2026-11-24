@@ -139,3 +139,4 @@ export * from './run.js';
 export * from './images.js';
 export * from './files.js';
 export * from './nric.js';
+export * from './singpass.js';
