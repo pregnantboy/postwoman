@@ -19,7 +19,9 @@ export type PageState =
   | 'load-failed'
   | 'invalid'
   | 'rate-limited'
-  | 'test';
+  | 'test'
+  /** `/p/test`, where a Singpass-verified campaign's test email links (S-147, ADR 0006 §8, UX-73 `test`). */
+  | 'singpass-test';
 
 export interface PageModel {
   state: PageState;
@@ -52,6 +54,7 @@ const TITLES: Record<PageState, string> = {
   invalid: 'This link doesn’t work',
   'rate-limited': 'Too many tries',
   test: 'This is a test email',
+  'singpass-test': 'Log in with Singpass to open your message',
 };
 
 const ERROR_ICON =
@@ -147,6 +150,16 @@ ${url ? `<a class="btn btn--primary btn--lg btn--block" href="${escape(url)}">Tr
       return `<div class="card">
 <h1>This is a test email</h1>
 <div class="note">${INFO_ICON}<p>Unsubscribe links in test emails don’t change anything.</p></div>
+</div>`;
+    case 'singpass-test':
+      // What a citizen sees before login, with the test note; the button does nothing here (UX-73 singpass-open.html `test`).
+      return `<div class="card">
+<div class="note" role="note">${INFO_ICON}<p><strong>This is a test page.</strong> In the real email, this link opens a page like this one. The person logs in with Singpass and sees only their own message. Tests never open a real message.</p></div>
+<h1>Log in with Singpass to open your message</h1>
+<p>Only the person this message was sent to can open it.</p>
+<button class="btn btn--primary btn--lg btn--block" type="button" aria-disabled="true" aria-describedby="test-why">Log in with Singpass</button>
+<p class="muted small" id="test-why">Not available on the test page.</p>
+<p>No Singpass? Contact the agency that sent you the email.</p>
 </div>`;
     default: {
       // unsubscribed, already, the reason states and back-failed: one card.

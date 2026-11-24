@@ -142,6 +142,13 @@ export function previewParams(fields: string[], row: { recipient: string; params
 }
 
 /**
+ * A Singpass-verified campaign's {{protectedlink}} in a test or the preview is the fixed `/p/test` page (S-147, ADR 0006
+ * §8): the officer can't open a citizen's message, and never sees a real link id (D-184). Other kinds are unchanged.
+ */
+export const withTestLink = (kind: string, params: Record<string, string>, appOrigin: string): Record<string, string> =>
+  kind === 'singpass' ? { ...params, protectedlink: `${appOrigin}/p/test` } : params;
+
+/**
  * The live preview (P-17, S4): the stored draft rendered with the real theme for one row, read on the
  * writer. A field the file lacks, or every field with no file, shows as a {{name}} chip. A template
  * that doesn't parse is a 409 `template_invalid` (the page says why). The caller has checked ownership.
@@ -155,7 +162,7 @@ export async function previewEmail(
   if (!parses(draft.message)) throw new AppError(409, 'template_invalid', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}'); // the page's blocker wording (PM)
   // The CSV's row, or a list campaign's member (campaignSource); a missing rowNo is a 404 there.
   const row = await rowFor(deps.db, input);
-  const params = previewParams(await messageFields(deps.db, input.campaignId), row);
+  const params = withTestLink(draft.kind, previewParams(await messageFields(deps.db, input.campaignId), row), deps.appOrigin);
   const themed = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   // An uploaded image that isn't ready yet is its name in a box, not a broken image (UX-72): its URL is 403 until clean.
   let html = themed.html;
@@ -230,7 +237,8 @@ export async function sendTest(
   await takeTestSends(deps.redis, input.owner.id, addresses.length);
 
   // The row's own address fills {{recipient}}; the test goes only to `addresses`.
-  const themed = themedFor(draft.message, row ? { ...row.params, recipient: row.recipient } : {}, deps.appOrigin, undefined, undefined, deps.filesOrigin);
+  const params = withTestLink(draft.kind, row ? { ...row.params, recipient: row.recipient } : {}, deps.appOrigin);
+  const themed = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   const sent: string[] = [];
   const failed: TestSendResult['failed'] = [];
   for (const address of addresses) {

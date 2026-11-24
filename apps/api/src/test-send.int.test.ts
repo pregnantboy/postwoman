@@ -469,6 +469,23 @@ describe('M8: a Singpass-verified test sent while a new file became ready is sta
   });
 });
 
+describe('S-147: a Singpass-verified test and preview link to the fixed /p/test page (ADR 0006 §8, D-184)', () => {
+  it('fills {{protectedlink}} with APP_ORIGIN/p/test, never the row\'s own link; a standard campaign keeps the row value', async () => {
+    const api = await as(a);
+    const { id } = await singpass(api);
+    const { version } = await read(await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'For {{recipient}}', bodyHtml: '<p><a href="{{protectedlink}}">Open</a></p>' }));
+    const importId = await readyFile(id, ['recipient', 'protectedlink']);
+    await q(`UPDATE import_rows SET params = '{"protectedlink":"https://pw.example.gov.sg/p?id=8f14e45f-ceea-467a-9575-1b2c3d4e5f60"}' WHERE import_id = $1`, [importId]);
+    mail.length = 0;
+    expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'] })).status).toBe(200);
+    expect(mail[0]!.html).toContain('href="https://pw.example.gov.sg/p/test"');
+    expect(mail[0]!.html + mail[0]!.text).not.toContain('8f14e45f');
+    const preview = (await (await api('GET', `/api/campaigns/${id}/preview`)).json()) as { html: string };
+    expect(preview.html).toContain('href="https://pw.example.gov.sg/p/test"');
+    expect(preview.html).not.toContain('8f14e45f');
+  });
+});
+
 describe('M6: the kind is fixed at create (SA-66 §3.1)', () => {
   it('no route takes kind: the message, name and BCC saves refuse it, and the campaign stays Singpass-verified', async () => {
     const api = await as(a);
