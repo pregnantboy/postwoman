@@ -139,6 +139,8 @@ describe('loadConfig', () => {
     }
     // Nor the fake SES (D-082).
     expect(() => loadConfig({ ...prod, SES_ENDPOINT: 'http://ses:8005' })).toThrow('Invalid config: SES_ENDPOINT');
+    // Nor the fake KMS (ADR 0006 §9a).
+    expect(() => loadConfig({ ...prod, KMS_ENDPOINT: 'http://kms:8007' })).toThrow('Invalid config: KMS_ENDPOINT');
   });
 
   // D-101 (1): required in every AWS environment, `*` is everyone (null), unset locally is everyone.

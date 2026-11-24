@@ -40,6 +40,8 @@ x-jobs-env: &jobs-env
   # attachments bucket and puts GuardDuty-shaped results on ElasticMQ, and the same consumer reads them.
   SCANNER: fake
   SCAN_RESULTS_QUEUE_URL: http://sqs:9324/000000000000/scan-results
+  # Singpass-verified imports (S-145): the fake KMS (S-152, ADR 0006 §9a); the access key id is the caller's role there.
+  KMS_ENDPOINT: http://kms:8007
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
@@ -47,6 +49,7 @@ x-worker-depends: &worker-depends
   s3-init: { condition: service_completed_successfully }
   ses: { condition: service_healthy }
   sqs: { condition: service_healthy }
+  kms: { condition: service_healthy }
 
 services:
   postgres:
@@ -147,6 +150,17 @@ services:
     ports: ['127.0.0.1:8006:8006']
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:8006/.well-known/openid-configuration').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      retries: 30
+
+  # Fake KMS (S-152, ADR 0006 §9a): GenerateDataKey, Decrypt and GenerateMac over the KMS JSON protocol, with §5's role
+  # table (the SigV4 access key id is the role), the key policy's context rules and error hooks (/hooks/*, /calls).
+  kms:
+    <<: *app
+    command: ['node', 'packages/testkit/dist/fake-kms-main.js']
+    ports: ['127.0.0.1:8007:8007']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8007/calls').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 2s
       retries: 30
 

@@ -102,6 +102,8 @@ const schema = z.object({
   SCANNER: z.enum(['guardduty', 'fake']).default('guardduty'),
   // The fake SES locally (compose: http://ses:8005); AWS leaves it unset (D-082).
   SES_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // The fake KMS locally (compose: http://kms:8007; ADR 0006 §9a, S-152); AWS leaves it unset.
+  KMS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // ElasticMQ locally (compose: http://sqs:9324); AWS leaves it unset (D-082). Replaces AWS_ENDPOINT_URL_SQS.
   SQS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
@@ -153,6 +155,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
   { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
   { key: 'SQS_ENDPOINT', services: ['worker'], ok: (c) => !c.SQS_ENDPOINT },
+  { key: 'KMS_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.KMS_ENDPOINT },
   { key: 'SCANNER', services: ['worker'], ok: (c) => c.SCANNER !== 'fake' },
   // Emails carry these image URLs for years: production names its own https origin, with no path (CloudFront).
   { key: 'FILES_PUBLIC_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
