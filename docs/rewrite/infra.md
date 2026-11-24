@@ -1669,9 +1669,17 @@ may exclude `kms.amazonaws.com`.
   - Cross-account requests count against **the calling account's** quota: 20,000 symmetric requests a second in
     Singapore, shared with S3's SSE-KMS in the same account
     (`docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html`).
-  - The import keeps **at most 50 KMS calls in flight per import job**, with the SDK's adaptive retry mode on
-    `ThrottlingException`.
-  - A 10,000-row import is 20,000 calls, a few seconds. KMS sets no row cap below 100,000 (ADR 0006 Q-S6).
+  - **As built (S-145, 45b7435):** `KMS_CONCURRENCY = 16` rows in flight per import job
+    (`packages/core/src/recipients/import.ts`). Each row makes `GenerateMac` then `GenerateDataKey` in turn, so at
+    most 16 calls are in flight, with the SDK's adaptive retry mode on `ThrottlingException`. The KMS calls run
+    before the chunk's DB transaction opens, so a slow KMS never holds a transaction.
+  - **16 is right; no change.** At about 10-20 ms per call across accounts, that is roughly 800-1,600 calls a second
+    per import, so a 10,000-row import's 20,000 calls take about 15-25 s. Ten imports at once stay under 10 % of the
+    20,000-a-second quota, which leaves room for S3's SSE-KMS and the `unlock` calls. KMS sets no row cap below
+    100,000 (ADR 0006 Q-S6). Raise it only if import time matters: 50 would still be far under quota.
+  - **Config, as built:** `KMS_MSG_KEY_ARN` (one key or alias ARN) and `KMS_MAC_KEYS` (`1=<arn>,2=<arn>`, highest is
+    current). Production refuses the local fake ARNs and any `KMS_ENDPOINT` (`packages/core/src/config.ts`). Today
+    that refusal covers the `worker` service only; S-146 must add `unlock`.
 - **Network.** A `kms` interface endpoint in staging and prod, so `aws:SourceVpce` stops stolen task credentials from
   working outside the VPC (the same pattern as SES, §4.3). Dev uses NAT, and its key policy leaves that condition out.
 
@@ -1951,7 +1959,7 @@ Agreed (ADR c400e11, then c72f710):
 - the encryption context `pw_purpose`, `pw_msg` = internal id, with a separate `link_id` in the URL (closes Q-S9);
 - the key-policy deny on deletion is safe;
 - no multi-Region;
-- import concurrency 50;
+- import concurrency (16 as built in S-145; §1.6 a);
 - PAR retries with bounded time;
 - the upload rules.
 
@@ -3133,7 +3141,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   |---|---|---|
   | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `SES_CONFIGURATION_SET_TX_TRACKING=pw-<env>-tx-tracking` and `SES_CONFIGURATION_SET_TX_NO_TRACKING=pw-<env>-tx-no-tracking` (wave 2, required), `SES_TX_RATE_PER_S` (wave 2, default 60, at least 50), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, required, unused), `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
-  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send), `SEND_STARTS_PAUSED` (wave 2, default `false`; `true` only during a restore, §8); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
+  | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send), `SEND_STARTS_PAUSED` (wave 2, default `false`; `true` only during a restore, §8); `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` (S-145, the key account's full ARNs, §1.6 a; never `KMS_ENDPOINT`); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
   Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 16a16a5). The
@@ -3499,3 +3507,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | system-architect (ADR 0006 31a285c) | D-188 shape | One column; `unlock_user` recommended | Agreed. §1.6 matches: secret `unlock/database-url` (not `DATABASE_URL`), `singpass_open_record_failed` notify alarm, breach note with the 30-day window. A set-once trigger is suggested to the ADR |
 | 2026-11-24 | team-lead (S-149, 06cb93c) | Citizen page CSP as built | §1.5 item 7 listed the password page | Item 7 rewritten as the citizen message page: CSP as built (no `worker-src` or `connect-src`; `FILES_PUBLIC_ORIGIN` kept in `img-src`, ADR A11), `/p/assets/`, frame rules unchanged; `unlock` gets `FILES_PUBLIC_ORIGIN` (§13) |
 | 2026-11-24 | infra-expert → system-architect | ADR 0006 §9a fake KMS (e581f65) | Review | Agreed, with seven additions sent (ARN-only key ids, key-policy conditions, `ThrottlingException`, `DisabledException`, 500s, response shapes, opaque blobs, context capture). Staging checks added to §13; config holds key ARNs (§1.6 a); §12 notes the fake |
+| 2026-11-24 | team-lead (S-145, 45b7435) | KMS concurrency and config as built | Check against quota | 16 in flight agreed (about 15-25 s per 10,000 rows, under 10 % of quota at ten imports at once); KMS calls run outside the DB transaction. `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` added to §13 for worker-jobs. S-146 must extend the production refusal to `unlock` |
