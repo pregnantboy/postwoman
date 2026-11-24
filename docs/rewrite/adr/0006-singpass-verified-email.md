@@ -434,12 +434,14 @@ fake behind an app interface, which would leave the SDK wiring (encoding, error 
 key ids matching the real aliases (`alias/pw-local-msg`, `alias/pw-local-nric-mac`) plus a second MAC key for rotation tests.
 - `GenerateDataKey`: random 32-byte plaintext; `CiphertextBlob` = key id || IV || AES-256-GCM(master, plaintext, AAD = canonical
   JSON of the encryption context, keys sorted).
-- `Decrypt`: a `KeyId` that isn't the blob's key is `IncorrectKeyException` (as real KMS); a context that differs from the one bound
+- `Decrypt`: a `KeyId` that isn't the blob's key is `IncorrectKeyException` (as real KMS; with one local message key the test
+  names a MAC key instead, which real KMS and the fake answer with `InvalidKeyUsageException`); a context that differs from the one bound
   at generation, or a changed byte, is `InvalidCiphertextException`.
 - `GenerateMac`: HMAC-SHA256 with that key's secret; `HMAC_SHA_256` only.
 - **Per-caller permissions:** each service's KMS client sends its role (`api`, `worker-jobs`, `unlock`) as its access key id. That
   is a local-only KMS credential setting, separate from the shared `local` key used for S3 and SES, and refused in production,
-  where the task role signs (as built in S-152, 6a1dc37; the setting lands with S-145), and the fake
+  where the task role signs and the client takes no static keys (as built in S-152, 6a1dc37; S-145 adds the setting for `worker-jobs`,
+  S-146 uses it for `unlock`), and the fake
   answers `AccessDeniedException` to anything outside §5's table, so N6 is tested locally, not only in staging.
 - Anything else (`Encrypt`, `ReEncrypt*`, key management) is `UnsupportedOperationException`.
 
