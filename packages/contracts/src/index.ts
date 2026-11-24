@@ -123,3 +123,4 @@ export * from './run.js';
 export * from './images.js';
 export * from './files.js';
 export * from './protected.js';
+export * from './nric.js';
