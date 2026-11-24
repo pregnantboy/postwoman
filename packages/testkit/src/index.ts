@@ -3,3 +3,4 @@ export { createFakeSes, sesEvents, type FakeSesStats, type StoredMessage } from 
 export { startElasticMq } from './elasticmq.js';
 export { makeTestCerts, type TestCerts } from './tls.js';
 export { REDIS_TEST_USER, startRedis, startTlsRedis } from './redis.js';
+export { createFakeSingpass, LOA_2, type FakeSingpassClient, type FakeSingpassIdentity } from './fake-singpass.js';

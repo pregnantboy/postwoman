@@ -130,6 +130,26 @@ services:
       interval: 2s
       retries: 30
 
+  # Fake Singpass (S-142, ADR 0006 §9): a FAPI 2.0 provider shaped like Singpass Login (PAR, PKCE, DPoP,
+  # private_key_jwt, JWE ID token with sub_attributes.identity_number). Its login page is a form where you type the
+  # NRIC or FIN to log in as. oidc-provider is a dev dependency, so this runs from the build-stage image.
+  # The issuer must be one address for both the browser and the relying party: localhost:8006 suits a relying party
+  # on the host. Register the client by setting FAKE_SINGPASS_CLIENT_JWKS_URI (see packages/testkit/src/fake-singpass-main.ts).
+  fake-singpass:
+    build:
+      context: .
+      target: build
+      secrets: [npm_token]
+    image: postwoman-web-dev
+    command: ['node', 'packages/testkit/dist/fake-singpass-main.js']
+    environment:
+      FAKE_SINGPASS_ISSUER: http://localhost:8006
+    ports: ['127.0.0.1:8006:8006']
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8006/.well-known/openid-configuration').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      retries: 30
+
   migrate:
     <<: *app
     command: ['sh', '-c', 'node packages/core/dist/db/migrate.js && node packages/core/dist/db/seed.js']
