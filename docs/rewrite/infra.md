@@ -1777,8 +1777,15 @@ the only holder of `Decrypt` and of the Singpass client keys.
     - The api's DB login can't be used from `unlock`.
     - Its URL secret is `postwoman/<env>/unlock/database-url`, in the same format as `DATABASE_URL` (§5): writer
       endpoint, no query string. `unlock`'s execution role reads that secret, not `DATABASE_URL`. The security-group
-      rule to Aurora is unchanged. It costs one more URL secret and a grant in the
-    migrations.
+      rule to Aurora is unchanged.
+    - **As built (S-151, 0cbd220).** Migration `0020_singpass_opens` grants `unlock_user`, but only if the user
+      already exists: `USAGE` on schema `public`, `SELECT` on `singpass_messages` and `campaigns`, and
+      `UPDATE (first_opened_at)` on `singpass_messages`. For a user created after 0020 has run, the human runs
+      `packages/core/src/db/unlock-user-grants.sql` (the same three grants) as `migrator_user`, as for `server_user`
+      (D-050). The 0019 set-once trigger binds every login. `packages/core/src/singpass/opens.int.test.ts` proves:
+      - the reads and the single first-open write succeed;
+      - updating the ciphertext, deleting a message, updating a campaign, and reading `import_rows` or `deliveries`
+        are all denied.
   - **WAF:** the web ACL sits on the ALB, so it already covers both target groups and nothing moves.
 - **Task role `postwoman-<env>-unlock`:** `kms:Decrypt` on `msg` and `kms:GenerateMac` on
   `nric-mac`, with the item a conditions. Nothing on S3, SES or SQS. The execution role reads
@@ -3359,6 +3366,15 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
 - **Singpass-verified email (§1.6, draft until ADR 0006 is ruled):**
   1. Human creates `postwoman-keys-nonprod` and `postwoman-keys-prod` in the organization, removes their root
      credentials (centralised root access) and attaches the key-account SCP (§1.6 a).
+  1a. **`unlock_user` runbook (per environment, Q-I22, S-151):**
+     1. As the master user, create login role `unlock_user` with a generated password (no `@:/?#%&=`, or
+        percent-encode it, §5). Give it no other role.
+     2. If migration `0020` has already run there, run `packages/core/src/db/unlock-user-grants.sql` as
+        `migrator_user`. If the user exists before `0020` runs, the migration grants it.
+     3. Store `postgresql://unlock_user:<password>@<cluster endpoint>:5432/postwoman` (no query string) in
+        `postwoman/<env>/unlock/database-url`. Only `unlock`'s execution role may read it.
+     4. Check: as `unlock_user`, `SELECT 1 FROM singpass_messages LIMIT 1` works, and `SELECT 1 FROM import_rows`
+        fails with permission denied.
   2. New Pulumi project **`keys`**, applied only by CI role `keys-deploy-<tier>` through GitHub Environment
      `keys-<tier>` (required reviewer, prevent self-review). It holds both keys per environment with the §1.6 a key
      policies, `protect: true` and `retainOnDelete: true`; the trail, log group `pw-keys-trail`, metric filters,
@@ -3508,3 +3524,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | team-lead (S-149, 06cb93c) | Citizen page CSP as built | §1.5 item 7 listed the password page | Item 7 rewritten as the citizen message page: CSP as built (no `worker-src` or `connect-src`; `FILES_PUBLIC_ORIGIN` kept in `img-src`, ADR A11), `/p/assets/`, frame rules unchanged; `unlock` gets `FILES_PUBLIC_ORIGIN` (§13) |
 | 2026-11-24 | infra-expert → system-architect | ADR 0006 §9a fake KMS (e581f65) | Review | Agreed, with seven additions sent (ARN-only key ids, key-policy conditions, `ThrottlingException`, `DisabledException`, 500s, response shapes, opaque blobs, context capture). Staging checks added to §13; config holds key ARNs (§1.6 a); §12 notes the fake |
 | 2026-11-24 | team-lead (S-145, 45b7435) | KMS concurrency and config as built | Check against quota | 16 in flight agreed (about 15-25 s per 10,000 rows, under 10 % of quota at ten imports at once); KMS calls run outside the DB transaction. `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` added to §13 for worker-jobs. S-146 must extend the production refusal to `unlock` |
+| 2026-11-25 | fullstack-engineer (S-151, 0cbd220) | `unlock_user` grants as built | Runbook note | §1.6 c records 0020's guarded grants, the late-user script and the tests; §13 adds the human's per-environment `unlock_user` runbook |
