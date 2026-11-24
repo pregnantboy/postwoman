@@ -1,6 +1,6 @@
 # ADR 0006: Singpass-verified email replaces password-protected email
 
-- Status: **proposed** (2026-11-24), cross-reviewed with infra-expert (bottom of this file); questions ruled in D-182 except Q-S2 (human). B2 (D-181 (2)) is open. Backlog: E14, S-139..S-150 (S-150 the additive Singpass migration; S-149 the held password removal).
+- Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 (D-181 (2)) is open. Backlog: E14, S-139..S-150 (S-150 the additive Singpass migration; S-149 the held password removal).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
 - Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
@@ -298,13 +298,13 @@ No ids in labels; no NRIC, MAC, state, code or token in any log line (pino alrea
 ### 7. Expiry (D-049 revisited)
 
 D-049 kept password messages forever because their payloads were unreadable to the server. Now the server can read them, and NRIC-
-linked personal data kept forever is hard to justify under PDPA. **Recommended: the officer picks how long the message can be opened
+linked personal data kept forever is hard to justify under PDPA. **Decided (D-186): the officer picks how long the message can be opened
 when creating the campaign and may change it until sending starts: 30 days, 90 days, 1 year (default) or 2 years**, stored as `campaigns.singpass_retention_days`, counted
 from the first run's start. A nightly job (`jobs:redaction`'s schedule) sets `ciphertext`, `wrapped_key` to NULL and `expired_at` on
 due rows, in 10k batches. The tombstone (id, MAC) lets the right person see "expired" instead of "not sent to you"; tombstones are
 deleted 1 year after expiry. Messages of a draft that is never sent go with the draft's deletion (unchanged). DB backups keep
 ciphertexts for the backup retention window, still under KMS. The KMS key is never deleted (D-178): old backing keys are needed for
-the backup window and for any message still open. Default and options are the PM's (Q-S2).
+the backup window and for any message still open. Approved by the human in D-186 (replaces D-049's never-expire).
 
 ### 8. Test send
 
@@ -427,7 +427,7 @@ This is why §9's deletions wait for B2.
 
 ## Questions for the PM
 
-Ruled in D-182: Q-S3, Q-S4, Q-S5, Q-S6, Q-S7 and Q-S10 accepted as recommended here; D-181 (1) withdrawn. Q-S2 waits for the human.
+Ruled in D-182: Q-S3, Q-S4, Q-S5, Q-S6, Q-S7 and Q-S10 accepted as recommended here; D-181 (1) withdrawn. Q-S2 approved by the human in D-186.
 
 - Q-S2 Expiry default and choices (§7).
 - Q-S3 Test send to a fixed page (§8).
@@ -469,4 +469,4 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 ### Disagreements and how they were settled
 
 None left open between infra-expert and me. A2 was the only real disagreement: infra-expert dropped its relay design for this ADR's
-shape before the PM was needed. Still with the PM or the human: B2 (fallback, D-181 (2)), Q-S2 to Q-S7.
+shape before the PM was needed. Still with the human: B2 (fallback, D-181 (2)); Q-S2 to Q-S10 are ruled (D-182, D-186).

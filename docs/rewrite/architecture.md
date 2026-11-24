@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.14 (2026-11-24, D-177/D-178: password-protected email replaced by Singpass-verified email, ADR 0006 proposed: `unlock` service §4, §4.2, `singpass_messages` §5.1, expiry §5.2, keys and citizen login §8, §9 row; v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.15 (2026-11-24, D-186: ADR 0006 accepted, Singpass message expiry decided; v4.14 (2026-11-24, D-177/D-178: password-protected email replaced by Singpass-verified email, ADR 0006 proposed: `unlock` service §4, §4.2, `singpass_messages` §5.1, expiry §5.2, keys and citizen login §8, §9 row; v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -15,7 +15,7 @@ ADRs: [0001 queue and send pipeline](adr/0001-bullmq-pro-queue-postgres-state.md
 [0003 mailing lists and suppression](adr/0003-mailing-lists-and-suppression.md) ·
 [0004 legacy link and key compatibility (superseded by D-045)](adr/0004-legacy-link-and-key-compatibility.md) ·
 [0005 image hosts enforced in the renderer](adr/0005-image-hosts-enforced-in-the-renderer.md) ·
-[0006 Singpass-verified email (proposed)](adr/0006-singpass-verified-email.md)
+[0006 Singpass-verified email](adr/0006-singpass-verified-email.md)
 
 Naming (D-092): officers and citizens only ever see **Postman**; "Postwoman" is the codename in this repo and in
 internal identifiers (`@postwoman/*` packages, the `__Host-pw_sess` cookie, the `x-postwoman-csrf` header, the
@@ -118,7 +118,7 @@ One codebase (pnpm workspaces), **two deployables** (ADR 0002): `api` and `worke
 runs as two ECS services (infra-expert): **`worker-send`** (BullMQ `send` queue) and **`worker-jobs`**
 (BullMQ `jobs` queue + SQS event consumer). A 1M-row import or export can't starve sending, and the
 IAM grants stay narrow. The same image also runs a fourth ECS service, **`unlock`**, for Singpass-verified email only: it
-alone holds the Singpass client keys and `Decrypt` on the message key (ADR 0006 §5, proposed).
+alone holds the Singpass client keys and `Decrypt` on the message key (ADR 0006 §5).
 
 ```mermaid
 flowchart TB
@@ -528,7 +528,7 @@ Admin
   in legacy (`legacy/backend/src/core/middlewares/campaign.middleware.ts#isCampaignRedacted`). Empty
   monthly partitions are dropped (typically after 2-3 months) (IE-4 #5).
 - `singpass_messages` are not touched by the 30-day redaction. They expire after the campaign's
-  `singpass_retention_days` (default 1 year, proposed in ADR 0006 §7, revisiting D-049): a nightly job nulls
+  `singpass_retention_days` (30 days, 90 days, 1 year default or 2 years, changeable until sending starts; D-186 replaces D-049; ADR 0006 §7): a nightly job nulls
   `ciphertext` and `wrapped_key` and sets `expired_at`; the tombstone is deleted a year later.
 - Transactional bodies: 30 days. `delivery_events`: weekly partitions dropped after 30 days. `audit_log`: per government retention (infra.md placeholder: 2 years in S3, 1 year in the DB).
 - Vacuum: per-table `autovacuum_vacuum_scale_factor=0.01` on `deliveries`, a parameter group per
@@ -1061,7 +1061,7 @@ tRPC dashboard, Hono public API, Prisma, BullMQ (OSS), TipTap editor, a separate
 ## 11. Open questions (not decided here)
 
 Answered: earlier questions in D-015, D-022, D-029, D-045 (no migration, no legacy links; webhooks
-post-MVP as backlog S-123), D-049 (protected messages kept forever; revisited by ADR 0006 §7 after D-177) and D-051 (Aurora, password URLs). Still open with the human:
+post-MVP as backlog S-123), D-049 (protected messages kept forever; replaced by D-186's expiry, ADR 0006 §7) and D-051 (Aurora, password URLs). Still open with the human:
 
 1. Q-009: Postwoman's own primary hostname and its DNS owner (narrowed by D-045).
 2. Q-012: real volumes and SES quota (sets the limiter numbers and worker counts).
@@ -1163,7 +1163,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever; revisited by
 | 13 | §7 Redis failover requirements (a) and (b) | Claim before send; re-derive jobs | Already designed: architecture §6.2 and §6.5, ADR 0001 decisions 5 and 8 |
 | 14 | §10 item 9 hostnames | All legacy hostnames point at the ALB | **Agreed** as the Q-009 default; detailed in migration.md |
 | 2026-10-28 | system-architect SA-30..SA-35, infra-expert IE-25/IE-26 (Sprint 6) | Send pipeline decisions before code (`notes/system-architect-sprint6-checklists.md` P-1..P-13), FE-47 spike, reviews of FE-48..FE-57 | Applied (v4.11): send route and materialise as built (4.2, 6.1); stats shards as current-status counters with deltas from `RETURNING` (5.1); limiter floor 7 jobs/s, pacing, concurrency 12 (6.2, D-103, D-104); reconciler probe instead of per-minute scans (6.5); ingest as built, events apply to `sending` rows (6.4, P-8 revised after IE-25); error classes amended (7.1: unverified MAIL FROM, missing config set, other 4xx and missing credentials pause the queue; connect timeout is not-sent; ambiguous written `unconfirmed` at once, D-104 (4a)); allowlist (8.2, D-101); `campaign.send_started` (8.3). IE-25 v0.13 mapped a suppression-list bounce to `skipped_blacklisted`; agreed `bounced` (6.4). Deviation logged: ADR-0003 §5 says skipped recipients are kept as `skipped_*` rows; materialise inserts only eligible rows for now, so S-062 adds them (ADR-0003 note). |
-| 2026-11-24 | human (D-177, D-178) | Password-protected email dropped; Singpass-verified email with KMS | Applied (v4.14): ADR 0006 (proposed, infra-expert review pending); `unlock` service (4, 4.2); `singpass_messages` replaces `protected_messages` (5, 5.1); expiry replaces keep-forever (5.2); citizen login, keys, audit (8.1-8.3); §9 row; §13 rows. Redaction text corrected: the import CSV is deleted when the import ends, not at redaction |
+| 2026-11-24 | human (D-177, D-178, D-186) | Password-protected email dropped; Singpass-verified email with KMS; expiry approved | Applied (v4.14, v4.15): ADR 0006 (accepted D-182, D-186; cross-reviewed with infra-expert); `unlock` service (4, 4.2); `singpass_messages` replaces `protected_messages` (5, 5.1); expiry replaces keep-forever (5.2); citizen login, keys, audit (8.1-8.3); §9 row; §13 rows. Redaction text corrected: the import CSV is deleted when the import ends, not at redaction |
 
 ## 13. Backlog mapping (backlog.md v1.0)
 
