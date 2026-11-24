@@ -1125,7 +1125,22 @@ The status page and the campaign page show the count in every stage. First-opene
 - One point differed and is now redrawn: the list goes with the 30-day redaction, not at expiry or a year after it, and the
   final count is kept for the campaign's life. The old `cleared` state is gone.
 
-**Buildability (fullstack-engineer):** pending.
+**Buildability (fullstack-engineer, 2026-11-24): every state as drawn at 7ae8fba can be built.**
+- **The list and count:** nothing new to store beyond `singpass_messages.first_opened_at` (ADR §6a).
+  - The list joins messages to `import_rows`/`deliveries` on `(import_id, row_no)` for the email.
+  - Filters, counts, find and pages reuse the recipients review's keyset paging and search.
+  - The count is one filtered count over at most 10,000 messages. "Of 4,800" comes from `campaign_stats_shards`.
+- **The download:** it streams like the problem-row download and the report export: email, opened, first opened (SGT).
+  - ADR §6a also puts first opened as a column in the delivery report. A separate file is kept here, since it is the list
+    the officer is looking at.
+- **sending:** the count refreshes on the 5-second poll, at one indexed count per poll.
+- **stopped:** "3 opened after you stopped" counts `first_opened_at > campaign_runs.stopped_at`.
+- **After expiry:** the nightly job writes `campaigns.singpass_opened_count` before the last tombstones go, so the count stays
+  for the campaign's life.
+  - The engineer's check of 50b2526 held an `expired` state that kept the per-email list, because emails go with delivery
+    data after 30 days.
+  - That state is now count-only (D-191, 7ae8fba), which they confirmed as buildable.
+
 
 ## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
 
