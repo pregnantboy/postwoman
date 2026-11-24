@@ -249,7 +249,7 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
 `identity_number`, the tokens. The access token is never used (Login apps parse the ID token; no userinfo call).
 
 **Citizen session: a sealed cookie, not a Redis record.** Cookie `__Secure-pw_cit` (`HttpOnly; Secure; SameSite=Lax; Path=/p`, no
-`Domain`, so host-only, and no `Max-Age`) whose value is AES-256-GCM over `{ sid, macs: { <mac_key>: <mac> }, exp }` (`sid` 128 random bits, the
+`Domain`, so host-only, and no `Max-Age`) whose value is AES-256-GCM over `{ sid, macs: { <mac_key>: <mac> }, exp, welcomed }` (`sid` 128 random bits, the
 per-session rate-limit key) with AAD `"pw-cit-v1"` (the binding cookie uses `"pw-spl-v1"`, so one can't stand in for the other) under
 `CITIZEN_SESSION_KEY`, a Secrets Manager secret only the `unlock` role can read. **15 minutes absolute, no sliding, no account.**
 Why sealed: the app's Redis user can write any key (infra.md §5, `~* +@all`) and the api shares it, so a Redis-held session could be
@@ -262,7 +262,10 @@ letter) and keeps a shared-device session short. The open page has "Log out".
 
 **Open** (`GET /p?id=` with a session):
 1. Rate limit per session (below). Read the row by `link_id` from the writer.
-2. Open the session cookie (a bad or expired seal is the logged-out page). Compare `timingSafeEqual(row.id_mac, session.macs[row.mac_key])`. **Unknown id, malformed id, and a MAC mismatch all render the
+2. Open the session cookie. A seal that fails to open is the logged-out page; a seal that opens with `exp` passed is the same page
+   with "You were logged out after 15 minutes" (it says nothing about the message). The session also carries `welcomed`: the first
+   page after login shows the one-time "logged in for 15 minutes" line and re-seals the cookie with `welcomed = true` (no query
+   parameter). Compare `timingSafeEqual(row.id_mac, session.macs[row.mac_key])`. **Unknown id, malformed id, and a MAC mismatch all render the
    same page with the same status (200): "This message wasn't sent to this Singpass account"**, with "Log out" so another person on
    the same device can log in. The page never names the sender, campaign or recipient. Decrypt is never called on this path.
 3. Match and expired (`ciphertext IS NULL`): "This message has expired. Contact the agency that sent it." Shown only to the person it
@@ -287,7 +290,7 @@ No ids in labels; no NRIC, MAC, state, code or token in any log line (pino alrea
 
 D-049 kept password messages forever because their payloads were unreadable to the server. Now the server can read them, and NRIC-
 linked personal data kept forever is hard to justify under PDPA. **Recommended: the officer picks how long the message can be opened
-when creating the campaign: 30 days, 90 days, 1 year (default) or 2 years**, stored as `campaigns.singpass_retention_days`, counted
+when creating the campaign and may change it until sending starts: 30 days, 90 days, 1 year (default) or 2 years**, stored as `campaigns.singpass_retention_days`, counted
 from the first run's start. A nightly job (`jobs:redaction`'s schedule) sets `ciphertext`, `wrapped_key` to NULL and `expired_at` on
 due rows, in 10k batches. The tombstone (id, MAC) lets the right person see "expired" instead of "not sent to you"; tombstones are
 deleted 1 year after expiry. Messages of a draft that is never sent go with the draft's deletion (unchanged). DB backups keep
