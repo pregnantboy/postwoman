@@ -21,7 +21,8 @@ export default defineConfig({
   // Test output under apps/web isn't app code: a trace written mid-run would otherwise reload the page.
   server: {
     // /unsubscribe: the citizen page and one-click POST are the api's (D-147 (1)), so fake-inbox links work on the dev port.
-    proxy: Object.fromEntries(['/api', '/unsubscribe'].map((path) => [path, process.env.API_PROXY_TARGET ?? 'http://localhost:3000'])),
+    // /a: file download links (S-036, `APP_ORIGIN/a/<id>`), so they reach the api rather than the SPA fallback.
+    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/'].map((path) => [path, process.env.API_PROXY_TARGET ?? 'http://localhost:3000'])),
     watch: { ignored: ['**/test-results*/**', '**/playwright-report/**', '**/ux-review/**', '**/storybook-static/**'] },
   },
 });
