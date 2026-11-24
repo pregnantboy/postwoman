@@ -177,6 +177,28 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 ---
 
+## E14. Singpass-verified email (D-177, D-178, D-179, D-180; ADR 0006, infra.md §1.6)
+
+Replaces password-protected email. Priority is P1 because legacy had the feature, but it depends on Singpass
+onboarding (B1) and on Singpass's rule that Singpass cannot be the only option (B2, open with the human). If either
+blocks, whether launch waits for this epic is the human's call. Estimates are scope, not days.
+
+| ID | Story | Acceptance criteria | Pri | Owner | Scope | Status |
+|---|---|---|---|---|---|---|
+| S-139 | Singpass onboarding | Login apps for staging and production with the `user.identity` scope approved (justified against the PDPC NRIC guidelines), user-journey submission accepted, JWKS registered, per-transaction price known; B2 answered in writing | P1 | Human | external | todo, blocks S-146 and S-149 |
+| S-140 | Key accounts, KMS keys and alarms | Two key accounts (non-prod, prod) created with root removed; `pw-<env>-msg` and `pw-<env>-nric-mac` exist and cannot be deleted; key changes pass only through CI with a second approver; every alarm in infra.md §1.6 fires in a drill; no trail excludes KMS (Q-I20, Q-I21) | P1 | Human | infra, per §1.6 | todo, needs second approver named |
+| S-141 | `unlock` service infrastructure | Fourth ECS service with ALB paths `/p`, `/p/*`, `/.well-known/jwks.json`; only role with Decrypt; sealed session key secret; egress to Singpass only | P1 | Human | infra, per §1.6 | todo |
+| S-142 | Fake Singpass for local dev and CI | A fake OIDC provider in docker-compose that issues FAPI-shaped tokens with a chosen NRIC or FIN; e2e uses it | P1 | FE | one service plus helpers | todo |
+| S-143 | NRIC and FIN checksum | Weights and letter tables taken from an authoritative published source and pinned with known-answer vectors; one function used by browser and server | P1 | FE | one package module plus tests | todo |
+| S-144 | Officer flow: Singpass campaign type | Type picked at create and fixed; `recipient` and `nric` or FIN columns; checksum check in the browser; Message B filled in the browser and never stored as a template; expiry choice (30 days, 90 days, 1 year default, 2 years); problem rows named by row number, email and reason, never NRIC (D-180); copy says Postman stores the message encrypted and shows it only to the named person; designs approved by the human first | P1 | UX, FE | create dialog, editor, upload review | todo, needs designs |
+| S-145 | Import: encrypt, hash, delete | worker-jobs encrypts each row under its own KMS data key, hashes the NRIC with the KMS MAC key, binds the hash and ids into the encryption, dedupes on (address, NRIC), caps at 10,000 rows, deletes the raw file after the import commits; no NRIC in rows, logs, metrics or audit | P1 | FE | import hook points | todo |
+| S-146 | Citizen flow | Singpass login (PAR, PKCE, DPoP), open, mismatch, expired, cancelled and Singpass-down pages; unknown id, malformed id and mismatch show the same page; delegated logins refused; session 15 minutes; 300 login starts per IP per 15 minutes and 60 opens per session; Decrypt runs only after a match; designs approved by the human first | P1 | UX, FE | `unlock` service pages and routes | todo, needs designs, blocked on S-139 |
+| S-147 | Test send for Singpass campaigns | Test emails link to a fixed `/p/test` page because the officer cannot open a citizen's message | P1 | FE | one route, one page | todo |
+| S-148 | Expiry job and tombstones | Messages past their chosen expiry are deleted; the link then shows the expired page; no audit row per open (CloudTrail has it) | P1 | FE | one job | todo |
+| S-149 | Forward migration 0018 and removal of password code | 0018 stops with a clear error if any `kind='protected'` row exists, otherwise drops the table and the protected values from the checks; the removal list in ADR 0006 §9 is done; shared files keep their other branches | P1 | FE | migration plus edits in about 40 files | on hold until B2 is answered (D-181) |
+
+---
+
 ## Below the cut line (E12, post-MVP)
 
 | ID | Story | Pri | Notes |
@@ -202,3 +224,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 
 Telegram (D-010), GovSG WhatsApp (D-011), demo campaigns and `/test` pages (D-012), SMS/Twilio
 and SendGrid (D-015).
+
+Password-protected email (D-177): replaced by Singpass-verified email (E14). Officer-chosen passwords are often an NRIC or
+date of birth and can be guessed offline after a database leak, and Singpass proves identity without a password to share.
+Open: Singpass requires a non-Singpass alternative (B2), so a fallback may return.
