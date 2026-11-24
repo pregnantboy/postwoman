@@ -28,6 +28,7 @@ import type { EditorHandle, Early, RichTextEditor as Rte } from '../editor/RichT
 import '../editor/editor.css';
 import { flaggedImage } from '../editor/flagged-image.js';
 import { textOf, type Blocker } from './blockers.js';
+import { FieldChip } from './Envelope.js';
 import { useDraft, type Field } from './CampaignLayout.js';
 
 // The message written on the compose window's sheet (D-120 (1), D-121, D-123, D-124 (1); campaign-v4.html,
@@ -45,11 +46,13 @@ export const focusMessageField = (field: Field | undefined) =>
   (field === 'subject' || field === 'previewText' ? document.getElementById(field) : document.querySelector<HTMLElement>('#sec-message [role="textbox"]'))?.focus();
 
 export function MessageFields({ fixes }: { fixes: Blocker[] }) {
-  const { message, edit, leave, readOnly, editorKey, recipients } = useDraft();
+  const { draft, message, edit, leave, readOnly, editorKey, recipients } = useDraft();
   const { state } = useLocation() as { state: { focus?: Field } | null };
-  // The file's columns, for Insert field. Before a file there are none, so no chip is flagged unknown.
+  const singpass = draft.kind === 'singpass';
+  // The file's columns, for Insert field. Before a file there are none, so no chip is flagged unknown. A Singpass
+  // campaign's email takes only recipient and the link (SA-66 §3.2).
   const st = recipients.state;
-  const fields = (st?.target.type === 'list' ? st.target.columns : st?.ready?.columns) ?? [];
+  const fields = singpass ? ['recipient', 'protectedlink'] : ((st?.target.type === 'list' ? st.target.columns : st?.ready?.columns) ?? []);
   const editor = useRef<EditorHandle>(null);
   const [awake, setAwake] = useState(false);
   // The editor mounts hidden behind the idle body, which stays (and keeps taking keys) until it's ready.
@@ -163,6 +166,12 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
       <p id="msg-body-label" className="sr-only">
         Message
       </p>
+      {singpass && (
+        // UX-73 `draft`: Message A carries only these two fields; the rest is the private message (SA-66 §3.2).
+        <p className="m-0 border-t border-border bg-background px-10 py-2 text-sm text-muted-foreground max-sm:px-4">
+          The email in the inbox. Fields: <FieldChip>{'{{recipient}}'}</FieldChip> and <FieldChip>{'{{protectedlink}}'}</FieldChip> only. Everything personal goes in the private message.
+        </p>
+      )}
       {(bodyError || emptyBody) && (
         <div className="px-10 pt-3 max-sm:px-4">
           <FieldError id={emptyBody ? 'msg-flag-body' : 'msg-flag-message'} text={emptyBody ? 'Your message has no text we can send. Add some text.' : bodyError} />

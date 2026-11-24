@@ -30,8 +30,9 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Create a campaign' });
   await expect(dialog).toBeVisible();
-  // No type choice until S-144 (Singpass-verified email); password-protected email is gone (D-177).
-  await expect(dialog.getByRole('radio')).toHaveCount(0);
+  // The type, fixed at create (S-144, UX-73 `create`): standard by default, or Singpass-verified; no password type (D-177).
+  await expect(dialog.getByRole('radio', { name: /Standard email/ })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: /Singpass-verified email/ })).not.toBeChecked();
   await expect(dialog.getByText('Password-protected email')).toHaveCount(0);
   await axe(page);
   await page.keyboard.press('Escape');

@@ -313,6 +313,12 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
                 Send a test to me
               </h3>
               <p className="text-sm text-muted-foreground">{testStatusLine(draft.lastTest)}</p>
+              {draft.kind === 'singpass' && (
+                // UX-73 `test`, ADR 0006 §8: the officer can't open a citizen's message.
+                <p className="mt-2 text-sm">
+                  The link in the test opens a sample page, {location.host}/p/test, not a real message: only the person named in a row can open theirs. You checked the private message row by row before you uploaded.
+                </p>
+              )}
             </div>
             <div ref={note} tabIndex={-1} className="empty:hidden focus:outline-none">
               {flush === 'failed' ? (

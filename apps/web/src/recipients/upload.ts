@@ -187,6 +187,9 @@ export function rowError(name: string, why: (Upload & { kind: 'stopped' })['why'
       return { text: `Save ${name} as CSV UTF-8 (in Excel: File > Save As), then upload it again.` };
     case 'malformed_csv':
       return { text: `We couldn't read ${name}. In Excel, choose File > Save As > CSV UTF-8, then upload it again.` };
+    case 'singpass_format':
+      // A Singpass-verified file is built by the private message sheet, so this is never the officer's file (UX-73 `b-format`).
+      return { text: `This file couldn't be read. Upload it again from this page.` };
     case 'no_recipient_column':
       return { text: `${name} has no recipient column (its columns are ${columns.join(', ')}). Rename the email column to recipient, then upload it again.` };
     default: // server, missing_file, internal

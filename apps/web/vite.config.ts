@@ -14,6 +14,8 @@ export default defineConfig({
     alias: {
       '@/': fileURLToPath(new URL('./src/', import.meta.url)),
       '@postwoman/contracts': fileURLToPath(new URL('../../packages/contracts/src/index.ts', import.meta.url)),
+      // The subpath first: an alias matches as a prefix.
+      '@postwoman/templating/unlock': fileURLToPath(new URL('../../packages/templating/src/unlock.ts', import.meta.url)),
       '@postwoman/templating': fileURLToPath(new URL('../../packages/templating/src/index.ts', import.meta.url)),
     },
   },

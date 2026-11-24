@@ -10,6 +10,8 @@ import { useSiteLinks } from '../contact.js';
 import { PageHeading } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
 import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { RETENTION_WORDS } from './retention.js';
+import { dayWords } from './Singpass.js';
 import { Letter } from './Preview.js';
 import { ResumeDialog, StopDialog, type ControlOutcome } from './RunControl.js';
 import type { LateNote } from './Scheduled.js';
@@ -334,6 +336,12 @@ export function RunStatusPage() {
                   </Postmark>
                 )}
               </Envelope>
+              {draft.singpass?.openUntil && (
+                // UX-73 `sent`: the last full day (D-184 (3)); the nightly job expires them the night after (ADR 0006 §7).
+                <p className="mt-3 mb-0">
+                  <strong>Can be opened until the end of {dayWords(draft.singpass.openUntil)}</strong>, {RETENTION_WORDS[draft.singpass.retentionDays]} after sending started. Then each message is deleted.
+                </p>
+              )}
             </section>
           )}
           {!run && failedAt && <RefreshFailed at={failedAt} refreshNow={refreshNow} />}

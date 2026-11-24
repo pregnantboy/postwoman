@@ -384,6 +384,14 @@ export function RecipientsLine() {
       </span>
     );
   }
+  if (checking && draft.kind === 'singpass') {
+    // UX-73 `b-checking`: the server checks each row again and encrypts each message.
+    return (
+      <span>
+        <strong className="text-primary">Checking and encrypting…</strong> You can keep working.
+      </span>
+    );
+  }
   if (checking) {
     return ready ? (
       <span className="grid gap-1">
@@ -408,6 +416,17 @@ export function RecipientsLine() {
         {inUse}
         {errorLine(e.text, e.contact, keeps)}
       </span>
+    );
+  }
+  if (draft.kind === 'singpass') {
+    // UX-73 `draft` and `done`: nobody until the private message and its file are uploaded; then stored encrypted.
+    return ready ? (
+      <span className="grid gap-1">
+        {inUse}
+        <span className="text-sm text-muted-foreground">Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again.</span>
+      </span>
+    ) : (
+      <span>Nobody yet. Write the private message, then upload recipients with their NRIC or FIN.</span>
     );
   }
   return inUse || <span>Nobody yet.</span>;
@@ -451,9 +470,11 @@ export function RecipientsActions({ next = false }: { next?: boolean } = {}) {
       <Link to={{ hash: 'review' }}>Review</Link>
     </Button>
   );
+  // A Singpass-verified campaign's file comes from the private message sheet (UX-73 `b-write`), never a list.
+  const singpass = draft.kind === 'singpass';
   const uploadButton = (label: string) => (
     <Button asChild variant="outline" size="sm" className={next ? NEXT : undefined}>
-      <Link to={{ hash: 'upload' }}>
+      <Link to={{ hash: singpass ? 'private' : 'upload' }}>
         {label === 'Upload a different file' && <UploadIcon aria-hidden="true" />}
         {label}
       </Link>
@@ -472,7 +493,9 @@ export function RecipientsActions({ next = false }: { next?: boolean } = {}) {
       {ready && failed && !upload ? <KeepButton ready={ready} failed={failed} /> : review}
       {/* The file-error fixes keep "Upload a different file" (UX-62 copy 6); a file in use is "Change recipients". */}
       {uploadButton(
-        !ready && !checking && !failed && !upload ? 'Choose recipients' : ready && !failed && !upload && recipients.review?.counts.willReceive !== 0 ? 'Change recipients' : 'Upload a different file',
+        singpass
+          ? !ready && !checking && !failed && !upload ? 'Write private message' : 'Upload again'
+          : !ready && !checking && !failed && !upload ? 'Choose recipients' : ready && !failed && !upload && recipients.review?.counts.willReceive !== 0 ? 'Change recipients' : 'Upload a different file',
       )}
     </>
   );
