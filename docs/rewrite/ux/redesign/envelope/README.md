@@ -1140,6 +1140,8 @@ The status page and the campaign page show the count in every stage. First-opene
   - The engineer's check of 50b2526 held an `expired` state that kept the per-email list, because emails go with delivery
     data after 30 days.
   - That state is now count-only (D-191, 7ae8fba), which they confirmed as buildable.
+- **Re-checked on 7ae8fba:** all four questions are buildable as drawn. The download goes with the delivery data at 30 days, so
+  its link is hidden once the list is gone, as it is in `removed` and `expired`.
 
 
 ## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
