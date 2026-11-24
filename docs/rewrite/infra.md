@@ -1551,11 +1551,19 @@ may exclude `kms.amazonaws.com`.
   - CloudTrail is also the per-open record (ADR 0006 has no `audit_log` row per open), and the id is what makes that
     record useful.
   - The context never holds an NRIC, a FIN or a MAC.
+  - **HMAC keys take no encryption context**: `GenerateMac` has no `EncryptionContext` parameter, so the context
+    conditions sit on `singpass-messages` only. `singpass-id-mac` is limited by principal, `kms:MacAlgorithm` and
+    `aws:SourceVpce`.
+  - **CloudTrail does not log `GenerateMac`'s `Message`** (the NRIC). The documented event's `requestParameters` holds
+    only `macAlgorithm` and `keyId` (`docs.aws.amazon.com/kms/latest/developerguide/ct-generatemac.html`), and KMS
+    leaves plaintext parameters out of its log entries (`…/logging-using-cloudtrail.html`). The MAC result isn't logged
+    either, since KMS omits the response of every cryptographic operation. So CloudTrail is not an NRIC sink, and no
+    pre-hash is needed.
   - The key names have no `:`, so CloudWatch Logs JSON filters can select them: property selectors take letters,
     digits, `-` and `_` (`docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html`). The names are
     permanent once data exists.
-- **AES-GCM additional data binds the MAC** (IE review R1 of ADR 0006, see the end of this item). AAD = id || `mac_key`
-  || `id_mac`.
+- **AES-GCM additional data binds the MAC** (IE review R1, taken in ADR 0006 c72f710 §2). AAD =
+  `"pw-singpass-v1|" + id + "|" + mac_key + "|"` followed by the 32 `id_mac` bytes.
   - Anyone who can write `singpass_messages` could otherwise point a victim's row at their own MAC and then open it with
     their own Singpass login. That attacker could have code execution in the api (which holds `server_user`, D-050) or
     a SQL injection anywhere.
@@ -1687,7 +1695,8 @@ may exclude `kms.amazonaws.com`.
   |---|---|---|
   | `MsgDecrypts`: `eventName = "Decrypt"`, `resources[0].ARN` = `singpass-messages`, `errorCode NOT EXISTS`, `requestParameters.encryptionContext.message_id != "canary"` | (1) **Static ceiling:** Sum > **500 in 5 min**. Assumes a 10,000-recipient campaign with a third opening in the first hour, which peaks near 300 per 5 min; retune after the first month. (2) **Anomaly detection** on the same metric: band width 3, above the band for 3 of 3 periods, turned on after 2 weeks of data. In ADR 0006 one open is one `Decrypt`, so this metric also tracks `singpass_open{result=ok}` | Bulk decryption by stolen credentials or a compromised `citizen` task |
   | `MsgDecryptsOtherPrincipal`: as above, with `userIdentity.arn` not matching the `citizen` role's assumed-role ARN | Sum > 0 → page | Anyone else decrypting means the policy drifted or `BreakGlass` was used |
-  | `MacCalls`: `GenerateMac` on `singpass-id-mac` | Sum > **50,000 in 5 min** → page (about five 10,000-row imports at once) | NRIC guessing through the key |
+  | `MacCalls`: `GenerateMac` on `singpass-id-mac`, any principal | Sum > **50,000 in 5 min** → page (about five 10,000-row imports at once) | NRIC guessing through the key |
+  | `MacCallsCitizen`: as above, with `userIdentity.arn` matching the `citizen` role | Sum > **500 in 5 min** → page, plus an anomaly band as for `MsgDecrypts` after 2 weeks. `citizen` makes one call per login per active `mac_key`, so this tracks logins, not imports | A compromised `citizen` hashing guesses, which `MacCalls` alone would miss under worker-jobs' larger import budget |
   | `KeyChange`: `eventSource = kms.amazonaws.com` and `eventName` in `PutKeyPolicy`, `CreateGrant`, `RevokeGrant`, `RetireGrant`, `DisableKey`, `EnableKey`, `DisableKeyRotation`, `ScheduleKeyDeletion`, `CancelKeyDeletion`, `CreateAlias`, `UpdateAlias`, `DeleteAlias`, `ImportKeyMaterial`, `ReplicateKey` | Sum > 0 → page, **every time**, approved or not; the approver acknowledges it | D-178: alert on every key policy change |
   | `AccountChange`: any `iam.amazonaws.com` write; CloudTrail `StopLogging`, `DeleteTrail`, `UpdateTrail` or `PutEventSelectors`; `ConsoleLogin` | Sum > 0 → page | The root statement delegates to IAM in this account, so an IAM change is a key-access change |
   | Trail heartbeat: `IncomingLogEvents` of `pw-keys-trail` | < 1 in 1 hour → page (**missing data breaching**) | A stopped trail must not look like silence |
@@ -1788,6 +1797,10 @@ campaign lands all at once, so per-IP limits must allow many citizens behind one
   - encrypted with `data`;
   - injected by ECS;
   - readable only by `citizen`'s execution role.
+- **Session key.** `postwoman/<env>/citizen/session-key` (`CITIZEN_SESSION_KEY`, 32 random bytes) seals the citizen
+  session cookie (ADR 0006 c72f710 §6). It is readable only by `citizen`'s execution role, never by the api. That is
+  what stops code in the api from forging a session, which a Redis record could not stop (the shared Redis user is
+  `~* +@all`, §4.3). Rotating it ends only the sessions in flight (15 min), so it is not irreplaceable.
 - Each key carries a status: `active`, `next` or `retiring`.
 - DPoP keys are ephemeral, made per login, and never stored.
 - **KMS-held asymmetric keys** (ECC `Sign`; `DeriveSharedSecret` for ECDH-ES) are left as an upgrade. They need custom
@@ -1898,8 +1911,8 @@ trail then dominates, which is the reason to make the key account's trail its fi
 
 **g. Cross-review with ADR 0006 (system-architect, c400e11)**
 
-Agreed:
-- the `citizen` service and its ALB shape;
+Agreed (ADR c400e11, then c72f710):
+- the `citizen` service and its ALB shape, and its sealed session cookie;
 - the KMS HMAC key and replacement by `mac_key`;
 - the role table (`citizen` uses `GenerateMac`; the api has nothing);
 - message ids in the encryption context (Q-S9, accepted for the CloudTrail record);
@@ -1911,7 +1924,8 @@ Agreed:
 
 | # | Point | Infra view | Outcome |
 |---|---|---|---|
-| R1 | AES-GCM AAD is the id only | Must also bind `mac_key` and `id_mac`. Otherwise DB write access re-points a row at the attacker's MAC, and the `citizen` split doesn't stop an api compromise | Sent to system-architect; pending |
+| R1 | AES-GCM AAD is the id only | Must also bind `mac_key` and `id_mac`. Otherwise DB write access re-points a row at the attacker's MAC, and the `citizen` split doesn't stop an api compromise | **Agreed**, ADR c72f710 §2 and N4. The architect also closed the same hole one level up: a Redis session could be forged from the api, so sessions became sealed cookies under a `citizen`-only key. Agreed |
+| R6 | ADR c72f710 asks: does CloudTrail log `GenerateMac`'s message; do context conditions apply to HMAC keys; a `citizen` MAC alarm | No; no (there is no context parameter); yes (`MacCallsCitizen`) | **Agreed**, in items a and b |
 | R2 | ADR denies `DisableKey` in the key policy | Keep it for `BreakGlass` only (SCP plus alarm), as the reversible kill switch | Sent; pending (PM if unresolved) |
 | R3 | ADR lets dev and staging keep keys in their own accounts | `postwoman-keys-nonprod` for both, so staging tests the cross-account path | Sent; pending (PM if unresolved) |
 | R4 | ADR asks for a shorter backstop under `campaigns/<id>/singpass/` | Lifecycle needs a top-level prefix: `singpass/<campaign_id>/` with 1 day | Sent; pending |
@@ -2174,7 +2188,8 @@ specific roles, never `*` in the account:
 - `logs`: CloudWatch Logs, CloudTrail.
 
 **Key-account keys (§1.6 a):** `singpass-messages` and `singpass-id-mac` per environment, in `postwoman-keys-<tier>`, never
-deleted. Singpass client keys: one JWK set `postwoman/<env>/citizen/singpass-keys` (citizen only); `citizen` publishes the
+deleted. Singpass client keys: one JWK set `postwoman/<env>/citizen/singpass-keys` (citizen only); the citizen session
+seal key `postwoman/<env>/citizen/session-key` (citizen only, §1.6 c); `citizen` publishes the
 public halves at `/.well-known/jwks.json` (§1.6 c).
 
 ## 6. SES setup
@@ -3304,8 +3319,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      alarms and SNS `pw-keys-alerts` (§1.6 b).
   3. App accounts: `kms` interface endpoint (staging, prod); `citizen` service, target group, ALB listener rule
      (`/p`, `/p/*`, `/.well-known/jwks.json`), task and execution roles, security group (§1.6 c); `protect: true` on the
-     `citizen` and `worker-jobs` roles and a preview check that fails on their replacement; secret
-     `postwoman/<env>/citizen/singpass-keys`; `uploads` bucket policy and 1-day lifecycle on `singpass/*` (§1.6 d); WAF
+     `citizen` and `worker-jobs` roles and a preview check that fails on their replacement; secrets
+     `postwoman/<env>/citizen/singpass-keys` and `postwoman/<env>/citizen/session-key`; `uploads` bucket policy and 1-day lifecycle on `singpass/*` (§1.6 d); WAF
      rule on `/p/`; DNS Firewall entries; the app-account alarms (§1.6 b, c, f).
   4. Order: key accounts and `keys` (with the app role ARNs, so the roles exist first); then app resources; then the
      image with the new role.
