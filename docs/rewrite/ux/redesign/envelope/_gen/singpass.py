@@ -18,10 +18,10 @@ PCSS = _re.search(r"CSS = V4CSS \+ '''(.*?)'''", _src, _re.S)[1]
 STATES = ['create', 'create-singpass',
           'draft', 'a-missing', 'a-field',
           'b-write', 'b-errors', 'b-nocol', 'b-big', 'b-image-checking', 'b-image-failed', 'b-flag',
-          'b-ready', 'b-preview', 'b-leave', 'b-uploading',
+          'b-ready', 'b-preview', 'b-leave', 'b-toobig', 'b-preparing', 'b-uploading',
           'b-checking', 'b-format', 'done', 'done-problems', 'review', 'done-changed', 'test', 'sent']
-SHEET = 'b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-uploading'
-NOUP = {'b-write b-errors b-nocol b-big': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.',
+SHEET = 'b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading'
+NOUP = {'b-write b-errors b-nocol b-big b-toobig': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.',
         'b-image-failed b-flag': 'Fix the private message first.'}
 DIALOGS = 'create create-singpass test review ' + SHEET
 NOFILE = 'create create-singpass draft a-missing a-field ' + SHEET + ' b-format'
@@ -66,7 +66,7 @@ TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div 
 # How long the message can be opened (ADR §7; Q-S2 proposed, the human confirms). Set at create; changeable until sending starts
 OPENS_ROW = f'''<section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Can be opened for</h2>
         <div class="hf__value"><span data-hide="sent"><strong>1 year</strong> after sending starts. <span class="muted">Then each message is deleted, and the person sees that it has expired.</span></span>
-          <span{ds('sent')}><strong>Until 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted. Postman doesn’t show who has opened their message.</span></span></div>
+          <span{ds('sent')}><strong>Until the end of 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted. Postman doesn’t show who has opened their message.</span></span></div>
         <div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Change</button></div></div></section>'''
 
 PAGE = f'''<main id="main" class="container">
@@ -153,9 +153,10 @@ ERRS = [('Row 9', 'ong.bee@mom.gov.sg', 'the message is too long for this row, o
         ('Row 22', 'lim.mei@@mom.gov.sg', 'this isn’t an email address.')]
 errs = ''.join(f'<li><strong>{a}</strong> <span class="mono">{e}</span>: {b}</li>' for a, e, b in ERRS) + f'<li><strong>Column</strong> {F("cpf")} is in the message but not in the file.</li>'
 NO_ID = 'We don’t show NRICs or FINs here. Find each row in your file by its number.'
-UPLOAD_PART = f'''<div class="pick-file" data-hide="b-ready b-preview b-leave b-uploading b-image-checking b-image-failed b-flag">
+UPLOAD_PART = f'''<div class="pick-file" data-hide="b-ready b-preview b-leave b-preparing b-uploading b-image-checking b-image-failed b-flag">
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-errors')}>{ALERT}<div><p><strong>staff-payslips.csv has 5 problems.</strong> Fix them in your file and choose it again.</p><ul>{errs}</ul><p class="muted">{NO_ID}</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-nocol')}>{ALERT}<div><p><strong>staff-payslips.csv has no NRIC or FIN column.</strong> Add a column named <span class="mono">nric</span> or <span class="mono">fin</span> with each person’s number, and choose it again.</p></div></div>
+          <div class="note note--error" role="alert" tabindex="-1"{ds('b-toobig')}>{ALERT}<div><p><strong>These 4,812 messages are too large to upload together.</strong> Filled in, they come to over 200 MB. Split the file into 2 campaigns, or make the private message shorter, such as by using fewer or smaller images.</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-big')}>{ALERT}<div><p><strong>staff-payslips.csv has 12,400 rows. A Singpass-verified campaign can have up to 10,000.</strong> Split it into 2 campaigns.</p></div></div>
           <p>Columns needed: {' '.join(f'<span class="field">{c}</span>' for c in ['recipient', 'nric', 'name', 'basic_pay', 'cpf', 'net_pay'])}</p>
           <p class="hint">Name the column <span class="mono">nric</span> or <span class="mono">fin</span>. Use each person’s current number: someone who has become a PR has a new NRIC, and their old FIN won’t match their Singpass.</p>
@@ -174,7 +175,12 @@ PREVIEW = f'''<section class="part prev"{ds('b-ready b-preview b-leave')} aria-l
         <a class="btn" href="#b-preview" data-hide="b-preview">{EYE}Preview row 2</a>
         <div class="prev__mail"{ds('b-preview')}><div class="mail__mast">Shown only to the person in row 2, after they log in with Singpass</div><div class="mail__body">{FILLED.replace('            ', '')}</div></div>
       </section>'''
-UPLOADING = f'''<div class="locking"{ds('b-uploading')}>
+UPLOADING = f'''<div class="locking"{ds('b-preparing')}>
+        <p class="locking__h" role="status">Preparing 4,812 messages…</p>
+        <progress max="4812" value="2100" aria-label="Preparing progress">2,100 of 4,812</progress>
+        <p>Filling in each person’s message on this computer: 2,100 of 4,812. Keep this tab open. The upload starts next.</p>
+      </div>
+      <div class="locking"{ds('b-uploading')}>
         <p class="locking__h" role="status">Uploading 4,812 messages…</p>
         <progress max="4812" value="3120" aria-label="Upload progress">3,120 of 4,812</progress>
         <p>Keep this tab open until it’s done. Then Postman checks each row again and stores each message encrypted.</p>
@@ -183,7 +189,7 @@ B_SHEET = f'''<div class="scrim scrim--top"{ds(SHEET)}>
   <section class="sheet sheet--wide" role="dialog" aria-modal="true" aria-labelledby="b-h">
     <header><h2 class="title" id="b-h">Private message and recipients</h2></header>
     <div class="sheet__body">
-      <section class="part" aria-labelledby="pb-h" data-hide="b-uploading b-preview">
+      <section class="part" aria-labelledby="pb-h" data-hide="b-preparing b-uploading b-preview">
         <h3 id="pb-h">Private message</h3><p class="h-sub">Only the person you name can open it, after logging in with Singpass.</p>
         <p class="note keep">{INFO}<span>Postman stores each person’s message encrypted and shows it only to them. <strong>Nothing here is saved until you upload.</strong> If you leave this page first, it’s gone.</span></p>
         <div class="msgb">
@@ -191,7 +197,7 @@ B_SHEET = f'''<div class="scrim scrim--top"{ds(SHEET)}>
           {b_editor}
         </div>
       </section>
-      <section class="part" aria-labelledby="pr-h" data-hide="b-uploading b-preview">
+      <section class="part" aria-labelledby="pr-h" data-hide="b-preparing b-uploading b-preview">
         <h3 id="pr-h">Recipients and their NRIC or FIN</h3>
         <fieldset class="src">
           <legend class="visually-hidden">Where the recipients come from</legend>
@@ -204,8 +210,8 @@ B_SHEET = f'''<div class="scrim scrim--top"{ds(SHEET)}>
       {UPLOADING}
     </div>
     <div class="sheet__foot"><div class="end">
-      <button class="btn btn--lg" type="button" data-hide="b-uploading">Cancel</button>
-      <button class="btn btn--lg" type="button"{ds('b-uploading')}>Stop upload</button>
+      <button class="btn btn--lg" type="button" data-hide="b-preparing b-uploading">Cancel</button>
+      <button class="btn btn--lg" type="button"{ds('b-preparing b-uploading')}>Stop</button>
       {''.join(f'<p class="foot-why" id="up-why-{i}"{ds(k)}>{t}</p>' for i, (k, t) in enumerate(NOUP.items()))}
       {''.join(f'<button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-{i}"{ds(k)}>Upload</button>' for i, k in enumerate(NOUP))}
       <button class="btn btn--primary btn--lg" type="button"{ds('b-ready b-preview b-leave')}>Upload 4,812 messages</button>

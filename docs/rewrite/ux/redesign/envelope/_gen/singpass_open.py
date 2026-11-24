@@ -32,7 +32,7 @@ NOSP = '<p class="nosp">No Singpass? Contact the agency that sent you the email.
 CARDS = [
     ('login', 'wave', 'Log in with Singpass to open your message',
      '<p>Only the person this message was sent to can open it.</p>',
-     LOGIN + '<p class="hint">You’ll scan a QR code with the Singpass app on your phone.</p>' + NOSP),
+     LOGIN + '<p class="hint">You’ll confirm it in the Singpass app on your phone.</p>' + NOSP),
     ('notsent', 'puzzled', 'This message wasn’t sent to this Singpass account',
      '<p>Check that you opened the link from your own email. If someone else is logged in on this device, log out, then log in with your own Singpass.</p>',
      LOGOUT + '<p class="nosp">Think it’s yours? Contact the agency that sent the email. They may have a different NRIC or FIN for you.</p>'),
@@ -48,7 +48,7 @@ CARDS = [
     ('down', 'rest', 'Singpass isn’t available right now',
      '<p>Your message is safe. Try again in a few minutes.</p>',
      RETRY),
-    ('rate', 'rest', 'Too many tries from your network',
+    ('rate', 'rest', 'Too many tries',
      '<p>Wait a few minutes, then try again.</p>',
      ''),
     ('timeout', 'rest', 'You were logged out',
@@ -100,7 +100,7 @@ body = f'''<main id="main" class="so" data-hide="{MSG}">
       <p>Ministry of Manpower, Payroll</p>
     </div>
   </article>
-  <p class="muted until">You can open this message until 24 Nov 2027.</p>
+  <p class="muted until">You can open this message until the end of 24 Nov 2027.</p>
 </main>'''
 
 CSS = '''  .card.un { display: grid; gap: var(--space-md); }
