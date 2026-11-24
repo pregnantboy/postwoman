@@ -218,7 +218,7 @@ only sizes the frame; it and the page CSS are served by `unlock` under `/p/asset
 | `GET /p/callback?code&state&iss` or `?error&state&iss` | Checks, token exchange, ID-token checks, session, 303 to `/p?id=`. |
 | `POST /p/logout` | Ends the citizen session; back to `/p?id=`. |
 | `GET /p/test` | The fixed page test emails link to (§8). |
-| `GET /.well-known/jwks.json` | Our public signing and encryption keys. |
+| `GET /.well-known/jwks.json` | The public halves of every key in `postwoman/<env>/unlock/singpass-keys`, one JWK set with a status per key (active, next, retiring), so rotation is add next, wait out Singpass's cache (about an hour), make it active, retire the old one. |
 
 The id never appears in a path (IE-59): query only, as now. Every page: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
 `X-Robots-Tag: noindex`, `frame-ancestors 'none'`.
@@ -230,8 +230,9 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
    Redis, so nothing the api can write is trusted (Redis holds only the rate-limit counters). PAR with
    `scope=openid user.identity` (nothing else: no name, email or mobile), `authentication_context_type=APP_AUTHENTICATION_DEFAULT`,
    a fixed `authentication_context_message` ("Open a message sent to you through Postman"), `private_key_jwt`, DPoP header.
-   Every Singpass call has a 5-second timeout; PAR retries once on a connection error; the token exchange never retries (single-use
-   code). `server_error`, `temporarily_unavailable`, `upstream_dependency_error` or a timeout: the "Singpass isn't available" page (503).
+   Every Singpass call has a 5-second timeout; PAR retries up to 3 times with 0.5, 1 and 2 s backoff on a connection error,
+   `server_error`, `temporarily_unavailable` or `upstream_dependency_error` (Singpass's advice; infra.md §1.6); the token exchange
+   never retries (single-use code). `server_error`, `temporarily_unavailable`, `upstream_dependency_error` or a timeout: the "Singpass isn't available" page (503).
 2. Callback (`GET /p/callback`, which 303s at once to a URL without the code): open the binding cookie and clear it; refuse if it is
    missing, fails to open, has expired, or its `state` differs from the query's (login CSRF); check `iss` equals the discovered
    issuer. A replayed callback fails at Singpass, whose code is single-use and lives 60 s. On `error`: the matching page (below); never echo `error_description`.
@@ -301,34 +302,64 @@ Message B was checked in the browser preview (as `/unsubscribe/test`, D-147 (1))
 built) stays: a new upload marks the last test `changed`. Alternative: the officer types their own NRIC for a test message; rejected
 as collecting officer NRICs for little gain. Q-S3.
 
-### 9. Removing the password feature
+### 9. Removing the password feature (on hold, D-181 (2))
 
-Nothing is removed until the human approves code work (D-177), and **no password code is deleted until Singpass answers B2**
-(D-181 (2)): if a non-Singpass alternative is required, a password fallback may return as a second `kind` value beside
-`'singpass'`, so the migration below keeps `campaigns.kind` a check list that can grow, and the removal list is a plan, not an
-instruction. fullstack-engineer's inventory is authoritative; mine from the tree:
-- **Remove:** `packages/crypto-protected` (whole package and its vectors); `apps/web/unlock.html`, `apps/web/vite.unlock.config.ts`,
-  `apps/web/src/protected/unlock/*` (`main.ts`, `derive.worker.ts`, `copy.ts`, `unlock.css`, tests); `apps/web/e2e/unlock.spec.ts`;
-  `apps/api/src/protected.ts`, `apps/api/src/protected.int.test.ts`; `packages/core/src/protected/*`; `ProtectedKdf*`,
-  `ProtectedUnlock*` in `packages/contracts/src/protected.ts`; the sealed path in `packages/core/src/recipients/import.ts`
-  (`PROTECTED_HEADER`, `sealedRow`); `PROTECTED_MAX_ROWS` becomes `SINGPASS_MAX_ROWS` (value Q-S6); `protectedMessages` in
-  `packages/core/src/campaigns/schema.ts`; `protectedRoutes` in `apps/api/src/app.ts`; the `protected_unlock` metric name
-  (`apps/api/src/metrics.ts`); `retention.ts:74`'s delete of a deleted draft's messages points at the new table;
-  `lists/index.ts:439` (`list_not_allowed`) checks `'singpass'`.
-- **Keep and move:** the frame rules and the re-sanitise (`packages/templating/src/unlock.ts`, `sandbox.test.ts`'s assertions) and the
-  page CSP builder (`apps/api/src/protected-page.ts`) move to the citizen pages; protected blockers in
-  `packages/core/src/campaigns/blockers.ts` are renamed; test-send's `stale:import`.
-- **Migration:** a forward migration `0018_singpass` (next free number): `DROP TABLE protected_messages`; `CREATE TABLE
-  singpass_messages` (§3); `campaigns.kind` check to `('standard','singpass')` with `UPDATE ... SET kind = 'singpass' WHERE kind =
-  'protected'` and those campaigns' ready imports marked `failed` `singpass_format` (dev and staging data are synthetic); the
-  protected-import check renamed; `singpass_retention_days`; `imports_error_check` swaps `protected_format` for `singpass_format`;
-  `import_rows_reason_check` (`0003_recipients.sql`) and `INVALID_REASONS` (`packages/contracts/src/recipients.ts`) gain
-  `invalid_nric` and `message_too_large`.
-  `0015_protected.sql` stays as written (applied migrations are never edited). D-054 (1) allowed a squash only because nothing was
-  deployed; a forward migration is right whether or not a shared database has run 0015-0017, so no squash (asked fullstack-engineer).
+**On hold.** Nothing is removed until the human approves code work (D-177), and no password code is deleted until Singpass answers
+B2 (D-181 (2)). The inventory is fullstack-engineer's (sent to the PM 2026-11-24); this section decides what happens to each part.
+
+**Reshape, then delete (my choice, for the PM to log).** The parts Singpass needs are reshaped in place, so their tests and the
+reviews already done on them carry over. Only the password-only parts are deleted, and only after this ADR is approved and B2 is
+answered. Deleting everything first and rebuilding the shared parts would re-do reviewed work (the frame sandbox, the CSP, the
+import hooks) for nothing.
+
+- **Reshape and keep:**
+  - The no-React citizen page build: `apps/web/unlock.html`, `vite.unlock.config.ts`, `src/protected/unlock/main.ts` (without the
+    derive worker). It now builds the frame-sizing script and CSS that `unlock` serves under `/p/assets/` (§6). Whether the page shell
+    stays a Vite entry or becomes server HTML is fullstack-engineer's call, as long as the routes are `unlock`'s. The JS budget gate in
+    `unlock.spec.ts` moves to the new citizen e2e.
+  - The page CSP and files-origin handling in `apps/api/src/protected-page.ts`, moved to the `unlock` role.
+  - `packages/templating/src/unlock.ts` (`sanitiseUnlocked`, `frameCsp`), `letter()` and `sanitiseEmailHtml`. `unlock` re-sanitises on
+    the server before building `srcdoc` and the frame rules stay as they are.
+  - The Redis fixed-window limiter shape in `packages/core/src/protected/index.ts`, for §6's per-IP and per-session limits. The
+    per-message try lock goes: there is nothing to guess.
+  - The import hook points in `packages/core/src/recipients/import.ts`: the `kind` join, `maxRows` switch, `appOrigin` guard
+    (`apps/worker/src/main.ts:34` keeps passing it), chunked message deletes, the sealed branch (now reading `recipient,nric,message`),
+    and `stale:import`.
+  - Message A rules (`blockers.ts`, `protectedFieldProblems`, `TestBlockerCode` entries, the web `templateCheck.ts`) and the CSV-only
+    guard (`lists/index.ts:439`, the `campaigns_protected_import_check`, D-024's rule), renamed for `'singpass'`. `{{protectedlink}}`
+    keeps its name (§1).
+- **Delete (after approval and B2):** `packages/crypto-protected` with every reference to it (package.json deps, tsconfig paths and
+  references in `apps/api`, `apps/web`, `packages/core`, the lockfile); `derive.worker.ts`; `POST /api/protected/kdf` and
+  `/api/protected/unlock`; `ProtectedKdf*` and `ProtectedUnlock*` contracts; `password_hash`, `kdf_params` and every PBKDF2, HKDF or
+  verifier piece; `PROTECTED_HEADER`; the `protected_unlock` metric; the tests that exercise only those. Not part of this:
+  `uploads/scan.ts`'s password-protected PDFs, the `{{protectedlink}}` parity fixtures, and "unlock" in `delivery/control.ts` and
+  `notifications/completion.ts` (a different meaning).
+- **Migration `0018_singpass`** (forward; `0000_init.sql`, `0015_protected.sql` and their journal and snapshot entries stay; applied
+  migrations are never edited; no squash, because a forward migration is right whether or not a shared database ran 0015-0017):
+  1. **Guard (PM ruling):** if any `campaigns.kind = 'protected'` row exists, the migration **stops** with an error naming the
+     count and this ADR. It never converts them: their payloads are under password keys, so renamed rows would be messages nobody
+     can open. The human decides what to do with real data.
+  2. Drop `campaigns_kind_check` and `campaigns_protected_import_check`; re-add them for `('standard','singpass')` and
+     `kind <> 'singpass' OR target_type = 'import'`. The kind check stays a list that can grow (the fallback below).
+  3. `DROP TABLE protected_messages`; `CREATE TABLE singpass_messages` (§3); add `campaigns.singpass_retention_days`.
+  4. `imports_error_check` swaps `protected_format` for `singpass_format`; `import_rows_reason_check` and `INVALID_REASONS`
+     (`packages/contracts/src/recipients.ts`) gain `invalid_nric` and `message_too_large`. `CampaignKind` in contracts follows.
+- **Legacy links.** Nothing needs to keep resolving: no legacy data or links were ported (D-045, ADR 0004 superseded). Recorded in
+  ADR 0004 and `migration.md`.
 - **Tests:** the citizen e2e runs against a local fake Singpass in compose: `oidc-provider` (panva, the same author as
   `openid-client`; its README lists PAR, DPoP and FAPI 2.0), so CI never needs a real Singpass login (QR only). fullstack-engineer
   to confirm it can issue encrypted ID tokens with a custom `sub_attributes` claim; if not, a small fake in `packages/testkit`.
+
+### 10. If B2 brings a fallback back (D-181 (3))
+
+Nothing here is built unless the human rules after Singpass answers. If a non-Singpass way to open is required, it comes back as
+**a second `kind` value** (for example `'singpass_or_password'`), not as a change to `'singpass'`:
+- The kind check gains the value; nothing else in the schema moves. A fallback row would carry an extra wrapped copy of the same
+  data key under a password-derived key, so the server-side ciphertext stays one per message.
+- What would come back from the held code: the PBKDF2 derivation (`crypto-protected`, its vectors), the derive worker, the password
+  form state on the citizen page and the per-message try lock (D-023's 5 tries and 15 minutes), and the officer's `password` column.
+- What would not come back: browser-side encryption of Message B (the server encrypts under KMS either way, D-178).
+This is why §9's deletions wait for B2.
 
 ## Invariants (checklist section N)
 
@@ -418,6 +449,8 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 | A4 | system-architect | Trail retention reasoned from "links never expire" | infra-expert moved to 3 years (§7's 2-year maximum plus a year) |
 | A5 | system-architect | Does CloudTrail record `GenerateMac`'s message (the NRIC)? | infra-expert (e2b597c): not logged. No pre-hash needed |
 | A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
+| A7 | infra-expert | PAR retries | Crossed over: settled on 3 retries with backoff (Singpass's advice), token exchange never retried |
+| A8 | PM | Migration finding `kind='protected'` rows | Stops, never converts (§9) |
 
 ### Disagreements and how they were settled
 
