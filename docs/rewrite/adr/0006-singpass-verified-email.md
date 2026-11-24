@@ -230,7 +230,9 @@ only sizes the frame; it and the page CSS are served by `unlock` under `/p/asset
 | `GET /.well-known/jwks.json` | The public halves of every key in `postwoman/<env>/unlock/singpass-keys`, one JWK set with a status per key (active, next, retiring), so rotation is add next, wait out Singpass's cache (about an hour), make it active, retire the old one. |
 
 The id never appears in a path (IE-59): query only, as now. Every page: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
-`X-Robots-Tag: noindex`, `frame-ancestors 'none'`.
+`X-Robots-Tag: noindex`, `frame-ancestors 'none'`. The login page's CSP has `form-action 'self' <Singpass origin>`: the form posts to
+`/p/login`, whose 303 goes to Singpass, and Chromium checks `form-action` on that redirect too (as built in S-146, d3967ec,
+`apps/api/src/protected-page.ts`). Other citizen pages keep `form-action 'self'`.
 
 **Login transaction** (FAPI 2.0, `openid-client` 6.x as Singpass's demo):
 1. `POST /p/login`: generate `state`, `nonce` (each 256 bits, base64url), PKCE `code_verifier` (S256 challenge), and an ephemeral
@@ -249,7 +251,8 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
    (discovery cached and refreshed hourly), `iss`, `aud`, `exp`, `iat`, `nonce`.
 4. Our checks, each failing to the "not sent to this account" page except where noted: `sub_type = 'user'`;
    `sub_attributes.account_type = 'standard'`; `identity_coi = 'SG'`; `identity_number` normalises and validates (§4); `acr` is
-   `loa:2` or `loa:3` (`loa:1` accepted only when `SINGPASS_ENV=staging`); **`act` absent** (delegation: refused with "Log in with
+   `loa:2` or `loa:3` (`loa:1` accepted only when `SINGPASS_ENV` isn't `production`, so locally and in staging; production config refuses `local` for
+   `unlock`, and Singpass's production never issues `loa:1` anyway); **`act` absent** (delegation: refused with "Log in with
    your own Singpass account", Q-S4).
 5. `GenerateMac` once per active `mac_key`. Set the sealed session cookie; drop everything else from the token.
 
@@ -500,7 +503,7 @@ If that case arises after §9's deletions, these parts are rebuilt from git hist
 - N3 Unknown id, malformed id and MAC mismatch give byte-identical pages and the same status; no `Decrypt` is called on any of them.
 - N4 A ciphertext or wrapped key copied to another row fails to open, and so does a row whose `id_mac` or `mac_key` was changed.
 - N5 Login refuses: a missing, unopenable or expired binding cookie, a `state` that differs from the cookie's, wrong `iss`, a bad nonce, `account_type ≠ standard`,
-  `identity_coi ≠ SG`, `act` present, `acr` `loa:1` outside staging.
+  `identity_coi ≠ SG`, `act` present, `acr` `loa:1` when `SINGPASS_ENV=production`.
 - N6 The api task role has no permission on either Singpass key and can't read `CITIZEN_SESSION_KEY`; only `unlock` can `Decrypt`;
   a session record written to Redis by anyone opens nothing (sessions are sealed cookies).
 - N7 Expired rows open to "expired" for the matching person and to "not sent to this account" for anyone else.
