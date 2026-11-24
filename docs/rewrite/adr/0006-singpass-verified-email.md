@@ -438,11 +438,12 @@ key ids matching the real aliases (`alias/pw-local-msg`, `alias/pw-local-nric-ma
   names a MAC key instead, which real KMS and the fake answer with `InvalidKeyUsageException`); a context that differs from the one bound
   at generation, or a changed byte, is `InvalidCiphertextException`.
 - `GenerateMac`: HMAC-SHA256 with that key's secret; `HMAC_SHA_256` only.
-- **Per-caller permissions:** each service's KMS client sends its role (`api`, `worker-jobs`, `unlock`) as its access key id. That
-  is a local-only KMS credential setting, separate from the shared `local` key used for S3 and SES, and refused in production,
-  where the task role signs and the client takes no static keys (as built in S-152, 6a1dc37; S-145 adds the setting for `worker-jobs`,
-  S-146 uses it for `unlock`), and the fake
-  answers `AccessDeniedException` to anything outside §5's table, so N6 is tested locally, not only in staging.
+- **Per-caller permissions:** each service's KMS client sends its role (`worker-jobs` or `unlock`, fixed by the code path in
+  `createSingpassKms`, `packages/core/src/singpass/crypto.ts`) as its access key id. The static credential
+  `{ accessKeyId: <role>, secretAccessKey: 'local' }` exists only when `KMS_ENDPOINT` is set, and production refuses `KMS_ENDPOINT`
+  (`packages/core/src/config.ts`), so in AWS the client takes no static keys and uses the task role through the default chain (as
+  built in S-145, 45b7435; S-146 must add `unlock` to that refusal's service list). The fake answers `AccessDeniedException` to
+  anything outside §5's table, so N6 is tested locally, not only in staging.
 - Anything else (`Encrypt`, `ReEncrypt*`, key management) is `UnsupportedOperationException`.
 
 **Fidelity rules (infra-expert's review):**
