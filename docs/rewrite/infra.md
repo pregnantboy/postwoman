@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.35 (draft): Singpass-verified email, §1.6 (IE-63, D-177, D-178): two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt alarms in the key account, Singpass egress and callback, raw NRIC upload rules, `unlock` service recommended; §1.5 item 7 superseded.** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.35 (draft): Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-reviewed with ADR 0006 at c400e11: two key accounts, KMS `singpass-messages` and HMAC `singpass-id-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `citizen` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -46,7 +46,7 @@ Legacy facts come from `docs/rewrite/notes/infra-expert-legacy-survey.md` (IE-1)
    - [1.3 P0 wave 1: unsubscribe, run control, reports](#13-p0-wave-1-unsubscribe-run-control-reports-ie-47-d-146-d-147)
    - [1.4 P0 wave 2: lists, schedule, progress, API keys, transactional](#14-p0-wave-2-lists-schedule-progress-api-keys-transactional-ie-53-d-153)
    - [1.5 P0 wave 3: uploads, protected email, system emails, landing, docs](#15-p0-wave-3-uploads-protected-email-system-emails-landing-docs-ie-58-d-159)
-   - [1.6 Singpass-verified email: keys, audit, Singpass connectivity](#16-singpass-verified-email-keys-audit-singpass-connectivity-ie-63-d-177-d-178)
+   - [1.6 Singpass-verified email: keys, audit, Singpass connectivity](#16-singpass-verified-email-keys-audit-singpass-connectivity-ie-63-d-177-d-178-d-179)
 2. [Accounts and environments](#2-accounts-and-environments)
 3. [Network layout](#3-network-layout)
 4. [IAM and least privilege](#4-iam-and-least-privilege)
@@ -1372,7 +1372,7 @@ files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`**
 the app gate applies; in AWS only CloudFront reads `images/*`, and the tag gate holds; production refuses an `http:` value. The browser runs the S-033 check too, and one image serves every environment, so a `VITE_*` build-time value can't carry the host: the api hands it to the SPA at run time (a field on the session response or a `<meta>` that `spa.ts` writes into `index.html`; FE-138 picks). The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
 attachment key can't be embedded as an image.
 
-**7. Protected email unlock (S-037, S-044, S-072).** *Superseded by D-177 and §1.6: the password mode is removed. Kept for the record; the WAF rule moves to `/api/singpass/` (§1.6 c).* Agreed with SA-66 as revised in 32d5934 after IE-59 (SA-69). Legacy
+**7. Protected email unlock (S-037, S-044, S-072).** *Superseded by D-177 and §1.6: the password mode is removed. Kept for the record; the WAF rule moves to `/p/` (§1.6 c); the frame rules carry over; message ids now appear in CloudTrail through the KMS encryption context, accepted in §1.6 a.* Agreed with SA-66 as revised in 32d5934 after IE-59 (SA-69). Legacy
 had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
 - **Ids stay out of paths.** The email link is `/p?id=<id>` (query strings are masked in WAF logs and dropped by the app
   logger, as for `/unsubscribe?t=`, D-147). The calls are `POST /api/protected/kdf {id}` and
@@ -1489,372 +1489,433 @@ HTTPS requests (`aws.amazon.com/cloudfront/pricing/pay-as-you-go`). If every one
 150 kB image, that's about 1.6 TB, about $75; a realistic share is under the free tier. Docs: about $0. GuardDuty
 scanning: about $10. SQS, EventBridge and the CloudFront Function: under $1. So **$10-85 a month**, mostly images.
 
-### 1.6 Singpass-verified email: keys, audit, Singpass connectivity (IE-63, D-177, D-178)
+### 1.6 Singpass-verified email: keys, audit, Singpass connectivity (IE-63, D-177, D-178, D-179)
 
-**Draft, not ruled.** D-177 replaces password-protected email with Singpass-verified email. D-178 decides that the
-server encrypts each message under KMS with one data key per message, keeps only a keyed hash (MAC) of each NRIC or FIN,
-holds the keys in a separate account, and that the operator is trusted. This section covers the infrastructure. The
-message format, the matching flow and the local stand-in belong to ADR 0006 (system-architect). It replaces legacy's
-browser-encrypted, password-unlocked message (`legacy/frontend/src/services/crypto.service.ts`,
-`legacy/backend/src/core/services/protected.service.ts`, `legacy/backend/src/core/routes/protected.routes.ts`) and **supersedes §1.5
-item 7** (the password unlock route, its limits, WAF rule and PBKDF2 notes), because the password mode is removed.
+**Draft, cross-reviewed with ADR 0006 (c400e11); not ruled.** D-177 replaces password-protected email with
+Singpass-verified email. D-178 decides four things:
+- the server encrypts each message under KMS with one data key per message;
+- it keeps only a keyed hash (MAC) of each NRIC or FIN;
+- the keys live in a separate account;
+- the operator is trusted.
 
-**Singpass facts not checked by me.** I can read AWS pages only. Every Singpass detail below comes from the PM plan
-(`notes/product-manager-singpass-protected.md`) and the human's confirmation in D-177. Each one is marked *(confirm,
-ADR 0006)* and must be checked against Singpass's developer docs before the human builds anything. That covers: OIDC
-with FAPI 2.0, PAR, DPoP and `private_key_jwt`; an encrypted (JWE) ID token; a JWKS that we publish; endpoint
-hostnames; and egress IP allowlisting.
+D-179 clarifies who may use the keys (below). This section covers the infrastructure. The message format, data model,
+login flow, expiry and local fake Singpass are ADR 0006's (system-architect).
 
-Two corrections to the brief, sent to the PM:
-- **KMS calls are CloudTrail management events, not data events.** Every `Decrypt`, `GenerateDataKey` and `GenerateMac` is logged by any trail that logs management events, unless the trail sets
-  `ExcludeManagementEventSources = kms.amazonaws.com` (`docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html`).
-  The risk is a trail that excludes KMS, not a data-event setting we forget to turn on.
-- **"The app account may decrypt only" can't be literal.** The import has to create data keys (`GenerateDataKey`) and
-  MACs (`GenerateMac`). What we can promise is narrower: no app role can change, disable or delete a key, or grant
-  access to it. Of all the app roles, only the unlock path can `Decrypt`.
+It replaces legacy's browser-encrypted, password-unlocked message (`legacy/frontend/src/services/crypto.service.ts`,
+`legacy/backend/src/core/services/protected.service.ts`, `legacy/backend/src/core/routes/protected.routes.ts`). It
+**supersedes §1.5 item 7**: the password unlock route, its limits, its WAF rule and the PBKDF2 notes. The message-frame
+rules there (sandbox, inner CSP, `no-referrer`) carry over unchanged to the citizen pages.
+
+**Singpass facts.** I can read AWS pages only. The Singpass details here come from ADR 0006, whose author read
+Singpass's FAPI 2.0 integration guide on 2026-11-24:
+- PAR, PKCE `S256`, DPoP and `private_key_jwt`;
+- a JWE ID token with `sub_attributes.identity_number` under scope `user.identity`;
+- a public JWKS that answers within 3 s, rotated at least yearly;
+- no TLS pinning;
+- `request_uri` and the authorisation code each live 60 s.
+
+Points still unconfirmed are marked *(confirm, ADR 0006)*.
+
+**What the app account may do (D-179).** Import roles generate data keys and MACs. Only the `citizen` role decrypts. No
+app role can change, disable, delete or grant a key. Every KMS call is a CloudTrail **management** event, so no trail
+may exclude `kms.amazonaws.com`.
 
 **a. KMS key layout and the key account**
 
-- **Accounts.** There are two key accounts in the organization, with no workloads in either:
+- **Accounts.** Two key accounts in the organization, with no workloads in either:
   - `postwoman-keys-nonprod` holds separate keys for dev and staging;
   - `postwoman-keys-prod` holds the prod keys.
-  Staging exercises the same cross-account path as prod. The root user's credentials are removed from both accounts through IAM's
-  centralised root access for member accounts (`docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html`). Keep
-  the root email and phone number valid: AWS Support recovers an unmanageable KMS key only after confirming through
-  the root user's phone number (same page). The
-  humans' permission set there is `ReadOnly`, plus the existing two-person `BreakGlass` (§4.1).
-- **Two keys per environment**, both single-Region in `ap-southeast-1` with AWS-generated material:
+
+  Staging exercises the same cross-account path as prod: key policy by role ARN, `aws:SourceVpce`, the key-account
+  alarms, and the break when a role is replaced.
+
+  Root credentials are removed from both accounts through IAM's centralised root access for member accounts
+  (`docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html`). Keep the root email and phone number valid: AWS
+  Support recovers an unmanageable KMS key only after confirming through the root user's phone (same page).
+
+  Humans get `ReadOnly` there, plus the existing two-person `BreakGlass` (§4.1).
+- **Two keys per environment.** Both are single-Region in `ap-southeast-1`, with AWS-generated material. Names follow
+  ADR 0006 §5:
 
   | Key (alias) | Spec | Used for | Rotation |
   |---|---|---|---|
-  | `alias/pw-<env>-msg` | `SYMMETRIC_DEFAULT` | The KMS key that wraps each message's data key (`GenerateDataKey` at import, `Decrypt` at unlock) | Automatic, every 365 days |
-  | `alias/pw-<env>-nric-mac` | `HMAC_256` | MAC of each NRIC or FIN (`GenerateMac` at import, `VerifyMac` at unlock) | None (see below) |
+  | `alias/pw-<env>-singpass-messages` | `SYMMETRIC_DEFAULT` | Wraps each message's data key: `GenerateDataKey` at import, `Decrypt` at open | Automatic, every 365 days |
+  | `alias/pw-<env>-singpass-id-mac` | `HMAC_256` | MAC of each normalised NRIC or FIN: `GenerateMac` at import and at login | None (see below) |
 
-- **Why a KMS HMAC key and not a secret in Secrets Manager.** There are only about 10^8 NRICs and FINs. Anyone who
-  holds a database dump and the MAC secret can recover every NRIC offline in seconds. A non-exportable KMS key means
-  every guess is a KMS call: the attacker needs live credentials inside our VPC, and each call is logged and counted.
-  The cost is one KMS call per recipient at import, which is cheap (item f).
-- **Encryption context** *(to agree with ADR 0006)*: `{"pw_purpose": "singpass-message", "pw_msg": "<internal row id>"}`.
-  CloudTrail writes the encryption context in clear, **in both accounts**. So the context never holds:
-  - the NRIC or FIN, or its MAC;
-  - the id in the citizen's link.
-  Use an internal id that never appears in a URL. Key names use `_`, not `:`: CloudWatch Logs JSON filters accept
-  letters, digits, `-` and `_` in property selectors (`docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html`),
-  and the names are permanent once data exists. That keeps §1.5 item 7's rule that no log holds a link id. I've also
-  asked system-architect to make the message's AES-GCM additional data the row id plus the stored MAC. Then anyone who
-  can write to the database can't point an existing message at their own NRIC by swapping MAC columns, because
-  decryption fails.
-- **Key policy for `msg`.** Principals are named by exact role ARN. Neither the app account root nor `*` is ever
-  allowed.
+- **Why a KMS HMAC key and not a secret.** There are only about 10^8 NRICs and FINs. A leaked MAC secret plus a
+  database dump gives back every NRIC offline in seconds. A non-exportable KMS key turns every guess into a logged,
+  counted KMS call made from inside our VPC.
+- **Encryption context** (ADR 0006 §5): `{"purpose": "singpass-message", "campaign_id": "<id>", "message_id": "<uuid>"}`.
+  - CloudTrail writes it in clear, in both accounts, so **message ids appear in CloudTrail**. Accepted: with Singpass,
+    an id alone opens nothing.
+  - CloudTrail is also the per-open record (ADR 0006 has no `audit_log` row per open), and the id is what makes that
+    record useful.
+  - The context never holds an NRIC, a FIN or a MAC.
+  - The key names have no `:`, so CloudWatch Logs JSON filters can select them: property selectors take letters,
+    digits, `-` and `_` (`docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html`). The names are
+    permanent once data exists.
+- **AES-GCM additional data binds the MAC** (IE review R1 of ADR 0006, see the end of this item). AAD = id || `mac_key`
+  || `id_mac`.
+  - Anyone who can write `singpass_messages` could otherwise point a victim's row at their own MAC and then open it with
+    their own Singpass login. That attacker could have code execution in the api (which holds `server_user`, D-050) or
+    a SQL injection anywhere.
+  - With the MAC bound, the swap makes decryption fail, and only worker-jobs can create new ciphertexts.
+- **Key policy for `singpass-messages`.** Principals are named by exact role ARN. Neither the app account root nor
+  `*` is ever allowed.
 
   | Sid | Principal | Actions | Conditions |
   |---|---|---|---|
-  | `KeyAccountRoot` | `arn:aws:iam::<keys acct>:root` | `kms:*` | None. This keeps the key manageable if a role is lost; an unmanageable key can't be recovered by AWS. The SCP below decides who in the key account may actually use it |
-  | `Import` | `arn:aws:iam::<app acct>:role/postwoman-<env>-worker-jobs` | `kms:GenerateDataKey` | `kms:EncryptionContext:pw_purpose = singpass-message`; `ForAllValues:StringEquals kms:EncryptionContextKeys = [pw_purpose, pw_msg]`; `aws:SourceVpce = <app kms endpoint>` (staging, prod) |
-  | `Unlock` | `…:role/postwoman-<env>-unlock` (or `-api` if the unlock service is rejected, item e) | `kms:Decrypt` | Same three conditions |
-  | `DenyDelete` | `*` | `kms:ScheduleKeyDeletion` | **Deny**, no exceptions |
+  | `KeyAccountRoot` | `arn:aws:iam::<keys acct>:root` | `kms:*` | None. This keeps the key manageable if a role is lost. The SCP below decides who in the key account may actually use it |
+  | `Import` | `arn:aws:iam::<app acct>:role/postwoman-<env>-worker-jobs` | `kms:GenerateDataKey` | `kms:EncryptionContext:purpose = singpass-message`; `ForAllValues:StringEquals kms:EncryptionContextKeys = [purpose, campaign_id, message_id]`; `aws:SourceVpce = <app kms endpoint>` (staging, prod) |
+  | `Open` | `…:role/postwoman-<env>-citizen` | `kms:Decrypt` | The same three conditions |
+  | `DenyDelete` | `*` | `kms:ScheduleKeyDeletion` | **Deny**, no exceptions. An explicit deny blocks only the actions it names, so it can't lock out other management |
   | `DenyLockoutBypass` | `*` | `kms:PutKeyPolicy` | **Deny** when `kms:BypassPolicyLockoutSafetyCheck = true` |
 
-  `nric-mac` has the same shape. `Import` gets `kms:GenerateMac` and `Unlock` gets `kms:VerifyMac`, each with the
-  condition `kms:MacAlgorithm = HMAC_SHA_256`. No principal gets `kms:CreateGrant`, `ReEncrypt*`, `Encrypt` or
-  `GenerateDataKeyWithoutPlaintext`.
-- The app roles' own IAM policies must also name these key ARNs. Cross-account KMS needs both sides. `postwoman-boundary`
-  (§4.2) must allow `kms:GenerateDataKey`, `Decrypt`, `GenerateMac` and `VerifyMac` on these two ARNs.
+  `singpass-id-mac` has the same shape:
+  - `worker-jobs` and `citizen` each get `kms:GenerateMac`, with `kms:MacAlgorithm = HMAC_SHA_256` and the
+    `aws:SourceVpce` condition.
+  - No principal gets `kms:CreateGrant`, `ReEncrypt*`, `Encrypt` or `GenerateDataKeyWithoutPlaintext`.
+  - The api and worker-send get nothing on either key.
+- **IAM on the app side too.** Cross-account KMS needs the key-policy grant **and** an allow in the caller's IAM
+  policy. The `worker-jobs` and `citizen` task policies name these key ARNs, and `postwoman-boundary` (§4.2) allows
+  `kms:GenerateDataKey`, `Decrypt` and `GenerateMac` on them.
 - **A recreated role loses access.** A key policy stores a role's unique principal id, so a new role with the same name
-  doesn't match (`docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html`, "IAM role principals"). If Pulumi replaces `worker-jobs` or
-  `unlock`, every import or unlock fails with `AccessDenied` until the key policy is
-  re-applied, and re-applying takes two people. Give both roles `protect: true`, and have `pulumi preview` in CI fail
-  on any replace of them.
-- **Two-person approval for policy changes.** AWS has nothing built in for KMS: Multi-party approval in Organizations
+  doesn't match (`docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html`, "IAM role
+  principals").
+  - If Pulumi replaces `worker-jobs` or `citizen`, imports or opens fail with `AccessDenied` until the key policy is
+    re-applied, which takes two people.
+  - So give both roles `protect: true`, and make `pulumi preview` in CI fail on any replacement of them.
+- **Two-person approval for key changes.** AWS has nothing built in for KMS: Multi-party approval in Organizations
   covers AWS Backup and Payment Cryptography only (`docs.aws.amazon.com/mpa/latest/userguide/what-is.html`). So:
-  1. Every resource in the key accounts lives in one Pulumi project, `keys`, applied only by the CI role
-     `keys-deploy-<tier>`. That role trusts GitHub OIDC `sub = repo:pregnantboy/postwoman:environment:keys-<tier>`.
-  2. The GitHub Environment `keys-<tier>` requires a reviewer, has **"Prevent self-review"** on, accepts `main` only,
-     and admins can't bypass it. `main` needs an approving PR review. Two people therefore see every change: the author and someone else. **This needs a second
-     human with approve rights** (blocker for the human).
-  3. An SCP on both key accounts denies key-changing actions to every principal except `keys-deploy-<tier>` and
-     `BreakGlass`. Those actions are `kms:PutKeyPolicy`, `CreateGrant`, `DisableKey`, `DisableKeyRotation`,
-     `CreateAlias`, `UpdateAlias`, `DeleteAlias`, `TagResource` and `UntagResource`, plus `iam:*` writes and
-     `cloudtrail:StopLogging`, `DeleteTrail`, `UpdateTrail` and `PutEventSelectors`. The SCP denies
-     `kms:ScheduleKeyDeletion` to everyone. SCPs bind every principal in a member account, including root.
-  4. **This differs from §4.2,** which lets the human run `pulumi up` for prod by hand. For `keys` nobody runs it by
-     hand. The human's only route outside CI is `BreakGlass`, which is already two-person and alarmed.
-  5. Every change raises an alert (item b), so a change made through `BreakGlass` is seen too.
-  6. **What two-person approval doesn't cover.** It guards the key policy, not who can run code as the `unlock` role.
-     Anyone who can deploy a task definition with that role through `gha-deploy-prod`, which needs a reviewer (§4.2),
-     can decrypt. Under D-178 the operator is trusted, so this is in the model, but it is the real boundary.
-  7. **Bootstrap.** The SCP denies IAM writes, so it is attached last. The human, once per key account, creates the
-     GitHub OIDC provider and `keys-deploy-<tier>`, runs the first `keys` apply through CI, and then attaches the SCP.
-     From then on only CI changes the account.
-  8. **If the landing zone owns the organization (GCC, Q-I7),** the SCPs, root removal and `CloseAccount` control
-     belong to its operators: ask for equivalents, as for the §4.3 SCPs. Without them, the key policy alone still
-     enforces exact app-role principals, no deletion, no lockout bypass and the encryption-context conditions. What
-     is lost is the guarantee that nobody in the key account can change the policy outside CI. The alerts still show
-     it.
-- **Deletion protection, all routes.**
+  1. **One CI-only project.** Every resource in the key accounts lives in one Pulumi project, `keys`. Only the CI role
+     `keys-deploy-<tier>` applies it, and that role trusts GitHub OIDC
+     `sub = repo:pregnantboy/postwoman:environment:keys-<tier>`.
+  2. **The GitHub gate.** The GitHub Environment `keys-<tier>`:
+     - requires a reviewer, with **"Prevent self-review"** on;
+     - accepts `main` only, with no admin bypass;
+     - sits behind `main`, which needs an approving PR review.
+
+     So two people see every change. **This needs a second human with approve rights** (Q-I21; the PM has asked the
+     human).
+  3. **The SCP.** An SCP on both key accounts denies these actions to every principal except `keys-deploy-<tier>` and
+     `BreakGlass`:
+     - `kms:PutKeyPolicy`, `CreateGrant`, `DisableKey`, `DisableKeyRotation`, `CreateAlias`, `UpdateAlias`,
+       `DeleteAlias`, `TagResource`, `UntagResource`;
+     - `iam:*` writes;
+     - `cloudtrail:StopLogging`, `DeleteTrail`, `UpdateTrail`, `PutEventSelectors`.
+
+     It denies `kms:ScheduleKeyDeletion` to everyone. SCPs bind every principal in a member account.
+  4. **This differs from §4.2,** where the human may run `pulumi up` for prod by hand. Nobody runs `keys` by hand. The
+     human's only route outside CI is `BreakGlass`, which is already two-person and alarmed.
+  5. **Every change alerts** (item b), including changes made through `BreakGlass`.
+  6. **What it doesn't cover.** Two-person approval guards the key policy, not who can run code as the `citizen` role.
+     Anyone who can deploy a task definition with that role through `gha-deploy-prod` (reviewer required, §4.2) can
+     decrypt. That is inside D-178's trusted-operator model, but it is the real boundary.
+  7. **Bootstrap.** The SCP denies IAM writes, so it is attached last. Once per key account, the human creates the
+     GitHub OIDC provider and `keys-deploy-<tier>`, runs the first `keys` apply through CI, then attaches the SCP.
+  8. **If the landing zone owns the organization (GCC, Q-I7),** the SCPs, root removal and `CloseAccount` control are
+     its operators'. Ask for equivalents, as for the §4.3 SCPs.
+     - Without them, the key policy alone still enforces the exact role principals, no deletion, no lockout bypass
+       and the context conditions.
+     - What is lost is the guarantee that nobody in the key account can change the policy outside CI. The alerts still
+       show any change.
+- **Deletion protection, every route.**
   - `ScheduleKeyDeletion` is denied in the key policy and in the SCP.
-  - `DisableKey` can't destroy data but stops every unlock: it is SCP-limited and alerted.
-  - Account closure would delete the keys after the post-closure period. The root user is removed, and
-    `organizations:CloseAccount` in the management account goes to `BreakGlass` only (the human confirms who holds
-    that, Q-I21).
-  - Pulumi gets `protect: true` and `retainOnDelete: true` on both keys.
-  - **Imported key material (`EXTERNAL` origin) is rejected.** It would let us escrow a copy, but then we would guard
-    that copy for ever and re-import it if it ever expired. AWS-generated material can't be exported or backed up, so
-    these controls are the backup.
-- **Key policy backup.** The source of truth is the `keys` project in git. Every `PutKeyPolicy` event in CloudTrail
-  also carries the full policy document in `requestParameters.policy` (`docs.aws.amazon.com/kms/latest/developerguide/ct-put-key-policy.html`), so the trail (item b) records every version. Nothing else is needed.
-- **Rotation, and what it means for envelope encryption.** Automatic rotation adds new backing material each year and
-  keeps every old version. A ciphertext names its version, so old data keys still decrypt and **nothing is
-  re-encrypted**. Rotation limits how much new data each piece of material protects; it does nothing for data already
-  stored. Price: the first and the second rotation each add $1 a month, and later ones are free (`aws.amazon.com/kms/pricing`).
-  If the key is ever suspected compromised, the response is `ReEncrypt` of every stored data key under a new key. A
-  one-off role does it with `kms:ReEncryptFrom` on the old key and `kms:ReEncryptTo` on the new one. The plaintext key
-  never leaves KMS.
-- **The HMAC key never rotates.** KMS supports neither automatic nor on-demand rotation for HMAC keys, only replacement
-  (`docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html`). NRICs are dropped after import, so old MACs can't be recomputed. A new key could
-  only apply to new messages. Each row therefore stores which MAC key made it (`mac_key_id`, ADR 0006), and the old key
-  stays forever for `VerifyMac` on old rows.
-- **Region: single-Region keys only.** A multi-Region replica would cost $1 a month, but it would put key material
-  outside Singapore. §8 has no cross-region DR, so a replica would buy nothing. The choice is permanent: "You cannot
-  convert an existing single-Region key to a multi-Region key"
-  (`docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html`). Changing it later means
-  `ReEncrypt` of every stored data key.
-- **Quota.** Cross-account requests are throttled against **the calling account's** quota, not the key account's.
-  That quota is 20,000 symmetric requests a second in Singapore, shared with S3's SSE-KMS calls in the same account
-  (`docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html`). A 10,000-row import at worker-jobs' import
-  concurrency is far below it. Batch the calls in groups of 50, which is the same shape as the send chunks.
-- **Network.** Add a `kms` interface endpoint in staging and prod, so that `aws:SourceVpce` stops stolen task
-  credentials from being used outside the VPC (the same pattern as SES, §4.3). Dev uses NAT, and its key policy leaves
-  out that condition.
+  - **`DisableKey` stays possible for `BreakGlass` only** (SCP), and it alarms. It is the one fast kill switch if
+    `citizen` or its role is compromised: disabling is reversible, while a policy change needs two people through CI.
+    ADR 0006 §5 proposed a key-policy deny here; that is review point R2.
+  - Account closure would delete the keys after the post-closure period. Root credentials are removed, and
+    `organizations:CloseAccount` in the management account belongs to `BreakGlass` only (Q-I21).
+  - Pulumi: `protect: true` and `retainOnDelete: true` on both keys.
+  - **Imported key material is rejected.** It would allow an escrow copy, but we would then guard that copy for ever.
+    AWS-generated material can't be exported, so these controls are the backup.
+- **Key policy backup.** The source is the `keys` project in git. Every `PutKeyPolicy` event also carries the full
+  policy in `requestParameters.policy` (`docs.aws.amazon.com/kms/latest/developerguide/ct-put-key-policy.html`), so the
+  trail (item b) holds every version.
+- **Rotation, and what it means for envelope encryption.**
+  - Automatic rotation adds new backing material each year and keeps every old version.
+  - A wrapped data key names its version, so old messages still decrypt and **nothing is re-encrypted**.
+  - Rotation limits how much new data each material protects. It does nothing for data already stored.
+  - Price: the first and second rotations each add $1 a month; later ones are free (`aws.amazon.com/kms/pricing`).
+  - **On suspected compromise:** re-wrap every stored data key under a new key with `ReEncrypt`. A one-off role does it
+    with `kms:ReEncryptFrom` on the old key and `kms:ReEncryptTo` on the new one; the plaintext never leaves KMS.
+- **The HMAC key never rotates.** KMS offers neither automatic nor on-demand rotation for HMAC keys
+  (`docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html`). NRICs are dropped after import, so old MACs
+  can't be recomputed.
+  - Replacing the key means a new key with the next `mac_key` number for new imports (ADR 0006 §4).
+  - At login the session computes one MAC per active key, so old rows still match.
+  - Old keys stay for as long as any row uses them.
+- **Region: single-Region keys only.** A multi-Region replica would put key material outside Singapore, and §8 has no
+  cross-region DR, so it would buy nothing. The choice is fixed at creation
+  (`docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html`).
+- **Quota and import concurrency.**
+  - Cross-account requests count against **the calling account's** quota: 20,000 symmetric requests a second in
+    Singapore, shared with S3's SSE-KMS in the same account
+    (`docs.aws.amazon.com/kms/latest/developerguide/requests-per-second.html`).
+  - The import keeps **at most 50 KMS calls in flight per import job**, with the SDK's adaptive retry mode on
+    `ThrottlingException`.
+  - A 10,000-row import is 20,000 calls, a few seconds. KMS sets no row cap below 100,000 (ADR 0006 Q-S6).
+- **Network.** A `kms` interface endpoint in staging and prod, so `aws:SourceVpce` stops stolen task credentials from
+  working outside the VPC (the same pattern as SES, §4.3). Dev uses NAT, and its key policy leaves that condition out.
 
 **b. Audit and alarms**
 
 - **What logs where.**
   - A cross-account KMS call is logged in both the caller's account and the key account.
-  - **A call denied for lack of access is logged only in the caller's account** (same KMS page).
-  - So alarms on use go in the key account, and the wrong-policy alarm goes in the app account.
+  - **A call denied for lack of access is logged only in the caller's account**
+    (`docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html`).
+  - So alarms on key use live in the key account, and the wrong-policy alarm lives in the app account.
 - **Trails.**
-  - Each key account has its own multi-Region trail, with global service events, logging management events
+  - Each key account has its own multi-Region trail. It includes global service events and logs management events
     **including KMS**, writing to:
     1. the log-archive bucket (Object Lock compliance);
-    2. a CloudWatch Logs group `pw-keys-trail` in that account (encrypted with a `logs` key local to that account,
-       retained 90 days) for metric filters and Logs Insights.
-  - If the landing zone already has an organization trail (§2), this trail is a second copy (item f).
-  - **Check the landing-zone trail doesn't exclude KMS** in the app and key accounts (Q-I20). The SCP denies
-    `cloudtrail:PutEventSelectors` to everyone but the deploy role.
-- **Retention.** S3 copies follow Q-I8. I propose **7 years** for the key-account trail: links never expire (D-049),
-  so who decrypted what stays a live question for years. Lifecycle to Glacier Deep Archive after 90 days. The volume
-  is about 1 GB a month (item f).
-- **Alarms in the key account.** Each is a metric filter on `pw-keys-trail` feeding a metric in namespace
-  `Postwoman/Keys`. Every alarm posts to the SNS topic `pw-keys-alerts` in that account, which sends email to the
-  security on-call plus the ops Slack channel (Amazon Q Developer in chat applications). The topic is in the key
-  account, so nobody in the app account can mute it. Missing data counts as not breaching, except where noted.
+    2. CloudWatch Logs group `pw-keys-trail` in that account, encrypted with a `logs` key local to the account and
+       kept 90 days, for metric filters and Logs Insights.
+  - If the landing zone already runs an organization trail (§2), this is a second, paid copy (item f).
+  - **Check that no landing-zone trail excludes KMS** in the app or key accounts (D-179, Q-I20). The SCP denies
+    `cloudtrail:PutEventSelectors` except to the deploy role.
+- **Retention.** S3 copies follow Q-I8. I propose **3 years** for the key-account trail: the longest time a message
+  can be opened (2 years, ADR 0006 §7) plus a year for complaints. Move to Glacier Deep Archive after 90 days.
+- **Alarms in the key account.**
+  - Each alarm is a metric filter on `pw-keys-trail` feeding namespace `Postwoman/Keys`.
+  - Each posts to SNS `pw-keys-alerts` in that account, which emails the security on-call (Q-I21) and posts to the ops
+    Slack channel through Amazon Q Developer in chat applications.
+  - The topic lives in the key account, so nobody in the app account can mute it.
+  - Missing data is not breaching except where noted.
 
   | Metric (filter) | Alarm | Why |
   |---|---|---|
-  | `MsgDecrypts`: `eventName = "Decrypt"`, `resources[0].ARN` = the `msg` key, `errorCode NOT EXISTS`, `requestParameters.encryptionContext.pw_msg != "canary"` | (1) **Static ceiling**: Sum > **500 in 5 min**. Assumption: a 10,000-recipient campaign where a third of recipients open in the first hour peaks near 300 per 5 min. (2) **Anomaly detection** on the same metric: band width 3, above the band for 3 of 3 five-minute periods. Turn it on after 2 weeks of data. Retune (1) after the first month | Bulk decryption by stolen credentials or a compromised unlock task |
-  | `MsgDecryptsOtherPrincipal`: as above, but `userIdentity.arn` doesn't start with the unlock role's assumed-role ARN | Sum > 0 → page | Anyone else decrypting means the policy drifted or `BreakGlass` was used |
-  | `MacCalls`: `GenerateMac` or `VerifyMac` on `nric-mac` | Sum > **50,000 in 5 min** → page. That's five full 10,000-row imports at once | Someone guessing NRICs through the key |
-  | `KeyChange`: `eventSource = kms.amazonaws.com` and `eventName` in `PutKeyPolicy`, `CreateGrant`, `RevokeGrant`, `RetireGrant`, `DisableKey`, `EnableKey`, `DisableKeyRotation`, `ScheduleKeyDeletion`, `CancelKeyDeletion`, `CreateAlias`, `UpdateAlias`, `DeleteAlias`, `ImportKeyMaterial`, `ReplicateKey` | Sum > 0 → page, **every time**, including approved changes. The approver acknowledges it | D-178: alert on every key policy change |
-  | `AccountChange`: any `iam.amazonaws.com` write; `cloudtrail` `StopLogging`, `DeleteTrail`, `UpdateTrail` or `PutEventSelectors`; `ConsoleLogin` | Sum > 0 → page | The root statement delegates to IAM in this account, so an IAM change is a policy change |
-  | Trail heartbeat: the `IncomingLogEvents` metric of `pw-keys-trail` | < 1 in 1 hour → page (**missing data breaching**) | A stopped trail must not look like silence |
+  | `MsgDecrypts`: `eventName = "Decrypt"`, `resources[0].ARN` = `singpass-messages`, `errorCode NOT EXISTS`, `requestParameters.encryptionContext.message_id != "canary"` | (1) **Static ceiling:** Sum > **500 in 5 min**. Assumes a 10,000-recipient campaign with a third opening in the first hour, which peaks near 300 per 5 min; retune after the first month. (2) **Anomaly detection** on the same metric: band width 3, above the band for 3 of 3 periods, turned on after 2 weeks of data. In ADR 0006 one open is one `Decrypt`, so this metric also tracks `singpass_open{result=ok}` | Bulk decryption by stolen credentials or a compromised `citizen` task |
+  | `MsgDecryptsOtherPrincipal`: as above, with `userIdentity.arn` not matching the `citizen` role's assumed-role ARN | Sum > 0 → page | Anyone else decrypting means the policy drifted or `BreakGlass` was used |
+  | `MacCalls`: `GenerateMac` on `singpass-id-mac` | Sum > **50,000 in 5 min** → page (about five 10,000-row imports at once) | NRIC guessing through the key |
+  | `KeyChange`: `eventSource = kms.amazonaws.com` and `eventName` in `PutKeyPolicy`, `CreateGrant`, `RevokeGrant`, `RetireGrant`, `DisableKey`, `EnableKey`, `DisableKeyRotation`, `ScheduleKeyDeletion`, `CancelKeyDeletion`, `CreateAlias`, `UpdateAlias`, `DeleteAlias`, `ImportKeyMaterial`, `ReplicateKey` | Sum > 0 → page, **every time**, approved or not; the approver acknowledges it | D-178: alert on every key policy change |
+  | `AccountChange`: any `iam.amazonaws.com` write; CloudTrail `StopLogging`, `DeleteTrail`, `UpdateTrail` or `PutEventSelectors`; `ConsoleLogin` | Sum > 0 → page | The root statement delegates to IAM in this account, so an IAM change is a key-access change |
+  | Trail heartbeat: `IncomingLogEvents` of `pw-keys-trail` | < 1 in 1 hour → page (**missing data breaching**) | A stopped trail must not look like silence |
 
-  Delivery to CloudWatch Logs takes **minutes**, so these alarms report after the fact; they can't stop a call. The
-  hard limits are the key policies.
+  Delivery to CloudWatch Logs takes **minutes**, so these alarms report after the fact. The key policies are the hard
+  limits.
 - **Alarms in the app account.**
-  - `singpass_kms_error{op, code}` from the app, counted whenever a KMS call fails, with `code=AccessDenied` kept
-    separate. `AccessDenied` > 0 → page (wrong policy or a replaced role, never transient). Any other code > 5 in
-    5 min → page.
-  - *Assumes the app account has a trail delivering to CloudWatch Logs; an organization trail alone doesn't (Q-I20).*
-    A metric filter on that trail for `UpdateAssumeRolePolicy`, `PutRolePolicy`, `AttachRolePolicy` and
-    `DeleteRole*` on the `unlock` and `worker-jobs` roles → page. Whoever can assume those roles can use the keys.
-- **Never logged**, by the app logger, traces, WAF logs, error reports or audit rows:
-  - NRIC or FIN, whole or partial, and its MAC;
-  - the Singpass authorisation `code`, `state`, `nonce` and PKCE verifier;
-  - the ID token, the access token, DPoP proofs and our client assertion;
-  - any private JWK;
-  - the message plaintext, its ciphertext and the encrypted data key;
-  - the link id (as §1.5 item 7).
-  `/api/singpass/*` is a citizen route: query strings are dropped by the logger and redacted in WAF logs (the existing
-  `QueryString` redaction), and bodies are never logged. OIDC and JOSE library errors can quote the token they failed
-  on, so the app logs only the error's class and code. X-Ray, if turned on (§7), must not record these routes'
-  payloads. `audit_log` records "message *n* unlocked" against the internal id, never the identity.
+  - **`singpass_open{result=kms_error}` and `singpass_import_kms_error{code}`** are app metrics.
+    - `AccessDenied` > 0 → page: a wrong policy or a replaced role, never transient.
+    - Any other KMS error > 5 in 5 min → page.
+  - **`citizen_selftest{result}`** (item e): 2 failures in a row → page.
+  - **Role tampering.** *Assumes the app account has a trail delivering to CloudWatch Logs; an organization trail alone
+    doesn't (Q-I20).* A metric filter for `UpdateAssumeRolePolicy`, `PutRolePolicy`, `AttachRolePolicy` and
+    `DeleteRole*` on the `citizen` and `worker-jobs` roles → page.
+- **Never logged** by the app logger, traces, WAF logs, error reports, metrics or audit rows (ADR 0006 N1):
+  - NRIC or FIN, whole or partial, or its MAC;
+  - Message B, its ciphertext or the wrapped key;
+  - the Singpass `code`, `state`, `nonce`, PKCE verifier, ID token, access token or DPoP proofs;
+  - our client assertion or any private JWK;
+  - the message id, in app logs (CloudTrail's context is the exception above).
 
-**c. Singpass connectivity** *(every Singpass value: confirm, ADR 0006)*
+  Citizen routes (`/p`, `/p/*`) already have their query strings dropped by the logger and redacted by WAF data
+  protection (§13), and bodies are never logged. OIDC and JOSE library errors can quote the token they failed on, so
+  log only the error's class and code. X-Ray, if turned on (§7), must not record these routes' payloads.
 
-- **Outbound.**
-  - The api calls Singpass's PAR, token and JWKS endpoints. The unlock service calls the JWKS endpoint only.
-  - All calls go through the NAT gateways. §3's internet-egress list grows from one.gov.sg OIDC to that plus the
-    Singpass host of each tier (staging and prod hostnames from ADR 0006), and the Route 53 Resolver DNS Firewall
-    allowlist gets the same names.
-  - If Singpass allowlists client IPs, give it the NAT Elastic IPs; they are static per environment.
-  - Dev has no Singpass client unless Singpass offers a sandbox (ADR 0006). Locally it is the ADR's stub.
-- **Callback route.**
-  - `GET /api/singpass/callback?code=…&state=…` (name per ADR 0006) on the app origin, through the existing ALB and
-    regional WAF. There is no new hostname and no CloudFront (D-027's reasons hold: the query string is a credential).
-  - The redirect URI is registered exactly per environment.
-  - Responses send `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and the callback redirects at once
-    to a URL with no query string, so the code can't leak through Referer or history.
-- **WAF.** §1.5 item 7's rule on `/api/protected/` is replaced by the same rule on prefix `/api/singpass/`: per source
-  IP, 300-second window, **1,000** requests, Block with the custom 429 body. Start in Count mode, with Q-I18's
-  shared-NAT caveat. The app's own per-IP and per-message limits are ADR 0006's.
-- **Our private keys.**
-  - Each environment has two key pairs:
-    - a **signing** key for `private_key_jwt` client assertions, held by the api;
-    - an **encryption** key that Singpass encrypts the ID token to, held by the unlock service (item e).
-  - Both are JWKs in Secrets Manager: `postwoman/<env>/api/singpass-sig-jwks` and
-    `postwoman/<env>/unlock/singpass-enc-jwks`. Each is encrypted with `data`, injected by ECS, and readable only by its
-    own service's execution role.
-  - DPoP keys are made per login in memory and never stored.
-  - **KMS-held asymmetric keys** (ECC_NIST_P256 `Sign` for ES256; `DeriveSharedSecret` for ECDH-ES) were weighed
-    and are left as an upgrade. They need custom JOSE glue, such as converting KMS's DER signatures to JWS format, and
-    count against the 1,000-per-second ECC quota.
-  - The threat model limits what a leak gives an outsider. A stolen signing key lets them pose as our client, but they
-    still need a citizen's Singpass login. A stolen encryption key opens only ID tokens they have already intercepted.
-- **The JWKS we publish** *(confirm whether Singpass fetches a URL or takes an upload, and how long it caches)*.
-  - The api serves `GET /.well-known/jwks.json` from the **public** halves only. They come from plain config: an SSM
-    parameter `/postwoman/<env>/singpass/public-jwks`, set by the human. The api never holds the encryption private key.
-  - Answers `Cache-Control: public, max-age=300`, and the route is outside the WAF rate rule.
-  - **Rotation** (yearly, and at once on suspected compromise). TTL is Singpass's JWKS cache time.
-    1. Add the new key pair to the secret as `next` and its public key to the parameter, so both are published.
-    2. Wait longer than one TTL.
-    3. Switch signing to the new `kid`. Keep both encryption private keys, since Singpass may still encrypt to the old
-       one.
-    4. After another TTL, drop the old public key.
-    5. After the longest login (minutes), drop the old private key.
-- **Clock.**
-  - Fargate keeps time through the Amazon Time Sync Service; nothing to configure.
-  - Client assertions carry `iat` = now and `exp` = now + 120 s, with a fresh `jti`.
-  - ID token checks allow **60 s** of skew on `iat`, `nbf` and `exp`. The DPoP `iat` must fall inside Singpass's
-    window *(confirm)*.
-- **Timeouts and retries.**
-  - Every Singpass call has a **5-second** total timeout (`AbortSignal.timeout`), well inside the ALB's 60 seconds.
-  - PAR and the JWKS fetch retry once on a connection error.
-  - **The token exchange never retries**: the code is single-use, and a retry can only fail.
-  - The Singpass JWKS is cached in memory for an hour. An unknown `kid` refetches it, at most once a minute.
-- **When Singpass is down.**
-  - The message stays stored. The citizen sees a "Singpass isn't available right now, try again later" state, with
-    copy from ux-designer, an HTTP 503 and nothing to work around.
-  - Officers aren't affected: sending only emails a link.
-  - The app counts `singpass_error{stage=par|token|jwks|id_token, code}`. An alarm fires when errors are ≥ 10 **and**
-    > 20 % of attempts in 5 min, and it notifies rather than pages: it isn't ours to fix.
-  - `stage=token, code=invalid_client` pages, because that is our key or our JWKS.
-  - The **protected-email Synthetics canary (§7) is repointed**. It loads the Singpass message landing page and fetches
-    Singpass's public OpenID discovery document through the NAT. With no extra canary, it separates "Singpass is down"
-    from "our egress or DNS Firewall is broken".
+**c. The `citizen` service, Singpass connectivity and the callback**
+
+**The unlock-service question: recommended, as ADR 0006's `citizen` service.** It does the whole Singpass flow itself:
+PAR, callback, token exchange, JWE decryption and ID-token checks, then `GenerateMac`, the compare and `Decrypt`. It is
+the only holder of `Decrypt` and of the Singpass client keys.
+- **What it buys.** The api is the large internet-facing surface (officer sessions, CSVs, the editor, API keys).
+  - With the split, code execution in the api can't decrypt a message: it holds no KMS permission and no Singpass key.
+  - With R1's AAD binding, it can't re-point a row at another MAC either.
+  - Without the split, that attacker could call `Decrypt` on every row, and the volume alarm would only fire minutes
+    later.
+  - The `citizen` surface is a handful of routes.
+- **What it doesn't stop.** Code execution in `citizen` itself. It holds `Decrypt` and DB access (`server_user`,
+  D-050), so it could decrypt everything. That is why the volume and other-principal alarms exist, and why `DisableKey`
+  stays available to `BreakGlass`.
+- **Shape.**
+  - Same image, new entry `--role=citizen` (ADR 0002: one image, now three services).
+  - ECS service `citizen`: 2 tasks in prod (one per AZ), 0.25 vCPU and 0.5 GB each, scaling on CPU up to 4. One task
+    in dev and staging.
+  - **ALB:** one listener rule on the existing HTTPS listener, with a priority above the api default. Condition
+    `path-pattern` `/p`, `/p/*`, `/.well-known/jwks.json` → target group `citizen` (HTTP 8080, health check `/health`).
+    The query string isn't part of the path, so `/p?id=` matches `/p`.
+  - Its frame-sizing script and CSS live under `/p/*` or come from the api's `/assets`; ADR 0006 says which.
+  - **Security groups:** ALB → `citizen` 8080; `citizen` → Aurora 5432 and ElastiCache 6379 (state, session and rate
+    limits in Redis, rows read from the writer); interface endpoints 443; Singpass through NAT.
+  - **WAF:** the web ACL sits on the ALB, so it already covers both target groups and nothing moves.
+- **Task role `postwoman-<env>-citizen`:** `kms:Decrypt` on `singpass-messages` and `kms:GenerateMac` on
+  `singpass-id-mac`, with the item a conditions. Nothing on S3, SES or SQS. The execution role reads
+  `postwoman/<env>/citizen/*`, `DATABASE_URL` and `REDIS_URL` only.
+- **Self-test.** `citizen` decrypts a fixed canary blob from config (context `message_id = "canary"`, `campaign_id =
+  "0"`), which `MsgDecrypts` filters out.
+  - **At start-up:** a failure exits the task, so a `citizen` deploy with a broken role rolls back through the circuit
+    breaker (§8).
+  - **Every 5 minutes:** the result is the metric `citizen_selftest{result}` (alarm above). It is not the ECS health
+    check, because a KMS blip would then cycle every task at once.
+  - A key-policy change ships through `keys`, not the app pipeline, so this alarm is what catches a bad one, usually
+    before a citizen does.
+- **Rejected:** Lambda for `citizen`. It would add a second runtime and packaging path, and a cold start in the
+  citizen's path, to save about $20.
+
+**Outbound to Singpass.**
+- `citizen` calls Singpass's discovery, PAR, token and JWKS endpoints through the NAT gateways.
+  - §3's internet-egress list adds `stg-id.singpass.gov.sg` (dev, staging) and `id.singpass.gov.sg` (prod)
+    *(confirm, ADR 0006)*.
+  - The Route 53 Resolver DNS Firewall allowlist adds the same names.
+  - No TLS pinning (Singpass says not to).
+- If Singpass allowlists client IPs *(confirm)*, give it the NAT Elastic IPs, which are static per environment.
+- Dev and CI use ADR 0006's fake Singpass in compose (`oidc-provider`), never a real login.
+
+**Callback and citizen routes** (ADR 0006 §6).
+- Routes: `GET /p?id=`, `POST /p/login`, `GET /p/callback?code&state&iss`, `POST /p/logout`, `GET /p/test`,
+  `GET /.well-known/jwks.json`. All are on the app origin through the ALB and regional WAF.
+- There is no new hostname and no CloudFront (D-027's reasons hold: the callback's query string is a credential).
+- The redirect URI is registered exactly per environment.
+- Pages send `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and the callback answers with a 303 to
+  `/p?id=`, so `code` doesn't stay in history or leak through Referer.
+
+**Rate limits** (IE review R5 of ADR 0006). Citizens open from mobile carrier NAT and agency networks, and a 10,000
+campaign lands all at once, so per-IP limits must allow many citizens behind one address.
+- **App:**
+  - 300 `POST /p/login` starts per IP per 15 min;
+  - 300 failed callbacks per IP per 15 min;
+  - 60 opens per citizen session per 15 min, as ADR 0006.
+- **WAF:** this replaces §1.5 item 7's `/api/protected/` rule. Per source IP, URI path starts with `/p/` (so
+  `/p/login` and `/p/callback`; plain `/p?id=` falls under the site-wide rule), 300-second window, **1,000** requests,
+  Block with the custom 429 body. Count mode first, with Q-I18's shared-NAT caveat.
+- **Billing exposure.** Each login start may be a billed Singpass transaction, and an attacker with many IPs gets past
+  any per-IP number. Exposure is therefore bounded by monitoring: `singpass_login` starts above an anomaly band for
+  15 min → notify.
+
+**Our private keys and JWKS.**
+- **Keys.** An ES256 signing key (`private_key_jwt`) and an ECDH-ES+A256KW P-256 encryption key (the ID token's JWE)
+  *(confirm, ADR 0006)*. They are held as one JWK set in Secrets Manager, `postwoman/<env>/citizen/singpass-keys`:
+  - encrypted with `data`;
+  - injected by ECS;
+  - readable only by `citizen`'s execution role.
+- Each key carries a status: `active`, `next` or `retiring`.
+- DPoP keys are ephemeral, made per login, and never stored.
+- **KMS-held asymmetric keys** (ECC `Sign`; `DeriveSharedSecret` for ECDH-ES) are left as an upgrade. They need custom
+  JOSE glue, count against the 1,000-per-second ECC quota, and buy little under this threat model: a stolen signing key
+  still needs a citizen's Singpass login, and a stolen encryption key opens only tokens already intercepted.
+- **JWKS.** `citizen` serves `GET /.well-known/jwks.json` from the public halves of every key in the set, with
+  `Cache-Control: public, max-age=300`. Singpass needs it public and answering within 3 s. The route is outside the
+  `/p/` WAF rule.
+- **Rotation** (yearly per Singpass, and at once on suspected compromise):
+  1. Add the new pair as `next`. It is published now.
+  2. Wait longer than Singpass's JWKS cache time *(confirm)*.
+  3. Make it `active` and mark the old one `retiring`. Keep the retiring encryption key, because Singpass may still
+     encrypt to it.
+  4. After another cache period, remove the retiring key.
+
+**Clock, timeouts and retries.**
+- **Clock.** Fargate keeps time through the Amazon Time Sync Service. Client assertions carry `iat` = now and `exp` =
+  now + 60 s with a fresh `jti`. ID-token checks allow **60 s** of skew; DPoP `iat` must fall inside Singpass's window
+  *(confirm)*.
+- **Timeouts.** Each Singpass call has a **5-second** per-attempt timeout.
+- **PAR retries.** PAR retries up to 3 times on `server_error`, `temporarily_unavailable` or `upstream_dependency_error`
+  (ADR 0006), with backoff 0.5, 1 and 2 s. The worst case is about 24 s, inside the ALB's 60 s.
+- **Token exchange: never retried.** The code lives 60 s and is single-use.
+- **Discovery and Singpass JWKS** are cached and refreshed hourly. An unknown `kid` refetches, at most once a minute.
+
+**When Singpass is down.**
+- The message stays stored. The citizen sees ADR 0006's "Singpass isn't available" page (503), with nothing to work
+  around. Officers aren't affected: sending only emails a link.
+- **Alarms.**
+  - `singpass_login{result=unavailable}` ≥ 10 **and** > 20 % of starts in 5 min → notify, not page: it isn't ours to
+    fix.
+  - Token-endpoint `invalid_client` > 0 → page, because that is our key or our JWKS.
+- **Canary.** §7's protected-email Synthetics canary is repointed to `GET /p/test` plus a fetch of Singpass's public
+  discovery document through the NAT. That separates "Singpass is down" from "our egress or DNS Firewall is broken",
+  with no extra canary.
 
 **d. The raw officer upload (NRICs in clear)**
 
-The file is no longer encrypted in the browser. It holds `recipient`, `nric` and the personalisation fields in clear,
-so it is the most sensitive object we store, if only briefly. It uses the §1.1 path with these differences:
-- **Prefix `singpass/<campaign_id>/<uuid>.csv`** in `uploads`, kept apart so the rules below can target it. The key
-  holds ids only, as in §1.1, because CloudTrail S3 data events keep keys for 400 days.
-- **Encryption.** The bucket default, SSE-KMS with `files` and a Bucket Key. The object lives minutes, and the key
-  account guards stored messages, not transit files. Using `msg` here would put S3's own calls into the decrypt alarm.
-- **Access.** The bucket policy **denies `s3:GetObject` on `singpass/*` to every principal except the `worker-jobs`
-  role** (`aws:PrincipalArn`). That covers operators, `ReadOnly` and `BreakGlass`; `BreakGlass` could change the
-  policy, but that is alarmed. The api only presigns the PUT (§1.1), and the browser PUTs as the api.
+The officer's browser builds a file `recipient,nric,message` (ADR 0006 §2), with Message B already filled in, in clear.
+It is the most sensitive object we store, if only for minutes. It follows the §1.1 path with these differences:
+- **Prefix `singpass/<campaign_id>/<uuid>.csv`** in `uploads` (review point R4).
+  - S3 lifecycle filters and these bucket-policy rules need a fixed leading prefix; `campaigns/*/singpass/` can't be
+    matched.
+  - The key holds ids only, because CloudTrail S3 data events keep keys for 400 days (§1.1).
+- **Encryption.** The bucket default, SSE-KMS with `files` and a Bucket Key. The key accounts guard stored messages,
+  not files in transit, and using `singpass-messages` here would put S3's own calls into the decrypt alarm.
+- **Access.**
+  - The bucket policy **denies `s3:GetObject` on `singpass/*` to every principal except the `worker-jobs` role**
+    (`aws:PrincipalArn`). That includes operators, `ReadOnly` and `BreakGlass`; `BreakGlass` could change the policy,
+    but that alarms.
+  - The api only presigns the PUT and needs `s3:PutObject` on `uploads/singpass/*` (§4.3).
 - **Deletion.**
-  - `jobs:import` deletes the object as soon as the import commits, as §1.1 already does.
-  - The lifecycle backstop for this prefix is **1 day** instead of 7 (the smallest unit S3 lifecycle has).
+  - `jobs:import` deletes the object as soon as the import's status commits (`packages/core/src/recipients/import.ts`,
+    as §1.1).
+  - The lifecycle backstop for this prefix is **1 day** instead of 7, the smallest unit S3 lifecycle has.
   - The bucket stays unversioned, so the delete is final.
-- **No replication.** `uploads` has no replication configuration, and the bucket policy denies
-  `s3:PutReplicationConfiguration` and `s3:PutBucketVersioning` to everyone. A deny can't be overridden, so only a
-  bucket-policy change, which is alarmed, can undo it.
-- **Rows don't outlive the file in clear.** §1.1 keeps `import_rows` and problem-row downloads after the import. For
-  this campaign type, **no NRIC or FIN may reach `import_rows`, a problem-row file, an export or a log line**, not
-  even masked. A bad row is reported by row number and reason only. The personalisation fields are message content,
-  so they are encrypted with the message or redacted when the import ends. This is ADR 0006's to specify. I flag it
-  because without it a database-only breach still yields NRICs, which defeats D-178.
-- The checksum check in the officer's browser (PM plan §4) needs no infra.
+- **No replication.** `uploads` has no replication configuration. The bucket policy denies
+  `s3:PutReplicationConfiguration` and `s3:PutBucketVersioning` to everyone, so only a bucket-policy change, which
+  alarms, could undo that.
+- **No NRIC after the file.** ADR 0006 §2 closes every other sink:
+  - `import_rows.params` holds only `recipient` and `protectedlink`;
+  - invalid rows report row numbers and codes;
+  - downloads and reports stream `import_rows` and `deliveries`.
 
-**e. The unlock service: recommended, on one condition**
+  That is what keeps a database-only breach from yielding NRICs (D-178).
 
-**Recommend** a separate `unlock` service, provided it verifies the Singpass identity itself. If it only decrypts
-whatever the api asks for, it is a decrypt oracle that adds cost and protects nothing. In that case keep `Decrypt` on
-the api role and reject the service.
-- **What it buys.** The api is the large, internet-facing surface: the officer app, CSV handling, the editor, the
-  public API and citizen routes. Code execution in an api task is the main outsider risk. Without the split, that
-  attacker reads the DB and calls `Decrypt` on every message, and the volume alarm fires minutes later. With the split:
-  - The api never holds `Decrypt`, `VerifyMac` or the ID token's encryption key.
-  - It runs PAR, the redirect, the callback and the token exchange, then passes the **still-encrypted ID token**, the
-    expected nonce, and the row's stored MAC, encrypted data key and ciphertext to `unlock`.
-  - `unlock` decrypts the JWE and verifies the signature against Singpass's JWKS. It checks `iss`, `aud`, `exp` and
-    `nonce`, runs `VerifyMac`, then calls `Decrypt` with the row's encryption context and opens the AES-GCM payload,
-    whose additional data includes the MAC (item a).
-  - Without a fresh Singpass login by the right person, a compromised api can't open a message, and it never sees an
-    NRIC. It does still relay the plaintext of messages that citizens open while it is compromised; the split limits
-    that to those messages instead of all of them.
-  - `unlock` needs **no database access**, because everything it needs arrives in the request and the AES-GCM additional
-    data stops a forged row from opening.
-- **Shape.**
-  - The same image as `api` and the workers (ADR 0002 keeps one image) with a new entry, `--role=unlock`. It runs as
-    ECS service `unlock`: 2 tasks in prod (one per AZ), 0.25 vCPU and 0.5 GB each; 1 task in dev and staging.
-  - It sits in the private-app subnets with no ALB. The api reaches it by Cloud Map DNS (`unlock.<env>.internal`) on
-    port 8443.
-  - Its security group allows inbound from the api's security group on 8443 only. Outbound goes to the `kms`
-    endpoint, `secretsmanager` and `logs` through their endpoints, and to the Singpass JWKS host through NAT. It has no
-    Aurora or Redis rule.
-  - **TLS on the hop**: it carries tokens and plaintext. `unlock` serves HTTPS with a self-signed certificate kept in
-    its secret, and the api pins it through the plain config `UNLOCK_TLS_CERT`. No Private CA (about $400 a month).
-  - The api calls it with a 3-second timeout and no retry.
-- **Task role `postwoman-<env>-unlock`**: `kms:Decrypt` on `msg`, `kms:VerifyMac` on `nric-mac`, with the item a
-  conditions. Its execution role reads `postwoman/<env>/unlock/*` only. The api role loses every KMS permission on
-  these keys. `worker-jobs` holds `GenerateDataKey` and `GenerateMac` only, so it can create but never open.
-- **Self-test.** `unlock` decrypts a fixed canary blob from config, with encryption context `pw_msg = "canary"`, filtered
-  out of `MsgDecrypts`.
-  - **At start-up:** a failure exits the task, so an `unlock` deploy with a broken role or config rolls back through the
-    circuit breaker (§8).
-  - **Every 5 minutes:** the result is the metric `unlock_selftest{result}`, and 2 failures in a row page. It is not the
-    ECS health check: a KMS blip would otherwise cycle every task at once. A key-policy change ships through the
-    `keys` pipeline, not the app's, so this alarm is what catches it, usually before a citizen does.
-- **Cost, latency, burden.**
-  - Cost: about $23 a month in prod and about $11 in each of dev and staging (item f).
-  - Latency: one in-VPC hop, a few ms, against hundreds of ms for the Singpass round trips.
-  - Burden: one more ECS service and secret, from the same image and pipeline.
-- **Rejected:** Lambda for `unlock`. It would be a second runtime and packaging path, and a cold start in the
-  citizen's path, to save about $20.
+**e. Cost (prod unless stated; added to §10)**
 
-**f. Cost (prod unless stated; added to §10)**
-
-Assumptions: 20 Singpass campaigns a month × 10,000 recipients = **200,000 messages a month**. Half the recipients
-open, 1.5 unlocks each on average. Each import makes one `GenerateDataKey` and one `GenerateMac` per row; each unlock
-makes one `VerifyMac` and one `Decrypt`. HMAC requests are priced as symmetric ($0.03 per 10,000; KMS's pricing page
-doesn't list them separately, so verify). There is a 20,000-request monthly free tier.
+Assumptions:
+- 20 Singpass campaigns a month × 10,000 recipients = **200,000 messages a month**.
+- Half the recipients open, on average 1.5 logins and 1.5 opens each.
+- An import makes one `GenerateDataKey` and one `GenerateMac` per row. A login makes one `GenerateMac`, and an open
+  makes one `Decrypt`.
+- HMAC requests are priced as symmetric, $0.03 per 10,000; KMS's pricing page doesn't list them separately, so verify.
+- There is a free tier of 20,000 requests a month.
+- Singpass's own per-transaction price is not public (ADR 0006 B1) and is not included.
 
 | Item | Per unit | Prod / month |
 |---|---|---|
-| KMS requests, one 10,000-row upload | 20,000 requests ≈ **$0.06** | — |
-| KMS requests, 10,000 unlocks | 20,000 requests ≈ **$0.06** | — |
-| KMS requests, all | 400,000 import + 300,000 unlock = 700,000 | ~$2 |
-| KMS keys (2 per env; `msg` reaches $3 after its second rotation) | $1-3 per key | $4 prod, $8 nonprod account |
-| CloudTrail, key account | ~700,000 KMS events. Free if this is the account's first copy; **$2 per 100,000 = ~$14** if the landing zone's organization trail is the first (`aws.amazon.com/cloudtrail/pricing`) | $0-14 |
+| KMS, one 10,000-row upload | 20,000 requests ≈ **$0.06** | — |
+| KMS, 10,000 opens with 10,000 logins | 20,000 requests ≈ **$0.06** | — |
+| KMS requests, all | 400,000 import + 300,000 open = 700,000 | ~$2 |
+| KMS keys (2 per env; `singpass-messages` reaches $3 after its second rotation) | $1-3 per key | $4 prod; $8 nonprod key account |
+| CloudTrail, key account | ~700,000 KMS events. Free as the account's first copy; **$2 per 100,000 = ~$14** if a landing-zone organization trail is the first (`aws.amazon.com/cloudtrail/pricing`) | $0-14 |
 | CloudWatch Logs, `pw-keys-trail` | ~1 GB ingested | ~$1 |
-| S3 archive of the trail (7 years, Deep Archive) | ~12 GB a year | < $1 |
+| Trail archive (3 years, Deep Archive) | ~12 GB a year | < $1 |
 | `kms` interface endpoint | 2 AZs | ~$19 (staging the same) |
-| `unlock` service | 2 × (0.25 vCPU, 0.5 GB) Fargate | ~$23 (dev, staging ~$11 each) |
-| Secrets (2 per env) and the SSM parameter | | ~$1 |
-| The two key accounts themselves | Accounts are free; their cost is the rows above | — |
+| `citizen` service | 2 × (0.25 vCPU, 0.5 GB) Fargate; no new ALB (one listener rule, within the existing LCUs) | ~$23 (dev, staging ~$11 each) |
+| Singpass keys secret | | < $1 |
+| The two key accounts | Accounts are free; their cost is in the rows above | — |
 | **Total** | | **~$50-65 prod; ~$35 staging; ~$15 dev; ~$10-25 nonprod key account** |
 
-At 10× the volume (2M messages a month), KMS requests are about $21 and the second trail copy is about $140. The trail
-then becomes the main cost, which is the reason to make the key account's trail its first copy if the landing zone
-allows it.
+At 10× the volume (2M messages a month), KMS requests come to about $21 and a second trail copy to about $140. The
+trail then dominates, which is the reason to make the key account's trail its first copy if the landing zone allows.
 
-**g. Failure cases**
+**f. Failure cases**
 
 | Failure | Citizen sees | Officer sees | Alarm |
 |---|---|---|---|
-| KMS unreachable or throttled at unlock (endpoint, KMS outage, quota) | After a successful Singpass login: "We can't open your message right now. Try again in a few minutes." (503). The message is safe. Whether the verified identity is kept briefly so a retry skips the login is ADR 0006's call | — | `singpass_kms_error` > 5 in 5 min → page; `unlock_selftest` failing |
-| KMS unreachable at import | — | The import retries with backoff (BullMQ attempts). If it still fails, it ends `failed` with "try again" and no partial campaign | `job_failed`, `singpass_kms_error` |
-| Wrong key policy or replaced role (`AccessDenied`) | As above, for every citizen | Every import fails | `singpass_kms_error{code=AccessDenied}` > 0 → page (logged only in the app account); `unlock_selftest` failing; an `unlock` deploy that caused it fails its start-up check and rolls back |
-| Key disabled | As KMS unreachable | As KMS unreachable | `KeyChange` (`DisableKey`) pages first |
-| Singpass down or slow | "Singpass isn't available right now" (503), retry later | Nothing; sending continues | `singpass_error` ratio → notify; canary step fails |
-| Our client rejected (`invalid_client`: our key or JWKS) | As Singpass down | — | `singpass_error{stage=token, code=invalid_client}` > 0 → page |
-| Identity doesn't match | "This message wasn't sent to this Singpass account" (PM plan §4) | — | None per event. A spike in `singpass_unlock{result=mismatch}` > 100 in 5 min → notify (a wrong NRIC column in a campaign, or probing) |
-| Bulk decryption by stolen credentials | — | — | `MsgDecrypts` ceiling or anomaly, `MsgDecryptsOtherPrincipal` → page in the key account |
+| KMS unreachable or throttled at open (endpoint, KMS outage, quota) | After login: "We can't open messages right now. Try again later." (ADR 0006 §6). The 15-minute citizen session means a retry needs no new login | — | `singpass_open{result=kms_error}` > 5 in 5 min → page; `citizen_selftest` failing |
+| KMS unreachable at import | — | The import retries with backoff (BullMQ attempts). If it still fails, it ends `failed` with "try again", and its messages are deleted (ADR 0006 §2) | `job_failed`; `singpass_import_kms_error` |
+| Wrong key policy or replaced role (`AccessDenied`) | As above, for every citizen | Every import fails | `AccessDenied` > 0 → page (logged only in the app account); `citizen_selftest` failing; a `citizen` deploy that caused it fails its start-up check and rolls back |
+| Key disabled (`BreakGlass` kill switch, or a mistake) | As KMS unreachable | As KMS unreachable | `KeyChange` (`DisableKey`) pages first |
+| Singpass down or slow | "Singpass isn't available" (503) | Nothing; sending continues | `singpass_login{result=unavailable}` ratio → notify; canary step fails |
+| Our client rejected (`invalid_client`: our key or JWKS) | As Singpass down | — | → page |
+| Identity doesn't match, unknown or malformed id | "This message wasn't sent to this Singpass account" (identical for all three; no `Decrypt`, ADR 0006 N3) | — | `singpass_open{result=mismatch}` > 100 in 5 min → notify (a wrong NRIC column, or probing) |
+| Bulk decryption by stolen credentials or a compromised `citizen` | — | — | `MsgDecrypts` ceiling or anomaly; `MsgDecryptsOtherPrincipal` → page in the key account. Response: `BreakGlass` `DisableKey` |
 
-**Review:** ADR 0006 cross-review with system-architect is pending; outcomes go at the end of this item and in §15.
+**g. Cross-review with ADR 0006 (system-architect, c400e11)**
+
+Agreed:
+- the `citizen` service and its ALB shape;
+- the KMS HMAC key and replacement by `mac_key`;
+- the role table (`citizen` uses `GenerateMac`; the api has nothing);
+- message ids in the encryption context (Q-S9, accepted for the CloudTrail record);
+- the key-policy deny on deletion is safe;
+- no multi-Region;
+- import concurrency 50;
+- PAR retries with bounded time;
+- the upload rules.
+
+| # | Point | Infra view | Outcome |
+|---|---|---|---|
+| R1 | AES-GCM AAD is the id only | Must also bind `mac_key` and `id_mac`. Otherwise DB write access re-points a row at the attacker's MAC, and the `citizen` split doesn't stop an api compromise | Sent to system-architect; pending |
+| R2 | ADR denies `DisableKey` in the key policy | Keep it for `BreakGlass` only (SCP plus alarm), as the reversible kill switch | Sent; pending (PM if unresolved) |
+| R3 | ADR lets dev and staging keep keys in their own accounts | `postwoman-keys-nonprod` for both, so staging tests the cross-account path | Sent; pending (PM if unresolved) |
+| R4 | ADR asks for a shorter backstop under `campaigns/<id>/singpass/` | Lifecycle needs a top-level prefix: `singpass/<campaign_id>/` with 1 day | Sent; pending |
+| R5 | ADR proposes 60 login starts per IP per 15 min | 300, because of carrier NAT; WAF 1,000 per 5 min on `/p/` | Sent; pending (PM if unresolved) |
 
 ## 2. Accounts and environments
 
@@ -2013,8 +2074,8 @@ Each ECS service has its own task role; the execution role is separate.
 |---|---|---|
 | `api` | `s3:PutObject` on `uploads/campaigns/*`, `uploads/lists/*` (wave 2, §1.4), `uploads/singpass/*` (§1.6 d) and `attachments/incoming/*` (presign), with `kms:GenerateDataKey` on `files` via S3 (presigned PUTs run as the signer, §1.1); `s3:GetObject` on `attachments/*` and `exports/*` (presign); `ses:SendEmail` on the Postwoman sender identity ARN and the configuration-set ARNs (transactional + test sends) | `s3:DeleteObject`, any SES identity management (`ses:CreateEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentity*`; D-052), `iam:*`, SQS |
 | `worker-send` | `ses:SendEmail` on the Postwoman sender identity ARN + configuration-set ARNs | S3, SQS, SES identity management |
-| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` or `lists/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage` on `provider-events` (not the DLQ; the consumer calls nothing else, `apps/worker/src/events.ts`), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs); **Singpass-verified email (§1.6):** `kms:GenerateDataKey` on the key account's `msg` and `kms:GenerateMac` on `nric-mac`, and `s3:GetObject` on `uploads/singpass/*` (its `ListBucket` prefixes add `singpass/*`) | SES identity management, the DLQ (operators redrive it, §6.2), `kms:Decrypt` on the key account's keys |
-| `unlock` (§1.6 e) | `kms:Decrypt` on the key account's `msg` key and `kms:VerifyMac` on `nric-mac` (conditions §1.6 a) | Database, Redis, S3, SES, any other KMS action |
+| `worker-jobs` | `s3:GetObject` and `s3:DeleteObject` on `uploads/*`, plus `s3:ListBucket` on the `uploads` bucket with `s3:prefix` like `campaigns/*` or `lists/*` (so a missing CSV is 404 `NoSuchKey`, not 403, §1.1), with `kms:Decrypt` on `files` via S3; `s3:PutObject` on `exports/*` and `audit/*` (no delete on audit); `sqs:ReceiveMessage`/`DeleteMessage` on `provider-events` (not the DLQ; the consumer calls nothing else, `apps/worker/src/events.ts`), with **`kms:Decrypt` on `data`** conditioned on `kms:ViaService = sqs.ap-southeast-1.amazonaws.com` (the queue is SSE-KMS; without it every receive fails); `ses:SendEmail` from the system sender (digests, notifications; nothing in Sprint 6 sends from worker-jobs); **Singpass-verified email (§1.6):** `kms:GenerateDataKey` on the key account's `singpass-messages` and `kms:GenerateMac` on `singpass-id-mac`, and `s3:GetObject` on `uploads/singpass/*` (its `ListBucket` prefixes add `singpass/*`) | SES identity management, the DLQ (operators redrive it, §6.2), `kms:Decrypt` on the key account's keys |
+| `citizen` (§1.6 c, ADR 0006) | `kms:Decrypt` on the key account's `singpass-messages` and `kms:GenerateMac` on `singpass-id-mac` (conditions §1.6 a) | S3, SES, SQS, any other KMS action |
 | `migrate` | Nothing beyond its execution role reading the `migrator_user` URL secret | Everything else |
 | Execution role (per service) | ECR pull; `logs:CreateLogStream`/`PutLogEvents`; `secretsmanager:GetSecretValue` on that service's secret ARNs only | — |
 
@@ -2112,9 +2173,9 @@ specific roles, never `*` in the account:
   fail and the tag gate blocks every attachment.
 - `logs`: CloudWatch Logs, CloudTrail.
 
-**Key-account keys (§1.6 a):** `msg` and `nric-mac` per environment, in `postwoman-keys-<tier>`, never deleted. Singpass
-client keys: `postwoman/<env>/api/singpass-sig-jwks` (api) and `postwoman/<env>/unlock/singpass-enc-jwks` (unlock),
-both JWK sets; the public JWKS is the plain SSM parameter `/postwoman/<env>/singpass/public-jwks` (§1.6 c).
+**Key-account keys (§1.6 a):** `singpass-messages` and `singpass-id-mac` per environment, in `postwoman-keys-<tier>`, never
+deleted. Singpass client keys: one JWK set `postwoman/<env>/citizen/singpass-keys` (citizen only); `citizen` publishes the
+public halves at `/.well-known/jwks.json` (§1.6 c).
 
 ## 6. SES setup
 
@@ -2401,7 +2462,7 @@ Proposal: **AWS-native, all in `ap-southeast-1`.**
 | Traces | OpenTelemetry → ADOT sidecar → X-Ray, 5% sampling (100% on errors) | Optional for MVP |
 | Errors | Logs Insights + metric filter on `level=error` with alarms | Replaces Sentry |
 | Frontend | CloudWatch RUM (optional, `ap-southeast-1`) | Replaces Datadog RUM (`legacy/frontend/src/index.tsx:36-39`) |
-| Uptime | Synthetics canaries every 5 min: login page, `/health`, an unsubscribe page, the Singpass message page plus Singpass's discovery document (§1.6 c) | Replaces Pingdom |
+| Uptime | Synthetics canaries every 5 min: login page, `/health`, an unsubscribe page, `/p/test` plus Singpass's discovery document (§1.6 c) | Replaces Pingdom |
 | Scheduled jobs | Success metric per job scheduler; alarm treats missing data as breaching | Replaces Cronitor |
 | Alerting | CloudWatch alarms → SNS → email + Slack (Amazon Q Developer in chat applications) | |
 | Audit | CloudTrail (management + S3 data events on `uploads`, `attachments`, `exports`) + `audit_log` export (§11 item 8) | |
@@ -2849,7 +2910,7 @@ finishes Sent, possibly past 25 min (sweep tail). `reconciler_reenqueued` and `r
 | SES | 1 | 5 | 1,100 | 11 M emails × $0.10 per 1,000; no dedicated IPs; tenants not included |
 | SNS + SQS | 1 | 2 | 25 | ~25 M events/month (no `SEND`) |
 | KMS + Secrets Manager | 8 | 8 | 10 | 3 CMKs, ~8 secrets |
-| Singpass-verified email (§1.6 f) | 15 | 35 | 60 | `unlock` service, `kms` endpoint, KMS keys and requests at 200k messages a month, key-account trail. Plus ~$10-25 per key account. Not yet in the total below |
+| Singpass-verified email (§1.6 e) | 15 | 35 | 60 | `citizen` service, `kms` endpoint, KMS keys and requests at 200k messages a month, key-account trail. Plus ~$10-25 per key account. Not yet in the total below |
 | CloudWatch | 25 | 40 | 160 | 50 GB logs/month, 4 canaries, alarms, EMF metrics |
 | GuardDuty (incl. S3 malware), CloudTrail data events, Security Hub/Config | 20 | 30 | 100 | Lower if the landing zone already pays |
 | AWS Backup, ECR, Route 53, DNS Firewall, misc | 10 | 10 | 40 | |
@@ -3207,7 +3268,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
      prefix `/api/protected/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
      first. The unlock page is a separate Vite entry in the image (D-164), served by the api at `/p` before the SPA
-     fallback: nothing for Pulumi. Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
+     fallback: nothing for Pulumi. *(Superseded by D-177: `/p` moves to the `citizen` service, §1.6 c.)* Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
   3. **S-022, S-035, S-038, S-056:** nothing (app and data only). BCC me is option (B) (D-164): one copy per campaign
      through `rl:ses:other`, tag `kind=bcc_copy`, no `delivery_id`. No §9 capacity change.
   4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
@@ -3241,11 +3302,11 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `keys-<tier>` (required reviewer, prevent self-review). It holds both keys per environment with the §1.6 a key
      policies, `protect: true` and `retainOnDelete: true`; the trail, log group `pw-keys-trail`, metric filters,
      alarms and SNS `pw-keys-alerts` (§1.6 b).
-  3. App accounts: `kms` interface endpoint (staging, prod); `unlock` service, task and execution roles, Cloud Map
-     name, security group (§1.6 e); `protect: true` on the `unlock` and `worker-jobs` roles and a preview check that
-     fails on their replacement; the two Singpass secrets and the public-JWKS parameter; `uploads` bucket policy and
-     1-day lifecycle on `singpass/*` (§1.6 d); WAF rule on `/api/singpass/`; DNS Firewall entries; the app-account
-     alarms (§1.6 b, c, g).
+  3. App accounts: `kms` interface endpoint (staging, prod); `citizen` service, target group, ALB listener rule
+     (`/p`, `/p/*`, `/.well-known/jwks.json`), task and execution roles, security group (§1.6 c); `protect: true` on the
+     `citizen` and `worker-jobs` roles and a preview check that fails on their replacement; secret
+     `postwoman/<env>/citizen/singpass-keys`; `uploads` bucket policy and 1-day lifecycle on `singpass/*` (§1.6 d); WAF
+     rule on `/p/`; DNS Firewall entries; the app-account alarms (§1.6 b, c, f).
   4. Order: key accounts and `keys` (with the app role ARNs, so the roles exist first); then app resources; then the
      image with the new role.
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
@@ -3367,4 +3428,5 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-23 | infra-expert → system-architect (IE-59, SA-68) | `notes/system-architect-wave3-actions.md` (3bab96d) | Campaign actions, retry, notifications | Agreed throughout (BCC (B), retry by widening Resume, Postgres-marker `notify` tick, stage column). Added: the `bcc_copy` tag without `delivery_id`, `notify` heartbeat and `notify_gave_up` alarms, the restore note (item 8) |
 | 2026-11-23 | team-lead (D-164, 738d259) | PM-16 rulings | §13 to match | v0.34: §1.5 and §13 marked as ruled; no GuardDuty plan on `uploads` (human); uploads kept (Q-U3); BCC (B), no §9 change; unlock page a separate entry, landing a lazy chunk; docs option (b); migration `0017` confirmed |
 | 2026-11-23 | team-lead (D-165, 15e2491) | Unlock message frame sandbox | Ops and security check | No objection. §1.5 item 7: never `allow-scripts` beside `allow-same-origin` (tested); `rel="noopener noreferrer"` on Message B links; the srcdoc meta CSP lists the same image hosts; no WAF change |
-| 2026-11-24 | team-lead (D-177, D-178) | Singpass-verified email infra (IE-63) | Brief asked for CloudTrail data events on KMS decrypt and an app account that may decrypt only | §1.6 drafted. Corrected, sent to the PM: KMS calls are management events (the risk is a trail excluding KMS); import needs `GenerateDataKey` and `GenerateMac`, so "decrypt only" becomes "no app role can change, disable, delete or grant; only `unlock` decrypts". Cross-review with system-architect (ADR 0006) pending |
+| 2026-11-24 | team-lead (D-177, D-178) | Singpass-verified email infra (IE-63) | Brief asked for CloudTrail data events on KMS decrypt and an app account that may decrypt only | §1.6 drafted. Corrected, sent to the PM (accepted as D-179): KMS calls are management events (the risk is a trail excluding KMS); import needs `GenerateDataKey` and `GenerateMac`, so "decrypt only" becomes "no app role can change, disable, delete or grant; only `unlock` decrypts". Cross-review with system-architect (ADR 0006) pending |
+| 2026-11-24 | infra-expert → system-architect (IE-63) | ADR 0006 at c400e11 | Cross-review | §1.6 rewritten to the ADR: `citizen` service (replaces my `unlock` relay), key names, encryption context with message ids (Q-S9 accepted), import concurrency 50, PAR retry bounds. Raised R1 (bind the MAC in the AES-GCM AAD), R2 (`DisableKey` for `BreakGlass`), R3 (nonprod key account), R4 (`singpass/` top-level prefix), R5 (300 per IP, WAF 1,000 on `/p/`); outcomes in §1.6 g |
