@@ -391,14 +391,13 @@ import hooks) for nothing.
        those rows first.
     2. `campaigns_kind_check` swaps `'protected'` for `'singpass'` (`('standard','singpass')`, a list that can grow, §10);
        `campaigns_protected_import_check` is renamed `campaigns_singpass_import_check` (`kind <> 'singpass' OR target_type = 'import'`).
-       Nothing else.
+    3. `DROP TABLE protected_messages`; `imports_error_check` loses `protected_format`. All code that reads either goes in the same
+       story (S-149), so nothing dangles.
   - **`0019` (S-150), additive:** `CREATE TABLE singpass_messages` (§3, with `first_opened_at`, D-188) and its set-once trigger (§6a);
     `campaigns.singpass_retention_days`; `imports_error_check` gains `singpass_format`; `import_rows_reason_check` and
     `INVALID_REASONS` (`packages/contracts/src/recipients.ts`) gain `invalid_nric` and `message_too_large`; `CampaignKind` follows;
     the grants for `unlock_user` if the human has created it (§6a).
   - **Create route:** refuses `kind = 'singpass'` until S-144 ships, so no Singpass campaign exists before its import and pages do.
-  - `protected_messages` and `protected_format` are not in either migration as ruled; they go with S-149's password-code deletion
-    (open with the PM which migration carries those drops).
 - **Legacy links.** Nothing needs to keep resolving: no legacy data or links were ported (D-045, ADR 0004 superseded). Recorded in
   ADR 0004 and `migration.md`.
 - **Tests:** the citizen e2e runs against a local fake Singpass in compose: `oidc-provider` (panva, the same author as
@@ -510,6 +509,7 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 | A4 | system-architect | Trail retention reasoned from "links never expire" | infra-expert moved to 3 years (§7's 2-year maximum plus a year) |
 | A5 | system-architect | Does CloudTrail record `GenerateMac`'s message (the NRIC)? | infra-expert (e2b597c): not logged. No pre-hash needed |
 | A9 | infra-expert | D-188: column vs opens table; set-once trigger | Agreed: column `first_opened_at` (a table only if every open were wanted), trigger added (§6a) |
+| A10 | PM | Which migration drops `protected_messages` and `protected_format` | `0018` (S-149), after the guard, with the kind swap and check rename; `0019` (S-150) only adds (§9) |
 | A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
 | A7 | infra-expert | PAR retries | Crossed over: settled on 3 retries with backoff (Singpass's advice), token exchange never retried |
 | A8 | PM | Migration finding `kind='protected'` rows | Stops, never converts (§9) |
