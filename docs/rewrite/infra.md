@@ -1379,7 +1379,9 @@ page and its message frame, which `unlock` serves at `/p` (ALB rule, §1.6 c). U
 `apps/api/src/protected-page.ts` (`unlockCsp`).
 - **Page CSP, as built** (headers on every `/p` page, with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
   `X-Robots-Tag: noindex`):
-  `default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' <the IMAGE_HOSTS over https> <FILES_PUBLIC_ORIGIN>/; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`.
+  `default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' <the IMAGE_HOSTS over https> <FILES_PUBLIC_ORIGIN>/; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' <Singpass origin>`.
+  - **`form-action` adds the Singpass origin (S-146, d3967ec).** The Log in form's 303 goes to Singpass, and Chromium
+    applies `form-action` to the redirect target too.
   - **Gone in S-149:** `worker-src` and `connect-src`. With no derivation worker and no fetch, the pages are plain forms
     (`form-action 'self'`), and sanitising happens on the server, so `default-src 'none'` now blocks both.
   - **`FILES_PUBLIC_ORIGIN` stays in `img-src`** (ADR 0006 A11). The page no longer reads it at run time, but the
@@ -1721,10 +1723,18 @@ may exclude `kms.amazonaws.com`.
   Delivery to CloudWatch Logs takes **minutes**, so these alarms report after the fact. The key policies are the hard
   limits.
 - **Alarms in the app account.**
-  - **`singpass_open{result=kms_error}` and `singpass_import_kms_error{code}`** are app metrics.
-    - `AccessDenied` > 0 → page: a wrong policy or a replaced role, never transient.
-    - Any other KMS error > 5 in 5 min → page.
-  - **`unlock_selftest{result}`** (item e): 2 failures in a row → page.
+  - **As built (S-146, d3967ec):** `singpass_open{result}` and `singpass_login{result}` are EMF lines in namespace
+    `Postwoman`. They carry no error code.
+    - `singpass_open{result=kms_error}` > 5 in 5 min → page.
+    - `singpass_login{result=ok}` (starts) above an anomaly band for 15 min → notify (billing exposure, item c).
+    - `singpass_login{result=unavailable}` ratio → notify (item c).
+  - **`singpass_open_record_failed`** is a log event (`event` field), not EMF. A metric filter on the `unlock` log group
+    (`{ $.event = "singpass_open_record_failed" }`) feeds it; > 0 in 15 min → notify.
+  - **Import KMS failures** surface as `job_failed` (§7.1); there is no separate import KMS metric.
+  - **`AccessDenied`** (wrong policy or replaced role) is told apart only by the app account's trail: a metric filter
+    `eventSource = kms.amazonaws.com && errorCode = AccessDenied` → page. This needs that trail in CloudWatch Logs
+    (Q-I20). Until then the `unlock_selftest` page and `job_failed` catch it, without the cause.
+  - **`unlock_selftest{result}`** (item c): 2 failures in a row → page. *Not built in S-146; sent to the PM.*
   - **Role tampering.** *Assumes the app account has a trail delivering to CloudWatch Logs; an organization trail alone
     doesn't (Q-I20).* A metric filter for `UpdateAssumeRolePolicy`, `PutRolePolicy`, `AttachRolePolicy` and
     `DeleteRole*` on the `unlock` and `worker-jobs` roles → page.
@@ -1759,7 +1769,8 @@ the only holder of `Decrypt` and of the Singpass client keys.
     in dev and staging.
   - **ALB:** one listener rule on the existing HTTPS listener, with a priority above the api default. Condition
     `path-pattern` `/p`, `/p/*`, `/.well-known/jwks.json` → target group `unlock` (HTTP 8080, health check `/health`).
-    The query string isn't part of the path, so `/p?id=` matches `/p`.
+    The query string isn't part of the path, so `/p?id=` matches `/p`. `/email/*` (the crest the pages show) stays on
+    the api. Singpass fetches `/.well-known/jwks.json` from the internet through this rule.
   - Its frame-sizing script and CSS are served by `unlock` under `/p/assets/` (ADR 0006 11d46e4).
   - **Security groups:** ALB → `unlock` 8080; `unlock` → Aurora 5432 (rows read from the writer) and ElastiCache 6379
     for the `rl:*` rate limits only; interface endpoints 443; Singpass through NAT.
@@ -1790,7 +1801,7 @@ the only holder of `Decrypt` and of the Singpass client keys.
 - **Task role `postwoman-<env>-unlock`:** `kms:Decrypt` on `msg` and `kms:GenerateMac` on
   `nric-mac`, with the item a conditions. Nothing on S3, SES or SQS. The execution role reads
   `postwoman/<env>/unlock/*` (Singpass keys, session key, `database-url`) and `REDIS_URL` only, never `DATABASE_URL`.
-- **Self-test.** `unlock` decrypts a fixed canary blob from config (context `pw_msg = "canary"`), which `MsgDecrypts` filters out.
+- **Self-test** *(specified, not yet built: S-146 has no canary; sent to the PM)*. `unlock` decrypts a fixed canary blob from config (context `pw_msg = "canary"`), which `MsgDecrypts` filters out.
   - **At start-up:** a failure exits the task, so a `unlock` deploy with a broken role rolls back through the circuit
     breaker (§8).
   - **Every 5 minutes:** the result is the metric `unlock_selftest{result}` (alarm above). It is not the ECS health
@@ -3149,6 +3160,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `SES_CONFIGURATION_SET_TX_TRACKING=pw-<env>-tx-tracking` and `SES_CONFIGURATION_SET_TX_NO_TRACKING=pw-<env>-tx-no-tracking` (wave 2, required), `SES_TX_RATE_PER_S` (wave 2, default 60, at least 50), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, required, unused), `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send), `SEND_STARTS_PAUSED` (wave 2, default `false`; `true` only during a restore, §8); `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` (S-145, the key account's full ARNs, §1.6 a; never `KMS_ENDPOINT`); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
+  | `unlock` (S-146, d3967ec; §1.6 c) | Command `node apps/api/dist/unlock-main.js`; `PORT=8080` (the target group's port); `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT`, `TRUST_PROXY_HOPS=1`, `APP_ORIGIN`, `FILES_PUBLIC_ORIGIN`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL`, `KMS_MSG_KEY_ARN`, `KMS_MAC_KEYS` (key-account ARNs), `SINGPASS_ISSUER` (`https://stg-id.singpass.gov.sg` or `https://id.singpass.gov.sg`), `SINGPASS_CLIENT_ID`, `SINGPASS_ENV=staging\|production`. Never `KMS_ENDPOINT`, `SINGPASS_FETCH_REWRITE` or `UNLOCK_IN_API` (production refuses them; `UNLOCK_IN_API` is local only, where the api serves the routes) | `DATABASE_URL` from `postwoman/<env>/unlock/database-url` (`unlock_user`; `server_user`'s URL only if Q-I22 is declined), `REDIS_URL` (rate limits only), `SINGPASS_CLIENT_JWKS` from `postwoman/<env>/unlock/singpass-keys` (private JWKS, one `sig` and one `enc` key, each with `status`), `CITIZEN_SESSION_KEY` from `postwoman/<env>/unlock/session-key` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
   Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 16a16a5). The
@@ -3525,3 +3537,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | infra-expert → system-architect | ADR 0006 §9a fake KMS (e581f65) | Review | Agreed, with seven additions sent (ARN-only key ids, key-policy conditions, `ThrottlingException`, `DisabledException`, 500s, response shapes, opaque blobs, context capture). Staging checks added to §13; config holds key ARNs (§1.6 a); §12 notes the fake |
 | 2026-11-24 | team-lead (S-145, 45b7435) | KMS concurrency and config as built | Check against quota | 16 in flight agreed (about 15-25 s per 10,000 rows, under 10 % of quota at ten imports at once); KMS calls run outside the DB transaction. `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` added to §13 for worker-jobs. S-146 must extend the production refusal to `unlock` |
 | 2026-11-25 | fullstack-engineer (S-151, 0cbd220) | `unlock_user` grants as built | Runbook note | §1.6 c records 0020's guarded grants, the late-user script and the tests; §13 adds the human's per-environment `unlock_user` runbook |
+| 2026-11-25 | fullstack-engineer (S-146, d3967ec) | `unlock` task as built | Env, ALB, CSP, metrics | §13 `unlock` task row; §1.5 item 7 `form-action` adds Singpass; §1.6 b alarms match the built metrics (no error code; record-failed is a log metric filter; AccessDenied from the app trail); self-test canary not built, sent to the PM; asked for `service=unlock` on unlock's EMF lines |
