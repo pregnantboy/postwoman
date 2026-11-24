@@ -1,6 +1,6 @@
 # ADR 0006: Singpass-verified email replaces password-protected email
 
-- Status: **proposed** (2026-11-24), cross-reviewed with infra-expert (bottom of this file). Rules on it: the PM. B2 (D-181 (2)) is open.
+- Status: **proposed** (2026-11-24), cross-reviewed with infra-expert (bottom of this file); questions ruled in D-182 except Q-S2 (human). B2 (D-181 (2)) is open. Backlog: E14, S-139..S-149.
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
 - Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
@@ -414,6 +414,8 @@ This is why §9's deletions wait for B2.
   confirm no landing-zone trail excludes KMS events (Q-I20).
 
 ## Questions for the PM
+
+Ruled in D-182: Q-S3, Q-S4, Q-S5, Q-S6, Q-S7 and Q-S10 accepted as recommended here; D-181 (1) withdrawn. Q-S2 waits for the human.
 
 - Q-S2 Expiry default and choices (§7).
 - Q-S3 Test send to a fixed page (§8).
