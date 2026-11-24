@@ -1372,48 +1372,38 @@ files hostname differs per environment. New config key **`FILES_PUBLIC_ORIGIN`**
 the app gate applies; in AWS only CloudFront reads `images/*`, and the tag gate holds; production refuses an `http:` value. The browser runs the S-033 check too, and one image serves every environment, so a `VITE_*` build-time value can't carry the host: the api hands it to the SPA at run time (a field on the session response or a `<meta>` that `spa.ts` writes into `index.html`; FE-138 picks). The renderer accepts only `<FILES_PUBLIC_ORIGIN>/images/…`, so an
 attachment key can't be embedded as an image.
 
-**7. Protected email unlock (S-037, S-044, S-072).** *Superseded by D-177 and §1.6: the password mode is removed. Kept for the record; the WAF rule moves to `/p/` (§1.6 c); the frame rules carry over; CloudTrail holds no link id either: the KMS encryption context carries the internal row id only (§1.6 a), so no exception to the rule is needed.* Agreed with SA-66 as revised in 32d5934 after IE-59 (SA-69). Legacy
-had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
-- **Ids stay out of paths.** The email link is `/p?id=<id>` (query strings are masked in WAF logs and dropped by the app
-  logger, as for `/unsubscribe?t=`, D-147). The calls are `POST /api/protected/kdf {id}` and
-  `POST /api/protected/unlock {id, key}`, with the id in the body, which is never logged. No log holds a message id.
-- **App limits:**
-  - per message, D-023: 5 tries, then 15 minutes locked; each try is spent before the compare.
-  - per IP: **300 failures per 15 minutes**, as `rl:unsub:ip`. Wrong keys and KDF 404s share one bucket; successes and
-    KDF reads don't count. One carrier-NAT or agency egress IP can carry many citizens unlocking the same campaign, and
-    the per-message lock already bounds guessing.
-- **WAF rule:** per source IP, `POST` with path prefix `/api/protected/`, 300-s window, limit **1,000**, Block with the same
-  custom 429 JSON body as the OTP rule. It counts every call, success or not, so it sits above the app limit and the
-  app's 429 normally comes first. Count mode first; Q-I18's NAT caveat applies.
-- **Metrics and alarms:** `protected_unlock{result}` (SA-66 §6.1). Alarms (api, notify, missing data not breaching):
-  `rate_limited` > 0 in 3 consecutive 5-min periods (to learn whether 300 is too tight); `locked` > 50 in 5 min (guessing
-  across many messages); `not_found` > 100 in 5 min (enumeration or a broken link in a sent campaign).
-- **Referrer:** `Referrer-Policy: no-referrer` (helmet's default and SA-66 §6.1), so links inside an unlocked message don't
-  send the unlock URL to other sites.
-- **The page** is a separate small Vite entry (SA-66 §6.3), served by the api with its own CSP and `no-store`; the hashed
-  assets stay `immutable` under `/assets/`. The CSP includes `font-src 'self'` and `img-src 'self'`, plus `FILES_PUBLIC_ORIGIN` beside the image
-  hosts, because the `srcdoc` frame inherits the policy and Message B may hold uploaded images (item 6). Budget: FE-133
-  reports the entry's JS. Proposed cap 80 kB gzip (with React about 60; plain TS much less). The `$initial` chunk group
-  must not pull it into the officer `app` chunk (§1.2 (16)).
-- **Message frame (D-165):** `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, so the page can
-  size the frame to the message. Two conditions keep that safe:
+**7. The citizen message page (was protected email unlock; D-177, ADR 0006 §6, S-149 at 06cb93c).** The password unlock
+(PBKDF2 in the browser, `POST /api/protected/kdf` and `/unlock`, the per-message lock, `protected_unlock` metrics, the
+`pw-files-origin` meta) was removed in S-149. Login, limits, WAF, KMS and alarms are now in §1.6. What stays here is the
+page and its message frame, which `unlock` serves at `/p` (ALB rule, §1.6 c). Until S-146 moves it, the policy lives in
+`apps/api/src/protected-page.ts` (`unlockCsp`).
+- **Page CSP, as built** (headers on every `/p` page, with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+  `X-Robots-Tag: noindex`):
+  `default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' <the IMAGE_HOSTS over https> <FILES_PUBLIC_ORIGIN>/; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`.
+  - **Gone in S-149:** `worker-src` and `connect-src`. With no derivation worker and no fetch, the pages are plain forms
+    (`form-action 'self'`), and sanitising happens on the server, so `default-src 'none'` now blocks both.
+  - **`FILES_PUBLIC_ORIGIN` stays in `img-src`** (ADR 0006 A11). The page no longer reads it at run time, but the
+    `srcdoc` frame inherits this policy and Message B may show uploaded images (item 6). So `unlock` needs the plain env
+    `FILES_PUBLIC_ORIGIN` like the api (§13).
+  - No `data:` images (S-033), and nothing from another origin except images.
+- **Script and CSS:** the frame-sizing script and the page CSS, from this origin under `/p/assets/` (ADR 0006 §6, served by
+  `unlock`, so the ALB rule and `script-src 'self'` cover them). Hashed names stay `immutable`, and nothing else is cacheable.
+- **Message frame (D-165), unchanged:** `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`, so the page
+  can size the frame to the message. Three things keep that safe:
   - **`allow-scripts` is never added.** With `allow-same-origin` it would let the message script the parent and remove
-    its own sandbox. A test asserts the exact sandbox value.
+    its own sandbox. A test asserts the exact sandbox value (M12 e2e, kept in S-149).
   - **Every link in Message B gets `rel="noopener noreferrer"`** (sanitiser), so a page it opens outside the sandbox
-    can't reach `window.opener` and redirect the unlock tab (reverse tabnabbing). The parent's `no-referrer` is
-    inherited by the `srcdoc` document as well.
-  - A `srcdoc` document gets the parent's CSP **and** its own `<meta>` policy; both apply. The meta policy's `img-src` must
-    list the same image hosts and `FILES_PUBLIC_ORIGIN`, or uploaded images break inside the frame only.
-  - No WAF change.
-- **PBKDF2 in the officer's browser:** 43-48 ms per derivation at 600k iterations on an Apple M5 Pro core (mine and SA-66
-  §4.2), one per recipient, and several times that on agency laptops. Legacy used 4,000 iterations
-  (`legacy/frontend/src/services/crypto.service.ts:15`). SA-66 proposes a Worker pool and a 10,000-row cap (Q-P2).
-  Encryption can run longer than the **30-minute idle timeout** (`packages/core/src/identity/sessions.ts:6`), so while
-  encrypting the page calls the D-059 activity route every 5 minutes, and it presigns only after encryption finishes
-  (presigned URLs live 300 s).
-  The 12-hour absolute limit isn't a concern at 10,000 rows.
-- **Storage:** `protected_messages` is never redacted (D-049). At about 3 kB a row, 1M protected rows a year is about
-  3 GB a year in Aurora and its backups. No partitioning needed.
+    can't reach `window.opener` (reverse tabnabbing). The parent's `no-referrer` is inherited by the `srcdoc` document.
+  - **Two policies apply to the frame.** A `srcdoc` document gets the parent's CSP **and** its own `<meta>` policy
+    (`frameCsp` in `packages/templating/src/unlock.ts`): `default-src 'none'; img-src <IMAGE_HOSTS> <FILES_PUBLIC_ORIGIN>/
+    <APP_ORIGIN>/email/; style-src 'unsafe-inline'`. Both must list the same image hosts and `FILES_PUBLIC_ORIGIN`, or
+    uploaded images break inside the frame only.
+- **Ids stay out of paths:** the link is `/p?id=<link_id>`. Query strings are masked in WAF logs and dropped by the app
+  logger, as for `/unsubscribe?t=` (D-147).
+- **No WAF change** for the page itself. The `/p/` rule (§1.6 c) covers login and callback.
+- **History:** legacy had no limit at all on `POST /protect/:id` (`legacy/backend/src/core/routes/protected.routes.ts`).
+  The superseded password design is in SA-66 (`notes/system-architect-wave3-protected.md`) and in this file's git
+  history before IE-63.
 
 **8. System emails against the D-155 (4a) split (S-058, S-081).**
 - Both are sent like the weekly digest: through **`rl:ses:other`** (never `rl:ses:tx`), with `RECIPIENT_ALLOWLIST`, the
@@ -3317,7 +3307,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        `s3:DeleteObjectVersion` on `attachments/*`, `s3:ListBucket` and `s3:ListBucketVersions` on the bucket,
        `kms:Decrypt` on `files`, `sqs:ReceiveMessage` and `sqs:DeleteMessage` on `scan-results`. worker-send: nothing.
      - Plain env: `S3_BUCKET_ATTACHMENTS` (api, worker-jobs); `FILES_PUBLIC_ORIGIN=https://files.<app hostname>` (api,
-       worker-send, worker-jobs); `SCAN_RESULTS_QUEUE_URL` (worker-jobs); `SCANNER` is local only (`fake`), and production refuses it. Names are proposals until FE-138 adds them to
+       worker-send, worker-jobs, and `unlock` for the citizen page CSP, §1.5 item 7); `SCAN_RESULTS_QUEUE_URL` (worker-jobs); `SCANNER` is local only (`fake`), and production refuses it. Names are proposals until FE-138 adds them to
        `packages/core/src/config.ts`.
      - Migration `0016`.
      - Alarms (worker-jobs, notify): `upload_scan{result=infected}` > 0; `upload_scan{result=scan_failed}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
@@ -3492,3 +3482,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | system-architect → infra-expert | §1.6 at be3f0be; ADR 0006 c72f710 → 11d46e4 | Cross-review closed | Architect's service shape, names and internal-id context adopted here; R1-R5 adopted in the ADR. No open disagreements (§1.6 g) |
 | 2026-11-24 | team-lead (D-188) | First-open time per Singpass message | `unlock` needs a narrow write | §1.6 a, c, Q-I22: column `first_opened_at`, set once after a successful decrypt; `unlock_user` gets column-level `UPDATE (first_opened_at)`; breach exposure now includes who opened what and when (no content, no NRIC). KMS and CloudTrail unchanged. Shape proposed to system-architect for ADR 0006 |
 | 2026-11-24 | system-architect (ADR 0006 31a285c) | D-188 shape | One column; `unlock_user` recommended | Agreed. §1.6 matches: secret `unlock/database-url` (not `DATABASE_URL`), `singpass_open_record_failed` notify alarm, breach note with the 30-day window. A set-once trigger is suggested to the ADR |
+| 2026-11-24 | team-lead (S-149, 06cb93c) | Citizen page CSP as built | §1.5 item 7 listed the password page | Item 7 rewritten as the citizen message page: CSP as built (no `worker-src` or `connect-src`; `FILES_PUBLIC_ORIGIN` kept in `img-src`, ADR A11), `/p/assets/`, frame rules unchanged; `unlock` gets `FILES_PUBLIC_ORIGIN` (§13) |
