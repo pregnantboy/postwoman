@@ -419,6 +419,38 @@ import hooks) for nothing.
   `openid-client`; its README lists PAR, DPoP and FAPI 2.0), so CI never needs a real Singpass login (QR only). fullstack-engineer
   to confirm it can issue encrypted ID tokens with a custom `sub_attributes` claim; if not, a small fake in `packages/testkit`.
 
+### 9a. KMS stand-in for local dev and CI (no AWS credentials, CLAUDE.md rule 3)
+
+**Recommended: a fake KMS service in `packages/testkit`, as `fake-ses` is** (`packages/testkit/src/fake-ses.ts`, `fake-ses-main.ts`),
+not LocalStack. It speaks the slice of the KMS JSON protocol we use (`POST /`, `X-Amz-Target: TrentService.GenerateDataKey`,
+`.Decrypt`, `.GenerateMac`), so the app's real `@aws-sdk/client-kms` client and its code path run unchanged against
+`KMS_ENDPOINT`. `KMS_ENDPOINT` is local-only and production config refuses it, exactly like `SES_ENDPOINT` and `S3_ENDPOINT`
+(`packages/core/src/config.ts`). Rejected: LocalStack adds a heavy container to compose for three calls, and I could not confirm it
+models HMAC keys and encryption-context checks faithfully; a fake we own is pinned by our own tests. Also rejected: an in-process
+fake behind an app interface, which would leave the SDK wiring (encoding, error mapping, `KeyId`) untested until staging.
+
+**How it works.** Configured from one local value (as the local dev unsubscribe key): a fixed 32-byte master secret per key id, two
+key ids matching the real aliases (`alias/pw-local-msg`, `alias/pw-local-nric-mac`) plus a second MAC key for rotation tests.
+- `GenerateDataKey`: random 32-byte plaintext; `CiphertextBlob` = key id || IV || AES-256-GCM(master, plaintext, AAD = canonical
+  JSON of the encryption context, keys sorted).
+- `Decrypt`: refuses (`InvalidCiphertextException`) unless the blob's key id is the requested `KeyId` and the context given now
+  equals the one bound at generation.
+- `GenerateMac`: HMAC-SHA256 with that key's secret; `HMAC_SHA_256` only.
+- **Per-caller permissions:** each service sends a fake credential naming its role (`api`, `worker-jobs`, `unlock`), and the fake
+  answers `AccessDeniedException` to anything outside §5's table, so N6 is tested locally, not only in staging.
+- Anything else (`Encrypt`, `ReEncrypt*`, key management) is `UnsupportedOperationException`.
+
+**What its tests must prove** (testkit unit tests, then the app tests over it):
+1. Round trip: GenerateDataKey then Decrypt with the same key and context returns the same plaintext.
+2. Any change to the encryption context (`pw_msg`, `pw_purpose`, an extra or missing key) makes Decrypt fail.
+3. A blob made under one key fails to decrypt under another `KeyId`; a flipped byte fails.
+4. GenerateMac is deterministic per key and message, and differs across the two MAC keys and across messages.
+5. Role table: `api` is denied every call; `worker-jobs` is denied Decrypt; `unlock` is denied GenerateDataKey.
+6. App-level, over the fake (S-145, S-146): a row whose `id_mac`, `mac_key`, `id` or `link_id` is changed in the DB fails to open
+   (N4); a ciphertext copied to another row fails; a mismatch never calls Decrypt (N3, the fake counts calls per operation).
+
+**Real KMS is first exercised in staging**, by `unlock`'s start-up canary decrypt and the infra alarms (infra.md §1.6), not in CI.
+
 ### 10. Contingency: a fallback, only if Singpass refuses onboarding over it (D-181 (3), D-187)
 
 The human set B2 aside (D-187): there is no fallback. This section stays only for one case: Singpass refuses to onboard Postwoman
