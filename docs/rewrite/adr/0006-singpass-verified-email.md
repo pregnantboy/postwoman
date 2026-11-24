@@ -105,13 +105,13 @@ logs, metrics (no id-shaped labels), audit rows (`campaign.recipients_imported` 
 **Other NRIC sinks, all closed:** `import_rows.params` has only `recipient` and `protectedlink`; review and `recipients/rows` read
 `import_rows`; `recipients/download` and the report export stream `import_rows`/`deliveries`, so they hold no NRIC or Message B
 (the officer has their own file); the server preview renders Message A only; `deliveries.params` is a copy of `import_rows.params`.
-**Link ids are not shown to officers either.** For `kind = 'singpass'`, `recipients/rows`, the review lists, the problem-row
+**Link ids are not shown to officers either (D-184).** For `kind = 'singpass'`, `recipients/rows`, the review lists, the problem-row
 download and the report export leave out `protectedlink`: they show row number, email and reason (D-180) and delivery status. A
 link alone opens nothing, but nobody needs it, and keeping it off screens and out of downloaded files keeps it from being
 forwarded. The test email is the only place an officer sees a link, and that is `/p/test`.
 
 **Size caps, in order.** The browser checks each filled message against 256 KiB, then the built file against the upload cap
-(`UPLOAD_MAX_BYTES`, 200 MiB) before presigning, and refuses with the usual "file too large" copy. At 10,000 rows the file cap binds
+(`UPLOAD_MAX_BYTES`, 200 MiB) before presigning, and refuses with "messages too large together" (D-184; wording is ux-designer's). At 10,000 rows the file cap binds
 first once messages average over about 20 KiB, so both checks are needed. The import re-checks both (§2 import job; infra.md §1.1).
 
 **Duplicates.** `markDuplicates` dedupes on the address. On a Singpass campaign two people sharing one address (a family inbox)
