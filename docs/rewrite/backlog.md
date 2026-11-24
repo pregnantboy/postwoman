@@ -180,12 +180,11 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 ## E14. Singpass-verified email (D-177, D-178, D-179, D-180; ADR 0006, infra.md §1.6)
 
 Replaces password-protected email. Priority is P1 because legacy had the feature, but it depends on Singpass
-onboarding (B1) and on Singpass's rule that Singpass cannot be the only option (B2, open with the human). If either
-blocks, whether launch waits for this epic is the human's call. Estimates are scope, not days.
+onboarding (B1). Launch does not wait for this epic (D-187); B2 (Singpass cannot be the only option) is set aside. Estimates are scope, not days.
 
 | ID | Story | Acceptance criteria | Pri | Owner | Scope | Status |
 |---|---|---|---|---|---|---|
-| S-139 | Singpass onboarding | Login apps for staging and production with the `user.identity` scope approved (justified against the PDPC NRIC guidelines), user-journey submission accepted, JWKS registered, per-transaction price known; B2 answered in writing | P1 | Human | external | todo, blocks S-146 and S-149 |
+| S-139 | Singpass onboarding | Login apps for staging and production with the `user.identity` scope approved (justified against the PDPC NRIC guidelines), user-journey submission accepted, JWKS registered, per-transaction price known | P1 | Human | external | todo, blocks S-146 |
 | S-140 | Key accounts, KMS keys and alarms | Two key accounts (non-prod, prod) created with root removed; `pw-<env>-msg` and `pw-<env>-nric-mac` exist and cannot be deleted; key changes pass only through CI with a second approver; every alarm in infra.md §1.6 fires in a drill; no trail excludes KMS (Q-I20, Q-I21) | P1 | Human | infra, per §1.6 | todo, needs second approver named |
 | S-141 | `unlock` service infrastructure | Fourth ECS service with ALB paths `/p`, `/p/*`, `/.well-known/jwks.json`; only role with Decrypt; sealed session key secret; egress to Singpass only | P1 | Human | infra, per §1.6 | todo |
 | S-142 | Fake Singpass for local dev and CI | A fake OIDC provider in docker-compose that issues FAPI-shaped tokens with a chosen NRIC or FIN; e2e uses it | P1 | FE | one service plus helpers | todo |
@@ -195,7 +194,7 @@ blocks, whether launch waits for this epic is the human's call. Estimates are sc
 | S-146 | Citizen flow | Singpass login (PAR, PKCE, DPoP), open, mismatch, expired, cancelled and Singpass-down pages; unknown id, malformed id and mismatch show the same page; delegated logins refused; session 15 minutes; 300 login starts per IP per 15 minutes and 60 opens per session; Decrypt runs only after a match; designs approved by the human first | P1 | UX, FE | `unlock` service pages and routes | todo, designs approved (D-186), after S-150, blocked on S-139 |
 | S-147 | Test send for Singpass campaigns | Test emails link to a fixed `/p/test` page because the officer cannot open a citizen's message | P1 | FE | one route, one page | todo |
 | S-148 | Expiry job and tombstones | A nightly job sets ciphertext and wrapped key to NULL and sets `expired_at` for messages past the officer's chosen expiry (durations per Q-S2); the row stays as a tombstone (id and MAC), so only the person it was for sees "expired" and everyone else sees "not sent to this Singpass account"; tombstones are deleted a year after expiry; no audit row per open (CloudTrail has it) | P1 | FE | one job | todo |
-| S-149 | Remove password-protected code | A forward migration stops with a clear error if any `kind='protected'` row exists, otherwise drops `protected_messages` and the `protected` value from the checks; the removal list in ADR 0006 §9 is done (reshape first, delete password-only parts); shared files keep their other branches | P1 | FE | one migration plus edits in about 40 files | on hold until B2 is answered (D-181, D-183) |
+| S-149 | Remove password-protected code | A forward migration stops with a clear error if any `kind='protected'` row exists, otherwise drops `protected_messages` and the `protected` value from the checks; the removal list in ADR 0006 §9 is done (reshape first, delete password-only parts); shared files keep their other branches | P1 | FE | one migration plus edits in about 40 files | todo, no longer held by B2 (D-187); needs real-data answer and code approval |
 | S-150 | Migration: Singpass schema | Additive only, before S-145 and S-146: `singpass_messages`, `kind` value `singpass`, `singpass_retention_days`, the new error and reason codes; `protected_messages` and the `protected` kind stay in place until S-149 | P1 | FE | one migration | todo |
 
 ---
