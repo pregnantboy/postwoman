@@ -322,7 +322,15 @@ Never an NRIC or FIN (D-180), never a link id (D-184).
   `singpass_messages (import_id, row_no)` to `import_rows`/`deliveries`. `singpass_messages` itself keeps no address (§3). So the
   per-person list exists for the same 30 days as the delivery report; after that the owner sees totals and first-open times without
   emails (D-190). Opening never needs the email (only the MAC), so redaction never blocks a citizen.
-- The count is `count(*) FILTER (WHERE first_opened_at IS NOT NULL)` over the campaign's sent rows, read on demand.
+- The count is `count(*) FILTER (WHERE first_opened_at IS NOT NULL)` over the campaign's messages that were sent, read on demand;
+  the denominator is the run's sent count from `campaign_stats_shards`, which outlives the 30-day redaction. Opens after a stop
+  count (the message stays openable until expiry).
+- **What the owner sees over time:** (1) until 30 days after the last run, the per-email list and the count; (2) then the count only
+  (the emails are gone, D-190); (3) when the nightly job deletes a campaign's last tombstones (a year after expiry, §7) it first
+  writes the final count to `campaigns.singpass_opened_count`, so "N of M opened" stays for the campaign's life. That column is
+  S-151's own migration, not S-150's.
+- Times are stored and shown exactly (to the minute in SGT). Rounding would hide little: the person, the campaign and the day are
+  already linked within the 30 days, and the human accepted the exposure in D-188.
 - `stale:import`, superseded imports and test sends are unaffected: only messages of the import a run sent can be opened.
 
 **Retention.** `first_opened_at` lives as long as the row or its tombstone: expiry (§7) keeps it, and the tombstone's deletion a year
