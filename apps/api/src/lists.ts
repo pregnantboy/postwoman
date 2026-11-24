@@ -28,7 +28,7 @@ const membersQuery = z
   .strictObject({ after: cursor.optional(), before: cursor.optional(), q: z.string().trim().min(1).max(254).refine(noNul).optional() })
   .refine((x) => [x.after, x.before, x.q].filter((v) => v !== undefined).length <= 1, 'Use one of after, before or q');
 const unsubQuery = z.strictObject({ after: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional() });
-const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns' } as const;
+const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns', invalid_nric: "The NRIC or FIN isn't in the right format", message_too_large: 'The message is over 256 KB once filled in' } as const;
 const listImportParams = z.strictObject({ ...idParam('listId').shape, ...idParam('importId').shape });
 
 export function listRoutes(app: Express, { db, uploads, jobs }: { db: DbWriter; uploads: Uploads; jobs: JobsQueue }) {

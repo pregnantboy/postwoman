@@ -331,7 +331,7 @@ describe('list campaigns: target and snapshot (SA-59 §7)', () => {
   it('target: drafts only, own lists only, never protected; back to the CSV clears the list', async () => {
     const id = await newList();
     const [{ id: c }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Flu') RETURNING id`, [owner]);
-    const [{ id: p }] = await q(`INSERT INTO campaigns (owner_user_id, name, kind) VALUES ($1, 'Secret', 'singpass') RETURNING id`, [owner]);
+    const [{ id: p }] = await q(`INSERT INTO campaigns (owner_user_id, name, kind, singpass_retention_days) VALUES ($1, 'Secret', 'singpass', 365) RETURNING id`, [owner]);
     const set = (campaignId: number, target: Parameters<typeof lists.setTarget>[1]['target'], who = owner) => lists.setTarget(app.db, { campaignId, ownerId: who, ip: null, target });
     await set(Number(c), { type: 'list', listId: id });
     expect(await lists.targetOf(app.db, Number(c))).toEqual({ type: 'list', listId: id, name: 'Flu jab reminders', memberCount: 0, deleted: false, columns: [] });

@@ -278,7 +278,7 @@ describe('enqueueImport (R3, D-084 (6))', () => {
 // Until S-145 a Singpass-verified file fails closed (PM ruling on S-149, D-180): nothing reaches import_rows, the file goes.
 describe('jobs:import, Singpass-verified campaign', () => {
   it('fails internal, keeps no row and deletes the file, so no NRIC or message is ever stored in clear', async () => {
-    await q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [campaign]);
+    await q(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = $1`, [campaign]);
     const { id, key } = await upload('recipient,nric,message\na@example.com,S0000000A,<p>Your payslip</p>');
     await runImport(deps, id);
     expect(await imp(id)).toMatchObject({ status: 'failed', error: 'internal', row_count: 0 });

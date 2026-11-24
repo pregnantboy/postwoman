@@ -104,7 +104,7 @@ describe('POST /api/campaigns/:id/duplicate (S-022, SA-68 §4)', () => {
   it('copies the message only, as "Copy of …", a new draft of the same kind; audited with duplicatedFrom', async () => {
     const api = await as(a);
     const { id } = await create(api, 'Flu jab');
-    await q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [id]); // not creatable until S-144
+    await q(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = $1`, [id]); // not creatable until S-144
     await q(
       `UPDATE email_templates SET subject = 'Hi {{name}}', preview_text = 'Your jab', body_html = '<p>Dear {{name}}</p>', from_name = 'MOH', reply_to = 'flu@moh.gov.sg', params = '{name}' WHERE campaign_id = $1`,
       [id],

@@ -45,11 +45,13 @@ export const IMPORT_ERRORS = [
   'malformed_csv', // csv-parse can't read it: an unclosed quote, or a row over 1 MB (D-087)
   'list_changed', // list uploads: the list changed after the diff was computed (SA-59 §6)
   'too_many_members', // list uploads: the result would pass the 1M cap
+  'singpass_format', // a Singpass-verified campaign's file isn't the browser's recipient,nric,message (ADR 0006 §2, N2)
   'internal',
 ] as const;
 export type ImportError = (typeof IMPORT_ERRORS)[number];
 /** Why a row is invalid (`import_rows.reason`); `field_count` is a row with the wrong number of columns (D-084 (2)). */
-export const INVALID_REASONS = ['invalid_email', 'missing_recipient', 'field_count'] as const;
+// invalid_nric and message_too_large: Singpass-verified rows (ADR 0006 §2); the NRIC or FIN check is format only (D-192).
+export const INVALID_REASONS = ['invalid_email', 'missing_recipient', 'field_count', 'invalid_nric', 'message_too_large'] as const;
 export type InvalidReason = (typeof INVALID_REASONS)[number];
 
 /** An import as the Recipients step shows it. `rowCount` is "N checked so far" while processing. */

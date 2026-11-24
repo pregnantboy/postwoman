@@ -52,7 +52,7 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await expect(page).toHaveTitle('Flu jab reminder, Oct 2026 · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Flu jab reminder, Oct 2026' })).toBeFocused();
   // A Singpass-verified campaign is labelled in the list (F2); made with SQL until S-144.
-  sql(`UPDATE campaigns SET kind = 'singpass' WHERE id = ${new URL(page.url()).pathname.split('/')[2]}`);
+  sql(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = ${new URL(page.url()).pathname.split('/')[2]}`);
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }).click();
   const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ });

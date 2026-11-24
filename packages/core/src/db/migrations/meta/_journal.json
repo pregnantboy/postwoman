@@ -134,6 +134,13 @@
       "when": 1795528654740,
       "tag": "0018_drop_protected",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795529433050,
+      "tag": "0019_singpass",
+      "breakpoints": true
     }
   ]
 }

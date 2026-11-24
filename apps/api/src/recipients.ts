@@ -47,7 +47,7 @@ const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const targetBody = z.union([z.strictObject({ type: z.literal('import') }), z.strictObject({ type: z.literal('list'), listId: id })]);
 
 /** The download's reason column, in the words the review shows. */
-const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns' } as const;
+const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns', invalid_nric: "The NRIC or FIN isn't in the right format", message_too_large: 'The message is over 256 KB once filled in' } as const;
 
 /** Recipients change only on drafts (legacy canEditCampaign, campaign.middleware.ts:28-44). */
 async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {

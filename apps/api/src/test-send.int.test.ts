@@ -445,7 +445,7 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
 /** A Singpass-verified draft (ADR 0006): made standard and switched with SQL, since the create route refuses it until S-144. */
 async function singpass(api: Awaited<ReturnType<typeof as>>) {
   const created = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'standard' }));
-  await q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [created.id]);
+  await q(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = $1`, [created.id]);
   return created;
 }
 

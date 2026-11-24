@@ -23,6 +23,9 @@ export const REASON: Record<InvalidReason, string> = {
   invalid_email: 'Not a valid email address',
   missing_recipient: 'No email address',
   field_count: 'Wrong number of columns',
+  // Singpass-verified rows (ADR 0006 §2); "format", never "checksum" (D-192).
+  invalid_nric: "The NRIC or FIN isn't in the right format",
+  message_too_large: 'The message is over 256 KB once filled in',
 };
 
 export function InvalidRows({ id, rows, total, href }: { id: string; rows: RecipientRow[]; total: number; href: string }) {

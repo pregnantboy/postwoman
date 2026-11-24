@@ -379,7 +379,7 @@ export const copyName = (name: string) => `Copy of ${name}`.slice(0, CAMPAIGN_NA
 
 /**
  * Duplicate (S-022, SA-68 §4): a new draft of the same kind with the source's message only (subject, preview text,
- * body, sender name, reply-to and its fields), audited `campaign.created { kind, duplicatedFrom }`, in one transaction.
+ * body, sender name, reply-to and its fields) and, for a Singpass-verified one, its expiry choice; audited `campaign.created { kind, duplicatedFrom }`, in one transaction.
  * Not copied: recipients, keep-duplicates, BCC me, schedule, test status, report (legacy email.service.ts:413-460 copied
  * the template and `protect` too). Uploaded files are referenced by URL, never copied (SA-67 §8). The source isn't
  * locked: a racing autosave gives either version, both valid drafts. Any status, but not deleted (404).
@@ -393,6 +393,7 @@ export function duplicateCampaign(
       .select({
         name: campaigns.name,
         kind: campaigns.kind,
+        singpassRetentionDays: campaigns.singpassRetentionDays, // the expiry choice goes with the kind (ADR 0006 §7)
         subject: emailTemplates.subject,
         previewText: emailTemplates.previewText,
         bodyHtml: emailTemplates.bodyHtml,
@@ -404,10 +405,10 @@ export function duplicateCampaign(
       .innerJoin(emailTemplates, eq(emailTemplates.campaignId, campaigns.id))
       .where(and(eq(campaigns.id, input.id), eq(campaigns.ownerUserId, input.owner.id), isNull(campaigns.deletedAt)));
     if (!source) throw new AppError(404, 'not_found', 'Not found');
-    const { name, kind, ...message } = source;
+    const { name, kind, singpassRetentionDays, ...message } = source;
     const [row] = await tx
       .insert(campaigns)
-      .values({ ownerUserId: input.owner.id, name: input.name ?? copyName(name), kind, status: 'draft', targetType: 'import' })
+      .values({ ownerUserId: input.owner.id, name: input.name ?? copyName(name), kind, singpassRetentionDays, status: 'draft', targetType: 'import' })
       .returning({ id: campaigns.id, name: campaigns.name, kind: campaigns.kind, version: campaigns.version });
     const created = row! as CreatedCampaign;
     await tx.insert(emailTemplates).values({ campaignId: created.id, ...message });

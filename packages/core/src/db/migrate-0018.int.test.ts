@@ -58,6 +58,6 @@ it('stops on a kind = protected campaign, names the count and changes nothing; a
   expect(await q(`SELECT to_regclass('protected_messages') AS t`)).toEqual([{ t: null }]);
   expect(await q(`SELECT conname FROM pg_constraint WHERE conname LIKE 'campaigns_%_import_check'`)).toEqual([{ conname: 'campaigns_singpass_import_check' }]);
   expect((await q(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'imports_error_check'`))[0].def).not.toContain('protected_format');
-  await expect(q(`INSERT INTO campaigns (owner_user_id, name, kind, target_type, mailing_list_id) VALUES ($1, 'x', 'singpass', 'list', NULL)`, [owner])).rejects.toThrow();
+  expect((await q(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'campaigns_singpass_import_check'`))[0].def).toMatch(/kind <> 'singpass'.*target_type = 'import'/);
   expect(await q(`SELECT name FROM campaigns`)).toEqual([{ name: 'Flu' }]);
 });

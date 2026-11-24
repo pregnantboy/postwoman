@@ -37,7 +37,7 @@ describe('migrations from empty, as migrator_user (B46)', () => {
       [
         'api_keys', 'audit_log', 'campaign_runs', 'campaign_stats_shards', 'campaigns', 'files',
         'deliveries', 'delivery_events', 'email_blacklist', 'email_templates', 'feature_flags', 'import_rows',
-        'imports', 'mailing_list_members', 'mailing_lists', 'suppression_policy',
+        'imports', 'mailing_list_members', 'mailing_lists', 'singpass_messages', 'suppression_policy',
         'suppressions', 'transactional_email_recipients', 'transactional_emails', 'users',
       ].sort(),
     );
