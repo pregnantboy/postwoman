@@ -64,7 +64,7 @@ TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div 
           <a class="btn btn--sm" href="#review"{ds(HASFILE)}>Review</a><a class="btn btn--sm" href="#b-write"{ds(HASFILE)}>Upload again</a>
         </div></div></section>'''
 # How long the message can be opened (ADR §7; Q-S2 proposed, the human confirms). Set at create; changeable until sending starts
-OPENS_ROW = f'''<section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Opens for</h2>
+OPENS_ROW = f'''<section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Can be opened for</h2>
         <div class="hf__value"><span data-hide="sent"><strong>1 year</strong> after sending starts. <span class="muted">Then each message is deleted, and the person sees that it has expired.</span></span>
           <span{ds('sent')}><strong>Until 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted. Postman doesn’t show who has opened their message.</span></span></div>
         <div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Change</button></div></div></section>'''

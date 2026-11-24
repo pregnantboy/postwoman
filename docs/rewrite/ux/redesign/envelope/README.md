@@ -993,7 +993,7 @@ Names on screen:
 | State | What it shows |
 |---|---|
 | `create`, `create-singpass` | Type: Standard email or Singpass-verified email ("For payslips, results and other private details. The email holds a link, and only the person you name can open the message, after logging in with Singpass."), "Can't be changed later." Choosing Singpass shows **People can open it for**: 30 days, 90 days, 1 year (selected), 2 years. Hint: counted from when sending starts, then each message is deleted and the person sees it expired; changeable until you send (asked of the architect) |
-| `draft` | "Singpass-verified" tag. To: "Nobody yet. Write the private message, then upload recipients with their NRIC or FIN." A new **Opens for** row: "1 year after sending starts", with Change. The inbox email uses `{{recipient}}` and `{{protectedlink}}` only, and the hint adds "Everything personal goes in the private message." |
+| `draft` | "Singpass-verified" tag. To: "Nobody yet. Write the private message, then upload recipients with their NRIC or FIN." A new **Can be opened for** row: "1 year after sending starts", with Change until sending starts (then fixed). The inbox email uses `{{recipient}}` and `{{protectedlink}}` only, and the hint adds "Everything personal goes in the private message." |
 | `a-missing`, `a-field` | "Add {{protectedlink}} to the message. It's the link people open to log in with Singpass and see their message." and "{{name}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{name}} in the private message." |
 | `b-write` | Sheet "Private message and recipients". Info note: "Postman stores each person's message encrypted and shows it only to them. **Nothing here is saved until you upload.** If you leave this page first, it's gone." Mailing list unavailable ("each row needs the person's NRIC or FIN, and Postman doesn't keep lists of them", D-024's rule). Columns needed, worked out from the private message. Hint: name the column `nric` or `fin`, use each person's current number (a new PR's old FIN won't match, ADR §4). "It stays on this computer until you upload." |
 | `b-errors` | The browser's check, by **row number, email and reason, never the NRIC or FIN**: too long once filled in, "the NRIC or FIN isn't valid. Check it for a typo." (format or checksum), "the NRIC or FIN is empty", not an email address, a field not in the file. Then: "We don't show NRICs or FINs here. Find each row in your file by its number." |
@@ -1008,7 +1008,7 @@ Names on screen:
 | `done`, `done-changed` | To: "4,812 recipients from staff-payslips.csv" and "Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again." Review and Upload again. After a new upload, the test line reads "Changed since your last test" (`stale:import` kept) |
 | `done-problems`, `review` | "4,800 recipients", "12 rows won't be sent. See which". The review dialog lists Row, Email, Why: repeated (same email and NRIC or FIN), unsubscribed, earlier bounce, "The NRIC or FIN isn't valid" (the server's re-check, `invalid_nric`). Download: "Row number, email and reason only. No NRICs, FINs or messages." On phones each row stacks |
 | `test` | "The link in the test opens a sample page, postman.gov.sg/p/test, not a real message: only the person named in a row can open theirs. You checked the private message row by row before you uploaded." (Q-S3) |
-| `sent` | Sent stamp, "Sent to 4,800 people", Opens for "Until 24 Nov 2027, 1 year after sending started. Then each message is deleted. Postman doesn't show who has opened their message." (Q-S10: no record per open) |
+| `sent` | Sent stamp, "Sent to 4,800 people", Can be opened for "Until 24 Nov 2027, 1 year after sending started. Then each message is deleted. Postman doesn't show who has opened their message." (Q-S10: no record per open) |
 
 Never on any officer screen: an NRIC or FIN (whole or masked), a password, a lock step, or a claim that Postman's operators
 can't read the message (D-178 trusts the operator). The sample data holds no NRIC-shaped string.
@@ -1020,7 +1020,7 @@ edge, as on its pop-up tab, as a still pose file with `alt=""`):
 |---|---|---|
 | `login` | wave | "Log in with Singpass to open your message". "Only the person this message was sent to can open it." **Log in with Singpass** (POST `/p/login`). "You'll scan a QR code with the Singpass app on your phone." (QR-only, FAQ Q3). "No Singpass? Contact the agency that sent you the email." (provisional until B2) |
 | `test` | wave | `/p/test`: a band, "This is a test page. In the real email, this link opens a page like this one…", over the same card with the button unavailable ("Not available on the test page.") |
-| `returning` | none | The message page's first view after the callback, with "You're logged in. For the next 15 minutes you can open other messages sent to you without logging in again." (asked of the architect: how the page knows it's the first view) |
+| `returning` | none | The message page's first view after the callback, with "You're logged in. For the next 15 minutes you can open other messages sent to you without logging in again." (first view only: the sealed session carries a `welcomed` flag, re-sealed after the first page) |
 | `message` | none | "Logged in with Singpass" and Log out (POST `/p/logout`), the S-072 trust note, the message in the citizen email's look (the sandboxed frame), "You can open this message until 24 Nov 2027." |
 | `notsent` | puzzled | One page for unknown id, malformed id and a mismatch (N3): "This message wasn't sent to this Singpass account". Check it's the link from your own email; log out if someone else is logged in on this device. Log out. "Think it's yours? Contact the agency that sent the email. They may have a different NRIC or FIN for you." Names no agency, campaign or recipient |
 | `delegated` | puzzled | `act` present (Q-S4): "Log in with your own Singpass account. … It can't be opened by someone acting for them." Try again |
@@ -1028,7 +1028,7 @@ edge, as on its pop-up tab, as a still pose file with `alt=""`):
 | `unfinished` | puzzled | Every unfinished login (any callback error but unavailable, a missing or used state, a missing binding cookie, so also a cancel): "You didn't finish logging in. Nothing was opened." Try again restarts with the same id. "If you opened the link inside an email app, try your phone's browser instead." It never says they cancelled, since the server can't tell |
 | `down` | rest | 503: "Singpass isn't available right now. Your message is safe. Try again in a few minutes." Try again |
 | `rate` | rest | 429: "Too many tries from your network. Wait a few minutes, then try again." No button |
-| `timeout` | rest | "You were logged out. To keep your messages safe, you're logged out 15 minutes after you log in." Log in with Singpass (asked of the architect: whether the page may say this, rather than the plain login page) |
+| `timeout` | rest | "You were logged out. To keep your messages safe, you're logged out 15 minutes after you log in." Log in with Singpass. Shown when the seal opens but has expired; a seal that won't open (tampered, rotated key) gets the plain `login` page. Neither says anything about the message |
 | `cantopen` | puzzled | A KMS failure: "We can't open messages right now. Your message is safe. Try again later." Try again reloads |
 
 **Build notes:**
@@ -1037,7 +1037,16 @@ edge, as on its pop-up tab, as a still pose file with `alt=""`):
   Singpass logo, QR code or screen is drawn here.
 - The postie is decoration and never the only sign of a state. The heading always says it.
 
-**Buildability (fullstack-engineer):** pending. **Consistency (system-architect):** pending.
+**Buildability (fullstack-engineer):** pending. **Consistency (system-architect, 2026-11-24; ADR updated to match at 6c588d4):**
+- One "didn't finish logging in" page, since Singpass documents no cancel error.
+- `returning` is first view only, via a `welcomed` flag in the sealed session.
+- `timeout` is shown only for an opened, expired seal.
+- Expiry can be changed until sending starts, then is fixed. It counts from the first send; the durations are still Q-S2.
+- Nobody can view the private message in the app after upload.
+- "Postman doesn't show who has opened their message" is accurate under Q-S10. An aggregate opens count would be a new
+  product ask.
+
+The PM agreed the first three and the expiry placement on the same day.
 
 ## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
 
