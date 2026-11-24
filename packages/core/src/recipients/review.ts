@@ -259,10 +259,14 @@ export async function downloadRows(
 ): Promise<{ filename: string; columns: string[]; pages: AsyncGenerator<RecipientRow[]> } | null> {
   const imp = await campaignSource(db, input.campaignId);
   if (!imp) return null;
+  // not_sent: every row that won't get the email, kept repeats aside (D-184 (1), the Singpass review's one download).
+  const keep = input.kind === 'not_sent' && ((await db.execute(sql`SELECT keep_duplicates FROM campaigns WHERE id = ${input.campaignId}`)).rows[0] as { keep_duplicates: boolean } | undefined)?.keep_duplicates;
   const where =
     input.kind === 'empty'
       ? sql`status <> 'invalid' AND trim(coalesce(params ->> ${input.field ?? ''}, '')) = ''`
-      : sql`status = ${input.kind}`;
+      : input.kind === 'not_sent'
+        ? sql`status <> 'ok' ${keep ? sql`AND status <> 'duplicate'` : sql``}`
+        : sql`status = ${input.kind}`;
   const { rows, hidden } = imp;
   async function* pages() {
     for (let after = 0; ; ) {
@@ -272,7 +276,9 @@ export async function downloadRows(
       after = page.at(-1)!.rowNo;
     }
   }
-  return { filename: imp.filename, columns: imp.columns.filter((c) => !imp.hidden.includes(c)), pages: pages() };
+  // not_sent is row number, email and reason only (D-184 (1)): no other column, so no file value travels with it.
+  const columns = input.kind === 'not_sent' ? ['recipient'] : imp.columns.filter((c) => !imp.hidden.includes(c));
+  return { filename: imp.filename, columns, pages: pages() };
 }
 
 /**

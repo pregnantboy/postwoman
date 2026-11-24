@@ -138,7 +138,8 @@ export interface RecipientRowsPage {
   importId: number;
   rows: RecipientRow[];
 }
-export const DOWNLOAD_KINDS = ['invalid', 'duplicate', 'unsubscribed', 'blacklisted', 'empty'] as const;
+// `not_sent`: every row that won't get the email, with its reason, one file (Singpass-verified review, D-184 (1)).
+export const DOWNLOAD_KINDS = ['invalid', 'duplicate', 'unsubscribed', 'blacklisted', 'empty', 'not_sent'] as const;
 export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
 /** PUT /api/campaigns/:campaignId/recipients/settings: an absolute value, never a toggle (SA-23 P-2). */
 export interface RecipientSettings {

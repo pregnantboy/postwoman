@@ -123,6 +123,21 @@ describe('jobs:import, Singpass-verified (ADR 0006 §2)', () => {
     for await (const page of dl.pages) for (const row of page) expect(JSON.stringify(row)).not.toContain('/p?id=');
   });
 
+  it('not_sent: one download of every row that won\'t be sent, row and email only (D-184 (1))', async () => {
+    const { id } = await upload(['recipient,nric,message', 'a@example.com,S0000000A,<p>A</p>', 'bad,S0000001B,<p>B</p>', 'a@example.com,S0000000A,<p>again</p>'].join('\n'));
+    await runImport(deps, id);
+    const dl = (await downloadRows(app.db, { campaignId: campaign, kind: 'not_sent' }))!;
+    expect(dl.columns).toEqual(['recipient']);
+    const got: [number, string, string | null | undefined][] = [];
+    for await (const page of dl.pages) for (const r of page) got.push([r.rowNo, r.status, r.reason]);
+    expect(got).toEqual([[3, 'invalid', 'invalid_email'], [4, 'duplicate', null]]);
+    await q(`UPDATE campaigns SET keep_duplicates = true WHERE id = $1`, [campaign]);
+    const kept = (await downloadRows(app.db, { campaignId: campaign, kind: 'not_sent' }))!;
+    const rowsKept: number[] = [];
+    for await (const page of kept.pages) for (const r of page) rowsKept.push(r.rowNo);
+    expect(rowsKept).toEqual([3]);
+  });
+
   it('N2: any other header fails the whole file singpass_format, keeps nothing and deletes it', async () => {
     for (const csv of ['recipient,fin,message\na@example.com,S0000000A,x', 'recipient,nric\na@example.com,S0000000A', 'recipient,nric,message,name\na@x.sg,S0000000A,x,Ann']) {
       const { id, key } = await upload(csv);

@@ -31,7 +31,9 @@ const uploadBody = z.strictObject({
 });
 const importBody = z.strictObject({ key: z.string().max(200), filename });
 
-const DOWNLOAD_NAMES = { invalid: 'invalid', duplicate: 'repeated', unsubscribed: 'unsubscribed', blacklisted: 'bounced-or-spam', empty: 'empty' } as const;
+const DOWNLOAD_NAMES = { invalid: 'invalid', duplicate: 'repeated', unsubscribed: 'unsubscribed', blacklisted: 'bounced-or-spam', empty: 'empty', not_sent: 'not-sent' } as const;
+/** not_sent's reason for each row that isn't invalid, in the Singpass review's words (UX-73 `review`). */
+const STATUS_TEXT = { duplicate: 'Repeated (same email and NRIC or FIN)', unsubscribed: 'Unsubscribed', blacklisted: 'An earlier email to this address bounced or was marked as spam' } as const;
 const downloadQuery = z.strictObject({ kind: z.enum(DOWNLOAD_KINDS), field: z.string().min(1).max(200).optional() }).refine((q) => (q.kind === 'empty') === !!q.field, 'field goes with kind=empty only');
 const rowNo = z.coerce.number().int().min(1).max(10_000_000);
 const rowsQuery = z
@@ -149,7 +151,9 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       const base = found.filename.replace(/\.csv$/i, '').replace(/[^\w.-]+/g, '-');
       const name = `${base}-${DOWNLOAD_NAMES[query.kind]}${query.field ? `-${query.field.replace(/[^\w.-]+/g, '-')}` : ''}.csv`;
       res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
-      const reason = query.kind === 'invalid';
+      const reason = query.kind === 'invalid' || query.kind === 'not_sent';
+      const why = (r: { status: string; reason?: keyof typeof REASON_TEXT | null }) =>
+        r.status === 'invalid' || query.kind === 'invalid' ? REASON_TEXT[r.reason ?? 'invalid_email'] : (STATUS_TEXT[r.status as keyof typeof STATUS_TEXT] ?? '');
       const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
       res.write(line(['row', ...found.columns, ...(reason ? ['reason'] : [])]));
       // A cancelled download closes the socket: stop reading pages then, and never wait on a drain that won't come.
@@ -157,7 +161,7 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       res.once('close', () => (closed = true));
       for await (const page of found.pages) {
         if (closed) break;
-        const chunk = page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), ...(reason ? [REASON_TEXT[r.reason ?? 'invalid_email']] : [])])).join('');
+        const chunk = page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), ...(reason ? [why(r)] : [])])).join('');
         if (!res.write(chunk)) {
           await new Promise((resolve) => {
             res.once('drain', resolve);

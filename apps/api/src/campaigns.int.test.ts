@@ -79,12 +79,35 @@ describe('create campaign (S-021)', () => {
     ]);
   });
 
+  it('S-144: creates a Singpass-verified draft with its expiry (1 year if none); the draft carries it; it changes until sending starts', async () => {
+    const call = await as(a);
+    const one = (await (await call('POST', '/api/campaigns', { name: 'Pay', kind: 'singpass' })).json()) as { id: number; kind: string };
+    expect(one.kind).toBe('singpass');
+    const two = (await (await call('POST', '/api/campaigns', { name: 'Pay 2', kind: 'singpass', singpassRetentionDays: 90 })).json()) as { id: number };
+    const draft = async (id: number) => ((await (await call('GET', `/api/campaigns/${id}`)).json()) as { singpass: unknown }).singpass;
+    expect(await draft(one.id)).toEqual({ retentionDays: 365, openUntil: null });
+    expect(await draft(two.id)).toEqual({ retentionDays: 90, openUntil: null });
+    expect((await call('PUT', `/api/campaigns/${one.id}/singpass-retention`, { retentionDays: 30 })).status).toBe(200);
+    expect(await draft(one.id)).toEqual({ retentionDays: 30, openUntil: null });
+    expect((await call('PUT', `/api/campaigns/${one.id}/singpass-retention`, { retentionDays: 31 })).status).toBe(400);
+    // Fixed once sending starts; the last full SGT day shows from then.
+    await q(`UPDATE campaigns SET status = 'sent', sent_at = '2026-11-24T02:00:00Z' WHERE id = $1`, [one.id]);
+    expect((await call('PUT', `/api/campaigns/${one.id}/singpass-retention`, { retentionDays: 90 })).status).toBe(409);
+    expect(await draft(one.id)).toEqual({ retentionDays: 30, openUntil: '2026-12-24' });
+    const standard = (await (await call('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as { id: number };
+    expect(await draft(standard.id)).toBeNull();
+    expect((await call('PUT', `/api/campaigns/${standard.id}/singpass-retention`, { retentionDays: 30 })).status).toBe(400);
+    expect((await (await as(b))('PUT', `/api/campaigns/${two.id}/singpass-retention`, { retentionDays: 30 })).status).toBe(404);
+    expect((await q(`SELECT details FROM audit_log WHERE action = 'campaign.singpass_retention_set' ORDER BY id`)).map((r) => r.details)).toEqual([{ retentionDays: 30 }]);
+  });
+
   it.each<[Record<string, string>, string]>([
     [{ name: '   ', kind: 'standard' }, 'empty name'],
     [{ name: 'x'.repeat(101), kind: 'standard' }, '101 characters'],
     [{ name: 'ok', kind: 'sms' }, 'unknown kind'],
     [{ name: 'ok', kind: 'protected' }, 'the removed password kind (D-177)'],
-    [{ name: 'ok', kind: 'singpass' }, 'Singpass-verified, not creatable until S-144'],
+    [{ name: 'ok', kind: 'standard', singpassRetentionDays: 365 } as unknown as Record<string, string>, 'an expiry on a standard campaign'],
+    [{ name: 'ok', kind: 'singpass', singpassRetentionDays: 60 } as unknown as Record<string, string>, 'an expiry not in D-186'],
     [{ name: 'ok', kind: 'standard', status: 'sent' }, 'extra key'],
     [{ name: 'a\u0000b', kind: 'standard' }, 'a NUL character'],
   ])('refuses %j (%s)', async (body) => {
@@ -241,6 +264,7 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
       filesOrigin: 'http://localhost:8333/attachments',
       officerEmail: 'a@moh.gov.sg',
       lastTest: { status: 'none', sentAt: null, to: [], rowNo: null }, // FE-38, P-15
+      singpass: null,
     });
     const other = await as(b);
     expect((await other('GET', `/api/campaigns/${id}`)).status).toBe(404);

@@ -8,6 +8,7 @@ import {
   IMAGE_HOSTS,
   MESSAGE_BODY_MAX,
   PREVIEW_TEXT_MAX,
+  SINGPASS_RETENTION_DAYS,
   TEST_SEND_MAX_ADDRESSES,
   type CampaignDraft,
   type CampaignListPage,
@@ -29,11 +30,16 @@ const signedIn: AccessPolicy = (_i, req) => !!req.user;
 // D-065: name 1 to 100 characters after trimming (legacy allowed 255, campaign.routes.ts:31).
 // Postgres text can't hold NUL, so it's a 400 rather than a 500 (SA-20).
 const noNul = (s: string) => !s.includes('\u0000');
-const createBody = z.strictObject({
-  name: z.string().trim().min(1).max(CAMPAIGN_NAME_MAX).refine(noNul, 'Campaign names cannot contain NUL characters'),
-  // 'singpass' (ADR 0006) is creatable from S-144; until then only standard.
-  kind: z.enum(['standard']),
-});
+const retentionDays = z.union(SINGPASS_RETENTION_DAYS.map((d) => z.literal(d)) as [z.ZodLiteral<30>, z.ZodLiteral<90>, z.ZodLiteral<365>, z.ZodLiteral<730>]);
+const createBody = z
+  .strictObject({
+    name: z.string().trim().min(1).max(CAMPAIGN_NAME_MAX).refine(noNul, 'Campaign names cannot contain NUL characters'),
+    // The type is fixed at create (SA-66 §3.1); a Singpass-verified one has an expiry choice, 1 year if none (D-186).
+    kind: z.enum(['standard', 'singpass']),
+    singpassRetentionDays: retentionDays.optional(),
+  })
+  .refine((b) => b.kind === 'singpass' || b.singpassRetentionDays === undefined, 'Only Singpass-verified campaigns have an expiry');
+const retentionBody = z.strictObject({ retentionDays });
 const listQuery = z.strictObject({
   q: z.string().max(200).refine(noNul).optional(),
   status: z.enum([...CAMPAIGN_STATUSES, 'attention']).optional(),
@@ -168,6 +174,16 @@ export function campaignRoutes(
     params: idParam('campaignId'), query: noQuery, body: bccBody,
     handler: async ({ params, body }, req, res) => {
       await campaigns.setBccMe(db, { id: params.campaignId, ownerId: req.user!.id, bccMe: body.bccMe });
+      res.json(body);
+    },
+  });
+
+  // How long a Singpass-verified campaign's messages can be opened, until sending starts (ADR 0006 §7); audited.
+  route(app, {
+    method: 'put', path: '/api/campaigns/:campaignId/singpass-retention', auth: 'session', access: ownCampaign,
+    params: idParam('campaignId'), query: noQuery, body: retentionBody,
+    handler: async ({ params, body }, req, res) => {
+      await campaigns.setSingpassRetention(db, { id: params.campaignId, ownerId: req.user!.id, retentionDays: body.retentionDays, ip: req.ip ?? null });
       res.json(body);
     },
   });

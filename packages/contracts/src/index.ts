@@ -27,6 +27,16 @@ export type CampaignStatusFilter = CampaignStatus | 'attention';
 export interface CreateCampaignBody {
   name: string;
   kind: CampaignKind;
+  /** Singpass-verified only (ADR 0006 §7): how long each message can be opened, from when sending starts. */
+  singpassRetentionDays?: SingpassRetentionDays;
+}
+/** D-186: 30 days, 90 days, 1 year (the default) or 2 years. */
+export const SINGPASS_RETENTION_DAYS = [30, 90, 365, 730] as const;
+export type SingpassRetentionDays = (typeof SINGPASS_RETENTION_DAYS)[number];
+export const SINGPASS_RETENTION_DEFAULT: SingpassRetentionDays = 365;
+/** PUT /api/campaigns/:campaignId/singpass-retention: changeable until sending starts (ADR 0006 §7). */
+export interface SingpassRetentionBody {
+  retentionDays: SingpassRetentionDays;
 }
 /** PUT /api/campaigns/:campaignId/name (D-096): a draft write under the version check, like the message. */
 export interface RenameBody {
@@ -94,6 +104,11 @@ export interface CampaignDraft {
   filesOrigin: string;
   officerEmail: string;
   lastTest: LastTest;
+  /**
+   * Singpass-verified campaigns (ADR 0006 §7): the retention, and once sending has started the last full day (SGT,
+   * `YYYY-MM-DD`) each message can be opened; null for a standard campaign.
+   */
+  singpass: { retentionDays: SingpassRetentionDays; openUntil: string | null } | null;
 }
 /** Any subset of the message, with the version it was based on. */
 export type SaveMessageBody = Partial<CampaignMessage> & { version: number };

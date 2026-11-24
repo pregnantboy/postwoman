@@ -11,6 +11,8 @@ import {
   type CreatedCampaign,
   type RenamedCampaign,
   type SavedMessage,
+  SINGPASS_RETENTION_DEFAULT,
+  type SingpassRetentionDays,
 } from '@postwoman/contracts';
 import { emailTemplateClient, TemplateError } from '@postwoman/templating';
 import * as admin from '../admin/index.js';
@@ -41,12 +43,13 @@ export async function ownsCampaign(db: DbWriter, id: number, userId: number): Pr
  */
 export function createCampaign(
   db: DbWriter,
-  input: { owner: { id: number; email: string }; name: string; kind: CampaignKind; ip: string | null },
+  input: { owner: { id: number; email: string }; name: string; kind: CampaignKind; singpassRetentionDays?: SingpassRetentionDays; ip: string | null },
 ): Promise<CreatedCampaign> {
+  const singpassRetentionDays = input.kind === 'singpass' ? (input.singpassRetentionDays ?? SINGPASS_RETENTION_DEFAULT) : null;
   return withTx(db, async (tx) => {
     const [row] = await tx
       .insert(campaigns)
-      .values({ ownerUserId: input.owner.id, name: input.name, kind: input.kind, status: 'draft', targetType: 'import' })
+      .values({ ownerUserId: input.owner.id, name: input.name, kind: input.kind, singpassRetentionDays, status: 'draft', targetType: 'import' })
       .returning({ id: campaigns.id, name: campaigns.name, kind: campaigns.kind, version: campaigns.version });
     const created = row! as CreatedCampaign;
     await tx.insert(emailTemplates).values({ campaignId: created.id, replyTo: input.owner.email });
@@ -142,6 +145,8 @@ export interface Draft {
   message: CampaignMessage;
   /** The last test as stored (SA-23 P-7, P-15); its status against the message is testStatus(). */
   lastTest: { hash: string | null; sentAt: Date | null; to: string[]; rowNo: number | null };
+  /** Singpass-verified: retention and, once sending started, the last full SGT day messages open (ADR 0006 §7). */
+  singpass: { retentionDays: SingpassRetentionDays; openUntil: string | null } | null;
 }
 
 /** The draft for the editor, on the writer (arch §5.4: editor load and version check). */
@@ -165,14 +170,18 @@ export async function getDraft(db: DbWriter, id: number, ownerId: number): Promi
       lastTestSentAt: campaigns.lastTestSentAt,
       lastTestTo: campaigns.lastTestTo,
       lastTestRowNo: campaigns.lastTestRowNo,
+      retentionDays: campaigns.singpassRetentionDays,
+      // The last full day in SGT (singpass/expiry.ts expires them from 00:00 the day after).
+      openUntil: sql<string | null>`to_char((${campaigns.sentAt} AT TIME ZONE 'Asia/Singapore')::date + ${campaigns.singpassRetentionDays}, 'YYYY-MM-DD')`,
     })
     .from(campaigns)
     .leftJoin(emailTemplates, eq(emailTemplates.campaignId, campaigns.id))
     .where(and(eq(campaigns.id, id), eq(campaigns.ownerUserId, ownerId), isNull(campaigns.deletedAt)));
   if (!row) return null;
-  const { fromName, subject, previewText, bodyHtml, replyTo, lastTestSentHash, lastTestSentAt, lastTestTo, lastTestRowNo, ...c } = row;
+  const { fromName, subject, previewText, bodyHtml, replyTo, lastTestSentHash, lastTestSentAt, lastTestTo, lastTestRowNo, retentionDays, openUntil, ...c } = row;
   return {
-    ...(c as Omit<Draft, 'message' | 'lastTest'>),
+    ...(c as Omit<Draft, 'message' | 'lastTest' | 'singpass'>),
+    singpass: c.kind === 'singpass' && retentionDays ? { retentionDays: retentionDays as SingpassRetentionDays, openUntil } : null,
     message: { fromName, subject, previewText, bodyHtml, replyTo },
     lastTest: { hash: lastTestSentHash, sentAt: lastTestSentAt, to: lastTestTo ?? [], rowNo: lastTestRowNo },
   };
@@ -421,5 +430,20 @@ export function duplicateCampaign(
       details: { kind: created.kind, duplicatedFrom: input.id },
     });
     return created;
+  });
+}
+
+/**
+ * How long a Singpass-verified campaign's messages can be opened (ADR 0006 §7, D-186): changeable until sending starts,
+ * so while it's a draft or scheduled; fixed after. Audited. The caller has checked ownership.
+ */
+export async function setSingpassRetention(db: DbWriter, input: { id: number; ownerId: number; retentionDays: SingpassRetentionDays; ip: string | null }): Promise<void> {
+  await withTx(db, async (tx) => {
+    const [c] = (await tx.execute(sql`SELECT kind, status FROM campaigns WHERE id = ${input.id} AND owner_user_id = ${input.ownerId} AND deleted_at IS NULL FOR NO KEY UPDATE`)).rows as { kind: string; status: string }[];
+    if (!c) throw new AppError(404, 'not_found', 'Not found');
+    if (c.kind !== 'singpass') throw new AppError(400, 'not_singpass', 'Only Singpass-verified campaigns have this setting');
+    if (c.status !== 'draft' && c.status !== 'scheduled') throw new AppError(409, 'not_editable', 'It can be changed only until sending starts');
+    await tx.execute(sql`UPDATE campaigns SET singpass_retention_days = ${input.retentionDays} WHERE id = ${input.id}`);
+    await admin.audit(tx, { action: 'campaign.singpass_retention_set', actorUserId: input.ownerId, actorIp: input.ip, resourceType: 'campaign', resourceId: input.id, details: { retentionDays: input.retentionDays } });
   });
 }
