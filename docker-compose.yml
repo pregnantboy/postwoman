@@ -147,6 +147,9 @@ services:
     command: ['node', 'packages/testkit/dist/fake-singpass-main.js']
     environment:
       FAKE_SINGPASS_ISSUER: http://localhost:8006
+      # The local unlock (the api, UNLOCK_IN_API) as the registered client; its keys are made at each api start.
+      FAKE_SINGPASS_CLIENT_JWKS_URI: http://api:3000/.well-known/jwks.json
+      FAKE_SINGPASS_REDIRECT_URIS: http://localhost:3000/p/callback
     ports: ['127.0.0.1:8006:8006']
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:8006/.well-known/openid-configuration').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
@@ -187,11 +190,18 @@ services:
       # CSV uploads (infra.md §1.1): presigned URLs are signed for the host the browser reaches.
       S3_ENDPOINT: http://s3:8333
       S3_PRESIGN_ENDPOINT: http://localhost:8333
+      # Locally the api also serves unlock's /p routes (S-146; refused in production, where the ALB sends them to unlock),
+      # with the fake KMS as `unlock` and the fake Singpass, which the browser knows as localhost:8006.
+      UNLOCK_IN_API: 'true'
+      KMS_ENDPOINT: http://kms:8007
+      SINGPASS_FETCH_REWRITE: http://localhost:8006=http://fake-singpass:8006
     ports: ['127.0.0.1:${API_HOST_PORT:-3000}:3000']
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       ses: { condition: service_healthy }
+      kms: { condition: service_healthy }
+      fake-singpass: { condition: service_healthy }
       s3-init: { condition: service_completed_successfully } # one-shots need a dependent, or `up --wait` fails
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

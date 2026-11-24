@@ -15,6 +15,7 @@ import { sendRoutes } from './send.js';
 import { transactionalRoutes } from './transactional.js';
 import { serveSpa } from './spa.js';
 import { unsubscribeRoutes } from './unsubscribe.js';
+import { unlockRoutes, type UnlockDeps } from './unlock/routes.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
@@ -36,6 +37,7 @@ export function createApp({
   files,
   jobs,
   spa,
+  unlock,
   routes,
 }: {
   logger: Logger;
@@ -46,6 +48,8 @@ export function createApp({
   jobs?: JobsQueue;
   spa?: { dir: string; uploadsOrigin?: string; filesUploadOrigin?: string };
   routes?: (app: Express) => void;
+  /** The citizen Singpass routes (S-146): the unlock service's own app, or the api's locally (UNLOCK_IN_API). */
+  unlock?: UnlockDeps;
 }): Express {
   const app = express();
   // req.ip is the client, not the ALB, so per-IP limits and audit IPs are real (SA F6).
@@ -113,6 +117,7 @@ export function createApp({
       links: { contact: auth.config.CONTACT_URL, terms: auth.config.TERMS_URL, privacy: auth.config.PRIVACY_URL },
     });
   }
+  if (unlock) unlockRoutes(app, unlock);
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.
   if (spa) app.use(...serveSpa(spa.dir));

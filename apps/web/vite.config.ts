@@ -24,7 +24,8 @@ export default defineConfig({
   server: {
     // /unsubscribe: the citizen page and one-click POST are the api's (D-147 (1)), so fake-inbox links work on the dev port.
     // /a: file download links (S-036, `APP_ORIGIN/a/<id>`), so they reach the api rather than the SPA fallback.
-    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/'].map((path) => [path, process.env.API_PROXY_TARGET ?? 'http://localhost:3000'])),
+    // /p and /.well-known: the citizen's Singpass pages, which the api serves locally (S-146, UNLOCK_IN_API).
+    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/', '^/p(/|\\?|$)', '/.well-known/'].map((path) => [path, process.env.API_PROXY_TARGET ?? 'http://localhost:3000'])),
     watch: { ignored: ['**/test-results*/**', '**/playwright-report/**', '**/ux-review/**', '**/storybook-static/**'] },
   },
 });

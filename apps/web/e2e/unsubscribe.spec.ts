@@ -11,7 +11,7 @@ const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTag
 const dir = 'ux-review';
 const asset = (name: string) => readFileSync(new URL(`../../api/public/unsubscribe/${name}`, import.meta.url));
 const CSP = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-const STATES: PageState[] = ['landing', 'already', 'unsubscribed', 'reason-none', 'reason-error', 'reason-thanks', 'reason-failed', 'subscribed', 'back-failed', 'error', 'load-failed', 'invalid', 'rate-limited', 'test', 'singpass-test'];
+const STATES: PageState[] = ['landing', 'already', 'unsubscribed', 'reason-none', 'reason-error', 'reason-thanks', 'reason-failed', 'subscribed', 'back-failed', 'error', 'load-failed', 'invalid', 'rate-limited', 'test'];
 const links = { contact: 'https://go.gov.sg/postman-contact-us', terms: 'https://go.gov.sg/postman-legal-tnc', privacy: 'https://go.gov.sg/postman-privacy' };
 
 /** Serves one state at /unsubscribe?t=…; a form POST answers `next` (the api's next state). */

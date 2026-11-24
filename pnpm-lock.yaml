@@ -44,6 +44,9 @@ importers:
       '@postwoman/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@postwoman/templating':
+        specifier: workspace:*
+        version: link:../../packages/templating
       busboy:
         specifier: ^1.6.0
         version: 1.6.0
@@ -53,6 +56,12 @@ importers:
       helmet:
         specifier: ^8.3.0
         version: 8.3.0
+      jose:
+        specifier: ^6.2.18
+        version: 6.2.18
+      openid-client:
+        specifier: ^6.9.1
+        version: 6.9.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0

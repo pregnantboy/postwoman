@@ -28,6 +28,8 @@ export interface FakeSingpassIdentity {
   account_type: string;
   identity_coi: string;
   acr: string;
+  /** Delegation (Singpass's `act`, "currently unused"): set to log in as someone acting for another (ADR 0006 Q-S4). */
+  act?: string;
 }
 
 export const LOA_2 = 'urn:singpass:authentication:loa:2';
@@ -57,6 +59,8 @@ ${field('identity_number', 'NRIC or FIN', '')}
 ${field('account_type', 'Account type', 'standard')}
 ${field('identity_coi', 'Identity country', 'SG')}
 ${field('acr', 'acr', LOA_2)}
+${field('act', 'Acting for (delegation, leave empty)', '')}
+${field('error', 'Or end with this error (server_error, temporarily_unavailable, access_denied)', '')}
 <button>Log in</button></form>`;
 }
 
@@ -80,7 +84,7 @@ export async function createFakeSingpass({ issuer, clients }: { issuer: string; 
     })),
     scopes: ['openid', 'user.identity'],
     // acr and amr ride on openid, so every ID token has them as Singpass's do.
-    claims: { openid: ['sub', 'sub_type', 'acr', 'amr'], 'user.identity': ['sub_attributes'] },
+    claims: { openid: ['sub', 'sub_type', 'acr', 'amr', 'act'], 'user.identity': ['sub_attributes'] },
     // Singpass puts sub_attributes in the ID token; Login apps never call userinfo.
     conformIdTokenClaims: false,
     acrValues: ACRS,
@@ -102,13 +106,16 @@ export async function createFakeSingpass({ issuer, clients }: { issuer: string; 
       idTokenEncryptionEncValues: ['A256CBC-HS512', 'A256GCM'],
     },
     pkce: { required: () => true },
+    // The relying party's jwks_uri is on localhost or the compose network, which oidc-provider's SSRF guard refuses. A
+    // local fake fetches only the JWKS it was configured with, so the guard (a custom dispatcher) is dropped here.
+    fetch: (url, init) => globalThis.fetch(url, { ...init, dispatcher: undefined } as RequestInit),
     ttl: { PushedAuthorizationRequest: 60, AuthorizationCode: 60, IdToken: 600, AccessToken: 600, Interaction: 600, Session: 600, Grant: 600 },
     interactions: { url: (_ctx, interaction) => `/interaction/${interaction.uid}` },
     async findAccount(_ctx, sub): Promise<Account | undefined> {
       const person = people.get(sub);
       if (!person) return undefined;
       const { identity_number, account_type, identity_coi } = person;
-      return { accountId: sub, claims: () => ({ sub, sub_type: 'user', sub_attributes: { account_type, identity_number, identity_coi } }) };
+      return { accountId: sub, claims: () => ({ sub, sub_type: 'user', sub_attributes: { account_type, identity_number, identity_coi }, ...(person.act && { act: { sub: person.act } }) }) };
     },
   });
   provider.proxy = issuer.startsWith('https:');
@@ -121,11 +128,15 @@ export async function createFakeSingpass({ issuer, clients }: { issuer: string; 
       return res.end(loginPage(details.uid, String(details.params.client_id)));
     }
     const form = await formBody(req);
+    // A login that ends in Singpass's error redirect instead (server_error, temporarily_unavailable, or a cancel).
+    const error = form.get('error');
+    if (error) return provider.interactionFinished(req, res, { error, error_description: 'fake Singpass' }, { mergeWithLastSubmission: false });
     const person: FakeSingpassIdentity = {
       identity_number: form.get('identity_number') ?? '',
       account_type: form.get('account_type') || 'standard',
       identity_coi: form.get('identity_coi') || 'SG',
       acr: form.get('acr') || LOA_2,
+      act: form.get('act') || undefined,
     };
     const accountId = subFor(person.identity_number);
     people.set(accountId, person);

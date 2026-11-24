@@ -120,8 +120,8 @@ test('create a Singpass-verified campaign, write the private message, upload it,
 const sql = (text: string) =>
   execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 
-test('S-151: after sending, the status page counts who opened and lists them by email, never the NRIC or link', async ({ page }) => {
-  test.setTimeout(120_000);
+/** Signs in, creates, writes, uploads and sends a Singpass campaign to ann, bob and cat (+tag); ends on its status page. */
+async function sentSingpass(page: Page) {
   await signIn(page);
   await page.getByRole('button', { name: 'Create campaign' }).click();
   const create = page.getByRole('dialog', { name: 'Create a campaign' });
@@ -152,6 +152,12 @@ test('S-151: after sending, the status page counts who opened and lists them by 
   await dialog.getByRole('button', { name: 'Send to 3 recipients' }).click();
   await expect(page.locator('#run-h')).toHaveText('Sent to 3 of 3', { timeout: 60_000 });
 
+  return { name, tag };
+}
+
+test('S-151: after sending, the status page counts who opened and lists them by email, never the NRIC or link', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { name, tag } = await sentSingpass(page);
   const opened = page.getByRole('region', { name: 'Opened' });
   await expect(opened).toContainText('0 of 3 opened');
   await expect(opened).toContainText('Nobody has opened theirs yet.');
@@ -211,4 +217,36 @@ test('S-153: an uploaded image in the private message holds the upload while it 
   await page.keyboard.type('Dear {{name}}, here is your payslip.');
   await expect(sheet(page)).not.toContainText('has a virus');
   await expect(sheet(page).getByRole('button', { name: 'Upload 1 message' })).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+});
+
+test('S-146: a citizen opens the link in their email by logging in with Singpass; anyone else is told it isn\'t theirs', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const { tag } = await sentSingpass(page);
+  const messages = (await (await fetch(`${process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005'}/messages`)).json()) as { to: string[]; html: string }[];
+  const linkFor = (who: string) => /(https?:\/\/[^\s"<]+\/p\?id=[0-9a-f-]+)/.exec(messages.find((m) => m.to.includes(`${who}+${tag}@example.com`))!.html)![1]!.replace(/&amp;/g, '&');
+
+  const citizen = await (await browser.newContext()).newPage();
+  await citizen.goto(linkFor('bob'));
+  await expect(citizen.getByRole('heading', { level: 1, name: 'Log in with Singpass to open your message' })).toBeVisible();
+  await expect(citizen.getByText('No Singpass? Contact the agency that sent you the email.')).toBeVisible();
+  await axe(citizen);
+  await shot(citizen, 'open-login');
+  await citizen.getByRole('button', { name: 'Log in with Singpass' }).click();
+  // The fake Singpass's own form stands in for the Singpass app (S-142).
+  await citizen.getByRole('textbox', { name: 'NRIC or FIN' }).fill('S0000001B');
+  await citizen.getByRole('button', { name: 'Log in' }).click();
+  await expect(citizen.getByText('You’re logged in. For the next 15 minutes')).toBeVisible();
+  await expect(citizen.frameLocator('#frame').getByText('Dear Bob, here is your payslip.')).toBeVisible();
+  await expect(citizen.getByText(/You can open this message until the end of \d{1,2} \w{3} \d{4}\./)).toBeVisible();
+  await axe(citizen);
+  await shot(citizen, 'open-message');
+
+  // Still logged in: Cat's link isn't Bob's, and says so without naming anyone.
+  await citizen.goto(linkFor('cat'));
+  await expect(citizen.getByRole('heading', { level: 1, name: 'This message wasn’t sent to this Singpass account' })).toBeVisible();
+  await expect(citizen.locator('body')).not.toContainText('cat+');
+  await axe(citizen);
+  await shot(citizen, 'open-notsent');
+  await citizen.getByRole('button', { name: 'Log out' }).click();
+  await expect(citizen.getByRole('heading', { level: 1, name: 'Log in with Singpass to open your message' })).toBeVisible();
 });

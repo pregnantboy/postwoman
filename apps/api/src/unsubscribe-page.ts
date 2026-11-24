@@ -19,9 +19,7 @@ export type PageState =
   | 'load-failed'
   | 'invalid'
   | 'rate-limited'
-  | 'test'
-  /** `/p/test`, where a Singpass-verified campaign's test email links (S-147, ADR 0006 §8, UX-73 `test`). */
-  | 'singpass-test';
+  | 'test';
 
 export interface PageModel {
   state: PageState;
@@ -54,7 +52,6 @@ const TITLES: Record<PageState, string> = {
   invalid: 'This link doesn’t work',
   'rate-limited': 'Too many tries',
   test: 'This is a test email',
-  'singpass-test': 'Log in with Singpass to open your message',
 };
 
 const ERROR_ICON =
@@ -151,16 +148,6 @@ ${url ? `<a class="btn btn--primary btn--lg btn--block" href="${escape(url)}">Tr
 <h1>This is a test email</h1>
 <div class="note">${INFO_ICON}<p>Unsubscribe links in test emails don’t change anything.</p></div>
 </div>`;
-    case 'singpass-test':
-      // What a citizen sees before login, with the test note; the button does nothing here (UX-73 singpass-open.html `test`).
-      return `<div class="card">
-<div class="note" role="note">${INFO_ICON}<p><strong>This is a test page.</strong> In the real email, this link opens a page like this one. The person logs in with Singpass and sees only their own message. Tests never open a real message.</p></div>
-<h1>Log in with Singpass to open your message</h1>
-<p>Only the person this message was sent to can open it.</p>
-<button class="btn btn--primary btn--lg btn--block" type="button" aria-disabled="true" aria-describedby="test-why">Log in with Singpass</button>
-<p class="muted small" id="test-why">Not available on the test page.</p>
-<p>No Singpass? Contact the agency that sent you the email.</p>
-</div>`;
     default: {
       // unsubscribed, already, the reason states and back-failed: one card.
       const s = m.state;
@@ -185,12 +172,12 @@ const PANEL = `<div class="masthead__panel">
 <p><strong>Secure websites use HTTPS</strong>Look for a lock or https:// as an added precaution. Share sensitive information only on official, secure websites.</p>
 </div>`;
 
-/** One state as a full page. */
-export function renderPage(m: PageModel): string {
+/** The citizen page shell (masthead, wordmark, footer) around one card; unlock's Singpass pages use it too (S-146). */
+export function shell(p: { title: string; state: string; css: string; links: PageModel['links']; card: string; tagline?: boolean; script?: string; wide?: boolean }): string {
   const links = [
-    ['Contact us', m.links.contact],
-    ['Terms of Use', m.links.terms],
-    ['Privacy Policy', m.links.privacy],
+    ['Contact us', p.links.contact],
+    ['Terms of Use', p.links.terms],
+    ['Privacy Policy', p.links.privacy],
     ['Report Vulnerability', 'https://www.tech.gov.sg/report-vulnerability/'],
   ]
     .map(([label, href]) => `<a href="${escape(href!)}">${label}</a>`)
@@ -201,19 +188,19 @@ export function renderPage(m: PageModel): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${TITLES[m.state]} - Postman</title>
-<link rel="stylesheet" href="${escape(m.css)}">
-</head>
-<body data-state="${m.state}">
+<title>${p.title} - Postman</title>
+<link rel="stylesheet" href="${escape(p.css)}">
+${p.script ? `<script type="module" src="${escape(p.script)}"></script>\n` : ''}</head>
+<body data-state="${escape(p.state)}">
 <a class="skip" href="#main">Skip to main content</a>
 <header class="masthead">
 <div class="container"><details class="masthead__how"><summary><span class="masthead__id"><img src="/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span><span class="masthead__link">How to identify <span aria-hidden="true">▾</span></span></summary>${PANEL}</details></div>
 </header>
 <main id="main" class="so">
-<div class="so__col">
+<div class="so__col${p.wide ? ' so__col--wide' : ''}">
 <p class="wordmark so__mark">${MARK}Postman</p>
-${card(m)}
-<p class="tagline muted">Postman is how Singapore government agencies email the public.</p>
+${p.card}
+${p.tagline === false ? '' : '<p class="tagline muted">Postman is how Singapore government agencies email the public.</p>'}
 </div>
 </main>
 <footer class="footer">
@@ -222,4 +209,9 @@ ${card(m)}
 </body>
 </html>
 `;
+}
+
+/** One state as a full page. */
+export function renderPage(m: PageModel): string {
+  return shell({ title: TITLES[m.state], state: m.state, css: m.css, links: m.links, card: card(m) });
 }

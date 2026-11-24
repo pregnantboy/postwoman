@@ -54,8 +54,30 @@ describe('loadConfig', () => {
     ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, SES_CONFIGURATION_SET_TX_TRACKING, SES_CONFIGURATION_SET_TX_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, GUIDE_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
     ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, FILES_PUBLIC_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
+    ['unlock', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, SINGPASS_ISSUER, SINGPASS_CLIENT_ID, SINGPASS_CLIENT_JWKS, SINGPASS_ENV, CITIZEN_SESSION_KEY, FILES_PUBLIC_ORIGIN'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
+  });
+
+  it('production unlock refuses the fake KMS, the fake Singpass rewrite and local keys; the api refuses serving unlock (S-146)', () => {
+    const unlock = {
+      NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', DB_OPTIONS: '-c statement_timeout=30s', REDIS_URL: 'rediss://app:pw@r:6379',
+      APP_ORIGIN: 'https://postman.gov.sg', CONTACT_URL: 'https://go.gov.sg/postman-contact-us', TERMS_URL: 'https://go.gov.sg/t', PRIVACY_URL: 'https://go.gov.sg/p', TRUST_PROXY_HOPS: '1',
+      KMS_MSG_KEY_ARN: 'arn:aws:kms:ap-southeast-1:444455556666:alias/pw-prod-msg', KMS_MAC_KEYS: '1=arn:aws:kms:ap-southeast-1:444455556666:alias/pw-prod-nric-mac',
+      SINGPASS_ISSUER: 'https://id.singpass.gov.sg/fapi', SINGPASS_CLIENT_ID: 'abc', SINGPASS_CLIENT_JWKS: '{"keys":[]}', SINGPASS_ENV: 'production',
+      CITIZEN_SESSION_KEY: Buffer.alloc(32, 9).toString('base64'), FILES_PUBLIC_ORIGIN: 'https://files.postman.gov.sg',
+    };
+    expect(loadConfig(unlock, 'unlock').SINGPASS_ENV).toBe('production');
+    for (const [key, value] of [
+      ['KMS_ENDPOINT', 'http://kms:8007'],
+      ['KMS_MSG_KEY_ARN', 'arn:aws:kms:ap-southeast-1:000000000000:alias/pw-local-msg'],
+      ['KMS_MAC_KEYS', '1=arn:aws:kms:ap-southeast-1:000000000000:alias/pw-local-nric-mac'],
+      ['SINGPASS_FETCH_REWRITE', 'http://localhost:8006=http://fake-singpass:8006'],
+      ['SINGPASS_ISSUER', 'http://localhost:8006'],
+    ] as const) {
+      expect(() => loadConfig({ ...unlock, [key]: value }, 'unlock'), key).toThrow(`Invalid config: ${key}`);
+    }
+    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL, UNLOCK_IN_API: 'true' }, 'api')).toThrow(/UNLOCK_IN_API/);
   });
 
   it('production worker and migrate boot without the api-only keys', () => {

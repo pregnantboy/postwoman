@@ -107,13 +107,6 @@ export function unsubscribeRoutes(
     handler: (_input, _req, res) => page(res, 200, { state: 'test' }),
   });
 
-  // Singpass-verified test emails link here (S-147, ADR 0006 §8): fixed, nothing read or written, the same page shell.
-  // `unlock` serves /p/* once it exists (S-146); until then the api answers this one path.
-  route(app, {
-    method: 'get', path: '/p/test', auth: 'public', access: publicAccess, params: noParams, query: anyQuery, body: noBody,
-    handler: (_input, _req, res) => page(res, 200, { state: 'singpass-test' }),
-  });
-
   route(app, {
     method: 'get', path: '/unsubscribe', auth: 'public', access: publicAccess, params: noParams, query: anyQuery, body: noBody,
     handler: async ({ query }, req, res) => {

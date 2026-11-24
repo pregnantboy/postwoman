@@ -191,13 +191,6 @@ describe('/unsubscribe (S-070)', () => {
 
   it('/unsubscribe/test is a fixed page that writes nothing; other /unsubscribe paths are not the SPA', async () => {
     expect(await state(await fetch(`${base}/unsubscribe/test`))).toEqual([200, 'test']);
-    // S-147: where a Singpass-verified test email's link goes; nothing to log in to, nothing read or written.
-    const sp = await fetch(`${base}/p/test`);
-    expect(sp.headers.get('content-security-policy')).toContain("default-src 'none'");
-    const html = await sp.text();
-    expect([sp.status, /data-state="([^"]+)"/.exec(html)?.[1]]).toEqual([200, 'singpass-test']);
-    expect(html).toContain('This is a test page.');
-    expect(html).toContain('aria-disabled="true" aria-describedby="test-why">Log in with Singpass</button>');
     expect((await fetch(`${base}/unsubscribe/v2`)).status).toBe(404);
     expect(await active()).toEqual([]);
   });

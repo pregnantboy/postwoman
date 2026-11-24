@@ -106,3 +106,19 @@ export async function opensRows(db: DbWriter, campaignId: number, filter: OpensF
     }
   })();
 }
+
+/** The message behind a link, for unlock's open (ADR 0006 §6): its ids, MAC, ciphertext and the last full SGT day it opens. */
+export async function messageByLink(db: DbWriter, linkId: string) {
+  const [row] = (
+    await db.execute(sql`
+      SELECT m.id, m.link_id, m.mac_key, m.id_mac, m.ciphertext, m.wrapped_key,
+        to_char((c.sent_at AT TIME ZONE 'Asia/Singapore')::date + c.singpass_retention_days, 'FMDD Mon YYYY') AS open_until
+      FROM singpass_messages m JOIN campaigns c ON c.id = m.campaign_id WHERE m.link_id = ${linkId}`)
+  ).rows as { id: string; link_id: string; mac_key: number; id_mac: Buffer; ciphertext: Buffer | null; wrapped_key: Buffer | null; open_until: string | null }[];
+  return row ?? null;
+}
+
+/** §6a: the first open, set once; a second open changes nothing (and the 0019 trigger refuses a rewrite). */
+export async function recordFirstOpen(db: DbWriter, id: number | string): Promise<void> {
+  await db.execute(sql`UPDATE singpass_messages SET first_opened_at = now() WHERE id = ${id} AND first_opened_at IS NULL`);
+}

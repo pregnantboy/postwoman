@@ -7,6 +7,8 @@ import { parseTokenKeys } from './suppression/token.js';
 const LOCAL_TOKEN_KEYS = '1:bG9jYWwtb25seS11bnN1YnNjcmliZS10b2tlbi1rZXk=';
 // The fake KMS's account and region (packages/testkit/src/fake-kms.ts): local-only, refused in production.
 const LOCAL_KMS = 'arn:aws:kms:ap-southeast-1:000000000000';
+// The citizen session and binding cookies' key locally (ADR 0006 §6): 32 bytes, base64. Refused in production.
+const LOCAL_CITIZEN_SESSION_KEY = Buffer.from('local-only-citizen-session-key!!').toString('base64');
 const validTokenKeys = (v: string) => {
   try {
     return !!parseTokenKeys(v);
@@ -126,6 +128,23 @@ const schema = z.object({
   SQS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
   OTP_HMAC_KEY: z.string().min(16).default('local-only-otp-hmac-key'),
+  // Singpass Login for the unlock service (ADR 0006 §6, S-146). Locally the fake Singpass (S-142) in compose.
+  SINGPASS_ISSUER: z.url({ protocol: /^https?$/ }).default('http://localhost:8006'),
+  SINGPASS_CLIENT_ID: z.string().min(1).default('postwoman-local'),
+  // The private JWKS registered with Singpass (one `sig`, one `enc` key, Secrets Manager). Unset locally: keys are made at start.
+  SINGPASS_CLIENT_JWKS: z.string().optional(),
+  // `staging` alone accepts acr loa:1 (password only), which Singpass issues only there (ADR §6 step 4).
+  SINGPASS_ENV: z.enum(['local', 'staging', 'production']).default('local'),
+  // Local only: `<from origin>=<to origin>` for the server's own calls, so a container reaches the fake Singpass the
+  // browser knows as localhost (compose: http://localhost:8006=http://fake-singpass:8006). The issuer stays as named.
+  SINGPASS_FETCH_REWRITE: z.string().regex(/^https?:\/\/[^=\s]+=https?:\/\/\S+$/).optional(),
+  // AES-256-GCM key for the sealed citizen cookies (§6), base64 of 32 bytes; only the unlock role reads it.
+  CITIZEN_SESSION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'base64 of 32 bytes')
+    .default(LOCAL_CITIZEN_SESSION_KEY),
+  // Local only: the api also serves unlock's routes (/p, /.well-known/jwks.json), as the ALB sends them to unlock in AWS.
+  UNLOCK_IN_API: z.stringbool().default(false),
   // Unsubscribe token keys (S-070, SA-53 §3): `<id>:<base64 32 bytes>`, comma-separated; the highest id mints,
   // every id verifies, so rotating adds an id and keeps the old. api and every worker task. The default is local only.
   UNSUBSCRIBE_TOKEN_KEYS: z.string().refine(validTokenKeys, 'expected <id 1-255>:<base64 32 bytes>, comma-separated').default(LOCAL_TOKEN_KEYS),
@@ -140,15 +159,15 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 const POSTMAN_SENDER = 'info@mail.postman.gov.sg'; // D-099
-export type Service = 'api' | 'worker' | 'migrate';
+export type Service = 'api' | 'worker' | 'migrate' | 'unlock';
 
 // TLS can be off only outside AWS (S-007); local-only defaults can't reach production. Each
 // service is checked only for what it uses, since one image runs all three (IE-16).
 const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env: NodeJS.ProcessEnv) => boolean }[] = [
-  { key: 'DB_SSL_ROOT_CERT', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
+  { key: 'DB_SSL_ROOT_CERT', services: ['api', 'worker', 'migrate', 'unlock'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
   // else no statement or transaction timeout (infra §3)
-  { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate'], ok: (c) => !!c.DB_OPTIONS },
-  { key: 'REDIS_URL', services: ['api', 'worker'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
+  { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate', 'unlock'], ok: (c) => !!c.DB_OPTIONS },
+  { key: 'REDIS_URL', services: ['api', 'worker', 'unlock'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   // D-099: exactly this address, so no display name, no other local part and no look-alike domain.
   { key: 'MAIL_FROM', services: ['api', 'worker'], ok: (c) => c.MAIL_FROM === POSTMAN_SENDER },
   // Required in every AWS environment; production sets `*` only once S-070 has landed (D-101 (1)).
@@ -158,14 +177,14 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'SES_CONFIGURATION_SET_TX_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_TX_TRACKING !== 'pw-local-tx-tracking' },
   { key: 'SES_CONFIGURATION_SET_TX_NO_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_TX_NO_TRACKING !== 'pw-local-tx-no-tracking' },
   // Citizens follow these links, so production must name its own https origin. worker-send puts it in every email (IE-25).
-  { key: 'APP_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
-  { key: 'CONTACT_URL', services: ['api'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
+  { key: 'APP_ORIGIN', services: ['api', 'worker', 'unlock'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
+  { key: 'CONTACT_URL', services: ['api', 'unlock'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
   // The legacy defaults are real pages, but production must choose them on purpose (D-077).
-  { key: 'TERMS_URL', services: ['api'], ok: (_c, env) => !!env.TERMS_URL },
-  { key: 'PRIVACY_URL', services: ['api'], ok: (_c, env) => !!env.PRIVACY_URL },
+  { key: 'TERMS_URL', services: ['api', 'unlock'], ok: (_c, env) => !!env.TERMS_URL },
+  { key: 'PRIVACY_URL', services: ['api', 'unlock'], ok: (_c, env) => !!env.PRIVACY_URL },
   { key: 'GUIDE_URL', services: ['api', 'worker'], ok: (_c, env) => !!env.GUIDE_URL },
   // else every officer shares the ALB's IP bucket
-  { key: 'TRUST_PROXY_HOPS', services: ['api'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
+  { key: 'TRUST_PROXY_HOPS', services: ['api', 'unlock'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
   { key: 'UNSUBSCRIBE_TOKEN_KEYS', services: ['api', 'worker'], ok: (c) => !c.UNSUBSCRIBE_TOKEN_KEYS.includes(LOCAL_TOKEN_KEYS) },
   // Local S3 stand-in settings (infra.md §1.1).
@@ -173,12 +192,21 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
   { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
   { key: 'SQS_ENDPOINT', services: ['worker'], ok: (c) => !c.SQS_ENDPOINT },
-  { key: 'KMS_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.KMS_ENDPOINT },
-  { key: 'KMS_MSG_KEY_ARN', services: ['worker'], ok: (c) => !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
-  { key: 'KMS_MAC_KEYS', services: ['worker'], ok: (c) => [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
+  // The fake KMS and its keys are local only, for every service that reaches KMS (ADR 0006 §9a).
+  { key: 'KMS_ENDPOINT', services: ['api', 'worker', 'unlock'], ok: (c) => !c.KMS_ENDPOINT },
+  { key: 'KMS_MSG_KEY_ARN', services: ['worker', 'unlock'], ok: (c) => !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
+  { key: 'KMS_MAC_KEYS', services: ['worker', 'unlock'], ok: (c) => [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
+  // Singpass Login (ADR 0006 §6): the real issuer over https, the registered keys, a real session key, no rewrite.
+  { key: 'SINGPASS_ISSUER', services: ['unlock'], ok: (c) => c.SINGPASS_ISSUER.startsWith('https://') },
+  { key: 'SINGPASS_CLIENT_ID', services: ['unlock'], ok: (c) => c.SINGPASS_CLIENT_ID !== 'postwoman-local' },
+  { key: 'SINGPASS_CLIENT_JWKS', services: ['unlock'], ok: (c) => !!c.SINGPASS_CLIENT_JWKS },
+  { key: 'SINGPASS_ENV', services: ['unlock'], ok: (c) => c.SINGPASS_ENV !== 'local' },
+  { key: 'SINGPASS_FETCH_REWRITE', services: ['unlock', 'api'], ok: (c) => !c.SINGPASS_FETCH_REWRITE },
+  { key: 'CITIZEN_SESSION_KEY', services: ['unlock'], ok: (c) => c.CITIZEN_SESSION_KEY !== LOCAL_CITIZEN_SESSION_KEY },
+  { key: 'UNLOCK_IN_API', services: ['api'], ok: (c) => !c.UNLOCK_IN_API },
   { key: 'SCANNER', services: ['worker'], ok: (c) => c.SCANNER !== 'fake' },
   // Emails carry these image URLs for years: production names its own https origin, with no path (CloudFront).
-  { key: 'FILES_PUBLIC_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
+  { key: 'FILES_PUBLIC_ORIGIN', services: ['api', 'worker', 'unlock'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
 ];
 
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. */

@@ -6,7 +6,7 @@ import { IMAGE_HOSTS } from '@postwoman/contracts';
 // may load images from and uploaded images (FILES_PUBLIC_ORIGIN, SA-67 §6.1; a path locally, hence the slash) are
 // allowed. No data: images (S-033). No Worker and no fetch now the password derivation is gone (S-149): its pages are
 // forms.
-export const unlockCsp = (filesOrigin: string) =>
+export const unlockCsp = (filesOrigin: string, singpassOrigin?: string) =>
   [
     "default-src 'none'",
     "script-src 'self'",
@@ -16,5 +16,6 @@ export const unlockCsp = (filesOrigin: string) =>
     "frame-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
-    "form-action 'self'",
+    // Log in with Singpass posts here and is sent on to Singpass: Chromium checks form-action on that redirect too.
+    `form-action 'self'${singpassOrigin ? ` ${singpassOrigin}` : ''}`,
   ].join('; ');
