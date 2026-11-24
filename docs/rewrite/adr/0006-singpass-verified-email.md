@@ -1,6 +1,6 @@
 # ADR 0006: Singpass-verified email replaces password-protected email
 
-- Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-150 (S-150 the additive Singpass migration; S-149 the held password removal).
+- Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-151 (S-150 the additive Singpass migration; S-149 the password removal; S-151 opened status, D-188).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
 - Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
@@ -137,6 +137,7 @@ singpass_messages(
   ciphertext   bytea,                   -- NULL once expired (§7)
   wrapped_key  bytea,                   -- KMS CiphertextBlob of the data key; NULL once expired
   expired_at   timestamptz,
+  first_opened_at timestamptz,         -- set once by unlock after the first successful decrypt (§6a, D-188); kept with the tombstone
   created_at   timestamptz NOT NULL DEFAULT now(),
   CHECK ((ciphertext IS NULL) = (wrapped_key IS NULL) AND (ciphertext IS NULL) = (expired_at IS NOT NULL))
 )
@@ -202,9 +203,7 @@ Infrastructure detail is infra.md §1.6 (IE-63); this section states what the de
   KMS (Q-I20). One open is exactly one `Decrypt`, and decrypt happens only after a match (§6), so `Decrypt` volume equals
   successful opens. Alarms (infra.md §1.6 b): `Decrypt` ceiling and anomaly band, any `Decrypt` by another principal, MAC call
   volume, every key change, a silent trail. CloudTrail does not record `GenerateMac`'s `Message` (the NRIC)
-  (infra.md §1.6 a), so the NRIC reaches no log. **No `audit_log` row per open** by default: CloudTrail's `Decrypt` record
-  already answers "was it opened", and a row per open in Postgres would be a record of when each citizen read their message,
-  readable in a database-only breach. An app row by internal id (infra.md §1.6 suggests one) is Q-S10 for the PM.
+  (infra.md §1.6 a), so the NRIC reaches no log. No `audit_log` row per open; the first-open time is §6a's.
 
 **Unlock service: recommended.** Run a fourth ECS service, `unlock`, from the same image as `api`, `worker-send` and `worker-jobs`,
 behind ALB path rules for `/p`, `/p/*` and `/.well-known/jwks.json`. It alone holds `Decrypt` on message keys, the Singpass client
@@ -280,8 +279,8 @@ letter) and keeps a shared-device session short. The open page has "Log out".
    the same device can log in. The page never names the sender, campaign or recipient. Decrypt is never called on this path.
 3. Match and expired (`ciphertext IS NULL`): "This message has expired. Contact the agency that sent it." Shown only to the person it
    was for, so it reveals nothing to anyone else.
-4. Match: `Decrypt` (context §5) → AES-GCM open with the AAD of §2 → re-sanitise (SA-66 §6.3 order) → frame. `KMS` failure: "We can't
-   open messages right now. Try again later." (no retry loop).
+4. Match: `Decrypt` (context §5) → AES-GCM open with the AAD of §2 → record the first open (§6a) → re-sanitise (SA-66 §6.3 order)
+   → frame. `KMS` failure: "We can't open messages right now. Try again later." (no retry loop).
 
 **States the page must handle:** logged out; Singpass unavailable (PAR failure or `temporarily_unavailable`); login not finished
 (any other callback `error`, a missing or used state, or a missing binding cookie; the docs list no cancel error, so all of these get
@@ -295,6 +294,41 @@ per 15 min. No per-message try lock: there is nothing to guess (D-023's lock goe
 
 **Metrics:** `singpass_login{result=ok|error|cancelled|refused|unavailable}`, `singpass_open{result=ok|mismatch|expired|kms_error}`.
 No ids in labels; no NRIC, MAC, state, code or token in any log line (pino already drops query strings and bodies on citizen routes).
+
+### 6a. Opened status (D-188, S-151; reverses Q-S10's "no record per open")
+
+**What is recorded.** Only the first successful open per message: `singpass_messages.first_opened_at`. Not every open, no
+`audit_log` row, no IP, no identity. Chosen over a separate opens table: one nullable column, no join, and it lives and dies with the
+row, so retention needs no rule of its own.
+
+**The write.** After `Decrypt` and the AES-GCM open succeed, `unlock` runs
+`UPDATE singpass_messages SET first_opened_at = now() WHERE id = $1 AND first_opened_at IS NULL` on the writer. It is idempotent: a
+second open changes nothing. If the write fails, the citizen still sees the message (the write is bookkeeping); the failure counts
+in `singpass_open_record_failed` and logs no id. `/p/test` never writes.
+
+**`unlock`'s database access: a narrow user, now recommended rather than optional** (infra Q-I22, D-050's two users become three;
+the human creates it, as the other two). `unlock_user` gets `SELECT` on `singpass_messages` and `campaigns`, and
+`UPDATE (first_opened_at)` on `singpass_messages` (a column-level grant), nothing else: no `INSERT`, no `DELETE`, no other table.
+Code running in `unlock` therefore can't change ciphertexts, MACs or any officer data, and the api's `server_user` login isn't
+reachable from `unlock`. The migrations that create the table add the grants (S-150, S-151). If the human declines the user,
+`unlock` uses `server_user` with the same SQL and N9 below becomes a code rule only.
+
+**What the officer sees** (campaign owner only, via `ownCampaign`): a count, "N of M opened", for the message's lifetime; and a list
+of email, opened or not, and first-opened time (SGT), on the campaign page and as a column in the delivery report and its download.
+Never an NRIC or FIN (D-180), never a link id (D-184).
+- **The emails come from the delivery data, which is deleted 30 days after the last run** (D-022, arch §5.2): the list joins
+  `singpass_messages (import_id, row_no)` to `import_rows`/`deliveries`. `singpass_messages` itself keeps no address (§3). So the
+  per-person list exists for the same 30 days as the delivery report, and the count stays for as long as the messages do. Keeping
+  emails longer would mean storing an address on each message, which §3 and D-022 rule out; that would be a new product decision.
+- The count is `count(*) FILTER (WHERE first_opened_at IS NOT NULL)` over the campaign's sent rows, read on demand.
+- `stale:import`, superseded imports and test sends are unaffected: only messages of the import a run sent can be opened.
+
+**Retention.** `first_opened_at` lives as long as the row or its tombstone: expiry (§7) keeps it, and the tombstone's deletion a year
+after expiry removes it.
+
+**What a database-only breach now exposes, in addition to §3:** for each message, whether and when it was first opened; joined to
+`import_rows`/`deliveries` within the 30 days, which email address opened which campaign's message and when. Still no message content
+(KMS), no NRIC or FIN (KMS MAC), no Singpass identity. This is the trade the human accepted in D-188.
 
 ### 7. Expiry (D-049 revisited)
 
@@ -348,7 +382,8 @@ import hooks) for nothing.
   `notifications/completion.ts` (a different meaning).
 - **Migration `0018_singpass`** (forward; `0000_init.sql`, `0015_protected.sql` and their journal and snapshot entries stay; applied
   migrations are never edited; no squash, because a forward migration is right whether or not a shared database ran 0015-0017):
-  1. **Guard (PM ruling):** if any `campaigns.kind = 'protected'` row exists, the migration **stops** with an error naming the
+  1. **Guard (PM ruling, kept by D-188):** the human has real data somewhere and is not migrating it, so if the guard fires the
+     human deletes those rows first. If any `campaigns.kind = 'protected'` row exists, the migration **stops** with an error naming the
      count and this ADR. It never converts them: their payloads are under password keys, so renamed rows would be messages nobody
      can open. The human decides what to do with real data.
   2. Drop `campaigns_kind_check` and `campaigns_protected_import_check`; re-add them for `('standard','singpass')` and
@@ -388,6 +423,8 @@ If that case arises after §9's deletions, these parts are rebuilt from git hist
   a session record written to Redis by anyone opens nothing (sessions are sealed cookies).
 - N7 Expired rows open to "expired" for the matching person and to "not sent to this account" for anyone else.
 - N8 The frame rules of SA-66 M12 still hold.
+- N9 `unlock` writes only `first_opened_at`, only once per row, only after a successful decrypt; `unlock_user` can't update any
+  other column or table; no officer view, download or export shows an NRIC, FIN or link id.
 
 ## Alternatives considered
 
@@ -438,7 +475,7 @@ Ruled in D-182: Q-S3, Q-S4, Q-S5, Q-S6, Q-S7 and Q-S10 accepted as recommended h
 - Q-S6 Row cap. 10,000 existed only for PBKDF2's cost in the browser (D-164, D-167); the import now does two KMS calls per row.
   Recommend keeping 10,000 for the first release and lifting it after a staging measurement.
 - Q-S7 Message B filled in the browser and never stored (§1).
-- Q-S10 An `audit_log` row per open (internal id, no IP, no identity), or none (recommended; CloudTrail has it) (§5).
+- Q-S10 (reversed by D-188: first-open time recorded and shown, §6a) An `audit_log` row per open (internal id, no IP, no identity), or none (recommended; CloudTrail has it) (§5).
 - Q-S8 Answered by D-179. Q-S9 Closed: the context holds the internal id only (§5).
 
 ## Verify in staging (not settled by the docs)
@@ -471,4 +508,4 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 ### Disagreements and how they were settled
 
 None left open between infra-expert and me. A2 was the only real disagreement: infra-expert dropped its relay design for this ADR's
-shape before the PM was needed. B2 set aside (D-187); Q-S2 to Q-S10 ruled (D-182, D-186). Nothing open.
+shape before the PM was needed. B2 set aside (D-187); Q-S2 to Q-S10 ruled (D-182, D-186; Q-S10 reversed by D-188, §6a). Open with infra-expert: §1.6 for `unlock_user` and the opened write.
