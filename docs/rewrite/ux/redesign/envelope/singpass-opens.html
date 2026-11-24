@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payslip, Nov 2026 - Postman</title>
+<meta name="description" content="Who opened a Singpass-verified message (UX-74, S-151, D-188): the Opened count and the list by email on the sent campaign, while sending, after stopping, and after the messages expire.">
+<meta name="states" content="opened none sending stopped expired cleared">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+<style>
+  .head h1 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); }
+  .kind { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; color: var(--color-accent); background: var(--color-accent-soft); border-radius: var(--radius-pill); padding: var(--space-3xs) var(--space-sm); }
+  .cols { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: var(--space-xl); align-items: start; margin-top: var(--space-md); }
+  .run { display: grid; gap: var(--space-md); }
+  .run__h { font-size: var(--text-2xl); }
+  .envelope { grid-template-columns: minmax(0, 1fr); }
+  .sync { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; font-size: var(--text-sm); color: var(--color-muted); margin: 0; }
+  .counts .n { text-align: right; font-weight: 600; }
+  .opens { display: grid; gap: var(--space-sm); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-lg); }
+  .opens h2 { font-size: var(--text-xl); }
+  .oc { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-xs); margin: 0; }
+  .oc strong { font-size: var(--text-5xl); letter-spacing: -0.04em; line-height: 1; }
+  .oc span { font-size: var(--text-lg); font-weight: 600; }
+  .oc__sub { margin: 0; color: var(--color-ink-2); }
+  .oc__what { margin: 0; font-size: var(--text-sm); color: var(--color-muted); padding-bottom: var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .ol { display: grid; gap: var(--space-sm); }
+  .ol__tools { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; justify-content: space-between; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 0; padding: 0; margin: 0; gap: var(--space-2xs); }
+  .seg label { cursor: pointer; } .seg input { position: absolute; opacity: 0; }
+  .seg span { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 36px; padding: 0 var(--space-sm); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-pill); font-weight: 600; font-size: var(--text-sm); background: var(--color-paper-2); }
+  .seg input:checked + span { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-accent); }
+  .seg input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .seg small { font-weight: 400; color: var(--color-ink-2); }
+  .ol__find { flex: 0 1 16rem; } .ol__find .input { width: 100%; }
+  .ol__t td { vertical-align: top; } .ol__t .em { overflow-wrap: anywhere; }
+  .ol__page { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: var(--text-sm); }
+  .dl { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; margin: 0; }
+  @media (max-width: 64rem) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) {
+    .oc strong { font-size: var(--text-4xl); }
+    .opens { padding: var(--space-md); }
+    .ol__find { flex-basis: 100%; }
+    /* the list stacks: email on its own line, then opened and when */
+    .ol__t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ol__t tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2xs) var(--space-sm); padding: var(--space-xs) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
+    .ol__t td { display: block; border: 0; padding: 0; } .ol__t .em { grid-column: 1 / -1; font-weight: 600; }
+  }
+</style>
+</head>
+<body data-default="opened">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a><a href="lists.html">Mailing lists</a><a href="api-keys.html">API keys</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main" class="container">
+  <div class="head">
+    <a class="back link" href="list.html">Back to campaigns</a>
+    <h1>Payslip, Nov 2026 <span class="kind"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Singpass-verified</span></h1>
+  </div>
+  <div class="cols">
+    <div class="run">
+      <h2 class="run__h" data-show="opened none expired cleared">Sent to 4,800 of 4,812</h2><h2 class="run__h" data-show="sending">Sending: 1,240 of 4,812 done</h2><h2 class="run__h" data-show="stopped">Stopped: sent to 1,254 of 4,812</h2>
+      <p class="sync" data-show="sending"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5.2 5.2 0 0 0 3.4 5M3 9.5A5.2 5.2 0 0 0 12.6 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 2.5V5.3h2.8M13 13.5v-2.8h-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span>Updates every 5 seconds. Updated 9:06:04 am SGT</span><button class="btn btn--sm" type="button">Refresh</button></p>
+      <section class="envelope" aria-label="What you sent">
+        <div class="envelope__to"><span class="lbl">To</span><strong class="count">4,812 <small>recipients</small></strong><p>from staff-payslips.csv</p></div>
+      </section>
+      <div class="table-card counts" data-show="opened none expired cleared"><table class="tbl"><caption class="visually-hidden">What happened to each email</caption>
+          <thead><tr><th scope="col">Status</th><th scope="col" class="n">Emails</th></tr></thead>
+          <tbody><tr><th scope="row">Delivered</th><td class="n">4,778</td></tr><tr><th scope="row">Waiting for a result</th><td class="n">22</td></tr><tr><th scope="row">Bounced</th><td class="n">12</td></tr></tbody></table></div><div class="table-card counts" data-show="sending"><table class="tbl"><caption class="visually-hidden">What happened to each email</caption>
+          <thead><tr><th scope="col">Status</th><th scope="col" class="n">Emails</th></tr></thead>
+          <tbody><tr><th scope="row">Delivered</th><td class="n">1,180</td></tr><tr><th scope="row">Waiting for a result</th><td class="n">60</td></tr><tr><th scope="row">Waiting to send</th><td class="n">3,572</td></tr></tbody></table></div><div class="table-card counts" data-show="stopped"><table class="tbl"><caption class="visually-hidden">What happened to each email</caption>
+          <thead><tr><th scope="col">Status</th><th scope="col" class="n">Emails</th></tr></thead>
+          <tbody><tr><th scope="row">Delivered</th><td class="n">1,248</td></tr><tr><th scope="row">Waiting for a result</th><td class="n">6</td></tr><tr><th scope="row">Not sent</th><td class="n">3,558</td></tr></tbody></table></div>
+    </div>
+    <section class="opens" aria-labelledby="op-h">
+      <h2 id="op-h">Opened</h2>
+      <p class="oc" data-show="opened"><strong>412</strong> <span>of 4,800 opened</span></p><p class="oc__sub" data-show="opened">People can open their message until the end of 24 Nov 2027.</p><p class="oc" data-show="none"><strong>0</strong> <span>of 4,800 opened</span></p><p class="oc__sub" data-show="none">Nobody has opened theirs yet. This updates as people do.</p><p class="oc" data-show="sending"><strong>38</strong> <span>opened so far, of 1,240 sent so far</span></p><p class="oc__sub" data-show="sending">It updates as sending goes on and as people open.</p><p class="oc" data-show="stopped"><strong>96</strong> <span>of 1,254 opened</span></p><p class="oc__sub" data-show="stopped">Sending stopped at 10:58 am SGT on 24 Nov 2026. People who got the email can still open their message until the end of 24 Nov 2027. 3 opened after you stopped.</p><p class="oc" data-show="expired"><strong>1,950</strong> <span>of 4,800 opened before the messages expired</span></p><p class="oc__sub" data-show="expired">The messages expired at the end of 24 Nov 2027 and were deleted. Nobody can open them now. This list is kept until 24 Nov 2028.</p><p class="oc" data-show="cleared"><strong>1,950</strong> <span>of 4,800 opened before the messages expired</span></p><p class="oc__sub" data-show="cleared">The messages expired at the end of 24 Nov 2027. The list of who opened was deleted on 24 Nov 2028, a year later. Only the count is kept.</p>
+      <p class="oc__what">Opened means the person logged in with Singpass and saw their message. Each person counts once, at their first open. Opening the email in their inbox doesn’t count.</p>
+      <div class="ol" data-show="opened">
+          <div class="ol__tools">
+            <fieldset class="seg"><legend class="visually-hidden">Show</legend>
+              <label><input type="radio" name="f-opened" checked><span>Everyone <small>4,800</small></span></label>
+              <label><input type="radio" name="f-opened"><span>Opened <small>412</small></span></label>
+              <label><input type="radio" name="f-opened"><span>Not opened <small>4,388</small></span></label>
+            </fieldset>
+            <div class="ol__find"><label class="visually-hidden" for="q-opened">Find an email address</label><input class="input" id="q-opened" type="search" placeholder="Find an email address"></div>
+          </div>
+          <div class="table-card"><table class="tbl ol__t"><caption class="visually-hidden">Who opened their message, by email</caption>
+            <thead><tr><th scope="col">Email</th><th scope="col">Opened</th><th scope="col">First opened</th></tr></thead>
+            <tbody><tr><td class="em">tan.ah.kow@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>25 Nov 2026, 8:14 am SGT</td></tr><tr><td class="em">lim.mei@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 9:31 am SGT</td></tr><tr><td class="em">raj.kumar@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">siti.nur@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 12:02 pm SGT</td></tr><tr><td class="em">ong.bee@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">chua.lp@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>26 Nov 2026, 7:45 pm SGT</td></tr><tr><td class="em">goh.kc@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">wong.sy@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 9:06 am SGT</td></tr></tbody></table></div>
+          <p class="ol__page"><span class="muted">Showing 1 to 8 of 4,800</span><button class="btn btn--sm" type="button">Next page</button></p>
+          <p class="dl"><button class="btn" type="button">Download this list (CSV)</button><span class="muted">Email, opened or not, and first-opened time only. No NRICs, FINs, links or messages.</span></p>
+        </div><div class="ol" data-show="none">
+          <div class="ol__tools">
+            <fieldset class="seg"><legend class="visually-hidden">Show</legend>
+              <label><input type="radio" name="f-none" checked><span>Everyone <small>4,800</small></span></label>
+              <label><input type="radio" name="f-none"><span>Opened <small>0</small></span></label>
+              <label><input type="radio" name="f-none"><span>Not opened <small>4,800</small></span></label>
+            </fieldset>
+            <div class="ol__find"><label class="visually-hidden" for="q-none">Find an email address</label><input class="input" id="q-none" type="search" placeholder="Find an email address"></div>
+          </div>
+          <div class="table-card"><table class="tbl ol__t"><caption class="visually-hidden">Who opened their message, by email</caption>
+            <thead><tr><th scope="col">Email</th><th scope="col">Opened</th><th scope="col">First opened</th></tr></thead>
+            <tbody><tr><td class="em">tan.ah.kow@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">lim.mei@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">raj.kumar@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">siti.nur@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">ong.bee@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr></tbody></table></div>
+          <p class="ol__page"><span class="muted">Showing 1 to 5 of 4,800</span><button class="btn btn--sm" type="button">Next page</button></p>
+          <p class="dl"><button class="btn" type="button">Download this list (CSV)</button><span class="muted">Email, opened or not, and first-opened time only. No NRICs, FINs, links or messages.</span></p>
+        </div><div class="ol" data-show="sending">
+          <div class="ol__tools">
+            <fieldset class="seg"><legend class="visually-hidden">Show</legend>
+              <label><input type="radio" name="f-sending" checked><span>Everyone <small>1,240</small></span></label>
+              <label><input type="radio" name="f-sending"><span>Opened <small>38</small></span></label>
+              <label><input type="radio" name="f-sending"><span>Not opened <small>1,202</small></span></label>
+            </fieldset>
+            <div class="ol__find"><label class="visually-hidden" for="q-sending">Find an email address</label><input class="input" id="q-sending" type="search" placeholder="Find an email address"></div>
+          </div>
+          <div class="table-card"><table class="tbl ol__t"><caption class="visually-hidden">Who opened their message, by email</caption>
+            <thead><tr><th scope="col">Email</th><th scope="col">Opened</th><th scope="col">First opened</th></tr></thead>
+            <tbody><tr><td class="em">tan.ah.kow@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 9:04 am SGT</td></tr><tr><td class="em">lim.mei@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">raj.kumar@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">siti.nur@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 9:02 am SGT</td></tr><tr><td class="em">ong.bee@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr></tbody></table></div>
+          <p class="ol__page"><span class="muted">Showing 1 to 5 of 1,240</span><button class="btn btn--sm" type="button">Next page</button></p>
+          <p class="dl"><button class="btn" type="button">Download this list (CSV)</button><span class="muted">Email, opened or not, and first-opened time only. No NRICs, FINs, links or messages.</span></p>
+        </div><div class="ol" data-show="stopped">
+          <div class="ol__tools">
+            <fieldset class="seg"><legend class="visually-hidden">Show</legend>
+              <label><input type="radio" name="f-stopped" checked><span>Everyone <small>1,254</small></span></label>
+              <label><input type="radio" name="f-stopped"><span>Opened <small>96</small></span></label>
+              <label><input type="radio" name="f-stopped"><span>Not opened <small>1,158</small></span></label>
+            </fieldset>
+            <div class="ol__find"><label class="visually-hidden" for="q-stopped">Find an email address</label><input class="input" id="q-stopped" type="search" placeholder="Find an email address"></div>
+          </div>
+          <div class="table-card"><table class="tbl ol__t"><caption class="visually-hidden">Who opened their message, by email</caption>
+            <thead><tr><th scope="col">Email</th><th scope="col">Opened</th><th scope="col">First opened</th></tr></thead>
+            <tbody><tr><td class="em">tan.ah.kow@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 10:41 am SGT</td></tr><tr><td class="em">lim.mei@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 11:20 am SGT</td></tr><tr><td class="em">raj.kumar@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">siti.nur@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 2:15 pm SGT</td></tr><tr><td class="em">ong.bee@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">chua.lp@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 10:12 am SGT</td></tr></tbody></table></div>
+          <p class="ol__page"><span class="muted">Showing 1 to 6 of 1,254</span><button class="btn btn--sm" type="button">Next page</button></p>
+          <p class="dl"><button class="btn" type="button">Download this list (CSV)</button><span class="muted">Email, opened or not, and first-opened time only. No NRICs, FINs, links or messages.</span></p>
+        </div><div class="ol" data-show="expired">
+          <div class="ol__tools">
+            <fieldset class="seg"><legend class="visually-hidden">Show</legend>
+              <label><input type="radio" name="f-expired" checked><span>Everyone <small>4,800</small></span></label>
+              <label><input type="radio" name="f-expired"><span>Opened <small>1,950</small></span></label>
+              <label><input type="radio" name="f-expired"><span>Not opened <small>2,850</small></span></label>
+            </fieldset>
+            <div class="ol__find"><label class="visually-hidden" for="q-expired">Find an email address</label><input class="input" id="q-expired" type="search" placeholder="Find an email address"></div>
+          </div>
+          <div class="table-card"><table class="tbl ol__t"><caption class="visually-hidden">Who opened their message, by email</caption>
+            <thead><tr><th scope="col">Email</th><th scope="col">Opened</th><th scope="col">First opened</th></tr></thead>
+            <tbody><tr><td class="em">tan.ah.kow@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>25 Nov 2026, 8:14 am SGT</td></tr><tr><td class="em">lim.mei@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>24 Nov 2026, 9:31 am SGT</td></tr><tr><td class="em">raj.kumar@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr><tr><td class="em">siti.nur@example.com</td><td><span class="chip chip--ok">Opened</span></td><td>3 Mar 2027, 12:02 pm SGT</td></tr><tr><td class="em">ong.bee@example.com</td><td><span class="muted">Not opened</span></td><td><span class="muted">–</span></td></tr></tbody></table></div>
+          <p class="ol__page"><span class="muted">Showing 1 to 5 of 4,800</span><button class="btn btn--sm" type="button">Next page</button></p>
+          <p class="dl"><button class="btn" type="button">Download this list (CSV)</button><span class="muted">Email, opened or not, and first-opened time only. No NRICs, FINs, links or messages.</span></p>
+        </div>
+      <p class="note" data-show="cleared"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><span>The list of who opened isn’t available any more. Postman keeps it for a year after the messages expire.</span></p>
+    </section>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>

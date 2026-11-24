@@ -57,7 +57,7 @@ TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div 
           <span data-show="done review done-changed test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked">{IDC}{STORED}</span></span>
           <span{ds('done-problems')}><span class="pill"><strong>4,800 recipients</strong> from staff-payslips.csv</span>
             <span class="probs">{WARN}<span><strong>12 rows won’t be sent.</strong> <a class="link" href="#review">See which</a></span></span><span class="muted locked">{IDC}{STORED}</span></span>
-          <span{ds('sent')}><span class="pill"><strong>Sent to 4,800 people</strong> from staff-payslips.csv</span><span class="muted locked">{IDC}Stored encrypted. Each person can open only their own message, after logging in with Singpass.</span></span>
+          <span{ds('sent')}><span class="pill"><strong>Sent to 4,800 people</strong> from staff-payslips.csv</span><span class="opened"><strong>412 of 4,800 opened</strong> <a class="link" href="singpass-opens.html">See who opened</a></span><span class="muted locked">{IDC}Stored encrypted. Each person can open only their own message, after logging in with Singpass.</span></span>
         </div>
         <div class="hf__act">
           <a class="btn btn--sm" href="#b-write"{ds(NOFILE)}>Write private message</a>
@@ -66,7 +66,7 @@ TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div 
 # How long the message can be opened (ADR §7; Q-S2 approved by the human, D-186). Set at create; changeable until sending starts
 OPENS_ROW = f'''<section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Can be opened for</h2>
         <div class="hf__value"><span data-hide="sent"><strong>1 year</strong> after sending starts. <span class="muted">Then each message is deleted, and the person sees that it has expired.</span></span>
-          <span{ds('sent')}><strong>Until the end of 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted. Postman doesn’t show who has opened their message.</span></span></div>
+          <span{ds('sent')}><strong>Until the end of 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted.</span></span></div>
         <div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Change</button></div></div></section>'''
 
 PAGE = f'''<main id="main" class="container">
@@ -262,6 +262,7 @@ body = PAGE + CREATE + B_SHEET + REVIEW + TEST + f'''
 <script>if ('{DIALOGS}'.split(' ').includes(location.hash.slice(1) || 'draft')) document.querySelector('main').inert = true;</script>'''
 
 CSS = V4CSS + PCSS + '''
+  .opened { display: block; margin-top: var(--space-2xs); }
   .stamp--ok { background-color: var(--color-ok-soft); border-color: var(--color-ok-soft); color: var(--color-ok); }
   .probs { display: flex; align-items: start; gap: var(--space-2xs); margin-top: var(--space-2xs); color: var(--color-warn); font-size: var(--text-sm); }
   .exp { margin-top: var(--space-md); }
