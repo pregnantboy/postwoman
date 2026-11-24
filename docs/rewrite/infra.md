@@ -1550,7 +1550,10 @@ may exclude `kms.amazonaws.com`.
   - The row has an internal `id bigint` and a separate `link_id uuid` that goes in the URL. The context carries only
     the internal id. CloudTrail writes the context in clear in both accounts, so it gets a per-message audit key without
     any link id, which keeps §1.5 item 7's rule that no log holds a link id.
-  - `audit_log` also gets a row "message *n* opened", by internal id, with no IP and no identity, written by `unlock`.
+  - The import reserves each chunk's internal ids from the sequence before encrypting, so `pw_msg` exists at
+    `GenerateDataKey` time (ADR 0006 d070d74).
+  - **No `audit_log` row per open by default** (ADR 0006 d070d74): a Postgres row would record when each citizen read
+    their message, readable in a database-only breach, and CloudTrail already has it. Whether to add one is Q-S10 (PM).
   - The context never holds an NRIC, a FIN or a MAC.
   - **HMAC keys take no encryption context**: `GenerateMac` has no `EncryptionContext` parameter, so the context
     conditions sit on `msg` only. `nric-mac` is limited by principal, `kms:MacAlgorithm` and
@@ -1738,7 +1741,7 @@ the only holder of `Decrypt` and of the Singpass client keys.
   decrypt everything. That is why the volume and other-principal alarms exist, and why `DisableKey`
   stays available to `BreakGlass`.
 - **Shape.**
-  - Same image, new entry `--role=unlock` (ADR 0002: one image, now three services).
+  - Same image, new entry `--role=unlock` (ADR 0002: one image, now four services: api, worker-send, worker-jobs, unlock).
   - ECS service `unlock`: 2 tasks in prod (one per AZ), 0.25 vCPU and 0.5 GB each, scaling on CPU up to 4. One task
     in dev and staging.
   - **ALB:** one listener rule on the existing HTTPS listener, with a priority above the api default. Condition
@@ -1752,7 +1755,7 @@ the only holder of `Decrypt` and of the Singpass client keys.
     those through the shared Redis user, but that only lifts a limit; it opens nothing. If ADR 0006 drops Redis from
     `unlock` altogether, the WAF rule (below) is the only per-IP limit, and the 1,000 per 5 min stands.
   - **Optional hardening (human's call, Q-I22):** a third DB user, `unlock_user`, with `SELECT` on `singpass_messages`
-    and `campaigns` and `INSERT` on `audit_log` only, instead of `server_user` (D-050). Then code in `unlock` can't
+    and `campaigns` only (plus `INSERT` on `audit_log` if Q-S10 adds a row per open), instead of `server_user` (D-050). Then code in `unlock` can't
     write rows, and the api's DB login can't be used from `unlock`. It costs one more URL secret and a grant in the
     migrations.
   - **WAF:** the web ACL sits on the ALB, so it already covers both target groups and nothing moves.
@@ -3395,7 +3398,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | Q-I18 | How many officers reach Postwoman from one public IP (GSIB or agency internet gateways, proxies, virtual-desktop egress), and do those gateways keep the client IP in `X-Forwarded-For`? IE-40 assumes up to about 100 busy officers behind one IP and keys on the source IP only (a forwarded header can be spoofed) | Sizes the site-wide per-IP WAF rule (§1, limit 50,000 per 5 min). Too low blocks a whole agency mid-campaign; the Count-mode period in prod measures it before Block |
 | Q-I20 (D-178) | Does the landing zone's organization trail log KMS events in the app and key accounts (no `ExcludeManagementEventSources`), and may the key accounts' own trail be their first copy? Retention of the key-account trail: 7 years proposed (Q-I8) | Decrypt audit; cost (§1.6 f) |
 | Q-I21 (D-178) | Who holds `organizations:CloseAccount` and `BreakGlass` in the management account, who is the security on-call for `pw-keys-alerts`, and who is the second approver for GitHub Environment `keys-<tier>`? | Key deletion by account closure; two-person rule (§1.6 a, b) |
-| Q-I22 (D-178) | Give `unlock` its own DB user (`SELECT` on `singpass_messages` and `campaigns`, `INSERT` on `audit_log`) instead of `server_user` (D-050)? | Hardening against code execution in `unlock`; one more secret and grant (§1.6 c) |
+| Q-I22 (D-178) | Give `unlock` its own DB user (`SELECT` on `singpass_messages` and `campaigns`; `INSERT` on `audit_log` only if Q-S10 adds a row per open) instead of `server_user` (D-050)? | Hardening against code execution in `unlock`; one more secret and grant (§1.6 c) |
 
 ## 15. Review log
 
