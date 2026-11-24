@@ -23,6 +23,8 @@ export interface Assets {
   /** The built frame-sizing script and its stylesheet (apps/web unlock build), under /p/assets/. */
   script?: string;
   frameCss?: string;
+  /** The postie's pose files (S-154, UX-73; mascot round 2 c), versioned URLs under /p/assets/. */
+  postie?: Record<'wave' | 'waveStill' | 'puzzled' | 'rest', string>;
   links: { contact: string; terms: string; privacy: string };
 }
 
@@ -92,8 +94,32 @@ ${p.openUntil ? `<p class="muted small">You can open this message until the end 
   }
 }
 
+/** The pose for each state (UX-73): decoration, never the only sign of a state (the heading says it). None on the message. */
+const POSE: Partial<Record<UnlockState, 'wave' | 'puzzled' | 'rest'>> = {
+  login: 'wave',
+  test: 'wave',
+  notsent: 'puzzled',
+  delegated: 'puzzled',
+  unfinished: 'puzzled',
+  cantopen: 'puzzled',
+  expired: 'rest',
+  down: 'rest',
+  rate: 'rest',
+  timeout: 'rest',
+};
+
+/** The postie standing on the card's top edge; the animated wave only where motion is welcome (D-168, the <picture> twin). */
+function art(state: UnlockState, postie: Assets['postie']): string {
+  const pose = POSE[state];
+  if (!pose || !postie) return '';
+  const img = (src: string) => `<img src="${escape(src)}" alt="" width="160" height="200">`;
+  return `<div class="un__art" aria-hidden="true">${
+    pose === 'wave' ? `<picture><source srcset="${escape(postie.wave)}" media="(prefers-reduced-motion: no-preference)">${img(postie.waveStill)}</picture>` : img(postie[pose])
+  }</div>`;
+}
+
 export function renderUnlockPage(p: UnlockPage, a: Assets): string {
   const message = p.state === 'message';
-  const html = shell({ title: TITLES[p.state], state: p.state, css: a.css, links: a.links, card: card(p), tagline: !message, script: message ? a.script : undefined, wide: message });
+  const html = shell({ title: TITLES[p.state], state: p.state, css: a.css, links: a.links, card: art(p.state, a.postie) + card(p), tagline: !message, script: message ? a.script : undefined, wide: message });
   return message && a.frameCss ? html.replace('</head>', `<link rel="stylesheet" href="${escape(a.frameCss)}">\n</head>`) : html;
 }

@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Express, Request, Response } from 'express';
@@ -63,11 +63,16 @@ const idOf = (v: unknown) => (typeof v === 'string' && v.length <= 100 ? v : '')
 export function unlockRoutes(app: Express, deps: UnlockDeps) {
   const csp = unlockCsp(deps.filesOrigin, deps.singpassOrigin);
   const css = readFileSync(new URL('../../public/unsubscribe/page.css', import.meta.url));
+  // The postie's pose files (S-154), versioned by content so they can be cached for good.
+  const POSES = { wave: 'postie-wave.svg', waveStill: 'postie-wave-still.svg', puzzled: 'postie-puzzled.svg', rest: 'postie-rest.svg' } as const;
+  const svgs = new Map<string, Buffer>(Object.values(POSES).map((name) => [name, readFileSync(new URL(`../../public/unlock/${name}`, import.meta.url))]));
+  const version = (body: Buffer) => createHash('sha256').update(body).digest('hex').slice(0, 12);
+  const postie = Object.fromEntries(Object.entries(POSES).map(([k, name]) => [k, `/p/assets/${name}?v=${version(svgs.get(name)!)}`])) as Assets['postie'];
   // The unlock build's hashed script and stylesheet, from its own unlock.html (vite.unlock.config.ts).
   const built = deps.webDist && existsSync(join(deps.webDist, 'unlock.html')) ? readFileSync(join(deps.webDist, 'unlock.html'), 'utf8') : '';
   const script = /src="\/assets\/(unlock-[\w-]+\.js)"/.exec(built)?.[1];
   const frameCss = /href="\/assets\/(unlock-[\w-]+\.css)"/.exec(built)?.[1];
-  const assets: Assets = { css: '/p/assets/page.css', script: script && `/p/assets/${script}`, frameCss: frameCss && `/p/assets/${frameCss}`, links: deps.links };
+  const assets: Assets = { postie, css: `/p/assets/page.css?v=${version(css)}`, script: script && `/p/assets/${script}`, frameCss: frameCss && `/p/assets/${frameCss}`, links: deps.links };
   const metric = (req: Request, name: 'singpass_login' | 'singpass_open', result: string) => deps.metric?.(req, name, result);
 
   const page = (res: Response, status: number, p: UnlockPage) =>
@@ -96,7 +101,9 @@ export function unlockRoutes(app: Express, deps: UnlockDeps) {
   route(app, {
     method: 'get', path: '/p/assets/:name', auth: 'public', access: publicAccess, params: z.strictObject({ name: z.string().regex(/^[\w.-]+$/) }), query: anyQuery, body: noBody,
     handler: ({ params }, _req, res) => {
-      if (params.name === 'page.css') return res.set('Cache-Control', 'public, max-age=86400').type('text/css').send(css);
+      if (params.name === 'page.css') return res.set('Cache-Control', 'public, max-age=31536000, immutable').type('text/css').send(css);
+      const svg = svgs.get(params.name);
+      if (svg) return res.set('Cache-Control', 'public, max-age=31536000, immutable').type('image/svg+xml').send(svg);
       if (!deps.webDist || (params.name !== script && params.name !== frameCss)) return res.status(404).end();
       res.set('Cache-Control', 'public, max-age=31536000, immutable').sendFile(join(deps.webDist, 'assets', params.name));
     },
