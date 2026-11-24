@@ -258,11 +258,11 @@ export function CampaignsPage() {
                     >
                       {c.name}
                     </Link>
-                    {/* F2 (D-110 (3b)): the create dialog no longer offers it, but older ones stay labelled. */}
-                    {c.kind === 'protected' && (
+                    {/* F2: the campaign's type under its name (ADR 0006; the create dialog offers it from S-144). */}
+                    {c.kind === 'singpass' && (
                       <span className="mt-0.5 flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
                         <LockIcon className="size-3.5" aria-hidden="true" />
-                        Password-protected email
+                        Singpass-verified email
                       </span>
                     )}
                   </th>

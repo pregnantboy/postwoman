@@ -63,9 +63,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@postwoman/crypto-protected':
-        specifier: workspace:*
-        version: link:../../packages/crypto-protected
       '@postwoman/testkit':
         specifier: workspace:*
         version: link:../../packages/testkit
@@ -84,9 +81,6 @@ importers:
       '@postwoman/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@postwoman/crypto-protected':
-        specifier: workspace:*
-        version: link:../../packages/crypto-protected
       '@tiptap/core':
         specifier: ^3.32.0
         version: 3.32.0(@tiptap/pm@3.32.0)
@@ -217,9 +211,6 @@ importers:
       '@postwoman/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@postwoman/crypto-protected':
-        specifier: workspace:*
-        version: link:../crypto-protected
       '@postwoman/templating':
         specifier: workspace:*
         version: link:../templating
@@ -251,8 +242,6 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
-
-  packages/crypto-protected: {}
 
   packages/templating:
     dependencies:

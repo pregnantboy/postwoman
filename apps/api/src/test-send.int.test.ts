@@ -442,13 +442,20 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
 
 // S-033 (D-134 (1), (2)): test-send checks the stored body, including one saved before the check
 // (stored here with SQL), and the renderer removes any foreign image a row value adds (row R).
-describe('M8: a protected test sent while a new file became ready is stale (SA-66 §8)', () => {
+/** A Singpass-verified draft (ADR 0006): made standard and switched with SQL, since the create route refuses it until S-144. */
+async function singpass(api: Awaited<ReturnType<typeof as>>) {
+  const created = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'standard' }));
+  await q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [created.id]);
+  return created;
+}
+
+describe('M8: a Singpass-verified test sent while a new file became ready is stale (SA-66 §8, ADR 0006 §8)', () => {
   it.each([
     ['no new file: current', false, 'current'],
     ['a new file flipped ready mid-send: changed', true, 'changed'],
   ])('%s', async (_, flip, status) => {
     const api = await as(a);
-    const { id } = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'protected' }));
+    const { id } = await singpass(api);
     const { version } = await read(await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'For {{recipient}}', bodyHtml: '<p>{{protectedlink}}</p>' }));
     const first = await readyFile(id, ['recipient', 'protectedlink']);
     if (flip) {
@@ -462,21 +469,21 @@ describe('M8: a protected test sent while a new file became ready is stale (SA-6
   });
 });
 
-describe('M6: protection is fixed at create (SA-66 §3.1)', () => {
-  it('no route takes kind: the message, name and BCC saves refuse it, and the campaign stays protected', async () => {
+describe('M6: the kind is fixed at create (SA-66 §3.1)', () => {
+  it('no route takes kind: the message, name and BCC saves refuse it, and the campaign stays Singpass-verified', async () => {
     const api = await as(a);
-    const { id } = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'protected' }));
+    const { id } = await singpass(api);
     expect((await api('PUT', `/api/campaigns/${id}/message`, { version: 1, kind: 'standard' })).status).toBe(400);
     expect((await api('PUT', `/api/campaigns/${id}/name`, { name: 'Pay 2', kind: 'standard' })).status).toBe(400);
     expect((await api('PUT', `/api/campaigns/${id}/bcc`, { bccMe: true, kind: 'standard' })).status).toBe(400);
-    expect(await q(`SELECT kind FROM campaigns WHERE id = $1`, [id])).toEqual([{ kind: 'protected' }]);
+    expect(await q(`SELECT kind FROM campaigns WHERE id = $1`, [id])).toEqual([{ kind: 'singpass' }]);
   });
 });
 
-describe('M7: a protected campaign takes only {{recipient}} and {{protectedlink}} (SA-66 §3.2)', () => {
+describe('M7: a Singpass-verified campaign takes only {{recipient}} and {{protectedlink}} (SA-66 §3.2, ADR 0006 §1)', () => {
   it('blocks without the link and for any other field, fallbacks included; not also field_missing', async () => {
     const api = await as(a);
-    const { id } = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'protected' }));
+    const { id } = await singpass(api);
     const { version } = await read(
       await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'Hello {{name}}', previewText: '{{clinic|there}}', bodyHtml: '<p>Your payslip</p>' }),
     );

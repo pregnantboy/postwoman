@@ -117,7 +117,7 @@ describe('section flags', () => {
     );
   });
 
-  it("a protected message flags Message for a missing {{protectedlink}} and each other field, not also To (SA-66 §3.2, UX-71)", () => {
+  it("a Singpass-verified message flags Message for a missing {{protectedlink}} and each other field, not also To (SA-66 §3.2, UX-73)", () => {
     const out = blockersFor({
       message: written,
       recipients: { state: state(imp('ready')), review: review(3) },
@@ -126,8 +126,8 @@ describe('section flags', () => {
       protectedProblems: { linkMissing: true, notAllowed: ['name'] },
     }).map((b) => [b.section, b.text]);
     expect(out).toEqual([
-      ['message', "Add {{protectedlink}} to the message. It's the link recipients open with their password."],
-      ['message', "{{name}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{name}} in the protected message."],
+      ['message', "Add {{protectedlink}} to the message. It's the link people open to log in with Singpass and see their message."],
+      ['message', "{{name}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{name}} in the private message."],
     ]);
   });
 

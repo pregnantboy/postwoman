@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgTable, text } from 'drizzle-orm/pg-core';
 import { createdAt, id, isIn, ref, tstz } from '../db/index.js';
 import { users } from '../identity/schema.js';
-import { imports, mailingLists } from '../recipients/schema.js';
+import { mailingLists } from '../recipients/schema.js';
 
 // architecture.md §5.1 Campaigns. No `cancelled` status: cancelling a schedule returns to draft (S-054).
 export const campaigns = pgTable(
@@ -37,12 +37,12 @@ export const campaigns = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check('campaigns_kind_check', isIn(t.kind, ['standard', 'protected'])),
+    check('campaigns_kind_check', isIn(t.kind, ['standard', 'singpass'])),
     check('campaigns_status_check', isIn(t.status, ['draft', 'scheduled', 'sending', 'stopped', 'halted', 'sent'])),
     check('campaigns_target_type_check', isIn(t.targetType, ['list', 'import'])),
     check('campaigns_target_list_check', sql`(${t.targetType} = 'list') = (${t.mailingListId} IS NOT NULL)`),
-    // D-024: protected campaigns take recipients from a one-off CSV only.
-    check('campaigns_protected_import_check', sql`${t.kind} <> 'protected' OR ${t.targetType} = 'import'`),
+    // D-024 (ADR 0006 §9): Singpass-verified campaigns take recipients from a one-off CSV only.
+    check('campaigns_singpass_import_check', sql`${t.kind} <> 'singpass' OR ${t.targetType} = 'import'`),
     // A scheduled campaign has its time; one way only, so scheduled_at stays as history once it starts (D-155 (2)).
     check('campaigns_scheduled_check', sql`${t.status} <> 'scheduled' OR ${t.scheduledAt} IS NOT NULL`),
     // The campaign list: one officer's rows, newest first (S-020). Filters and the sent sort run over those.
@@ -67,25 +67,3 @@ export const emailTemplates = pgTable('email_templates', {
   replyTo: text(),
   params: text().array().notNull().default(sql`'{}'`),
 });
-
-// F-28, D-023; v2 per SA-66 §5, §9. Written by the import of a protected file, one per row; no recipient (an address
-// kept forever would outlive D-022's 30 days). Kept forever once sent (D-049); a superseded import's are deleted with it.
-export const protectedMessages = pgTable(
-  'protected_messages',
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    campaignId: ref().notNull().references(() => campaigns.id),
-    importId: ref().notNull().references(() => imports.id),
-    payload: text().notNull(),
-    /** base64url SHA-256 of K_auth (SA-66 §5). */
-    passwordHash: text().notNull(),
-    /** { alg: 'PBKDF2-SHA256', iterations, salt } */
-    kdfParams: jsonb().notNull(),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('protected_messages_import_idx').on(t.importId),
-    check('protected_messages_payload_check', sql`${t.payload} LIKE 'v2.%'`),
-    check('protected_messages_kdf_check', sql`${t.kdfParams}->>'alg' = 'PBKDF2-SHA256' AND (${t.kdfParams}->>'iterations')::int >= 600000`),
-  ],
-);

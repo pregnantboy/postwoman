@@ -15,7 +15,6 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@postwoman/contracts": "workspace:*",
-    "@postwoman/crypto-protected": "workspace:*",
     "@tiptap/core": "^3.32.0",
     "@tiptap/extension-image": "^3.32.0",
     "@tiptap/extension-superscript": "^3.32.0",

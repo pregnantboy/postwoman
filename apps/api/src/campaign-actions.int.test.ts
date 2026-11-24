@@ -103,7 +103,8 @@ describe('DELETE /api/campaigns/:id (S-022, SA-68 §3)', () => {
 describe('POST /api/campaigns/:id/duplicate (S-022, SA-68 §4)', () => {
   it('copies the message only, as "Copy of …", a new draft of the same kind; audited with duplicatedFrom', async () => {
     const api = await as(a);
-    const { id } = await create(api, 'Flu jab', 'protected');
+    const { id } = await create(api, 'Flu jab');
+    await q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [id]); // not creatable until S-144
     await q(
       `UPDATE email_templates SET subject = 'Hi {{name}}', preview_text = 'Your jab', body_html = '<p>Dear {{name}}</p>', from_name = 'MOH', reply_to = 'flu@moh.gov.sg', params = '{name}' WHERE campaign_id = $1`,
       [id],
@@ -115,7 +116,7 @@ describe('POST /api/campaigns/:id/duplicate (S-022, SA-68 §4)', () => {
     const res = await api('POST', `/api/campaigns/${id}/duplicate`);
     expect(res.status).toBe(201);
     const copy = (await res.json()) as CreatedCampaign;
-    expect(copy).toEqual({ id: expect.any(Number), name: 'Copy of Flu jab', kind: 'protected', version: 1 });
+    expect(copy).toEqual({ id: expect.any(Number), name: 'Copy of Flu jab', kind: 'singpass', version: 1 });
 
     const draft = (await (await api('GET', `/api/campaigns/${copy.id}`)).json()) as CampaignDraft;
     const source = (await (await api('GET', `/api/campaigns/${id}`)).json()) as CampaignDraft;
@@ -127,7 +128,7 @@ describe('POST /api/campaigns/:id/duplicate (S-022, SA-68 §4)', () => {
     expect(await q(`SELECT params FROM email_templates WHERE campaign_id = $1`, [copy.id])).toEqual([{ params: ['name'] }]);
     expect(await q(`SELECT count(*)::int AS n FROM imports WHERE campaign_id = $1`, [copy.id])).toEqual([{ n: 0 }]);
     expect(await q(`SELECT details FROM audit_log WHERE action = 'campaign.created' AND resource_id = $1`, [String(copy.id)])).toEqual([
-      { details: { kind: 'protected', duplicatedFrom: id } },
+      { details: { kind: 'singpass', duplicatedFrom: id } },
     ]);
   });
 

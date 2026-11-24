@@ -16,7 +16,7 @@ export interface TemplateCheck {
   fields: string[] | undefined;
   /** The body's first {{field|x}} in a link or image source (D-160 (2)); null if none, undefined while loading. */
   attributeFallback: { fallback: string; place: 'link' | 'image'; label: string } | null | undefined;
-  /** A protected campaign's Message A rules, the server's check (SA-66 §3.2); null if the fields don't parse, undefined while loading. */
+  /** A Singpass-verified campaign's Message A rules, the server's check (SA-66 §3.2, ADR 0006 §1); null if the fields don't parse, undefined while loading. */
   protectedProblems: { linkMissing: boolean; notAllowed: string[] } | null | undefined;
 }
 

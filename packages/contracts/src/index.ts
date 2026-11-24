@@ -15,7 +15,8 @@ export interface ApiErrorBody {
 // Campaigns (S-020, S-021). Shapes shared by apps/api and apps/web.
 export const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'sending', 'stopped', 'halted', 'sent'] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
-export type CampaignKind = 'standard' | 'protected';
+/** `singpass`: Singpass-verified email (ADR 0006), not yet creatable (S-144). */
+export type CampaignKind = 'standard' | 'singpass';
 export const CAMPAIGN_NAME_MAX = 100; // D-065 (legacy allowed 255, campaign.routes.ts:31)
 export const CAMPAIGN_PAGE_SIZE = 10; // legacy ITEMS_PER_PAGE, Campaigns.tsx:65
 export const CAMPAIGN_SORTS = ['created_desc', 'created_asc', 'sent_desc', 'sent_asc'] as const;
@@ -122,5 +123,4 @@ export * from './send.js';
 export * from './run.js';
 export * from './images.js';
 export * from './files.js';
-export * from './protected.js';
 export * from './nric.js';

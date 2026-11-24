@@ -12,8 +12,8 @@ import { api } from '../api.js';
 import { useContactUrl } from '../contact.js';
 
 // J1 and wireframe 01 frame 1, in Envelope (list.html #create). Legacy:
-// legacy/frontend/src/components/dashboard/create/create-modal/CreateModal.tsx. "Password-protected email"
-// is hidden until J6 is built (D-110 (3b)), so every new campaign is a standard email.
+// legacy/frontend/src/components/dashboard/create/create-modal/CreateModal.tsx. Legacy's "Password-protected email"
+// is gone (D-177); "Singpass-verified email" comes with S-144, so until then every new campaign is a standard email.
 
 /** A shadcn dialog (a form, so not alert-dialog; visual-design §7). `onClose` hands focus back to whatever opened it. */
 export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

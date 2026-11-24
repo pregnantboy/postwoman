@@ -424,7 +424,7 @@ export async function targetOf(db: DbWriter | Tx, campaignId: number): Promise<R
 /**
  * Points a draft at its own CSV or at one of the officer's lists (SA-59 §7): an absolute write with no
  * version bump, like keep_duplicates. The CSV import stays, so switching back needs no re-upload. A
- * protected campaign takes a CSV only (D-024). The caller has checked the campaign's ownership.
+ * Singpass-verified campaign takes a CSV only (D-024). The caller has checked the campaign's ownership.
  */
 export async function setTarget(
   db: DbWriter,
@@ -436,7 +436,7 @@ export async function setTarget(
     if (c.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
     const t = input.target;
     if (t.type === 'list') {
-      if (c.kind === 'protected') throw new AppError(400, 'list_not_allowed', 'Protected campaigns take a CSV file only');
+      if (c.kind === 'singpass') throw new AppError(400, 'list_not_allowed', 'Singpass-verified campaigns take a CSV file only');
       // Another officer's list is the same 404 as a missing one (L8).
       if (!(await recipients.ownsList(tx as unknown as DbWriter, t.listId, input.ownerId))) throw new AppError(404, 'not_found', 'Not found');
     }

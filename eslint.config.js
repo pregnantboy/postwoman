@@ -38,7 +38,7 @@ export default defineConfig(
     languageOptions: { globals: { process: 'readonly', console: 'readonly', fetch: 'readonly', Buffer: 'readonly' } },
   },
   {
-    files: ['apps/web/**', 'packages/contracts/**', 'packages/templating/**', 'packages/crypto-protected/**'],
+    files: ['apps/web/**', 'packages/contracts/**', 'packages/templating/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [entryOnly, serverOnly] }] },
   },
 );

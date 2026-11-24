@@ -30,7 +30,7 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Create a campaign' });
   await expect(dialog).toBeVisible();
-  // D-110 (3b): no type choice until J6; every new campaign is a standard email.
+  // No type choice until S-144 (Singpass-verified email); password-protected email is gone (D-177).
   await expect(dialog.getByRole('radio')).toHaveCount(0);
   await expect(dialog.getByText('Password-protected email')).toHaveCount(0);
   await axe(page);
@@ -51,12 +51,12 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await expect(page).toHaveURL(/\/campaigns\/\d+$/);
   await expect(page).toHaveTitle('Flu jab reminder, Oct 2026 · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Flu jab reminder, Oct 2026' })).toBeFocused();
-  // An older password-protected campaign stays labelled in the list (F2).
-  sql(`UPDATE campaigns SET kind = 'protected' WHERE id = ${new URL(page.url()).pathname.split('/')[2]}`);
+  // A Singpass-verified campaign is labelled in the list (F2); made with SQL until S-144.
+  sql(`UPDATE campaigns SET kind = 'singpass' WHERE id = ${new URL(page.url()).pathname.split('/')[2]}`);
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }).click();
   const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ });
-  await expect(row).toContainText('Password-protected email');
+  await expect(row).toContainText('Singpass-verified email');
   await expect(row).toContainText('Draft');
   await expect(row).toContainText('Not sent');
   await expect(row.getByRole('cell').nth(1)).toHaveText(/^\w{3} \d{1,2} \w{3} \d{4}, \d{1,2}:\d{2} [ap]m SGT$/, { useInnerText: true }); // every time says SGT

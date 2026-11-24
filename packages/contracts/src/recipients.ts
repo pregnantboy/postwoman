@@ -6,6 +6,8 @@ export const UPLOAD_MAX_BYTES = 200 * 1024 * 1024;
 export const UPLOAD_FILENAME_MAX = 255;
 /** Rows per file, header not counted (D-022). */
 export const IMPORT_MAX_ROWS = 1_000_000;
+/** Rows a Singpass-verified campaign's file may have (ADR 0006 Q-S6, D-182; was D-164's protected cap). */
+export const SINGPASS_MAX_ROWS = 10_000;
 
 /** POST /api/campaigns/:campaignId/upload. `size` is signed into the URL, so the PUT must send exactly that many bytes. */
 export interface UploadUrlBody {
@@ -43,7 +45,6 @@ export const IMPORT_ERRORS = [
   'malformed_csv', // csv-parse can't read it: an unclosed quote, or a row over 1 MB (D-087)
   'list_changed', // list uploads: the list changed after the diff was computed (SA-59 §6)
   'too_many_members', // list uploads: the result would pass the 1M cap
-  'protected_format', // a protected campaign's file isn't the browser's recipient,id,salt,iterations,verifier,payload (SA-66 §7)
   'internal',
 ] as const;
 export type ImportError = (typeof IMPORT_ERRORS)[number];

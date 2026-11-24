@@ -35,7 +35,7 @@ export interface BlockerInput {
   messageFields?: string[];
   /** The body's first {{field|x}} in a link or image source (useTemplateCheck, D-160 (2)). */
   attributeFallback?: { fallback: string; place: 'link' | 'image'; label: string } | null;
-  /** For a protected campaign only: its Message A rules (useTemplateCheck, SA-66 §3.2). */
+  /** For a Singpass-verified campaign only: its Message A rules (useTemplateCheck, SA-66 §3.2). */
   protectedProblems?: { linkMissing: boolean; notAllowed: string[] } | null;
 }
 
@@ -57,7 +57,7 @@ export const imageProblemOf = (html: string) =>
 const WHERE: Record<string, string> = { subject: ' (in the subject)', previewText: ' (in the preview text)', bodyHtml: ' (in the message)', unknown: '' };
 
 export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields, attributeFallback, protectedProblems }: BlockerInput): Blocker[] {
-  // A field a protected message can't use is that blocker only, not also a missing column (as the server).
+  // A field a Singpass-verified message can't use is that blocker only, not also a missing column (as the server).
   const fields = protectedProblems ? messageFields?.filter((f) => !protectedProblems.notAllowed.includes(f)) : messageFields;
   const out: Blocker[] = [...recipientBlockers(recipients, fields)];
   const fromName = message.fromName?.trim() ?? '';

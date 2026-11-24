@@ -52,7 +52,6 @@ beforeEach(async () => {
   files.clear();
   deleted.length = 0;
   reads.length = 0;
-  await q(`DELETE FROM protected_messages`);
   await q(`DELETE FROM imports`);
   await q(`DELETE FROM campaigns`);
   [{ id: campaign }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Flu') RETURNING id`, [owner]);
@@ -276,88 +275,21 @@ describe('enqueueImport (R3, D-084 (6))', () => {
   });
 });
 
-// SA-66 §7: a protected campaign's file is the browser's sealed output (M3, M4, M5).
-describe('jobs:import, protected campaign', () => {
-  const HEADER = 'recipient,id,salt,iterations,verifier,payload';
-  const b64 = (n: number, c = 'A') => c.repeat(n);
-  const sealedLine = (recipient: string, id: string = crypto.randomUUID(), iterations = 600000, payload = `v2.${b64(16)}.${b64(40, 'B')}`) =>
-    [recipient, id, b64(22), iterations, b64(43, 'C'), payload].join(',');
-  const pdeps = () => ({ ...deps, appOrigin: 'https://pw.example.gov.sg' });
-  const messages = (id: number) => q(`SELECT id, campaign_id, payload, password_hash, kdf_params FROM protected_messages WHERE import_id = $1 ORDER BY id`, [id]);
-  beforeEach(() => q(`UPDATE campaigns SET kind = 'protected' WHERE id = $1`, [campaign]));
+// The Singpass-verified hooks kept from the password type (ADR 0006 §9, S-149); the recipient,nric,message file is S-145.
+describe('jobs:import, Singpass-verified campaign', () => {
+  beforeEach(() => q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [campaign]));
 
-  it('M4: rows carry exactly recipient and protectedlink, each link a message of this import; an invalid recipient stays an invalid row', async () => {
-    const ids = [crypto.randomUUID(), crypto.randomUUID()];
-    const { id, key } = await upload([HEADER, sealedLine('Ann@Example.com', ids[0]), '', sealedLine('not-an-email', ids[1])].join('\r\n'));
-    await runImport(pdeps(), id);
-    expect(await imp(id)).toMatchObject({ status: 'ready', error: null, row_count: 2, invalid_count: 1, columns: ['recipient', 'protectedlink'] });
-    expect((await rows(id)).map((r) => [r.row_no, r.recipient_normalised, r.params, r.reason])).toEqual([
-      [2, 'ann@example.com', { recipient: 'Ann@Example.com', protectedlink: `https://pw.example.gov.sg/p?id=${ids[0]}` }, null],
-      [4, 'not-an-email', { recipient: 'not-an-email', protectedlink: `https://pw.example.gov.sg/p?id=${ids[1]}` }, 'invalid_email'],
-    ]);
-    expect((await messages(id)).map((m) => m.id).sort()).toEqual([...ids].sort());
-    expect((await messages(id))[0]).toMatchObject({ campaign_id: String(campaign), password_hash: b64(43, 'C'), kdf_params: { alg: 'PBKDF2-SHA256', iterations: 600000, salt: b64(22) } });
-    expect(deleted).toEqual([key]);
-  });
-
-  it.each([
-    ['M3: a raw recipient,password file', 'recipient,password\na@example.com,S1234567D'],
-    ['M3: an extra column beside the sealed ones', `${HEADER},name\n${sealedLine('a@example.com')},Ann`],
-    ['fewer iterations than 600k', `${HEADER}\n${sealedLine('a@example.com', undefined, 4000)}`],
-    ['a payload that is not v2', `${HEADER}\n${sealedLine('a@example.com', undefined, 600000, `v1.${b64(16)}.${b64(40)}`)}`],
-    ['an id that is not a lower-case v4 UUID', `${HEADER}\n${sealedLine('a@example.com', crypto.randomUUID().toUpperCase())}`],
-    ['a row missing a field', `${HEADER}\na@example.com,${crypto.randomUUID()}`],
-  ])('%s fails the whole file protected_format, keeps nothing and deletes the file', async (_, csv) => {
-    const { id, key } = await upload(csv);
-    await runImport(pdeps(), id);
-    expect(await imp(id)).toMatchObject({ status: 'failed', error: 'protected_format', row_count: 0 });
-    expect(await rows(id)).toEqual([]);
-    expect(await messages(id)).toEqual([]);
-    expect(deleted).toEqual([key]);
-  });
-
-  it('an id another import already has fails protected_format (a replayed file)', async () => {
-    const shared = crypto.randomUUID();
-    const first = await upload(`${HEADER}\n${sealedLine('a@example.com', shared)}`);
-    await runImport(pdeps(), first.id);
-    const second = await upload(`${HEADER}\n${sealedLine('b@example.com', shared)}`);
-    await runImport(pdeps(), second.id);
-    expect(await imp(second.id)).toMatchObject({ status: 'failed', error: 'protected_format' });
-    expect(await messages(first.id)).toHaveLength(1);
-  });
-
-  it('M5: a newer upload supersedes the older one and its messages go; past the cap is too_many_rows', async () => {
-    const first = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
-    await runImport(pdeps(), first.id);
-    const second = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
-    await runImport(pdeps(), second.id);
-    expect((await imp(first.id)).status).toBe('superseded');
-    expect(await messages(first.id)).toEqual([]);
-    expect(await messages(second.id)).toHaveLength(1);
-    const big = await upload([HEADER, ...['a', 'b', 'c'].map((x) => sealedLine(`${x}@example.com`))].join('\n'));
-    await runImport({ ...pdeps(), maxRows: 2 }, big.id);
-    expect(await imp(big.id)).toMatchObject({ status: 'failed', error: 'too_many_rows' });
-    expect(await messages(big.id)).toEqual([]);
-  });
-
-  it('M8: a new upload on a tested protected campaign makes the last test stale; a standard campaign keeps its test', async () => {
-    const first = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
-    await runImport(pdeps(), first.id);
+  it('M8: a new upload on a tested Singpass campaign makes the last test stale; a standard campaign keeps its test', async () => {
+    const first = await upload('recipient\na@example.com');
+    await runImport(deps, first.id);
     await q(`UPDATE campaigns SET last_test_sent_hash = 'h' WHERE id = $1`, [campaign]);
-    const second = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
-    await runImport(pdeps(), second.id);
+    const second = await upload('recipient\na@example.com');
+    await runImport(deps, second.id);
+    expect((await imp(first.id)).status).toBe('superseded');
     expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [campaign]))[0].last_test_sent_hash).toBe('stale:import');
     await q(`UPDATE campaigns SET kind = 'standard', last_test_sent_hash = 'h' WHERE id = $1`, [campaign]);
     const third = await upload('recipient\na@example.com');
-    await runImport(pdeps(), third.id);
+    await runImport(deps, third.id);
     expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [campaign]))[0].last_test_sent_hash).toBe('h');
-  });
-
-  it('a standard campaign with the same header is just a CSV', async () => {
-    await q(`UPDATE campaigns SET kind = 'standard' WHERE id = $1`, [campaign]);
-    const { id } = await upload(`${HEADER}\n${sealedLine('a@example.com')}`);
-    await runImport(pdeps(), id);
-    expect(await imp(id)).toMatchObject({ status: 'ready', columns: HEADER.split(',') });
-    expect(await messages(id)).toEqual([]);
   });
 });

@@ -64,10 +64,10 @@ const list = async (call: Awaited<ReturnType<typeof as>>, query = '') => (await 
 describe('create campaign (S-021)', () => {
   it('creates a draft with an empty template (reply-to the officer) and an audit row', async () => {
     const call = await as(a);
-    const res = await call('POST', '/api/campaigns', { name: '  Flu jab reminder  ', kind: 'protected' });
+    const res = await call('POST', '/api/campaigns', { name: '  Flu jab reminder  ', kind: 'standard' });
     expect(res.status).toBe(201);
     const created = (await res.json()) as { id: number };
-    expect(created).toEqual({ id: expect.any(Number), name: 'Flu jab reminder', kind: 'protected', version: 1 });
+    expect(created).toEqual({ id: expect.any(Number), name: 'Flu jab reminder', kind: 'standard', version: 1 });
     expect(await q(`SELECT owner_user_id, status, target_type FROM campaigns WHERE id = $1`, [created.id])).toEqual([
       { owner_user_id: String(a), status: 'draft', target_type: 'import' },
     ]);
@@ -75,7 +75,7 @@ describe('create campaign (S-021)', () => {
       { reply_to: 'a@moh.gov.sg', subject: null, body_html: null },
     ]);
     expect(await q(`SELECT actor_user_id, action, details FROM audit_log WHERE resource_id = $1`, [String(created.id)])).toEqual([
-      { actor_user_id: String(a), action: 'campaign.created', details: { kind: 'protected' } },
+      { actor_user_id: String(a), action: 'campaign.created', details: { kind: 'standard' } },
     ]);
   });
 
@@ -83,6 +83,8 @@ describe('create campaign (S-021)', () => {
     [{ name: '   ', kind: 'standard' }, 'empty name'],
     [{ name: 'x'.repeat(101), kind: 'standard' }, '101 characters'],
     [{ name: 'ok', kind: 'sms' }, 'unknown kind'],
+    [{ name: 'ok', kind: 'protected' }, 'the removed password kind (D-177)'],
+    [{ name: 'ok', kind: 'singpass' }, 'Singpass-verified, not creatable until S-144'],
     [{ name: 'ok', kind: 'standard', status: 'sent' }, 'extra key'],
     [{ name: 'a\u0000b', kind: 'standard' }, 'a NUL character'],
   ])('refuses %j (%s)', async (body) => {

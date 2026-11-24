@@ -68,9 +68,9 @@ export async function draftBlockers(db: DbWriter, campaignId: number, message: C
   if (origins) {
     blockers.push(...(await uploads.fileBlockers(db, campaignId, message.bodyHtml ?? '', origins)));
   }
-  // A protected campaign's Message A may use only recipient and protectedlink, and must use the link (SA-66 §3.2, M7).
+  // A Singpass-verified campaign's Message A may use only recipient and protectedlink, and must use the link (SA-66 §3.2, M7).
   const kind = ((await db.execute(sql`SELECT kind FROM campaigns WHERE id = ${campaignId}`)).rows[0] as { kind?: string } | undefined)?.kind;
-  const prot = kind === 'protected' ? protectedFieldProblems(message) : null;
+  const prot = kind === 'singpass' ? protectedFieldProblems(message) : null;
   if (prot?.linkMissing) blockers.push({ code: 'protected_link_missing' });
   for (const field of prot?.notAllowed ?? []) blockers.push({ code: 'protected_field_not_allowed', field });
   // A field that isn't allowed is that blocker only, not also field_missing.

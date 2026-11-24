@@ -31,7 +31,8 @@ const signedIn: AccessPolicy = (_i, req) => !!req.user;
 const noNul = (s: string) => !s.includes('\u0000');
 const createBody = z.strictObject({
   name: z.string().trim().min(1).max(CAMPAIGN_NAME_MAX).refine(noNul, 'Campaign names cannot contain NUL characters'),
-  kind: z.enum(['standard', 'protected']),
+  // 'singpass' (ADR 0006) is creatable from S-144; until then only standard.
+  kind: z.enum(['standard']),
 });
 const listQuery = z.strictObject({
   q: z.string().max(200).refine(noNul).optional(),

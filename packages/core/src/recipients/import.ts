@@ -2,8 +2,7 @@ import { pipeline, Transform, type Readable } from 'node:stream';
 import { CsvError, parse } from 'csv-parse';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { IMPORT_MAX_ROWS, PROTECTED_MAX_ROWS, UPLOAD_MAX_BYTES, type ImportError, type InvalidReason } from '@postwoman/contracts';
-import { ALG, ITERATIONS, PAYLOAD } from '@postwoman/crypto-protected';
+import { IMPORT_MAX_ROWS, SINGPASS_MAX_ROWS, UPLOAD_MAX_BYTES, type ImportError, type InvalidReason } from '@postwoman/contracts';
 import { type DbWriter, type Tx, withTx } from '../db/index.js';
 import * as identity from '../identity/index.js';
 import type { UploadSource } from '../providers/index.js';
@@ -34,9 +33,9 @@ export interface ImportDeps {
   /** The writer pool: the run's session lock lives on one dedicated client (IE-21). */
   pool: pg.Pool;
   uploads: UploadSource;
-  /** Tests only; the cap is IMPORT_MAX_ROWS (D-022), PROTECTED_MAX_ROWS for a protected campaign (D-164). */
+  /** Tests only; the cap is IMPORT_MAX_ROWS (D-022), SINGPASS_MAX_ROWS for a Singpass-verified campaign (Q-S6). */
   maxRows?: number;
-  /** APP_ORIGIN, for a protected campaign's links (`<origin>/p?id=`, SA-66 §3). */
+  /** APP_ORIGIN, for a Singpass-verified campaign's links (`<origin>/p?id=`, ADR 0006 §2), used from S-145. */
   appOrigin?: string;
 }
 
@@ -152,65 +151,22 @@ export function toRow(record: string[], columns: string[], rowNo: number): Row |
 // Arrays go in as one JSON parameter: drizzle's sql`` would spread a JS array into a parameter list.
 const textArray = (values: string[]) => sql`ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
 
-// A protected campaign's file is the officer's browser's output, never the officer's own (SA-66 §4.3, §7): exactly this
-// header, every value base64url without padding. Anything else is a bug or tampering, so the whole file fails
-// `protected_format`, including a raw recipient,password file (M3). The server never sees a password or Message B.
-const PROTECTED_HEADER = ['recipient', 'id', 'salt', 'iterations', 'verifier', 'payload'];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const B64_16 = /^[A-Za-z0-9_-]{22}$/;
-const B64_32 = /^[A-Za-z0-9_-]{43}$/;
-const MAX_ITERATIONS = 10_000_000;
-
-interface ProtectedMessage {
-  id: string;
-  payload: string;
-  password_hash: string;
-  kdf_params: { alg: typeof ALG; iterations: number; salt: string };
-}
-
-/** One sealed row as its link row and its message, or a format failure. */
-function sealedRow(record: string[], rowNo: number, origin: string): { row: Row; message: ProtectedMessage } {
-  const [recipient = '', id = '', salt = '', iterations = '', verifier = '', payload = ''] = record;
-  const n = Number(iterations);
-  const ok =
-    record.length === PROTECTED_HEADER.length && UUID.test(id) && B64_16.test(salt) && /^\d+$/.test(iterations) &&
-    n >= ITERATIONS && n <= MAX_ITERATIONS && B64_32.test(verifier) && PAYLOAD.test(payload);
-  if (!ok) throw new ImportFailure('protected_format');
-  // An invalid recipient stays an ordinary invalid row (toRow).
-  const row = toRow([recipient, `${origin}/p?id=${id}`], ['recipient', 'protectedlink'], rowNo)!;
-  return { row, message: { id, payload, password_hash: verifier, kdf_params: { alg: ALG, iterations: n, salt } } };
-}
-
-/** One chunk and the progress count in one transaction (R7); "N checked so far" reads row_count. A protected file's messages go in the same one. */
-async function insertChunk(db: DbWriter, importId: number, rows: Row[], rowCount: number, emptyCounts: Record<string, number>, messages: ProtectedMessage[] = []) {
+/** One chunk and the progress count in one transaction (R7); "N checked so far" reads row_count. */
+async function insertChunk(db: DbWriter, importId: number, rows: Row[], rowCount: number, emptyCounts: Record<string, number>) {
   await withTx(db, async (tx) => {
     await tx.execute(sql`
       INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason)
       SELECT ${importId}, x.* FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
         AS x(row_no int, recipient_normalised text, params jsonb, problem text, reason text)`);
-    // An id already taken belongs to another import (a replayed file): format failure, mapped by the caller.
-    if (messages.length) {
-      await tx.execute(sql`
-        INSERT INTO protected_messages (id, campaign_id, import_id, payload, password_hash, kdf_params)
-        SELECT x.id, i.campaign_id, i.id, x.payload, x.password_hash, x.kdf_params
-        FROM jsonb_to_recordset(${JSON.stringify(messages)}::jsonb) AS x(id uuid, payload text, password_hash text, kdf_params jsonb)
-        CROSS JOIN imports i WHERE i.id = ${importId}`);
-    }
     await tx.execute(sql`UPDATE imports SET row_count = ${rowCount}, empty_counts = ${JSON.stringify(emptyCounts)}::jsonb WHERE id = ${importId}`);
   });
 }
 
 /**
- * Deletes an import's rows in 10k batches, each its own transaction (no long transactions, arch §5.2), and a protected
- * file's messages with them: callers pass imports that were never sent (failed, superseded, restarted), so no mailed
- * link breaks (SA-66 §7, M5). Redaction deletes import_rows itself and never protected_messages (D-049).
+ * Deletes an import's rows in 10k batches, each its own transaction (no long transactions, arch §5.2). Callers pass
+ * imports that were never sent (failed, superseded, restarted).
  */
 export async function deleteImportRows(db: DbWriter, importId: number) {
-  for (;;) {
-    const { rowCount } = await db.execute(sql`
-      DELETE FROM protected_messages WHERE id IN (SELECT id FROM protected_messages WHERE import_id = ${importId} LIMIT ${IMPORT_CHUNK_ROWS})`);
-    if (!rowCount) break;
-  }
   for (;;) {
     const { rowCount } = await db.execute(sql`
       DELETE FROM import_rows WHERE import_id = ${importId}
@@ -249,9 +205,9 @@ export async function abandonImport(deps: ImportDeps, importId: number) {
 
 /**
  * Streams the file into import_rows; returns the header and data row counts. `alive` throws once the run's lock is gone.
- * `sealed`: a protected campaign's file (SA-66 §7), whose rows become `{ recipient, protectedlink }` plus a message each.
+ * `singpass`: a Singpass-verified campaign's file, capped at SINGPASS_MAX_ROWS; its recipient,nric,message parsing is S-145.
  */
-async function load(deps: ImportDeps, importId: number, body: Readable, alive: () => void, sealed = false) {
+async function load(deps: ImportDeps, importId: number, body: Readable, alive: () => void, singpass = false) {
   const parser = parse({ relax_column_count: true, relax_quotes: true, skip_empty_lines: false, max_record_size: MAX_RECORD_BYTES });
   // pipeline passes an error in any stage (not UTF-8, S3 reset) to the parser, so the loop below throws it.
   pipeline(body, utf8(), parser, () => undefined);
@@ -261,31 +217,16 @@ async function load(deps: ImportDeps, importId: number, body: Readable, alive: (
   let invalid = 0;
   const emptyCounts: Record<string, number> = {};
   let chunk: Row[] = [];
-  let messages: ProtectedMessage[] = [];
-  const maxRows = deps.maxRows ?? (sealed ? PROTECTED_MAX_ROWS : IMPORT_MAX_ROWS);
-  const origin = deps.appOrigin;
-  if (sealed && !origin) throw new Error('appOrigin is needed for a protected import');
+  const maxRows = deps.maxRows ?? (singpass ? SINGPASS_MAX_ROWS : IMPORT_MAX_ROWS);
   const flush = async () => {
     if (!chunk.length) return;
     alive();
-    try {
-      await insertChunk(deps.db, importId, chunk, dataRows, emptyCounts, messages);
-    } catch (err) {
-      // drizzle wraps the driver's error in `cause`.
-      if ((err as { cause?: { code?: string } }).cause?.code === '23505') throw new ImportFailure('protected_format');
-      throw err;
-    }
+    await insertChunk(deps.db, importId, chunk, dataRows, emptyCounts);
     chunk = [];
-    messages = [];
   };
   try {
     for await (const record of parser as AsyncIterable<string[]>) {
       rowNo++;
-      if (!columns && sealed) {
-        if (record.map(normaliseHeader).join(',') !== PROTECTED_HEADER.join(',')) throw new ImportFailure('protected_format');
-        columns = ['recipient', 'protectedlink'];
-        continue;
-      }
       if (!columns) {
         columns = record.map(normaliseHeader);
         if (!columns.includes('recipient')) {
@@ -295,12 +236,7 @@ async function load(deps: ImportDeps, importId: number, body: Readable, alive: (
         continue;
       }
       if (record.length === 1 && record[0]!.trim() === '') continue;
-      let row: Row | null;
-      if (sealed) {
-        const s = sealedRow(record, rowNo, origin!);
-        row = s.row;
-        messages.push(s.message);
-      } else row = toRow(record, columns, rowNo);
+      const row = toRow(record, columns, rowNo);
       if (!row) continue;
       if (++dataRows > maxRows) throw new ImportFailure('too_many_rows');
       if (row.problem) invalid++;
@@ -360,7 +296,7 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
         () => {
           if (lockLost) throw lockLost;
         },
-        imp.kind === 'protected',
+        imp.kind === 'singpass',
       );
     } catch (err) {
       if (lockLost) throw lockLost;
@@ -431,10 +367,10 @@ async function flip(db: DbWriter, campaignId: number, importId: number, r: Check
     const old = await tx.execute(sql`
       UPDATE imports SET status = 'superseded' WHERE campaign_id = ${campaignId} AND id < ${importId} AND status IN ('ready', 'failed')
       RETURNING id`);
-    // A protected campaign's file is its Message B (SA-66 §8, M8): a new one makes the last test `changed`, so Send asks
-    // again (D-106). The hash covers only Message A, so it's marked stale here rather than widened.
+    // A Singpass-verified campaign's file is its Message B (SA-66 §8, M8; ADR 0006 §8): a new one makes the last test
+    // `changed`, so Send asks again (D-106). The hash covers only Message A, so it's marked stale here rather than widened.
     await tx.execute(sql`
-      UPDATE campaigns SET last_test_sent_hash = 'stale:import' WHERE id = ${campaignId} AND kind = 'protected' AND last_test_sent_hash IS NOT NULL`);
+      UPDATE campaigns SET last_test_sent_hash = 'stale:import' WHERE id = ${campaignId} AND kind = 'singpass' AND last_test_sent_hash IS NOT NULL`);
     await tx.execute(sql`
       UPDATE imports SET status = 'ready', row_count = ${r.dataRows}, invalid_count = ${r.invalid}, duplicate_count = ${r.duplicates},
         columns = ${textArray(r.columns)}, empty_counts = ${JSON.stringify(r.emptyCounts)}::jsonb, etag = ${r.etag}

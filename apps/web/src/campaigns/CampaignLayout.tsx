@@ -221,7 +221,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     edit,
     leave,
     readOnly,
-    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, protectedProblems: draft.kind === 'protected' ? protectedProblems : null }),
+    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, protectedProblems: draft.kind === 'singpass' ? protectedProblems : null }),
     touched,
     editorKey,
     recipients,
