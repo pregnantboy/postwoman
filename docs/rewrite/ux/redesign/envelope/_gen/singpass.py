@@ -148,7 +148,7 @@ b_editor = (f'<div class="editor editor--b" role="textbox" aria-multiline="true"
             + ''.join(f'<p class="row-err body-err" id="b-flag-{k}" tabindex="-1"{ds(k)}>{WARN}<span>{t}</span></p>' for k, t in B_FLAGS.items())
             + ''.join(f'<div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Private message" contenteditable="true"{ds(k)}{" aria-invalid=" + chr(34) + "true" + chr(34) + " aria-describedby=" + chr(34) + "b-flag-" + k + chr(34) if k in B_FLAGS else ""}>{h}</div>' for k, h in B_BODIES.items()))
 # Problems by row number, email and reason; never the NRIC or FIN, whole or masked (D-180)
-ERRS = [('Row 9', 'ong.bee@mom.gov.sg', 'the message is too long for this row, over 256 KB once filled in.'),
+ERRS = [('Row 9', 'ong.bee@mom.gov.sg', 'the message is over 256 KB once filled in.'),
         ('Row 14', 'tan.wei@mom.gov.sg', 'the NRIC or FIN isn’t in the right format. Check it for a typo.'),
         ('Row 17', 'siti.n@mom.gov.sg', 'the NRIC or FIN is empty.'),
         ('Row 22', 'lim.mei@@mom.gov.sg', 'this isn’t an email address.')]
