@@ -53,7 +53,7 @@ flowchart LR
     web[Web SPA]
     api[api]
     worker[worker-send<br/>worker-jobs]
-    cit[citizen]
+    cit[unlock]
   end
 
   onegov[one.gov.sg OIDC]
@@ -117,7 +117,7 @@ expect a raw-SQL module for the send pipeline either way.
 One codebase (pnpm workspaces), **two deployables** (ADR 0002): `api` and `worker`. The worker image
 runs as two ECS services (infra-expert): **`worker-send`** (BullMQ `send` queue) and **`worker-jobs`**
 (BullMQ `jobs` queue + SQS event consumer). A 1M-row import or export can't starve sending, and the
-IAM grants stay narrow. The api image also runs a third ECS service, **`citizen`**, for Singpass-verified email only: it
+IAM grants stay narrow. The api image also runs a third ECS service, **`unlock`**, for Singpass-verified email only: it
 alone holds the Singpass client keys and `Decrypt` on the message key (ADR 0006 §5, proposed).
 
 ```mermaid
@@ -127,7 +127,7 @@ flowchart TB
     httpPublic[Public API /v1<br/>API key, sync transactional]
     httpCitizen[Citizen routes<br/>unsubscribe, one-click,<br/>attachments]
   end
-  subgraph CIT["citizen - same image, ALB paths /p, /p/*, /.well-known/jwks.json"]
+  subgraph CIT["unlock - same image, ALB paths /p, /p/*, /.well-known/jwks.json"]
     open[Singpass login,<br/>open message, ADR 0006]
   end
   subgraph WS[worker-send]
@@ -273,7 +273,7 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   (**acts on POST only**; a GET shows the page and changes nothing, so link scanners can't unsubscribe
   people; FE-2 D2), `/attachments/:id/:fileName`. Rate-limited per IP. No legacy
   paths are served (D-045).
-- Singpass-verified email, served by the **`citizen` service** (same image, ALB path rules; ADR 0006 §5, §6), plain HTML
+- Singpass-verified email, served by the **`unlock` service** (same image, ALB path rules; ADR 0006 §5, §6), plain HTML
   pages: `GET /p?id=` (login page, identical for every id; with a citizen session, the message or "This message wasn't
   sent to this Singpass account"), `POST /p/login` (PAR, 303 to Singpass), `GET /p/callback`, `POST /p/logout`,
   `GET /p/test` (test-email target), `GET /.well-known/jwks.json`. The id is never in a path. Replaces the password
@@ -420,9 +420,9 @@ Campaigns
   `row_no` is the spreadsheet row (header = 1, blank lines counted, a quoted multi-line cell is one row; D-083 (2),
   SA-23 P-13). `reason` (`invalid_email` | `missing_recipient` | `field_count`) is set exactly when `problem = 'invalid'`.
   The check still allows `blacklisted`/`unsubscribed`, but nothing writes them.
-- `singpass_messages(id uuid, campaign_id, import_id, row_no, id_mac bytea, mac_key, enc_v, ciphertext bytea, wrapped_key bytea,
+- `singpass_messages(id bigint, link_id uuid, campaign_id, import_id, row_no, id_mac bytea, mac_key, enc_v, ciphertext bytea, wrapped_key bytea,
   expired_at, created_at)` (ADR 0006 §3; replaces `protected_messages`, D-177, D-178; forward migration `0018_singpass`).
-  One KMS data key per message, AES-256-GCM with the id as AAD; `id_mac` is a KMS HMAC of the normalised NRIC/FIN; no
+  One KMS data key per message (context: the internal `id` only), AES-256-GCM with an AAD binding `id`, `link_id` and the MAC; `id_mac` is a KMS HMAC of the normalised NRIC/FIN; no
   recipient address, no NRIC/FIN, no Singpass identifiers. Written by `jobs:import` from the browser-built
   `recipient,nric,message` file, whose object is deleted when the import ends. `campaigns.kind` is `'standard'|'singpass'`;
   a Singpass campaign carries `singpass_retention_days` (30, 90, 365, 730) and always uses `target_type='import'`
@@ -919,7 +919,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   6.x), scope `openid user.identity`. State, nonce and verifier in Redis `spl:*` (10 min, single use) bound to a
   `__Secure-pw_spl` cookie. Only `account_type = standard`, `identity_coi = SG`, `acr` loa:2+, no `act` are accepted. The
   citizen session is a **sealed cookie** `__Secure-pw_cit` (Lax, host-only, `Path=/p`): AES-GCM over the identity MACs and
-  expiry under `CITIZEN_SESSION_KEY`, which only the `citizen` role reads, so the api can't forge one through the shared
+  expiry under `UNLOCK_SESSION_KEY`, which only the `unlock` role reads, so the api can't forge one through the shared
   Redis. 15 minutes absolute, no account. Nothing from the ID token is stored.
 - Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
   rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.
@@ -994,11 +994,11 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   (the three ap-southeast-1 G1 roots, checked by the human against the RDS trust store).
   Redis: TLS + RBAC user from `rediss://<user>:<pass>@…` (Node's trust store; ElastiCache certs chain to public
   roots), private subnets.
-- Singpass-verified email (ADR 0006, D-178): messages encrypted under the `singpass-messages` KMS key and NRIC/FIN hashed
-  with the `singpass-id-mac` HMAC key, both in a separate key account and never deletable. `worker-jobs` may
-  `GenerateDataKey` and `GenerateMac`; only the `citizen` service may `Decrypt` (after a match) and `GenerateMac`; the api
+- Singpass-verified email (ADR 0006, D-178): messages encrypted under the `pw-<env>-msg` KMS key and NRIC/FIN hashed
+  with the `pw-<env>-nric-mac` HMAC key, both in separate key accounts and never deletable (infra.md §1.6, D-179). `worker-jobs` may
+  `GenerateDataKey` and `GenerateMac`; only the `unlock` service may `Decrypt` (after a match) and `GenerateMac`; the api
   has neither. CloudTrail on every `Decrypt` with a volume alarm. The Singpass client signing and encryption keys are a
-  Secrets Manager secret of the `citizen` service. Replaces PBKDF2 in the browser and the per-message try lock (D-023, D-177).
+  Secrets Manager secret of the `unlock` service. Replaces PBKDF2 in the browser and the per-message try lock (D-023, D-177).
 
 ### 8.3 Audit logging
 
@@ -1163,7 +1163,7 @@ post-MVP as backlog S-123), D-049 (protected messages kept forever; revisited by
 | 13 | §7 Redis failover requirements (a) and (b) | Claim before send; re-derive jobs | Already designed: architecture §6.2 and §6.5, ADR 0001 decisions 5 and 8 |
 | 14 | §10 item 9 hostnames | All legacy hostnames point at the ALB | **Agreed** as the Q-009 default; detailed in migration.md |
 | 2026-10-28 | system-architect SA-30..SA-35, infra-expert IE-25/IE-26 (Sprint 6) | Send pipeline decisions before code (`notes/system-architect-sprint6-checklists.md` P-1..P-13), FE-47 spike, reviews of FE-48..FE-57 | Applied (v4.11): send route and materialise as built (4.2, 6.1); stats shards as current-status counters with deltas from `RETURNING` (5.1); limiter floor 7 jobs/s, pacing, concurrency 12 (6.2, D-103, D-104); reconciler probe instead of per-minute scans (6.5); ingest as built, events apply to `sending` rows (6.4, P-8 revised after IE-25); error classes amended (7.1: unverified MAIL FROM, missing config set, other 4xx and missing credentials pause the queue; connect timeout is not-sent; ambiguous written `unconfirmed` at once, D-104 (4a)); allowlist (8.2, D-101); `campaign.send_started` (8.3). IE-25 v0.13 mapped a suppression-list bounce to `skipped_blacklisted`; agreed `bounced` (6.4). Deviation logged: ADR-0003 §5 says skipped recipients are kept as `skipped_*` rows; materialise inserts only eligible rows for now, so S-062 adds them (ADR-0003 note). |
-| 2026-11-24 | human (D-177, D-178) | Password-protected email dropped; Singpass-verified email with KMS | Applied (v4.14): ADR 0006 (proposed, infra-expert review pending); `citizen` service (4, 4.2); `singpass_messages` replaces `protected_messages` (5, 5.1); expiry replaces keep-forever (5.2); citizen login, keys, audit (8.1-8.3); §9 row; §13 rows. Redaction text corrected: the import CSV is deleted when the import ends, not at redaction |
+| 2026-11-24 | human (D-177, D-178) | Password-protected email dropped; Singpass-verified email with KMS | Applied (v4.14): ADR 0006 (proposed, infra-expert review pending); `unlock` service (4, 4.2); `singpass_messages` replaces `protected_messages` (5, 5.1); expiry replaces keep-forever (5.2); citizen login, keys, audit (8.1-8.3); §9 row; §13 rows. Redaction text corrected: the import CSV is deleted when the import ends, not at redaction |
 
 ## 13. Backlog mapping (backlog.md v1.0)
 
