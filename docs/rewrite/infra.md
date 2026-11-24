@@ -1553,13 +1553,16 @@ may exclude `kms.amazonaws.com`.
   - The import reserves each chunk's internal ids from the sequence before encrypting, so `pw_msg` exists at
     `GenerateDataKey` time (ADR 0006 d070d74).
   - **First open is recorded (D-188).** After a successful decrypt, `unlock` sets the message's first-open time once.
-    The owner sees who opened (recipient email) and when, never the NRIC or FIN. Proposed shape, which ADR 0006 settles:
-    - a column `singpass_messages.first_opened_at`;
-    - written by `UPDATE … SET first_opened_at = now() WHERE id = $1 AND first_opened_at IS NULL`, best effort;
-    - a set-once trigger that refuses to change a non-null value.
+    The owner sees who opened (recipient email) and when, never the NRIC or FIN. ADR 0006 §6a (31a285c):
+    - one column, `singpass_messages.first_opened_at`, with no audit row and no opens table;
+    - written on the writer by `UPDATE … SET first_opened_at = now() WHERE id = $1 AND first_opened_at IS NULL`;
+    - best effort: a failure still shows the message and counts in `singpass_open_record_failed`. Alarm: > 0 in
+      15 min → notify, not page;
+    - suggested defence in depth (ADR's call): a set-once trigger that refuses to change a non-null value.
     There is still no `audit_log` row per open, and KMS and CloudTrail are unchanged.
   - **What a database-only breach now exposes.** Before D-188 it gave ciphertexts, MACs and recipient emails (while
-    unredacted). It now also gives **who read which message and when**: recipient email and first-open time. It still
+    unredacted). It now also gives first-open times for every message, and **within the 30 days that delivery data is
+    kept (D-022), which email opened which campaign's message and when**. It still
     gives no message content (KMS) and no NRIC or FIN (KMS HMAC). The human accepted this in D-188.
   - The context never holds an NRIC, a FIN or a MAC.
   - **HMAC keys take no encryption context**: `GenerateMac` has no `EncryptionContext` parameter, so the context
@@ -1761,17 +1764,22 @@ the only holder of `Decrypt` and of the Singpass client keys.
     cookie, both under `unlock`-only keys (ADR 0006). Redis holds only rate-limit counters. Code in the api could reset
     those through the shared Redis user, but that only lifts a limit; it opens nothing. If ADR 0006 drops Redis from
     `unlock` altogether, the WAF rule (below) is the only per-IP limit, and the 1,000 per 5 min stands.
-  - **Optional hardening (human's call, Q-I22):** a third DB user, `unlock_user`, instead of `server_user` (D-050).
+  - **Recommended (Q-I22, ADR 0006 §6a):** a third DB user, `unlock_user`, instead of `server_user` (D-050). The human
+    creates it, like the other two users. Without it, `unlock`'s `server_user` login could rewrite ciphertexts and
+    MACs or touch officer data.
     - Grants: `SELECT` on `singpass_messages` and `campaigns`, plus column-level **`UPDATE (first_opened_at)`** on
       `singpass_messages` (D-188), and nothing else.
     - Code running in `unlock` could then at worst mark unopened messages as opened, which shows false "opened" times
       to owners. It couldn't change content, MACs or any other column, or rewrite an existing time (the trigger).
-    - The api's DB login can't be used from `unlock`. It costs one more URL secret and a grant in the
+    - The api's DB login can't be used from `unlock`.
+    - Its URL secret is `postwoman/<env>/unlock/database-url`, in the same format as `DATABASE_URL` (§5): writer
+      endpoint, no query string. `unlock`'s execution role reads that secret, not `DATABASE_URL`. The security-group
+      rule to Aurora is unchanged. It costs one more URL secret and a grant in the
     migrations.
   - **WAF:** the web ACL sits on the ALB, so it already covers both target groups and nothing moves.
 - **Task role `postwoman-<env>-unlock`:** `kms:Decrypt` on `msg` and `kms:GenerateMac` on
   `nric-mac`, with the item a conditions. Nothing on S3, SES or SQS. The execution role reads
-  `postwoman/<env>/unlock/*`, `DATABASE_URL` (or the `unlock_user` URL) and `REDIS_URL` only.
+  `postwoman/<env>/unlock/*` (Singpass keys, session key, `database-url`) and `REDIS_URL` only, never `DATABASE_URL`.
 - **Self-test.** `unlock` decrypts a fixed canary blob from config (context `pw_msg = "canary"`), which `MsgDecrypts` filters out.
   - **At start-up:** a failure exits the task, so a `unlock` deploy with a broken role rolls back through the circuit
     breaker (§8).
@@ -2218,8 +2226,8 @@ specific roles, never `*` in the account:
 - `logs`: CloudWatch Logs, CloudTrail.
 
 **Key-account keys (§1.6 a):** `msg` and `nric-mac` per environment, in `postwoman-keys-<tier>`, never
-deleted. Singpass client keys: one JWK set `postwoman/<env>/unlock/singpass-keys` (citizen only); the citizen session
-seal key `postwoman/<env>/unlock/session-key` (citizen only, §1.6 c); `unlock` publishes the
+deleted. Singpass client keys: one JWK set `postwoman/<env>/unlock/singpass-keys` (unlock only); the citizen session
+seal key `postwoman/<env>/unlock/session-key` (citizen only, §1.6 c); `unlock_user`'s URL `postwoman/<env>/unlock/database-url` (unlock only, Q-I22); `unlock` publishes the
 public halves at `/.well-known/jwks.json` (§1.6 c).
 
 ## 6. SES setup
@@ -3351,7 +3359,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   3. App accounts: `kms` interface endpoint (staging, prod); `unlock` service, target group, ALB listener rule
      (`/p`, `/p/*`, `/.well-known/jwks.json`), task and execution roles, security group (§1.6 c); `protect: true` on the
      `unlock` and `worker-jobs` roles and a preview check that fails on their replacement; secrets
-     `postwoman/<env>/unlock/singpass-keys` and `postwoman/<env>/unlock/session-key`; `uploads` bucket policy and 1-day lifecycle on `singpass/*` (§1.6 d); WAF
+     `postwoman/<env>/unlock/singpass-keys`, `postwoman/<env>/unlock/session-key` and
+     `postwoman/<env>/unlock/database-url` (the human creates `unlock_user`, Q-I22); `uploads` bucket policy and 1-day lifecycle on `singpass/*` (§1.6 d); WAF
      rule on `/p/`; DNS Firewall entries; the app-account alarms (§1.6 b, c, f).
   4. Order: key accounts and `keys` (with the app role ARNs, so the roles exist first); then app resources; then the
      image with the new role.
@@ -3409,7 +3418,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | Q-I18 | How many officers reach Postwoman from one public IP (GSIB or agency internet gateways, proxies, virtual-desktop egress), and do those gateways keep the client IP in `X-Forwarded-For`? IE-40 assumes up to about 100 busy officers behind one IP and keys on the source IP only (a forwarded header can be spoofed) | Sizes the site-wide per-IP WAF rule (§1, limit 50,000 per 5 min). Too low blocks a whole agency mid-campaign; the Count-mode period in prod measures it before Block |
 | Q-I20 (D-178) | Does the landing zone's organization trail log KMS events in the app and key accounts (no `ExcludeManagementEventSources`), and may the key accounts' own trail be their first copy? Retention of the key-account trail: 7 years proposed (Q-I8) | Decrypt audit; cost (§1.6 f) |
 | Q-I21 (D-178) | Who holds `organizations:CloseAccount` and `BreakGlass` in the management account, who is the security on-call for `pw-keys-alerts`, and who is the second approver for GitHub Environment `keys-<tier>`? | Key deletion by account closure; two-person rule (§1.6 a, b) |
-| Q-I22 (D-178) | Give `unlock` its own DB user (`SELECT` on `singpass_messages` and `campaigns`; column-level `UPDATE (first_opened_at)` on `singpass_messages` for D-188) instead of `server_user` (D-050)? | Hardening against code execution in `unlock`; one more secret and grant (§1.6 c) |
+| Q-I22 (D-178, D-188) | *Recommended (ADR 0006 §6a):* the human creates `unlock_user` (`SELECT` on `singpass_messages` and `campaigns`; column-level `UPDATE (first_opened_at)` on `singpass_messages`; nothing else) and its secret `postwoman/<env>/unlock/database-url` | Keeps `unlock`'s DB login from rewriting ciphertexts, MACs or officer data (§1.6 c) |
 
 ## 15. Review log
 
@@ -3479,3 +3488,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | infra-expert → system-architect (IE-63) | ADR 0006 at c400e11 | Cross-review | §1.6 rewritten to the ADR: the architect's service shape (replaces my api-to-unlock relay), key names, encryption context with message ids (Q-S9 accepted), import concurrency 50, PAR retry bounds. Raised R1 (bind the MAC in the AES-GCM AAD), R2 (`DisableKey` for `BreakGlass`), R3 (nonprod key account), R4 (`singpass/` top-level prefix), R5 (300 per IP, WAF 1,000 on `/p/`); outcomes in §1.6 g |
 | 2026-11-24 | system-architect → infra-expert | §1.6 at be3f0be; ADR 0006 c72f710 → 11d46e4 | Cross-review closed | Architect's service shape, names and internal-id context adopted here; R1-R5 adopted in the ADR. No open disagreements (§1.6 g) |
 | 2026-11-24 | team-lead (D-188) | First-open time per Singpass message | `unlock` needs a narrow write | §1.6 a, c, Q-I22: column `first_opened_at`, set once after a successful decrypt; `unlock_user` gets column-level `UPDATE (first_opened_at)`; breach exposure now includes who opened what and when (no content, no NRIC). KMS and CloudTrail unchanged. Shape proposed to system-architect for ADR 0006 |
+| 2026-11-24 | system-architect (ADR 0006 31a285c) | D-188 shape | One column; `unlock_user` recommended | Agreed. §1.6 matches: secret `unlock/database-url` (not `DATABASE_URL`), `singpass_open_record_failed` notify alarm, breach note with the 30-day window. A set-once trigger is suggested to the ADR |
