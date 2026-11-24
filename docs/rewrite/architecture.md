@@ -916,10 +916,10 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   `WHERE`. Collection routes (`POST`/`GET /api/campaigns`) filter by the session user. `team_id` joins the
   check with teams (D-014).
 - Citizens (ADR 0006 §6): Singpass Login, FAPI 2.0 (PAR, PKCE S256, DPoP, `private_key_jwt`, JWE ID token, `openid-client`
-  6.x), scope `openid user.identity`. State, nonce and verifier in Redis `spl:*` (10 min, single use) bound to a
-  `__Secure-pw_spl` cookie. Only `account_type = standard`, `identity_coi = SG`, `acr` loa:2+, no `act` are accepted. The
+  6.x), scope `openid user.identity`. State, nonce, verifier and the per-login DPoP key are sealed into the
+  `__Secure-pw_spl` binding cookie (10 min); nothing the api can write to Redis is trusted. Only `account_type = standard`, `identity_coi = SG`, `acr` loa:2+, no `act` are accepted. The
   citizen session is a **sealed cookie** `__Secure-pw_cit` (Lax, host-only, `Path=/p`): AES-GCM over the identity MACs and
-  expiry under `UNLOCK_SESSION_KEY`, which only the `unlock` role reads, so the api can't forge one through the shared
+  expiry under `CITIZEN_SESSION_KEY`, which only the `unlock` role reads, so the api can't forge one through the shared
   Redis. 15 minutes absolute, no account. Nothing from the ID token is stored.
 - Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
   rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.

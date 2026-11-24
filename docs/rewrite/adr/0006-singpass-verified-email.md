@@ -1,6 +1,6 @@
 # ADR 0006: Singpass-verified email replaces password-protected email
 
-- Status: **proposed** (2026-11-24). Rules on it: the PM, after infra-expert's review (bottom of this file).
+- Status: **proposed** (2026-11-24), cross-reviewed with infra-expert (bottom of this file). Rules on it: the PM. B2 (D-181 (2)) is open.
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
 - Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
@@ -179,22 +179,23 @@ Infrastructure detail is infra.md §1.6 (IE-63); this section states what the de
 | `worker-jobs` (import) | `GenerateDataKey` | `GenerateMac` |
 | `unlock` (citizen pages, §6) | `Decrypt` | `GenerateMac` (see Disagreements, point 2) |
 | `api`, `worker-send`, humans in the app account | none | none |
-| Anyone | never `ReEncrypt*`, `CreateGrant`, `Encrypt`, `PutKeyPolicy`, `DisableKey`, `ScheduleKeyDeletion` | same |
+| Anyone in the app account | never `ReEncrypt*`, `CreateGrant`, `Encrypt`, `PutKeyPolicy`, `DisableKey`, `ScheduleKeyDeletion` | same |
 
-- **Never deleted, changed only by two people:** key-policy and SCP deny on `ScheduleKeyDeletion`; policy changes only through the
+- **Never deleted, changed only by two people:** key-policy and SCP deny on `ScheduleKeyDeletion` for everyone; `DisableKey` is
+  left to `BreakGlass` in the key account as the reversible kill switch for a compromised `unlock` (infra R2); policy changes only through the
   `keys` Pulumi project applied by CI with a second approver; every key change pages; the key policy's backup is git plus
   CloudTrail's `PutKeyPolicy` records (infra.md §1.6 a, b; the second approver is the human's Q-I21).
 - **Audit.** CloudTrail records every `Decrypt`, `GenerateDataKey` and `GenerateMac` as management events; no trail may exclude
   KMS (Q-I20). One open is exactly one `Decrypt`, and decrypt happens only after a match (§6), so `Decrypt` volume equals
   successful opens. Alarms (infra.md §1.6 b): `Decrypt` ceiling and anomaly band, any `Decrypt` by another principal, MAC call
-  volume, every key change, a silent trail. Whether CloudTrail records `GenerateMac`'s `Message` (the NRIC) is still to confirm
-  (infra-expert); if it does, the MAC input is pre-hashed with SHA-256 so no NRIC is plain text in a log. The unlock service writes
+  volume, every key change, a silent trail. CloudTrail does not record `GenerateMac`'s `Message` (the NRIC)
+  (infra.md §1.6 a), so the NRIC reaches no log. The unlock service writes
   an `audit_log` row `singpass.message_opened { messageId: <internal id> }` per successful open, with no IP and no identity, so
   support can answer "was it opened" without CloudTrail.
 
 **Unlock service: recommended.** Run a third ECS service, `unlock`, from the same image (as `worker-send` and `worker-jobs` are),
 behind ALB path rules for `/p`, `/p/*` and `/.well-known/jwks.json`. It alone holds `Decrypt` on message keys, the Singpass client
-keys and `UNLOCK_SESSION_KEY`. Reasons: the api carries the largest attack surface (officer sessions, editor, uploads, API keys); with the split, remote code
+keys and `CITIZEN_SESSION_KEY`. Reasons: the api carries the largest attack surface (officer sessions, editor, uploads, API keys); with the split, remote code
 execution in the api can't decrypt a message or see one that a citizen opens. The unlock service's own surface is six routes. Cost is one
 more task set, one more task role and ALB rules (infra-expert prices it); no new codebase (ADR 0002 still holds: two deployables,
 now three services). Rejected alternative: the api decrypts, guarded only by the alarm; that is detection, not prevention, for the
@@ -205,7 +206,7 @@ one attacker D-178 names.
 **Routes** (`unlock` service, all on `APP_ORIGIN`; plain server-rendered HTML pages as `/unsubscribe` (D-147 (1)), so a citizen
 downloads no app bundle; the message frame follows SA-66 §6.3 unchanged: `sandbox="allow-same-origin allow-popups
 allow-popups-to-escape-sandbox"`, inner CSP, links `target=_blank rel=noopener noreferrer`, no `allow-scripts`; a small static script
-only sizes the frame):
+only sizes the frame; it and the page CSS are served by `unlock` under `/p/assets/`, so the ALB rule and `script-src 'self'` cover them):
 
 | Route | Does |
 |---|---|
@@ -221,22 +222,23 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
 
 **Login transaction** (FAPI 2.0, `openid-client` 6.x as Singpass's demo):
 1. `POST /p/login`: generate `state`, `nonce` (each 256 bits, base64url), PKCE `code_verifier` (S256 challenge), and an ephemeral
-   ES256 DPoP key pair. Set a binding cookie `__Secure-pw_spl` (256-bit random; `HttpOnly; Secure; SameSite=Lax; Path=/p`; 10 min).
-   Store `spl:<sha256(state)>` in Redis, TTL 10 min: `{ bind: sha256(cookie), id, nonce, codeVerifier, dpopPrivateJwk }`. PAR with
+   ES256 DPoP key pair. Seal `{ state, nonce, codeVerifier, dpopPrivateJwk, linkId, exp: now + 10 min }` with AES-256-GCM under
+   `CITIZEN_SESSION_KEY` into the binding cookie `__Secure-pw_spl` (`HttpOnly; Secure; SameSite=Lax; Path=/p`). Nothing goes to
+   Redis, so nothing the api can write is trusted (Redis holds only the rate-limit counters). PAR with
    `scope=openid user.identity` (nothing else: no name, email or mobile), `authentication_context_type=APP_AUTHENTICATION_DEFAULT`,
    a fixed `authentication_context_message` ("Open a message sent to you through Postman"), `private_key_jwt`, DPoP header.
    Every Singpass call has a 5-second timeout; PAR retries once on a connection error; the token exchange never retries (single-use
    code). `server_error`, `temporarily_unavailable`, `upstream_dependency_error` or a timeout: the "Singpass isn't available" page (503).
-2. Callback (`GET /p/callback`, which 303s at once to a URL without the code): `GETDEL` the state record (single use); refuse if missing, expired, or `sha256(cookie) ≠ bind` (login CSRF); check `iss`
-   equals the discovered issuer. On `error`: the matching page (below); never echo `error_description`.
+2. Callback (`GET /p/callback`, which 303s at once to a URL without the code): open the binding cookie and clear it; refuse if it is
+   missing, fails to open, has expired, or its `state` differs from the query's (login CSRF); check `iss` equals the discovered
+   issuer. A replayed callback fails at Singpass, whose code is single-use and lives 60 s. On `error`: the matching page (below); never echo `error_description`.
 3. Token request with the same DPoP key; the library decrypts the JWE with our `enc` key and verifies the JWS with Singpass's JWKS
    (discovery cached and refreshed hourly), `iss`, `aud`, `exp`, `iat`, `nonce`.
 4. Our checks, each failing to the "not sent to this account" page except where noted: `sub_type = 'user'`;
    `sub_attributes.account_type = 'standard'`; `identity_coi = 'SG'`; `identity_number` normalises and validates (§4); `acr` is
    `loa:2` or `loa:3` (`loa:1` accepted only when `SINGPASS_ENV=staging`); **`act` absent** (delegation: refused with "Log in with
    your own Singpass account", Q-S4).
-5. `GenerateMac` once per active `mac_key`. Set the sealed session cookie; drop everything else from the token. (The `spl:*` record
-   sits in the shared Redis; tampering with it gains nothing, because the identity comes only from Singpass's signed token.)
+5. `GenerateMac` once per active `mac_key`. Set the sealed session cookie; drop everything else from the token.
 
 **What we read and keep from the ID token.** Read: `iss`, `aud`, `exp`, `iat`, `nonce`, `sub_type`, `acr`, `act`,
 `sub_attributes.{account_type, identity_coi, identity_number}`. Kept: only the MACs, inside the session. Not kept anywhere: `sub`,
@@ -244,7 +246,7 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
 
 **Citizen session: a sealed cookie, not a Redis record.** Cookie `__Secure-pw_cit` (`HttpOnly; Secure; SameSite=Lax; Path=/p`, no
 `Domain`, so host-only, and no `Max-Age`) whose value is AES-256-GCM over `{ macs: { <mac_key>: <mac> }, exp }` under
-`UNLOCK_SESSION_KEY`, a Secrets Manager secret only the `unlock` role can read. **15 minutes absolute, no sliding, no account.**
+`CITIZEN_SESSION_KEY`, a Secrets Manager secret only the `unlock` role can read. **15 minutes absolute, no sliding, no account.**
 Why sealed: the app's Redis user can write any key (infra.md §5, `~* +@all`) and the api shares it, so a Redis-held session could be
 forged by code running in the api (read a row's `id_mac`, write a session holding it, ask the unlock service to open the message),
 which would undo the unlock-service split. The api can't make a cookie it can't seal. `Path=/p` keeps the cookie off every api
@@ -267,8 +269,9 @@ letter) and keeps a shared-device session short. The open page has "Log out".
 one page: "You didn't finish logging in", with "Try again", which restarts with the same id); not sent to this account; delegated
 login refused; expired; rate limited (429, "Wait a few minutes"); message.
 
-**Rate limits** (Redis fixed windows as the other `rl:*` keys; numbers proposed, infra-expert to set): per IP `POST /p/login` 60 per
-15 min (each start may be a billed Singpass transaction); per IP failed callbacks 60 per 15 min; per citizen session 60 opens per
+**Rate limits** (Redis fixed windows as the other `rl:*` keys; numbers agreed with infra-expert, R5): per IP `POST /p/login` 300 per
+15 min (carrier NAT and agency gateways put many citizens behind one address; each start may be a billed Singpass transaction, so
+starts above an anomaly band also notify); per IP failed callbacks 300 per 15 min; per citizen session 60 opens per
 15 min. No per-message try lock: there is nothing to guess (D-023's lock goes). WAF rate rule in front (infra-expert).
 
 **Metrics:** `singpass_login{result=ok|error|cancelled|refused|unavailable}`, `singpass_open{result=ok|mismatch|expired|kms_error}`.
@@ -295,7 +298,10 @@ as collecting officer NRICs for little gain. Q-S3.
 
 ### 9. Removing the password feature
 
-Nothing is removed until the human approves code work (D-177). fullstack-engineer's inventory is authoritative; mine from the tree:
+Nothing is removed until the human approves code work (D-177), and **no password code is deleted until Singpass answers B2**
+(D-181 (2)): if a non-Singpass alternative is required, a password fallback may return as a second `kind` value beside
+`'singpass'`, so the migration below keeps `campaigns.kind` a check list that can grow, and the removal list is a plan, not an
+instruction. fullstack-engineer's inventory is authoritative; mine from the tree:
 - **Remove:** `packages/crypto-protected` (whole package and its vectors); `apps/web/unlock.html`, `apps/web/vite.unlock.config.ts`,
   `apps/web/src/protected/unlock/*` (`main.ts`, `derive.worker.ts`, `copy.ts`, `unlock.css`, tests); `apps/web/e2e/unlock.spec.ts`;
   `apps/api/src/protected.ts`, `apps/api/src/protected.int.test.ts`; `packages/core/src/protected/*`; `ProtectedKdf*`,
@@ -329,7 +335,7 @@ Nothing is removed until the human approves code work (D-177). fullstack-enginee
 - N4 A ciphertext or wrapped key copied to another row fails to open, and so does a row whose `id_mac` or `mac_key` was changed.
 - N5 Login refuses: missing or reused state, a binding-cookie mismatch, wrong `iss`, a bad nonce, `account_type ≠ standard`,
   `identity_coi ≠ SG`, `act` present, `acr` `loa:1` outside staging.
-- N6 The api task role has no permission on either Singpass key and can't read `UNLOCK_SESSION_KEY`; only `unlock` can `Decrypt`;
+- N6 The api task role has no permission on either Singpass key and can't read `CITIZEN_SESSION_KEY`; only `unlock` can `Decrypt`;
   a session record written to Redis by anyone opens nothing (sessions are sealed cookies).
 - N7 Expired rows open to "expired" for the matching person and to "not sent to this account" for anyone else.
 - N8 The frame rules of SA-66 M12 still hold.
@@ -391,10 +397,23 @@ Nothing is removed until the human approves code work (D-177). fullstack-enginee
 
 ## Review
 
-| Date | Reviewer | Point | Outcome |
+infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I reviewed it and it reviewed this ADR (c400e11, c72f710).
+
+| # | Raised by | Point | Outcome |
 |---|---|---|---|
-| | infra-expert | (pending) | |
+| R1 | infra-expert | AAD must bind `mac_key` and `id_mac`, or DB write access re-points a row | Agreed (c72f710). I extended the same reasoning to sessions: a Redis session could be forged from the api, so sessions and login state are sealed cookies under a key only `unlock` reads |
+| R2 | infra-expert | Don't deny `DisableKey` in the key policy; keep it for `BreakGlass` as the reversible kill switch | Agreed: SCP-limited and alarmed, not denied (§5) |
+| R3 | infra-expert | One `postwoman-keys-nonprod` account for dev and staging, so staging tests the cross-account path | Agreed (§5) |
+| R4 | infra-expert | Lifecycle needs a top-level prefix: `singpass/<campaign_id>/`, 1-day backstop | Agreed (§2) |
+| R5 | infra-expert | 300 login starts per IP per 15 min, not 60 (carrier NAT); WAF 1,000 per 5 min on `/p/` | Agreed (§6), plus an anomaly alert on starts for billing |
+| A1 | system-architect | Encryption context must not hold the link id | Agreed both ways: internal bigint `id` as `pw_msg`, `link_id` in the URL. Closes Q-S9; D-181 (1)'s exception is no longer needed |
+| A2 | system-architect | Unlock service shape: infra's first draft (be3f0be) had the api run the login and relay the encrypted ID token to an internal `unlock` with no DB | Settled for this ADR's shape (infra 7812be6): `unlock` serves `/p/*` and runs the whole login, so the api never sees a token or plaintext and there is no internal hop or pinned certificate |
+| A3 | system-architect | `GenerateMac` vs `VerifyMac` on `unlock` | `GenerateMac`, so the session carries MACs, never an NRIC; bounded by infra's `MacCallsUnlock` alarm (500 per 5 min) |
+| A4 | system-architect | Trail retention reasoned from "links never expire" | infra-expert moved to 3 years (§7's 2-year maximum plus a year) |
+| A5 | system-architect | Does CloudTrail record `GenerateMac`'s message (the NRIC)? | infra-expert (e2b597c): not logged. No pre-hash needed |
+| A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
 
 ### Disagreements and how they were settled
 
-(none yet)
+None left open between infra-expert and me. A2 was the only real disagreement: infra-expert dropped its relay design for this ADR's
+shape before the PM was needed. Still with the PM or the human: B2 (fallback, D-181 (2)), Q-S2 to Q-S7.
