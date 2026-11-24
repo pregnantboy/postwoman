@@ -440,6 +440,25 @@ key ids matching the real aliases (`alias/pw-local-msg`, `alias/pw-local-nric-ma
   answers `AccessDeniedException` to anything outside §5's table, so N6 is tested locally, not only in staging.
 - Anything else (`Encrypt`, `ReEncrypt*`, key management) is `UnsupportedOperationException`.
 
+**Fidelity rules (infra-expert's review):**
+- **Key ids are ARNs.** The fake refuses any `KeyId` that isn't a key or alias ARN (`arn:aws:kms:ap-southeast-1:<acct>:key/...` or
+  `:alias/...`) with `NotFoundException`, because a bare alias or key id resolves in the caller's account and fails cross-account in
+  prod. App config holds full ARNs for the message key and every `mac_key`.
+- **Key-policy conditions, not only roles:** `GenerateDataKey` and `Decrypt` need `pw_purpose = singpass-message` and context keys
+  exactly within {`pw_purpose`, `pw_msg`}, else `AccessDeniedException`; `GenerateMac` with anything but `HMAC_SHA_256` is
+  `AccessDeniedException`; the canary context `pw_msg = "canary"` passes.
+- **Error hooks** over an admin route, like fake-ses's controls: throttle the next N calls (`ThrottlingException`, 400; the import's
+  adaptive retry and concurrency bound); a disabled key (`DisabledException`; the app treats it as KMS unavailable, as it would
+  `KMSInvalidStateException`); `KMSInternalException` / `DependencyTimeoutException` (500), to prove the app doesn't retry beyond the
+  SDK; plus `NotFoundException` and `InvalidCiphertextException`.
+- **Response shapes as real KMS:** `KeyId` in responses is always the full key ARN, never an alias; `Plaintext`, `CiphertextBlob` and
+  `Mac` are base64 in JSON.
+- **Opaque blobs.** The fake's blob format differs from real KMS's; the app never parses a blob or sizes a column to one (`bytea`, no
+  length), and a test asserts it.
+- **Limits:** `GenerateMac` message ≤ 4,096 bytes; context values are case-sensitive strings compared regardless of order.
+- **Recorded contexts:** the fake keeps the context of every call so a test asserts each is exactly {`pw_purpose`, `pw_msg`} and
+  `pw_msg` is never a UUID, proving no link id reaches CloudTrail.
+
 **What its tests must prove** (testkit unit tests, then the app tests over it):
 1. Round trip: GenerateDataKey then Decrypt with the same key and context returns the same plaintext.
 2. Any change to the encryption context (`pw_msg`, `pw_purpose`, an extra or missing key) makes Decrypt fail.
@@ -449,7 +468,10 @@ key ids matching the real aliases (`alias/pw-local-msg`, `alias/pw-local-nric-ma
 6. App-level, over the fake (S-145, S-146): a row whose `id_mac`, `mac_key`, `id` or `link_id` is changed in the DB fails to open
    (N4); a ciphertext copied to another row fails; a mismatch never calls Decrypt (N3, the fake counts calls per operation).
 
-**Real KMS is first exercised in staging**, by `unlock`'s start-up canary decrypt and the infra alarms (infra.md §1.6), not in CI.
+**Real KMS is first exercised in staging** (agreed with infra-expert), not in CI: before prod and after any `keys` change, the staging
+checklist in infra.md §13 runs: the canary and `unlock_selftest`; a 3-row import and one open through staging Singpass; the calls seen
+by `MsgDecrypts` and `MacCalls`; a `worker-jobs` Decrypt refused and the `AccessDenied` alarm firing; a no-op `keys` apply firing
+`KeyChange`; and, by the human only (real credentials), a Decrypt from outside the VPC refused (`aws:SourceVpce`).
 
 ### 10. Contingency: a fallback, only if Singpass refuses onboarding over it (D-181 (3), D-187)
 
@@ -558,6 +580,7 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 | A9 | infra-expert | D-188: column vs opens table; set-once trigger | Agreed: column `first_opened_at` (a table only if every open were wanted), trigger added (§6a) |
 | A10 | PM | Which migration drops `protected_messages` and `protected_format` | `0018` (S-149), after the guard, with the kind swap and check rename; `0019` (S-150) only adds (§9) |
 | A11 | fullstack-engineer | S-149 as built (06cb93c) departs from §9's keep list | Accepted: limiter from `identity`, `protected/index.ts` deleted, CSP trimmed (keep files origin in `img-src`), sealed import parts re-added by S-145/S-150; api `/p` and dev rewrite gone until S-146; `protected-timing.html` deleted; `crypto-protected` leaves only git-ignored build output; import fails closed (internal error in S-149, `singpass_format` from S-150), create route waits for S-145 (PM) |
+| A12 | infra-expert | Fake KMS (§9a) fidelity | Agreed, seven additions adopted: ARN key ids, key-policy conditions, error hooks (`DisabledException`, throttling, 500s), real response shapes, opaque blobs, limits, recorded contexts; staging checklist in infra.md §13 |
 | A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
 | A7 | infra-expert | PAR retries | Crossed over: settled on 3 retries with backoff (Singpass's advice), token exchange never retried |
 | A8 | PM | Migration finding `kind='protected'` rows | Stops, never converts (§9) |
