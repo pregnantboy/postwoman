@@ -77,3 +77,21 @@ export async function openMessage(kms: SingpassKms, ids: MessageIds, ciphertext:
     dk.Plaintext!.fill(0);
   }
 }
+
+// The self-test (ADR 0006 §9a, S-157): a data key wrapped once under the message key with the canary context, which the
+// key policy allows and the MsgDecrypts alarm leaves out. Opening it proves unlock's role, the key policy and KMS.
+const CANARY = { pw_purpose: PURPOSE, pw_msg: 'canary' };
+
+/** The canary blob, base64; made by the singpass-canary command as worker-jobs (the role allowed GenerateDataKey). */
+export async function makeCanary(kms: SingpassKms): Promise<string> {
+  const dk = await kms.client.send(new GenerateDataKeyCommand({ KeyId: kms.msgKey, KeySpec: 'AES_256', EncryptionContext: CANARY }));
+  dk.Plaintext!.fill(0);
+  return Buffer.from(dk.CiphertextBlob!).toString('base64');
+}
+
+/** Decrypts the canary as unlock; throws if KMS, the key policy or the role would stop a citizen's open. */
+export async function selfTest(kms: SingpassKms, blob: string): Promise<void> {
+  const out = await kms.client.send(new DecryptCommand({ KeyId: kms.msgKey, CiphertextBlob: Buffer.from(blob, 'base64'), EncryptionContext: CANARY }));
+  if (out.Plaintext?.length !== 32) throw new Error('canary: unexpected plaintext');
+  out.Plaintext.fill(0);
+}

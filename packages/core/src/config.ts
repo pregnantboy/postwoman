@@ -133,7 +133,7 @@ const schema = z.object({
   SINGPASS_CLIENT_ID: z.string().min(1).default('postwoman-local'),
   // The private JWKS registered with Singpass (one `sig`, one `enc` key, Secrets Manager). Unset locally: keys are made at start.
   SINGPASS_CLIENT_JWKS: z.string().optional(),
-  // `staging` alone accepts acr loa:1 (password only), which Singpass issues only there (ADR §6 step 4).
+  // Outside `production` (staging, where Singpass issues it, and local), acr loa:1 (password only) is accepted (ADR §6 step 4).
   SINGPASS_ENV: z.enum(['local', 'staging', 'production']).default('local'),
   // Local only: `<from origin>=<to origin>` for the server's own calls, so a container reaches the fake Singpass the
   // browser knows as localhost (compose: http://localhost:8006=http://fake-singpass:8006). The issuer stays as named.
@@ -143,6 +143,9 @@ const schema = z.object({
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'base64 of 32 bytes')
     .default(LOCAL_CITIZEN_SESSION_KEY),
+  // The self-test's canary (ADR 0006 §9a, S-157): a wrapped data key made once with `pw_msg = "canary"` by the
+  // singpass-canary command (worker-jobs), base64. unlock decrypts it at start-up and every 5 minutes. Not secret.
+  KMS_CANARY_BLOB: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/).optional(),
   // Local only: the api also serves unlock's routes (/p, /.well-known/jwks.json), as the ALB sends them to unlock in AWS.
   UNLOCK_IN_API: z.stringbool().default(false),
   // Unsubscribe token keys (S-070, SA-53 §3): `<id>:<base64 32 bytes>`, comma-separated; the highest id mints,
@@ -202,6 +205,7 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'SINGPASS_CLIENT_JWKS', services: ['unlock'], ok: (c) => !!c.SINGPASS_CLIENT_JWKS },
   { key: 'SINGPASS_ENV', services: ['unlock'], ok: (c) => c.SINGPASS_ENV !== 'local' },
   { key: 'SINGPASS_FETCH_REWRITE', services: ['unlock', 'api'], ok: (c) => !c.SINGPASS_FETCH_REWRITE },
+  { key: 'KMS_CANARY_BLOB', services: ['unlock'], ok: (c) => !!c.KMS_CANARY_BLOB },
   { key: 'CITIZEN_SESSION_KEY', services: ['unlock'], ok: (c) => c.CITIZEN_SESSION_KEY !== LOCAL_CITIZEN_SESSION_KEY },
   { key: 'UNLOCK_IN_API', services: ['api'], ok: (c) => !c.UNLOCK_IN_API },
   { key: 'SCANNER', services: ['worker'], ok: (c) => c.SCANNER !== 'fake' },

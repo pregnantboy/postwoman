@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { singpass, type Config, type DbWriter, type Redis } from '@postwoman/core';
-import { metric } from '../metrics.js';
+import { unlockMetric } from '../metrics.js';
 import type { UnlockDeps } from './routes.js';
 import { createSingpassRp } from './singpass.js';
 
@@ -17,6 +17,6 @@ export function unlockDeps(config: Config, db: DbWriter, redis: Redis): UnlockDe
     singpassOrigin: new URL(config.SINGPASS_ISSUER).origin,
     links: { contact: config.CONTACT_URL, terms: config.TERMS_URL, privacy: config.PRIVACY_URL },
     webDist: fileURLToPath(new URL('../../../web/dist', import.meta.url)),
-    metric: (req, name, result) => metric(req, name, { result }),
+    metric: (req, name, result) => unlockMetric(req.log, name, result),
   };
 }

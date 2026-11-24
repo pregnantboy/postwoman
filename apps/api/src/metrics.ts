@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { Logger } from 'pino';
 import { AppError } from '@postwoman/core';
 
 /**
@@ -7,14 +8,24 @@ import { AppError } from '@postwoman/core';
  */
 export function metric(
   req: Request,
-  name: 'otp_sent' | 'test_sent' | 'rate_limited' | 'ses_busy' | 'unsubscribe' | 'unsubscribe_rate_limited' | 'api_key_auth' | 'tx_email' | 'singpass_login' | 'singpass_open',
+  name: 'otp_sent' | 'test_sent' | 'rate_limited' | 'ses_busy' | 'unsubscribe' | 'unsubscribe_rate_limited' | 'api_key_auth' | 'tx_email',
   dims: { limiter?: string; result?: string; via?: string } = {},
 ) {
+  emf(req.log, 'api', name, dims);
+}
+
+/**
+ * The unlock service's own counts (ADR 0006 §6, §9a; infra.md §1.6 b, c): service=unlock, wherever its routes run
+ * (locally the api serves them, UNLOCK_IN_API).
+ */
+export const unlockMetric = (log: Logger, name: 'singpass_login' | 'singpass_open' | 'unlock_selftest', result: string) => emf(log, 'unlock', name, { result });
+
+function emf(log: Logger, service: 'api' | 'unlock', name: string, dims: Record<string, string>) {
   const dimensions = ['service', ...Object.keys(dims)];
-  req.log.info(
+  log.info(
     {
       _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: 'Postwoman', Dimensions: [dimensions], Metrics: [{ Name: name, Unit: 'Count' }] }] },
-      service: 'api',
+      service,
       ...dims,
       [name]: 1,
       event: name,
