@@ -1002,13 +1002,13 @@ Names on screen:
 | `b-ready` | "4,812 recipients, each with a valid NRIC or FIN". Shared inboxes (Q-S5): "6 email addresses are on more than one row with a different NRIC or FIN, such as a shared family inbox. Each person gets their own email and can open only their own message." **Check the private message**: a row picker and Preview |
 | `b-preview` | The filled message for one row, in the citizen email's look, headed "Shown only to the person in row 2, after they log in with Singpass", with Previous row and Next row. The note says: "After you upload, you can't look at it again: only the person it's for can open it." This is the officer's only look at the filled message (ADR §1, §8) |
 | `b-leave` | "Leave and lose the private message? It isn't saved until you upload." Stay is the primary button |
-| `b-toobig` | The built file is over the 200 MB upload cap (D-184 (2); 10,000 rows at about 20 KiB reach it first): "These 4,812 messages are too large to upload together. Filled in, they come to over 200 MB. Split the file into 2 campaigns, or make the private message shorter, such as by using fewer or smaller images." A single row over 256 KiB stays a row error in `b-errors` |
+| `b-size` | The file as built (each row filled in) is over the 200 MB upload cap (D-185): the existing file-size message from `recipients.html`, "staff-payslips.csv is 240 MB. The limit is 200 MB. Delete unused columns, or split it into 2 files." No new copy. A single message over 256 KiB is a problem row (`message_too_large`) in `b-errors` |
 | `b-preparing` | Before the upload: "Preparing 4,812 messages…", a bar, "Filling in each person's message on this computer: 2,100 of 4,812. Keep this tab open. The upload starts next." Stop |
 | `b-uploading` | "Uploading 4,812 messages…", a bar, "Keep this tab open until it's done. Then Postman checks each row again and stores each message encrypted." No locking step: the server encrypts |
 | `b-checking` | To: "Checking and encrypting… You can keep working." |
 | `b-format` | `singpass_format`: "This file couldn't be read. Upload it again from this page." |
 | `done`, `done-changed` | To: "4,812 recipients from staff-payslips.csv" and "Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again." Review and Upload again. After a new upload, the test line reads "Changed since your last test" (`stale:import` kept) |
-| `done-problems`, `review` | "4,800 recipients", "12 rows won't be sent. See which". **No link column anywhere** (D-184 (1)): officers never see a person's private link, in the review, any list, any download or the report. The review dialog lists Row, Email, Why: repeated (same email and NRIC or FIN), unsubscribed, earlier bounce, "The NRIC or FIN isn't valid" (the server's re-check, `invalid_nric`). One combined download: "Row number, email and reason only. No NRICs, FINs or messages." (D-184 (1) allows one download if the engineer agrees; today's build has separate downloads per reason). On phones each row stacks |
+| `done-problems`, `review` | "4,800 recipients", "12 rows won't be sent. See which". **No link column anywhere** (D-184 (1)): officers never see a person's private link, in the review, any list, any download or the report. The review dialog lists Row, Email, Why: repeated (same email and NRIC or FIN), unsubscribed, earlier bounce, "The NRIC or FIN isn't valid" (the server's re-check, `invalid_nric`). One combined download: "Row number, email and reason only. No NRICs, FINs or messages." (D-184 (1); the engineer confirmed it: one download kind for every row not sent, columns `row, recipient, reason`; standard campaigns keep their per-reason downloads). On phones each row stacks |
 | `test` | "The link in the test opens a sample page, postman.gov.sg/p/test, not a real message: only the person named in a row can open theirs. You checked the private message row by row before you uploaded." (Q-S3) |
 | `sent` | Sent stamp, "Sent to 4,800 people", Can be opened for "Until 24 Nov 2027, 1 year after sending started. Then each message is deleted. Postman doesn't show who has opened their message." The date is the last full day: "Until the end of 24 Nov 2027" (D-184 (3)). (Q-S10: no record per open) |
 
@@ -1043,14 +1043,15 @@ edge, as on its pop-up tab, as a still pose file with `alt=""`):
 1. **Row preview:** the browser reuses `letter()`, `sanitiseUnlocked` and `frameCsp` (`@postwoman/templating/unlock`).
    - It fills only the row on screen, into a sandboxed `srcdoc` frame.
    - It builds the upload file in chunks (or a worker) that yield to the UI, which is why there's a `b-preparing` step.
-   - It checks each message against 256 KiB and the built file against the 200 MiB cap (`b-toobig`), per ADR §2 (b8ac3e6).
+   - It checks each message against 256 KiB (a problem row) and the built file against the 200 MiB cap (`b-size`, the existing
+     file-size message), per ADR §2 (93ee4b3) and D-185.
 2. **Upload bar:** the existing XHR `upload.onprogress` drives it. It measures bytes; the message count beside it is static
    text, and small files jump straight to full. `b-checking` polls like today's "N checked so far".
 3. **Problem rows:** no NRIC or message is anywhere, since `import_rows` never holds them.
    - The build drops `protectedlink` from the review table, review lists, problem-row download and report export for
      Singpass campaigns (ADR §2, D-184 (1)).
    - It adds reason texts for `invalid_nric` and `message_too_large`.
-   - The combined download drawn here is a change from today's per-reason downloads.
+   - The combined download is confirmed: columns `row, recipient, reason`, in the review's own words.
 4. **Expiry:**
    - Before sending, the row comes from `singpass_retention_days`.
    - After sending, the date is the first run's start plus those days, and it is fixed.

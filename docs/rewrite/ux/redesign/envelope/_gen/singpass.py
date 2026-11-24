@@ -18,10 +18,10 @@ PCSS = _re.search(r"CSS = V4CSS \+ '''(.*?)'''", _src, _re.S)[1]
 STATES = ['create', 'create-singpass',
           'draft', 'a-missing', 'a-field',
           'b-write', 'b-errors', 'b-nocol', 'b-big', 'b-image-checking', 'b-image-failed', 'b-flag',
-          'b-ready', 'b-preview', 'b-leave', 'b-toobig', 'b-preparing', 'b-uploading',
+          'b-ready', 'b-preview', 'b-leave', 'b-size', 'b-preparing', 'b-uploading',
           'b-checking', 'b-format', 'done', 'done-problems', 'review', 'done-changed', 'test', 'sent']
-SHEET = 'b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading'
-NOUP = {'b-write b-errors b-nocol b-big b-toobig': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.',
+SHEET = 'b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading'
+NOUP = {'b-write b-errors b-nocol b-big b-size': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.',
         'b-image-failed b-flag': 'Fix the private message first.'}
 DIALOGS = 'create create-singpass test review ' + SHEET
 NOFILE = 'create create-singpass draft a-missing a-field ' + SHEET + ' b-format'
@@ -156,7 +156,7 @@ NO_ID = 'We don’t show NRICs or FINs here. Find each row in your file by its n
 UPLOAD_PART = f'''<div class="pick-file" data-hide="b-ready b-preview b-leave b-preparing b-uploading b-image-checking b-image-failed b-flag">
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-errors')}>{ALERT}<div><p><strong>staff-payslips.csv has 5 problems.</strong> Fix them in your file and choose it again.</p><ul>{errs}</ul><p class="muted">{NO_ID}</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-nocol')}>{ALERT}<div><p><strong>staff-payslips.csv has no NRIC or FIN column.</strong> Add a column named <span class="mono">nric</span> or <span class="mono">fin</span> with each person’s number, and choose it again.</p></div></div>
-          <div class="note note--error" role="alert" tabindex="-1"{ds('b-toobig')}>{ALERT}<div><p><strong>These 4,812 messages are too large to upload together.</strong> Filled in, they come to over 200 MB. Split the file into 2 campaigns, or make the private message shorter, such as by using fewer or smaller images.</p></div></div>
+          <div class="note note--error" role="alert" tabindex="-1"{ds('b-size')}>{ALERT}<div><p><strong>staff-payslips.csv is 240 MB. The limit is 200 MB.</strong> Delete unused columns, or split it into 2 files.</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1"{ds('b-big')}>{ALERT}<div><p><strong>staff-payslips.csv has 12,400 rows. A Singpass-verified campaign can have up to 10,000.</strong> Split it into 2 campaigns.</p></div></div>
           <p>Columns needed: {' '.join(f'<span class="field">{c}</span>' for c in ['recipient', 'nric', 'name', 'basic_pay', 'cpf', 'net_pay'])}</p>
           <p class="hint">Name the column <span class="mono">nric</span> or <span class="mono">fin</span>. Use each person’s current number: someone who has become a PR has a new NRIC, and their old FIN won’t match their Singpass.</p>

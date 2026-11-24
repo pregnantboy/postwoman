@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Payslip, Nov 2026 - Postman</title>
 <meta name="description" content="Singpass-verified email for the officer (UX-73, S-144, ADR 0006): the type and expiry at create, the inbox email with {{protectedlink}}, the private message and recipients with their NRIC or FIN, problems by row number and email (never the NRIC), the row-by-row preview, upload, review, test and sent.">
-<meta name="states" content="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading b-checking b-format done done-problems review done-changed test sent">
+<meta name="states" content="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading b-checking b-format done done-problems review done-changed test sent">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -228,7 +228,7 @@
       <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2>
         <div class="hf__value">
           <span class="checking" data-show="b-checking"><span class="spinner" aria-hidden="true"></span><span><strong>Checking and encrypting…</strong> You can keep working. We’ll show the count when it’s done.</span></span>
-          <span class="todo" data-show="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading">Nobody yet. Write the private message, then upload recipients with their NRIC or FIN.</span>
+          <span class="todo" data-show="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading">Nobody yet. Write the private message, then upload recipients with their NRIC or FIN.</span>
           <p class="row-err" id="to-flag" tabindex="-1" data-show="b-format"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>This file couldn’t be read. Upload it again from this page.</span></p>
           <span data-show="done review done-changed test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again.</span></span>
           <span data-show="done-problems"><span class="pill"><strong>4,800 recipients</strong> from staff-payslips.csv</span>
@@ -236,7 +236,7 @@
           <span data-show="sent"><span class="pill"><strong>Sent to 4,800 people</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Stored encrypted. Each person can open only their own message, after logging in with Singpass.</span></span>
         </div>
         <div class="hf__act">
-          <a class="btn btn--sm" href="#b-write" data-show="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading b-format">Write private message</a>
+          <a class="btn btn--sm" href="#b-write" data-show="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading b-format">Write private message</a>
           <a class="btn btn--sm" href="#review" data-show="done done-problems review done-changed test">Review</a><a class="btn btn--sm" href="#b-write" data-show="done done-problems review done-changed test">Upload again</a>
         </div></div></section>
       <section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Can be opened for</h2>
@@ -292,7 +292,7 @@
     </div>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Create campaign</button></div></div>
   </section>
-</div><div class="scrim scrim--top" data-show="b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading">
+</div><div class="scrim scrim--top" data-show="b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading">
   <section class="sheet sheet--wide" role="dialog" aria-modal="true" aria-labelledby="b-h">
     <header><h2 class="title" id="b-h">Private message and recipients</h2></header>
     <div class="sheet__body">
@@ -337,7 +337,7 @@
         <div class="pick-file" data-hide="b-ready b-preview b-leave b-preparing b-uploading b-image-checking b-image-failed b-flag">
           <div class="note note--error" role="alert" tabindex="-1" data-show="b-errors"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 5 problems.</strong> Fix them in your file and choose it again.</p><ul><li><strong>Row 9</strong> <span class="mono">ong.bee@mom.gov.sg</span>: the message is too long for this row, over 256 KB once filled in.</li><li><strong>Row 14</strong> <span class="mono">tan.wei@mom.gov.sg</span>: the NRIC or FIN isn’t valid. Check it for a typo.</li><li><strong>Row 17</strong> <span class="mono">siti.n@mom.gov.sg</span>: the NRIC or FIN is empty.</li><li><strong>Row 22</strong> <span class="mono">lim.mei@@mom.gov.sg</span>: this isn’t an email address.</li><li><strong>Column</strong> <span class="field">{{cpf}}</span> is in the message but not in the file.</li></ul><p class="muted">We don’t show NRICs or FINs here. Find each row in your file by its number.</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1" data-show="b-nocol"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has no NRIC or FIN column.</strong> Add a column named <span class="mono">nric</span> or <span class="mono">fin</span> with each person’s number, and choose it again.</p></div></div>
-          <div class="note note--error" role="alert" tabindex="-1" data-show="b-toobig"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>These 4,812 messages are too large to upload together.</strong> Filled in, they come to over 200 MB. Split the file into 2 campaigns, or make the private message shorter, such as by using fewer or smaller images.</p></div></div>
+          <div class="note note--error" role="alert" tabindex="-1" data-show="b-size"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv is 240 MB. The limit is 200 MB.</strong> Delete unused columns, or split it into 2 files.</p></div></div>
           <div class="note note--error" role="alert" tabindex="-1" data-show="b-big"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 12,400 rows. A Singpass-verified campaign can have up to 10,000.</strong> Split it into 2 campaigns.</p></div></div>
           <p>Columns needed: <span class="field">recipient</span> <span class="field">nric</span> <span class="field">name</span> <span class="field">basic_pay</span> <span class="field">cpf</span> <span class="field">net_pay</span></p>
           <p class="hint">Name the column <span class="mono">nric</span> or <span class="mono">fin</span>. Use each person’s current number: someone who has become a PR has a new NRIC, and their old FIN won’t match their Singpass.</p>
@@ -373,8 +373,8 @@
     <div class="sheet__foot"><div class="end">
       <button class="btn btn--lg" type="button" data-hide="b-preparing b-uploading">Cancel</button>
       <button class="btn btn--lg" type="button" data-show="b-preparing b-uploading">Stop</button>
-      <p class="foot-why" id="up-why-0" data-show="b-write b-errors b-nocol b-big b-toobig">Choose a recipients file first.</p><p class="foot-why" id="up-why-1" data-show="b-image-checking">Wait for the virus check on payslip-header.png.</p><p class="foot-why" id="up-why-2" data-show="b-image-failed b-flag">Fix the private message first.</p>
-      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-0" data-show="b-write b-errors b-nocol b-big b-toobig">Upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-1" data-show="b-image-checking">Upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-2" data-show="b-image-failed b-flag">Upload</button>
+      <p class="foot-why" id="up-why-0" data-show="b-write b-errors b-nocol b-big b-size">Choose a recipients file first.</p><p class="foot-why" id="up-why-1" data-show="b-image-checking">Wait for the virus check on payslip-header.png.</p><p class="foot-why" id="up-why-2" data-show="b-image-failed b-flag">Fix the private message first.</p>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-0" data-show="b-write b-errors b-nocol b-big b-size">Upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-1" data-show="b-image-checking">Upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-2" data-show="b-image-failed b-flag">Upload</button>
       <button class="btn btn--primary btn--lg" type="button" data-show="b-ready b-preview b-leave">Upload 4,812 messages</button>
     </div></div>
   </section>
@@ -408,7 +408,7 @@
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="button">Send test</button></div></div>
   </section>
 </div>
-<script>if ('create create-singpass test review b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-toobig b-preparing b-uploading'.split(' ').includes(location.hash.slice(1) || 'draft')) document.querySelector('main').inert = true;</script>
+<script>if ('create create-singpass test review b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading'.split(' ').includes(location.hash.slice(1) || 'draft')) document.querySelector('main').inert = true;</script>
 <footer class="footer">
   <div class="container">
     <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
