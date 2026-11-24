@@ -1,6 +1,6 @@
 # ADR 0006: Singpass-verified email replaces password-protected email
 
-- Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 (D-181 (2)) is open. Backlog: E14, S-139..S-150 (S-150 the additive Singpass migration; S-149 the held password removal).
+- Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-150 (S-150 the additive Singpass migration; S-149 the held password removal).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
 - Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
@@ -41,7 +41,8 @@ current one; the docs say all apps must be FAPI 2.0 by 31 December 2026):
   answering within 3 s, rotated at least yearly. **DPoP page**: a new ephemeral key pair per login, used for PAR and token.
 - **Login FAQ Q3**: new apps get **QR login only**. **FAQ Q4**: foreigners need to be 15 or older with a valid Singpass account.
   **Pre-requisites §3** and **Login key principles**: "Singpass cannot be the only form-filling or authentication option ...
-  provide a manual or alternative method". That conflicts with D-177's "no fallback" (blocker B2).
+  provide a manual or alternative method". That conflicts with D-177's "no fallback" (B2; set aside by the human in D-187: no fallback, and the citizen page's "No Singpass?
+Contact the agency that sent you the email" is the final wording).
 - Singpass's own Node demo (`github.com/singpass/demo-app`, `examples/nodejs`) uses `openid-client` 6.x, which is OpenID-certified
   for FAPI 2.0 RP and implements PAR, DPoP, `private_key_jwt` and decrypting JWE ID tokens.
 
@@ -314,14 +315,13 @@ Message B was checked in the browser preview (as `/unsubscribe/test`, D-147 (1))
 built) stays: a new upload marks the last test `changed`. Alternative: the officer types their own NRIC for a test message; rejected
 as collecting officer NRICs for little gain. Q-S3.
 
-### 9. Removing the password feature (on hold, D-181 (2))
+### 9. Removing the password feature (S-149)
 
-**On hold.** Nothing is removed until the human approves code work (D-177), and no password code is deleted until Singpass answers
-B2 (D-181 (2)). The inventory is fullstack-engineer's (sent to the PM 2026-11-24); this section decides what happens to each part.
+Nothing is removed until the human approves code work (D-177). B2 no longer holds it: the human set B2 aside (D-187), so S-149
+follows normal approval like the rest of the epic. The inventory is fullstack-engineer's (sent to the PM 2026-11-24); this section decides what happens to each part.
 
 **Reshape, then delete (my choice, for the PM to log).** The parts Singpass needs are reshaped in place, so their tests and the
-reviews already done on them carry over. Only the password-only parts are deleted, and only after this ADR is approved and B2 is
-answered. Deleting everything first and rebuilding the shared parts would re-do reviewed work (the frame sandbox, the CSP, the
+reviews already done on them carry over. Only the password-only parts are deleted, once code work is approved. Deleting everything first and rebuilding the shared parts would re-do reviewed work (the frame sandbox, the CSP, the
 import hooks) for nothing.
 
 - **Reshape and keep:**
@@ -340,7 +340,7 @@ import hooks) for nothing.
   - Message A rules (`blockers.ts`, `protectedFieldProblems`, `TestBlockerCode` entries, the web `templateCheck.ts`) and the CSV-only
     guard (`lists/index.ts:439`, the `campaigns_protected_import_check`, D-024's rule), renamed for `'singpass'`. `{{protectedlink}}`
     keeps its name (§1).
-- **Delete (after approval and B2):** `packages/crypto-protected` with every reference to it (package.json deps, tsconfig paths and
+- **Delete (after code approval):** `packages/crypto-protected` with every reference to it (package.json deps, tsconfig paths and
   references in `apps/api`, `apps/web`, `packages/core`, the lockfile); `derive.worker.ts`; `POST /api/protected/kdf` and
   `/api/protected/unlock`; `ProtectedKdf*` and `ProtectedUnlock*` contracts; `password_hash`, `kdf_params` and every PBKDF2, HKDF or
   verifier piece; `PROTECTED_HEADER`; the `protected_unlock` metric; the tests that exercise only those. Not part of this:
@@ -362,16 +362,17 @@ import hooks) for nothing.
   `openid-client`; its README lists PAR, DPoP and FAPI 2.0), so CI never needs a real Singpass login (QR only). fullstack-engineer
   to confirm it can issue encrypted ID tokens with a custom `sub_attributes` claim; if not, a small fake in `packages/testkit`.
 
-### 10. If B2 brings a fallback back (D-181 (3))
+### 10. Contingency: a fallback, only if Singpass refuses onboarding over it (D-181 (3), D-187)
 
-Nothing here is built unless the human rules after Singpass answers. If a non-Singpass way to open is required, it comes back as
+The human set B2 aside (D-187): there is no fallback. This section stays only for one case: Singpass refuses to onboard Postwoman
+because Singpass is the only way to open. Nothing here is built unless the human then rules. If a non-Singpass way to open is required, it comes back as
 **a second `kind` value** (for example `'singpass_or_password'`), not as a change to `'singpass'`:
 - The kind check gains the value; nothing else in the schema moves. A fallback row would carry an extra wrapped copy of the same
   data key under a password-derived key, so the server-side ciphertext stays one per message.
 - What would come back from the held code: the PBKDF2 derivation (`crypto-protected`, its vectors), the derive worker, the password
   form state on the citizen page and the per-message try lock (D-023's 5 tries and 15 minutes), and the officer's `password` column.
 - What would not come back: browser-side encryption of Message B (the server encrypts under KMS either way, D-178).
-This is why §9's deletions wait for B2.
+If that case arises after §9's deletions, these parts are rebuilt from git history.
 
 ## Invariants (checklist section N)
 
@@ -418,8 +419,9 @@ This is why §9's deletions wait for B2.
 - **B1 Singpass onboarding:** a Login app with the `user.identity` scope (NRIC/FIN, "Option 1" of the key principles, needs a
   justification against the PDPC NRIC advisory guidelines), the user-journey submission, staging and production apps, and the
   government price per transaction.
-- **B2 Non-Singpass alternative:** Singpass's pre-requisites say Singpass "cannot be the only ... authentication option". D-177 has no
-  fallback. Confirm with Singpass whether "contact the sending agency" counts, or whether an exemption applies.
+- **B2 Non-Singpass alternative: set aside (D-187).** Singpass's pre-requisites say Singpass "cannot be the only ... authentication
+  option"; the human keeps D-177 (no fallback), "contact the agency" is the final wording, and Singpass email doesn't block launch.
+  If Singpass refuses onboarding on this ground, §10 applies.
 - **B3 Coverage:** accept who can't open (Consequences, first bullet).
 - **B4 PDPA and agency policy** on officers uploading NRICs (PM plan 5.5).
 - **B5 The key accounts** (`postwoman-keys-nonprod`, `postwoman-keys-prod`) and the second approver for key changes (infra Q-I21);
@@ -469,4 +471,4 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 ### Disagreements and how they were settled
 
 None left open between infra-expert and me. A2 was the only real disagreement: infra-expert dropped its relay design for this ADR's
-shape before the PM was needed. Still with the human: B2 (fallback, D-181 (2)); Q-S2 to Q-S10 are ruled (D-182, D-186).
+shape before the PM was needed. B2 set aside (D-187); Q-S2 to Q-S10 ruled (D-182, D-186). Nothing open.
