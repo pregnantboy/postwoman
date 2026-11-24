@@ -2,11 +2,14 @@ import { pipeline, Transform, type Readable } from 'node:stream';
 import { CsvError, parse } from 'csv-parse';
 import { sql } from 'drizzle-orm';
 import type pg from 'pg';
-import { IMPORT_MAX_ROWS, SINGPASS_MAX_ROWS, UPLOAD_MAX_BYTES, type ImportError, type InvalidReason } from '@postwoman/contracts';
+import { randomUUID } from 'node:crypto';
+import { IMPORT_MAX_ROWS, normaliseNricFin, SINGPASS_MAX_ROWS, UPLOAD_MAX_BYTES, type ImportError, type InvalidReason } from '@postwoman/contracts';
+import { sanitiseUnlocked } from '@postwoman/templating/unlock';
 import { type DbWriter, type Tx, withTx } from '../db/index.js';
 import * as identity from '../identity/index.js';
 import type { UploadSource } from '../providers/index.js';
 import type { JobsQueue } from '../queues.js';
+import { macOf, sealMessage, type SingpassKms } from '../singpass/index.js';
 import { finishListImport } from './list-import.js';
 
 // jobs:import (S-040, arch §6.1 step 1, SA-23 R3-R14, IE-20 §1.1). Streams the CSV from S3 into
@@ -35,8 +38,10 @@ export interface ImportDeps {
   uploads: UploadSource;
   /** Tests only; the cap is IMPORT_MAX_ROWS (D-022), SINGPASS_MAX_ROWS for a Singpass-verified campaign (Q-S6). */
   maxRows?: number;
-  /** APP_ORIGIN, for a Singpass-verified campaign's links (`<origin>/p?id=`, ADR 0006 §2), used from S-145. */
+  /** APP_ORIGIN, for a Singpass-verified campaign's links (`<origin>/p?id=`, ADR 0006 §2). */
   appOrigin?: string;
+  /** Singpass-verified imports (ADR 0006 §2): KMS as worker-jobs, and FILES_PUBLIC_ORIGIN for the S-033 image rule. */
+  singpass?: { kms: SingpassKms; filesOrigin: string };
 }
 
 /** What a finished check found, for the campaign flip or the list finish. */
@@ -151,22 +156,109 @@ export function toRow(record: string[], columns: string[], rowNo: number): Row |
 // Arrays go in as one JSON parameter: drizzle's sql`` would spread a JS array into a parameter list.
 const textArray = (values: string[]) => sql`ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(values)}::jsonb))`;
 
-/** One chunk and the progress count in one transaction (R7); "N checked so far" reads row_count. */
-async function insertChunk(db: DbWriter, importId: number, rows: Row[], rowCount: number, emptyCounts: Record<string, number>) {
+// ADR 0006 §2: a Singpass-verified file is the officer's browser's output, exactly this header.
+const SINGPASS_HEADER = ['recipient', 'nric', 'message'];
+const MESSAGE_MAX_BYTES = 256 * 1024;
+// KMS calls in flight per import (ADR 0006 §2; infra-expert sets it against the account's KMS quota, infra.md §1.6).
+const KMS_CONCURRENCY = 16;
+
+/** A valid Singpass row waiting for its link and ciphertext; the NRIC and message live only here (worker memory, §2 (c)). */
+interface Pending {
+  row: Row;
+  nric: string;
+  message: string;
+}
+interface SealedMessage {
+  id: number;
+  link_id: string;
+  row_no: number;
+  id_mac: string; // hex, for jsonb_to_recordset
+  mac_key: number;
+  ciphertext: string;
+  wrapped_key: string;
+}
+
+/**
+ * One Singpass record as its import row, or as a row still to seal (§2 import job). Every problem is an ordinary invalid
+ * row named by row number and reason only; the NRIC and message are never stored on it. Params end as exactly
+ * { recipient, protectedlink }.
+ */
+function singpassRow(record: string[], rowNo: number, filesOrigin: string): Row | Pending | null {
+  const [recipient = '', nricRaw = '', message = ''] = record;
+  const row = toRow([recipient, ''], ['recipient', 'protectedlink'], rowNo);
+  if (!row) return null;
+  const invalid = (reason: InvalidReason): Row => ({ ...row, problem: 'invalid', reason });
+  if (record.length !== SINGPASS_HEADER.length) return invalid('field_count');
+  if (row.problem) return row;
+  const nric = normaliseNricFin(nricRaw);
+  if (!nric) return invalid('invalid_nric');
+  if (Buffer.byteLength(message) > MESSAGE_MAX_BYTES) return invalid('message_too_large');
+  // Sanitised again here: the browser isn't a trust boundary (the email allowlist, then the S-033 image rule).
+  return { row, nric, message: sanitiseUnlocked(message, filesOrigin) };
+}
+
+/** Runs `fn` over `items` with at most `limit` in flight, in order of results. */
+async function pooled<T, R>(items: T[], limit: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!, i);
+    }
+  }));
+  return out;
+}
+
+/**
+ * Seals a chunk's valid rows (§2): reserves their internal ids (the KMS context and AAD need them before the insert;
+ * a retried chunk takes new ones), then per row a link id, the MAC and the ciphertext. Fills each row's link.
+ */
+async function sealChunk(deps: ImportDeps, pending: Pending[]): Promise<SealedMessage[]> {
+  if (!pending.length) return [];
+  const { kms } = deps.singpass!;
+  const ids = (await deps.db.execute(sql`SELECT nextval(pg_get_serial_sequence('singpass_messages', 'id'))::bigint AS id FROM generate_series(1, ${pending.length})`))
+    .rows as { id: string }[];
+  return pooled(pending, KMS_CONCURRENCY, async (p, i) => {
+    const id = Number(ids[i]!.id);
+    const linkId = randomUUID();
+    const { macKey, mac } = await macOf(kms, p.nric);
+    const { ciphertext, wrappedKey } = await sealMessage(kms, { id, linkId, macKey, mac }, p.message);
+    p.row.params.protectedlink = `${deps.appOrigin}/p?id=${linkId}`;
+    return { id, link_id: linkId, row_no: p.row.row_no, id_mac: mac.toString('hex'), mac_key: macKey, ciphertext: ciphertext.toString('hex'), wrapped_key: wrappedKey.toString('hex') };
+  });
+}
+
+/** One chunk and the progress count in one transaction (R7); "N checked so far" reads row_count. A Singpass file's messages go in the same one. */
+async function insertChunk(db: DbWriter, importId: number, rows: Row[], rowCount: number, emptyCounts: Record<string, number>, messages: SealedMessage[] = []) {
   await withTx(db, async (tx) => {
     await tx.execute(sql`
       INSERT INTO import_rows (import_id, row_no, recipient_normalised, params, problem, reason)
       SELECT ${importId}, x.* FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
         AS x(row_no int, recipient_normalised text, params jsonb, problem text, reason text)`);
+    if (messages.length) {
+      await tx.execute(sql`
+        INSERT INTO singpass_messages (id, link_id, campaign_id, import_id, row_no, id_mac, mac_key, ciphertext, wrapped_key)
+        SELECT x.id, x.link_id, i.campaign_id, i.id, x.row_no, decode(x.id_mac, 'hex'), x.mac_key, decode(x.ciphertext, 'hex'), decode(x.wrapped_key, 'hex')
+        FROM jsonb_to_recordset(${JSON.stringify(messages)}::jsonb)
+          AS x(id bigint, link_id uuid, row_no int, id_mac text, mac_key smallint, ciphertext text, wrapped_key text)
+        CROSS JOIN imports i WHERE i.id = ${importId}`);
+    }
     await tx.execute(sql`UPDATE imports SET row_count = ${rowCount}, empty_counts = ${JSON.stringify(emptyCounts)}::jsonb WHERE id = ${importId}`);
   });
 }
 
 /**
- * Deletes an import's rows in 10k batches, each its own transaction (no long transactions, arch §5.2). Callers pass
- * imports that were never sent (failed, superseded, restarted).
+ * Deletes an import's rows in 10k batches, each its own transaction (no long transactions, arch §5.2), and a Singpass
+ * file's messages first: callers pass imports that were never sent (failed, superseded, restarted), so no mailed link
+ * breaks (ADR 0006 §2).
  */
 export async function deleteImportRows(db: DbWriter, importId: number) {
+  for (;;) {
+    const { rowCount } = await db.execute(sql`
+      DELETE FROM singpass_messages WHERE id IN (SELECT id FROM singpass_messages WHERE import_id = ${importId} LIMIT ${IMPORT_CHUNK_ROWS})`);
+    if (!rowCount) break;
+  }
   for (;;) {
     const { rowCount } = await db.execute(sql`
       DELETE FROM import_rows WHERE import_id = ${importId}
@@ -205,7 +297,8 @@ export async function abandonImport(deps: ImportDeps, importId: number) {
 
 /**
  * Streams the file into import_rows; returns the header and data row counts. `alive` throws once the run's lock is gone.
- * `singpass`: a Singpass-verified campaign's file, capped at SINGPASS_MAX_ROWS; its recipient,nric,message parsing is S-145.
+ * `singpass`: a Singpass-verified campaign's file (ADR 0006 §2): recipient,nric,message, capped at SINGPASS_MAX_ROWS, whose
+ * rows become `{ recipient, protectedlink }` plus an encrypted message each.
  */
 async function load(deps: ImportDeps, importId: number, body: Readable, alive: () => void, singpass = false) {
   const parser = parse({ relax_column_count: true, relax_quotes: true, skip_empty_lines: false, max_record_size: MAX_RECORD_BYTES });
@@ -217,16 +310,26 @@ async function load(deps: ImportDeps, importId: number, body: Readable, alive: (
   let invalid = 0;
   const emptyCounts: Record<string, number> = {};
   let chunk: Row[] = [];
+  let pending: Pending[] = [];
   const maxRows = deps.maxRows ?? (singpass ? SINGPASS_MAX_ROWS : IMPORT_MAX_ROWS);
+  if (singpass && (!deps.singpass || !deps.appOrigin)) throw new Error('a Singpass import needs KMS, appOrigin and filesOrigin');
   const flush = async () => {
     if (!chunk.length) return;
     alive();
-    await insertChunk(deps.db, importId, chunk, dataRows, emptyCounts);
+    const messages = await sealChunk(deps, pending);
+    alive();
+    await insertChunk(deps.db, importId, chunk, dataRows, emptyCounts, messages);
     chunk = [];
+    pending = [];
   };
   try {
     for await (const record of parser as AsyncIterable<string[]>) {
       rowNo++;
+      if (!columns && singpass) {
+        if (record.map(normaliseHeader).join(',') !== SINGPASS_HEADER.join(',')) throw new ImportFailure('singpass_format');
+        columns = ['recipient', 'protectedlink'];
+        continue;
+      }
       if (!columns) {
         columns = record.map(normaliseHeader);
         if (!columns.includes('recipient')) {
@@ -236,11 +339,17 @@ async function load(deps: ImportDeps, importId: number, body: Readable, alive: (
         continue;
       }
       if (record.length === 1 && record[0]!.trim() === '') continue;
-      const row = toRow(record, columns, rowNo);
+      let row: Row | null;
+      if (singpass) {
+        const r = singpassRow(record, rowNo, deps.singpass!.filesOrigin);
+        if (r && 'nric' in r) pending.push(r);
+        row = r && 'nric' in r ? r.row : r;
+      } else row = toRow(record, columns, rowNo);
       if (!row) continue;
       if (++dataRows > maxRows) throw new ImportFailure('too_many_rows');
       if (row.problem) invalid++;
-      else for (const c of columns) if (row.params[c]!.trim() === '') emptyCounts[c] = (emptyCounts[c] ?? 0) + 1;
+      // A Singpass row's link is filled when its chunk is sealed, so it has no empty columns to count.
+      else if (!singpass) for (const c of columns) if (row.params[c]!.trim() === '') emptyCounts[c] = (emptyCounts[c] ?? 0) + 1;
       chunk.push(row);
       if (chunk.length === IMPORT_CHUNK_ROWS) await flush(); // awaited before reading on: backpressure (R5)
     }
@@ -282,9 +391,6 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
     let result: Awaited<ReturnType<typeof load>>;
     let etag: string | null = null;
     try {
-      // Fail closed until S-145 encrypts Singpass files (PM ruling on S-149, D-180): read as a plain CSV, an officer's
-      // nric and message columns would land in import_rows.params in clear. `internal` until S-150 adds singpass_format.
-      if (imp.kind === 'singpass') throw new ImportFailure('internal');
       const object = await deps.uploads.get(imp.s3_key);
       if (!object) throw new ImportFailure('missing_file');
       etag = object.etag;
@@ -305,6 +411,13 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
       if (lockLost) throw lockLost;
       // A file csv-parse can't read: an unclosed quote, or a row over 1 MB (D-087).
       const code = err instanceof ImportFailure ? err.code : err instanceof CsvError ? 'malformed_csv' : null;
+      // A Singpass file's failure leaves here without its message: drizzle's carries the query's parameters (links, MACs,
+      // ciphertexts) and the worker logs it (ADR 0006 §2 "What is logged", N1). The name and SQLSTATE are enough.
+      if (!code && imp.kind === 'singpass') {
+        const e = err as { name?: string; cause?: { code?: string } };
+        // eslint-disable-next-line preserve-caught-error -- the cause is what must not travel (its message holds the values)
+        throw new Error(`singpass import failed: ${e.name ?? 'Error'}${e.cause?.code ? ` ${e.cause.code}` : ''}`);
+      }
       if (!code) throw err;
       await failImport(deps.db, importId, code);
       await deps.uploads.delete(imp.s3_key);
@@ -312,7 +425,7 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
     }
     if (lockLost) throw lockLost;
 
-    const duplicates = await markDuplicates(deps.db, importId);
+    const duplicates = await markDuplicates(deps.db, importId, imp.kind === 'singpass');
     // A list upload ends with its diff instead of the campaign flip (SA-59 §6.2).
     const superseded = imp.mailing_list_id
       ? (await finishListImport(deps.db, importId, { ...result, etag, duplicates }), [])
@@ -335,13 +448,19 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
  * import id has no statistics yet, so the planner guesses one row and picks a nested loop that
  * re-runs the window per row (minutes at 100k rows); a merge join is O(n log n) whatever it guesses.
  */
-function markDuplicates(db: DbWriter, importId: number): Promise<number> {
+function markDuplicates(db: DbWriter, importId: number, singpass = false): Promise<number> {
+  // A Singpass file dedupes on (address, NRIC MAC): two people sharing a family inbox each keep their message (Q-S5).
+  const rows = singpass
+    ? sql`SELECT r.row_no, row_number() OVER (PARTITION BY r.recipient_normalised, m.id_mac ORDER BY r.row_no) AS n
+          FROM import_rows r JOIN singpass_messages m ON m.import_id = r.import_id AND m.row_no = r.row_no
+          WHERE r.import_id = ${importId} AND r.problem IS NULL`
+    : sql`SELECT row_no, row_number() OVER (PARTITION BY recipient_normalised ORDER BY row_no) AS n
+          FROM import_rows WHERE import_id = ${importId} AND problem IS NULL`;
   return withTx(db, async (tx) => {
     await tx.execute(sql`SET LOCAL enable_nestloop = off`);
     const { rowCount } = await tx.execute(sql`
       UPDATE import_rows r SET problem = 'duplicate'
-      FROM (SELECT row_no, row_number() OVER (PARTITION BY recipient_normalised ORDER BY row_no) AS n
-            FROM import_rows WHERE import_id = ${importId} AND problem IS NULL) d
+      FROM (${rows}) d
       WHERE r.import_id = ${importId} AND r.row_no = d.row_no AND d.n > 1`);
     return rowCount ?? 0;
   });

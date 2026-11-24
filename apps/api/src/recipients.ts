@@ -54,6 +54,7 @@ async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {
   const draft = await campaigns.getDraft(db, campaignId, ownerId);
   if (!draft) throw new AppError(404, 'not_found', 'Not found');
   if (draft.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
+  return draft;
 }
 
 export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWriter; uploads: Uploads; jobs: JobsQueue }) {
@@ -77,10 +78,10 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'post', path: '/api/campaigns/:campaignId/upload', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: uploadBody,
     handler: async ({ params, body }, req, res) => {
-      await requireDraft(db, params.campaignId, req.user!.id);
+      const { kind } = await requireDraft(db, params.campaignId, req.user!.id);
       // An empty file has no rows, which is the J3 error the officer sees, not the size one (D-082).
       if (body.size === 0) throw new AppError(400, 'empty_file', 'Your file has no rows');
-      const key = recipients.newUploadKey(params.campaignId);
+      const key = recipients.newUploadKey(params.campaignId, kind);
       const { url, expiresAt } = await uploads.presignPut(key, body.size);
       res.json({ url, key, expiresAt: expiresAt.toISOString() } satisfies UploadUrl);
     },
@@ -92,8 +93,8 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'post', path: '/api/campaigns/:campaignId/imports', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: importBody,
     handler: async ({ params, body }, req, res) => {
-      await requireDraft(db, params.campaignId, req.user!.id);
-      if (!recipients.isUploadKeyFor(body.key, params.campaignId)) throw new AppError(400, 'invalid_upload', 'Upload the file again');
+      const { kind } = await requireDraft(db, params.campaignId, req.user!.id);
+      if (!recipients.isUploadKeyFor(body.key, params.campaignId, kind)) throw new AppError(400, 'invalid_upload', 'Upload the file again');
       const started: StartedImport = await recipients.startCampaignImport(db, {
         campaignId: params.campaignId,
         actorUserId: req.user!.id,

@@ -5,6 +5,8 @@ import { parseTokenKeys } from './suppression/token.js';
 // No query string at all (D-053): node-postgres lets URL params override app config, so
 // `?sslmode=no-verify` would turn off certificate checks and `?options=` would beat DB_OPTIONS.
 const LOCAL_TOKEN_KEYS = '1:bG9jYWwtb25seS11bnN1YnNjcmliZS10b2tlbi1rZXk=';
+// The fake KMS's account and region (packages/testkit/src/fake-kms.ts): local-only, refused in production.
+const LOCAL_KMS = 'arn:aws:kms:ap-southeast-1:000000000000';
 const validTokenKeys = (v: string) => {
   try {
     return !!parseTokenKeys(v);
@@ -104,6 +106,22 @@ const schema = z.object({
   SES_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // The fake KMS locally (compose: http://kms:8007; ADR 0006 §9a, S-152); AWS leaves it unset.
   KMS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // Singpass-verified messages (ADR 0006 §4, §5): full key ARNs, never bare aliases (they fail cross-account). The MAC keys
+  // by number, `1=<arn>,2=<arn>`; the highest is the one new imports use (rotation, §4). Defaults: the fake KMS's keys.
+  KMS_MSG_KEY_ARN: z.string().regex(/^arn:aws:kms:[a-z0-9-]+:\d{12}:(key|alias)\/.+$/).default(`${LOCAL_KMS}:alias/pw-local-msg`),
+  KMS_MAC_KEYS: z
+    .string()
+    .default(`1=${LOCAL_KMS}:alias/pw-local-nric-mac`)
+    .transform((s, ctx) => {
+      const keys = new Map<number, string>();
+      for (const part of s.split(',').map((p) => p.trim()).filter(Boolean)) {
+        const m = /^(\d{1,4})=(arn:aws:kms:[a-z0-9-]+:\d{12}:(?:key|alias)\/.+)$/.exec(part);
+        if (!m) return void ctx.addIssue({ code: 'custom', message: 'KMS_MAC_KEYS: n=<key ARN>, comma-separated' }) as never;
+        keys.set(Number(m[1]), m[2]!);
+      }
+      if (!keys.size) return void ctx.addIssue({ code: 'custom', message: 'KMS_MAC_KEYS: at least one key' }) as never;
+      return keys;
+    }),
   // ElasticMQ locally (compose: http://sqs:9324); AWS leaves it unset (D-082). Replaces AWS_ENDPOINT_URL_SQS.
   SQS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // HMAC key for stored OTPs, its own secret, api only (infra.md §5). The default is local only.
@@ -156,6 +174,8 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
   { key: 'SQS_ENDPOINT', services: ['worker'], ok: (c) => !c.SQS_ENDPOINT },
   { key: 'KMS_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.KMS_ENDPOINT },
+  { key: 'KMS_MSG_KEY_ARN', services: ['worker'], ok: (c) => !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
+  { key: 'KMS_MAC_KEYS', services: ['worker'], ok: (c) => [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
   { key: 'SCANNER', services: ['worker'], ok: (c) => c.SCANNER !== 'fake' },
   // Emails carry these image URLs for years: production names its own https origin, with no path (CloudFront).
   { key: 'FILES_PUBLIC_ORIGIN', services: ['api', 'worker'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },

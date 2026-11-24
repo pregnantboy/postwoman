@@ -109,6 +109,8 @@ export interface CampaignSource {
   columns: string[];
   emptyCounts: Record<string, number>;
   rows: SQL;
+  /** Columns officers never see (D-184): a Singpass-verified campaign's link ids. Sending and the field checks still use them. */
+  hidden: string[];
 }
 
 /**
@@ -119,10 +121,11 @@ export interface CampaignSource {
 export async function campaignSource(db: DbWriter, campaignId: number): Promise<CampaignSource | null> {
   const [c] = (
     await db.execute(sql`
-      SELECT c.target_type, c.mailing_list_id, c.owner_user_id, l.name, l.member_count, l.columns, l.empty_counts, l.deleted_at
+      SELECT c.target_type, c.kind, c.mailing_list_id, c.owner_user_id, l.name, l.member_count, l.columns, l.empty_counts, l.deleted_at
       FROM campaigns c LEFT JOIN mailing_lists l ON l.id = c.mailing_list_id WHERE c.id = ${campaignId}`)
   ).rows as {
     target_type: string;
+    kind: string;
     mailing_list_id: string | null;
     owner_user_id: string;
     name: string | null;
@@ -132,6 +135,7 @@ export async function campaignSource(db: DbWriter, campaignId: number): Promise<
     deleted_at: Date | null;
   }[];
   if (!c) return null;
+  const hidden = c.kind === 'singpass' ? ['protectedlink'] : [];
   const [row] = (
     await db.execute(sql`
       SELECT id, filename, row_count, columns, empty_counts, source_list_id FROM imports WHERE campaign_id = ${campaignId} AND status = 'ready'`)
@@ -139,7 +143,7 @@ export async function campaignSource(db: DbWriter, campaignId: number): Promise<
   if (c.target_type === 'list' && !row?.source_list_id) {
     if (c.deleted_at) return null;
     const listId = Number(c.mailing_list_id);
-    return { importId: 0, listId, filename: c.name!, rowCount: c.member_count, columns: c.columns, emptyCounts: c.empty_counts, rows: memberRows(listId) };
+    return { importId: 0, listId, filename: c.name!, rowCount: c.member_count, columns: c.columns, emptyCounts: c.empty_counts, rows: memberRows(listId), hidden };
   }
   if (!row) return null;
   const importId = Number(row.id);
@@ -151,16 +155,17 @@ export async function campaignSource(db: DbWriter, campaignId: number): Promise<
     columns: row.columns,
     emptyCounts: row.empty_counts,
     rows: classifiedRows(importId, scopeOf(c)),
+    hidden,
   };
 }
 
 type Raw = { row_no: number; recipient_normalised: string; params: Record<string, string>; reason: InvalidReason | null; status: RowStatus };
 const toRow =
-  (keepDuplicates: boolean) =>
+  (keepDuplicates: boolean, hidden: string[] = []) =>
   (r: Raw): RecipientRow => ({
     rowNo: r.row_no,
     recipient: r.recipient_normalised,
-    params: r.params,
+    params: hidden.length ? Object.fromEntries(Object.entries(r.params).filter(([k]) => !hidden.includes(k))) : r.params,
     reason: r.reason,
     status: r.status,
     receives: r.status === 'ok' || (keepDuplicates && r.status === 'duplicate'),
@@ -184,7 +189,7 @@ export async function review(
     blacklisted: count('blacklisted'),
   };
   const sample = async (where: SQL, limit: number) =>
-    ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} ORDER BY row_no LIMIT ${limit}`)).rows as Raw[]).map(toRow(input.keepDuplicates));
+    ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} ORDER BY row_no LIMIT ${limit}`)).rows as Raw[]).map(toRow(input.keepDuplicates, imp.hidden));
   // Recomputed from the current message on every read, so editing it after upload needs no re-import (R19).
   const fields: FieldCheck[] = input.messageFields
     .filter((f) => f !== 'recipient')
@@ -197,7 +202,7 @@ export async function review(
     keepDuplicates: input.keepDuplicates,
     counts,
     fields,
-    otherColumns: imp.columns.filter((c) => c !== 'recipient' && !input.messageFields.includes(c)),
+    otherColumns: imp.columns.filter((c) => c !== 'recipient' && !input.messageFields.includes(c) && !imp.hidden.includes(c)),
     invalidRows: await sample(sql`status = 'invalid'`, 20),
     firstRows: await sample(sql`status IN ${receives(input.keepDuplicates)}`, 5),
   };
@@ -230,7 +235,8 @@ export async function recipientRows(
   const found = await db.execute(sql`
     SELECT * FROM (${imp.rows}) c WHERE ${where} ${q ? sql`` : sql`AND status IN ${receives(input.keepDuplicates)}`}
     ORDER BY row_no ${order} LIMIT ${limit}`);
-  const rows = (found.rows as Raw[]).map(toRow(input.keepDuplicates));
+  // A test or preview fills a Singpass link with /p/test itself (S-147), so dropping it here loses nothing.
+  const rows = (found.rows as Raw[]).map(toRow(input.keepDuplicates, imp.hidden));
   return { importId: imp.importId, rows: input.before !== undefined && !q ? rows.reverse() : rows };
 }
 
@@ -257,16 +263,16 @@ export async function downloadRows(
     input.kind === 'empty'
       ? sql`status <> 'invalid' AND trim(coalesce(params ->> ${input.field ?? ''}, '')) = ''`
       : sql`status = ${input.kind}`;
-  const { rows } = imp;
+  const { rows, hidden } = imp;
   async function* pages() {
     for (let after = 0; ; ) {
-      const page = ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} AND row_no > ${after} ORDER BY row_no LIMIT ${DOWNLOAD_PAGE}`)).rows as Raw[]).map(toRow(false));
+      const page = ((await db.execute(sql`SELECT * FROM (${rows}) c WHERE ${where} AND row_no > ${after} ORDER BY row_no LIMIT ${DOWNLOAD_PAGE}`)).rows as Raw[]).map(toRow(false, hidden));
       if (!page.length) return;
       yield page;
       after = page.at(-1)!.rowNo;
     }
   }
-  return { filename: imp.filename, columns: imp.columns, pages: pages() };
+  return { filename: imp.filename, columns: imp.columns.filter((c) => !imp.hidden.includes(c)), pages: pages() };
 }
 
 /**

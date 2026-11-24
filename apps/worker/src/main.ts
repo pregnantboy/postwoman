@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, suppression } from '@postwoman/core';
+import { createDb, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, singpass, suppression } from '@postwoman/core';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
 import { startScanConsumer } from './scan.js';
@@ -31,7 +31,14 @@ const workers = ROLES[role].map((queue) =>
   queue === 'jobs'
     ? createJobsWorker({
         connection,
-        imports: { db, pool, uploads: createUploadSource(config), appOrigin: config.APP_ORIGIN },
+        imports: {
+          db,
+          pool,
+          uploads: createUploadSource(config),
+          appOrigin: config.APP_ORIGIN,
+          // Singpass-verified files (ADR 0006 §2): KMS as worker-jobs, the only role allowed GenerateDataKey and the MAC (§5).
+          singpass: { kms: singpass.createSingpassKms(config, 'worker-jobs'), filesOrigin: config.FILES_PUBLIC_ORIGIN },
+        },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
         reconcile: { db, jobs: jobsQueue, send: sendQueue, startsPaused: config.SEND_STARTS_PAUSED },
         // System mail (the report digest, jobs:notify, key reminders): rl:ses:other on its own client, not the blocking one (S-062, S-058, S-081).
