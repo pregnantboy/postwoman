@@ -384,7 +384,8 @@ import hooks) for nothing.
     (`apps/worker/src/main.ts:34` keeps passing it) and `stale:import` stay. As built in S-149, the sealed parsing, the chunked message
     deletes and retention's draft-message delete went with `protected_messages`; S-145 and S-150 re-add them for `singpass_messages`.
     **Fail closed (PM ruling):** S-149 makes a `kind = 'singpass'` import end in an internal error, so no NRIC or message ever lands in
-    `import_rows.params` (D-180); S-150 swaps that for the `singpass_format` code; S-144's create route waits for S-145.
+    `import_rows.params` (D-180). It stays `internal` until S-145 replaces the branch with the real import, which uses
+    `singpass_format` only for a file whose shape is wrong (PM, after b0e09d0); S-144's create route waits for S-145.
   - Also as built in S-149: the api's `GET /p` and the dev vite `/p` rewrite are gone (`/p` falls through to the SPA until `unlock`
     serves it, S-146); `scripts/protected-timing.html` is deleted. Only untracked build output remains on disk
     (`packages/crypto-protected/dist`, `tsconfig.tsbuildinfo`, git-ignored); deleting the folder is local housekeeping, not a change.
@@ -579,7 +580,7 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 | A5 | system-architect | Does CloudTrail record `GenerateMac`'s message (the NRIC)? | infra-expert (e2b597c): not logged. No pre-hash needed |
 | A9 | infra-expert | D-188: column vs opens table; set-once trigger | Agreed: column `first_opened_at` (a table only if every open were wanted), trigger added (§6a) |
 | A10 | PM | Which migration drops `protected_messages` and `protected_format` | `0018` (S-149), after the guard, with the kind swap and check rename; `0019` (S-150) only adds (§9) |
-| A11 | fullstack-engineer | S-149 as built (06cb93c) departs from §9's keep list | Accepted: limiter from `identity`, `protected/index.ts` deleted, CSP trimmed (keep files origin in `img-src`), sealed import parts re-added by S-145/S-150; api `/p` and dev rewrite gone until S-146; `protected-timing.html` deleted; `crypto-protected` leaves only git-ignored build output; import fails closed (internal error in S-149, `singpass_format` from S-150), create route waits for S-145 (PM) |
+| A11 | fullstack-engineer | S-149 as built (06cb93c) departs from §9's keep list | Accepted: limiter from `identity`, `protected/index.ts` deleted, CSP trimmed (keep files origin in `img-src`), sealed import parts re-added by S-145/S-150; api `/p` and dev rewrite gone until S-146; `protected-timing.html` deleted; `crypto-protected` leaves only git-ignored build output; import fails closed (`internal` until S-145 replaces the branch), create route waits for S-145 (PM) |
 | A12 | infra-expert | Fake KMS (§9a) fidelity | Agreed, seven additions adopted: ARN key ids, key-policy conditions, error hooks (`DisabledException`, throttling, 500s), real response shapes, opaque blobs, limits, recorded contexts; staging checklist in infra.md §13 |
 | A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
 | A7 | infra-expert | PAR retries | Crossed over: settled on 3 retries with backoff (Singpass's advice), token exchange never retried |
