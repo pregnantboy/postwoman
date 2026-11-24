@@ -1590,6 +1590,9 @@ may exclude `kms.amazonaws.com`.
     `aws:SourceVpce` condition.
   - No principal gets `kms:CreateGrant`, `ReEncrypt*`, `Encrypt` or `GenerateDataKeyWithoutPlaintext`.
   - The api and worker-send get nothing on either key.
+- **Config holds key ARNs, never aliases.** A cross-account call must name the key by key ARN or alias ARN; a bare
+  alias or key id resolves in the caller's account and fails as not found. The local fake KMS (ADR 0006 §9a) refuses
+  anything but an ARN, so a wrong config fails locally.
 - **IAM on the app side too.** Cross-account KMS needs the key-policy grant **and** an allow in the caller's IAM
   policy. The `worker-jobs` and `unlock` task policies name these key ARNs, and `postwoman-boundary` (§4.2) allows
   `kms:GenerateDataKey`, `Decrypt` and `GenerateMac` on them.
@@ -3089,7 +3092,10 @@ steps. A future deploy job uses the OIDC roles in §4.2.
 - **GuardDuty malware scan.** Locally, a dev-only job marks uploads `clean`. Staging tests the tag
   gate with the EICAR test file.
 - **IAM and KMS.** Task roles, the permissions boundary, `aws:SourceVpce` conditions, KMS key policies
-  and SSE-KMS (SeaweedFS/ElasticMQ don't enforce them).
+  and SSE-KMS (SeaweedFS/ElasticMQ don't enforce them). The Singpass KMS calls run against a fake KMS from
+  `packages/testkit` through the local-only `KMS_ENDPOINT` (ADR 0006 §9a, refused in production). It copies the role
+  table, the context conditions, ARN-only key ids and the error codes, but cross-account policy, `aws:SourceVpce` and
+  CloudTrail are staging only (§13).
 - **SNS** (local events go straight to ElasticMQ), S3 object tags and the GuardDuty tag gate.
 - **Aurora TLS (`verify-full`), failover and the reader endpoint; ElastiCache TLS/RBAC and failover.**
 - **ALB host rules, WAF, DNS Firewall, VPC endpoints, autoscaling, CloudWatch alarms, Object Lock
@@ -3357,6 +3363,15 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      rule on `/p/`; DNS Firewall entries; the app-account alarms (§1.6 b, c, f).
   4. Order: key accounts and `keys` (with the app role ARNs, so the roles exist first); then app resources; then the
      image with the new role.
+  5. **Staging checks before prod, and after any `keys` change** (real KMS is first used here; CI uses the fake,
+     ADR 0006 §9a):
+     1. `unlock`'s start-up canary passes, and `unlock_selftest` is ok.
+     2. One 3-row Singpass import and one open through staging Singpass.
+     3. `MsgDecrypts` and `MacCalls` in the key account show those calls.
+     4. A one-off task as `worker-jobs` calling `Decrypt` gets `AccessDenied` (logged only in the app account), and
+        the app's `AccessDenied` alarm fires.
+     5. A `keys` apply that touches the key policy fires `KeyChange`.
+     6. For the human, with real credentials: the same call from outside the VPC is refused (`aws:SourceVpce`).
 - **Guardrails:** CrossGuard policy packs (run locally with `--policy-pack`; no Pulumi Cloud needed)
   in `pulumi preview` on PRs. Keep `detect-secrets` from legacy (`legacy/.github/workflows/ci.yml`).
 - **Before the first deploy (S-014):** the api serves the SPA with the helmet CSP (§1 `web` row), long-cache headers on
@@ -3483,3 +3498,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | team-lead (D-188) | First-open time per Singpass message | `unlock` needs a narrow write | §1.6 a, c, Q-I22: column `first_opened_at`, set once after a successful decrypt; `unlock_user` gets column-level `UPDATE (first_opened_at)`; breach exposure now includes who opened what and when (no content, no NRIC). KMS and CloudTrail unchanged. Shape proposed to system-architect for ADR 0006 |
 | 2026-11-24 | system-architect (ADR 0006 31a285c) | D-188 shape | One column; `unlock_user` recommended | Agreed. §1.6 matches: secret `unlock/database-url` (not `DATABASE_URL`), `singpass_open_record_failed` notify alarm, breach note with the 30-day window. A set-once trigger is suggested to the ADR |
 | 2026-11-24 | team-lead (S-149, 06cb93c) | Citizen page CSP as built | §1.5 item 7 listed the password page | Item 7 rewritten as the citizen message page: CSP as built (no `worker-src` or `connect-src`; `FILES_PUBLIC_ORIGIN` kept in `img-src`, ADR A11), `/p/assets/`, frame rules unchanged; `unlock` gets `FILES_PUBLIC_ORIGIN` (§13) |
+| 2026-11-24 | infra-expert → system-architect | ADR 0006 §9a fake KMS (e581f65) | Review | Agreed, with seven additions sent (ARN-only key ids, key-policy conditions, `ThrottlingException`, `DisabledException`, 500s, response shapes, opaque blobs, context capture). Staging checks added to §13; config holds key ARNs (§1.6 a); §12 notes the fake |
