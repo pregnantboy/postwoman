@@ -25,7 +25,7 @@ def postie(pose):
 LOGIN = '<form method="post" action="/p/login"><input type="hidden" name="id" value="…"><button class="btn btn--primary btn--lg btn--block sp" type="submit">Log in with Singpass</button></form>'
 RETRY = LOGIN.replace('>Log in with Singpass<', '>Try again<')
 LOGOUT = '<form method="post" action="/p/logout"><button class="btn btn--lg btn--block" type="submit">Log out</button></form>'
-# Provisional until the human hears from Singpass on B2 (D-181 (2)); ADR B3: people without Singpass can't open these messages
+# Final (D-187: the human set B2 aside); ADR B3: people without Singpass can't open these messages
 NOSP = '<p class="nosp">No Singpass? Contact the agency that sent you the email.</p>'
 
 # (state, pose, heading, body, actions)
