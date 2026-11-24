@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payslip, Nov 2026 - Postman</title>
+<meta name="description" content="Singpass-verified email for the officer (UX-73, S-144, ADR 0006): the type and expiry at create, the inbox email with {{protectedlink}}, the private message and recipients with their NRIC or FIN, problems by row number and email (never the NRIC), the row-by-row preview, upload, review, test and sent.">
+<meta name="states" content="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-uploading b-checking b-format done done-problems review done-changed test sent">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./app.css">
+<style>
+  .back { display: inline-block; color: var(--color-muted); margin-bottom: var(--space-md); }
+  .desk { display: grid; grid-template-columns: minmax(0, 60rem); justify-content: center; align-items: start; }
+  main > .note, .banner, .unsaved, main > p[role=status] { max-width: 60rem; margin-inline: auto; margin-bottom: var(--space-lg); }
+  .banner h2 { margin-bottom: var(--space-2xs); } .banner p { margin-bottom: var(--space-sm); }
+  .unsaved { padding: var(--space-lg); display: grid; gap: var(--space-xs); justify-items: start; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); }
+  .unsaved .kept { padding: var(--space-xs) var(--space-sm); background: var(--color-paper-3); border-radius: 4px; }
+
+  /* The letter: one sheet of paper holding the whole compose window */
+  .letter { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: 3px; box-shadow: 0 18px 40px -22px var(--color-shadow), 0 1px 2px var(--color-shadow); }
+  .letter::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: 3px 3px 0 0; background: var(--color-kraft); }
+  .letter__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-md); padding: var(--space-lg) var(--space-xl) var(--space-md); }
+  .letter__title { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-md); min-width: 0; }
+  .letter__title h1 { font-size: var(--text-2xl); }
+  .letter__meta { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+  .letter__tools { grid-column: 2; grid-row: 1 / span 2; align-self: start; display: grid; justify-items: end; gap: var(--space-2xs); text-align: right; }
+  .saved { display: inline-flex; align-items: center; gap: var(--space-2xs); } .saved .icon { color: var(--color-ok); }
+  .save-err { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); color: var(--color-bad); font-weight: 600; }
+  .stamp--badge { width: auto; min-height: 0; padding: var(--space-2xs) var(--space-sm); border-width: 4px; outline-offset: -7px; font-size: var(--text-sm); transform: rotate(3deg); }
+  .tool__row { display: flex; gap: var(--space-xs); }
+  .tool__line { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
+  .tool__line.why { color: var(--color-ink); font-weight: 600; white-space: normal; max-width: 22rem; }
+  .done { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ok); font-weight: 600; }
+
+  /* Header fields: label, value, actions, each in the same place */
+  .fields { border-top: var(--rule-hair) solid var(--color-rule); }
+  .hf { border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .hf__row, .mrow { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-md); align-items: center; padding: var(--space-sm) var(--space-xl); min-height: 3.5rem; }
+  .mrow { grid-template-columns: 7rem minmax(0, 1fr); align-items: start; border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .mrow .hf__label { padding-top: var(--space-xs); }
+  .hf:focus, .msg:focus { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .hf__label { font-size: var(--text-sm); font-weight: 400; color: var(--color-muted); letter-spacing: 0; }
+  .hf__label .opt { display: block; font-size: var(--text-xs); }
+  .hf__value { min-width: 0; }
+  .hf__value > .line, .hf__value > .hint, .hf__value > progress, .hf__value > .row-err { display: block; margin-top: var(--space-2xs); }
+  .hf__value > .row-err { display: grid; }
+  .hf__value .hint { color: var(--color-muted); font-size: var(--text-sm); }
+  .hf__value > .muted { font-size: var(--text-sm); margin-left: var(--space-xs); }
+  .hf__act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-xs); }
+  .hf__row:has(.from-edit) { grid-template-columns: 7rem minmax(0, 1fr); }
+  .hf__row:has(.from-edit) .hf__act { display: none; }
+  .hf__row:has(.from-edit) { align-items: start; } .hf__row:has(.from-edit) .hf__label { padding-top: var(--space-2xs); }
+  .todo { color: var(--color-ink-2); }
+  .busy { color: var(--color-accent); font-weight: 600; }
+  .next-word { display: block; color: var(--color-accent); font-weight: 600; font-size: var(--text-sm); }
+  .hf__label:has(.next-word) { color: var(--color-accent); font-weight: 600; }
+  .pill { display: inline; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: var(--space-3xs) var(--space-sm); border-radius: var(--radius-pill); background: var(--color-kraft); }
+  .row-err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); color: var(--color-bad); font-weight: 600; font-size: var(--text-sm); }
+  .row-err .icon { margin-top: var(--space-2xs); }
+  .row-err:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .btn--next { border: 2px solid var(--color-accent); color: var(--color-accent); font-weight: 600; }
+  .btn--next:hover { background: var(--color-accent-soft); }
+  .from-edit { display: grid; gap: var(--space-md); max-width: 28rem; }
+  .from-acts { display: flex; gap: var(--space-sm); }
+  progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
+
+  /* Subject and preview text: plain inputs on the sheet */
+  .input--subject { font-size: var(--text-lg); font-weight: 600; letter-spacing: -0.015em; }
+  .mrow .input { margin-bottom: var(--space-2xs); }
+  .mrow .row-err { margin-bottom: var(--space-xs); }
+
+  /* Toolbar and body: the compose editor on the sheet */
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-xl); background: var(--color-paper); border-bottom: var(--rule-hair) solid var(--color-rule); }
+  .tb { min-width: 32px; height: 32px; display: inline-grid; grid-auto-flow: column; gap: var(--space-2xs); place-items: center; padding: 0 var(--space-xs); border: var(--rule-hair) solid transparent; border-radius: 4px; background: transparent; color: var(--color-ink); font: inherit; cursor: pointer; position: relative; transition: background-color var(--dur-micro) var(--ease-out); }
+  .tb::after { content: ""; position: absolute; inset: -6px -2px; }
+  .tb:hover { background: var(--color-paper-3); }
+  .tb[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent); }
+  .tb[aria-disabled="true"] { color: var(--color-muted); cursor: not-allowed; background: transparent; }
+  .tb:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  .tb--wide { font-size: var(--text-sm); }
+  .tb-colour { font-weight: 700; text-decoration: underline 3px var(--color-ink); text-underline-offset: 2px; }
+  .tb-sep { width: 1px; height: 20px; background: var(--color-rule); margin: 0 var(--space-2xs); }
+  .tb-end { margin-left: auto; position: relative; }
+  /* Before the editor loads (D-121): the same toolbar, quiet; it never looks unavailable, so nothing flashes when it wakes */
+  .toolbar--idle .tb, .toolbar--idle .tb-insert { color: var(--color-ink-2); }
+  .toolbar--idle .tb:hover { background: transparent; }
+  .tb-loading { position: absolute; right: 0; top: calc(100% + 10px); white-space: nowrap; font-size: var(--text-xs); color: var(--color-muted); }
+  .editor--idle { cursor: text; }
+  .tb-insert { color: var(--color-accent); }
+  .tb-insert[aria-disabled="true"] { color: var(--color-muted); }
+  .tip { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; width: max-content; max-width: 16rem; padding: var(--space-2xs) var(--space-xs); border-radius: 4px; background: var(--color-ink); color: var(--color-paper-2); font-size: var(--text-xs); line-height: 1.4; }
+  .menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 2; min-width: 14rem; list-style: none; margin: 0; padding: var(--space-2xs); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); box-shadow: 0 12px 24px -12px var(--color-shadow); }
+  .menu button { display: block; width: 100%; text-align: left; min-height: 32px; padding: 0 var(--space-xs); border: 0; border-radius: 4px; background: none; font: inherit; color: var(--color-ink); }
+  .menu button.is-active { background: var(--color-accent-soft); color: var(--color-accent); outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  .menu__hint { margin-top: var(--space-2xs); padding: var(--space-2xs) var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+  .editor { min-height: 18rem; padding: var(--space-lg) var(--space-xl); line-height: 1.6; outline: none; background: var(--color-paper-2); }
+  .editor:focus-visible { box-shadow: inset 0 0 0 2px var(--color-focus); }
+  .editor[aria-readonly="true"] { background: var(--color-paper); }
+  .editor p, .editor ul { margin: 0 0 var(--space-sm); } .editor h3 { font-size: var(--text-md); margin: var(--space-md) 0 var(--space-2xs); }
+  .editor .placeholder { color: var(--color-muted); }
+  .field--unknown { color: var(--color-bad); background: var(--color-bad-soft); outline: 1px dashed var(--color-bad); outline-offset: -1px; }
+  .caret { display: inline-block; width: 2px; height: 1.1em; vertical-align: text-bottom; background: var(--color-ink); }
+  .img-box { display: inline-grid; place-items: center; width: 16rem; max-width: 100%; height: 8rem; border: var(--rule-hair) solid var(--color-rule-2); border-radius: 4px; background: var(--color-paper-3); color: var(--color-muted); font-size: var(--text-sm); }
+  .body-err { padding: var(--space-sm) var(--space-xl) 0; }
+  .savenote { padding: 0 var(--space-xl) var(--space-sm); font-size: var(--text-xs); }
+  .sk { display: inline-block; border-radius: 4px; background: var(--color-rule); }
+  .sk-pill { border-radius: var(--radius-pill); }
+  .sk-title { max-width: 70vw; }
+
+  @media (max-width: 40rem) {
+    .letter__bar, .hf__row, .mrow, .toolbar, .editor, .body-err { padding-inline: var(--space-md); }
+    .savenote { padding-inline: var(--space-md); }
+    .hf__row, .mrow, .hf__row:has(.from-edit) { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+    .mrow .hf__label { padding-top: 0; }
+    .hf__value > .muted { display: block; margin-left: 0; }
+    .hf__act { justify-content: flex-start; }
+    .letter__bar { grid-template-columns: minmax(0, 1fr); }
+    .letter__tools { grid-column: 1; grid-row: auto; justify-items: start; text-align: left; }
+    .tool__row .btn { padding-inline: var(--space-sm); }
+    .tool__line { white-space: normal; }
+    .tb-end { margin-left: 0; }
+    .menu, .tip { right: auto; left: 0; }
+  }
+  .kind { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-sm); font-weight: 600; color: var(--color-accent); background: var(--color-accent-soft); border-radius: var(--radius-pill); padding: var(--space-3xs) var(--space-sm); }
+  .locked { display: flex; align-items: center; gap: var(--space-2xs); margin-top: var(--space-2xs); font-size: var(--text-sm); }
+  .a-hint { padding: var(--space-xs) var(--space-xl); font-size: var(--text-sm); color: var(--color-muted); border-top: var(--rule-hair) solid var(--color-rule); }
+  .kinds { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-xs); }
+  .kinds legend { font-weight: 600; padding: 0; }
+  .kind-opt, .src__opt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-sm); align-items: start; padding: var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); cursor: pointer; }
+  .kind-opt:has(input:checked:not([hidden])), .src__opt:has(input:checked:not([hidden])) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+  .kind-opt strong, .src__opt strong { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+  .kind-opt small, .src__opt small { display: block; color: var(--color-ink-2); font-size: var(--text-sm); margin-top: var(--space-3xs); }
+  .src { border: 0; padding: 0; margin: 0 0 var(--space-md); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+  .src__opt.is-off { cursor: not-allowed; background: var(--color-paper-3); }
+  .src__opt.is-off strong { color: var(--color-muted); }
+  .sheet--wide { width: min(100%, 56rem); }
+  .scrim--top { align-items: start; overflow-y: auto; }
+  .scrim--over { z-index: calc(var(--z-modal) + 1); }
+  .part + .part { margin-top: var(--space-lg); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+  .part h3 { font-size: var(--text-lg); margin-bottom: var(--space-sm); }
+  .keep { display: flex; gap: var(--space-xs); align-items: start; margin-bottom: var(--space-sm); }
+  .msgb { border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); overflow: hidden; background: var(--color-paper-2); }
+  .msgb .mrow { padding-inline: var(--space-md); }
+  .editor--b { min-height: 12rem; }
+  .mtable { border-collapse: collapse; margin: 0 0 var(--space-sm); } .mtable th, .mtable td { border: 1px solid var(--color-rule-2); padding: var(--space-2xs) var(--space-xs); text-align: left; }
+  .zone { display: grid; justify-items: center; gap: var(--space-xs); padding: var(--space-lg); border: 2px dashed var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); margin-top: var(--space-sm); }
+  .pick-file > .note { margin-bottom: var(--space-sm); }
+  .pick-file ul { margin: var(--space-2xs) 0 0; padding-left: var(--space-lg); }
+  .mono { font-family: ui-monospace, monospace; font-size: 0.95em; }
+  .checked { display: grid; gap: var(--space-sm); }
+  .filed { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-2xs) var(--space-xs); } .filed .link { grid-column: 2; justify-self: start; } .filed .icon { margin-top: var(--space-2xs); }
+  .h-sub { font-size: var(--text-sm); color: var(--color-muted); margin: calc(var(--space-xs) * -1) 0 var(--space-sm); }
+  .filed .icon { color: var(--color-ok); }
+  .note--warn p { display: flex; gap: var(--space-xs); align-items: start; }
+  .img-box--wait { display: inline-grid; place-items: center; width: 20rem; max-width: 100%; box-sizing: border-box; padding: var(--space-sm); text-align: center; height: 6rem; border: 1.5px dashed var(--color-rule-2); color: var(--color-ink-2); }
+  .img-box--bad { display: inline-flex; width: auto; max-width: 100%; box-sizing: border-box; align-items: center; gap: var(--space-xs); padding: 0 var(--space-lg); height: 6rem; color: var(--color-bad); background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); font-weight: 600; }
+  .bad-link { color: var(--color-bad); text-decoration: underline wavy var(--color-bad); text-underline-offset: 0.2em; background: var(--color-bad-soft); font-weight: 600; }
+  .sheet__body > *, .part, .msgb, .editor--b { min-width: 0; }
+  .img-box--wait { display: grid; width: auto; max-width: 20rem; height: auto; min-height: 6rem; }
+  .msgb .body-err { padding: var(--space-xs) var(--space-md) 0; }
+  .sheet__foot .end { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .foot-why { flex-basis: 100%; text-align: right; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink-2); margin: 0; }
+  .checking { display: flex; align-items: start; gap: var(--space-xs); }
+  .locking { display: grid; gap: var(--space-sm); padding: var(--space-xl) 0; }
+  .locking__h { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -0.02em; }
+  progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--color-rule); overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--color-rule); } progress::-webkit-progress-value { background: var(--color-accent); } progress::-moz-progress-bar { background: var(--color-accent); }
+  @media (max-width: 40rem) { .src { grid-template-columns: minmax(0, 1fr); } .a-hint { padding-inline: var(--space-md); } .sheet__foot .end { flex-direction: column-reverse; width: 100%; } .foot-why { text-align: left; } .sheet__foot .end .btn { width: 100%; white-space: normal; min-height: 48px; height: auto; padding-block: var(--space-xs); } }
+  .stamp--ok { background-color: var(--color-ok-soft); border-color: var(--color-ok-soft); color: var(--color-ok); }
+  .probs { display: flex; align-items: start; gap: var(--space-2xs); margin-top: var(--space-2xs); color: var(--color-warn); font-size: var(--text-sm); }
+  .exp { margin-top: var(--space-md); }
+  .exp__opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: var(--space-xs); }
+  .exp__opt span { white-space: nowrap; }
+  .exp__opt { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-sm); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); cursor: pointer; font-weight: 600; }
+  .exp__opt:has(input:checked) { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+  .keep { align-items: start; }
+  .prev__bar { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; margin-bottom: var(--space-sm); }
+  .prev__bar .select { flex: 1 1 16rem; min-width: 0; }
+  .prev__mail { border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-card); }
+  :root { --color-mail-paper: #fffefa; --color-mail-ink: #222222; --color-mail-band: #f0f0f0; --font-mail: Arial, Helvetica, sans-serif; }
+  .prev__mail .mail__mast { background: var(--color-mail-band); color: var(--color-mail-ink); font: var(--text-xs)/1.6 var(--font-mail); padding: var(--space-2xs) var(--space-md); }
+  .prev__mail .mail__body { background: var(--color-mail-paper); color: var(--color-mail-ink); font-family: var(--font-mail); line-height: 1.55; padding: var(--space-lg); }
+  .prev__mail .mail__body p { margin: 0 0 var(--space-sm); }
+  .twrap { overflow-x: auto; margin-block: var(--space-sm); }
+  .rv { width: 100%; } .rv td:first-child { font-variant-numeric: tabular-nums; }
+  .dl { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; margin-top: var(--space-sm); }
+  @media (max-width: 40rem) { .prev__bar .btn { flex: 1; }
+    /* the review table stacks: row and email on one line, the reason under them */
+    .rv thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .rv tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-xs); padding-block: var(--space-xs); border-bottom: var(--rule-hair) solid var(--color-rule); }
+    .rv td { display: block; border: 0; padding: 0; } .rv td:nth-child(2) { overflow-wrap: anywhere; } .rv td:nth-child(3) { grid-column: 2; color: var(--color-ink-2); }
+    .rv td:first-child::before { content: "Row "; } }
+</style>
+</head>
+<body data-default="draft">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a><a href="lists.html">Mailing lists</a><a href="api-keys.html">API keys</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main" class="container">
+  <a class="back link" href="list.html">Back to campaigns</a>
+  <div class="desk">
+  <article class="letter" aria-labelledby="camp-h">
+    <header class="letter__bar">
+      <div class="letter__title"><h1 id="camp-h">Payslip, Nov 2026</h1><p class="stamp stamp--badge" data-hide="sent"><span class="visually-hidden">Status: </span>Draft</p><p class="stamp stamp--badge stamp--ok" data-show="sent"><span class="visually-hidden">Status: </span>Sent</p><span class="kind"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Singpass-verified</span></div>
+      <p class="letter__meta" data-hide="sent"><span class="muted saved"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Saved</span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
+      <p class="letter__meta" data-show="sent"><span class="muted">Sent 24 Nov 2026, 9:00 am SGT</span></p>
+      <div class="letter__tools" data-hide="sent">
+        <div class="tool__row">
+          <a class="btn" href="#test" aria-describedby="test-line"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview and test</a>
+          <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="done done-problems review done-changed test"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+          <button class="btn btn--primary" type="button" data-show="done done-problems review done-changed test"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z M7.5 9 14 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Send</button>
+        </div>
+        <p class="tool__line why" id="send-why" data-hide="done done-problems review done-changed test">Fix the flagged section first: <span data-show="a-missing a-field">Message</span><span data-hide="a-missing a-field">To</span>.</p>
+        <p class="tool__line" id="test-line" data-hide="done-changed">No test sent yet. Recommended.</p>
+        <p class="tool__line" data-show="done-changed">Changed since your last test (10:42 am SGT)</p>
+      </div>
+      <div class="letter__tools" data-show="sent"><div class="tool__row"><a class="btn" href="status.html">View delivery</a></div></div>
+    </header>
+    <div class="fields">
+      <section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Manpower via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Edit sender</button></div></div></section>
+      <section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div class="hf__row"><h2 class="hf__label">To</h2>
+        <div class="hf__value">
+          <span class="checking" data-show="b-checking"><span class="spinner" aria-hidden="true"></span><span><strong>Checking and encrypting…</strong> You can keep working. We’ll show the count when it’s done.</span></span>
+          <span class="todo" data-show="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-uploading">Nobody yet. Write the private message, then upload recipients with their NRIC or FIN.</span>
+          <p class="row-err" id="to-flag" tabindex="-1" data-show="b-format"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>This file couldn’t be read. Upload it again from this page.</span></p>
+          <span data-show="done review done-changed test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again.</span></span>
+          <span data-show="done-problems"><span class="pill"><strong>4,800 recipients</strong> from staff-payslips.csv</span>
+            <span class="probs"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span><strong>12 rows won’t be sent.</strong> <a class="link" href="#review">See which</a></span></span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again.</span></span>
+          <span data-show="sent"><span class="pill"><strong>Sent to 4,800 people</strong> from staff-payslips.csv</span><span class="muted locked"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Stored encrypted. Each person can open only their own message, after logging in with Singpass.</span></span>
+        </div>
+        <div class="hf__act">
+          <a class="btn btn--sm" href="#b-write" data-show="create create-singpass draft a-missing a-field b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-uploading b-format">Write private message</a>
+          <a class="btn btn--sm" href="#review" data-show="done done-problems review done-changed test">Review</a><a class="btn btn--sm" href="#b-write" data-show="done done-problems review done-changed test">Upload again</a>
+        </div></div></section>
+      <section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Opens for</h2>
+        <div class="hf__value"><span data-hide="sent"><strong>1 year</strong> after sending starts. <span class="muted">Then each message is deleted, and the person sees that it has expired.</span></span>
+          <span data-show="sent"><strong>Until 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted. Postman doesn’t show who has opened their message.</span></span></div>
+        <div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Change</button></div></div></section>
+      <div class="msg" id="sec-message" tabindex="-1" role="group" aria-label="Message">
+        <div class="mrow"><label class="hf__label" for="subj">Subject</label><div class="hf__value"><input class="input input--subject" id="subj" value="Your payslip for November 2026"></div></div>
+        <p class="a-hint">The email in the inbox. Fields: <span class="field">{{recipient}}</span> and <span class="field">{{protectedlink}}</span> only. Everything personal goes in the private message.</p>
+        <div class="tbwrap" data-hide="sent"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+          <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Align left" aria-pressed="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align centre" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align right" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Justify" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Numbered list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Increase indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M2 6l2.5 2L2 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Decrease indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M4.5 6 2 8l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Link" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Image" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="6" r="1.2" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Table" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-end">
+            <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button>
+          </span>
+        </div></div>
+        <p class="row-err body-err" id="msg-flag-a-missing" tabindex="-1" data-show="a-missing"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Add <span class="field">{{protectedlink}}</span> to the message. It’s the link people open to log in with Singpass and see their message.</span></p><p class="row-err body-err" id="msg-flag-a-field" tabindex="-1" data-show="a-field"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span><span class="field">{{name}}</span> can’t be used here, only <span class="field">{{recipient}}</span> and <span class="field">{{protectedlink}}</span>. Put <span class="field">{{name}}</span> in the private message.</span></p>
+        <div class="editor" role="textbox" aria-multiline="true" aria-label="Email in the inbox" contenteditable="true" data-hide="a-missing a-field"><p>Hello,</p>
+          <p>Your November 2026 payslip is ready. Log in with Singpass to open it: <span class="field">{{protectedlink}}</span></p>
+          <p>Only you can open it. This email was sent to <span class="field">{{recipient}}</span>.</p>
+          <p>Ministry of Manpower</p></div><div class="editor" role="textbox" aria-multiline="true" aria-label="Email in the inbox" contenteditable="true" aria-invalid="true" aria-describedby="msg-flag-a-missing" data-show="a-missing"><p>Hello,</p>
+          <p>Your November 2026 payslip is ready. Log in with Singpass to open it with the link below.</p>
+          <p>Only you can open it. This email was sent to <span class="field">{{recipient}}</span>.</p>
+          <p>Ministry of Manpower</p></div><div class="editor" role="textbox" aria-multiline="true" aria-label="Email in the inbox" contenteditable="true" aria-invalid="true" aria-describedby="msg-flag-a-field" data-show="a-field"><p>Dear <span class="field">{{name}}</span>,</p>
+          <p>Your November 2026 payslip is ready. Log in with Singpass to open it: <span class="field">{{protectedlink}}</span></p>
+          <p>Only you can open it. This email was sent to <span class="field">{{recipient}}</span>.</p>
+          <p>Ministry of Manpower</p></div>
+      </div>
+    </div>
+  </article>
+  </div>
+</main><div class="scrim" data-show="create create-singpass">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="create-h">
+    <header><h2 class="title" id="create-h">Create a campaign</h2></header>
+    <div class="sheet__body">
+      <div class="field-row"><label for="cname">Campaign name</label><p class="hint" id="cname-hint">Only you see this.</p><input class="input" id="cname" aria-describedby="cname-hint" value="Payslip, Nov 2026"></div>
+      <fieldset class="kinds" aria-describedby="kind-hint">
+        <legend>Type</legend>
+        <p class="hint" id="kind-hint">Can’t be changed later.</p>
+        <label class="kind-opt"><input type="radio" name="k1" checked data-show="create"><input type="radio" name="k2" data-show="create-singpass"><span><strong>Standard email</strong><small>Everyone reads it in their inbox.</small></span></label>
+        <label class="kind-opt"><input type="radio" name="k1" data-show="create"><input type="radio" name="k2" checked data-show="create-singpass"><span><strong><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Singpass-verified email</strong><small>For payslips, results and other private details. The email holds a link, and only the person you name can open the message, after logging in with Singpass.</small></span></label>
+      </fieldset>
+      <fieldset class="kinds exp" data-show="create-singpass" aria-describedby="exp-hint">
+        <legend>People can open it for</legend>
+        <p class="hint" id="exp-hint">Counted from when sending starts. Then each message is deleted, and the person sees that it has expired. You can change this until you send.</p>
+        <div class="exp__opts"><label class="exp__opt"><input type="radio" name="exp" value="30"><span>30 days</span></label><label class="exp__opt"><input type="radio" name="exp" value="90"><span>90 days</span></label><label class="exp__opt"><input type="radio" name="exp" value="365" checked><span>1 year</span></label><label class="exp__opt"><input type="radio" name="exp" value="730"><span>2 years</span></label></div>
+      </fieldset>
+    </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Create campaign</button></div></div>
+  </section>
+</div><div class="scrim scrim--top" data-show="b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-uploading">
+  <section class="sheet sheet--wide" role="dialog" aria-modal="true" aria-labelledby="b-h">
+    <header><h2 class="title" id="b-h">Private message and recipients</h2></header>
+    <div class="sheet__body">
+      <section class="part" aria-labelledby="pb-h" data-hide="b-uploading b-preview">
+        <h3 id="pb-h">Private message</h3><p class="h-sub">Only the person you name can open it, after logging in with Singpass.</p>
+        <p class="note keep"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><span>Postman stores each person’s message encrypted and shows it only to them. <strong>Nothing here is saved until you upload.</strong> If you leave this page first, it’s gone.</span></p>
+        <div class="msgb">
+          <div class="tbwrap"><div class="toolbar" role="toolbar" aria-label="Message formatting">
+          <button class="tb tb--wide" type="button" tabindex="0" aria-label="Text style: Normal text" aria-haspopup="menu">Normal text <span aria-hidden="true">▾</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bold" aria-pressed="false" aria-keyshortcuts="Meta+B"><strong>B</strong></button><button class="tb" type="button" tabindex="-1" aria-label="Italic" aria-pressed="false"><em>I</em></button><button class="tb" type="button" tabindex="-1" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Text colour: Default" aria-haspopup="menu"><span class="tb-colour">A</span></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Align left" aria-pressed="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align centre" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Align right" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Justify" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12M2 6.5h12M2 10h12M2 13.5h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Bulleted list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="2.5" cy="4" r="1" fill="currentColor"/><circle cx="2.5" cy="8" r="1" fill="currentColor"/><circle cx="2.5" cy="12" r="1" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Numbered list" aria-pressed="false"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="0.5" y="5.5" font-size="5" fill="currentColor">1</text><text x="0.5" y="9.5" font-size="5" fill="currentColor">2</text><text x="0.5" y="13.5" font-size="5" fill="currentColor">3</text></svg></button>
+          <button class="tb" type="button" tabindex="-1" aria-label="Increase indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M2 6l2.5 2L2 10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Decrease indent" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h7M7 8h7M7 12h7M4.5 6 2 8l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><span class="tb-sep" aria-hidden="true"></span>
+          <button class="tb" type="button" tabindex="-1" aria-label="Link" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 9.5 9.5 7M6 7.5 4.5 9a2.1 2.1 0 0 0 3 3L9 10.5M10 8.5 11.5 7a2.1 2.1 0 0 0-3-3L7 5.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Image" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 11l3.5-3.5 3 3 2-2L14 12" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10.5" cy="6" r="1.2" fill="currentColor"/></svg></button><button class="tb" type="button" tabindex="-1" aria-label="Table" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM2 6.5h12M2 10h12M6.5 3v10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+          <span class="tb-end">
+            <button class="btn btn--sm tb-insert" type="button" tabindex="-1" aria-haspopup="menu"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 2.5C4 2.5 4 3.5 4 5s-.5 3-2 3c1.5 0 2 1.5 2 3s0 2.5 1.5 2.5M10.5 2.5C12 2.5 12 3.5 12 5s.5 3 2 3c-1.5 0-2 1.5-2 3s0 2.5-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Insert field</button>
+          </span>
+        </div></div>
+          <div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Private message" contenteditable="true" data-hide="b-image-checking b-image-failed b-flag b-preview"><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p>Ministry of Manpower, Payroll</p></div><p class="row-err body-err" id="b-flag-b-image-failed" tabindex="-1" data-show="b-image-failed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>payslip-header.png has a virus. It was deleted. Remove or replace it.</span></p><p class="row-err body-err" id="b-flag-b-flag" tabindex="-1" data-show="b-flag"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg><span>Fallbacks work in text only. Remove “|https://go.gov.sg/payslips” from the link “View past payslips”.</span></p><div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Private message" contenteditable="true" data-show="b-image-checking"><p><span class="img-box img-box--wait" role="img" aria-label="payslip-header.png, checking for viruses">Checking payslip-header.png for viruses…</span></p><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p>Ministry of Manpower, Payroll</p></div><div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Private message" contenteditable="true" data-show="b-image-failed" aria-invalid="true" aria-describedby="b-flag-b-image-failed"><p><span class="img-box img-box--bad" role="img" aria-label="payslip-header.png, has a virus"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>payslip-header.png</span></p><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p>Ministry of Manpower, Payroll</p></div><div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Private message" contenteditable="true" data-show="b-flag" aria-invalid="true" aria-describedby="b-flag-b-flag"><p>Dear <span class="field">{{name}}</span>,</p>
+            <p>Here is your payslip for November 2026.</p>
+            <table class="mtable"><tr><th>Basic pay</th><td><span class="field">{{basic_pay}}</span></td></tr><tr><th>CPF (employee)</th><td><span class="field">{{cpf}}</span></td></tr><tr><th>Net pay</th><td><span class="field">{{net_pay}}</span></td></tr></table>
+            <p><a class="bad-link" href="#" aria-invalid="true">View past payslips</a></p><p>Ministry of Manpower, Payroll</p></div>
+        </div>
+      </section>
+      <section class="part" aria-labelledby="pr-h" data-hide="b-uploading b-preview">
+        <h3 id="pr-h">Recipients and their NRIC or FIN</h3>
+        <fieldset class="src">
+          <legend class="visually-hidden">Where the recipients come from</legend>
+          <label class="src__opt is-off"><input type="radio" name="s" disabled aria-describedby="nolist"><span><strong>A mailing list</strong><small id="nolist">Not for Singpass-verified email: each row needs the person’s NRIC or FIN, and Postman doesn’t keep lists of them.</small></span></label>
+          <label class="src__opt"><input type="radio" name="s" checked><span><strong>A CSV file with an NRIC or FIN column</strong></span></label>
+        </fieldset>
+        <div class="pick-file" data-hide="b-ready b-preview b-leave b-uploading b-image-checking b-image-failed b-flag">
+          <div class="note note--error" role="alert" tabindex="-1" data-show="b-errors"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 5 problems.</strong> Fix them in your file and choose it again.</p><ul><li><strong>Row 9</strong> <span class="mono">ong.bee@mom.gov.sg</span>: the message is too long for this row, over 256 KB once filled in.</li><li><strong>Row 14</strong> <span class="mono">tan.wei@mom.gov.sg</span>: the NRIC or FIN isn’t valid. Check it for a typo.</li><li><strong>Row 17</strong> <span class="mono">siti.n@mom.gov.sg</span>: the NRIC or FIN is empty.</li><li><strong>Row 22</strong> <span class="mono">lim.mei@@mom.gov.sg</span>: this isn’t an email address.</li><li><strong>Column</strong> <span class="field">{{cpf}}</span> is in the message but not in the file.</li></ul><p class="muted">We don’t show NRICs or FINs here. Find each row in your file by its number.</p></div></div>
+          <div class="note note--error" role="alert" tabindex="-1" data-show="b-nocol"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has no NRIC or FIN column.</strong> Add a column named <span class="mono">nric</span> or <span class="mono">fin</span> with each person’s number, and choose it again.</p></div></div>
+          <div class="note note--error" role="alert" tabindex="-1" data-show="b-big"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg><div><p><strong>staff-payslips.csv has 12,400 rows. A Singpass-verified campaign can have up to 10,000.</strong> Split it into 2 campaigns.</p></div></div>
+          <p>Columns needed: <span class="field">recipient</span> <span class="field">nric</span> <span class="field">name</span> <span class="field">basic_pay</span> <span class="field">cpf</span> <span class="field">net_pay</span></p>
+          <p class="hint">Name the column <span class="mono">nric</span> or <span class="mono">fin</span>. Use each person’s current number: someone who has become a PR has a new NRIC, and their old FIN won’t match their Singpass.</p>
+          <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV, up to 10,000 rows. It stays on this computer until you upload.</p></div>
+        </div>
+        <div class="checked" data-show="b-ready b-preview b-leave b-image-checking b-image-failed b-flag">
+          <p class="filed"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><strong>staff-payslips.csv</strong>: 4,812 recipients, each with a valid NRIC or FIN</span> <button class="link" type="button">Choose a different file</button></p>
+          <p class="note"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><span><strong>6 email addresses are on more than one row with a different NRIC or FIN</strong>, such as a shared family inbox. Each person gets their own email and can open only their own message.</span></p>
+        </div>
+      </section>
+      <section class="part prev" data-show="b-ready b-preview b-leave" aria-labelledby="pv-h">
+        <h3 id="pv-h">Check the private message</h3>
+        <p class="h-sub">What each person sees after logging in. After you upload, you can’t look at it again: only the person it’s for can open it.</p>
+        <div class="prev__bar"><label for="pv-row" class="visually-hidden">Row</label><select class="select" id="pv-row"><option>Row 2, tan.ah.kow@example.com</option></select>
+          <button class="btn btn--sm" type="button">Previous row</button><button class="btn btn--sm" type="button">Next row</button></div>
+        <a class="btn" href="#b-preview" data-hide="b-preview"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>Preview row 2</a>
+        <div class="prev__mail" data-show="b-preview"><div class="mail__mast">Shown only to the person in row 2, after they log in with Singpass</div><div class="mail__body"><p>Dear Tan Ah Kow,</p>
+<p>Here is your payslip for November 2026.</p>
+<table class="mtable"><tr><th>Basic pay</th><td>$4,200.00</td></tr><tr><th>CPF (employee)</th><td>$840.00</td></tr><tr><th>Net pay</th><td>$3,360.00</td></tr></table>
+<p>Ministry of Manpower, Payroll</p></div></div>
+      </section>
+      <div class="locking" data-show="b-uploading">
+        <p class="locking__h" role="status">Uploading 4,812 messages…</p>
+        <progress max="4812" value="3120" aria-label="Upload progress">3,120 of 4,812</progress>
+        <p>Keep this tab open until it’s done. Then Postman checks each row again and stores each message encrypted.</p>
+      </div>
+    </div>
+    <div class="sheet__foot"><div class="end">
+      <button class="btn btn--lg" type="button" data-hide="b-uploading">Cancel</button>
+      <button class="btn btn--lg" type="button" data-show="b-uploading">Stop upload</button>
+      <p class="foot-why" id="up-why-0" data-show="b-write b-errors b-nocol b-big">Choose a recipients file first.</p><p class="foot-why" id="up-why-1" data-show="b-image-checking">Wait for the virus check on payslip-header.png.</p><p class="foot-why" id="up-why-2" data-show="b-image-failed b-flag">Fix the private message first.</p>
+      <button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-0" data-show="b-write b-errors b-nocol b-big">Upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-1" data-show="b-image-checking">Upload</button><button class="btn btn--primary btn--lg" type="button" aria-disabled="true" aria-describedby="up-why-2" data-show="b-image-failed b-flag">Upload</button>
+      <button class="btn btn--primary btn--lg" type="button" data-show="b-ready b-preview b-leave">Upload 4,812 messages</button>
+    </div></div>
+  </section>
+</div>
+<div class="scrim scrim--over" data-show="b-leave">
+  <section class="sheet sheet--narrow" role="alertdialog" aria-modal="true" aria-labelledby="lv-h" aria-describedby="lv-d">
+    <header><h2 class="title" id="lv-h">Leave and lose the private message?</h2></header>
+    <div class="sheet__body"><p id="lv-d">It isn’t saved until you upload. You’d write it again and choose the file again.</p></div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Leave and lose it</button><button class="btn btn--primary btn--lg" type="button">Stay on this page</button></div></div>
+  </section>
+</div><div class="scrim" data-show="review">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="rv-h">
+    <header><h2 class="title" id="rv-h">12 rows won’t be sent</h2></header>
+    <div class="sheet__body">
+      <p>Everyone else gets the email. We don’t show NRICs or FINs here. Find each row in your file by its number.</p>
+      <div class="twrap"><table class="table rv"><thead><tr><th scope="col">Row</th><th scope="col">Email</th><th scope="col">Why</th></tr></thead>
+        <tbody><tr><td>5</td><td class="mono">tan.ah.kow@example.com</td><td>Repeated: same email and NRIC or FIN as row 2. Sent once.</td></tr><tr><td>31</td><td class="mono">chua.lp@example.com</td><td>Unsubscribed from Ministry of Manpower emails</td></tr><tr><td>88</td><td class="mono">nur.a@example.com</td><td>An earlier email to this address bounced</td></tr><tr><td>140</td><td class="mono">goh.kc@example.com</td><td>The NRIC or FIN isn’t valid</td></tr></tbody></table></div>
+      <p class="muted">Showing 4 of 12.</p>
+      <p class="dl"><button class="btn" type="button">Download the 12 rows (CSV)</button><span class="muted">Row number, email and reason only. No NRICs, FINs or messages.</span></p>
+    </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--primary btn--lg" type="button">Done</button></div></div>
+  </section>
+</div><div class="scrim" data-show="test">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="t-h">
+    <header><h2 class="title" id="t-h">Send a test email</h2></header>
+    <div class="sheet__body">
+      <div class="field-row"><label for="ta">Send the test to</label><p class="hint" id="ta-h">Up to 5 email addresses.</p><input class="input" id="ta" type="email" value="officer@example.gov.sg" aria-describedby="ta-h"></div>
+      <div class="field-row"><label for="tr">Fill it in with</label><select class="select" id="tr"><option>Row 2, tan.ah.kow@example.com</option></select></div>
+      <p class="note"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg><span>The link in the test opens a sample page, <a class="link" href="singpass-open.html#test">postman.gov.sg/p/test</a>, not a real message: only the person named in a row can open theirs. You checked the private message row by row before you uploaded.</span></p>
+    </div>
+    <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="button">Send test</button></div></div>
+  </section>
+</div>
+<script>if ('create create-singpass test review b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-uploading'.split(' ').includes(location.hash.slice(1) || 'draft')) document.querySelector('main').inert = true;</script>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>

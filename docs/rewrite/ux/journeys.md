@@ -451,6 +451,10 @@ now? Yes / Cancel" (`schedule-campaign.tsx:261-282`), the generic pattern D-009 
 
 ### J6. Password-protected email (no wireframe)
 
+> **Superseded (D-177, 2026-11-24).** Password-protected email is dropped. It is replaced by Singpass-verified email (ADR 0006,
+> S-144, S-146), designed in `redesign/envelope/singpass.html` and `singpass-open.html` (UX-73 in `redesign/envelope/README.md`).
+> The journey below is kept for history.
+
 **Legacy:** `create/email/ProtectedEmailRecipients.tsx`. Message A (the email, must include
 `{{protectedlink}}`) and Message B (the content behind the password). Message B is encrypted in the
 browser and never stored; it's lost on refresh or going back (#7, lines 163-166).
