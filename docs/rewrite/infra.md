@@ -1734,7 +1734,7 @@ may exclude `kms.amazonaws.com`.
   - **`AccessDenied`** (wrong policy or replaced role) is told apart only by the app account's trail: a metric filter
     `eventSource = kms.amazonaws.com && errorCode = AccessDenied` → page. This needs that trail in CloudWatch Logs
     (Q-I20). Until then the `unlock_selftest` page and `job_failed` catch it, without the cause.
-  - **`unlock_selftest{result}`** (item c): 2 failures in a row → page. *Not built in S-146; sent to the PM.*
+  - **`unlock_selftest{result}`** (item c): 2 failures in a row → page. *Scheduled as S-157 (P1); not built yet.*
   - **Role tampering.** *Assumes the app account has a trail delivering to CloudWatch Logs; an organization trail alone
     doesn't (Q-I20).* A metric filter for `UpdateAssumeRolePolicy`, `PutRolePolicy`, `AttachRolePolicy` and
     `DeleteRole*` on the `unlock` and `worker-jobs` roles → page.
@@ -1801,7 +1801,7 @@ the only holder of `Decrypt` and of the Singpass client keys.
 - **Task role `postwoman-<env>-unlock`:** `kms:Decrypt` on `msg` and `kms:GenerateMac` on
   `nric-mac`, with the item a conditions. Nothing on S3, SES or SQS. The execution role reads
   `postwoman/<env>/unlock/*` (Singpass keys, session key, `database-url`) and `REDIS_URL` only, never `DATABASE_URL`.
-- **Self-test** *(specified, not yet built: S-146 has no canary; sent to the PM)*. `unlock` decrypts a fixed canary blob from config (context `pw_msg = "canary"`), which `MsgDecrypts` filters out.
+- **Self-test** *(scheduled as S-157, P1; not built yet)*. `unlock` decrypts a fixed canary blob from config (context `pw_msg = "canary"`), which `MsgDecrypts` filters out.
   - **At start-up:** a failure exits the task, so a `unlock` deploy with a broken role rolls back through the circuit
     breaker (§8).
   - **Every 5 minutes:** the result is the metric `unlock_selftest{result}` (alarm above). It is not the ECS health
@@ -3401,7 +3401,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      image with the new role.
   5. **Staging checks before prod, and after any `keys` change** (real KMS is first used here; CI uses the fake,
      ADR 0006 §9a):
-     1. `unlock`'s start-up canary passes, and `unlock_selftest` is ok.
+     1. `unlock`'s start-up canary passes, and `unlock_selftest` is ok (needs S-157).
      2. One 3-row Singpass import and one open through staging Singpass.
      3. `MsgDecrypts` and `MacCalls` in the key account show those calls.
      4. A one-off task as `worker-jobs` calling `Decrypt` gets `AccessDenied` (logged only in the app account), and
