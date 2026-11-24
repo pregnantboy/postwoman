@@ -110,8 +110,9 @@ download and the report export leave out `protectedlink`: they show row number, 
 link alone opens nothing, but nobody needs it, and keeping it off screens and out of downloaded files keeps it from being
 forwarded. The test email is the only place an officer sees a link, and that is `/p/test`.
 
-**Size caps, in order.** The browser checks each filled message against 256 KiB, then the built file against the upload cap
-(`UPLOAD_MAX_BYTES`, 200 MiB) before presigning, and refuses with "messages too large together" (D-184; wording is ux-designer's). At 10,000 rows the file cap binds
+**Size caps, in order.** The browser checks each filled message against 256 KiB (an oversized one is a problem row), then the
+built file against the upload cap (`UPLOAD_MAX_BYTES`, 200 MiB) before presigning, refusing with the existing "file too large"
+message (D-184, D-185). At 10,000 rows the file cap binds
 first once messages average over about 20 KiB, so both checks are needed. The import re-checks both (§2 import job; infra.md §1.1).
 
 **Duplicates.** `markDuplicates` dedupes on the address. On a Singpass campaign two people sharing one address (a family inbox)
