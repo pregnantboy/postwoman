@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlertIcon, CircleCheckIcon, EyeIcon, InfoIcon } from 'lucide-react';
-import { SINGPASS_MAX_ROWS } from '@postwoman/contracts';
-import { emailTemplateClient } from '@postwoman/templating';
+import { attributeFallbackFix, SINGPASS_MAX_ROWS, type FileState } from '@postwoman/contracts';
+import { attributeFallback, emailTemplateClient } from '@postwoman/templating';
 import { frameCsp, letter, sanitiseUnlocked } from '@postwoman/templating/unlock';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { NativeSelect } from '@/components/ui/native-select';
+import { api } from '../api.js';
 import { RichTextEditor } from '../editor/RichTextEditor.js';
 import { cancelUpload, startUpload, useUpload } from '../recipients/upload.js';
 import { UploadZone } from '../recipients/UploadZone.js';
@@ -45,7 +46,10 @@ export function PrivateMessageDialog({ open, onClose }: { open: boolean; onClose
       return { fields: [], error: (err as Error).message.split('\n')[0]! };
     }
   }, [body]);
-  const empty = !body.replace(/<[^>]*>/g, '').trim();
+  const empty = !body.replace(/<[^>]*>/g, '').trim() && !/<img\b/i.test(body);
+  // A fallback in a link or image address (D-160 (2)), as Message A's blocker (UX-73 `b-flag`).
+  const fallback = useMemo(() => attributeFallback(body), [body]);
+  const files = useFileHold(body, draft.filesOrigin);
 
   // The file is checked again whenever the message's fields change (a new {{field}} needs a column).
   useEffect(() => {
@@ -66,7 +70,16 @@ export function PrivateMessageDialog({ open, onClose }: { open: boolean; onClose
 
   const people: Person[] = checked?.kind === 'ready' ? checked.people : [];
   const fill = (params: Record<string, string>) => sanitiseUnlocked(emailTemplateClient.parseTemplate(body, params).tokens.join(''), draft.filesOrigin);
-  const blocked = empty ? 'Write the private message first.' : parsed.error ? 'Fix a field in the private message first.' : !file ? 'Choose a recipients file first.' : checked?.kind !== 'ready' ? 'Fix the recipients file first.' : null;
+  // An uploaded image or attachment still being checked, or refused, holds the upload (UX-73 b-image-*, SA-70 M13a).
+  const checking = files.find((f) => f.status === 'pending');
+  const refused = files.find((f) => f.status !== 'pending' && f.status !== 'ready');
+  const blocked = empty
+    ? 'Write the private message first.'
+    : parsed.error || fallback || refused
+      ? 'Fix the private message first.'
+      : checking
+        ? `Wait for the virus check on ${checking.name}.`
+        : !file ? 'Choose a recipients file first.' : checked?.kind !== 'ready' ? 'Fix the recipients file first.' : null;
 
   const close = () => (dirty && phase !== 'uploading' ? setPhase('leave') : onClose());
 
@@ -176,6 +189,23 @@ export function PrivateMessageDialog({ open, onClose }: { open: boolean; onClose
               </AlertDescription>
             </Alert>
             <RichTextEditor value={body} onChange={setBody} labelledBy="pb-h" fields={checked?.kind === 'ready' ? checked.columns : []} describedBy={parsed.error ? 'pb-err' : undefined} />
+            {checking && (
+              <p className="m-0 text-sm" role="status">
+                Checking {checking.name} for viruses…
+              </p>
+            )}
+            {refused && (
+              <p className="m-0 flex items-start gap-1.5 text-sm font-semibold text-danger" role="alert">
+                <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {refused.status === 'infected' ? `${refused.name} has a virus. It was deleted. Remove or replace it.` : `${refused.name} can’t be used. Remove or replace it.`}
+              </p>
+            )}
+            {fallback && (
+              <p className="m-0 flex items-start gap-1.5 text-sm font-semibold text-danger">
+                <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                {attributeFallbackFix(fallback.fallback, fallback.place, fallback.label)}
+              </p>
+            )}
             {parsed.error && (
               <p id="pb-err" className="m-0 flex items-start gap-1.5 text-sm font-semibold text-danger">
                 <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -325,4 +355,41 @@ function FileState({ file, checked, built, onChoose }: { file: File; checked: Ch
       </Button>
     </div>
   );
+}
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const POLL_MS = 2_000; // as the editor's own scan poll
+
+/**
+ * The uploaded images and attachments the private message refers to, with their scan status, polled while any is
+ * pending. Only their ids leave the tab, never the message (ADR 0006 §1). A file that isn't the officer's is not_found.
+ */
+function useFileHold(body: string, filesOrigin: string): { id: string; name: string; status: FileState['status'] | 'not_found' }[] {
+  const ids = useMemo(() => {
+    const found = new Set<string>();
+    for (const m of body.matchAll(new RegExp(`${esc(filesOrigin)}/images/(${UUID})\\.(?:png|jpg|gif)`, 'g'))) found.add(m[1]!);
+    for (const m of body.matchAll(new RegExp(`${esc(location.origin)}/a/(${UUID})`, 'g'))) found.add(m[1]!);
+    return [...found];
+  }, [body, filesOrigin]);
+  const [states, setStates] = useState<{ id: string; name: string; status: FileState['status'] | 'not_found' }[]>([]);
+  useEffect(() => {
+    if (!ids.length) return setStates([]);
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      const got = await Promise.all(
+        ids.map((id) => api<FileState>('GET', `/api/files/${id}`).then((f) => ({ id, name: f.name, status: f.status }), () => ({ id, name: 'An uploaded file', status: 'not_found' as const }))),
+      );
+      if (!live) return;
+      setStates(got);
+      if (got.some((f) => f.status === 'pending')) timer = setTimeout(load, POLL_MS);
+    };
+    void load();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [ids.join(',')]);
+  return states.filter((s) => ids.includes(s.id));
 }

@@ -169,3 +169,46 @@ test('S-151: after sending, the status page counts who opened and lists them by 
   const csvText = await (await page.request.get((await opened.getByRole('link', { name: 'Download this list (CSV)' }).getAttribute('href'))!)).text();
   expect(csvText).toBe(`email,opened,first_opened_sgt\r\nann+${tag}@example.com,no,\r\ncat+${tag}@example.com,no,\r\n`);
 });
+
+test('S-153: an uploaded image in the private message holds the upload while it is checked, and a refused one until removed', async ({ page }) => {
+  const email = await signIn(page);
+  await page.getByRole('button', { name: 'Create campaign' }).click();
+  const create = page.getByRole('dialog', { name: 'Create a campaign' });
+  const name = `Hold ${Date.now()}`;
+  await create.getByRole('textbox', { name: 'Campaign name' }).fill(name);
+  await create.getByRole('radio', { name: /Singpass-verified email/ }).check();
+  await create.getByRole('button', { name: 'Create campaign' }).click();
+  await expect(toRow(page)).toContainText('Nobody yet.');
+  // An image this officer uploaded to this campaign, still being scanned (the files row as the upload route leaves it).
+  const id = crypto.randomUUID();
+  sql(`INSERT INTO files (id, owner_user_id, original_name, content_type, size, status, s3_key, kind, campaign_id)
+    SELECT '${id}', u.id, 'payslip-header.png', 'image/png', 10, 'pending', 'images/${id}.png', 'image', c.id FROM users u, campaigns c WHERE u.email = '${email}' AND c.name = '${name}'`);
+
+  await toRow(page).getByRole('link', { name: 'Write private message' }).click();
+  await sheet(page).locator('[contenteditable=true]').click();
+  await page.keyboard.type('Dear {{name}}, here is your payslip.');
+  // Pasted, as an uploaded image's address reaches a message today (the editor keeps it as written, S-033).
+  await sheet(page).locator('[contenteditable=true]').evaluate((el, src) => {
+    const data = new DataTransfer();
+    data.setData('text/html', `<img src="${src}" alt="Payslip header">`);
+    data.setData('text/plain', '');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, `http://localhost:8333/attachments/images/${id}.png`);
+  await sheet(page).locator('input[type=file]').setInputFiles(csv('pay.csv', 'recipient,nric,name\nann@example.com,S0000000A,Ann\n'));
+  await expect(sheet(page)).toContainText('Checking payslip-header.png for viruses…');
+  await expect(sheet(page).getByText('Wait for the virus check on payslip-header.png.')).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: 'Upload 1 message' })).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'b-image-checking');
+
+  sql(`UPDATE files SET status = 'infected' WHERE id = '${id}'`);
+  await expect(sheet(page)).toContainText('payslip-header.png has a virus. It was deleted. Remove or replace it.', { timeout: 10_000 });
+  await expect(sheet(page).getByText('Fix the private message first.')).toBeVisible();
+  await shot(page, 'b-image-failed');
+
+  // Removing the refused image releases the hold.
+  await sheet(page).locator('[contenteditable=true]').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Dear {{name}}, here is your payslip.');
+  await expect(sheet(page)).not.toContainText('has a virus');
+  await expect(sheet(page).getByRole('button', { name: 'Upload 1 message' })).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+});
