@@ -373,14 +373,18 @@ import hooks) for nothing.
     derive worker). It now builds the frame-sizing script and CSS that `unlock` serves under `/p/assets/` (§6). Whether the page shell
     stays a Vite entry or becomes server HTML is fullstack-engineer's call, as long as the routes are `unlock`'s. The JS budget gate in
     `unlock.spec.ts` moves to the new citizen e2e.
-  - The page CSP and files-origin handling in `apps/api/src/protected-page.ts`, moved to the `unlock` role.
+  - The page CSP (`unlockCsp` in `apps/api/src/protected-page.ts`), moved to the `unlock` role. As built in S-149 (06cb93c) it drops
+    `worker-src`, `connect-src` and the client-side files-origin meta (no Worker, no fetch); its `img-src` must still list
+    `FILES_PUBLIC_ORIGIN` and the image hosts, because the `srcdoc` frame inherits the page's policy.
   - `packages/templating/src/unlock.ts` (`sanitiseUnlocked`, `frameCsp`), `letter()` and `sanitiseEmailHtml`. `unlock` re-sanitises on
     the server before building `srcdoc` and the frame rules stay as they are.
-  - The Redis fixed-window limiter shape in `packages/core/src/protected/index.ts`, for §6's per-IP and per-session limits. The
-    per-message try lock goes: there is nothing to guess.
+  - §6's per-IP and per-session limits use the existing fixed-window `check`/`count` in `packages/core/src/identity`.
+    `packages/core/src/protected/index.ts` was all password try lock and is deleted whole (S-149, 06cb93c).
   - The import hook points in `packages/core/src/recipients/import.ts`: the `kind` join, `maxRows` switch, `appOrigin` guard
-    (`apps/worker/src/main.ts:34` keeps passing it), chunked message deletes, the sealed branch (now reading `recipient,nric,message`),
-    and `stale:import`.
+    (`apps/worker/src/main.ts:34` keeps passing it) and `stale:import` stay. As built in S-149, the sealed parsing, the chunked message
+    deletes and retention's draft-message delete went with `protected_messages`; S-145 and S-150 re-add them for `singpass_messages`.
+    Until S-145, the import must fail closed for `kind = 'singpass'` (`singpass_format`), on top of the create route refusing the kind:
+    otherwise a Singpass file would import as a plain CSV and put NRICs in `import_rows.params`, against D-180.
   - Message A rules (`blockers.ts`, `protectedFieldProblems`, `TestBlockerCode` entries, the web `templateCheck.ts`) and the CSV-only
     guard (`lists/index.ts:439`, the `campaigns_protected_import_check`, D-024's rule), renamed for `'singpass'`. `{{protectedlink}}`
     keeps its name (§1).
@@ -518,6 +522,7 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 | A5 | system-architect | Does CloudTrail record `GenerateMac`'s message (the NRIC)? | infra-expert (e2b597c): not logged. No pre-hash needed |
 | A9 | infra-expert | D-188: column vs opens table; set-once trigger | Agreed: column `first_opened_at` (a table only if every open were wanted), trigger added (§6a) |
 | A10 | PM | Which migration drops `protected_messages` and `protected_format` | `0018` (S-149), after the guard, with the kind swap and check rename; `0019` (S-150) only adds (§9) |
+| A11 | fullstack-engineer | S-149 as built (06cb93c) departs from §9's keep list | Accepted: limiter from `identity`, `protected/index.ts` deleted, CSP trimmed (keep files origin in `img-src`), sealed import parts re-added by S-145/S-150; import fails closed until S-145 |
 | A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
 | A7 | infra-expert | PAR retries | Crossed over: settled on 3 retries with backoff (Singpass's advice), token exchange never retried |
 | A8 | PM | Migration finding `kind='protected'` rows | Stops, never converts (§9) |
