@@ -310,16 +310,18 @@ in `singpass_open_record_failed` and logs no id. `/p/test` never writes.
 the human creates it, as the other two). `unlock_user` gets `SELECT` on `singpass_messages` and `campaigns`, and
 `UPDATE (first_opened_at)` on `singpass_messages` (a column-level grant), nothing else: no `INSERT`, no `DELETE`, no other table.
 Code running in `unlock` therefore can't change ciphertexts, MACs or any officer data, and the api's `server_user` login isn't
-reachable from `unlock`. The migrations that create the table add the grants (S-150, S-151). If the human declines the user,
+reachable from `unlock`. **Set-once trigger** (infra-expert): `BEFORE UPDATE OF first_opened_at` raises if `OLD.first_opened_at IS NOT
+NULL`, so no login, `server_user` included, can rewrite a recorded time; the worst `unlock` code could do is mark an unopened row
+opened. The migrations that create the table add the trigger and grants (S-150, S-151). If the human declines the user,
 `unlock` uses `server_user` with the same SQL and N9 below becomes a code rule only.
 
 **What the officer sees** (campaign owner only, via `ownCampaign`): a count, "N of M opened", for the message's lifetime; and a list
 of email, opened or not, and first-opened time (SGT), on the campaign page and as a column in the delivery report and its download.
 Never an NRIC or FIN (D-180), never a link id (D-184).
-- **The emails come from the delivery data, which is deleted 30 days after the last run** (D-022, arch §5.2): the list joins
+- **The emails come from the delivery data, which is deleted 30 days after the last run** (D-022, D-190; arch §5.2): the list joins
   `singpass_messages (import_id, row_no)` to `import_rows`/`deliveries`. `singpass_messages` itself keeps no address (§3). So the
-  per-person list exists for the same 30 days as the delivery report, and the count stays for as long as the messages do. Keeping
-  emails longer would mean storing an address on each message, which §3 and D-022 rule out; that would be a new product decision.
+  per-person list exists for the same 30 days as the delivery report; after that the owner sees totals and first-open times without
+  emails (D-190). Opening never needs the email (only the MAC), so redaction never blocks a citizen.
 - The count is `count(*) FILTER (WHERE first_opened_at IS NOT NULL)` over the campaign's sent rows, read on demand.
 - `stale:import`, superseded imports and test sends are unaffected: only messages of the import a run sent can be opened.
 
@@ -380,17 +382,23 @@ import hooks) for nothing.
   verifier piece; `PROTECTED_HEADER`; the `protected_unlock` metric; the tests that exercise only those. Not part of this:
   `uploads/scan.ts`'s password-protected PDFs, the `{{protectedlink}}` parity fixtures, and "unlock" in `delivery/control.ts` and
   `notifications/completion.ts` (a different meaning).
-- **Migration `0018_singpass`** (forward; `0000_init.sql`, `0015_protected.sql` and their journal and snapshot entries stay; applied
-  migrations are never edited; no squash, because a forward migration is right whether or not a shared database ran 0015-0017):
-  1. **Guard (PM ruling, kept by D-188):** the human has real data somewhere and is not migrating it, so if the guard fires the
-     human deletes those rows first. If any `campaigns.kind = 'protected'` row exists, the migration **stops** with an error naming the
-     count and this ADR. It never converts them: their payloads are under password keys, so renamed rows would be messages nobody
-     can open. The human decides what to do with real data.
-  2. Drop `campaigns_kind_check` and `campaigns_protected_import_check`; re-add them for `('standard','singpass')` and
-     `kind <> 'singpass' OR target_type = 'import'`. The kind check stays a list that can grow (the fallback below).
-  3. `DROP TABLE protected_messages`; `CREATE TABLE singpass_messages` (§3); add `campaigns.singpass_retention_days`.
-  4. `imports_error_check` swaps `protected_format` for `singpass_format`; `import_rows_reason_check` and `INVALID_REASONS`
-     (`packages/contracts/src/recipients.ts`) gain `invalid_nric` and `message_too_large`. `CampaignKind` in contracts follows.
+- **Migrations (PM ruling, option A; replaces the single `0018_singpass`).** Forward only; `0000_init.sql`, `0015_protected.sql` and
+  their journal and snapshot entries stay; applied migrations are never edited; no squash.
+  - **`0018` (S-149):**
+    1. **Guard (PM ruling, kept by D-188):** if any `campaigns.kind = 'protected'` row exists, the migration **stops** with an error
+       naming the count and this ADR. It never converts them: their payloads are under password keys, so renamed rows would be
+       messages nobody can open. The human has real data somewhere and isn't migrating it, so if the guard fires the human deletes
+       those rows first.
+    2. `campaigns_kind_check` swaps `'protected'` for `'singpass'` (`('standard','singpass')`, a list that can grow, §10);
+       `campaigns_protected_import_check` is renamed `campaigns_singpass_import_check` (`kind <> 'singpass' OR target_type = 'import'`).
+       Nothing else.
+  - **`0019` (S-150), additive:** `CREATE TABLE singpass_messages` (§3, with `first_opened_at`, D-188) and its set-once trigger (§6a);
+    `campaigns.singpass_retention_days`; `imports_error_check` gains `singpass_format`; `import_rows_reason_check` and
+    `INVALID_REASONS` (`packages/contracts/src/recipients.ts`) gain `invalid_nric` and `message_too_large`; `CampaignKind` follows;
+    the grants for `unlock_user` if the human has created it (§6a).
+  - **Create route:** refuses `kind = 'singpass'` until S-144 ships, so no Singpass campaign exists before its import and pages do.
+  - `protected_messages` and `protected_format` are not in either migration as ruled; they go with S-149's password-code deletion
+    (open with the PM which migration carries those drops).
 - **Legacy links.** Nothing needs to keep resolving: no legacy data or links were ported (D-045, ADR 0004 superseded). Recorded in
   ADR 0004 and `migration.md`.
 - **Tests:** the citizen e2e runs against a local fake Singpass in compose: `oidc-provider` (panva, the same author as
@@ -501,6 +509,7 @@ infra-expert's section is infra.md §1.6 (IE-63, be3f0be, 7812be6, e2b597c); I r
 | A3 | system-architect | `GenerateMac` vs `VerifyMac` on `unlock` | `GenerateMac`, so the session carries MACs, never an NRIC; bounded by infra's `MacCallsUnlock` alarm (500 per 5 min) |
 | A4 | system-architect | Trail retention reasoned from "links never expire" | infra-expert moved to 3 years (§7's 2-year maximum plus a year) |
 | A5 | system-architect | Does CloudTrail record `GenerateMac`'s message (the NRIC)? | infra-expert (e2b597c): not logged. No pre-hash needed |
+| A9 | infra-expert | D-188: column vs opens table; set-once trigger | Agreed: column `first_opened_at` (a table only if every open were wanted), trigger added (§6a) |
 | A6 | system-architect | Optional third DB user `unlock_user` (SELECT on `singpass_messages`, `campaigns`; INSERT on `audit_log`) | Both agree it is worth offering; the human's call (infra Q-I22, D-050) |
 | A7 | infra-expert | PAR retries | Crossed over: settled on 3 retries with backoff (Singpass's advice), token exchange never retried |
 | A8 | PM | Migration finding `kind='protected'` rows | Stops, never converts (§9) |
