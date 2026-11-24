@@ -232,7 +232,7 @@ only sizes the frame; it and the page CSS are served by `unlock` under `/p/asset
 The id never appears in a path (IE-59): query only, as now. Every page: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
 `X-Robots-Tag: noindex`, `frame-ancestors 'none'`. The login page's CSP has `form-action 'self' <Singpass origin>`: the form posts to
 `/p/login`, whose 303 goes to Singpass, and Chromium checks `form-action` on that redirect too (as built in S-146, d3967ec,
-`apps/api/src/protected-page.ts`). Other citizen pages keep `form-action 'self'`.
+`apps/api/src/protected-page.ts`). The `unlock` pages share one CSP, so all carry it; that's harmless, since only the login form leads off-site.
 
 **Login transaction** (FAPI 2.0, `openid-client` 6.x as Singpass's demo):
 1. `POST /p/login`: generate `state`, `nonce` (each 256 bits, base64url), PKCE `code_verifier` (S256 challenge), and an ephemeral
