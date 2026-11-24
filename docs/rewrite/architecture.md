@@ -421,7 +421,7 @@ Campaigns
   SA-23 P-13). `reason` (`invalid_email` | `missing_recipient` | `field_count`) is set exactly when `problem = 'invalid'`.
   The check still allows `blacklisted`/`unsubscribed`, but nothing writes them.
 - `singpass_messages(id bigint, link_id uuid, first_opened_at, campaign_id, import_id, row_no, id_mac bytea, mac_key, enc_v, ciphertext bytea, wrapped_key bytea,
-  expired_at, created_at)` (ADR 0006 §3; replaces `protected_messages`, D-177, D-178; forward migration `0018_singpass`).
+  expired_at, created_at)` (ADR 0006 §3; replaces `protected_messages`, D-177, D-178; migrations `0018` (kind swap, S-149) and `0019` (the table, S-150)).
   One KMS data key per message (context: the internal `id` only), AES-256-GCM with an AAD binding `id`, `link_id` and the MAC; `id_mac` is a KMS HMAC of the normalised NRIC/FIN; no
   recipient address, no NRIC/FIN, no Singpass identifiers. Written by `jobs:import` from the browser-built
   `recipient,nric,message` file, whose object is deleted when the import ends. `campaigns.kind` is `'standard'|'singpass'`;
