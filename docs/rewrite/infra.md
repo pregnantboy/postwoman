@@ -1724,7 +1724,7 @@ may exclude `kms.amazonaws.com`.
   limits.
 - **Alarms in the app account.**
   - **As built (S-146, d3967ec):** `singpass_open{result}` and `singpass_login{result}` are EMF lines in namespace
-    `Postwoman`. They carry no error code.
+    `Postwoman`, with `service=unlock` since S-157 (b38b02f). They carry no error code.
     - `singpass_open{result=kms_error}` > 5 in 5 min → page.
     - `singpass_login{result=ok}` (starts) above an anomaly band for 15 min → notify (billing exposure, item c).
     - `singpass_login{result=unavailable}` ratio → notify (item c).
@@ -1734,7 +1734,8 @@ may exclude `kms.amazonaws.com`.
   - **`AccessDenied`** (wrong policy or replaced role) is told apart only by the app account's trail: a metric filter
     `eventSource = kms.amazonaws.com && errorCode = AccessDenied` → page. This needs that trail in CloudWatch Logs
     (Q-I20). Until then the `unlock_selftest` page and `job_failed` catch it, without the cause.
-  - **`unlock_selftest{result}`** (item c): 2 failures in a row → page. *Scheduled as S-157 (P1); not built yet.*
+  - **`unlock_selftest{result}`** (item c): 2 failures in a row → page. Built in S-157 (b38b02f); a failure also logs
+    `event=unlock_selftest_failed` with the error name only.
   - **Role tampering.** *Assumes the app account has a trail delivering to CloudWatch Logs; an organization trail alone
     doesn't (Q-I20).* A metric filter for `UpdateAssumeRolePolicy`, `PutRolePolicy`, `AttachRolePolicy` and
     `DeleteRole*` on the `unlock` and `worker-jobs` roles → page.
@@ -1801,7 +1802,14 @@ the only holder of `Decrypt` and of the Singpass client keys.
 - **Task role `postwoman-<env>-unlock`:** `kms:Decrypt` on `msg` and `kms:GenerateMac` on
   `nric-mac`, with the item a conditions. Nothing on S3, SES or SQS. The execution role reads
   `postwoman/<env>/unlock/*` (Singpass keys, session key, `database-url`) and `REDIS_URL` only, never `DATABASE_URL`.
-- **Self-test** *(scheduled as S-157, P1; not built yet)*. `unlock` decrypts a fixed canary blob from config (context `pw_msg = "canary"`), which `MsgDecrypts` filters out.
+- **Self-test** *(built in S-157, b38b02f)*. `unlock` decrypts the canary blob in plain config `KMS_CANARY_BLOB`
+  (context `{pw_purpose: "singpass-message", pw_msg: "canary"}`), which `MsgDecrypts` filters out. Production refuses
+  to start `unlock` without it.
+  - **Making the blob** (once per environment, before the first `unlock` deploy): run
+    `node apps/worker/dist/singpass-canary.js` as a one-off **worker-jobs** task. Only that role may
+    `GenerateDataKey`. It prints a base64 blob; store it as `unlock`'s `KMS_CANARY_BLOB`.
+  - **Rerun it only if the message key itself is replaced.** Automatic rotation keeps old backing keys, so the blob
+    keeps opening.
   - **At start-up:** a failure exits the task, so a `unlock` deploy with a broken role rolls back through the circuit
     breaker (§8).
   - **Every 5 minutes:** the result is the metric `unlock_selftest{result}` (alarm above). It is not the ECS health
@@ -3160,7 +3168,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   | `api` | `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT=/app/packages/core/certs/rds-ap-southeast-1-bundle.pem`, `TRUST_PROXY_HOPS=1`, `MAIL_FROM=info@mail.postman.gov.sg` (D-099), `APP_ORIGIN=https://<app hostname>` (Q-009), `RECIPIENT_ALLOWLIST` (§9.1), `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking`, `SES_CONFIGURATION_SET_TX_TRACKING=pw-<env>-tx-tracking` and `SES_CONFIGURATION_SET_TX_NO_TRACKING=pw-<env>-tx-no-tracking` (wave 2, required), `SES_TX_RATE_PER_S` (wave 2, default 60, at least 50), `S3_BUCKET_UPLOADS`, `CONTACT_URL=https://go.gov.sg/postman-contact-us` (every AWS environment, D-061), `TERMS_URL=https://go.gov.sg/postman-legal-tnc`, `PRIVACY_URL=https://go.gov.sg/postman-privacy` (D-077), `AWS_REGION=ap-southeast-1`, `LOG_LEVEL`; optional `FEEDBACK_URL` (D-100 (4)), `DB_POOL_MAX`, `DB_READ_POOL_MAX`, `SES_OTHER_RATE_PER_S`, `OTP_*` limits (§12) | `DATABASE_URL`, `DATABASE_READ_URL` (`server_user`), `REDIS_URL`, `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `worker-send` | `DB_OPTIONS` (api value), `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, required, unused), `SES_MAX_SEND_RATE` (granted rate), `AWS_REGION`, `LOG_LEVEL`; optional `SEND_JOB_CONCURRENCY` (12), `SEND_INFLIGHT_PER_JOB` (10), `SEND_CHUNK_SIZE` (50); command `node apps/worker/dist/main.js --role=send`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
   | `worker-jobs` | `DB_OPTIONS` (jobs value), `DB_POOL_MAX=15`, `DB_SSL_ROOT_CERT`, `MAIL_FROM`, `APP_ORIGIN`, `RECIPIENT_ALLOWLIST`, `SES_CONFIGURATION_SET_TRACKING=pw-<env>-tracking`, `SES_CONFIGURATION_SET_NO_TRACKING=pw-<env>-no-tracking` (wave 1, the weekly digest), `SES_EVENTS_QUEUE_URL`, `S3_BUCKET_UPLOADS`, `AWS_REGION`, `LOG_LEVEL`; optional `SEND_CHUNK_SIZE` (must match worker-send), `SEND_STARTS_PAUSED` (wave 2, default `false`; `true` only during a restore, §8); `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` (S-145, the key account's full ARNs, §1.6 a; never `KMS_ENDPOINT`); command `... --role=jobs`; `stopTimeout` 120 | `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `UNSUBSCRIBE_TOKEN_KEYS` (wave 1) |
-  | `unlock` (S-146, d3967ec; §1.6 c) | Command `node apps/api/dist/unlock-main.js`; `PORT=8080` (the target group's port); `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT`, `TRUST_PROXY_HOPS=1`, `APP_ORIGIN`, `FILES_PUBLIC_ORIGIN`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL`, `KMS_MSG_KEY_ARN`, `KMS_MAC_KEYS` (key-account ARNs), `SINGPASS_ISSUER` (`https://stg-id.singpass.gov.sg` or `https://id.singpass.gov.sg`), `SINGPASS_CLIENT_ID`, `SINGPASS_ENV=staging\|production`. Never `KMS_ENDPOINT`, `SINGPASS_FETCH_REWRITE` or `UNLOCK_IN_API` (production refuses them; `UNLOCK_IN_API` is local only, where the api serves the routes) | `DATABASE_URL` from `postwoman/<env>/unlock/database-url` (`unlock_user`; `server_user`'s URL only if Q-I22 is declined), `REDIS_URL` (rate limits only), `SINGPASS_CLIENT_JWKS` from `postwoman/<env>/unlock/singpass-keys` (private JWKS, one `sig` and one `enc` key, each with `status`), `CITIZEN_SESSION_KEY` from `postwoman/<env>/unlock/session-key` |
+  | `unlock` (S-146, d3967ec; §1.6 c) | Command `node apps/api/dist/unlock-main.js`; `PORT=8080` (the target group's port); `DB_OPTIONS` (api value, §3), `DB_SSL_ROOT_CERT`, `TRUST_PROXY_HOPS=1`, `APP_ORIGIN`, `FILES_PUBLIC_ORIGIN`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL`, `KMS_MSG_KEY_ARN`, `KMS_MAC_KEYS` (key-account ARNs), `SINGPASS_ISSUER` (`https://stg-id.singpass.gov.sg` or `https://id.singpass.gov.sg`), `SINGPASS_CLIENT_ID`, `SINGPASS_ENV=staging\|production`, `KMS_CANARY_BLOB` (required in production; made by the canary command, §1.6 c). Never `KMS_ENDPOINT`, `SINGPASS_FETCH_REWRITE` or `UNLOCK_IN_API` (production refuses them; `UNLOCK_IN_API` is local only, where the api serves the routes) | `DATABASE_URL` from `postwoman/<env>/unlock/database-url` (`unlock_user`; `server_user`'s URL only if Q-I22 is declined), `REDIS_URL` (rate limits only), `SINGPASS_CLIENT_JWKS` from `postwoman/<env>/unlock/singpass-keys` (private JWKS, one `sig` and one `enc` key, each with `status`), `CITIZEN_SESSION_KEY` from `postwoman/<env>/unlock/session-key` |
   | `migrate` | `DB_OPTIONS` (migrate value), `DB_SSL_ROOT_CERT`, `LOG_LEVEL`; command `node packages/core/dist/db/migrate.js` (never the seed) | `DATABASE_URL` (`migrator_user`) |
 
   Production checks run per service (`loadConfig(env, service)`, `packages/core/src/config.ts`, 16a16a5). The
@@ -3398,10 +3406,11 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `postwoman/<env>/unlock/database-url` (the human creates `unlock_user`, Q-I22); `uploads` bucket policy and 1-day lifecycle on `singpass/*` (§1.6 d); WAF
      rule on `/p/`; DNS Firewall entries; the app-account alarms (§1.6 b, c, f).
   4. Order: key accounts and `keys` (with the app role ARNs, so the roles exist first); then app resources; then the
-     image with the new role.
+     image with the new role; then, per environment, the canary command as a one-off worker-jobs task, with its output
+     set as `unlock`'s `KMS_CANARY_BLOB`; then `unlock`.
   5. **Staging checks before prod, and after any `keys` change** (real KMS is first used here; CI uses the fake,
      ADR 0006 §9a):
-     1. `unlock`'s start-up canary passes, and `unlock_selftest` is ok (needs S-157).
+     1. `unlock`'s start-up canary passes, and `unlock_selftest` is ok (S-157, b38b02f).
      2. One 3-row Singpass import and one open through staging Singpass.
      3. `MsgDecrypts` and `MacCalls` in the key account show those calls.
      4. A one-off task as `worker-jobs` calling `Decrypt` gets `AccessDenied` (logged only in the app account), and
@@ -3538,3 +3547,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-24 | team-lead (S-145, 45b7435) | KMS concurrency and config as built | Check against quota | 16 in flight agreed (about 15-25 s per 10,000 rows, under 10 % of quota at ten imports at once); KMS calls run outside the DB transaction. `KMS_MSG_KEY_ARN` and `KMS_MAC_KEYS` added to §13 for worker-jobs. S-146 must extend the production refusal to `unlock` |
 | 2026-11-25 | fullstack-engineer (S-151, 0cbd220) | `unlock_user` grants as built | Runbook note | §1.6 c records 0020's guarded grants, the late-user script and the tests; §13 adds the human's per-environment `unlock_user` runbook |
 | 2026-11-25 | fullstack-engineer (S-146, d3967ec) | `unlock` task as built | Env, ALB, CSP, metrics | §13 `unlock` task row; §1.5 item 7 `form-action` adds Singpass; §1.6 b alarms match the built metrics (no error code; record-failed is a log metric filter; AccessDenied from the app trail); self-test canary not built, sent to the PM; asked for `service=unlock` on unlock's EMF lines |
+| 2026-11-25 | fullstack-engineer (S-157, b38b02f) | `unlock` self-test and `service=unlock` | Built | §1.6 b, c and §13 marked built: `KMS_CANARY_BLOB` (plain, required in production), the one-off canary command as worker-jobs, rerun only if the key is replaced; staging check 1 can run |
