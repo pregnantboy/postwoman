@@ -996,10 +996,10 @@ Names on screen:
 | `draft` | "Singpass-verified" tag. To: "Nobody yet. Write the private message, then upload recipients with their NRIC or FIN." A new **Can be opened for** row: "1 year after sending starts", with Change until sending starts (then fixed). The inbox email uses `{{recipient}}` and `{{protectedlink}}` only, and the hint adds "Everything personal goes in the private message." |
 | `a-missing`, `a-field` | "Add {{protectedlink}} to the message. It's the link people open to log in with Singpass and see their message." and "{{name}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{name}} in the private message." |
 | `b-write` | Sheet "Private message and recipients". Info note: "Postman stores each person's message encrypted and shows it only to them. **Nothing here is saved until you upload.** If you leave this page first, it's gone." Mailing list unavailable ("each row needs the person's NRIC or FIN, and Postman doesn't keep lists of them", D-024's rule). Columns needed, worked out from the private message. Hint: name the column `nric` or `fin`, use each person's current number (a new PR's old FIN won't match, ADR §4). "It stays on this computer until you upload." |
-| `b-errors` | The browser's check, by **row number, email and reason, never the NRIC or FIN**: too long once filled in, "the NRIC or FIN isn't valid. Check it for a typo." (format or checksum), "the NRIC or FIN is empty", not an email address, a field not in the file. Then: "We don't show NRICs or FINs here. Find each row in your file by its number." |
+| `b-errors` | The browser's check, by **row number, email and reason, never the NRIC or FIN**: too long once filled in, "the NRIC or FIN isn't in the right format. Check it for a typo." (format only: there's no authoritative checksum, D-192), "the NRIC or FIN is empty", not an email address, a field not in the file. Then: "We don't show NRICs or FINs here. Find each row in your file by its number." |
 | `b-nocol`, `b-big` | No `nric` or `fin` column; over 10,000 rows (Q-S6 keeps the cap) |
 | `b-image-checking`, `b-image-failed`, `b-flag` | Upload is held while an image in the private message is checking or failed, or the message has a problem (SA-70 M13a, kept) |
-| `b-ready` | "4,812 recipients, each with a valid NRIC or FIN". Shared inboxes (Q-S5): "6 email addresses are on more than one row with a different NRIC or FIN, such as a shared family inbox. Each person gets their own email and can open only their own message." **Check the private message**: a row picker and Preview |
+| `b-ready` | "4,812 recipients, each with an NRIC or FIN in the right format". Shared inboxes (Q-S5): "6 email addresses are on more than one row with a different NRIC or FIN, such as a shared family inbox. Each person gets their own email and can open only their own message." **Check the private message**: a row picker and Preview |
 | `b-preview` | The filled message for one row, in the citizen email's look, headed "Shown only to the person in row 2, after they log in with Singpass", with Previous row and Next row. The note says: "After you upload, you can't look at it again: only the person it's for can open it." This is the officer's only look at the filled message (ADR §1, §8) |
 | `b-leave` | "Leave and lose the private message? It isn't saved until you upload." Stay is the primary button |
 | `b-size` | The file as built (each row filled in) is over the 200 MB upload cap (D-185): the existing file-size message from `recipients.html`, "staff-payslips.csv is 240 MB. The limit is 200 MB. Delete unused columns, or split it into 2 files." No new copy. A single message over 256 KiB is a problem row (`message_too_large`) in `b-errors` |
@@ -1008,9 +1008,10 @@ Names on screen:
 | `b-checking` | To: "Checking and encrypting… You can keep working." |
 | `b-format` | `singpass_format`: "This file couldn't be read. Upload it again from this page." |
 | `done`, `done-changed` | To: "4,812 recipients from staff-payslips.csv" and "Stored encrypted. Each person can open only their own message, after logging in with Singpass. To change the message, upload again." Review and Upload again. After a new upload, the test line reads "Changed since your last test" (`stale:import` kept) |
-| `done-problems`, `review` | "4,800 recipients", "12 rows won't be sent. See which". **No link column anywhere** (D-184 (1)): officers never see a person's private link, in the review, any list, any download or the report. The review dialog lists Row, Email, Why: repeated (same email and NRIC or FIN), unsubscribed, earlier bounce, "The NRIC or FIN isn't valid" (the server's re-check, `invalid_nric`). One combined download: "Row number, email and reason only. No NRICs, FINs or messages." (D-184 (1); the engineer confirmed it: one download kind for every row not sent, columns `row, recipient, reason`; standard campaigns keep their per-reason downloads). On phones each row stacks |
+| `done-problems`, `review` | "4,800 recipients", "12 rows won't be sent. See which". **No link column anywhere** (D-184 (1)): officers never see a person's private link, in the review, any list, any download or the report. The review dialog lists Row, Email, Why: repeated (same email and NRIC or FIN), unsubscribed, earlier bounce, "The NRIC or FIN isn't in the right format" (the server's re-check, `invalid_nric`). One combined download: "Row number, email and reason only. No NRICs, FINs or messages." (D-184 (1); the engineer confirmed it: one download kind for every row not sent, columns `row, recipient, reason`; standard campaigns keep their per-reason downloads). On phones each row stacks |
 | `test` | "The link in the test opens a sample page, postman.gov.sg/p/test, not a real message: only the person named in a row can open theirs. You checked the private message row by row before you uploaded." (Q-S3) |
-| `sent` | Sent stamp, "Sent to 4,800 people", Can be opened for "Until 24 Nov 2027, 1 year after sending started. Then each message is deleted." The date is the last full day: "Until the end of 24 Nov 2027" (D-184 (3)). To adds "412 of 4,800 opened. See who opened", linking to `singpass-opens.html` (UX-74, D-188 replaces Q-S10's "doesn't show who opened") |
+| `sent` | Sent stamp, "Sent to 4,800 people", Can be opened for "Until 24 Nov 2027, 1 year after sending started. Then each message is deleted." The date is the last full day: "Until the end of 24 Nov 2027" (D-184 (3)). To adds "412 of 4,800 opened. See who opened", linking to `singpass-opens.html`, and "Emails are removed 30 days after sending, on 24 Dec 2026." (UX-74, D-188 replaces Q-S10's "doesn't show who opened") |
+| `sent-later` | After the 30-day redaction (D-191): "1,950 of 4,800 opened", no link, and "Emails are removed 30 days after sending, so the list of who opened is gone. The count keeps updating." |
 
 Never on any officer screen: an NRIC or FIN (whole or masked), a password, a lock step, or a claim that Postman's operators
 can't read the message (D-178 trusts the operator). The sample data holds no NRIC-shaped string.
@@ -1095,22 +1096,36 @@ Generated by `_gen/singpass_opens.py`; the campaign page's `sent` state is in `_
 - **Download this list (CSV):** "Email, opened or not, and first-opened time only. No NRICs, FINs, links or messages."
   No NRIC or FIN (D-180) and no private link (D-184 (1)) appear anywhere here.
 
+Stages (D-190, D-191; ADR 0006 §6a at 5704510):
+1. **Up to 30 days after the last run:** the list and the count. The list carries a note: "Emails are removed 30 days after
+   sending, on 24 Dec 2026. After that you'll see the count only. Download the list before then if you need it."
+2. **After that, the count only.** Emails are deleted with the rest of the delivery report (D-022), and Postman stores no
+   address on the message. The count keeps updating while the messages can be opened.
+3. **After the messages expire:** the count stays on the campaign for its life.
+
+The status page and the campaign page show the count in every stage. First-opened times are exact, to the minute in SGT
+(D-188; no rounding).
+
 | State | The count | The line under it |
 |---|---|---|
-| `opened` | 412 of 4,800 opened | "People can open their message until the end of 24 Nov 2027." |
-| `none` | 0 of 4,800 opened | "Nobody has opened theirs yet. This updates as people do." The list shows everyone as Not opened |
+| `opened` | 412 of 4,800 opened | "People can open their message until the end of 24 Nov 2027." Then the 30-day note, the list and the download |
+| `none` | 0 of 4,800 opened | "Nobody has opened theirs yet. This updates as people do." Everyone listed as Not opened |
 | `sending` | 38 opened so far, of 1,240 sent so far | "It updates as sending goes on and as people open." The status page's 5-second update line shows |
 | `stopped` | 96 of 1,254 opened | "Sending stopped at 10:58 am SGT on 24 Nov 2026. People who got the email can still open their message until the end of 24 Nov 2027. 3 opened after you stopped." The list shows those opens with their later times |
-| `expired` | 1,950 of 4,800 opened before the messages expired | "The messages expired at the end of 24 Nov 2027 and were deleted. Nobody can open them now. This list is kept until 24 Nov 2028." |
-| `cleared` | 1,950 of 4,800 opened before the messages expired | "The list of who opened was deleted on 24 Nov 2028, a year later. Only the count is kept." The list and download are gone, with a note |
+| `removed` | 1,950 of 4,800 opened | "Emails are removed 30 days after sending, so the list of who opened is gone. People can still open their message until the end of 24 Nov 2027, and this count keeps updating." Note: "Postman removes recipients' emails 30 days after sending, with the rest of the delivery report. The count of who opened stays with the campaign." |
+| `expired` | 2,310 of 4,800 opened before the messages expired | "The messages expired at the end of 24 Nov 2027. Nobody can open them now. Emails are removed 30 days after sending, so the list of who opened is gone." The same note |
 
-Assumptions for system-architect (ADR 0006, D-188):
-- **Recording opens:** an open is recorded on the first successful decrypt and match.
-- **Opens after a stop:** they count, because the message stays openable.
-- **After expiry:** the per-person list lasts as long as the expired tombstones (deleted 1 year after expiry, ADR §7). The
-  campaign keeps the count.
+**Consistency (system-architect, 2026-11-24, ADR 0006 §6a at 5704510):** checked.
+- These hold:
+  - An open is recorded once, at the first match and decrypt.
+  - The second number is the run's sent count, which survives redaction.
+  - The list and its download hold email, opened and first-opened time only.
+  - Opens after a stop count.
+  - Times are exact.
+- One point differed and is now redrawn: the list goes with the 30-day redaction, not at expiry or a year after it, and the
+  final count is kept for the campaign's life. The old `cleared` state is gone.
 
-**Buildability (fullstack-engineer):** pending. **Consistency (system-architect):** pending.
+**Buildability (fullstack-engineer):** pending.
 
 ## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
 

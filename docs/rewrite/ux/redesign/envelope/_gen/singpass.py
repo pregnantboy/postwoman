@@ -19,7 +19,7 @@ STATES = ['create', 'create-singpass',
           'draft', 'a-missing', 'a-field',
           'b-write', 'b-errors', 'b-nocol', 'b-big', 'b-image-checking', 'b-image-failed', 'b-flag',
           'b-ready', 'b-preview', 'b-leave', 'b-size', 'b-preparing', 'b-uploading',
-          'b-checking', 'b-format', 'done', 'done-problems', 'review', 'done-changed', 'test', 'sent']
+          'b-checking', 'b-format', 'done', 'done-problems', 'review', 'done-changed', 'test', 'sent', 'sent-later']
 SHEET = 'b-write b-errors b-nocol b-big b-image-checking b-image-failed b-flag b-ready b-preview b-leave b-size b-preparing b-uploading'
 NOUP = {'b-write b-errors b-nocol b-big b-size': 'Choose a recipients file first.', 'b-image-checking': 'Wait for the virus check on payslip-header.png.',
         'b-image-failed b-flag': 'Fix the private message first.'}
@@ -57,7 +57,8 @@ TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div 
           <span data-show="done review done-changed test"><span class="pill"><strong>4,812 recipients</strong> from staff-payslips.csv</span><span class="muted locked">{IDC}{STORED}</span></span>
           <span{ds('done-problems')}><span class="pill"><strong>4,800 recipients</strong> from staff-payslips.csv</span>
             <span class="probs">{WARN}<span><strong>12 rows won’t be sent.</strong> <a class="link" href="#review">See which</a></span></span><span class="muted locked">{IDC}{STORED}</span></span>
-          <span{ds('sent')}><span class="pill"><strong>Sent to 4,800 people</strong> from staff-payslips.csv</span><span class="opened"><strong>412 of 4,800 opened</strong> <a class="link" href="singpass-opens.html">See who opened</a></span><span class="muted locked">{IDC}Stored encrypted. Each person can open only their own message, after logging in with Singpass.</span></span>
+          <span{ds('sent-later')}><span class="pill"><strong>Sent to 4,800 people</strong></span><span class="opened"><strong>1,950 of 4,800 opened</strong></span><span class="muted">Emails are removed 30 days after sending, so the list of who opened is gone. The count keeps updating.</span></span>
+          <span{ds('sent')}><span class="pill"><strong>Sent to 4,800 people</strong> from staff-payslips.csv</span><span class="opened"><strong>412 of 4,800 opened</strong> <a class="link" href="singpass-opens.html">See who opened</a></span><span class="muted">Emails are removed 30 days after sending, on 24 Dec 2026.</span><span class="muted locked">{IDC}Stored encrypted. Each person can open only their own message, after logging in with Singpass.</span></span>
         </div>
         <div class="hf__act">
           <a class="btn btn--sm" href="#b-write"{ds(NOFILE)}>Write private message</a>
@@ -65,19 +66,19 @@ TO_ROW = f'''<section class="hf" id="sec-to" tabindex="-1" aria-label="To"><div 
         </div></div></section>'''
 # How long the message can be opened (ADR §7; Q-S2 approved by the human, D-186). Set at create; changeable until sending starts
 OPENS_ROW = f'''<section class="hf" id="sec-opens" tabindex="-1" aria-label="Can be opened for"><div class="hf__row"><h2 class="hf__label">Can be opened for</h2>
-        <div class="hf__value"><span data-hide="sent"><strong>1 year</strong> after sending starts. <span class="muted">Then each message is deleted, and the person sees that it has expired.</span></span>
-          <span{ds('sent')}><strong>Until the end of 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted.</span></span></div>
-        <div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Change</button></div></div></section>'''
+        <div class="hf__value"><span data-hide="sent sent-later"><strong>1 year</strong> after sending starts. <span class="muted">Then each message is deleted, and the person sees that it has expired.</span></span>
+          <span{ds('sent sent-later')}><strong>Until the end of 24 Nov 2027</strong>, 1 year after sending started. <span class="muted">Then each message is deleted.</span></span></div>
+        <div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent sent-later">Change</button></div></div></section>'''
 
 PAGE = f'''<main id="main" class="container">
   <a class="back link" href="list.html">Back to campaigns</a>
   <div class="desk">
   <article class="letter" aria-labelledby="camp-h">
     <header class="letter__bar">
-      <div class="letter__title"><h1 id="camp-h">Payslip, Nov 2026</h1><p class="stamp stamp--badge" data-hide="sent"><span class="visually-hidden">Status: </span>Draft</p><p class="stamp stamp--badge stamp--ok"{ds('sent')}><span class="visually-hidden">Status: </span>Sent</p><span class="kind">{IDC}Singpass-verified</span></div>
-      <p class="letter__meta" data-hide="sent"><span class="muted saved">{CHECK}Saved</span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
-      <p class="letter__meta"{ds('sent')}><span class="muted">Sent 24 Nov 2026, 9:00 am SGT</span></p>
-      <div class="letter__tools" data-hide="sent">
+      <div class="letter__title"><h1 id="camp-h">Payslip, Nov 2026</h1><p class="stamp stamp--badge" data-hide="sent sent-later"><span class="visually-hidden">Status: </span>Draft</p><p class="stamp stamp--badge stamp--ok"{ds('sent sent-later')}><span class="visually-hidden">Status: </span>Sent</p><span class="kind">{IDC}Singpass-verified</span></div>
+      <p class="letter__meta" data-hide="sent sent-later"><span class="muted saved">{CHECK}Saved</span> <button class="btn btn--quiet btn--sm" type="button">Rename</button></p>
+      <p class="letter__meta"{ds('sent sent-later')}><span class="muted">Sent 24 Nov 2026, 9:00 am SGT</span></p>
+      <div class="letter__tools" data-hide="sent sent-later">
         <div class="tool__row">
           <a class="btn" href="#test" aria-describedby="test-line">{EYE}Preview and test</a>
           <button class="btn btn--primary" type="button" aria-disabled="true" aria-describedby="send-why" data-hide="{HASFILE}">{PLANE}Send</button>
@@ -87,16 +88,16 @@ PAGE = f'''<main id="main" class="container">
         <p class="tool__line" id="test-line" data-hide="done-changed">No test sent yet. Recommended.</p>
         <p class="tool__line" data-show="done-changed">Changed since your last test (10:42 am SGT)</p>
       </div>
-      <div class="letter__tools"{ds('sent')}><div class="tool__row"><a class="btn" href="status.html">View delivery</a></div></div>
+      <div class="letter__tools"{ds('sent sent-later')}><div class="tool__row"><a class="btn" href="status.html">View delivery</a></div></div>
     </header>
     <div class="fields">
-      <section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Manpower via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent">Edit sender</button></div></div></section>
+      <section class="hf" id="sec-from" tabindex="-1" aria-label="From"><div class="hf__row"><h2 class="hf__label">From</h2><div class="hf__value"><strong>Ministry of Manpower via Postman</strong> <span class="muted">Replies go to officer@example.gov.sg</span></div><div class="hf__act"><button class="btn btn--sm" type="button" data-hide="sent sent-later">Edit sender</button></div></div></section>
       {TO_ROW}
       {OPENS_ROW}
       <div class="msg" id="sec-message" tabindex="-1" role="group" aria-label="Message">
         <div class="mrow"><label class="hf__label" for="subj">Subject</label><div class="hf__value"><input class="input input--subject" id="subj" value="Your payslip for November 2026"></div></div>
         <p class="a-hint">The email in the inbox. Fields: {F('recipient')} and {F('protectedlink')} only. Everything personal goes in the private message.</p>
-        <div class="tbwrap" data-hide="sent">{toolbar()}</div>
+        <div class="tbwrap" data-hide="sent sent-later">{toolbar()}</div>
         {flags}
         {editor}
       </div>
@@ -148,7 +149,7 @@ b_editor = (f'<div class="editor editor--b" role="textbox" aria-multiline="true"
             + ''.join(f'<div class="editor editor--b" role="textbox" aria-multiline="true" aria-label="Private message" contenteditable="true"{ds(k)}{" aria-invalid=" + chr(34) + "true" + chr(34) + " aria-describedby=" + chr(34) + "b-flag-" + k + chr(34) if k in B_FLAGS else ""}>{h}</div>' for k, h in B_BODIES.items()))
 # Problems by row number, email and reason; never the NRIC or FIN, whole or masked (D-180)
 ERRS = [('Row 9', 'ong.bee@mom.gov.sg', 'the message is too long for this row, over 256 KB once filled in.'),
-        ('Row 14', 'tan.wei@mom.gov.sg', 'the NRIC or FIN isn’t valid. Check it for a typo.'),
+        ('Row 14', 'tan.wei@mom.gov.sg', 'the NRIC or FIN isn’t in the right format. Check it for a typo.'),
         ('Row 17', 'siti.n@mom.gov.sg', 'the NRIC or FIN is empty.'),
         ('Row 22', 'lim.mei@@mom.gov.sg', 'this isn’t an email address.')]
 errs = ''.join(f'<li><strong>{a}</strong> <span class="mono">{e}</span>: {b}</li>' for a, e, b in ERRS) + f'<li><strong>Column</strong> {F("cpf")} is in the message but not in the file.</li>'
@@ -163,7 +164,7 @@ UPLOAD_PART = f'''<div class="pick-file" data-hide="b-ready b-preview b-leave b-
           <div class="zone"><p>Drag a CSV file here, or</p><button class="btn" type="button">Choose file</button><p class="muted">CSV, up to 10,000 rows. It stays on this computer until you upload.</p></div>
         </div>
         <div class="checked"{ds('b-ready b-preview b-leave b-image-checking b-image-failed b-flag')}>
-          <p class="filed">{CHECK}<span><strong>staff-payslips.csv</strong>: 4,812 recipients, each with a valid NRIC or FIN</span> <button class="link" type="button">Choose a different file</button></p>
+          <p class="filed">{CHECK}<span><strong>staff-payslips.csv</strong>: 4,812 recipients, each with an NRIC or FIN in the right format</span> <button class="link" type="button">Choose a different file</button></p>
           <p class="note">{INFO}<span><strong>6 email addresses are on more than one row with a different NRIC or FIN</strong>, such as a shared family inbox. Each person gets their own email and can open only their own message.</span></p>
         </div>'''
 # Row-by-row preview of the filled message, in the browser, from the file in memory (ADR §1): the officer's only look at it
@@ -230,7 +231,7 @@ B_SHEET = f'''<div class="scrim scrim--top"{ds(SHEET)}>
 RROWS = [('5', 'tan.ah.kow@example.com', 'Repeated: same email and NRIC or FIN as row 2. Sent once.'),
          ('31', 'chua.lp@example.com', 'Unsubscribed from Ministry of Manpower emails'),
          ('88', 'nur.a@example.com', 'An earlier email to this address bounced'),
-         ('140', 'goh.kc@example.com', 'The NRIC or FIN isn’t valid')]
+         ('140', 'goh.kc@example.com', 'The NRIC or FIN isn’t in the right format')]
 REVIEW = f'''<div class="scrim"{ds('review')}>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="rv-h">
     <header><h2 class="title" id="rv-h">12 rows won’t be sent</h2></header>

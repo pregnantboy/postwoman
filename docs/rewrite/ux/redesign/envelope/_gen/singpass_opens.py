@@ -4,16 +4,18 @@ whether each person opened their message and when they first did; never an NRIC 
 The delivery part repeats status.html's report in short; this page adds the Opened section. App look, no mascot (D-118).
 
 States: opened (sent, some opened), none (sent, nobody yet), sending (still sending), stopped (opens after the officer
-stopped), expired (messages expired, the list stays a while), cleared (the open records are gone, the count stays)."""
+stopped) are the first 30 days after the last run, with the list; removed (after the 30-day redaction, D-022, D-190, D-191: the
+count only, still counting while messages can be opened) and expired (the messages expired; the final count stays for the
+campaign's life, ADR 0006 §6a)."""
 from common import *
 
-STATES = ['opened', 'none', 'sending', 'stopped', 'expired', 'cleared']
+STATES = ['opened', 'none', 'sending', 'stopped', 'removed', 'expired']
 ds = lambda s: f' data-show="{s}"'
 IDC = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.5" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 11c.6-1.4 1.5-2 2.5-2s1.9.6 2.5 2M9.5 6.5h3M9.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>'
 SYNC = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5.2 5.2 0 0 0 3.4 5M3 9.5A5.2 5.2 0 0 0 12.6 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 2.5V5.3h2.8M13 13.5v-2.8h-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
 
 # (state, run heading, delivery counts)
-RUNS = [('opened none expired cleared', 'Sent to 4,800 of 4,812', [('Delivered', '4,778'), ('Waiting for a result', '22'), ('Bounced', '12')]),
+RUNS = [('opened none removed expired', 'Sent to 4,800 of 4,812', [('Delivered', '4,778'), ('Waiting for a result', '22'), ('Bounced', '12')]),
         ('sending', 'Sending: 1,240 of 4,812 done', [('Delivered', '1,180'), ('Waiting for a result', '60'), ('Waiting to send', '3,572')]),
         ('stopped', 'Stopped: sent to 1,254 of 4,812', [('Delivered', '1,248'), ('Waiting for a result', '6'), ('Not sent', '3,558')])]
 heads = ''.join(f'<h2 class="run__h"{ds(s)}>{h}</h2>' for s, h, _ in RUNS)
@@ -27,8 +29,8 @@ COUNT = [
     ('none', '0', 'of 4,800 opened', 'Nobody has opened theirs yet. This updates as people do.'),
     ('sending', '38', 'opened so far, of 1,240 sent so far', 'It updates as sending goes on and as people open.'),
     ('stopped', '96', 'of 1,254 opened', 'Sending stopped at 10:58 am SGT on 24 Nov 2026. People who got the email can still open their message until the end of 24 Nov 2027. 3 opened after you stopped.'),
-    ('expired', '1,950', 'of 4,800 opened before the messages expired', 'The messages expired at the end of 24 Nov 2027 and were deleted. Nobody can open them now. This list is kept until 24 Nov 2028.'),
-    ('cleared', '1,950', 'of 4,800 opened before the messages expired', 'The messages expired at the end of 24 Nov 2027. The list of who opened was deleted on 24 Nov 2028, a year later. Only the count is kept.'),
+    ('removed', '1,950', 'of 4,800 opened', 'Emails are removed 30 days after sending, so the list of who opened is gone. People can still open their message until the end of 24 Nov 2027, and this count keeps updating.'),
+    ('expired', '2,310', 'of 4,800 opened before the messages expired', 'The messages expired at the end of 24 Nov 2027. Nobody can open them now. Emails are removed 30 days after sending, so the list of who opened is gone.'),
 ]
 counts = ''.join(f'<p class="oc"{ds(s)}><strong>{n}</strong> <span>{t}</span></p><p class="oc__sub"{ds(s)}>{sub}</p>' for s, n, t, sub in COUNT)
 
@@ -41,10 +43,8 @@ ROWS = {
     'sending': [('tan.ah.kow@example.com', '24 Nov 2026, 9:04 am'), ('lim.mei@example.com', ''), ('raj.kumar@example.com', ''), ('siti.nur@example.com', '24 Nov 2026, 9:02 am'), ('ong.bee@example.com', '')],
     'stopped': [('tan.ah.kow@example.com', '24 Nov 2026, 10:41 am'), ('lim.mei@example.com', '24 Nov 2026, 11:20 am'), ('raj.kumar@example.com', ''),
                 ('siti.nur@example.com', '24 Nov 2026, 2:15 pm'), ('ong.bee@example.com', ''), ('chua.lp@example.com', '24 Nov 2026, 10:12 am')],
-    'expired': [('tan.ah.kow@example.com', '25 Nov 2026, 8:14 am'), ('lim.mei@example.com', '24 Nov 2026, 9:31 am'), ('raj.kumar@example.com', ''),
-                ('siti.nur@example.com', '3 Mar 2027, 12:02 pm'), ('ong.bee@example.com', '')],
 }
-FILTER = {'opened': ('4,800', '412', '4,388'), 'none': ('4,800', '0', '4,800'), 'sending': ('1,240', '38', '1,202'), 'stopped': ('1,254', '96', '1,158'), 'expired': ('4,800', '1,950', '2,850')}
+FILTER = {'opened': ('4,800', '412', '4,388'), 'none': ('4,800', '0', '4,800'), 'sending': ('1,240', '38', '1,202'), 'stopped': ('1,254', '96', '1,158')}
 
 
 def listing(s):
@@ -87,8 +87,9 @@ body = f'''<main id="main" class="container">
       <h2 id="op-h">Opened</h2>
       {counts}
       <p class="oc__what">Opened means the person logged in with Singpass and saw their message. Each person counts once, at their first open. Opening the email in their inbox doesn’t count.</p>
+      <p class="note" data-show="opened none sending stopped">{INFO}<span><strong>Emails are removed 30 days after sending, on 24 Dec 2026.</strong> After that you’ll see the count only. Download the list before then if you need it.</span></p>
       {lists}
-      <p class="note"{ds('cleared')}>{INFO}<span>The list of who opened isn’t available any more. Postman keeps it for a year after the messages expire.</span></p>
+      <p class="note"{ds('removed expired')}>{INFO}<span>Postman removes recipients’ emails 30 days after sending, with the rest of the delivery report. The count of who opened stays with the campaign.</span></p>
     </section>
   </div>
 </main>'''
