@@ -86,8 +86,11 @@ call (asked). Note arch §5.2 said redaction deletes the CSV; the code deletes i
   since the browser is not a trust boundary: a failure is an invalid row, `reason = 'invalid_nric'`, row number only. `message` is
   sanitised again on the server with `template()`'s sanitise and the S-033 image rule (ADR 0005), so a hand-made file can't place
   script or foreign images; over 256 KiB fails the row `message_too_large`.
-- Per valid row: `id = randomUUID()`; `GenerateDataKey` (AES_256) with the encryption context of §5; AES-256-GCM locally with a
-  12-byte random IV and `AAD = UTF-8(id)`; plaintext data key overwritten after use; `GenerateMac` over the normalised identifier (§4).
+- Per valid row: `id = randomUUID()`; `GenerateMac` over the normalised identifier (§4); `GenerateDataKey` (AES_256) with the
+  encryption context of §5; AES-256-GCM locally with a 12-byte random IV and the AAD below; plaintext data key overwritten after use.
+  **AAD** = `UTF-8("pw-singpass-v1|" + id + "|" + mac_key + "|")` followed by the 32 `id_mac` bytes. Binding the MAC matters: without
+  it, someone with write access to the database (a leaked `server_user` login, D-178's case) could copy their own row's `id_mac`
+  onto other rows and open them with their own Singpass login. With it, a changed `id_mac` or `mac_key` fails decryption.
   KMS calls run with bounded concurrency (infra-expert sets it against the KMS quota). Writes `singpass_messages` in the same 10k-row
   transactions as `import_rows`, whose params are exactly `{ recipient, protectedlink: <APP_ORIGIN>/p?id=<id> }`.
 - Superseded or failed imports delete their messages (unchanged rule, `import.ts#deleteImportRows`).
@@ -116,7 +119,7 @@ singpass_messages(
   row_no       integer NOT NULL,        -- joins import_rows (dedupe, Q-S5); UNIQUE (import_id, row_no)
   id_mac       bytea  NOT NULL,         -- 32 bytes, HMAC-SHA256 by KMS key mac_key (§4)
   mac_key      smallint NOT NULL,       -- which HMAC key (config maps 1 -> key ARN), for rotation
-  enc_v        smallint NOT NULL DEFAULT 1,  -- format: AES-256-GCM, iv(12) || ciphertext || tag(16), AAD = id
+  enc_v        smallint NOT NULL DEFAULT 1,  -- format: AES-256-GCM, iv(12) || ciphertext || tag(16), AAD binds id, mac_key, id_mac (§2)
   ciphertext   bytea,                   -- NULL once expired (§7)
   wrapped_key  bytea,                   -- KMS CiphertextBlob of the data key; NULL once expired
   expired_at   timestamptz,
@@ -163,11 +166,13 @@ checksum passes (pinned in `packages/contracts`, §2). The same function runs in
   `singpass-messages` (symmetric, yearly automatic rotation; old backing keys stay, so old messages still decrypt) and
   `singpass-id-mac` (HMAC_256).
 - **Encryption context** for message keys: `{ purpose: "singpass-message", campaign_id: "<id>", message_id: "<uuid>" }`. A
-  ciphertext or wrapped key moved to another row fails (context and AAD both bind the id). CloudTrail records the context in clear,
+  ciphertext or wrapped key moved to another row fails (context and AAD both bind the id; the AAD also binds the MAC, which stays
+  out of the context so CloudTrail never logs it). CloudTrail records the context in clear,
   so message ids appear in CloudTrail; with Singpass the id alone opens nothing, but this contradicts infra.md §1.5 item 7
   ("No log holds a message id"). Flagged as Q-S9; the fallback is to bind only `purpose` and `campaign_id` in the context and keep
   the id in the AAD.
-- **Who may do what** (key policy grants to role ARNs in the app account, with `kms:EncryptionContext:purpose` conditions):
+- **Who may do what** (key policy grants to role ARNs in the app account; `kms:EncryptionContext:purpose` conditions on the message
+  key only, since HMAC operations take no encryption context, infra-expert to confirm):
 
 | Role | `singpass-messages` | `singpass-id-mac` |
 |---|---|---|
@@ -182,14 +187,17 @@ checksum passes (pinned in `packages/contracts`, §2). The same function runs in
   grants only through the Pulumi pipeline with two required reviewers (no human role holds `kms:PutKeyPolicy`); EventBridge alert
   on `PutKeyPolicy`, `CreateGrant`, `DisableKey`, `ScheduleKeyDeletion`, `CancelKeyDeletion` on these keys. The key policy's backup
   is the Pulumi code in git. Multi-Region replica for disaster recovery: infra-expert's call.
-- **Audit.** CloudTrail records every `Decrypt` (management event; no trail may exclude KMS events). One citizen open is exactly one
+- **Audit.** CloudTrail records every `Decrypt` and `GenerateMac` (management events; no trail may exclude KMS events). Whether
+  CloudTrail logs `GenerateMac`'s `Message` parameter (the NRIC) is infra-expert to confirm; if it does, §2's list of places the NRIC
+  exists grows by CloudTrail, and the MAC input should be pre-hashed with a fixed public salt (still reversible by enumeration, but
+  not plain text in logs). A second alarm on `GenerateMac` volume by the `citizen` role catches someone hashing guesses. One citizen open is exactly one
   `Decrypt`, and decrypt happens only after a match (§6), so `Decrypt` volume equals successful opens. Alarm on unusual volume
   (thresholds infra-expert's), with the app metric `singpass_open{result}` as a second signal. No `audit_log` row per open: CloudTrail
   is the record, and an app row would add a citizen-linked trail for no gain.
 
 **Unlock service: recommended.** Run a third ECS service, `citizen`, from the same image (as `worker-send` and `worker-jobs` are),
-behind ALB path rules for `/p`, `/p/*` and `/.well-known/jwks.json`. It alone holds `Decrypt` on message keys and the Singpass client
-keys. Reasons: the api carries the largest attack surface (officer sessions, editor, uploads, API keys); with the split, remote code
+behind ALB path rules for `/p`, `/p/*` and `/.well-known/jwks.json`. It alone holds `Decrypt` on message keys, the Singpass client
+keys and `CITIZEN_SESSION_KEY`. Reasons: the api carries the largest attack surface (officer sessions, editor, uploads, API keys); with the split, remote code
 execution in the api can't decrypt a message, it can only be noticed. The citizen service's own surface is three routes. Cost is one
 more task set, one more task role and ALB rules (infra-expert prices it); no new codebase (ADR 0002 still holds: two deployables,
 now three services). Rejected alternative: the api decrypts, guarded only by the alarm; that is detection, not prevention, for the
@@ -216,7 +224,7 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
 
 **Login transaction** (FAPI 2.0, `openid-client` 6.x as Singpass's demo):
 1. `POST /p/login`: generate `state`, `nonce` (each 256 bits, base64url), PKCE `code_verifier` (S256 challenge), and an ephemeral
-   ES256 DPoP key pair. Set a binding cookie `__Host-pw_spl` (256-bit random; `HttpOnly; Secure; SameSite=Lax; Path=/`; 10 min).
+   ES256 DPoP key pair. Set a binding cookie `__Secure-pw_spl` (256-bit random; `HttpOnly; Secure; SameSite=Lax; Path=/p`; 10 min).
    Store `spl:<sha256(state)>` in Redis, TTL 10 min: `{ bind: sha256(cookie), id, nonce, codeVerifier, dpopPrivateJwk }`. PAR with
    `scope=openid user.identity` (nothing else: no name, email or mobile), `authentication_context_type=APP_AUTHENTICATION_DEFAULT`,
    a fixed `authentication_context_message` ("Open a message sent to you through Postman"), `private_key_jwt`, DPoP header.
@@ -230,26 +238,31 @@ The id never appears in a path (IE-59): query only, as now. Every page: `Cache-C
    `sub_attributes.account_type = 'standard'`; `identity_coi = 'SG'`; `identity_number` normalises and validates (§4); `acr` is
    `loa:2` or `loa:3` (`loa:1` accepted only when `SINGPASS_ENV=staging`); **`act` absent** (delegation: refused with "Log in with
    your own Singpass account", Q-S4).
-5. `GenerateMac` once per active `mac_key`. Create the citizen session; drop everything else from the token.
+5. `GenerateMac` once per active `mac_key`. Set the sealed session cookie; drop everything else from the token. (The `spl:*` record
+   sits in the shared Redis; tampering with it gains nothing, because the identity comes only from Singpass's signed token.)
 
 **What we read and keep from the ID token.** Read: `iss`, `aud`, `exp`, `iat`, `nonce`, `sub_type`, `acr`, `act`,
 `sub_attributes.{account_type, identity_coi, identity_number}`. Kept: only the MACs, inside the session. Not kept anywhere: `sub`,
 `identity_number`, the tokens. The access token is never used (Login apps parse the ID token; no userinfo call).
 
-**Citizen session.** Cookie `__Host-pw_cit` (256-bit random, `HttpOnly; Secure; SameSite=Lax; Path=/`, no `Max-Age`), separate from
-the officer's `__Host-pw_sess`, and ignored by the api. Redis `cit:<sha256(id)>` = `{ macs: { <mac_key>: <mac> }, created }`, **15
-minutes absolute, no sliding, no account**. A new login replaces any previous session in that browser. Lax is needed: the callback
-is a top-level cross-site GET from Singpass. 15 minutes lets a citizen open several messages after one login (a payslip and a
+**Citizen session: a sealed cookie, not a Redis record.** Cookie `__Secure-pw_cit` (`HttpOnly; Secure; SameSite=Lax; Path=/p`, no
+`Domain`, so host-only, and no `Max-Age`) whose value is AES-256-GCM over `{ macs: { <mac_key>: <mac> }, exp }` under
+`CITIZEN_SESSION_KEY`, a Secrets Manager secret only the `citizen` role can read. **15 minutes absolute, no sliding, no account.**
+Why sealed: the app's Redis user can write any key (infra.md §5, `~* +@all`) and the api shares it, so a Redis-held session could be
+forged by code running in the api (read a row's `id_mac`, write a session holding it, ask the citizen service to open the message),
+which would undo the unlock-service split. The api can't make a cookie it can't seal. `Path=/p` keeps the cookie off every api
+request (`__Host-` would force `Path=/`). Logout clears the cookie; there is no server-side revocation, which the 15-minute cap
+bounds. Lax is needed: the callback is a top-level cross-site GET from Singpass. 15 minutes lets a citizen open several messages after one login (a payslip and a
 letter) and keeps a shared-device session short. The open page has "Log out".
 
 **Open** (`GET /p?id=` with a session):
 1. Rate limit per session (below). Read the row by id from the writer.
-2. Compare `timingSafeEqual(row.id_mac, session.macs[row.mac_key])`. **Unknown id, malformed id, and a MAC mismatch all render the
+2. Open the session cookie (a bad or expired seal is the logged-out page). Compare `timingSafeEqual(row.id_mac, session.macs[row.mac_key])`. **Unknown id, malformed id, and a MAC mismatch all render the
    same page with the same status (200): "This message wasn't sent to this Singpass account"**, with "Log out" so another person on
    the same device can log in. The page never names the sender, campaign or recipient. Decrypt is never called on this path.
 3. Match and expired (`ciphertext IS NULL`): "This message has expired. Contact the agency that sent it." Shown only to the person it
    was for, so it reveals nothing to anyone else.
-4. Match: `Decrypt` (context §5) → AES-GCM open with `AAD = id` → re-sanitise (SA-66 §6.3 order) → frame. `KMS` failure: "We can't
+4. Match: `Decrypt` (context §5) → AES-GCM open with the AAD of §2 → re-sanitise (SA-66 §6.3 order) → frame. `KMS` failure: "We can't
    open messages right now. Try again later." (no retry loop).
 
 **States the page must handle:** logged out; Singpass unavailable (PAR failure or `temporarily_unavailable`); login not finished
@@ -290,19 +303,24 @@ Nothing is removed until the human approves code work (D-177). fullstack-enginee
   `apps/web/src/protected/unlock/*` (`main.ts`, `derive.worker.ts`, `copy.ts`, `unlock.css`, tests); `apps/web/e2e/unlock.spec.ts`;
   `apps/api/src/protected.ts`, `apps/api/src/protected.int.test.ts`; `packages/core/src/protected/*`; `ProtectedKdf*`,
   `ProtectedUnlock*` in `packages/contracts/src/protected.ts`; the sealed path in `packages/core/src/recipients/import.ts`
-  (`PROTECTED_HEADER`, `sealedRow`); `PROTECTED_MAX_ROWS` becomes `SINGPASS_MAX_ROWS` (value Q-S6).
+  (`PROTECTED_HEADER`, `sealedRow`); `PROTECTED_MAX_ROWS` becomes `SINGPASS_MAX_ROWS` (value Q-S6); `protectedMessages` in
+  `packages/core/src/campaigns/schema.ts`; `protectedRoutes` in `apps/api/src/app.ts`; the `protected_unlock` metric name
+  (`apps/api/src/metrics.ts`); `retention.ts:74`'s delete of a deleted draft's messages points at the new table;
+  `lists/index.ts:439` (`list_not_allowed`) checks `'singpass'`.
 - **Keep and move:** the frame rules and the re-sanitise (`packages/templating/src/unlock.ts`, `sandbox.test.ts`'s assertions) and the
   page CSP builder (`apps/api/src/protected-page.ts`) move to the citizen pages; protected blockers in
   `packages/core/src/campaigns/blockers.ts` are renamed; test-send's `stale:import`.
 - **Migration:** a forward migration `0018_singpass` (next free number): `DROP TABLE protected_messages`; `CREATE TABLE
   singpass_messages` (§3); `campaigns.kind` check to `('standard','singpass')` with `UPDATE ... SET kind = 'singpass' WHERE kind =
   'protected'` and those campaigns' ready imports marked `failed` `singpass_format` (dev and staging data are synthetic); the
-  protected-import check renamed; `singpass_retention_days`; `imports_error_check` swaps `protected_format` for `singpass_format`.
+  protected-import check renamed; `singpass_retention_days`; `imports_error_check` swaps `protected_format` for `singpass_format`;
+  `import_rows_reason_check` (`0003_recipients.sql`) and `INVALID_REASONS` (`packages/contracts/src/recipients.ts`) gain
+  `invalid_nric` and `message_too_large`.
   `0015_protected.sql` stays as written (applied migrations are never edited). D-054 (1) allowed a squash only because nothing was
   deployed; a forward migration is right whether or not a shared database has run 0015-0017, so no squash (asked fullstack-engineer).
 - **Tests:** the citizen e2e runs against a local fake Singpass in compose: `oidc-provider` (panva, the same author as
-  `openid-client`) configured for PAR, DPoP, `private_key_jwt` and encrypted ID tokens with `sub_attributes`, so CI never needs a
-  real Singpass login (QR only).
+  `openid-client`; its README lists PAR, DPoP and FAPI 2.0), so CI never needs a real Singpass login (QR only). fullstack-engineer
+  to confirm it can issue encrypted ID tokens with a custom `sub_attributes` claim; if not, a small fake in `packages/testkit`.
 
 ## Invariants (checklist section N)
 
@@ -311,10 +329,11 @@ Nothing is removed until the human approves code work (D-177). fullstack-enginee
 - N2 The import refuses any header but `recipient,nric,message` (`singpass_format`), re-checks every NRIC/FIN, re-sanitises every
   message, and deletes the object after the status commits.
 - N3 Unknown id, malformed id and MAC mismatch give byte-identical pages and the same status; no `Decrypt` is called on any of them.
-- N4 A ciphertext or wrapped key copied to another row fails to open.
+- N4 A ciphertext or wrapped key copied to another row fails to open, and so does a row whose `id_mac` or `mac_key` was changed.
 - N5 Login refuses: missing or reused state, a binding-cookie mismatch, wrong `iss`, a bad nonce, `account_type ≠ standard`,
   `identity_coi ≠ SG`, `act` present, `acr` `loa:1` outside staging.
-- N6 The api task role has no permission on either Singpass key; only `citizen` can `Decrypt`.
+- N6 The api task role has no permission on either Singpass key and can't read `CITIZEN_SESSION_KEY`; only `citizen` can `Decrypt`;
+  a session record written to Redis by anyone opens nothing (sessions are sealed cookies).
 - N7 Expired rows open to "expired" for the matching person and to "not sent to this account" for anyone else.
 - N8 The frame rules of SA-66 M12 still hold.
 

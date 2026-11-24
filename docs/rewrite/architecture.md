@@ -127,7 +127,7 @@ flowchart TB
     httpPublic[Public API /v1<br/>API key, sync transactional]
     httpCitizen[Citizen routes<br/>unsubscribe, one-click,<br/>attachments]
   end
-  subgraph CIT[citizen - same image, ALB paths /p, /p/*, /.well-known/jwks.json]
+  subgraph CIT["citizen - same image, ALB paths /p, /p/*, /.well-known/jwks.json"]
     open[Singpass login,<br/>open message, ADR 0006]
   end
   subgraph WS[worker-send]
@@ -148,7 +148,7 @@ flowchart TB
 
   API --> pg & redis & s3 & sm & ses
   CIT --> pg & redis & sm
-  CIT --> kmsk[(KMS singpass keys<br/>key account)]
+  CIT --> kmsk[("KMS singpass keys<br/>key account")]
   jobs --> kmsk
   send --> redis & pg & ses
   jobs --> redis & pg & s3 & ses
@@ -917,9 +917,10 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   check with teams (D-014).
 - Citizens (ADR 0006 §6): Singpass Login, FAPI 2.0 (PAR, PKCE S256, DPoP, `private_key_jwt`, JWE ID token, `openid-client`
   6.x), scope `openid user.identity`. State, nonce and verifier in Redis `spl:*` (10 min, single use) bound to a
-  `__Host-pw_spl` cookie. Only `account_type = standard`, `identity_coi = SG`, `acr` loa:2+, no `act` are accepted. The
-  citizen session is `__Host-pw_cit` (Lax, host-only), Redis `cit:*` holding only the identity MACs, 15 minutes absolute,
-  no account. Nothing from the ID token is stored.
+  `__Secure-pw_spl` cookie. Only `account_type = standard`, `identity_coi = SG`, `acr` loa:2+, no `act` are accepted. The
+  citizen session is a **sealed cookie** `__Secure-pw_cit` (Lax, host-only, `Path=/p`): AES-GCM over the identity MACs and
+  expiry under `CITIZEN_SESSION_KEY`, which only the `citizen` role reads, so the api can't forge one through the shared
+  Redis. 15 minutes absolute, no account. Nothing from the ID token is stored.
 - Any `.gov.sg` mailbox can sign in (D-052); the OTP proves control of the mailbox, and OTP send is
   rate-limited per email and IP. There is no admin role in MVP; support actions are audited SQL by ops.
   Ops can block an account by setting `users.disabled_at`: login answers 403 and any live session ends on
