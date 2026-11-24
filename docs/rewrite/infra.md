@@ -1558,7 +1558,9 @@ may exclude `kms.amazonaws.com`.
     - written on the writer by `UPDATE … SET first_opened_at = now() WHERE id = $1 AND first_opened_at IS NULL`;
     - best effort: a failure still shows the message and counts in `singpass_open_record_failed`. Alarm: > 0 in
       15 min → notify, not page;
-    - suggested defence in depth (ADR's call): a set-once trigger that refuses to change a non-null value.
+    - a set-once trigger that refuses to change a non-null value (ADR 0006 d2c17a1);
+    - the opener's email goes with the 30-day redaction (D-190); after that the owner sees totals and first-open times
+      only.
     There is still no `audit_log` row per open, and KMS and CloudTrail are unchanged.
   - **What a database-only breach now exposes.** Before D-188 it gave ciphertexts, MACs and recipient emails (while
     unredacted). It now also gives first-open times for every message, and **within the 30 days that delivery data is
