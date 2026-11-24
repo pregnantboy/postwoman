@@ -275,21 +275,14 @@ describe('enqueueImport (R3, D-084 (6))', () => {
   });
 });
 
-// The Singpass-verified hooks kept from the password type (ADR 0006 §9, S-149); the recipient,nric,message file is S-145.
+// Until S-145 a Singpass-verified file fails closed (PM ruling on S-149, D-180): nothing reaches import_rows, the file goes.
 describe('jobs:import, Singpass-verified campaign', () => {
-  beforeEach(() => q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [campaign]));
-
-  it('M8: a new upload on a tested Singpass campaign makes the last test stale; a standard campaign keeps its test', async () => {
-    const first = await upload('recipient\na@example.com');
-    await runImport(deps, first.id);
-    await q(`UPDATE campaigns SET last_test_sent_hash = 'h' WHERE id = $1`, [campaign]);
-    const second = await upload('recipient\na@example.com');
-    await runImport(deps, second.id);
-    expect((await imp(first.id)).status).toBe('superseded');
-    expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [campaign]))[0].last_test_sent_hash).toBe('stale:import');
-    await q(`UPDATE campaigns SET kind = 'standard', last_test_sent_hash = 'h' WHERE id = $1`, [campaign]);
-    const third = await upload('recipient\na@example.com');
-    await runImport(deps, third.id);
-    expect((await q(`SELECT last_test_sent_hash FROM campaigns WHERE id = $1`, [campaign]))[0].last_test_sent_hash).toBe('h');
+  it('fails internal, keeps no row and deletes the file, so no NRIC or message is ever stored in clear', async () => {
+    await q(`UPDATE campaigns SET kind = 'singpass' WHERE id = $1`, [campaign]);
+    const { id, key } = await upload('recipient,nric,message\na@example.com,S0000000A,<p>Your payslip</p>');
+    await runImport(deps, id);
+    expect(await imp(id)).toMatchObject({ status: 'failed', error: 'internal', row_count: 0 });
+    expect(await rows(id)).toEqual([]);
+    expect(deleted).toEqual([key]);
   });
 });

@@ -282,6 +282,9 @@ export async function runImport(deps: ImportDeps, importId: number): Promise<voi
     let result: Awaited<ReturnType<typeof load>>;
     let etag: string | null = null;
     try {
+      // Fail closed until S-145 encrypts Singpass files (PM ruling on S-149, D-180): read as a plain CSV, an officer's
+      // nric and message columns would land in import_rows.params in clear. `internal` until S-150 adds singpass_format.
+      if (imp.kind === 'singpass') throw new ImportFailure('internal');
       const object = await deps.uploads.get(imp.s3_key);
       if (!object) throw new ImportFailure('missing_file');
       etag = object.etag;
