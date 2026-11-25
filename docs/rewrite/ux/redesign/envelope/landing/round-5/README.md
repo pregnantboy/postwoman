@@ -1,4 +1,4 @@
-# Landing page, round 5: the postie cycles in (D-195 to D-198)
+# Landing page, round 5: the postie cycles in (D-195 to D-199)
 
 The human asked for the landing page's postie to cycle in, with letters flying out of the satchel (D-195). After watching the
 first version, they asked for a simpler one (D-196):
@@ -16,6 +16,16 @@ The human picked this version, "new A" (D-198), and asked for one fix: the legs 
 - The crank turns three times on the ride's own ease, in time with the wheels. Each leg is keyed 12 times a turn at the
   moments the eased crank reaches those angles.
 - The old swing of the whole leg, and the body bob, which lifted the feet off the pedals, are gone.
+
+D-199: the legs are on both sides of the bicycle. Back to front, the drawing is:
+1. the far crank arm and pedal, then the far leg on it, a shade darker as the far side
+2. the wheels and frame
+3. the chainring
+4. the near crank arm and pedal
+5. the near leg and the body
+
+So the frame sits between the legs. Where the far leg crosses the top tube, the down tube, the seat tube or the chainring,
+the frame hides it. The cranks are half a turn apart.
 
 `filmstrip.html` adds a close-up of the last pedal turn in 8 frames (`shots/pedal-0.jpg` to `pedal-7.jpg`), 45° apart.
 
@@ -63,11 +73,11 @@ The end frame is `arrive-still.svg`: the postie stopped on the bicycle, with no 
 
 | File | Gzip | Replaces on the landing | Change |
 |---|---|---|---|
-| `arrive.svg` (motion) | 5.8 kB | `wave.svg`, 2.4 kB | +3.4 kB |
-| `arrive-still.svg` (reduced motion) | 3.9 kB | `wave-still.svg`, 2.3 kB | +1.6 kB |
+| `arrive.svg` (motion) | 6.0 kB | `wave.svg`, 2.4 kB | +3.6 kB |
+| `arrive-still.svg` (reduced motion) | 4.1 kB | `wave-still.svg`, 2.3 kB | +1.8 kB |
 | The page's own markup and CSS | 3.9 kB | round 4's A, 3.8 kB | +0.1 kB |
 
-A visitor loads one of the two pose files, never both. So the arrival adds about 3.5 kB with motion, or 1.7 kB with reduced
+A visitor loads one of the two pose files, never both. So the arrival adds about 3.7 kB with motion, or 1.9 kB with reduced
 motion, to what the landing loads. The pedalling keyframes account for about 1 kB of that (D-198). It adds no JavaScript.
 
 **Render cost.** The moving file has no filters. On a desktop Mac one raster at about 400 px wide is 0.25 to 0.5 ms, and the
@@ -91,6 +101,7 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
+- **D-199 version (legs on both sides of the frame):** one-line re-check pending.
 - **D-198 version (pedalling, ffce8e0): fine on bytes and paint.** `arrive.svg` is 5.61 kB at gzip 9, no filters, 380 × 214,
   reduced-motion stop present; `arrive-still.svg` is 3.78 kB. The extra kB is keyframes in an image (no JS, landing caps
   untouched). Split legs add transforms, but an `<img>` re-rasterises whole every frame either way.

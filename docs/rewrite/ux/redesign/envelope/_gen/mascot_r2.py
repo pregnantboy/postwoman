@@ -289,7 +289,7 @@ def figure(D, pose, arm_apart=False, ground=True, crank=None):
         parts.append(f'<path d="M48 166h22M48 171h16" stroke="{BROWN}" stroke-width="1.3" stroke-linecap="round"/>')
     body = []
     if pose == 'ride':   # D-198: thighs swing from the hip, shins bend at the knee, feet on the pedals
-        body.append(ride_leg(D, 0, (hx0, hipy), CRANK_END if crank is None else crank, S))
+        # D-199: only the near leg is part of the figure; the far leg goes behind the frame (far_side())
         body.append(ride_leg(D, 1, (hx1, hipy), CRANK_END if crank is None else crank, S))
     else:
         body.append(limb(hx0, hipy, P['ll'], leg(0), 'll'))
@@ -486,21 +486,31 @@ def leg_ik(hip, deg):
 
 
 def ride_leg(D, side, hip, crank, S):
-    """One leg on the pedal: side 1 is the near leg (on the crank angle), side 0 the far leg (half a turn on)."""
+    """One leg on the pedal: side 1 is the near leg (on the crank angle), side 0 the far leg (half a turn on), which is
+    drawn behind the frame and a shade darker, as the far side (D-199)."""
     th, sh = leg_ik(hip, crank + (0 if side else 180))
-    thigh = D.piece(box(-5.5, -4, 11, THIGH + 6, 5), KRAFT, S(10 + side)) + f'<path d="M0 -4h5.5v{THIGH + 6}H0z" fill="{INK}" opacity=".16"/>'
-    shin = (D.piece(box(-5, -3, 10, SHIN + 1, 5), KRAFT, S(30 + side)) + D.flat(ring(0, 0, 3.6, 3, 7), KRAFT2, S(12 + side))
-            + D.flat(box(-5, SHIN - 9, 10, 5, 2), CREAM, S(14 + side)) + f'<path d="M0 -3h5v{SHIN + 1}H0z" fill="{INK}" opacity=".16"/>'
+    K, K2, CR_ = (KRAFT, KRAFT2, CREAM) if side else (darker(KRAFT, .84), darker(KRAFT2, .84), darker(CREAM, .84))
+    thigh = D.piece(box(-5.5, -4, 11, THIGH + 6, 5), K, S(10 + side)) + f'<path d="M0 -4h5.5v{THIGH + 6}H0z" fill="{INK}" opacity=".16"/>'
+    shin = (D.piece(box(-5, -3, 10, SHIN + 1, 5), K, S(30 + side)) + D.flat(ring(0, 0, 3.6, 3, 7), K2, S(12 + side))
+            + D.flat(box(-5, SHIN - 9, 10, 5, 2), CR_, S(14 + side)) + f'<path d="M0 -3h5v{SHIN + 1}H0z" fill="{INK}" opacity=".16"/>'
             + D.piece([(-6, SHIN - 4), (6, SHIN - 4), (10, SHIN - 1), (10, SHIN + 3), (-6, SHIN + 3)], INK2, S(16 + side)))
     return (f'<g transform="translate({n(hip[0])} {n(hip[1])})"><g class="th{side}" transform="rotate({th:.1f})">{thigh}'
             f'<g transform="translate(0 {THIGH})"><g class="sh{side}" transform="rotate({sh:.1f})">{shin}</g></g></g></g>')
 
 
-def crank_svg(D, deg):
-    """Two crank arms and their pedals about CRANK, turned to deg (class crank, for the motion)."""
-    arms = (f'<path d="{blob(tube(0, 0, CR, 0, 1.6), 4300, .1)}" fill="{INK2}"/><path d="{blob(tube(0, 0, -CR, 0, 1.6), 4301, .1)}" fill="{INK2}"/>'
-            f'<circle r="3" fill="{BROWN}"/>')
-    return f'<g transform="translate({CRANK[0]} {CRANK[1]})"><g class="crank" transform="rotate({deg})">{arms}</g></g>'
+def crank_svg(D, deg, near=True):
+    """One crank arm and its pedal about CRANK, turned to deg (class crank, for the motion). The near arm points along deg
+    and sits in front of the frame; the far arm points the other way and sits behind it, a shade darker (D-199)."""
+    x, col, i = (CR, INK2, 0) if near else (-CR, darker(INK2, .8), 1)
+    arm = (f'<path d="{blob(tube(0, 0, x, 0, 1.6), 4300 + i, .1)}" fill="{col}"/>'
+           f'<path d="{blob(box(x - 4, -1.6, 8, 3.2, 1.2), 4310 + i, .1)}" fill="{col}"/>')   # the pedal
+    return f'<g transform="translate({CRANK[0]} {CRANK[1]})"><g class="crank" transform="rotate({deg})">{arm}</g></g>'
+
+
+def far_side(D, crank):
+    """What sits behind the frame: the far crank arm and pedal, and the far leg on it (D-199)."""
+    S = lambda i: ord(D.key) * 131 + i
+    return crank_svg(D, crank, near=False) + ride_leg(D, 0, (D.hip['x'][0], D.hip['y']), crank, S)
 
 
 def leg_keyframes(name, side, hip, angles, times=None):
@@ -542,6 +552,7 @@ def bicycle(D, crank=CRANK_END):
                                 ((78, 150), (124, 134)), ((124, 134), (140, 183)), ((124, 134), (128, 114)), ((120, 114), (138, 111))]):
         out.append(D.piece(tube(*a, *b), BROWN if j < 6 else INK2, S(40 + j)))
     out.append(D.piece(box(66, 145, 22, 6, 3), INK2, S(60)))   # the seat
+    out.append(D.piece(ring(CRANK[0], CRANK[1], 7, 7, 12), BROWN2, S(70)))   # the chainring, in the frame's plane
     out.append(crank_svg(D, crank))
     return ''.join(out)
 
@@ -604,7 +615,7 @@ def arrive_svg(D, still=False):
     one timeline; no filters in the moving file (baked shadows, D-174)."""
     D.baked = not still
     rider = f'<g class="rb">{figure(D, "ride", ground=False)}</g>'
-    ride = f'<g transform="translate({STOP_X} 4)"><g class="ride">{bicycle(D)}{rider}</g></g>'
+    ride = f'<g transform="translate({STOP_X} 4)"><g class="ride">{far_side(D, CRANK_END)}{bicycle(D)}{rider}</g></g>'
     lets = ''
     F = flights()
     for i, (t, st, top, (x, y), a, drift) in enumerate(F):
@@ -644,7 +655,7 @@ def ride_loop_svg(D, still=False):
     D.baked = not still
     rider = figure(D, 'ride', ground=False, crank=0)
     envs = '' if still else ''.join(f'<g class="e{i}" transform="translate(113 131) scale(.4)" opacity="0">{letter(0, 0, 0, 18, 50 + i, D)}</g>' for i in range(4))
-    body = bicycle(D, crank=0) + rider + envs
+    body = far_side(D, 0) + bicycle(D, crank=0) + rider + envs
     D.baked = False
     vb = '-110 10 290 200'
     if still:

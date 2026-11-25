@@ -1171,7 +1171,7 @@ crank turn, the legs pedal with feet on the pedals (the D-198 pedalling), and en
 - **Filters:** none in the moving file (baked shadows).
 - **Size:** root width and height (290 × 200). The image is absolutely placed in a fixed-height track, so there's no layout
   shift.
-- **First load:** sizes are 4.9 kB gzip moving and 3.9 kB still. They're the status page's own hashed images, fetched when
+- **First load:** sizes are 5.1 kB gzip moving and 4.1 kB still. The legs are on both sides of the frame (D-199). They're the status page's own hashed images, fetched when
   that page opens, so they add nothing to what officers load first. The page's UX-70 `.flight` letters and their CSS go.
 
 **How Pause works.** An `<img>`'s inner animation can't be paused from the page, so Pause swaps the image to the still twin
