@@ -221,6 +221,16 @@ on it. Envelopes stream from the satchel while it rides, stop when it stops, and
 - **arrive-still.svg:** 3.7 kB gzip, the postie stopped on the bicycle with no envelopes, with filters.
 - **Size:** 380 × 214.
 - **The riding pose** (`POSES['ride']`) exists only inside this file. Details are in `../../landing/round-5/README.md`.
+- **Pedalling (D-198):** the riding legs are two-segment (thigh and shin) with the feet on a turning crank, from inverse
+  kinematics (`leg_ik()`, `ride_leg()`, `crank_svg()`). `arrive.svg` is now 5.8 kB and the still 3.9 kB.
+
+## The sending loop (D-198, UX-75)
+
+`c/poses/ride-loop.svg` is the status page's sending animation. The postie rides in place, pedalling, with envelopes
+streaming from the satchel and fading. It loops while the run sends, and the page swaps to `ride-loop-still.svg` to stop it.
+- **ride-loop.svg:** 4.9 kB gzip, no filters, 290 × 200.
+- **ride-loop-still.svg:** 3.9 kB, with filters.
+- Details are in `../../README.md`, section UX-75.
 
 ## Buildability (fullstack-engineer, 2026-11-24, on 10cd6cc)
 

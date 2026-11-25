@@ -75,6 +75,8 @@ FILM = f'''<!doctype html>
   <div><h1>The postie cycles in</h1><p>Landing round 5 (D-195), on direction A. Key frames of the arrival at 0, 1, 2, 3 and 4.5 seconds. Open <a class="link" href="a-pop-up-book.html">the live page</a> to see it move; with reduced motion on, it shows the last frame and nothing moves.</p></div>
   <section aria-labelledby="d-h"><h2 id="d-h">Desktop, 1280</h2><div class="strip">{cells(1280)}</div></section>
   <section aria-labelledby="p-h"><h2 id="p-h">Phone, 320 (scrolled to the scene)</h2><div class="strip strip--phone">{cells(320)}</div></section>
+  <section aria-labelledby="c-h"><h2 id="c-h">One pedal turn, close up</h2><p>The last turn before the bicycle stops, in 8 frames, a 45° turn of the crank apart. Thighs swing from the hip, shins bend at the knee, the feet stay on the pedals, and the two legs are half a turn apart (D-198).</p>
+    <div class="strip strip--phone">{''.join(f'<figure><img src="shots/pedal-{j}.jpg" alt="Crank at {45 * j}°" width="240" loading="lazy"><figcaption><strong>{45 * j}°</strong></figcaption></figure>' for j in range(8))}</div></section>
 </main>
 </body>
 </html>

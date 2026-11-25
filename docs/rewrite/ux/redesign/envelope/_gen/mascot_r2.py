@@ -229,7 +229,7 @@ def limb(px, py, angle, inner, cls):
     return f'<g transform="translate({px} {py})"><g class="{cls}" transform="rotate({angle})">{inner}</g></g>'
 
 
-def figure(D, pose, arm_apart=False, ground=True):
+def figure(D, pose, arm_apart=False, ground=True, crank=None):
     P = POSES[pose]
     ground_on = ground
     hx, hy = D.head['c']
@@ -288,8 +288,12 @@ def figure(D, pose, arm_apart=False, ground=True):
         parts.append(D.flat(box(76, 158, 8, 34, 1), KRAFT3, S(61)))
         parts.append(f'<path d="M48 166h22M48 171h16" stroke="{BROWN}" stroke-width="1.3" stroke-linecap="round"/>')
     body = []
-    body.append(limb(hx0, hipy, P['ll'], leg(0), 'll'))
-    body.append(limb(hx1, hipy, P['rl'], leg(1), 'rl'))
+    if pose == 'ride':   # D-198: thighs swing from the hip, shins bend at the knee, feet on the pedals
+        body.append(ride_leg(D, 0, (hx0, hipy), CRANK_END if crank is None else crank, S))
+        body.append(ride_leg(D, 1, (hx1, hipy), CRANK_END if crank is None else crank, S))
+    else:
+        body.append(limb(hx0, hipy, P['ll'], leg(0), 'll'))
+        body.append(limb(hx1, hipy, P['rl'], leg(1), 'rl'))
     body.append(limb(sx0, sy, P['la'], arm(held_l), 'la'))
 
     # ---- torso
@@ -456,6 +460,60 @@ def send_svg(D, still=False):
     return out
 
 
+# ---- D-198: pedalling. The crank turns about CRANK; each foot sits on a pedal on the crank circle; thigh and shin angles
+# come from two-link inverse kinematics (knee forward), the far leg half a turn behind the near one.
+CRANK, CR = (86, 176), 9         # crank centre and arm length, in the rider's 160 x 200 box
+THIGH, SHIN = 21, 21
+CRANK_END = 30                   # the crank's angle when the bicycle stops (degrees, clockwise from 3 o'clock)
+
+
+def pedal(deg):
+    a = math.radians(deg)
+    return CRANK[0] + CR * math.cos(a), CRANK[1] + CR * math.sin(a)
+
+
+def leg_ik(hip, deg):
+    """(thigh rotation, shin rotation relative to the thigh) in degrees, as rotate() on a limb that hangs down at 0."""
+    px, py = pedal(deg)
+    dx, dy = px - hip[0], py - hip[1]
+    d = min(math.hypot(dx, dy), THIGH + SHIN - .01)
+    base = math.atan2(dy, dx)
+    alpha = math.acos(max(-1, min(1, (THIGH ** 2 + d ** 2 - SHIN ** 2) / (2 * THIGH * d))))
+    t = base - alpha                                      # knee forward (towards +x, the way the bicycle goes)
+    kx, ky = hip[0] + THIGH * math.cos(t), hip[1] + THIGH * math.sin(t)
+    sphi = math.atan2(py - ky, px - kx)
+    return math.degrees(t) - 90, math.degrees(sphi - t)
+
+
+def ride_leg(D, side, hip, crank, S):
+    """One leg on the pedal: side 1 is the near leg (on the crank angle), side 0 the far leg (half a turn on)."""
+    th, sh = leg_ik(hip, crank + (0 if side else 180))
+    thigh = D.piece(box(-5.5, -4, 11, THIGH + 6, 5), KRAFT, S(10 + side)) + f'<path d="M0 -4h5.5v{THIGH + 6}H0z" fill="{INK}" opacity=".16"/>'
+    shin = (D.piece(box(-5, -3, 10, SHIN + 1, 5), KRAFT, S(30 + side)) + D.flat(ring(0, 0, 3.6, 3, 7), KRAFT2, S(12 + side))
+            + D.flat(box(-5, SHIN - 9, 10, 5, 2), CREAM, S(14 + side)) + f'<path d="M0 -3h5v{SHIN + 1}H0z" fill="{INK}" opacity=".16"/>'
+            + D.piece([(-6, SHIN - 4), (6, SHIN - 4), (10, SHIN - 1), (10, SHIN + 3), (-6, SHIN + 3)], INK2, S(16 + side)))
+    return (f'<g transform="translate({n(hip[0])} {n(hip[1])})"><g class="th{side}" transform="rotate({th:.1f})">{thigh}'
+            f'<g transform="translate(0 {THIGH})"><g class="sh{side}" transform="rotate({sh:.1f})">{shin}</g></g></g></g>')
+
+
+def crank_svg(D, deg):
+    """Two crank arms and their pedals about CRANK, turned to deg (class crank, for the motion)."""
+    arms = (f'<path d="{blob(tube(0, 0, CR, 0, 1.6), 4300, .1)}" fill="{INK2}"/><path d="{blob(tube(0, 0, -CR, 0, 1.6), 4301, .1)}" fill="{INK2}"/>'
+            f'<circle r="3" fill="{BROWN}"/>')
+    return f'<g transform="translate({CRANK[0]} {CRANK[1]})"><g class="crank" transform="rotate({deg})">{arms}</g></g>'
+
+
+def leg_keyframes(name, side, hip, angles, times=None):
+    """@keyframes for one leg's thigh and shin following the crank through angles (times: 0..1 for each, default even)."""
+    times = times or [i / (len(angles) - 1) for i in range(len(angles))]
+    kt, ks = '', ''
+    for t, a in zip(times, angles):
+        th, sh = leg_ik(hip, a + (0 if side else 180))
+        kt += f'{t * 100:.2f}%{{transform:rotate({th:.1f}deg)}}'
+        ks += f'{t * 100:.2f}%{{transform:rotate({sh:.1f}deg)}}'
+    return f'@keyframes {name}t{side}{{{kt}}}@keyframes {name}s{side}{{{ks}}}'
+
+
 def tube(x1, y1, x2, y2, w=2.3, c=1.0):
     """A strip of card from one point to another (a bicycle tube), as eight points so its sides stay straight."""
     L = math.hypot(x2 - x1, y2 - y1)
@@ -469,7 +527,7 @@ def tube(x1, y1, x2, y2, w=2.3, c=1.0):
     return [out[1], out[2], out[3], out[4], out[5], out[6], out[7], out[0]]
 
 
-def bicycle(D):
+def bicycle(D, crank=CRANK_END):
     """A cut-card bicycle in the rider's own coordinates (the figure's 160 x 200 box): wheels at y 180, seat under the hips,
     bars at the right hand. Each wheel's spokes are a group of their own (class spin) so they can turn."""
     S = lambda i: 4000 + i
@@ -480,10 +538,11 @@ def bicycle(D):
         spokes = ''.join(f'<path d="{blob(tube(cx - 18 * math.cos(a), 183 - 18 * math.sin(a), cx + 18 * math.cos(a), 183 + 18 * math.sin(a), 1), S(20 + i * 3 + j), .1)}" fill="{BROWN}"/>'
                          for j, a in enumerate((0, math.pi / 3, 2 * math.pi / 3)))
         out.append(f'<g class="spin">{spokes}<circle cx="{cx}" cy="183" r="3.4" fill="{BROWN}"/></g>')
-    for j, (a, b) in enumerate([((34, 183), (78, 150)), ((78, 150), (86, 180)), ((86, 180), (34, 183)), ((86, 180), (124, 134)),
+    for j, (a, b) in enumerate([((34, 183), (78, 150)), ((78, 150), (86, 176)), ((86, 176), (34, 183)), ((86, 176), (124, 134)),
                                 ((78, 150), (124, 134)), ((124, 134), (140, 183)), ((124, 134), (128, 114)), ((120, 114), (138, 111))]):
         out.append(D.piece(tube(*a, *b), BROWN if j < 6 else INK2, S(40 + j)))
     out.append(D.piece(box(66, 145, 22, 6, 3), INK2, S(60)))   # the seat
+    out.append(crank_svg(D, crank))
     return ''.join(out)
 
 
@@ -506,6 +565,18 @@ def ease_at(p):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if bez(mid, x1, x2) < p else (lo, mid)
     return bez((lo + hi) / 2, y1, y2)
+
+
+def ease_inv(y):
+    """Time fraction at which the ride's ease reaches progress y (so the legs, keyed in time, follow the eased crank)."""
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if ease_at(mid) < y else (lo, mid)
+    return (lo + hi) / 2
+
+
+TURNS = 3   # crank turns while riding in
 
 
 def satchel_at(t):
@@ -553,13 +624,45 @@ def arrive_svg(D, still=False):
                f'60%{{opacity:1}}100%{{transform:translate({x}px,{y}px) rotate({a}deg);opacity:0}}}}')
     css = (f'.ride{{animation:in {dur}s {ease} {start}s both}}@keyframes in{{from{{transform:translateX({off}px)}}}}'
            f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp {dur}s {ease} {start}s both}}@keyframes sp{{from{{transform:rotate(-1000deg)}}}}'
-           f'.rb .ll{{animation:pa .45s linear {start}s 4}}.rb .rl{{animation:pb .45s linear {start}s 4}}'
-           '@keyframes pa{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(15deg)}}@keyframes pb{0%,100%{transform:rotate(15deg)}50%{transform:rotate(-20deg)}}'
-           f'.rb{{animation:bb .225s ease-in-out {start}s 8}}@keyframes bb{{50%{{transform:translateY(-2px)}}}}'
+           # D-198: the crank turns TURNS times on the ride's own ease; each leg is keyed 12 times a turn at the moments the
+           # eased crank reaches those angles, so the feet stay on the pedals the whole way (linear between keys)
+           f'.crank{{animation:cr {dur}s {ease} {start}s both}}@keyframes cr{{from{{transform:rotate({CRANK_END - 360 * TURNS}deg)}}}}'
+           + ''.join(f'.th{sd}{{animation:at{sd} {dur}s linear {start}s both}}.sh{sd}{{animation:as{sd} {dur}s linear {start}s both}}' for sd in (0, 1))
+           + ''.join(leg_keyframes('a', sd, hip, [CRANK_END - 360 * TURNS + 360 * TURNS * k / (12 * TURNS) for k in range(12 * TURNS + 1)],
+                                   [ease_inv(k / (12 * TURNS)) for k in range(12 * TURNS + 1)]) for sd, hip in ((0, (D.hip['x'][0], D.hip['y'])), (1, (D.hip['x'][1], D.hip['y']))))
            + kf)
     style = f'<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
     # envelopes in front: they come out of the satchel, which is in front of the body (D-197: none stays)
     return root('0 0 380 214', 380, 214, style, '') + ride + lets + '</svg>'
+
+
+def ride_loop_svg(D, still=False):
+    """D-198: the status page's sending animation. The postie rides in place (wheels and crank turning, legs pedalling,
+    feet on the pedals) while envelopes stream from the satchel and fade, as on the landing. It loops for as long as the
+    page shows it moving; the page swaps to the still twin to pause it (the officer's Pause, a failed refresh, Sent) and
+    for reduced motion. No filters in the moving file (baked shadows, D-174)."""
+    D.baked = not still
+    rider = figure(D, 'ride', ground=False, crank=0)
+    envs = '' if still else ''.join(f'<g class="e{i}" transform="translate(113 131) scale(.4)" opacity="0">{letter(0, 0, 0, 18, 50 + i, D)}</g>' for i in range(4))
+    body = bicycle(D, crank=0) + rider + envs
+    D.baked = False
+    vb = '-110 10 290 200'
+    if still:
+        return root(vb, 290, 200, '', D.filters) + body + '</svg>'
+    T = 0.8   # one crank turn, and one wheel turn
+    hips = ((0, (D.hip['x'][0], D.hip['y'])), (1, (D.hip['x'][1], D.hip['y'])))
+    css = (f'.crank{{animation:cl {T}s linear infinite}}@keyframes cl{{to{{transform:rotate(360deg)}}}}'
+           f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp {T}s linear infinite}}@keyframes sp{{to{{transform:rotate(360deg)}}}}'
+           + ''.join(f'.th{sd}{{animation:lt{sd} {T}s linear infinite}}.sh{sd}{{animation:ls{sd} {T}s linear infinite}}' for sd, _ in hips)
+           + ''.join(leg_keyframes('l', sd, hip, [30 * k for k in range(13)]) for sd, hip in hips))
+    ends = [((10, 84), (-80, 46)), ((-10, 66), (-100, 22)), ((20, 100), (-70, 80)), ((-20, 80), (-104, 60))]   # arc top, end: back and away from the face
+    for i, ((mx, my), (x, y)) in enumerate(ends):
+        css += (f'.e{i}{{animation:f{i} 2s ease-out {-i * .5:g}s infinite}}'
+                f'@keyframes f{i}{{0%{{transform:translate(113px,131px) scale(.4);opacity:0}}12%{{opacity:1}}'
+                f'50%{{transform:translate({mx}px,{my}px) rotate({(-1) ** i * 30}deg)}}60%{{opacity:1}}'
+                f'100%{{transform:translate({x}px,{y}px) rotate({(-1) ** i * 12}deg);opacity:0}}}}')
+    style = f'<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
+    return root(vb, 290, 200, style, '') + body + '</svg>'
 
 
 def gz(s):
@@ -586,6 +689,11 @@ def write():
         for still in (False, True):
             t = send_svg(D, still)
             name = 'send-still' if still else 'send'
+            open(f'{out}/{name}.svg', 'w').write(t)
+            sizes[f'{k}/{name}'] = gz(t)
+        for still in (False, True):
+            t = ride_loop_svg(D, still)
+            name = 'ride-loop-still' if still else 'ride-loop'
             open(f'{out}/{name}.svg', 'w').write(t)
             sizes[f'{k}/{name}'] = gz(t)
         for still in (False, True):

@@ -1,4 +1,4 @@
-# Landing page, round 5: the postie cycles in (D-195, D-196, D-197)
+# Landing page, round 5: the postie cycles in (D-195 to D-198)
 
 The human asked for the landing page's postie to cycle in, with letters flying out of the satchel (D-195). After watching the
 first version, they asked for a simpler one (D-196):
@@ -7,6 +7,17 @@ first version, they asked for a simpler one (D-196):
 - The end state is the postie stopped on the bicycle.
 
 Then D-197: every envelope flies out of the satchel and fades away. None lands or stays on screen.
+
+The human picked this version, "new A" (D-198), and asked for one fix: the legs must pedal properly. That is now in place:
+- Each leg is two pieces: a thigh on the hip and a shin on the knee.
+- A crank with two pedals turns on the bicycle.
+- Each foot sits on a pedal and follows the crank circle, the two legs half a turn apart.
+- The thigh and shin angles come from two-link inverse kinematics, with the knee forward, so the feet never leave the pedals.
+- The crank turns three times on the ride's own ease, in time with the wheels. Each leg is keyed 12 times a turn at the
+  moments the eased crank reaches those angles.
+- The old swing of the whole leg, and the body bob, which lifted the feet off the pedals, are gone.
+
+`filmstrip.html` adds a close-up of the last pedal turn in 8 frames (`shots/pedal-0.jpg` to `pedal-7.jpg`), 45° apart.
 
 Direction A (pop-up book, `../round-4/`) is the base, as the PM's recommendation; the human hasn't picked A, B or C yet. The
 postie is the same letter carrier, the pop-up postie (round 2, direction c; D-171, D-175).
@@ -28,7 +39,7 @@ One pose file holds the whole entrance on one timeline. Seconds from when the im
 | Time | What happens |
 |---|---|
 | 0 to 1.0 | The street folds up out of the gutter (round 4's fold-up, made quicker) |
-| 0.5 to 2.6 | The postie rides in from the gutter on a cut-card bicycle. The wheels turn, the legs pedal, the body bobs, and it eases to a stop on the road |
+| 0.5 to 2.6 | The postie rides in from the gutter on a cut-card bicycle. The wheels and the crank turn, the legs pedal with feet on the pedals, and it eases to a stop on the road |
 | 0.7 to 2.45 | An envelope leaves the satchel every 0.25 s while the bicycle moves, 8 in all, each from where the satchel is at that moment. None leaves after the bicycle stops |
 | each for 1.2 s | Every envelope flies an arc, alternately back over the shoulder or up ahead, and fades out over the second half of its flight. None lands or stays |
 | by 3.65 | Everything has stopped |
@@ -52,12 +63,12 @@ The end frame is `arrive-still.svg`: the postie stopped on the bicycle, with no 
 
 | File | Gzip | Replaces on the landing | Change |
 |---|---|---|---|
-| `arrive.svg` (motion) | 4.8 kB | `wave.svg`, 2.4 kB | +2.4 kB |
-| `arrive-still.svg` (reduced motion) | 3.7 kB | `wave-still.svg`, 2.3 kB | +1.5 kB |
+| `arrive.svg` (motion) | 5.8 kB | `wave.svg`, 2.4 kB | +3.4 kB |
+| `arrive-still.svg` (reduced motion) | 3.9 kB | `wave-still.svg`, 2.3 kB | +1.6 kB |
 | The page's own markup and CSS | 3.9 kB | round 4's A, 3.8 kB | +0.1 kB |
 
-A visitor loads one of the two pose files, never both. So the arrival adds about 2.5 kB with motion, or 1.6 kB with reduced
-motion, to what the landing loads. It adds no JavaScript.
+A visitor loads one of the two pose files, never both. So the arrival adds about 3.5 kB with motion, or 1.7 kB with reduced
+motion, to what the landing loads. The pedalling keyframes account for about 1 kB of that (D-198). It adds no JavaScript.
 
 **Render cost.** The moving file has no filters. On a desktop Mac one raster at about 400 px wide is 0.25 to 0.5 ms, and the
 still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, now for 3.65 s.
@@ -80,6 +91,7 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
+- **D-198 version (pedalling):** re-check pending.
 - **D-197 version (487a061, re-checked 2026-11-25): still buildable, no changes needed.** `arrive.svg` is 4.69 kB (no
   filters, 380 × 214, reduced-motion stop inside) and `arrive-still.svg` is 3.61 kB (one filter). Drawing the envelopes in
   front costs nothing extra. Bytes, paint and the `<picture>` swap answers stand; replay on remount is still to check at build.
