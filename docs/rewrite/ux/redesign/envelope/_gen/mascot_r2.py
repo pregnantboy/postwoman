@@ -487,15 +487,14 @@ def bicycle(D):
     return ''.join(out)
 
 
-# D-195, simplified by D-196: the postie cycles in and stays on the bicycle. Seconds: rides in 0.5-2.6 and stops on the road;
-# an envelope leaves the satchel every 0.25 s while it rides (0.7-2.45) and none after it stops; each flies for 1.2 s, then
-# settles on the road behind the bicycle or drifts off the top. Everything ends by 3.65 s; the still twin is the end frame.
+# D-195, simplified by D-196 and D-197: the postie cycles in and stays on the bicycle. Seconds: rides in 0.5-2.6 and stops on
+# the road; an envelope leaves the satchel every 0.25 s while it rides (0.7-2.45) and none after it stops; each flies an arc
+# for 1.2 s and fades away in the air. Everything ends by 3.65 s; the still twin is the end frame: the postie on the bicycle.
 RIDE = (0.5, 2.1, -330)            # start, duration, start offset in px
 EASE = (.2, .7, .25, 1)            # the ride's cubic-bezier
 STOP_X = 150                       # where the bicycle stops (its group's x)
 SATCHEL = (113 + STOP_X, 131 + 4)  # the satchel on the stopped bicycle
 EMIT = [0.7 + i * 0.25 for i in range(8)]
-SETTLE = [(18, 203), (64, 201), (104, 203), (140, 202)]   # clear of the stopped bicycle (x 159 and on)
 
 
 def ease_at(p):
@@ -516,22 +515,21 @@ def satchel_at(t):
 
 
 def flights():
-    """Each envelope: start (the satchel when it leaves), arc top, end, end angle, drifts off (not in the still)."""
+    """Each envelope (D-197): start (the satchel when it leaves), arc top, end, end angle, fades out (always). Every one flies
+    up out of the satchel and fades away in the air; none lands or stays."""
     out = []
     for i, t in enumerate(EMIT):
         sx, sy = satchel_at(t)
-        drift = i % 2 == 1
-        if drift:
-            end, top = (sx + 30 + 10 * (i % 3), -28), (sx - 10, 40 + 8 * (i % 3))
-        else:   # settle on the road behind the rear wheel, spread out, in the order they left
-            end = SETTLE[i // 2]
-            top = ((sx + end[0]) / 2, 60 + 12 * (i % 3))
-        out.append((t, (round(sx), round(sy)), (round(top[0]), round(top[1])), (round(end[0]), round(end[1])), (-14, 9, -6, 12)[i % 4], drift))
+        back = i % 2 == 0   # alternately thrown back over the shoulder and up ahead
+        top = (sx - 26, 62 + 8 * (i % 3)) if back else (sx + 6, 52 + 8 * (i % 3))
+        end = (sx - 58 - 6 * (i % 3), 40 + 10 * (i % 4)) if back else (sx + 34, 18 + 8 * (i % 3))
+        out.append((t, (round(sx), round(sy)), (round(top[0]), round(top[1])), (round(end[0]), round(end[1])), (-14, 9, -6, 12)[i % 4], True))
     return out
 
 
 def arrive_svg(D, still=False):
-    """The postie cycles in and stops on the bicycle; envelopes stream from the satchel while it rides (D-196). One file,
+    """The postie cycles in and stops on the bicycle; envelopes stream from the satchel while it rides and fade away
+    (D-196, D-197). One file,
     one timeline; no filters in the moving file (baked shadows, D-174)."""
     D.baked = not still
     rider = f'<g class="rb">{figure(D, "ride", ground=False)}</g>'
@@ -552,7 +550,7 @@ def arrive_svg(D, still=False):
         kf += (f'.l{i}{{animation:l{i} 1.2s ease-in-out {t:.2f}s both}}'
                f'@keyframes l{i}{{0%{{transform:translate({sx}px,{sy}px) scale(.4);opacity:0}}12%{{opacity:1}}'
                f'50%{{transform:translate({mx}px,{my}px) rotate({-a * 3}deg)}}'
-               f'100%{{transform:translate({x}px,{y}px) rotate({a}deg){";opacity:0" if drift else ""}}}}}')
+               f'60%{{opacity:1}}100%{{transform:translate({x}px,{y}px) rotate({a}deg);opacity:0}}}}')
     css = (f'.ride{{animation:in {dur}s {ease} {start}s both}}@keyframes in{{from{{transform:translateX({off}px)}}}}'
            f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp {dur}s {ease} {start}s both}}@keyframes sp{{from{{transform:rotate(-1000deg)}}}}'
            f'.rb .ll{{animation:pa .45s linear {start}s 4}}.rb .rl{{animation:pb .45s linear {start}s 4}}'
@@ -560,8 +558,8 @@ def arrive_svg(D, still=False):
            f'.rb{{animation:bb .225s ease-in-out {start}s 8}}@keyframes bb{{50%{{transform:translateY(-2px)}}}}'
            + kf)
     style = f'<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
-    # envelopes behind the bicycle: they leave the satchel and fall back as it rides on
-    return root('0 0 380 214', 380, 214, style, '') + lets + ride + '</svg>'
+    # envelopes in front: they come out of the satchel, which is in front of the body (D-197: none stays)
+    return root('0 0 380 214', 380, 214, style, '') + ride + lets + '</svg>'
 
 
 def gz(s):

@@ -213,12 +213,12 @@ because Chromium doesn't apply reduced motion inside an SVG shown as `<img>` (FE
 - **One builder with a settings table:** that is how round 1's variations came out looking alike. The rig is shared; the
   silhouette, edges, shadows and papers differ per direction.
 
-## The arrival on a bicycle (D-195, D-196)
+## The arrival on a bicycle (D-195, D-196, D-197)
 
 `c/poses/arrive.svg` and `arrive-still.svg` are the landing entrance. The postie cycles in on a cut-card bicycle and stays
-on it. Envelopes stream from the satchel while it rides, and stop when it stops. Everything ends by 3.65 s.
+on it. Envelopes stream from the satchel while it rides, stop when it stops, and fade away in the air. Everything ends by 3.65 s.
 - **arrive.svg:** 4.8 kB gzip, no filters (baked shadows).
-- **arrive-still.svg:** 4.0 kB gzip, the postie stopped on the bicycle, with filters.
+- **arrive-still.svg:** 3.7 kB gzip, the postie stopped on the bicycle with no envelopes, with filters.
 - **Size:** 380 × 214.
 - **The riding pose** (`POSES['ride']`) exists only inside this file. Details are in `../../landing/round-5/README.md`.
 
