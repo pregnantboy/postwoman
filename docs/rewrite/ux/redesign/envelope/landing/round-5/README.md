@@ -78,4 +78,9 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
-- **D-196 version:** re-check pending.
+- **D-196 version (46e7ef4, re-checked 2026-11-25): can still be built, and the earlier answers stand.**
+  - **Sizes, at node's default gzip level:** `arrive.svg` is 4.70 kB (no filters, 380 × 214, reduced-motion stop inside) and
+    `arrive-still.svg` is 3.87 kB (one filter).
+  - **Bytes:** fine. Hashed, precompressed `/assets` images; no JS.
+  - **Paint:** no concern. More transforms cost nothing extra in an `<img>`, and ending at 3.65 s is a second less raster work.
+  - **The `<picture>` swap:** the same pattern. Replay on remount is still to check at build.
