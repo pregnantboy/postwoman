@@ -487,50 +487,81 @@ def bicycle(D):
     return ''.join(out)
 
 
-# D-195: the landing entrance. Seconds: rides in 0.5-2.6, letters burst 2.35-3.95, hops off 2.65-2.9, pops up on the tab
-# 2.85-3.25, waves 3.25-4.65. Everything ends by 4.65 s; the still twin is the end frame.
-LETTERS = [  # end place, arc midpoint, end angle, drifts away (not in the still)
-    ((178, 203), (160, 92), -8, False), ((198, 199), (192, 72), 12, False),
-    ((330, -24), (252, 60), 25, True), ((248, -30), (196, 40), -20, True)]
-SATCHEL = (126, 138)
+# D-195, simplified by D-196: the postie cycles in and stays on the bicycle. Seconds: rides in 0.5-2.6 and stops on the road;
+# an envelope leaves the satchel every 0.25 s while it rides (0.7-2.45) and none after it stops; each flies for 1.2 s, then
+# settles on the road behind the bicycle or drifts off the top. Everything ends by 3.65 s; the still twin is the end frame.
+RIDE = (0.5, 2.1, -330)            # start, duration, start offset in px
+EASE = (.2, .7, .25, 1)            # the ride's cubic-bezier
+STOP_X = 150                       # where the bicycle stops (its group's x)
+SATCHEL = (113 + STOP_X, 131 + 4)  # the satchel on the stopped bicycle
+EMIT = [0.7 + i * 0.25 for i in range(8)]
+SETTLE = [(18, 203), (64, 201), (104, 203), (140, 202)]   # clear of the stopped bicycle (x 159 and on)
+
+
+def ease_at(p):
+    """Progress of the ride's cubic-bezier at time fraction p (solved for x by bisection)."""
+    x1, y1, x2, y2 = EASE
+    bez = lambda t, a, b: 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if bez(mid, x1, x2) < p else (lo, mid)
+    return bez((lo + hi) / 2, y1, y2)
+
+
+def satchel_at(t):
+    start, dur, off = RIDE
+    p = min(1, max(0, (t - start) / dur))
+    return SATCHEL[0] + off * (1 - ease_at(p)), SATCHEL[1]
+
+
+def flights():
+    """Each envelope: start (the satchel when it leaves), arc top, end, end angle, drifts off (not in the still)."""
+    out = []
+    for i, t in enumerate(EMIT):
+        sx, sy = satchel_at(t)
+        drift = i % 2 == 1
+        if drift:
+            end, top = (sx + 30 + 10 * (i % 3), -28), (sx - 10, 40 + 8 * (i % 3))
+        else:   # settle on the road behind the rear wheel, spread out, in the order they left
+            end = SETTLE[i // 2]
+            top = ((sx + end[0]) / 2, 60 + 12 * (i % 3))
+        out.append((t, (round(sx), round(sy)), (round(top[0]), round(top[1])), (round(end[0]), round(end[1])), (-14, 9, -6, 12)[i % 4], drift))
+    return out
 
 
 def arrive_svg(D, still=False):
-    """The postie cycles in, letters burst from the satchel in arcs (two settle, two drift off), the postie hops onto the
-    pop-up tab and waves. One file, one timeline; no filters in the moving file (baked shadows, D-174)."""
+    """The postie cycles in and stops on the bicycle; envelopes stream from the satchel while it rides (D-196). One file,
+    one timeline; no filters in the moving file (baked shadows, D-174)."""
     D.baked = not still
-    rider = '' if still else f'<g class="rfo"><g class="rb">{figure(D, "ride", ground=False)}</g></g>'
-    ride = f'<g transform="translate(12 4)"><g class="ride">{bicycle(D)}{rider}</g></g>'
-    tab = D.piece([(239, 204), (331, 204), (341, 212), (229, 212)], KRAFT2, 4100)
-    stand = f'<g transform="translate(205 14)"><g class="st">{figure(D, "wave", ground=False)}</g></g>'
+    rider = f'<g class="rb">{figure(D, "ride", ground=False)}</g>'
+    ride = f'<g transform="translate({STOP_X} 4)"><g class="ride">{bicycle(D)}{rider}</g></g>'
     lets = ''
-    for i, ((x, y), _, a, drift) in enumerate(LETTERS):
+    F = flights()
+    for i, (t, st, top, (x, y), a, drift) in enumerate(F):
         if still and drift:
             continue
-        lets += f'<g class="l{i}" transform="translate({x} {y}) rotate({a})">{letter(0, 0, 0, 20, 30 + i, D)}</g>'
+        lets += f'<g class="l{i}" transform="translate({x} {y}) rotate({a})">{letter(0, 0, 0, 18, 30 + i, D)}</g>'
     D.baked = False
     if still:
-        return root('0 0 380 214', 380, 214, '', D.filters) + ride + tab + stand + lets + '</svg>'
-    sx, sy = SATCHEL
-    ease = 'cubic-bezier(.2,.7,.25,1)'
+        return root('0 0 380 214', 380, 214, '', D.filters) + lets + ride + '</svg>'
+    start, dur, off = RIDE
+    ease = 'cubic-bezier(' + ','.join(f'{v:g}' for v in EASE) + ')'
     kf = ''
-    for i, ((x, y), (mx, my), a, drift) in enumerate(LETTERS):
-        kf += (f'.l{i}{{animation:l{i} 1.3s ease-in-out {2.35 + i * .1:.2f}s both}}'
-               f'@keyframes l{i}{{0%{{transform:translate({sx}px,{sy}px) scale(.3);opacity:0}}15%{{opacity:1}}'
-               f'55%{{transform:translate({mx}px,{my}px) rotate({-a * 2}deg)}}'
+    for i, (t, (sx, sy), (mx, my), (x, y), a, drift) in enumerate(F):
+        kf += (f'.l{i}{{animation:l{i} 1.2s ease-in-out {t:.2f}s both}}'
+               f'@keyframes l{i}{{0%{{transform:translate({sx}px,{sy}px) scale(.4);opacity:0}}12%{{opacity:1}}'
+               f'50%{{transform:translate({mx}px,{my}px) rotate({-a * 3}deg)}}'
                f'100%{{transform:translate({x}px,{y}px) rotate({a}deg){";opacity:0" if drift else ""}}}}}')
-    css = (f'.ride{{animation:in 2.1s {ease} .5s both}}@keyframes in{{from{{transform:translateX(-300px)}}}}'
-           f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp 2.1s {ease} .5s both}}@keyframes sp{{from{{transform:rotate(-900deg)}}}}'
-           '.rfo .ll{animation:pa .45s linear .5s 4}.rfo .rl{animation:pb .45s linear .5s 4}'
+    css = (f'.ride{{animation:in {dur}s {ease} {start}s both}}@keyframes in{{from{{transform:translateX({off}px)}}}}'
+           f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp {dur}s {ease} {start}s both}}@keyframes sp{{from{{transform:rotate(-1000deg)}}}}'
+           f'.rb .ll{{animation:pa .45s linear {start}s 4}}.rb .rl{{animation:pb .45s linear {start}s 4}}'
            '@keyframes pa{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(15deg)}}@keyframes pb{0%,100%{transform:rotate(15deg)}50%{transform:rotate(-20deg)}}'
-           '.rb{animation:bb .225s ease-in-out .5s 8}@keyframes bb{50%{transform:translateY(-2px)}}'
-           '.rfo{animation:hop .25s ease-in 2.65s both}@keyframes hop{to{transform:translate(95px,-16px);opacity:0}}'
-           '.st{transform-box:fill-box;transform-origin:50% 100%;animation:pop .4s cubic-bezier(.2,.9,.3,1.2) 2.85s both}'
-           '@keyframes pop{0%{transform:scaleY(.05);opacity:0}30%{opacity:1}}'
-           '.st .ra{animation:w 1.4s ease-in-out 3.25s both}@keyframes w{0%,100%{transform:rotate(-150deg)}25%,75%{transform:rotate(-118deg)}50%{transform:rotate(-150deg)}}'
+           f'.rb{{animation:bb .225s ease-in-out {start}s 8}}@keyframes bb{{50%{{transform:translateY(-2px)}}}}'
            + kf)
     style = f'<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
-    return root('0 0 380 214', 380, 214, style, '') + ride + tab + stand + lets + '</svg>'
+    # envelopes behind the bicycle: they leave the satchel and fall back as it rides on
+    return root('0 0 380 214', 380, 214, style, '') + lets + ride + '</svg>'
 
 
 def gz(s):

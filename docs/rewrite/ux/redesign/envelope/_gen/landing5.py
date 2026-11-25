@@ -1,7 +1,8 @@
-"""UX-69 landing round 5 (D-195): the pop-up postie cycles in on direction A (pop-up book, round 4). The postie rides onto
-the right-hand page, letters burst from the satchel in arcs (two settle by the bicycle, two drift off the top of the page),
-and the postie hops onto the pop-up tab and waves. The whole arrival is one pose file, mascot/round-2/c/poses/arrive.svg
-(4.65 s, no filters), with its still twin arrive-still.svg swapped in through <picture> under reduced motion (FE-142).
+"""UX-69 landing round 5 (D-195, simplified by D-196): the pop-up postie cycles in on direction A (pop-up book, round 4) and
+stops on the bicycle. Envelopes stream from the satchel while it rides (one every 0.25 s), stop coming when it stops, and
+finish their arcs: half settle on the road behind it, half drift off the top of the page. The whole arrival is one pose
+file, mascot/round-2/c/poses/arrive.svg (3.65 s, no filters), with its still twin arrive-still.svg (the postie stopped on
+the bicycle) swapped in through <picture> under reduced motion (FE-142).
 
 The art sits inside the right-hand page, which clips it, so nothing can pass over the headline, the sign-in field or the
 counter on the left page (on phones the page stacks and the scene sits below the form). It is absolutely placed with a
@@ -34,7 +35,7 @@ A5_CSS = L4.A_CSS + '''
   @media (prefers-reduced-motion: no-preference) { .book__r .up { animation-duration: 600ms; } }
   @media (max-width: 52rem) { .pa__arrive { left: 0; right: 0; bottom: 2%; } }'''
 
-DESC = 'Round 5, Direction A with the arrival: the pop-up postie cycles onto the right-hand page, letters burst from the satchel, and the postie hops onto the pop-up tab and waves.'
+DESC = 'Round 5, Direction A with the arrival: the pop-up postie cycles onto the right-hand page with envelopes streaming from the satchel, and stops on the bicycle.'
 page('landing/round-5/a-pop-up-book.html', 'Email citizens, safely and at scale', DESC, L4.STATES, 'count', A5, A5_CSS, root='../../')
 
 # ---- the filmstrip harness (scratchpad only): the SVG inline, the stylesheet by absolute path
@@ -49,7 +50,7 @@ if FRAMES:
 
 # ---- filmstrip.html: the key frames side by side (still shots can't show motion), from FRAMES captured in Orca
 from common import FONT
-T = [(0, 'The street folds up'), (1000, 'The postie rides in'), (2000, 'Slowing down'), (3000, 'Letters burst from the satchel; the postie hops onto the tab'), (4500, 'Waving; the arrival ends at 4.65 s')]
+T = [(0, 'The street folds up'), (1000, 'The postie rides in; envelopes start to fly from the satchel'), (2000, 'Slowing down, envelopes still coming'), (3000, 'Stopped on the bicycle; the last envelopes finish their arcs'), (4500, 'The end frame (all motion ended at 3.65 s)')]
 cells = lambda w: ''.join(f'<figure><img src="shots/frame-{t}-{w}.jpg" alt="{c}, at {t / 1000:g} s, {w} px wide" width="{w if w == 320 else 640}" loading="lazy"><figcaption><strong>{t / 1000:g} s</strong> {c}</figcaption></figure>' for t, c in T)
 FILM = f'''<!doctype html>
 <html lang="en-SG">
