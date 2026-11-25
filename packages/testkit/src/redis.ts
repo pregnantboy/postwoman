@@ -22,7 +22,10 @@ export async function startTlsRedis(certs: TestCerts): Promise<{ container: Star
       '--user', REDIS_TEST_USER.name, 'on', `>${REDIS_TEST_USER.password}`, '~*', '&*', '+@all',
     ])
     .withExposedPorts(6379)
-    .withWaitStrategy(Wait.forLogMessage('Ready to accept connections'))
+    // The log line says Redis is ready inside the container, not that the host's mapped port answers yet: under a
+    // loaded parallel run the first TLS connect could be reset, and the client (maxRetriesPerRequest 1) gives up.
+    // Wait for the port from the host too.
+    .withWaitStrategy(Wait.forAll([Wait.forLogMessage('Ready to accept connections'), Wait.forListeningPorts()]))
     .start();
   return { container, port: container.getMappedPort(6379) };
 }
