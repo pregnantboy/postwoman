@@ -105,7 +105,9 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
-- **D-200 version (envelopes trail behind):** one-line re-check pending.
+- **D-200 version (envelopes trail behind, 0ebab842): still fine.** `arrive.svg` is 5.87 kB and `ride-loop.svg` 4.99 kB at gzip
+  9, both with no filters and their reduced-motion stop. The uneven envelope timings cost nothing, and they make Play's restart
+  even less noticeable.
 - **D-199 version (legs on both sides of the frame, 249dd06): still fine.** `arrive.svg` is 5.85 kB and `ride-loop.svg` 4.98 kB
   at gzip 9, both with no filters and their reduced-motion stop. The draw order adds no paint cost in an `<img>`; the D-198
   answers stand.
