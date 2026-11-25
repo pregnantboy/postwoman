@@ -91,7 +91,9 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
-- **D-198 version (pedalling):** re-check pending.
+- **D-198 version (pedalling, ffce8e0): fine on bytes and paint.** `arrive.svg` is 5.61 kB at gzip 9, no filters, 380 × 214,
+  reduced-motion stop present; `arrive-still.svg` is 3.78 kB. The extra kB is keyframes in an image (no JS, landing caps
+  untouched). Split legs add transforms, but an `<img>` re-rasterises whole every frame either way.
 - **D-197 version (487a061, re-checked 2026-11-25): still buildable, no changes needed.** `arrive.svg` is 4.69 kB (no
   filters, 380 × 214, reduced-motion stop inside) and `arrive-still.svg` is 3.61 kB (one filter). Drawing the envelopes in
   front costs nothing extra. Bytes, paint and the `<picture>` swap answers stand; replay on remount is still to check at build.

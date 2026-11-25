@@ -1192,6 +1192,16 @@ can freeze in place, is fullstack-engineer's call: see below.
 - **The toggle in the build:** **one** button whose label ("Pause animation" or "Play animation") and `aria-pressed` flip,
   so focus stays on it and the change is announced through `aria-pressed`. The mock draws the two labels as two states of
   that one button.
+- **Re-checked on ffce8e0: both parts can be built as drawn.**
+  - **Sizes (gzip 9):** `ride-loop.svg` is 4.74 kB (no filters, 290 × 200, infinite, reduced-motion stop inside);
+    `ride-loop-still.svg` is 3.76 kB.
+  - **First load:** nothing added. The status page is its own lazy chunk, and it gets slightly smaller once the `.flight`
+    letters go.
+  - **Running for minutes on a phone:** fine at this size.
+  - **Moving with the bar:** in the build `.rider` moves with a transform rather than `left`, so a 5-second refresh never
+    re-lays out the track.
+  - **Pause remembered:** for the tab's session in sessionStorage, read when the status page mounts. Reduced motion always
+    wins.
 
 
 ## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
