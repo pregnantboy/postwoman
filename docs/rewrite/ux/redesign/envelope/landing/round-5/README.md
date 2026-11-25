@@ -101,7 +101,9 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
-- **D-199 version (legs on both sides of the frame):** one-line re-check pending.
+- **D-199 version (legs on both sides of the frame, 249dd06): still fine.** `arrive.svg` is 5.85 kB and `ride-loop.svg` 4.98 kB
+  at gzip 9, both with no filters and their reduced-motion stop. The draw order adds no paint cost in an `<img>`; the D-198
+  answers stand.
 - **D-198 version (pedalling, ffce8e0): fine on bytes and paint.** `arrive.svg` is 5.61 kB at gzip 9, no filters, 380 × 214,
   reduced-motion stop present; `arrive-still.svg` is 3.78 kB. The extra kB is keyframes in an image (no JS, landing caps
   untouched). Split legs add transforms, but an `<img>` re-rasterises whole every frame either way.
