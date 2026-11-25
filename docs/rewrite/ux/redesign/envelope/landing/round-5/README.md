@@ -74,6 +74,18 @@ desktop figure, for fullstack-engineer to measure at build (D-174).
   - The title card clips the image the way A's right-hand page does.
   - Panel 4's orbiting letters already tell the sending story, so the arrival's two drifting letters can stay.
 
-## Buildability (fullstack-engineer)
+## Buildability (fullstack-engineer, 2026-11-25, on d31d8d5): can be built as is
 
-Pending: bytes, paint cost on a phone, and the `<picture>` swap.
+1. **Bytes: fine.** The engineer measured `arrive.svg` at 4.82 kB gzip (44.6 kB raw; no filters; 380 × 214) and
+   `arrive-still.svg` at 3.84 kB (one filter).
+   - Both are hashed `/assets` images loaded eagerly with width and height. There's no JS, so the 15 kB landing chunk cap and
+     the home JS gate are untouched.
+   - The build's precompress step writes `.gz` and `.br` for `.svg`, so the raw file never goes over the wire.
+2. **Phone paint: no concern. Keep everything, including the spokes and the bob.**
+   - In an `<img>`, any moving part re-rasterises the whole image every frame, so cutting one motion saves almost nothing.
+     What matters is having no filters, and the moving file has none.
+   - The engineer's estimate (not a device measurement) is about 1.5 to 3 ms a frame on a mid-range phone, for 4.65 s.
+3. **The `<picture>` swap: nothing more needed.** The still being the end frame is right. A bicycle that arrives after the
+   street is up still reads fine, since the two timelines don't hand off.
+4. **Replay: to check at build.** It only matters if the landing remounts in the same page, for example going back to `/` in
+   the SPA. Showing the end frame then is acceptable, since it's the still.
