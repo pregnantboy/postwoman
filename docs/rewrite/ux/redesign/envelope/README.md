@@ -1178,7 +1178,21 @@ crank turn, the legs pedal with feet on the pedals (the D-198 pedalling), and en
 and Play swaps it back. Because the loop is seamless, restarting it isn't noticeable. Whether to inline it instead, so it
 can freeze in place, is fullstack-engineer's call: see below.
 
-**Buildability (fullstack-engineer):** pending.
+**Buildability (fullstack-engineer, 2026-11-25): (a), the `<img>` with a still swap.**
+- **Why not inline:** inlining would put the SVG text in the status chunk and lose caching, just to freeze mid-frame.
+- **(a) keeps the loop a cached `/assets` image,** so neither the home chunk nor the status chunk grows.
+- **How the swap works:** React renders the still when Pause is pressed, during 9c, or when motion isn't wanted, and the loop
+  otherwise. Under reduced motion the `<picture>` media source shows the still before any script runs.
+- **Restart:** restarting the loop on Play is invisible.
+- **Two asks for the long-running loop, both met as drawn:**
+  - `ride-loop.svg` has no filters (baked shadows).
+  - It's drawn small: 128 px wide, 100 px on phones, within the bar area.
+
+  Hidden tabs stop animating anyway.
+- **The toggle in the build:** **one** button whose label ("Pause animation" or "Play animation") and `aria-pressed` flip,
+  so focus stays on it and the change is announced through `aria-pressed`. The mock draws the two labels as two states of
+  that one button.
+
 
 ## UX-72: uploads, campaign actions, BCC me, retry, system emails (S-022, S-035, S-036, S-056, S-058, S-081, S-138)
 
