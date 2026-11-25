@@ -202,6 +202,8 @@ POSES = {
     'carry':   dict(la=22, ra=-34, ll=16, rl=-14, tilt=3, lift=-2, face='smile', extra='bundle', move='carry'),
     'puzzled': dict(la=10, ra=-158, ll=0, rl=4, tilt=11, face='o', extra='q'),
     'rest':    dict(la=10, ra=-10, ll=0, rl=0, tilt=-7, face='sleep', extra='parcel', sit=True),
+    # D-195: on the bicycle, hands on the bars, legs on the pedals (only inside arrive.svg, never a file of its own)
+    'ride':    dict(la=-40, ra=-62, ll=-20, rl=15, tilt=5, face='smile'),
 }
 MOTION = {
     'wave': '.ra{animation:w 2.4s ease-in-out .3s both}@keyframes w{0%,100%{transform:rotate(-150deg)}20%,60%{transform:rotate(-120deg)}40%,80%{transform:rotate(-150deg)}}',
@@ -227,8 +229,9 @@ def limb(px, py, angle, inner, cls):
     return f'<g transform="translate({px} {py})"><g class="{cls}" transform="rotate({angle})">{inner}</g></g>'
 
 
-def figure(D, pose, arm_apart=False):
+def figure(D, pose, arm_apart=False, ground=True):
     P = POSES[pose]
+    ground_on = ground
     hx, hy = D.head['c']
     rx, ry = D.head['rx'], D.head['ry']
     sx0, sx1 = D.sh['x']
@@ -379,7 +382,7 @@ def figure(D, pose, arm_apart=False):
     cls = ' class="bob"' if P.get('move') == 'carry' else ''
     fig = f'<g{cls} transform="translate(0 {dy})">' + ''.join(body) + '</g>'
     ground = ''
-    if k == 'c':   # the pop-up tab the figure stands on
+    if k == 'c' and ground_on:   # the pop-up tab the figure stands on
         ground = D.piece([(34, 190), (126, 190), (136, 198), (24, 198)], KRAFT2, S(80))
     if k == 'a' and not sit:   # a torn kraft scrap underfoot
         ground = f'<g filter="url(#s)"><path d="{tear([(30, 188), (130, 186), (132, 196), (28, 197)], S(81) + 50, .8, 3.4, 1.2)}" fill="{CREAM}"/><path d="{tear([(30, 188), (130, 186), (132, 196), (28, 197)], S(81), .8, 3.4)}" fill="{KRAFT2}"/></g>'
@@ -453,6 +456,83 @@ def send_svg(D, still=False):
     return out
 
 
+def tube(x1, y1, x2, y2, w=2.3, c=1.0):
+    """A strip of card from one point to another (a bicycle tube), as eight points so its sides stay straight."""
+    L = math.hypot(x2 - x1, y2 - y1)
+    nx, ny = -(y2 - y1) / L * w, (x2 - x1) / L * w
+    P = [(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)]
+    out = []
+    for i, (px, py) in enumerate(P):
+        for qx, qy in (P[i - 1], P[(i + 1) % 4]):
+            d = math.hypot(qx - px, qy - py)
+            out.append((px + (qx - px) * c / d, py + (qy - py) * c / d))
+    return [out[1], out[2], out[3], out[4], out[5], out[6], out[7], out[0]]
+
+
+def bicycle(D):
+    """A cut-card bicycle in the rider's own coordinates (the figure's 160 x 200 box): wheels at y 180, seat under the hips,
+    bars at the right hand. Each wheel's spokes are a group of their own (class spin) so they can turn."""
+    S = lambda i: 4000 + i
+    out = []
+    for i, cx in enumerate((34, 140)):
+        out.append(D.piece(ring(cx, 183, 25, 25, 18), INK2, S(i)))
+        out.append(D.piece(ring(cx, 183, 19.5, 19.5, 16), KRAFT, S(10 + i)))
+        spokes = ''.join(f'<path d="{blob(tube(cx - 18 * math.cos(a), 183 - 18 * math.sin(a), cx + 18 * math.cos(a), 183 + 18 * math.sin(a), 1), S(20 + i * 3 + j), .1)}" fill="{BROWN}"/>'
+                         for j, a in enumerate((0, math.pi / 3, 2 * math.pi / 3)))
+        out.append(f'<g class="spin">{spokes}<circle cx="{cx}" cy="183" r="3.4" fill="{BROWN}"/></g>')
+    for j, (a, b) in enumerate([((34, 183), (78, 150)), ((78, 150), (86, 180)), ((86, 180), (34, 183)), ((86, 180), (124, 134)),
+                                ((78, 150), (124, 134)), ((124, 134), (140, 183)), ((124, 134), (128, 114)), ((120, 114), (138, 111))]):
+        out.append(D.piece(tube(*a, *b), BROWN if j < 6 else INK2, S(40 + j)))
+    out.append(D.piece(box(66, 145, 22, 6, 3), INK2, S(60)))   # the seat
+    return ''.join(out)
+
+
+# D-195: the landing entrance. Seconds: rides in 0.5-2.6, letters burst 2.35-3.95, hops off 2.65-2.9, pops up on the tab
+# 2.85-3.25, waves 3.25-4.65. Everything ends by 4.65 s; the still twin is the end frame.
+LETTERS = [  # end place, arc midpoint, end angle, drifts away (not in the still)
+    ((178, 203), (160, 92), -8, False), ((198, 199), (192, 72), 12, False),
+    ((330, -24), (252, 60), 25, True), ((248, -30), (196, 40), -20, True)]
+SATCHEL = (126, 138)
+
+
+def arrive_svg(D, still=False):
+    """The postie cycles in, letters burst from the satchel in arcs (two settle, two drift off), the postie hops onto the
+    pop-up tab and waves. One file, one timeline; no filters in the moving file (baked shadows, D-174)."""
+    D.baked = not still
+    rider = '' if still else f'<g class="rfo"><g class="rb">{figure(D, "ride", ground=False)}</g></g>'
+    ride = f'<g transform="translate(12 4)"><g class="ride">{bicycle(D)}{rider}</g></g>'
+    tab = D.piece([(239, 204), (331, 204), (341, 212), (229, 212)], KRAFT2, 4100)
+    stand = f'<g transform="translate(205 14)"><g class="st">{figure(D, "wave", ground=False)}</g></g>'
+    lets = ''
+    for i, ((x, y), _, a, drift) in enumerate(LETTERS):
+        if still and drift:
+            continue
+        lets += f'<g class="l{i}" transform="translate({x} {y}) rotate({a})">{letter(0, 0, 0, 20, 30 + i, D)}</g>'
+    D.baked = False
+    if still:
+        return root('0 0 380 214', 380, 214, '', D.filters) + ride + tab + stand + lets + '</svg>'
+    sx, sy = SATCHEL
+    ease = 'cubic-bezier(.2,.7,.25,1)'
+    kf = ''
+    for i, ((x, y), (mx, my), a, drift) in enumerate(LETTERS):
+        kf += (f'.l{i}{{animation:l{i} 1.3s ease-in-out {2.35 + i * .1:.2f}s both}}'
+               f'@keyframes l{i}{{0%{{transform:translate({sx}px,{sy}px) scale(.3);opacity:0}}15%{{opacity:1}}'
+               f'55%{{transform:translate({mx}px,{my}px) rotate({-a * 2}deg)}}'
+               f'100%{{transform:translate({x}px,{y}px) rotate({a}deg){";opacity:0" if drift else ""}}}}}')
+    css = (f'.ride{{animation:in 2.1s {ease} .5s both}}@keyframes in{{from{{transform:translateX(-300px)}}}}'
+           f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp 2.1s {ease} .5s both}}@keyframes sp{{from{{transform:rotate(-900deg)}}}}'
+           '.rfo .ll{animation:pa .45s linear .5s 4}.rfo .rl{animation:pb .45s linear .5s 4}'
+           '@keyframes pa{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(15deg)}}@keyframes pb{0%,100%{transform:rotate(15deg)}50%{transform:rotate(-20deg)}}'
+           '.rb{animation:bb .225s ease-in-out .5s 8}@keyframes bb{50%{transform:translateY(-2px)}}'
+           '.rfo{animation:hop .25s ease-in 2.65s both}@keyframes hop{to{transform:translate(95px,-16px);opacity:0}}'
+           '.st{transform-box:fill-box;transform-origin:50% 100%;animation:pop .4s cubic-bezier(.2,.9,.3,1.2) 2.85s both}'
+           '@keyframes pop{0%{transform:scaleY(.05);opacity:0}30%{opacity:1}}'
+           '.st .ra{animation:w 1.4s ease-in-out 3.25s both}@keyframes w{0%,100%{transform:rotate(-150deg)}25%,75%{transform:rotate(-118deg)}50%{transform:rotate(-150deg)}}'
+           + kf)
+    style = f'<style>{css}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>'
+    return root('0 0 380 214', 380, 214, style, '') + ride + tab + stand + lets + '</svg>'
+
+
 def gz(s):
     return len(gzip.compress(s.encode(), 9))
 
@@ -465,6 +545,8 @@ def write():
         out = f'{OUT}/{k}/poses'
         os.makedirs(out, exist_ok=True)
         for pose in POSES:
+            if pose == 'ride':
+                continue
             s = svg(D, pose)
             open(f'{out}/{pose}.svg', 'w').write(s)
             sizes[f'{k}/{pose}'] = gz(s)
@@ -475,6 +557,11 @@ def write():
         for still in (False, True):
             t = send_svg(D, still)
             name = 'send-still' if still else 'send'
+            open(f'{out}/{name}.svg', 'w').write(t)
+            sizes[f'{k}/{name}'] = gz(t)
+        for still in (False, True):
+            t = arrive_svg(D, still)
+            name = 'arrive-still' if still else 'arrive'
             open(f'{out}/{name}.svg', 'w').write(t)
             sizes[f'{k}/{name}'] = gz(t)
         sizes[f'{k}/filters'] = gz(D.filters)
