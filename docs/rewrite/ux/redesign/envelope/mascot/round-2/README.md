@@ -225,13 +225,15 @@ on it. Envelopes stream from the satchel while it rides, stop when it stops, and
   kinematics (`leg_ik()`, `ride_leg()`, `crank_svg()`).
 - **Legs on both sides of the frame (D-199):** the far leg and far crank arm are drawn behind the frame, a shade darker
   (`far_side()`). The near leg and near arm are in front, with a chainring between.
+- **Envelopes trail behind (D-200):** every arc goes back, away from the direction of travel, each a little different.
 - **Sizes now:** `arrive.svg` is 6.0 kB and its still 4.1 kB.
 
 ## The sending loop (D-198, UX-75)
 
 `c/poses/ride-loop.svg` is the status page's sending animation. The postie rides in place, pedalling, with envelopes
 streaming from the satchel and fading. It loops while the run sends, and the page swaps to `ride-loop-still.svg` to stop it.
-- **ride-loop.svg:** 5.1 kB gzip, no filters, 290 × 200 (D-199 layering included).
+- **ride-loop.svg:** 5.1 kB gzip, no filters, 290 × 200 (D-199 layering included). Its envelopes trail behind the rider on
+  uneven arcs and timings (D-200).
 - **ride-loop-still.svg:** 4.1 kB, with filters.
 - Details are in `../../README.md`, section UX-75.
 

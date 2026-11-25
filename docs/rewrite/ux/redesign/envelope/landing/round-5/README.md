@@ -1,4 +1,4 @@
-# Landing page, round 5: the postie cycles in (D-195 to D-199)
+# Landing page, round 5: the postie cycles in (D-195 to D-200)
 
 The human asked for the landing page's postie to cycle in, with letters flying out of the satchel (D-195). After watching the
 first version, they asked for a simpler one (D-196):
@@ -27,6 +27,10 @@ D-199: the legs are on both sides of the bicycle. Back to front, the drawing is:
 So the frame sits between the legs. Where the far leg crosses the top tube, the down tube, the seat tube or the chainring,
 the frame hides it. The cranks are half a turn apart.
 
+D-200: every envelope flies backwards, away from the direction of travel, so the stream trails behind the rider before it
+fades. Each arc differs a little in how far back it goes, how high it rises and where it fades, so the stream doesn't look
+mechanical. None goes up ahead.
+
 `filmstrip.html` adds a close-up of the last pedal turn in 8 frames (`shots/pedal-0.jpg` to `pedal-7.jpg`), 45° apart.
 
 Direction A (pop-up book, `../round-4/`) is the base, as the PM's recommendation; the human hasn't picked A, B or C yet. The
@@ -51,7 +55,7 @@ One pose file holds the whole entrance on one timeline. Seconds from when the im
 | 0 to 1.0 | The street folds up out of the gutter (round 4's fold-up, made quicker) |
 | 0.5 to 2.6 | The postie rides in from the gutter on a cut-card bicycle. The wheels and the crank turn, the legs pedal with feet on the pedals, and it eases to a stop on the road |
 | 0.7 to 2.45 | An envelope leaves the satchel every 0.25 s while the bicycle moves, 8 in all, each from where the satchel is at that moment. None leaves after the bicycle stops |
-| each for 1.2 s | Every envelope flies an arc, alternately back over the shoulder or up ahead, and fades out over the second half of its flight. None lands or stays |
+| each for 1.2 s | Every envelope arcs back behind the rider (D-200), each arc a little different, and fades out over the second half of its flight. None lands or stays |
 | by 3.65 | Everything has stopped |
 
 The end frame is `arrive-still.svg`: the postie stopped on the bicycle, with no envelopes. `<picture>` shows it under `prefers-reduced-motion`, so nothing moves (FE-142).
@@ -101,6 +105,7 @@ still, drawn once, is 2.3 ms. An animated `<img>` re-rasterises while it moves, 
 
 - **First version (d31d8d5):** can be built as is. Bytes fine, no phone-paint concern, the `<picture>` swap needs nothing
   more, and replay on remount is to check at build. See git for the full answer.
+- **D-200 version (envelopes trail behind):** one-line re-check pending.
 - **D-199 version (legs on both sides of the frame, 249dd06): still fine.** `arrive.svg` is 5.85 kB and `ride-loop.svg` 4.98 kB
   at gzip 9, both with no filters and their reduced-motion stop. The draw order adds no paint cost in an `<img>`; the D-198
   answers stand.

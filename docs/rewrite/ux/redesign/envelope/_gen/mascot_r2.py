@@ -565,6 +565,7 @@ EASE = (.2, .7, .25, 1)            # the ride's cubic-bezier
 STOP_X = 150                       # where the bicycle stops (its group's x)
 SATCHEL = (113 + STOP_X, 131 + 4)  # the satchel on the stopped bicycle
 EMIT = [0.7 + i * 0.25 for i in range(8)]
+ARCS = [(78, 66, -20), (96, 52, -8), (70, 80, -26), (104, 60, 4), (86, 46, -12), (64, 74, -30), (100, 58, -16), (82, 70, 2)]   # back, arc top y, end y offset
 
 
 def ease_at(p):
@@ -602,10 +603,12 @@ def flights():
     out = []
     for i, t in enumerate(EMIT):
         sx, sy = satchel_at(t)
-        back = i % 2 == 0   # alternately thrown back over the shoulder and up ahead
-        top = (sx - 26, 62 + 8 * (i % 3)) if back else (sx + 6, 52 + 8 * (i % 3))
-        end = (sx - 58 - 6 * (i % 3), 40 + 10 * (i % 4)) if back else (sx + 34, 18 + 8 * (i % 3))
-        out.append((t, (round(sx), round(sy)), (round(top[0]), round(top[1])), (round(end[0]), round(end[1])), (-14, 9, -6, 12)[i % 4], True))
+        # D-200: every envelope arcs back, away from the way the bicycle goes, so the stream trails behind the rider;
+        # each arc a little different (how far back, how high, where it fades) so the stream doesn't look mechanical
+        back, high, fall = ARCS[i]
+        top = (sx - back * .45, high)
+        end = (sx - back, high + fall)
+        out.append((t, (round(sx), round(sy)), (round(top[0]), round(top[1])), (round(end[0]), round(end[1])), (-14, 9, -6, 12, -10, 15, -4, 8)[i], True))
     return out
 
 
@@ -666,9 +669,10 @@ def ride_loop_svg(D, still=False):
            f'.spin{{transform-box:fill-box;transform-origin:center;animation:sp {T}s linear infinite}}@keyframes sp{{to{{transform:rotate(360deg)}}}}'
            + ''.join(f'.th{sd}{{animation:lt{sd} {T}s linear infinite}}.sh{sd}{{animation:ls{sd} {T}s linear infinite}}' for sd, _ in hips)
            + ''.join(leg_keyframes('l', sd, hip, [30 * k for k in range(13)]) for sd, hip in hips))
-    ends = [((10, 84), (-80, 46)), ((-10, 66), (-100, 22)), ((20, 100), (-70, 80)), ((-20, 80), (-104, 60))]   # arc top, end: back and away from the face
+    ends = [((10, 84), (-80, 46)), ((-10, 66), (-100, 22)), ((20, 100), (-70, 80)), ((-20, 80), (-104, 60))]   # arc top, end: all back, behind the rider
+    durs, delays = (2.0, 2.3, 1.8, 2.15), (0, -.6, -1.1, -1.55)   # D-200: uneven, so the stream doesn't look mechanical
     for i, ((mx, my), (x, y)) in enumerate(ends):
-        css += (f'.e{i}{{animation:f{i} 2s ease-out {-i * .5:g}s infinite}}'
+        css += (f'.e{i}{{animation:f{i} {durs[i]:g}s ease-out {delays[i]:g}s infinite}}'
                 f'@keyframes f{i}{{0%{{transform:translate(113px,131px) scale(.4);opacity:0}}12%{{opacity:1}}'
                 f'50%{{transform:translate({mx}px,{my}px) rotate({(-1) ** i * 30}deg)}}60%{{opacity:1}}'
                 f'100%{{transform:translate({x}px,{y}px) rotate({(-1) ** i * 12}deg);opacity:0}}}}')
