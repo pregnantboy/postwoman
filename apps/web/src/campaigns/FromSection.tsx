@@ -42,6 +42,8 @@ export function FromSection({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const wasOpen = useRef(open);
+  // Kept here, not in BccMe: that unmounts while the sender is being edited, and must come back as saved.
+  const bcc = useState(draft.bccMe);
 
   // Opening starts from what's saved and puts focus in a field; closing returns focus to Edit.
   useEffect(() => {
@@ -128,7 +130,7 @@ export function FromSection({
         ) : (
           <p className="text-ink-soft">No sender yet.</p>
         )}
-        <BccMe />
+        <BccMe value={bcc} />
       </FieldRow>
     );
   }
@@ -165,9 +167,8 @@ export function FromSection({
  * a change from legacy's Bcc on every email, EmailTemplate.tsx:234-270). Saved on the campaign at once, read when
  * sending starts (F-25's fix); no version bump, so it never conflicts with the message save (SA-68 §5).
  */
-function BccMe() {
+function BccMe({ value: [on, setOn] }: { value: [boolean, (on: boolean) => void] }) {
   const { draft, readOnly } = useDraft();
-  const [on, setOn] = useState(draft.bccMe);
   const [failed, setFailed] = useState(false);
   const change = async (value: boolean) => {
     setOn(value);

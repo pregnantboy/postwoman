@@ -54,6 +54,10 @@ test('BCC me: the From row checkbox saves at once and says so when it can’t (S
   await expect(box).toBeChecked();
   expect(puts).toEqual([{ bccMe: true }]);
   await shot(page, 'bcc');
+  // Editing the sender hides the row; it comes back as saved.
+  await page.getByRole('button', { name: 'Edit sender' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(box).toBeChecked();
   fail = true;
   await box.uncheck();
   await expect(page.getByRole('alert').filter({ hasText: 'Not saved. Check your connection and try again.' })).toBeVisible();
