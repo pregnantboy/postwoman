@@ -119,6 +119,8 @@ test('create: errors that say what to fix, busy, a failed save keeps the typing'
   await axe(page);
   await shot(page, 'create', { full: false });
 
+  // S-081: the contacts get the expiry reminders (envelope README, api-keys.html).
+  await expect(sheet.getByRole('textbox', { name: 'Contacts' })).toHaveAccessibleDescription(/Postman reminds them before the key expires\./);
   await sheet.getByRole('textbox', { name: 'Contacts' }).fill('it-ops@example.gov.sg\nvendor-support@example');
   await sheet.getByRole('button', { name: 'Create key' }).click();
   await expect(sheet.getByText('Enter a label.')).toBeVisible();

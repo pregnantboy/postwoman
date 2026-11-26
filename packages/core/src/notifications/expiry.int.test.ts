@@ -76,7 +76,7 @@ describe('expiry reminders (S-081, M32)', () => {
     expect(first!.html).toContain('Your API key Clinic &#60;system&#62; (ending ab3De) expires on');
     expect(first!.html).toContain('After that, emails sent with it are refused.');
     expect(first!.html).toContain('Create a new key and switch your system to it before then:<br><a href="https://pw.example.gov.sg/settings/api-keys">pw.example.gov.sg/settings/api-keys</a>');
-    expect(first!.text).toContain('How to change keys:\nhttps://guide.example.gov.sg\n\nKey owner: owner@moh.gov.sg');
+    expect(first!.text).toContain('How to change keys:\nhttps://guide.example.gov.sg/api/keys/#rotate\n\nKey owner: owner@moh.gov.sg');
     expect(mails.map((m) => m.subject).filter((x, i, all) => all.indexOf(x) === i)).toEqual([
       'Your Postman API key expires in 28 days',
       'Your Postman API key expires in 14 days',

@@ -325,7 +325,7 @@ function KeyForm({
               />
             </Field>
           )}
-          <Field id="kc" label="Contacts" hint="Who looks after the system. One per line, up to 10." error={errors.contacts} errorKey={attempt} alert>
+          <Field id="kc" label="Contacts" hint="Who looks after the system. Postman reminds them before the key expires. One per line, up to 10." error={errors.contacts} errorKey={attempt} alert>
             <textarea
               id="kc"
               ref={contactsRef}

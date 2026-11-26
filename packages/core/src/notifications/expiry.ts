@@ -58,7 +58,8 @@ export async function sendExpiryReminders(deps: ExpiryDeps): Promise<{ sent: Par
         [
           `Your API key ${k.label} (ending ${k.last_five}) expires on ${when(new Date(k.valid_until))}. After that, emails sent with it are refused.`,
           { intro: `Create a new key and switch your system to it ${stage === 1 ? 'now' : 'before then'}:`, href: `${deps.appOrigin}/settings/api-keys` },
-          { intro: 'How to change keys:', href: deps.guideUrl },
+          // The guide's rotation section (S-103 outline, FE-143: `${GUIDE_URL}/api/keys/#rotate`; UX-72 key-28).
+          { intro: 'How to change keys:', href: `${deps.guideUrl}/api/keys/#rotate` },
           `Key owner: ${k.owner}`,
           ...(stage === 1 ? ['This is the last reminder.'] : []),
         ],
