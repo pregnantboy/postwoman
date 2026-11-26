@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { isRouteErrorResponse, Navigate, Outlet, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { CircleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -12,10 +12,29 @@ import { CampaignLayout } from './campaigns/CampaignLayout.js';
 export { Page } from './shell.js';
 import { Page, PageHeading, PaperCard } from './shell.js';
 
-/** "/" is the campaign list; keeps the after-sign-in focus request (J13). */
-function Home() {
+// The landing page is its own chunk, fetched only when someone signed out opens `/` (S-100, infra.md "Two budgets").
+const Landing = lazy(() => import('./landing/Landing.js'));
+
+/**
+ * `/`: a signed-in officer goes to the campaign list, keeping the after-sign-in focus request (J13); anyone else gets
+ * the landing page (S-100). The session check never redirects to sign-in and shows nothing until it answers.
+ */
+function Root() {
   const { state } = useLocation();
-  return <Navigate to="/campaigns" replace state={state} />;
+  const [signedIn, setSignedIn] = useState<boolean>();
+  useEffect(() => {
+    api('GET', '/api/auth/session', undefined, { on401: 'throw' }).then(
+      () => setSignedIn(true),
+      () => setSignedIn(false),
+    );
+  }, []);
+  if (signedIn === undefined) return null;
+  if (signedIn) return <Navigate to="/campaigns" replace state={state} />;
+  return (
+    <Suspense fallback={null}>
+      <Landing />
+    </Suspense>
+  );
 }
 
 /**
@@ -78,11 +97,11 @@ export const routes: RouteObject[] = [
     element: <Outlet />,
     errorElement: <ErrorPage />,
     children: [
+      { index: true, element: <Root /> },
       { path: 'login', element: <LoginPage /> },
       {
         element: <RequireSession />,
         children: [
-          { index: true, element: <Home /> },
           { path: 'campaigns', element: <CampaignsPage /> },
           // S-080: its own chunk, so `/` loads only the nav link (D-153 (5), IE-55). Not /api-keys: that starts with /api,
           // which the dev and preview proxy (vite.config.ts) and anything else matching the api prefix would take.

@@ -367,8 +367,15 @@ test('an image from outside the allowed hosts shows as the flagged box, is never
 // vite preview serves uncompressed, so gzip is computed here from the bytes the browser loaded.
 test('editor route bundle size', async ({ browser }) => {
   const origins = new Set<string>();
-  const load = async (path: string, type: 'script' | 'stylesheet' | 'font') => {
+  // `/` is the landing page signed out (S-100); the signed-in home is the campaign list, measured with a mocked session.
+  const load = async (path: string, type: 'script' | 'stylesheet' | 'font', signedIn = true) => {
     const page = await browser.newPage();
+    if (signedIn) {
+      await page.route('/api/**', (r) => r.fulfill({ json: [] }));
+      await page.route('/api/auth/session', (r) => r.fulfill({ json: { user: { id: 1, email: 'tan_ah_kow@agency.gov.sg' } } }));
+    } else {
+      await page.route('/api/auth/session', (r) => r.fulfill({ status: 401, json: { code: 'unauthenticated', message: '' } }));
+    }
     const bodies = new Map<string, Buffer>();
     page.on('request', (r) => origins.add(new URL(r.url()).origin));
     page.on('response', async (r) => {
@@ -379,7 +386,7 @@ test('editor route bundle size', async ({ browser }) => {
     return bodies;
   };
   const scripts = (path: string) => load(path, 'script');
-  const home = await scripts('/');
+  const home = await scripts('/campaigns');
   const editor = await scripts('/editor');
   const added = [...editor].filter(([name]) => !home.has(name));
   const kb = (n: number) => `${(n / 1024).toFixed(1)} kB`;
@@ -387,9 +394,9 @@ test('editor route bundle size', async ({ browser }) => {
   const gz = added.reduce((n, [, body]) => n + gzipSync(body).length, 0);
   const homeGz = [...home.values()].reduce((n, body) => n + gzipSync(body).length, 0);
   // D-075 / SA-22 K4: CSS and fonts have their own budgets. woff2 is already compressed, so fonts count raw.
-  const cssGz = [...(await load('/', 'stylesheet')).values()].reduce((n, body) => n + gzipSync(body).length, 0);
+  const cssGz = [...(await load('/campaigns', 'stylesheet')).values()].reduce((n, body) => n + gzipSync(body).length, 0);
   // D-111 (2): fonts on /login, where the wordmark and the h1 use every face a signed-out page loads.
-  const fonts = [...(await load('/login', 'font')).values()].reduce((n, body) => n + body.length, 0);
+  const fonts = [...(await load('/login', 'font', false)).values()].reduce((n, body) => n + body.length, 0);
   console.log(`Home page JS: ${kb(homeGz)} gzip, CSS: ${kb(cssGz)} gzip, fonts: ${kb(fonts)}\nEditor route adds:\n  ${rows.join('\n  ')}\n  total ${kb(gz)} gzip`);
   expect(added.length).toBeGreaterThan(0);
   // D-069 (4): the editor stays out of the home page; it loads with the editor route.
@@ -402,6 +409,19 @@ test('editor route bundle size', async ({ browser }) => {
   const chunk = added.filter(([name]) => /\/RichTextEditor-[^/]*\.js$/.test(name));
   expect(chunk, 'one RichTextEditor chunk').toHaveLength(1);
   expect(gzipSync(chunk[0]![1]).length, 'editor chunk, gzip (D-133 (8))').toBeLessThan(150 * 1024);
+  // infra.md "Two budgets" (FE-144): signed out, `/` is the entry plus the landing chunk, which stays small and is
+  // fetched only there (no modulepreload in the entry's HTML); its CSS comes with it, not in the shared index CSS.
+  const landing = await load('/', 'script', false);
+  const landingChunk = [...landing].filter(([name]) => /\/Landing-[^/]*\.js$/.test(name));
+  expect(landingChunk, 'one Landing chunk').toHaveLength(1);
+  const landingGz = gzipSync(landingChunk[0]![1]).length;
+  const landingCss = [...(await load('/', 'stylesheet', false))].filter(([name]) => /\/Landing-[^/]*\.css$/.test(name));
+  expect(landingCss, 'the landing CSS in its own file').toHaveLength(1);
+  console.log(`Landing chunk: ${kb(landingGz)} gzip, CSS ${kb(gzipSync(landingCss[0]![1]).length)} gzip`);
+  expect(landingGz, 'landing chunk, gzip (FE-144)').toBeLessThan(15 * 1024);
+  expect(home.has(landingChunk[0]![0]), 'no landing chunk on the signed-in home').toBe(false);
+  const html = await (await fetch(new URL('/', test.info().project.use.baseURL!))).text();
+  expect(html, 'the landing chunk is not modulepreloaded').not.toMatch(/modulepreload[^>]*Landing-/);
   // SA-37 H4: no font CDN, remote stylesheet, image or analytics; every request stays on our origin.
   expect([...origins]).toEqual([new URL(test.info().project.use.baseURL!).origin]);
 });

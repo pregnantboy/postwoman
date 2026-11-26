@@ -2,6 +2,8 @@
    one variable family, Bricolage Grotesque, self-hosted from npm with its opsz and wght axes (D-115 (1)),
    no font CDN. */
 @import "tailwindcss";
+/* The landing page brings its own stylesheet in its own chunk (landing/landing.css, infra.md "Two budgets"). */
+@source not "../landing";
 @import "@fontsource-variable/bricolage-grotesque/opsz.css";
 
 @theme inline {

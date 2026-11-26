@@ -82,6 +82,7 @@ export function authRoutes(app: Express, deps: AuthDeps) {
         termsUrl: config.TERMS_URL,
         privacyUrl: config.PRIVACY_URL,
         feedbackUrl: config.FEEDBACK_URL,
+        guideUrl: config.GUIDE_URL, // the landing page's Guide link (S-100)
         // The send dialog's "Test environment" notice (D-102 (4)): true unless the allowlist is unset or `*`.
         recipientAllowlist: config.RECIPIENT_ALLOWLIST !== null,
       }),

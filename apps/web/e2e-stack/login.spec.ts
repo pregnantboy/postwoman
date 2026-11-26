@@ -9,8 +9,11 @@ const axe = async (page: Page) =>
 test('sign in with an emailed code, land on the page asked for, sign out', async ({ page }) => {
   const email = `e2e-${Date.now()}@open.gov.sg`; // a fresh address, so per-email limits never bite
 
+  // Signed out, `/` is the landing page (S-100); a signed-in page asks for sign-in and comes back after.
   await page.goto('/');
-  await expect(page).toHaveURL(/\/login\?next=%2F$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Email citizens, safely and at scale.' })).toBeVisible();
+  await page.goto('/campaigns');
+  await expect(page).toHaveURL(/\/login\?next=%2Fcampaigns$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await axe(page);
 
@@ -70,7 +73,22 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.locator('[data-slot="alert"]', { hasText: "You've signed out." })).toBeFocused();
   await page.goto('/');
-  await expect(page).toHaveURL(/\/login\?next=%2F$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Email citizens, safely and at scale.' })).toBeVisible();
+});
+
+test('S-100: the landing page sign-in sends the code and signs in to the campaign list', async ({ page }) => {
+  const email = `e2e-land-${Date.now()}@open.gov.sg`;
+  await page.goto('/');
+  await axe(page);
+  await page.getByRole('textbox', { name: 'Sign in with your .gov.sg email' }).fill(email);
+  await page.getByRole('button', { name: 'Get code' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Code' })).toBeFocused();
+  await page.getByRole('textbox', { name: 'Code' }).fill(await codeFor(email));
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/campaigns$/);
 });
 
 test('same address again during the resend wait: no new mail, the earlier code still works', async ({ page }) => {

@@ -63,7 +63,7 @@ function Crest() {
 
 /** gov.sg masthead as on one.gov.sg (§7, D-077): signed-out pages only (V-6). Only "How to identify"
  *  is the control; the panel opens below the bar. Copy from legacy/frontend/src/components/landing/banner/Banner.tsx. */
-function Masthead() {
+export function Masthead() {
   const [open, setOpen] = useState(false);
   return (
     <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">

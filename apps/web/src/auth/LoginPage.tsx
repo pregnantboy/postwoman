@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, clock, safeNext, toLocal, type LoginNotice } from '../api.js';
 import { useContactUrl } from '../contact.js';
 import { Page, PageHeading, PaperCard } from '../shell.js';
@@ -145,10 +145,8 @@ export function LoginPage() {
     }
   };
 
-  const submitEmail = (e: FormEvent) => {
-    e.preventDefault();
-    if (sending) return;
-    const value = email.trim();
+  const startWith = (address: string) => {
+    const value = address.trim();
     const problem = !value
       ? 'Enter your email address.'
       : !EMAIL.test(value)
@@ -159,6 +157,23 @@ export function LoginPage() {
     if (problem) return fail(problem, 'email');
     void sendCode(value, false);
   };
+  const submitEmail = (e: FormEvent) => {
+    e.preventDefault();
+    if (!sending) startWith(email);
+  };
+
+  // The landing page's sign-in hands its address over (S-100): the same checks and send as typing it here. The state
+  // is dropped at once, so a reload or Back doesn't send another code; the ref keeps a dev double-mount to one send.
+  const { state, search } = useLocation();
+  const handedOver = useRef(false);
+  useEffect(() => {
+    const address = (state as { email?: unknown } | null)?.email;
+    if (typeof address !== 'string' || handedOver.current) return;
+    handedOver.current = true;
+    setEmail(address);
+    navigate({ search }, { replace: true, state: null });
+    startWith(address);
+  }, []);
 
   const submitCode = async (e: FormEvent) => {
     e.preventDefault();
