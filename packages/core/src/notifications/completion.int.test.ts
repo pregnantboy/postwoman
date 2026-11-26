@@ -119,6 +119,8 @@ describe('completion email (S-058, M31)', () => {
       ['Sent with problems: Retried', expect.any(String)],
       ['Sent with problems: Retried', String(retry)],
     ]);
+    // UX-72 system-emails.html `nobody`.
+    expect(mails[0]!.text).toMatch(/^Your campaign Nobody finished on .+ SGT\. Everyone unsubscribed or bounced before sending started, so nothing was sent\.\n\nhttps:\/\/pw\.example\.gov\.sg\/campaigns\/\d+\n\nPostman$/);
   });
 
   it('a run retried before the tick still reads as itself: its halt numbers, its outcome', async () => {
@@ -171,6 +173,8 @@ describe('a scheduled send that did not start (D-164 Q-A3)', () => {
     await notifyTick(deps());
     expect(mails.map((m) => [m.subject, m.tags])).toEqual([["Didn't start: Later", { kind: 'completion', campaign: String(id) }]]);
     expect(mails[0]!.text).toContain("but it hasn't started. Nothing was sent.");
+    // UX-72 system-emails.html `not-started`.
+    expect(mails[0]!.text).toContain("\n\nWe're looking into it. You can change the time or cancel the schedule from the campaign.\n\nhttps://pw.example.gov.sg/campaigns/");
     await notifyTick(deps());
     expect(mails).toHaveLength(1);
     // Rescheduled after that email, and overdue again: the marker is older than the new time.
