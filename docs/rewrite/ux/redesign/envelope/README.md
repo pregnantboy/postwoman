@@ -1231,6 +1231,9 @@ and their recommended Q-U1..Q-U4 and Q-A1..Q-A6, not yet ruled. The fallback par
     flu-poster.png for viruses…". Send waits with "Wait for the virus check on flu-poster.png."
   - `infected`: "flu-poster.png has a virus. It was deleted. Remove it from the message."
   - `scan-failed`: "… couldn't be checked for viruses. Remove it and upload it again."
+  - `removed` (D-205): the Postman team took the file down after upload. "flu-poster.png was removed by Postman and can't be
+    used. Remove it from the message." It's flagged the same way as `infected`, and Send waits on "Fix the flagged section
+    first: Message."
   - In these two, the image shows as the flagged box and Send says "Fix the flagged section first: Message."
 - **Attachments:** an inline link at the cursor, `clinic-map.pdf (1.2 MB)`, as legacy's `InlineAttachmentControl`.
   - `attach-checking`
