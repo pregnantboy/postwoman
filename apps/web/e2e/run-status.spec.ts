@@ -109,7 +109,8 @@ test("a failed poll keeps the numbers and the 5 s pace; Refresh polls at once an
   run.fail = true;
   await after(page, polls, 5_000, 2);
   const note = page.getByText(/^Couldn't refresh at .* Retrying…/);
-  await expect(note).toBeVisible();
+  // The failed try's time, then the last good refresh's (UX-70 9c).
+  await expect(note).toHaveText("Couldn't refresh at 10:00:05 am SGT. Showing numbers from 10:00:00 am SGT. Retrying…");
   await expect(page.locator('p[role="status"]').first()).toHaveText("Couldn't refresh. Retrying.");
   await expect(page.getByRole('heading', { level: 2, name: 'Sending: 1 of 3 done' })).toBeVisible();
   await after(page, polls, 5_000, 3);
