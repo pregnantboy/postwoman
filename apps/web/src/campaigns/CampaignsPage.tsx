@@ -151,6 +151,12 @@ export function CampaignsPage() {
     return () => clearTimeout(t);
   }, [search]); // only typing restarts the timer
 
+  // The last row of a later page: step back a page rather than show an empty one.
+  const onDeleted = (name: string, rows: number) => {
+    setDeleted(name);
+    if (rows === 1 && page > 1) update({ page: String(page - 1) }, true);
+    else setAttempt((a) => a + 1);
+  };
   const openCreate = (button: HTMLButtonElement) => {
     createButton.current = button;
     setCreating(true);
@@ -287,7 +293,7 @@ export function CampaignsPage() {
                     <SentCell c={c} />
                   </td>
                   <td role="cell" className={cn(th, 'w-px text-right max-sm:col-span-2 max-sm:pt-1 max-sm:text-left')}>
-                    <CampaignActions campaign={c} onDeleted={(name) => (setDeleted(name), setAttempt((a) => a + 1))} />
+                    <CampaignActions campaign={c} onDeleted={(name) => onDeleted(name, data.items.length)} />
                   </td>
                 </tr>
               ))}

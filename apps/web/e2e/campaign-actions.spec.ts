@@ -189,3 +189,21 @@ test('Delete refused because it started meanwhile says why', async ({ page }) =>
   await dialog.getByRole('button', { name: 'Delete campaign' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Stopping. Try again in a moment.');
 });
+
+test('Deleting the only row on a later page goes back a page', async ({ page }) => {
+  const state = await list(page);
+  await page.route('/api/campaigns?**', (r) => {
+    const p = Number(new URL(r.request().url()).searchParams.get('page'));
+    const items = p === 2 ? state.items.slice(10) : state.items.slice(0, 10);
+    return r.fulfill({ json: { items, total: state.items.length, page: p, pageSize: 10 } });
+  });
+  state.items = [...ROWS, ...ROWS.slice(0, 3).map((c) => ({ ...c, id: c.id + 100, name: `${c.name} (2)` })), { ...ROWS[0]!, id: 200, name: 'Last one' }]; // 11 rows
+  await page.goto('/campaigns?page=2');
+  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  await menuFor(page, 'Last one').click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete campaign' }).click();
+  await expect(page).not.toHaveURL(/page=2/);
+  await expect(page.getByRole('status').filter({ hasText: 'Deleted Last one.' })).toBeFocused();
+  await expect(page.getByRole('rowheader', { name: 'Flu jab reminder, Oct 2026', exact: true })).toBeVisible();
+});
