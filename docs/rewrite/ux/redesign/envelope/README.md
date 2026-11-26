@@ -1239,8 +1239,10 @@ and their recommended Q-U1..Q-U4 and Q-A1..Q-A6, not yet ruled. The fallback par
 **Campaign list (`list.html`, S-022).**
 - Each row has an Actions button (⋯) with Duplicate and Delete. Rename stays on the campaign page and, now, the status page
   (every state, Q-A6), so there's one path for it.
-- **Duplicate:** `dup` and `dup-protected` open a dialog named "Copy of …" with what's copied and what isn't, as S-022's AC
-  asks. For a protected campaign it adds "the protected message, which Postman never stored. Write it again in the copy."
+- **Duplicate:** `dup` and `dup-singpass` open a dialog named "Copy of …" with what's copied and what isn't, as S-022's AC
+  asks. For a Singpass-verified campaign (D-204), Copied adds "and that it's Singpass-verified" and Not copied reads
+  "Recipients and the private message. Write the private message again in the copy, and upload the file again."
+  (`dup-protected` was the password version, superseded by D-177.)
 - **Delete:**
   - `menu-locked`: Delete is unavailable on a sending row, with "Stop sending first." A scheduled row reads "Cancel the
     schedule first."

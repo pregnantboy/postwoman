@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Campaigns - Postman</title>
 <meta name="description" content="Campaign list: every campaign with its status, plus first use, loading, error and the create dialog.">
-<meta name="states" content="full loading error empty nomatch create create-error create-busy menu menu-locked menu-stopping dup dup-protected delete delete-sent delete-stopped delete-failed deleted">
+<meta name="states" content="full loading error empty nomatch create create-error create-busy menu menu-locked menu-stopping dup dup-singpass delete delete-sent delete-stopped delete-failed deleted">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./app.css">
@@ -63,13 +63,13 @@
   </div>
 
   <p class="status-line" role="status" data-show="deleted"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Deleted Flu jab reminder, Oct 2026.</span></p>
-  <p class="muted cap" id="cap" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-protected delete delete-sent delete-stopped delete-failed deleted">Showing 1 to 10 of 23 campaigns</p>
+  <p class="muted cap" id="cap" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-singpass delete delete-sent delete-stopped delete-failed deleted">Showing 1 to 10 of 23 campaigns</p>
   <p class="muted cap" data-show="loading" role="status">Loading campaigns…</p>
 
-  <div class="table-card" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-protected delete delete-sent delete-stopped delete-failed deleted loading">
+  <div class="table-card" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-singpass delete delete-sent delete-stopped delete-failed deleted loading">
     <table class="tbl" role="table" aria-labelledby="cap">
       <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Created</th><th scope="col" role="columnheader">Sent</th><th scope="col" role="columnheader"><span class="visually-hidden">Actions</span></th></tr></thead>
-      <tbody role="rowgroup" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-protected delete delete-sent delete-stopped delete-failed deleted">
+      <tbody role="rowgroup" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-singpass delete delete-sent delete-stopped delete-failed deleted">
           <tr role="row" data-hide="deleted"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Flu jab reminder, Oct 2026</a></th><td role="cell"><span class="chip">Draft</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Fri 30 Oct 2026, 10:12 am SGT</td><td role="cell" class="muted">Not sent</td><td role="cell" class="acts"><span class="act-wrap"><button class="btn btn--sm btn--icon" type="button" aria-haspopup="menu" aria-label="Actions for Flu jab reminder, Oct 2026" aria-expanded="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg></button><ul class="menu" role="menu" aria-label="Actions for Flu jab reminder, Oct 2026" data-show="menu"><li role="none"><button role="menuitem" type="button" class="is-active">Duplicate</button></li><li role="none"><button role="menuitem" type="button">Delete</button></li></ul></span></td></tr>
           <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">Polling day notice</a></th><td role="cell"><span class="chip chip--live"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8 14 2l-4 12-2.5-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Sending</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Thu 29 Oct 2026, 11:20 am SGT</td><td role="cell" class="muted">Started Fri 30 Oct, 8:00 am SGT</td><td role="cell" class="acts"><span class="act-wrap"><button class="btn btn--sm btn--icon" type="button" aria-haspopup="menu" aria-label="Actions for Polling day notice" aria-expanded="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg></button><ul class="menu" role="menu" aria-label="Actions for Polling day notice" data-show="menu-locked"><li role="none"><button role="menuitem" type="button" class="is-active">Duplicate</button></li><li role="none"><button role="menuitem" type="button" aria-disabled="true" aria-describedby="why-del">Delete</button></li><li role="none" class="menu__why" id="why-del">Stop sending first.</li></ul></span></td></tr>
           <tr role="row"><th scope="row" role="rowheader"><a class="link" href="campaign.html">School term letter</a></th><td role="cell"><span class="chip chip--warn"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 6v4M8 11.5v1.2" stroke="currentColor" stroke-width="1.6"/></svg>Sent with problems</span></td><td role="cell" class="muted"><span class="pfx">Created </span>Mon 26 Oct 2026, 2:15 pm SGT</td><td role="cell" class="muted"><span class="pfx">Sent </span>Mon 26 Oct 2026, 5:00 pm SGT</td><td role="cell" class="acts"><span class="act-wrap"><button class="btn btn--sm btn--icon" type="button" aria-haspopup="menu" aria-label="Actions for School term letter"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg></button></span></td></tr>
@@ -84,7 +84,7 @@
       <tbody data-show="loading"><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr><tr aria-hidden="true"><td class="wide"><span class="sk" style="width: 60%"></span></td><td><span class="sk" style="width: 5rem"></span></td><td><span class="sk" style="width: 12rem"></span></td><td><span class="sk" style="width: 10rem"></span></td><td></td></tr></tbody>
     </table>
   </div>
-  <nav class="pager" aria-label="Pages of campaigns" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-protected delete delete-sent delete-stopped delete-failed deleted">
+  <nav class="pager" aria-label="Pages of campaigns" data-show="full create create-error create-busy menu menu-locked menu-stopping dup dup-singpass delete delete-sent delete-stopped delete-failed deleted">
     <button class="btn btn--sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Previous page</button>
     <span>Page 1 of 3</span>
     <button class="btn btn--sm" type="button">Next page<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
@@ -128,12 +128,12 @@
     </div>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Duplicate</button></div></div>
   </section>
-</div><div class="scrim" data-show="dup-protected">
-  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="dup-h-dup-protected">
-    <header><h2 class="title" id="dup-h-dup-protected">Duplicate campaign</h2></header>
+</div><div class="scrim" data-show="dup-singpass">
+  <section class="sheet sheet--narrow" role="dialog" aria-modal="true" aria-labelledby="dup-h-dup-singpass">
+    <header><h2 class="title" id="dup-h-dup-singpass">Duplicate campaign</h2></header>
     <div class="sheet__body">
-      <div class="field-row"><label for="dn-dup-protected">Name of the copy</label><input class="input" id="dn-dup-protected" value="Copy of Payslip, Nov 2026"></div>
-      <dl class="facts"><dt>Copied</dt><dd>Sender, subject, preview text and message, and that it’s password-protected</dd><dt>Not copied</dt><dd>Recipients and the protected message, which Postman never stored. Write it again in the copy.</dd></dl>
+      <div class="field-row"><label for="dn-dup-singpass">Name of the copy</label><input class="input" id="dn-dup-singpass" value="Copy of Payslip, Nov 2026"></div>
+      <dl class="facts"><dt>Copied</dt><dd>Sender, subject, preview text and message, and that it’s Singpass-verified</dd><dt>Not copied</dt><dd>Recipients and the private message. Write the private message again in the copy, and upload the file again.</dd></dl>
     </div>
     <div class="sheet__foot"><div class="end"><button class="btn btn--lg" type="button">Cancel</button><button class="btn btn--primary btn--lg" type="submit">Duplicate</button></div></div>
   </section>

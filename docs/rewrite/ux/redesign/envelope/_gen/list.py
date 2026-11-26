@@ -1,7 +1,7 @@
 from common import *
 CLOCK = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
 # UX-72 (S-022, SA-68): each row's Actions menu with Duplicate and Delete. Rename stays on the campaign and status pages (one path).
-ACT = ['menu', 'menu-locked', 'menu-stopping', 'dup', 'dup-protected', 'delete', 'delete-sent', 'delete-stopped', 'delete-failed', 'deleted']
+ACT = ['menu', 'menu-locked', 'menu-stopping', 'dup', 'dup-singpass', 'delete', 'delete-sent', 'delete-stopped', 'delete-failed', 'deleted']
 F = 'full create create-error create-busy ' + ' '.join(ACT)
 DOTS = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="12.5" cy="8" r="1.3" fill="currentColor"/></svg>'
 
@@ -62,7 +62,9 @@ DUP = ''.join(f'''<div class="scrim" data-show="{st}">
   </section>
 </div>''' for st, name, extra, notc in [
     ('dup', 'Flu jab reminder, Oct 2026', '', 'Recipients, schedule and test'),
-    ('dup-protected', 'Payslip, Nov 2026', ', and that it’s password-protected', 'Recipients and the protected message, which Postman never stored. Write it again in the copy.')])
+    # D-204: password-protected email is gone (D-177); a Singpass campaign's private message is stored encrypted per person, but
+    # its template never is, so the copy can't carry it
+    ('dup-singpass', 'Payslip, Nov 2026', ', and that it’s Singpass-verified', 'Recipients and the private message. Write the private message again in the copy, and upload the file again.')])
 DEL_BODY = {
     'delete': ('Flu jab reminder, Oct 2026', 'It’s a draft. You can’t undo this.'),
     'delete-failed': ('Flu jab reminder, Oct 2026', 'It’s a draft. You can’t undo this.'),
