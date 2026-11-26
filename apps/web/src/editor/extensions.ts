@@ -5,8 +5,10 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import TextAlign from '@tiptap/extension-text-align';
 import { BackgroundColor, Color, TextStyle } from '@tiptap/extension-text-style';
 import StarterKit from '@tiptap/starter-kit';
-import { Plugin, type EditorState } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { attachmentFileId, fileEntry, fileFix, imageFileId, onFilesChange } from './file-status.js';
 import { flaggedImage } from './flagged-image.js';
 import { cellStyle, ROW_STYLE } from './word-paste.js';
 
@@ -109,16 +111,61 @@ const LegacyImage = Image.extend({
     };
   },
   // A foreign image shows as the flagged box, not fetched (S-033); saved HTML still comes from renderHTML.
+  // An uploaded image is a box with its name until its file is ready (S-138), redrawn as its state changes.
   addNodeView() {
     return ({ node, HTMLAttributes }) => {
-      const flagged = flaggedImage(document, String(node.attrs.src ?? ''));
-      if (flagged) return { dom: flagged };
-      const img = document.createElement('img');
-      for (const [name, value] of Object.entries(HTMLAttributes)) if (value != null) img.setAttribute(name, String(value));
-      return { dom: img };
+      const src = String(node.attrs.src ?? '');
+      const draw = () => {
+        const flagged = flaggedImage(document, src, String(node.attrs.alt ?? ''));
+        if (flagged) return flagged;
+        const img = document.createElement('img');
+        for (const [name, value] of Object.entries(HTMLAttributes)) if (value != null) img.setAttribute(name, String(value));
+        return img;
+      };
+      if (!imageFileId(src)) return { dom: draw() };
+      const dom = document.createElement('span');
+      dom.className = 'contents';
+      dom.append(draw());
+      return { dom, destroy: onFilesChange(() => dom.replaceChildren(draw())) };
     };
   },
 }).configure({ inline: true });
+
+const attachmentsKey = new PluginKey<DecorationSet>('attachments');
+/**
+ * S-036 (UX-72 attach-checking, attach-ready, attach-unsupported): an attachment link gets the paperclip, and while
+ * its file is checked or once it fails, the words to match. Decorations only, so the stored link stays plain (FE-139).
+ */
+function attachmentDecorations(state: EditorState): DecorationSet {
+  const found: Decoration[] = [];
+  state.doc.descendants((node, pos) => {
+    const link = node.isText ? node.marks.find((m) => m.type.name === 'link') : undefined;
+    const id = link && attachmentFileId(String(link.attrs.href ?? ''));
+    if (!id) return;
+    const { status } = fileEntry(id);
+    const wait = status === 'pending' || status === 'uploading';
+    found.push(Decoration.inline(pos, pos + node.nodeSize, { class: `att${wait ? ' att--wait' : status === 'ready' ? '' : ' att--bad'}` }));
+    if (wait) found.push(Decoration.widget(pos + node.nodeSize, () => Object.assign(document.createElement('span'), { className: 'att-note', textContent: ', checking for viruses…' }), { side: 1 }));
+    else if (status !== 'ready') found.push(Decoration.widget(pos + node.nodeSize, () => Object.assign(document.createElement('span'), { className: 'sr-only', textContent: ` (${fileFix(status, node.text)})` }), { side: 1 }));
+  });
+  return DecorationSet.create(state.doc, found);
+}
+const Attachments = Extension.create({
+  name: 'attachments',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: attachmentsKey,
+        state: {
+          init: (_, state) => attachmentDecorations(state),
+          apply: (tr, old, _, state) => (tr.docChanged || tr.getMeta(attachmentsKey) ? attachmentDecorations(state) : old),
+        },
+        props: { decorations: (state) => attachmentsKey.getState(state) },
+        view: (view) => ({ destroy: onFilesChange(() => !view.isDestroyed && view.dispatch(view.state.tr.setMeta(attachmentsKey, true))) }),
+      }),
+    ];
+  },
+});
 
 /**
  * `{{name}}` field token (T4): an inline atom so it can't be half-deleted or split. `raw` keeps the
@@ -241,4 +288,5 @@ export const legacyExtensions: Extensions = [
   LegacyTableHeader,
   Field,
   TabLeaves,
+  Attachments,
 ];

@@ -188,7 +188,7 @@ export function PrivateMessageDialog({ open, onClose }: { open: boolean; onClose
                 Postman stores each person’s message encrypted and shows it only to them. <strong>Nothing here is saved until you upload.</strong> If you leave this page first, it’s gone.
               </AlertDescription>
             </Alert>
-            <RichTextEditor value={body} onChange={setBody} labelledBy="pb-h" fields={checked?.kind === 'ready' ? checked.columns : []} describedBy={parsed.error ? 'pb-err' : undefined} />
+            <RichTextEditor campaignId={draft.id} value={body} onChange={setBody} labelledBy="pb-h" fields={checked?.kind === 'ready' ? checked.columns : []} describedBy={parsed.error ? 'pb-err' : undefined} />
             {checking && (
               <p className="m-0 text-sm" role="status">
                 Checking {checking.name} for viruses…

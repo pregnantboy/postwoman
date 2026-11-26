@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useBlocker, useOutletContext, useParams } from 'react-router';
 import type { CampaignDraft, CampaignMessage, LastTest, RenamedCampaign } from '@postwoman/contracts';
 import { CircleAlertIcon, CircleCheckIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
@@ -21,6 +21,7 @@ import { useSignedIn } from '../auth/RequireSession.js';
 import { Page } from '../shell.js';
 import { cancelUpload, useUpload } from '../recipients/upload.js';
 import { useRecipients, type Recipients } from '../recipients/useRecipients.js';
+import { fileEntry, filesIn, setFilesOrigin, useFilesVersion } from '../editor/file-status.js';
 import { blockersFor, textOf, type Blocker, type Section } from './blockers.js';
 import { useTemplateCheck } from './templateCheck.js';
 import { draftKey, storedEdits, useDraftSave, type SaveState } from './useDraftSave.js';
@@ -127,6 +128,7 @@ export function CampaignLayout() {
 function Draft({ initial }: { initial: CampaignDraft }) {
   const { user } = useSignedIn();
   const [draft, setDraft] = useState(initial);
+  setFilesOrigin(draft.filesOrigin); // before the body is drawn: uploaded images are allowed from here (S-138)
   const key = draftKey(user.id, draft.id);
   // Once sent, edits left from an earlier visit are moot: dropped, so nothing restores or asks to save them.
   if (initial.status !== 'draft') sessionStorage.removeItem(key);
@@ -151,6 +153,9 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const recipients = useRecipients(draft.id);
   // Field syntax the server would refuse, checked in the browser (SA-29), for the Message flag.
   const { problem: templateProblem, fields: messageFields, attributeFallback, protectedProblems } = useTemplateCheck(message);
+  // Uploaded files in the body and what's known of each, so Send waits for a check and flags a failed one (S-138, S-036).
+  const filesVersion = useFilesVersion();
+  const files = useMemo(() => filesIn(message.bodyHtml ?? '').map((f) => ({ label: f.label, ...fileEntry(f.id) })), [message.bodyHtml, filesVersion]);
   const [fromDirty, setFromDirty] = useState(false);
   // The page's one status region (accessibility.md, UX-26): the key re-reads the same words twice.
   const [said, setSaid] = useState({ text: '', n: 0 });
@@ -221,7 +226,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     edit,
     leave,
     readOnly,
-    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, protectedProblems: draft.kind === 'singpass' ? protectedProblems : null }),
+    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, protectedProblems: draft.kind === 'singpass' ? protectedProblems : null, files }),
     touched,
     editorKey,
     recipients,

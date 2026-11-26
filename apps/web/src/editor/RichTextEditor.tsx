@@ -1,5 +1,5 @@
 import { Editor } from '@tiptap/core';
-import { useEffect, useImperativeHandle, useReducer, useRef, useState, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useReducer, useRef, useState, type DragEvent, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { flushSync } from 'react-dom';
 import {
   AlignCenterIcon,
@@ -18,14 +18,17 @@ import {
   LinkIcon,
   ListIcon,
   ListOrderedIcon,
+  PaperclipIcon,
   TableIcon,
   UnderlineIcon,
 } from 'lucide-react';
-import { FIELD_ONLY, IMAGE_HOSTS, IMAGE_HOSTS_RULE, imageHost, isAllowedImageSrc } from '@postwoman/contracts';
+import { FIELD_ONLY, IMAGE_HOSTS, IMAGE_HOSTS_RULE, imageHost, isAllowedImageSrc, type FileKind } from '@postwoman/contracts';
 import { Field } from '@/components/field';
 import { buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { fileSize } from '../recipients/upload.js';
+import { getFilesOrigin } from './file-status.js';
 import { legacyExtensions, listLevel, markUnknownFields, MAX_LIST_LEVELS } from './extensions.js';
 import { toEditorHtml, toStored } from './legacy-html.js';
 import { announce, describeCellSelection, MAX_TABLE, newTable, tableItems } from './table.js';
@@ -88,7 +91,7 @@ export function linkHref(input: string): string {
  */
 export function imageSrcError(src: string): string | null {
   const value = src.trim();
-  if (isAllowedImageSrc(value)) return null;
+  if (isAllowedImageSrc(value, { filesOrigin: getFilesOrigin() })) return null;
   const host = /^https?:\/\//i.test(value) ? imageHost(value) : undefined;
   // Not a web address, or an allowed host over http:.
   if (!host || (IMAGE_HOSTS as readonly string[]).includes(host)) return 'Enter the full image address, starting with https://.';
@@ -117,6 +120,8 @@ interface Props {
   onReady?: () => void;
   /** Drawn on the compose window's sheet: no frame of its own (campaign-v4.html). */
   onSheet?: boolean;
+  /** The draft that uploads belong to: shows image upload, Attach file and drop (S-138, S-036). */
+  campaignId?: number;
 }
 /** What the officer did before the editor loaded (D-121, D-128): replayed in order once it's ready. */
 export type Early = { text: string } | { key: 'Enter' | 'Backspace' } | { command: string };
@@ -131,7 +136,21 @@ export interface EditorHandle {
 }
 
 
-export function RichTextEditor({ value, onChange, labelledBy, fields, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref, onReady, onSheet = false }: Props) {
+/** The uploader, loaded on first use (SA-67 §10). */
+const uploader = () => import('./upload.js');
+
+/** Takes an uploaded file's URL out of the message again: its upload stopped, so it would never be checked. */
+function removeUrl(editor: Editor, url: string) {
+  const ranges: { from: number; to: number }[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if ((node.type.name === 'image' && node.attrs.src === url) || (node.isText && node.marks.some((m) => m.type.name === 'link' && m.attrs.href === url))) ranges.push({ from: pos, to: pos + node.nodeSize });
+  });
+  const tr = editor.state.tr;
+  for (const r of ranges.reverse()) tr.delete(r.from, r.to);
+  if (ranges.length) editor.view.dispatch(tr);
+}
+
+export function RichTextEditor({ value, onChange, labelledBy, fields, describedBy, invalid = !!describedBy, readOnly = false, onBlur, ref, onReady, onSheet = false, campaignId }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -147,6 +166,11 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
   const selection = useRef({ from: 0, to: 0 });
   const changed = useRef(onChange);
   changed.current = onChange;
+  // Uploads (S-138, S-036): a refusal or a stopped upload, shown under the toolbar; the file chosen or dropped.
+  const [uploadError, setUploadError] = useState('');
+  const [dropping, setDropping] = useState(false);
+  const [chosen, setChosen] = useState<File | null>(null);
+  const attachInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const e = new Editor({
@@ -232,6 +256,44 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
     editor!.commands.setTextSelection({ from, to });
     editor!.view.focus(); // now, not on the next frame like commands.focus()
   };
+  /** Upload, put its URL in the message at once, and take it out again if the upload stops (SA-67 §6). */
+  const upload = async (kind: FileKind, file: File, insert: (url: string) => void): Promise<string | null> => {
+    const { startUpload } = await uploader();
+    const started = await startUpload(campaignId!, kind, file);
+    if (!started.ok) return started.error;
+    insert(started.publicUrl);
+    void started.done.then((ok) => {
+      if (ok) return;
+      removeUrl(editor!, started.publicUrl);
+      setUploadError(`The upload of ${file.name} stopped. Check your connection, then upload it again.`);
+    });
+    return null;
+  };
+  /** Attach file (UX-72): the link at the cursor, "clinic-map.pdf (1.2 MB)", as legacy's InlineAttachmentControl. */
+  const attach = async (file: File) => {
+    setUploadError('');
+    const error = await upload('attachment', file, (href) =>
+      editor!
+        .chain()
+        .focus()
+        .insertContent([{ type: 'text', text: file.name, marks: [{ type: 'link', attrs: { href } }] }, { type: 'text', text: ` (${fileSize(file.size)})` }])
+        .run(),
+    );
+    if (error) setUploadError(error);
+  };
+  /** A file dropped on the message: an image opens Add image with it chosen, for its alt text; anything else is attached. */
+  const onDrop = (event: DragEvent) => {
+    setDropping(false);
+    const file = event.dataTransfer.files[0];
+    if (!campaignId || readOnly || !file) return;
+    event.preventDefault();
+    const at = editor!.view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (at) editor!.commands.setTextSelection(at.pos);
+    if (file.type.startsWith('image/')) {
+      setChosen(file);
+      open('image');
+    } else void attach(file);
+  };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && editor?.isFocused) {
       event.preventDefault();
@@ -246,6 +308,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
           editor={editor}
           fields={fields}
           openDialog={open}
+          attach={campaignId ? () => attachInput.current?.click() : undefined}
           say={say}
           picker={picker}
           closePicker={(refocus, typed) => {
@@ -264,12 +327,53 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
           }}
         />
       )}
-      <div ref={mount} className="rte-body rounded-b-xl" />
+      {campaignId && !readOnly && (
+        <>
+          <input
+            ref={attachInput}
+            type="file"
+            hidden
+            tabIndex={-1}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void attach(file);
+            }}
+          />
+          {uploadError && (
+            <p role="alert" className="flex items-start gap-1.5 px-10 pt-3 text-sm font-semibold text-danger max-sm:px-4">
+              {uploadError}
+            </p>
+          )}
+        </>
+      )}
+      <div
+        className={cn('relative', dropping && 'rte--drop')}
+        onDragOver={(e) => campaignId && !readOnly && e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDropping(true))}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDropping(false)}
+        onDrop={onDrop}
+      >
+        <div ref={mount} className="rte-body rounded-b-xl" />
+        {/* A browser shows a file's name only once it's dropped, so the overlay can't name it (UX-72 drop). */}
+        {dropping && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-2 grid place-items-center rounded-lg border-2 border-dashed border-primary bg-accent/85 p-4 text-center text-lg font-semibold text-primary">
+            Drop to upload
+          </div>
+        )}
+      </div>
       <p className="sr-only" role="status">
         {said}
       </p>
       {editor && dialog === 'link' && <LinkDialog editor={editor} at={selection.current} close={close} />}
-      {editor && dialog === 'image' && <ImageDialog editor={editor} at={selection.current} close={close} />}
+      {editor && dialog === 'image' && (
+        <ImageDialog
+          editor={editor}
+          at={selection.current}
+          close={(inserted) => (setChosen(null), close(inserted))}
+          upload={campaignId ? (file, insert) => upload('image', file, insert) : undefined}
+          dropped={chosen}
+        />
+      )}
       {editor && dialog === 'table' && <TableDialog editor={editor} at={selection.current} close={close} />}
     </div>
   );
@@ -305,9 +409,11 @@ interface ToolbarProps {
   /** Start of a typed `{{` while it has the field picker open. */
   picker: number | null;
   closePicker: (refocus: boolean, typed?: string) => void;
+  /** Attach file opens the file chooser (S-036); absent, no button. */
+  attach?: () => void;
 }
 
-function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: ToolbarProps) {
+function Toolbar({ editor, fields, openDialog, say, picker, closePicker, attach }: ToolbarProps) {
   const [active, setActive] = useState(0);
   const [tips, setTips] = useState(true);
   const bar = useRef<HTMLDivElement>(null);
@@ -360,6 +466,7 @@ function Toolbar({ editor, fields, openDialog, say, picker, closePicker }: Toolb
     { label: 'Decrease indent', glyph: <IndentDecreaseIcon />, unavailable: !editor.can().liftListItem('listItem') && notInList, run: () => editor.chain().liftListItem('listItem').run() },
     { label: 'Link', glyph: <LinkIcon />, sep: true, shortcut: 'Control+K', dialog: true, run: () => openDialog('link') },
     { label: 'Image', glyph: <ImageIcon />, dialog: true, run: () => openDialog('image') },
+    ...(attach ? [{ label: 'Attach file', glyph: <PaperclipIcon />, run: attach }] : []),
     { label: 'Table', glyph: <TableIcon />, dialog: true, unavailable: !!table && "Tables can't go inside tables", run: () => openDialog('table') },
     {
       label: 'Insert field',
@@ -692,39 +799,146 @@ function LinkDialog({ editor, at, close }: { editor: Editor; at: At; close: (ins
   );
 }
 
-function ImageDialog({ editor, at, close }: { editor: Editor; at: At; close: (inserted: boolean) => void }) {
-  const [errors, setErrors] = useState<{ src?: string | null; alt?: string | null }>({});
+function ImageDialog({
+  editor,
+  at,
+  close,
+  upload,
+  dropped,
+}: {
+  editor: Editor;
+  at: At;
+  close: (inserted: boolean) => void;
+  /** Uploads and inserts (S-138); absent, images come by address only. Answers an error to show, or null. */
+  upload?: (file: File, insert: (src: string) => void) => Promise<string | null>;
+  /** A file dropped on the message, already chosen. */
+  dropped?: File | null;
+}) {
+  const [errors, setErrors] = useState<{ src?: string | null; alt?: string | null; file?: string | null }>({});
   const [decorative, setDecorative] = useState(false);
-  const onSubmit = (form: FormData) => {
-    const src = String(form.get('src')).trim();
+  const [file, setFile] = useState<File | null>(null);
+  const [byAddress, setByAddress] = useState(!upload);
+  const busy = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  // UX-72 image-big, image-type: refused before anything is uploaded, under Image.
+  const choose = async (f: File | undefined) => {
+    if (!f) return;
+    const problem = (await uploader()).refusal('image', f);
+    setErrors((was) => ({ ...was, file: problem }));
+    setFile(problem ? null : f);
+  };
+  useEffect(() => void choose(dropped ?? undefined), [dropped]);
+
+  const onSubmit = async (form: FormData) => {
+    if (busy.current) return;
+    const src = file ? '' : String(form.get('src') ?? '').trim();
     const alt = decorative ? '' : String(form.get('alt')).trim();
     const next = {
-      src: src ? imageSrcError(src) : 'Enter the image address.',
+      src: file || !byAddress ? null : src ? imageSrcError(src) : 'Enter the image address.',
       alt: !decorative && !alt ? 'Describe the image, or tick "The image is decorative".' : null,
+      file: upload && !file && !byAddress ? 'Choose an image, or use an image address instead.' : null,
     };
     setErrors(next);
-    if (next.src || next.alt) {
-      document.getElementById(next.src ? 'rte-src' : 'rte-alt')?.focus();
+    if (next.file || next.src || next.alt) {
+      document.getElementById(next.file ? 'rte-choose' : next.src ? 'rte-src' : 'rte-alt')?.focus();
       return;
     }
     // Legacy inserted images at width 100%, height auto, and stored a click-through link as an <a>
     // round the image plus data-link (controls/ImageControl.tsx:93, 150; utils/Converter.ts:242-244).
     const link = String(form.get('link')).trim();
     const href = link && linkHref(link);
-    editor
-      .chain()
-      .setTextSelection(at)
-      .insertContent({
-        type: 'image',
-        attrs: { src, alt, width: '100%', height: 'auto', 'data-link': href || null },
-        marks: href ? [{ type: 'link', attrs: { href } }] : [],
-      })
-      .run();
-    close(true);
+    const insert = (url: string) =>
+      editor
+        .chain()
+        .setTextSelection(at)
+        .insertContent({
+          type: 'image',
+          attrs: { src: url, alt, width: '100%', height: 'auto', 'data-link': href || null },
+          marks: href ? [{ type: 'link', attrs: { href } }] : [],
+        })
+        .run();
+    if (!file) {
+      insert(src);
+      return close(true);
+    }
+    busy.current = true;
+    const failed = await upload!(file, insert);
+    busy.current = false;
+    if (!failed) return close(true);
+    setErrors((was) => ({ ...was, file: failed }));
+    setFile(null);
+    requestAnimationFrame(() => document.getElementById('rte-choose')?.focus()); // once it's drawn again
   };
   return (
-    <Dialog title="Add image" submit="Insert image" close={() => close(false)} onSubmit={onSubmit}>
-      <FieldInput name="src" label="Image address" hint={`Upload the image to ${IMAGE_HOSTS[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
+    <Dialog title="Add image" submit="Insert image" close={() => close(false)} onSubmit={(form) => void onSubmit(form)}>
+      {upload && (
+        // UX-72 image dialog: upload first; the address path stays behind a disclosure (S-033).
+        <div className="grid gap-1">
+          <p className="font-semibold">Image</p>
+          {file ? (
+            <p className="flex flex-wrap items-center gap-x-2">
+              <CheckIcon className="size-4 text-success" aria-hidden="true" />
+              <span>
+                <strong className="font-semibold">{file.name}</strong>, {fileSize(file.size)}
+              </span>
+              <button type="button" className="font-semibold text-primary underline underline-offset-[0.2em]" onClick={() => (setFile(null), requestAnimationFrame(() => input.current?.click()))}>
+                Choose a different image
+              </button>
+            </p>
+          ) : (
+            <>
+              {errors.file && (
+                <p id="rte-file-error" role="alert" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+                  {errors.file}
+                </p>
+              )}
+              <div
+                className="grid justify-items-center gap-2 rounded-lg border-[1.5px] border-dashed border-input bg-card p-4 text-center"
+                onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  void choose(e.dataTransfer.files[0]);
+                }}
+              >
+                <p>Drag an image here, or</p>
+                <button
+                  type="button"
+                  id="rte-choose"
+                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                  aria-describedby={errors.file ? 'rte-file-error rte-file-hint' : 'rte-file-hint'}
+                  onClick={() => input.current?.click()}
+                >
+                  Choose image
+                </button>
+                <p id="rte-file-hint" className="text-sm text-muted-foreground">
+                  PNG, JPEG or GIF, up to 5 MB
+                </p>
+              </div>
+            </>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept="image/png,image/jpeg,image/gif"
+            hidden
+            tabIndex={-1}
+            onChange={(e) => {
+              void choose(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </div>
+      )}
+      {upload && !file ? (
+        <details open={byAddress} onToggle={(e) => setByAddress(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-semibold text-primary">Use an image address instead</summary>
+          <div className="mt-3">
+            <FieldInput name="src" label="Image address" hint={`From ${IMAGE_HOSTS[0]} or another allowed site`} error={errors.src} type="url" />
+          </div>
+        </details>
+      ) : (
+        !upload && <FieldInput name="src" label="Image address" hint={`Upload the image to ${IMAGE_HOSTS[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
+      )}
       {/* Unavailable but still focusable, so its hint is heard (editor.html#image-decorative). */}
       <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} readOnly={decorative} aria-disabled={decorative || undefined} />
       <Check

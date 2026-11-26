@@ -1,3 +1,4 @@
+import { fileFix, getFilesOrigin, type Known } from '../editor/file-status.js';
 import type { TemplateProblem } from './templateCheck.js';
 import { attributeFallbackFix, imageSrcProblem, protectedFieldFix, protectedLinkFix, normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
@@ -37,6 +38,8 @@ export interface BlockerInput {
   attributeFallback?: { fallback: string; place: 'link' | 'image'; label: string } | null;
   /** For a Singpass-verified campaign only: its Message A rules (useTemplateCheck, SA-66 §3.2). */
   protectedProblems?: { linkMissing: boolean; notAllowed: string[] } | null;
+  /** Uploaded images and attachments in the body (file-status.ts filesIn), with what this tab knows of each (S-138, S-036). */
+  files?: { label: string; status: Known; name?: string }[];
 }
 
 /** The server's address check (contracts normaliseEmail), so the page and the server agree (SA-29). */
@@ -47,7 +50,7 @@ export const textOf = (html: string) => new DOMParser().parseFromString(html, 't
  * The same predicate and copy as the server (contracts); an empty src loads nothing, as there.
  */
 export const imageProblemOf = (html: string) =>
-  [...new DOMParser().parseFromString(html, 'text/html').images].map((i) => (i.getAttribute('src') ?? '').trim()).filter(Boolean).map((src) => imageSrcProblem(src)).find(Boolean) ?? null;
+  [...new DOMParser().parseFromString(html, 'text/html').images].map((i) => (i.getAttribute('src') ?? '').trim()).filter(Boolean).map((src) => imageSrcProblem(src, getFilesOrigin())).find(Boolean) ?? null;
 
 /**
  * The editor emits HTML already through the server's sanitiser (SA J3), so the client's body is
@@ -56,7 +59,7 @@ export const imageProblemOf = (html: string) =>
  */
 const WHERE: Record<string, string> = { subject: ' (in the subject)', previewText: ' (in the preview text)', bodyHtml: ' (in the message)', unknown: '' };
 
-export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields, attributeFallback, protectedProblems }: BlockerInput): Blocker[] {
+export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields, attributeFallback, protectedProblems, files = [] }: BlockerInput): Blocker[] {
   // A field a Singpass-verified message can't use is that blocker only, not also a missing column (as the server).
   const fields = protectedProblems ? messageFields?.filter((f) => !protectedProblems.notAllowed.includes(f)) : messageFields;
   const out: Blocker[] = [...recipientBlockers(recipients, fields)];
@@ -72,6 +75,12 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
   if (!textOf(message.bodyHtml ?? '')) out.push({ text: 'Write your message', section: 'message', kind: 'todo', field: 'bodyHtml' });
   const image = imageProblemOf(message.bodyHtml ?? '');
   if (image) out.push({ text: image, section: 'message', kind: 'fix', field: 'bodyHtml' });
+  // The server's file_checking and file_unusable (SA-67 §7): wait while one is checked; a failed one is a fix. Named by
+  // the server's name for the officer's own file, else by the officer's own link or alt text (FE-139).
+  for (const f of files) {
+    const text = fileFix(f.status, f.status === 'not_found' ? f.label : f.name || f.label);
+    if (text) out.push({ text, section: 'message', kind: f.status === 'pending' || f.status === 'uploading' ? 'busy' : 'fix', field: 'bodyHtml' });
+  }
   // The server's protected_link_missing and protected_field_not_allowed (SA-66 §3.2; UX-71 a-missing, a-field).
   if (protectedProblems?.linkMissing) out.push({ text: protectedLinkFix, section: 'message', kind: 'fix', field: 'bodyHtml' });
   for (const f of protectedProblems?.notAllowed ?? []) out.push({ text: protectedFieldFix(f), section: 'message', kind: 'fix' });
@@ -145,11 +154,14 @@ export function sendReason(blockers: Blocker[], { fromDirty = false }: { fromDir
   const steps = [status.to === 'busy' && 'wait for your recipients to be checked', todo.length && `add ${join(todo)}`].filter((x): x is string => !!x);
   // "a, and b" after "Then"; "a, then b" when it's the whole sentence.
   const rest = (last: string) => (steps.length > 1 ? `${steps.slice(0, -1).join(', ')}${last}${steps.at(-1)}` : (steps[0] ?? ''));
+  // An upload still being checked (UX-72 uploading, checking): "Wait for the virus check on flu-poster.png."
+  const waitFile = blockers.find((b) => b.section === 'message' && b.kind === 'busy')?.text;
   if (flagged.length) {
     const n = flagged.length;
     const fix = `Fix the ${n === 1 ? 'flagged section' : `${n} flagged sections`} first: ${flagged.map((s) => SECTION_NAMES[s]).join(', ')}.`;
     return steps.length ? `${fix} Then ${rest(', and ')}.` : fix;
   }
+  if (waitFile) return steps.length ? `${waitFile} Then ${rest(', and ')}.` : waitFile;
   if (status.to === 'busy') return `${capitalise(rest(', then '))}.`;
   if (todo.length) return `To send: ${rest(', then ')}.`;
   return null;

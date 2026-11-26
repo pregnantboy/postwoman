@@ -14,6 +14,7 @@ import { Envelope, EnvelopeFrom, EnvelopeTo, FieldText, Stamp } from './Envelope
 import { lastTestLine } from './RunStatus.js';
 import { focusSection } from './sections.js';
 import { dateBounds, inWords, nextMinute, scheduleIso, sgtClock, sgtDateTime, sgtInputs, stampDay, timeError, timeProblem, type TimeProblem } from './when.js';
+import { fileFix } from '../editor/file-status.js';
 
 // The send confirmation (S-051, J5, D-009, D-100, D-101, D-102; envelope/confirm.html 8a-8m,
 // components.md SendConfirmDialog, accessibility.md "Send and status"). Every answer of the send route
@@ -45,6 +46,9 @@ export function blockerLine(b: SendBlocker, filename: string | undefined): [stri
     case 'protected_link_missing': return [protectedLinkFix, 'message'];
     case 'protected_field_not_allowed': return [protectedFieldFix(b.field ?? ''), 'message'];
     case 'fallback_in_attribute': return [attributeFallbackFix(b.fallback ?? '|', b.place ?? 'link', b.label), 'message'];
+    // SA-67 §7: a file still checked, or one that can't be used (another officer's has no name here).
+    case 'file_checking': return [fileFix('pending', b.name)!, 'message'];
+    case 'file_unusable': return [fileFix(b.reason ?? 'not_found', b.name)!, 'message'];
     case 'recipients_needed': return ['Add recipients', 'to'];
     case 'recipients_checking': return ['Recipients are still being checked: wait for checking to finish', 'to'];
     case 'field_missing': return [`Message uses {{${b.field}}}, which isn't in your recipients`, 'to'];

@@ -17,6 +17,7 @@ import {
   LinkIcon,
   ListIcon,
   ListOrderedIcon,
+  PaperclipIcon,
   TableIcon,
   UnderlineIcon,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import type { EditorHandle, Early, RichTextEditor as Rte } from '../editor/RichTextEditor.js';
 import '../editor/editor.css';
+import { attachmentFileId, fileEntry, useFilesVersion } from '../editor/file-status.js';
 import { flaggedImage } from '../editor/flagged-image.js';
 import { textOf, type Blocker } from './blockers.js';
 import { FieldChip } from './Envelope.js';
@@ -191,6 +193,7 @@ export function MessageFields({ fixes }: { fixes: Blocker[] }) {
             labelledBy="msg-body-label"
             describedBy={emptyBody ? 'msg-flag-body' : bodyError ? 'msg-flag-message' : undefined}
             fields={fields}
+            campaignId={draft.id}
           />
         </div>
       )}
@@ -265,6 +268,7 @@ const IDLE: { label: string; glyph: ReactNode; sep?: boolean; wide?: boolean }[]
   { label: 'Decrease indent', glyph: <IndentDecreaseIcon /> },
   { label: 'Link', glyph: <LinkIcon />, sep: true },
   { label: 'Image', glyph: <ImageIcon /> },
+  { label: 'Attach file', glyph: <PaperclipIcon /> }, // S-036: the live editor has it for a campaign
   { label: 'Table', glyph: <TableIcon /> },
 ];
 
@@ -294,7 +298,9 @@ function IdleBody({
   onCommand: (label: string) => void;
   describedBy?: string;
 }) {
-  const body = useMemo(() => drawn(html, known), [html, known]);
+  // Redrawn as uploaded files are checked (S-138, S-036).
+  const files = useFilesVersion();
+  const body = useMemo(() => drawn(html, known), [html, known, files]);
   // React's onBeforeInput isn't the native event (react-dom builds it from keypress, paste and the like),
   // so Delete, cut, undo and spell-check replacements would still edit the DOM: the native one refuses
   // every edit but an IME composing (D-128 (1), SA-43).
@@ -392,8 +398,17 @@ function drawn(html: string, known: string[]): string {
   });
   // A foreign image is the editor's flagged box, never fetched (S-033).
   doc.querySelectorAll('img').forEach((img) => {
-    const flagged = flaggedImage(doc, img.getAttribute('src') ?? '');
+    const flagged = flaggedImage(doc, img.getAttribute('src') ?? '', img.alt);
     if (flagged) img.replaceWith(flagged);
+  });
+  // An attachment link as the editor draws it (extensions.ts Attachments): paperclip, and its check while it runs.
+  doc.querySelectorAll('a[href]').forEach((a) => {
+    const id = attachmentFileId(a.getAttribute('href') ?? '');
+    if (!id) return;
+    const { status } = fileEntry(id);
+    const wait = status === 'pending' || status === 'uploading';
+    a.className = `att${wait ? ' att--wait' : status === 'ready' ? '' : ' att--bad'}`;
+    if (wait) a.after(Object.assign(doc.createElement('span'), { className: 'att-note', textContent: ', checking for viruses…' }));
   });
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];

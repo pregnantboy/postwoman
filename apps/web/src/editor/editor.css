@@ -198,3 +198,62 @@
     border: 2px dashed CanvasText;
   }
 }
+
+/* S-138 (UX-72 uploading, checking): a placeholder until the upload is clean; the URL is never fetched before then. */
+.img-box--wait {
+  display: inline-grid;
+  align-content: center;
+  gap: 0.5rem;
+  width: 20rem;
+  max-width: 100%;
+  height: 10rem;
+  padding: 1rem;
+  border: 1.5px dashed var(--input);
+  border-radius: 4px;
+  color: var(--ink-soft);
+  text-align: center;
+  vertical-align: middle;
+}
+.img-box--wait .bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.img-box--wait .bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+/* S-036 (UX-72 attach-checking, attach-ready, attach-unsupported): an attachment link in the editor and the idle body
+   only. The paperclip and the status words are decorations, never stored: citizens get the plain link (FE-139). */
+.att {
+  font-weight: 600;
+}
+.att::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.15em;
+  background: currentColor;
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6L14 9" fill="none" stroke="black" stroke-width="1.4" stroke-linecap="round"/></svg>') center / contain no-repeat;
+}
+.att--wait {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.att--bad {
+  padding: 0 0.25rem;
+  border: 1.5px dashed var(--danger);
+  border-radius: 4px;
+  background: var(--danger-muted);
+  color: var(--danger);
+}
+.att-note {
+  color: var(--ink-soft);
+}
+

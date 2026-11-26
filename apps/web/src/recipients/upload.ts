@@ -55,10 +55,11 @@ export function sampleCsv(fields: string[], email: string): string {
 }
 
 /**
- * PUTs the file to the presigned URL with progress (fetch can't report upload progress). Content-Type
- * is always text/csv, not file.type: Windows reports .csv as application/vnd.ms-excel (infra.md §1.1).
+ * PUTs the file to the presigned URL with progress (fetch can't report upload progress). A CSV's Content-Type
+ * is always text/csv, not file.type: Windows reports .csv as application/vnd.ms-excel (infra.md §1.1). An editor
+ * upload sends exactly the headers its presign signed (SA-67 §3, IE-60).
  */
-export function putFile(url: string, file: File, onProgress: (pct: number) => void): { done: Promise<void>; cancel: () => void } {
+export function putFile(url: string, file: File, onProgress: (pct: number) => void, headers: Record<string, string> = { 'content-type': 'text/csv' }): { done: Promise<void>; cancel: () => void } {
   const xhr = new XMLHttpRequest();
   const done = new Promise<void>((resolve, reject) => {
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.floor((e.loaded / e.total) * 100));
@@ -67,7 +68,7 @@ export function putFile(url: string, file: File, onProgress: (pct: number) => vo
     xhr.onabort = () => reject(new DOMException('cancelled', 'AbortError'));
   });
   xhr.open('PUT', url);
-  xhr.setRequestHeader('content-type', 'text/csv');
+  for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
   xhr.send(file);
   return { done, cancel: () => xhr.abort() };
 }
