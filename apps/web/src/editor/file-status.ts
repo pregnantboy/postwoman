@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { extensionOf, isUploadedImageSrc, type FileState, type FileStatus } from '@postwoman/contracts';
-import { api } from '../api.js';
+import { api, ApiError } from '../api.js';
 
 // S-138 images and S-036 attachments (SA-67 §5, §6, §10; UX-72): what this tab knows about each uploaded file the
 // message refers to, keyed by the id in its URL. The editor's image boxes, the idle body and the page's blockers read
@@ -71,8 +71,12 @@ async function fetchOne(id: string) {
     const f = await api<FileState>('GET', `/api/files/${id}`);
     // An upload in progress here is newer than the server's pending row.
     if (entries.get(id)?.status !== 'uploading') entries.set(id, { status: f.status, name: f.name, size: f.size });
-  } catch {
-    if (entries.get(id)?.status !== 'uploading') entries.set(id, { status: 'not_found' }); // unknown, or another officer's (SA-67 §7)
+  } catch (err) {
+    if (entries.get(id)?.status === 'uploading') return;
+    // A 404 is an unknown id or another officer's file (SA-67 §7). Anything else (offline, a 5xx) says nothing about
+    // the file: it stays pending and the poll asks again, rather than telling the officer it isn't theirs.
+    if (err instanceof ApiError && err.status === 404) entries.set(id, { status: 'not_found' });
+    else entries.set(id, { ...entries.get(id), status: 'pending' });
   }
 }
 function poll() {

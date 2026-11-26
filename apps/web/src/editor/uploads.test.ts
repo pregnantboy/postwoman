@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api.js';
 import { blockersFor, sectionStatus, sendReason } from '../campaigns/blockers.js';
-import { fileFix, filesIn, imageFileId, setFilesOrigin } from './file-status.js';
+import { fileEntry, fileFix, filesIn, imageFileId, setFilesOrigin } from './file-status.js';
 import { refusal } from './upload.js';
 
 // S-138 images and S-036 attachments in the editor (SA-67 §4, §6.1, §7; UX-72 copy).
+const answers = new Map<string, () => Promise<unknown>>();
+vi.mock('../api.js', async (real) => ({ ...(await real<typeof import('../api.js')>()), api: (_m: string, path: string) => answers.get(path)!() }));
+
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const FILES = 'http://localhost:8333/attachments';
 setFilesOrigin(FILES);
@@ -67,5 +71,22 @@ describe('file blockers on the campaign page (SA-67 §7, UX-72)', () => {
   it('another officer’s file is named only by this officer’s own words', () => {
     const b = blockersFor({ message, recipients, files: [{ label: 'Flu poster', status: 'not_found' }] });
     expect(b.find((x) => x.section === 'message')!.text).toBe('Flu poster isn’t a file you uploaded. Remove it and upload your own copy.');
+  });
+});
+
+describe('what a failed status check means (SA-67 §7)', () => {
+  it('only a 404 is "not your file"; a network or server error stays pending and is asked again', async () => {
+    vi.useFakeTimers();
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    answers.set(`/api/files/${id(1)}`, () => Promise.reject(new ApiError(404, { code: 'not_found', message: '' })));
+    answers.set(`/api/files/${id(2)}`, () => Promise.reject(new ApiError(503, { code: 'unavailable', message: '' })));
+    answers.set(`/api/files/${id(3)}`, () => Promise.reject(new TypeError('Failed to fetch')));
+    for (const n of [1, 2, 3]) fileEntry(id(n));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([1, 2, 3].map((n) => fileEntry(id(n)).status)).toEqual(['not_found', 'pending', 'pending']);
+    answers.set(`/api/files/${id(2)}`, () => Promise.resolve({ id: id(2), kind: 'image', name: 'a.png', size: 1, status: 'ready', publicUrl: '' }));
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(fileEntry(id(2))).toMatchObject({ status: 'ready', name: 'a.png' });
+    vi.useRealTimers();
   });
 });
