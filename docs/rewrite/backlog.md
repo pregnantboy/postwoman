@@ -70,7 +70,7 @@ shrink, cut in this order: S-100, S-092, S-091, S-083, S-038, the digest part of
 |---|---|---|---|---|---|---|
 | S-020 | Campaign list (F-10) | Paged list; search by name; filter by status (draft, scheduled, sending, stopped, sent, halted); sort by created/sent; empty, loading and error states per `ux/wireframes`; the empty state invites the officer to create a first campaign (D-045) | P0 | FE | M 4 | done (Sprint 3) |
 | S-021 | Create campaign (F-11) | Name required; type: email or password-protected email; lands on the Message step | P0 | FE | S 1 | done (Sprint 3) |
-| S-022 | Rename, delete, duplicate (F-12, F-13) | Delete is soft with a confirm naming the campaign; duplicate copies the message only, name "Copy of …"; delete not offered for scheduled or sending campaigns; duplicate dialog says what is copied | P1 | FE | S 2 | done (6ecbf7a6, 97fc0275, e203fb10), designer signed off |
+| S-022 | Rename, delete, duplicate (F-12, F-13) | Delete is soft with a confirm naming the campaign; duplicate copies the message only, name "Copy of …"; delete not offered for scheduled or sending campaigns; duplicate dialog says what is copied | P1 | FE | S 2 | done (fc101def, 9cee8542, e203fb10, 6ecbf7a6, 97fc0275), designer signed off |
 | S-023 | Auto-save drafts and free step navigation (F-14) | Changes save without a modal; officer can open any step; "Review and send" lists every blocker with a link (J5) | P0 | FE | M 5 | done (Sprint 3) |
 
 ## E3. Message composition (J2, J6)
