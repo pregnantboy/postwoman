@@ -37,7 +37,7 @@ export function EnvelopeTo({ count, children, size = 'sheet', unit }: { count: n
         <strong className={`block leading-none font-bold tracking-tight tabular-nums ${size === 'page' ? 'text-5xl max-sm:text-4xl' : 'text-4xl'}`}>
           {count.toLocaleString('en')} <small className="text-xl font-semibold">{count === 1 ? 'recipient' : 'recipients'}{unit && ` ${unit}`}</small>
         </strong>{' '}
-        <div className="mt-2 border-t border-brand-kraft-rule pt-2 text-ink-soft">{children}</div>
+        {children && <div className="mt-2 border-t border-brand-kraft-rule pt-2 text-ink-soft">{children}</div>}
       </dd>
     </dl>
   );

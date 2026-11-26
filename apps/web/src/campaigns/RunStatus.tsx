@@ -318,12 +318,13 @@ export function RunStatusPage() {
                     <dt className="text-sm text-ink-soft">To</dt>
                     <dd className="m-0">
                       <strong className="block text-5xl leading-none font-bold tracking-tight max-sm:text-4xl">Nobody</strong>{' '}
-                      <span className="mt-2 block border-t border-brand-kraft-rule pt-2 text-ink-soft">{review?.filename}, nobody left to send to</span>
+                      <span className="mt-2 block border-t border-brand-kraft-rule pt-2 text-ink-soft">{review?.filename ? `${review.filename}, nobody left to send to` : 'Nobody left to send to'}</span>
                     </dd>
                   </dl>
                 ) : (
                   <EnvelopeTo size="page" count={r && run.status !== 'materialising' ? r.total : (review?.counts.willReceive ?? 0)}>
-                    {list ? `from the list ${review?.filename}` : `from ${review?.filename}`}
+                    {/* No file name (the review didn't load): no "from" line rather than a placeholder. */}
+                    {review?.filename && (list ? `from the list ${review.filename}` : `from ${review.filename}`)}
                   </EnvelopeTo>
                 )}
                 {run && look && (

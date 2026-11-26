@@ -174,3 +174,18 @@ test("S-064: a failed refresh stops the loop until a refresh works (9c)", async 
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect.poll(() => shown(page)).toMatch(MOVING);
 });
+
+test('the envelope drops its "from" line when the file name is unknown, and names the file when it is', async ({ page }) => {
+  await sending(page); // the recipients requests answer 404 here
+  const to = page.getByRole('region', { name: 'What you sent' }).first();
+  await expect(to).toContainText('3 recipients');
+  await expect(to).not.toContainText('undefined');
+  await expect(to).not.toContainText(/\bfrom\b/);
+
+  await page.route('/api/campaigns/7/recipients', (r) => r.fulfill({ json: { target: { type: 'import' }, ready: { id: 1, filename: 'flu-oct.csv', status: 'ready' }, pending: null, fields: [] } }));
+  await page.route('/api/campaigns/7/recipients/review', (r) =>
+    r.fulfill({ json: { importId: 1, filename: 'flu-oct.csv', rowCount: 3, keepDuplicates: false, counts: { willReceive: 3, invalid: 0, duplicate: 0, unsubscribed: 0, blacklisted: 0 }, fields: [], otherColumns: [], invalidRows: [], firstRows: [] } }),
+  );
+  await page.reload();
+  await expect(to).toContainText('from flu-oct.csv');
+});
