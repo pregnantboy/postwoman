@@ -10,6 +10,7 @@ import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
 import { ControlSheet, Failed, Primary } from './RunControl.js';
 import { SentLetter } from './RunStatus.js';
 import { dateBounds, inWords, runAt, scheduleIso, sgtClock, sgtDateTime, sgtDay, sgtInputs, timeError, timeProblem } from './when.js';
+import { TitleWithRename } from './RenameDialog.js';
 
 // A scheduled campaign's page (S-054; status.html scheduled, scheduled-list, reschedule, reschedule-past, cancel-confirm,
 // cancel-failed; SA-60 §4, §6). It reads the campaign, not the run: no run exists until the start (L16). Once the time
@@ -69,7 +70,9 @@ export function ScheduledPage() {
         Back to campaigns
       </Link>
       <div className="mt-3 mb-6">
-        <PageHeading>{draft.name}</PageHeading>
+        <TitleWithRename>
+          <PageHeading>{draft.name}</PageHeading>
+        </TitleWithRename>
       </div>
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-8">

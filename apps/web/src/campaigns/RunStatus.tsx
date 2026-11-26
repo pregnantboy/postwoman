@@ -16,6 +16,8 @@ import { RETENTION_WORDS } from './retention.js';
 import { dayWords } from './Singpass.js';
 import { Opened } from './Opened.js';
 import { Letter } from './Preview.js';
+import { TitleWithRename } from './RenameDialog.js';
+import { Retry } from './Retry.js';
 import { ResumeDialog, StopDialog, type ControlOutcome } from './RunControl.js';
 import type { LateNote } from './Scheduled.js';
 
@@ -310,7 +312,9 @@ export function RunStatusPage() {
         Back to campaigns
       </Link>
       <div className="mt-3 mb-6">
-        <PageHeading>{draft.name}</PageHeading>
+        <TitleWithRename>
+          <PageHeading>{draft.name}</PageHeading>
+        </TitleWithRename>
       </div>
 
       {!run && !failedAt && <p className="mb-8 text-muted-foreground">Loading sending status…</p>}
@@ -431,6 +435,7 @@ export function RunStatusPage() {
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
                     {phase === 'stopped' && resumeButton('default')}
                     {download}
+                    {phase === 'sent' && <Retry run={run} onDone={settled} focusAfter={takeFocus} />}
                     {(phase === 'halting' || phase === 'halted') && resumeButton('outline')}
                   </div>
                   {run.report.until && <p className="text-sm text-muted-foreground">Available until {day(run.report.until)}</p>}
@@ -641,7 +646,10 @@ function SyncLine({ run, phase, failedAt, refreshing, refresh }: { run: Campaign
       ? `Couldn't refresh at ${seconds(new Date(failedAt).toISOString())} SGT.${run ? ` Showing numbers from ${seconds(run.asOf)} SGT.` : ''} Retrying…`
       : `${phase === 'sent' ? 'Results can take a few hours to arrive. ' : ''}Updates every ${pace === SENT_POLL_MS ? 'minute' : '5 seconds'}. Updated ${seconds(run!.asOf)} SGT`;
   return (
-    <p className={`grid grid-cols-[auto_auto_auto] items-center justify-start gap-x-3 gap-y-2 py-1 text-sm max-sm:grid-cols-[auto_minmax(0,1fr)] ${failedAt !== null ? 'text-foreground' : 'text-muted-foreground'}`}>
+    <p className={`grid grid-cols-[auto_auto_auto] items-center justify-start gap-x-3 gap-y-2 text-sm max-sm:grid-cols-[auto_minmax(0,1fr)] ${
+        // 9c, firstfail: the error note box (status.html .note--error), so the numbers read as maybe stale.
+        failedAt !== null ? 'rounded-md border border-danger-border bg-danger-muted px-3 py-2 text-foreground' : 'py-1 text-muted-foreground'
+      }`}>
       {failedAt !== null ? <TriangleAlertIcon className="size-4 text-danger" aria-hidden="true" /> : <RefreshCwIcon className="size-4" aria-hidden="true" />}
       <span>{text}</span>
       <Button

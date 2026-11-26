@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleAlertIcon } from 'lucide-react';
 import { CAMPAIGN_NAME_MAX } from '@postwoman/contracts';
 import { Field } from '@/components/field';
@@ -94,5 +94,22 @@ export function RenameDialog({ open, onClose }: { open: boolean; onClose: () => 
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The status and scheduled pages' title with Rename beside it (UX-72 status.html; D-164 Q-A6: rename in every state,
+ * legacy parity, campaign.routes.ts:76-81). Beside the h1, not in it, so the heading's name is only the campaign's.
+ */
+export function TitleWithRename({ children }: { children: ReactNode }) {
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {children}
+      <Button type="button" variant="ghost" size="sm" aria-label="Rename campaign" onClick={() => setRenaming(true)}>
+        Rename
+      </Button>
+      <RenameDialog open={renaming} onClose={() => setRenaming(false)} />
+    </div>
   );
 }
