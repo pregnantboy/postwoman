@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { CampaignListItem, CampaignRunStatus } from '@postwoman/contracts';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // FE-140: the campaign list's Actions menu, Duplicate and Delete (S-022; list.html menu, menu-locked, menu-stopping,
 // dup, delete, delete-sent, delete-stopped, delete-failed, deleted),
@@ -28,9 +28,11 @@ async function axe(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('iframe').analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((x) => x.target.join(' ')).join(', ')}`)).toEqual([]);
 }
-async function shot(page: Page, name: string) {
+/** `at`: scrolled into view at 320, for a menu low on the page. */
+async function shot(page: Page, name: string, at?: Locator) {
   await axe(page);
   await page.setViewportSize({ width: 320, height: 900 });
+  await at?.scrollIntoViewIfNeeded();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name} reflows at 320 px` }).toBe(320);
   if (process.env.SCREENSHOTS) {
     mkdirSync('ux-review', { recursive: true });
@@ -82,6 +84,11 @@ test('the Actions menu: Duplicate and Delete, keys, and Delete held for sending,
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
   await expect(menu.getByRole('menuitem', { name: 'Delete' })).not.toHaveAttribute('aria-disabled');
+  await page.keyboard.press('Escape');
+  await expect(draft).toBeFocused();
+  // Opened by a click, the menu starts on Duplicate (list.html menu).
+  await draft.click();
+  await expect(menu.getByRole('menuitem', { name: 'Duplicate' })).toBeFocused();
   await shot(page, 'menu');
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
@@ -99,7 +106,10 @@ test('the Actions menu: Duplicate and Delete, keys, and Delete held for sending,
     await del.dispatchEvent('click'); // aria-disabled: Playwright won't click it, a person can
     await expect(page.getByRole('alertdialog')).toBeHidden();
     if (name === 'Polling day notice') await shot(page, 'menu-locked');
-    if (name === 'Polling station change') await shot(page, 'menu-stopping');
+    if (name === 'Polling station change') {
+      await expect(page.getByRole('row').filter({ hasText: 'Polling station change' }).getByText('Stopping', { exact: true })).toBeVisible(); // the chip agrees with the menu
+      await shot(page, 'menu-stopping', del);
+    }
     await page.keyboard.press('Escape');
   }
 });

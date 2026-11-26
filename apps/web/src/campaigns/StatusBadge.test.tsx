@@ -23,6 +23,10 @@ describe('StatusBadge (D-110 (3a), D-117 (1))', () => {
     expect(word(html('stopped', true))).toBe('Stopped');
   });
 
+  it('a stopped or halted campaign whose stop job is still finishing reads Stopping, live (S-022, D-167)', () => {
+    for (const status of ['stopped', 'halted'] as const) expect(word(renderToStaticMarkup(<StatusBadge status={status} problems={null} stopping />))).toBe('Stopping');
+  });
+
   it('every icon is hidden from screen readers; the word carries the status', () => {
     for (const p of [true, false]) expect(html('sent', p)).toMatch(/<svg[^>]*aria-hidden="true"/);
     expect(html('sending', null)).not.toMatch(/<svg/); // list.html: no icon on Sending

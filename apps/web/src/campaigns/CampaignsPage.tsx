@@ -7,7 +7,7 @@ import {
   type CampaignSort,
   type CampaignStatusFilter,
 } from '@postwoman/contracts';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, IdCardIcon, InfoIcon, PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription, alertVariants } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -277,13 +277,13 @@ export function CampaignsPage() {
                     {/* F2: the campaign's type under its name (ADR 0006; the create dialog offers it from S-144). */}
                     {c.kind === 'singpass' && (
                       <span className="mt-0.5 flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
-                        <LockIcon className="size-3.5" aria-hidden="true" />
+                        <IdCardIcon className="size-3.5" aria-hidden="true" />
                         Singpass-verified email
                       </span>
                     )}
                   </th>
                   <td role="cell" className={cn(th, 'max-sm:col-start-2 max-sm:row-start-1')}>
-                    <StatusBadge status={c.status} problems={c.problems} />
+                    <StatusBadge status={c.status} problems={c.problems} stopping={c.stopping} />
                   </td>
                   <td role="cell" className={cn(th, 'text-sm text-muted-foreground max-sm:col-span-2')}>
                     <Prefix>Created </Prefix>

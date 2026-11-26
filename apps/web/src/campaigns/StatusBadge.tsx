@@ -14,7 +14,9 @@ export const STATUS_LABEL: Record<CampaignStatus, string> = {
   sent: 'Sent',
 };
 
-export function StatusBadge({ status, problems }: { status: CampaignStatus; problems: boolean | null }) {
+export function StatusBadge({ status, problems, stopping = false }: { status: CampaignStatus; problems: boolean | null; stopping?: boolean }) {
+  // Stopped or halted while the stop job finishes (S-022, D-167): live "Stopping", as the row's menu says (list.html).
+  if (stopping) return <Badge variant="progress">Stopping</Badge>;
   if (status === 'sent' && problems) {
     return (
       <Badge variant="warning">
