@@ -81,7 +81,7 @@ function DuplicateDialog({ campaign, onClose }: { campaign: CampaignListItem; on
             <dd className="text-ink-soft">Sender, subject, preview text and message{singpass && ', and that it’s Singpass-verified'}</dd>
             <dt className="font-semibold">Not copied</dt>
             <dd className="text-ink-soft">
-              {singpass ? 'Recipients and the private message, which Postman never stored. Write it again in the copy.' : 'Recipients, schedule and test'}
+              {singpass ? 'Recipients and the private message. Write the private message again in the copy, and upload the file again.' : 'Recipients, schedule and test'}
             </dd>
           </dl>
           {failed && (

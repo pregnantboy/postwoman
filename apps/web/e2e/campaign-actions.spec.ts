@@ -130,7 +130,7 @@ test('Duplicate a Singpass-verified campaign says the private message isn’t co
   await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   const dialog = page.getByRole('dialog', { name: 'Duplicate campaign' });
   await expect(dialog).toContainText('and that it’s Singpass-verified');
-  await expect(dialog).toContainText('Recipients and the private message, which Postman never stored. Write it again in the copy.');
+  await expect(dialog).toContainText('Recipients and the private message. Write the private message again in the copy, and upload the file again.');
   await shot(page, 'dup-singpass');
   await page.keyboard.press('Escape');
   await expect(menuFor(page, 'Payslip, Nov 2026')).toBeFocused();
