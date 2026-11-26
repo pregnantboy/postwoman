@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { reportFilename, type CampaignRunStatus, type EmailPreview, type LastTest } from '@postwoman/contracts';
-import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, OctagonPauseIcon, SendIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
+import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, OctagonPauseIcon, RefreshCwIcon, SendIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { api, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { useSiteLinks } from '../contact.js';
@@ -42,6 +43,12 @@ export const phaseOf = (r: CampaignRunStatus): Phase => {
   }
 };
 const HELD = new Set<Phase>(['stopping', 'stopped', 'halting', 'halted']);
+
+/** How often to poll: 5 s until finished (Sent, or Stopped or Halted with the stop job done), then 60 s for 24 h, then never. */
+const paceOf = (r: CampaignRunStatus): number | null => {
+  if (!r.finishedAt || (r.status !== 'done' && r.status !== 'stopped' && r.status !== 'halted')) return SENDING_POLL_MS;
+  return Date.parse(r.asOf) - Date.parse(r.finishedAt) > SENT_POLL_FOR_MS ? null : SENT_POLL_MS;
+};
 
 /** Recipients skipped when sending started: unsubscribed or blacklisted since Review ("Not sent to", D-155 (3)). */
 const skippedOf = (r: CampaignRunStatus) => r.counts.skippedBlacklisted + r.counts.skippedUnsubscribed;
@@ -153,21 +160,17 @@ function useRun(campaignId: number, announce: (text: string) => void) {
   const [run, setRun] = useState<CampaignRunStatus | null>(null);
   const [failedAt, setFailedAt] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [refreshing, setRefreshing] = useState(false); // a Refresh the officer pressed, until its poll answers (S-065)
   const last = useRef<CampaignRunStatus | null>(null);
   const failing = useRef(false);
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let busy = false;
-    // Finished (Sent, or Stopped or Halted with the stop job done): the slow pace for 24 h, for late results.
-    const pace = () => {
-      const r = last.current;
-      if (!r || !r.finishedAt || (r.status !== 'done' && r.status !== 'stopped' && r.status !== 'halted')) return SENDING_POLL_MS;
-      return Date.parse(r.asOf) - Date.parse(r.finishedAt) > SENT_POLL_FOR_MS ? null : SENT_POLL_MS;
-    };
+    const pace = () => (last.current ? paceOf(last.current) : SENDING_POLL_MS);
     const poll = async () => {
       clearTimeout(timer);
-      if (busy || document.hidden || (last.current && pace() === null)) return;
+      if (busy || document.hidden || (last.current && pace() === null)) return setRefreshing(false);
       busy = true;
       try {
         const r = await api<CampaignRunStatus>('GET', `/api/campaigns/${campaignId}/run`);
@@ -185,6 +188,7 @@ function useRun(campaignId: number, announce: (text: string) => void) {
         setFailedAt(Date.now());
       } finally {
         busy = false;
+        if (live) setRefreshing(false);
       }
       const wait = pace();
       if (live && wait !== null) timer = setTimeout(() => void poll(), wait);
@@ -198,7 +202,12 @@ function useRun(campaignId: number, announce: (text: string) => void) {
       document.removeEventListener('visibilitychange', shown);
     };
   }, [campaignId, refresh]);
-  return { run, failedAt, refreshNow: () => setRefresh((x) => x + 1) };
+  return {
+    run,
+    failedAt,
+    refreshing,
+    refreshNow: (byHand = false) => (setRefreshing(byHand), setRefresh((x) => x + 1)),
+  };
 }
 
 const seconds = (iso: string) =>
@@ -220,7 +229,7 @@ export function RunStatusPage() {
   const { message } = draft; // what was sent, never edits left in this browser
   const { user } = useSignedIn();
   const { feedbackUrl, contactUrl } = useSiteLinks();
-  const { run, failedAt, refreshNow } = useRun(draft.id, announce);
+  const { run, failedAt, refreshing, refreshNow } = useRun(draft.id, announce);
   const review = recipients.review;
   const phase = run ? phaseOf(run) : null;
   const look = run && lookOf(run);
@@ -237,7 +246,6 @@ export function RunStatusPage() {
     if (late) announce(late === 'cancel' ? 'Sending started before your cancel reached us.' : 'Sending started before your new time reached us.');
   }, [run, state, late, announce]);
   const held = phase !== null && HELD.has(phase);
-  const live = phase === 'starting' || phase === 'sending' || phase === 'stopping' || phase === 'halting';
   const deleted = run?.report.deletedAt ?? null;
   const reportOk = !deleted && (phase === 'sent' || phase === 'stopped' || phase === 'halting' || phase === 'halted');
   const list = review?.listId != null;
@@ -347,7 +355,7 @@ export function RunStatusPage() {
               )}
             </section>
           )}
-          {!run && failedAt && <RefreshFailed at={failedAt} refreshNow={refreshNow} />}
+          {!run && failedAt && <SyncLine run={null} phase={null} failedAt={failedAt} refreshing={refreshing} refresh={() => refreshNow(true)} />}
 
           {run && r && (
             <section aria-labelledby="run-h" className="space-y-2">
@@ -439,9 +447,8 @@ export function RunStatusPage() {
               )}
               {/* UX-75 9d: everyone sent, so the postie has stopped at the end of the full bar (the still). */}
               {phase === 'sent' && r.sentTo === r.total && <Ride value={r.total} max={r.total} moving={false} label={`${n(r.total)} of ${n(r.total)} done`} />}
-              {phase === 'sent' && <p className="text-sm text-muted-foreground">Results can arrive for a few hours, so numbers may still change.</p>}
               {phase === 'none' && <p>Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>}
-              {failedAt && <RefreshFailed at={failedAt} from={run.asOf} refreshNow={refreshNow} />}
+              <SyncLine run={run} phase={phase} failedAt={failedAt} refreshing={refreshing} refresh={() => refreshNow(true)} />
             </section>
           )}
 
@@ -538,13 +545,6 @@ export function RunStatusPage() {
                   <dd>{sameDay(run.startedAt, run.stoppedAt!) ? `${clock(Date.parse(run.stoppedAt!))} SGT` : `${dateTime(run.stoppedAt!)} SGT`}</dd>
                 </>
               )}
-              {/* Only while it moves: once finished, the postmark has the time (D-156 rule 1). */}
-              {live && (
-                <>
-                  <dt>Updated</dt>
-                  <dd>{seconds(run.asOf)} SGT</dd>
-                </>
-              )}
             </dl>
           )}
           {(phase === 'sent' || phase === 'none' || phase === 'stopped' || phase === 'halted') && feedbackUrl && (
@@ -626,14 +626,34 @@ export function SentLetter({ deleted, title = 'What you sent' }: { deleted: bool
   );
 }
 
-/** A failed poll (9c): the numbers stay, with when they're from, and the poll keeps retrying. */
-function RefreshFailed({ at, from, refreshNow }: { at: number; from?: string; refreshNow: () => void }) {
+/**
+ * S-065 (UX-70): one line under the run says how often the page updates and when it last did, with Refresh. A failed
+ * poll (9c, firstfail) takes the same slot and keeps the numbers. Not a live region: the status paragraph announces state
+ * changes only (D-102), and a failed poll's "Couldn't refresh. Retrying." is announced by the poller. Gone for Nobody
+ * (9f), after the 24 h of late results, and once the report is deleted. The button stays one element in every state, so
+ * focus stays on it while it reads "Refreshing…".
+ */
+function SyncLine({ run, phase, failedAt, refreshing, refresh }: { run: CampaignRunStatus | null; phase: Phase | null; failedAt: number | null; refreshing: boolean; refresh: () => void }) {
+  const pace = run && paceOf(run);
+  if (failedAt === null && (!run || phase === 'none' || pace === null || run.report.deletedAt)) return null;
+  const text =
+    failedAt !== null
+      ? `Couldn't refresh at ${seconds(new Date(failedAt).toISOString())} SGT.${run ? ` Showing numbers from ${seconds(run.asOf)} SGT.` : ''} Retrying…`
+      : `${phase === 'sent' ? 'Results can take a few hours to arrive. ' : ''}Updates every ${pace === SENT_POLL_MS ? 'minute' : '5 seconds'}. Updated ${seconds(run!.asOf)} SGT`;
   return (
-    <p className="flex flex-wrap items-center gap-2 text-sm text-warning">
-      <TriangleAlertIcon className="size-4" aria-hidden="true" />
-      Couldn't refresh at {seconds(new Date(at).toISOString())} SGT.{from && ` Showing numbers from ${seconds(from)} SGT.`} Retrying…
-      <Button type="button" variant="outline" size="sm" onClick={refreshNow}>
-        Refresh now
+    <p className={`grid grid-cols-[auto_auto_auto] items-center justify-start gap-x-3 gap-y-2 py-1 text-sm max-sm:grid-cols-[auto_minmax(0,1fr)] ${failedAt !== null ? 'text-foreground' : 'text-muted-foreground'}`}>
+      {failedAt !== null ? <TriangleAlertIcon className="size-4 text-danger" aria-hidden="true" /> : <RefreshCwIcon className="size-4" aria-hidden="true" />}
+      <span>{text}</span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="justify-self-start max-sm:col-start-2 aria-disabled:cursor-progress"
+        aria-disabled={refreshing || undefined}
+        onClick={() => !refreshing && refresh()}
+      >
+        {refreshing && <Spinner />}
+        {refreshing ? 'Refreshing…' : 'Refresh'}
       </Button>
     </p>
   );

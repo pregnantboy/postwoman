@@ -104,7 +104,7 @@ test('Stopping polls every 5 s; once Stopped it slows to every 60 s, like Sent (
 });
 
 // FE-124: pinned before S-065 folds this state into the auto-update line.
-test("a failed poll keeps the numbers and the 5 s pace; Refresh now polls at once and clears it, then the pace goes on", async ({ page }) => {
+test("a failed poll keeps the numbers and the 5 s pace; Refresh polls at once and clears it, then the pace goes on", async ({ page }) => {
   const { run, polls } = await sending(page);
   run.fail = true;
   await after(page, polls, 5_000, 2);
@@ -115,7 +115,7 @@ test("a failed poll keeps the numbers and the 5 s pace; Refresh now polls at onc
   await after(page, polls, 5_000, 3);
 
   run.fail = false;
-  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect.poll(() => polls.length).toBe(4);
   await expect(note).toBeHidden();
   await after(page, polls, 4_900, 4);
@@ -171,7 +171,7 @@ test("S-064: a failed refresh stops the loop until a refresh works (9c)", async 
   await after(page, polls, 5_000, 2);
   await expect.poll(() => shown(page)).toMatch(STILL);
   run.fail = false;
-  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect.poll(() => shown(page)).toMatch(MOVING);
 });
 
@@ -188,4 +188,44 @@ test('the envelope drops its "from" line when the file name is unknown, and name
   );
   await page.reload();
   await expect(to).toContainText('from flu-oct.csv');
+});
+
+// S-065 (UX-70): one line under the run says the page updates itself and when it last did, with Refresh.
+const sync = (page: Page) => page.getByText(/Updates every/);
+
+test('S-065: the sync line says the pace: every 5 seconds while Sending, every minute after Sent, gone after 24 h', async ({ page }) => {
+  const { run, polls } = await sending(page);
+  await expect(sync(page)).toHaveText('Updates every 5 seconds. Updated 10:00:00 am SGT');
+  await after(page, polls, 5_000, 2);
+  await expect(sync(page)).toHaveText('Updates every 5 seconds. Updated 10:00:05 am SGT');
+  await expect(page.getByRole('term').filter({ hasText: 'Updated' }), 'the time is said once').toHaveCount(0);
+
+  run.status = 'done';
+  run.finishedAt = iso(T0 + 10_000);
+  await after(page, polls, 5_000, 3);
+  await expect(sync(page)).toHaveText('Results can take a few hours to arrive. Updates every minute. Updated 10:00:10 am SGT');
+  await expect(page.getByText('numbers may still change')).toHaveCount(0);
+
+  run.asOf = iso(T0 + 10_000 + 24 * 3_600_000 + 1);
+  await after(page, polls, 60_000, 4);
+  await expect(sync(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(0);
+});
+
+test('S-065: Refresh polls at once; Refreshing… keeps focus, ignores clicks, is silent, and the ride keeps moving', async ({ page }) => {
+  const { polls } = await sending(page);
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('/api/campaigns/7/run', async (r) => (await held, r.fallback()));
+  const button = page.getByRole('button', { name: 'Refresh', exact: true });
+  await button.click();
+  const busy = page.getByRole('button', { name: 'Refreshing…' });
+  await expect(busy).toHaveAttribute('aria-disabled', 'true');
+  await expect(busy).toBeFocused();
+  await busy.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
+  await expect.poll(() => shown(page)).toMatch(MOVING);
+  release();
+  await expect(button).toBeFocused();
+  await expect.poll(() => polls.length).toBe(2); // the one Refresh, not the ignored click
+  await expect(page.locator('p[role="status"]').first()).toHaveText('');
 });

@@ -162,7 +162,7 @@ test('a sending campaign shows "Started …" in the list, and its Message view l
   await expect(banner(page)).toHaveText('Starting…');
 });
 
-test('a failed poll keeps the numbers and offers Refresh now (9c)', async ({ page }) => {
+test('a failed poll keeps the numbers and offers Refresh (9c)', async ({ page }) => {
   await signIn(page);
   const { id, runId } = await sentCampaign(page, 'Refresh failed');
   sql(`UPDATE campaign_runs SET status = 'running', recipient_count = 3 WHERE id = ${runId};
@@ -177,6 +177,6 @@ test('a failed poll keeps the numbers and offers Refresh now (9c)', async ({ pag
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: `${dir}/fe56-refresh-failed-1280x720.png` });
   await page.unroute('**/api/campaigns/*/run');
-  await page.getByRole('button', { name: 'Refresh now' }).click();
-  await expect(page.getByRole('term').filter({ hasText: 'Updated' })).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByText(/^Updates every 5 seconds\. Updated .* SGT$/)).toBeVisible();
 });
