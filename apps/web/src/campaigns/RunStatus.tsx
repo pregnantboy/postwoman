@@ -10,6 +10,7 @@ import { useSiteLinks } from '../contact.js';
 import { PageHeading } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
 import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { Ride } from './Ride.js';
 import { RETENTION_WORDS } from './retention.js';
 import { dayWords } from './Singpass.js';
 import { Opened } from './Opened.js';
@@ -385,14 +386,8 @@ export function RunStatusPage() {
               )}
               {phase === 'sending' && (
                 <>
-                  <progress
-                    className="h-2 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
-                    value={r.done}
-                    max={Math.max(r.total, 1)}
-                    aria-label="Sending progress"
-                  >
-                    {n(r.done)} of {n(r.total)} done
-                  </progress>
+                  {/* S-064: the postie rides the bar only while it's true: sending, the last refresh worked, no dialog over it. */}
+                  <Ride value={r.done} max={r.total} moving={!failedAt && dialog === null} label={`${n(r.done)} of ${n(r.total)} done`} />
                   <p>You can leave this page. Sending carries on.</p>
                   <div className="mt-1 flex flex-wrap items-center gap-3">
                     <Button type="button" variant="outline" onClick={() => open('stop')}>
@@ -441,6 +436,8 @@ export function RunStatusPage() {
               {deleted && (
                 <p className="text-sm text-muted-foreground">The report and recipient details were deleted on {day(deleted)}, 30 days after sending. The counts below stay.</p>
               )}
+              {/* UX-75 9d: everyone sent, so the postie has stopped at the end of the full bar (the still). */}
+              {phase === 'sent' && r.sentTo === r.total && <Ride value={r.total} max={r.total} moving={false} label={`${n(r.total)} of ${n(r.total)} done`} />}
               {phase === 'sent' && <p className="text-sm text-muted-foreground">Results can arrive for a few hours, so numbers may still change.</p>}
               {phase === 'none' && <p>Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>}
               {failedAt && <RefreshFailed at={failedAt} from={run.asOf} refreshNow={refreshNow} />}

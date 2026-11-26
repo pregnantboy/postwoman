@@ -121,3 +121,56 @@ test("a failed poll keeps the numbers and the 5 s pace; Refresh now polls at onc
   await after(page, polls, 4_900, 4);
   await after(page, polls, 100, 5);
 });
+
+// S-064 (UX-75, D-198): the postie rides the bar only while sending is moving; it can be paused (WCAG 2.2.2), and
+// reduced motion, a failed refresh and Sent all show the still drawing.
+const rider = (page: Page) => page.locator('.rider-art img');
+const shown = (page: Page) => rider(page).evaluate((img: HTMLImageElement) => img.currentSrc.split('/').pop()!);
+const MOVING = /^ride-loop-[\w-]+\.svg$/;
+const STILL = /^ride-loop-still-[\w-]+\.svg$/;
+
+test('S-064: the loop rides while Sending; Pause swaps in the still, keeps focus and lasts the session; Sent is still', async ({ page }) => {
+  const { run, polls } = await sending(page);
+  await expect.poll(() => shown(page)).toMatch(MOVING);
+  const toggle = page.getByRole('button', { name: 'Pause animation' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  const play = page.getByRole('button', { name: 'Play animation' });
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(play).toBeFocused();
+  await expect.poll(() => shown(page)).toMatch(STILL);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play animation' })).toBeVisible();
+  await expect.poll(() => shown(page)).toMatch(STILL);
+  await page.getByRole('button', { name: 'Play animation' }).click();
+  await expect.poll(() => shown(page)).toMatch(MOVING);
+
+  run.status = 'done';
+  run.finishedAt = iso(T0 + 10_000);
+  await after(page, polls, 5_000, polls.length + 1);
+  await expect(page.getByRole('heading', { level: 2, name: 'Sent to 3 of 3' })).toBeVisible();
+  await expect.poll(() => shown(page)).toMatch(STILL);
+  await expect(page.getByRole('button', { name: /animation$/ })).toHaveCount(0);
+  // At the end of a full bar the drawing stays inside the page at 320 px.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('S-064: under reduced motion the still shows and there is nothing to pause', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await sending(page);
+  await expect.poll(() => shown(page)).toMatch(STILL);
+  await expect(page.getByRole('button', { name: /animation$/ })).toHaveCount(0);
+  await expect(page.locator('.rider-art')).toHaveAttribute('aria-hidden', 'true');
+});
+
+test("S-064: a failed refresh stops the loop until a refresh works (9c)", async ({ page }) => {
+  const { run, polls } = await sending(page);
+  await expect.poll(() => shown(page)).toMatch(MOVING);
+  run.fail = true;
+  await after(page, polls, 5_000, 2);
+  await expect.poll(() => shown(page)).toMatch(STILL);
+  run.fail = false;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect.poll(() => shown(page)).toMatch(MOVING);
+});
