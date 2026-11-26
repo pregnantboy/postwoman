@@ -16,7 +16,7 @@ export function refusal(kind: FileKind, file: File): string | null {
     if (!(file.type in IMAGE_TYPES)) return `${file.name} isn’t a PNG, JPEG or GIF.`;
     if (file.size > IMAGE_MAX_BYTES) return `${file.name} is ${fileSize(file.size)}. Images can be up to 5 MB.`;
   } else {
-    if (!(ATTACHMENT_EXTENSIONS as readonly string[]).includes(extensionOf(file.name))) return `${file.name} can’t be attached.`;
+    if (!(ATTACHMENT_EXTENSIONS as readonly string[]).includes(extensionOf(file.name))) return `${file.name} can’t be attached. Attach a PDF, Office, image, CSV or text file.`;
     if (file.size > ATTACHMENT_MAX_BYTES) return `${file.name} is ${fileSize(file.size)}. Attachments can be up to 50 MB.`;
   }
   if (file.size === 0) return `${file.name} is empty.`;

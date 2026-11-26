@@ -35,6 +35,7 @@ describe('uploaded files in the body', () => {
     expect(fileFix('wrong_type', 'photo.jpg')).toBe('photo.jpg isn’t really a JPEG. Remove it and upload the real file.');
     expect(fileFix('not_found', 'clinic-map.pdf')).toBe('clinic-map.pdf isn’t a file you uploaded. Remove it and upload your own copy.');
     expect(fileFix('not_found', '')).toBe('This file isn’t one you uploaded. Remove it and upload your own copy.');
+    expect(fileFix('removed', 'flu-poster.png')).toBe('flu-poster.png was removed by Postman and can’t be used. Remove it from the message.'); // D-205
     expect(fileFix('ready', 'x.png')).toBeNull();
   });
 
@@ -43,8 +44,8 @@ describe('uploaded files in the body', () => {
     expect(refusal('image', file('flu-poster.png', 'image/png', 7.2 * 1024 * 1024))).toBe('flu-poster.png is 7.2 MB. Images can be up to 5 MB.');
     expect(refusal('image', file('flu-poster.webp', 'image/webp', 1000))).toBe('flu-poster.webp isn’t a PNG, JPEG or GIF.');
     expect(refusal('image', file('logo.svg', 'image/svg+xml', 1000))).toBe('logo.svg isn’t a PNG, JPEG or GIF.');
-    expect(refusal('attachment', file('clinic-map.zip', 'application/zip', 1000))).toBe('clinic-map.zip can’t be attached.');
-    expect(refusal('attachment', file('plan.dgn', '', 1000))).toBe('plan.dgn can’t be attached.');
+    expect(refusal('attachment', file('clinic-map.zip', 'application/zip', 1000))).toBe('clinic-map.zip can’t be attached. Attach a PDF, Office, image, CSV or text file.');
+    expect(refusal('attachment', file('plan.dgn', '', 1000))).toBe('plan.dgn can’t be attached. Attach a PDF, Office, image, CSV or text file.');
     expect(refusal('attachment', file('site-video.wmv', 'video/x-ms-wmv', 64 * 1024 * 1024))).toBe('site-video.wmv is 64.0 MB. Attachments can be up to 50 MB.');
     expect(refusal('attachment', file('clinic-map.pdf', 'application/pdf', 50 * 1024 * 1024))).toBeNull();
     expect(refusal('image', file('flu-poster.png', 'image/png', 5 * 1024 * 1024))).toBeNull();

@@ -10,6 +10,7 @@ import {
   BoldIcon,
   BracesIcon,
   CheckIcon,
+  CircleAlertIcon,
   ChevronDownIcon,
   ImageIcon,
   IndentDecreaseIcon,
@@ -335,6 +336,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
       )}
       {campaignId && !readOnly && uploadError && (
         <p role="alert" className="flex items-start gap-1.5 px-10 pt-3 text-sm font-semibold text-danger max-sm:px-4">
+          <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           {uploadError}
         </p>
       )}
@@ -880,6 +882,7 @@ function ImageDialog({
             <>
               {errors.file && (
                 <p id="rte-file-error" role="alert" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+                  <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   {errors.file}
                 </p>
               )}
@@ -931,7 +934,16 @@ function ImageDialog({
         !upload && <FieldInput name="src" label="Image address" hint={`Upload the image to ${IMAGE_HOSTS[0]} and paste its link here`} error={errors.src} type="url" autoFocus />
       )}
       {/* Unavailable but still focusable, so its hint is heard (editor.html#image-decorative). */}
-      <FieldInput name="alt" label="Alt text" hint="What the image shows, for people who can't see it" error={errors.alt} readOnly={decorative} aria-disabled={decorative || undefined} />
+      <FieldInput
+        name="alt"
+        label="Alt text"
+        hint="What the image shows, for people who can't see it"
+        error={errors.alt}
+        readOnly={decorative}
+        aria-disabled={decorative || undefined}
+        // Typing the alt text is the fix the error asks for, so it goes (as the decorative tick, D-140 (1)).
+        onInput={(e) => e.currentTarget.value.trim() && setErrors((was) => (was.alt ? { ...was, alt: null } : was))}
+      />
       <Check
         id="rte-decorative"
         label="The image is decorative (no alt text)"

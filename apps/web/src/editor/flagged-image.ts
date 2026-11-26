@@ -9,7 +9,7 @@ import { fileEntry, imageFileId } from './file-status.js';
 
 const ALERT =
   '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 10.6v1.2" stroke="currentColor" stroke-width="1.6"/></svg>';
-const WHY: Record<string, string> = { infected: 'has a virus', wrong_type: 'not the type it says', not_found: 'not a file you uploaded', unsupported: 'couldn’t be checked' };
+const WHY: Record<string, string> = { infected: 'has a virus', wrong_type: 'not the type it says', not_found: 'not a file you uploaded', unsupported: 'couldn’t be checked', removed: 'removed by Postman' };
 
 function box(doc: Document, className: string, label: string): HTMLElement {
   const el = doc.createElement('span');

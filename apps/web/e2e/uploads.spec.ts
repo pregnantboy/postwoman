@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { FileState } from '@postwoman/contracts';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // FE-140: upload an image or attach a file in the editor (S-138, S-036; UX-72 editor.html image-chosen, image-big,
 // image-type, image-limit, drop, uploading, checking, infected, attach-checking, attach-ready, attach-unsupported,
@@ -22,9 +22,11 @@ async function axe(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('iframe').analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((x) => x.target.join(' ')).join(', ')}`)).toEqual([]);
 }
-async function shot(page: Page, name: string) {
+/** `at`: scrolled into view at 320, so the phone shot shows it. */
+async function shot(page: Page, name: string, at?: Locator) {
   await axe(page);
   await page.setViewportSize({ width: 320, height: 900 });
+  await at?.scrollIntoViewIfNeeded();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: `${name} reflows at 320 px` }).toBe(320);
   if (process.env.SCREENSHOTS) {
     mkdirSync('ux-review', { recursive: true });
@@ -110,6 +112,7 @@ test('upload an image: chosen, uploading, checking, then the picture; never fetc
   await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(dialog.getByText('Describe the image, or tick "The image is decorative".')).toBeVisible();
   await dialog.getByLabel('Alt text', { exact: true }).fill('Flu jab poster');
+  await expect(dialog.getByText('Describe the image, or tick "The image is decorative".')).toBeHidden(); // typing is the fix
   await shot(page, 'image-chosen');
   await dialog.getByRole('button', { name: 'Insert image' }).click();
   await expect(dialog).toBeHidden();
@@ -145,7 +148,7 @@ test('an image that fails its check is the flagged box, and Message is flagged (
   await page.mouse.click(5, 400); // out of the body: its flag waits until then (D-124 (4))
   await expect(page.getByText('flu-poster.png has a virus. It was deleted. Remove it from the message.').first()).toBeVisible();
   await expect(sendWhy(page)).toHaveText('Fix the flagged section first: Message.');
-  await shot(page, 'infected');
+  await shot(page, 'infected', page.getByRole('img', { name: 'flu-poster.png, has a virus' }));
   expect(state.filesFetched).toEqual([]);
 });
 
@@ -182,7 +185,9 @@ test('attach a file: the link at the cursor, checking, then ready; refused types
   const choose = page.waitForEvent('filechooser');
   await toolbar(page).getByRole('button', { name: 'Attach file' }).click();
   await (await choose).setFiles({ name: 'clinic-map.zip', mimeType: 'application/zip', buffer: PNG });
-  await expect(page.getByRole('alert').filter({ hasText: 'clinic-map.zip can’t be attached.' })).toBeVisible();
+  const refused = page.getByRole('alert').filter({ hasText: 'clinic-map.zip can’t be attached. Attach a PDF, Office, image, CSV or text file.' });
+  await expect(refused).toBeVisible();
+  await expect(refused.locator('svg')).toHaveCount(1); // the error icon, not colour alone
   await shot(page, 'attach-type');
 
   const again = page.waitForEvent('filechooser');
@@ -236,7 +241,7 @@ test('drop an image on the message: Add image opens with it chosen (drop)', asyn
     await body.dispatchEvent('dragover', { dataTransfer: dt });
     await expect(page.getByText('Drop to upload')).toBeVisible({ timeout: 500 });
   }).toPass();
-  await shot(page, 'drop');
+  await shot(page, 'drop', page.getByText('Drop to upload'));
   await body.dispatchEvent('drop', { dataTransfer: dt });
   const dialog = page.getByRole('dialog', { name: 'Add image' });
   await expect(dialog).toContainText('flu-poster.png, 1 KB');
@@ -262,4 +267,14 @@ test('Attach file on the toolbar before the editor has loaded still opens the fi
   await page.getByRole('button', { name: 'Attach file' }).first().click();
   await (await choose).setFiles({ name: 'clinic-map.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n') });
   await expect(page.getByRole('textbox', { name: 'Message' }).getByRole('link', { name: 'clinic-map.pdf' })).toBeVisible();
+});
+
+test('an image Postman removed is flagged in D-205’s words', async ({ page }) => {
+  const state = await campaign(page, `<p>Dear Tan Ah Kow,</p><p><img src="${FILES}/images/${IMG}.png" alt="Flu jab poster"></p>`);
+  state.files[IMG] = { id: IMG, kind: 'image', name: 'flu-poster.png', size: 820_000, status: 'removed', publicUrl: `${FILES}/images/${IMG}.png` };
+  await page.reload();
+  await expect(page.getByRole('img', { name: 'flu-poster.png, removed by Postman' })).toBeVisible();
+  await expect(page.getByText('flu-poster.png was removed by Postman and can’t be used. Remove it from the message.').first()).toBeVisible();
+  await expect(sendWhy(page)).toHaveText('Fix the flagged section first: Message.');
+  expect(state.filesFetched).toEqual([]);
 });

@@ -125,7 +125,7 @@ export function fileFix(status: Known, name: string | undefined): string | null 
     case 'unsupported': return `${it} couldn’t be checked for viruses, so it can’t be used. Password-protected files can’t be checked. Remove it from the message.`;
     case 'wrong_type': return `${it} isn’t really a ${typeWord(name ?? '')}. Remove it and upload the real file.`;
     case 'not_found': return name ? `${name} isn’t a file you uploaded. Remove it and upload your own copy.` : 'This file isn’t one you uploaded. Remove it and upload your own copy.';
-    case 'removed': return `${it} was taken down. Remove it from the message.`;
+    case 'removed': return `${it} was removed by Postman and can’t be used. Remove it from the message.`; // D-205
     default: return `${it} couldn’t be checked for viruses. Remove it and upload it again.`; // scan_failed, abandoned
   }
 }
