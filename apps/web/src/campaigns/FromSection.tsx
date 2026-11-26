@@ -4,6 +4,7 @@ import { SENDER_NAME_PATTERN } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { api } from '../api.js';
 import { isEmail, type Blocker } from './blockers.js';
 import { useDraft } from './CampaignLayout.js';
 import { FieldRow, NEXT } from './sections.js';
@@ -127,6 +128,7 @@ export function FromSection({
         ) : (
           <p className="text-ink-soft">No sender yet.</p>
         )}
+        <BccMe />
       </FieldRow>
     );
   }
@@ -155,6 +157,40 @@ export function FromSection({
         </div>
       </div>
     </FieldRow>
+  );
+}
+
+/**
+ * BCC me (S-035, editor.html .bcc): one copy of the first recipient's email when sending starts (D-164 Q-A1 (B),
+ * a change from legacy's Bcc on every email, EmailTemplate.tsx:234-270). Saved on the campaign at once, read when
+ * sending starts (F-25's fix); no version bump, so it never conflicts with the message save (SA-68 §5).
+ */
+function BccMe() {
+  const { draft, readOnly } = useDraft();
+  const [on, setOn] = useState(draft.bccMe);
+  const [failed, setFailed] = useState(false);
+  const change = async (value: boolean) => {
+    setOn(value);
+    setFailed(false);
+    try {
+      await api('PUT', `/api/campaigns/${draft.id}/bcc`, { bccMe: value });
+    } catch {
+      setOn(!value);
+      setFailed(true);
+    }
+  };
+  return (
+    <div className="mt-1">
+      <label className="flex min-h-8 w-fit items-center gap-2 text-sm">
+        <input type="checkbox" className="size-5 accent-primary" checked={on} disabled={readOnly} onChange={(e) => void change(e.target.checked)} />
+        Email me a copy when sending starts
+      </label>
+      {failed && (
+        <p role="alert" className="text-sm text-danger">
+          Not saved. Check your connection and try again.
+        </p>
+      )}
+    </div>
   );
 }
 
