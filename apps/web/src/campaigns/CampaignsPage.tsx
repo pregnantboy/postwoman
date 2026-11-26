@@ -7,7 +7,7 @@ import {
   type CampaignSort,
   type CampaignStatusFilter,
 } from '@postwoman/contracts';
-import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, InfoIcon, LockIcon, PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription, alertVariants } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { api } from '../api.js';
 import { Mark, Page } from '../shell.js';
+import { CampaignActions } from './CampaignActions.js';
 import { CreateCampaignDialog } from './CreateCampaignDialog.js';
 import { STATUS_LABEL, StatusBadge } from './StatusBadge.js';
 
@@ -96,6 +97,12 @@ export function CampaignsPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const summaryRef = useRef<HTMLParagraphElement>(null);
   const [focusSummary, setFocusSummary] = useState(false);
+  // "Deleted <name>." (list.html deleted): focus goes here, since the row it came from is gone.
+  const [deleted, setDeleted] = useState('');
+  const deletedRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (deleted) deletedRef.current?.focus();
+  }, [deleted]);
 
   useEffect(() => {
     let live = true;
@@ -226,10 +233,10 @@ export function CampaignsPage() {
     const th = 'px-6 py-3 text-left max-sm:px-4 max-sm:py-1';
     results = (
       <>
-        <Card className={cn('overflow-hidden', loading && 'opacity-60')} aria-busy={loading || undefined}>
+        <Card className={cn(loading && 'opacity-60')} aria-busy={loading || undefined}>
           <table role="table" aria-labelledby="campaigns-caption" className="w-full border-collapse">
             <thead role="rowgroup" className="max-sm:hidden">
-              <tr role="row" className="border-b border-border bg-muted text-sm text-muted-foreground">
+              <tr role="row" className="border-b border-border text-sm text-muted-foreground [&>th]:bg-muted [&>th:first-child]:rounded-tl-lg [&>th:last-child]:rounded-tr-lg">
                 <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
                   Name
                 </th>
@@ -241,6 +248,9 @@ export function CampaignsPage() {
                 </th>
                 <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
                   Sent
+                </th>
+                <th role="columnheader" scope="col" className={th}>
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
@@ -275,6 +285,9 @@ export function CampaignsPage() {
                   </td>
                   <td role="cell" className={cn(th, 'text-sm text-muted-foreground max-sm:col-span-2')}>
                     <SentCell c={c} />
+                  </td>
+                  <td role="cell" className={cn(th, 'w-px text-right max-sm:col-span-2 max-sm:pt-1 max-sm:text-left')}>
+                    <CampaignActions campaign={c} onDeleted={(name) => (setDeleted(name), setAttempt((a) => a + 1))} />
                   </td>
                 </tr>
               ))}
@@ -353,6 +366,12 @@ export function CampaignsPage() {
             </NativeSelect>
           </div>
         </form>
+      )}
+      {deleted && (
+        <p role="status" tabIndex={-1} ref={deletedRef} className="mb-2 flex items-center gap-2 font-semibold text-success">
+          <CheckIcon className="size-4" aria-hidden="true" />
+          Deleted {deleted}.
+        </p>
       )}
       {/* The status line stays one element, so it's heard; with no results it's the note (list.html #nomatch). */}
       <div className={noMatch ? alertVariants({ variant: 'info' }) : 'mb-2'}>
