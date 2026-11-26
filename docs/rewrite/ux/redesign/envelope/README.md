@@ -910,6 +910,9 @@ Ruled (D-161): after Sent the sync line reads "Results can take a few hours to a
   message flag reads "Fallbacks work in text only. Remove “|https://go.gov.sg/flu” from the link “Book your slot”." For an
   image: "… from the image “<alt text>”." Send and test are held with the existing "Fix the flagged section first: Message."
 
+S-065 as built (b144a482, reviewed 2026-11-26): the after-Sent sync line stays visible while "Downloading <file>…" runs
+(the mock hid it in `report-downloading`); the refresh time is still worth showing during a download. Accepted.
+
 UX-70 follow-up (FE-125): both Sent and Sent with problems land when a run finishes on the open page. Stopped and Halted
 don't, because they're interruptions. 9f (nobody left) has no sync line.
 
