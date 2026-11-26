@@ -1224,7 +1224,9 @@ and their recommended Q-U1..Q-U4 and Q-A1..Q-A6, not yet ruled. The fallback par
   - `image-type`: "flu-poster.webp isn't a PNG, JPEG or GIF."
   - `image-limit`: "You've uploaded 100 images today, the most for one day. Try again tomorrow, or use an image address."
 - **In the message:**
-  - `drop`: an overlay reading "Drop to upload flu-poster.png".
+  - `drop`: an overlay reading "Drop to upload". The build can't name the file: a browser doesn't expose a dragged file's
+    name until it's dropped (fullstack-engineer-wave3, d02fe441). A dropped image opens Add image with the file chosen, so
+    alt text is still asked for; a dropped non-image file is attached.
   - `uploading`, `checking`: a placeholder the image's size, reading "Uploading flu-poster.png…" with a bar, then "Checking
     flu-poster.png for viruses…". Send waits with "Wait for the virus check on flu-poster.png."
   - `infected`: "flu-poster.png has a virus. It was deleted. Remove it from the message."
