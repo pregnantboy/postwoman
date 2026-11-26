@@ -80,7 +80,8 @@ export function ScheduledPage() {
             <Envelope className="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-center">
               <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo || draft.officerEmail} />
               <EnvelopeTo size="page" count={review?.counts.willReceive ?? 0} unit={list ? 'now' : undefined}>
-                {list ? `from the list ${review?.filename}, counted again at the start` : `from ${review?.filename}`}
+                {/* No file name (the review didn't load): no "from" line rather than a placeholder (as b3d9cb40). */}
+                {review?.filename && (list ? `from the list ${review.filename}, counted again at the start` : `from ${review.filename}`)}
               </EnvelopeTo>
               <Postmark tone="live" title={due ? 'Starting' : 'Scheduled'}>
                 <span>

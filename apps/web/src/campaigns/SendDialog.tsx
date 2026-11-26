@@ -291,7 +291,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <div id="send-summary" className="space-y-4">
             <Envelope>
               <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo?.trim() || draft.officerEmail} />
-              <EnvelopeTo count={willReceive}>{list ? `from the list ${review?.filename}` : `from ${review?.filename}`}</EnvelopeTo>
+              <EnvelopeTo count={willReceive}>{review?.filename && (list ? `from the list ${review.filename}` : `from ${review.filename}`)}</EnvelopeTo>
               {!later ? (
                 <Stamp small="now">Starts</Stamp>
               ) : (

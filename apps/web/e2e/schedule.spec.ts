@@ -294,3 +294,14 @@ test('a list campaign: the sheet names the list, and says who gets it only when 
   await sheet.getByRole('radio', { name: 'Now' }).check();
   await expect(line).toHaveCount(0);
 });
+
+test('a scheduled campaign whose review doesn’t load says no "from undefined" (as b3d9cb40)', async ({ page }) => {
+  await campaign(page, 'scheduled', NINE_TOMORROW);
+  await page.route('/api/campaigns/7/recipients/review', (r) => r.fulfill({ status: 500, json: { code: 'internal_server', message: '' } }));
+  await page.reload();
+  await expect(heading(page)).toHaveText('Scheduled for Fri 20 Nov 2026, 9:00 am SGT');
+  const to = page.locator('section[aria-label="What you\'re sending"] dl').filter({ hasText: /^To/ });
+  await expect(to).toBeVisible();
+  await expect(to).not.toContainText('from');
+  await expect(page.getByText('undefined')).toHaveCount(0);
+});
