@@ -8,6 +8,8 @@ last refresh worked. Everything else shows the still twin (ride-loop-still.svg):
   9b       Sending: moving, with a Pause animation button (WCAG 2.2.2: it can run longer than 5 s)
   paused   the officer pressed Pause: still, the button reads Play animation (aria-pressed)
   9c       couldn't refresh: still (we can't see progress, so it doesn't pretend), no button; UX-70's error line unchanged
+  (A manual "Refreshing…" keeps it moving, as UX-70's letters did: the last refresh worked. A dialog over the page, Stop
+  sending's confirm, shows the still.)
   reduced  prefers-reduced-motion: still, no button (nothing moves)
   9d       Sent: the postie stopped at the end of the full bar, no button
 Pausing swaps the <img> to the still twin (an <img>'s inner animation can't be paused from the page); see the README."""
@@ -33,10 +35,10 @@ body = re.sub(r'data-(show|hide)="([^"]*)"', lambda m: f'data-{m[1]}="' + ' '.jo
 run = re.search(r'<div class="run"[^>]*>.*?</progress></div>', body, re.S)[0]
 show = re.search(r'data-show="([^"]*)"', run)[1]
 NEW = (f'<div class="run run--ride"{ds(show)} style="--p: 26%">'
-       f'<div class="track">{rider("9b", "paused 9c reduced stop-confirm stop-failed refreshing")}</div>'
+       f'<div class="track">{rider("9b refreshing", "paused 9c reduced stop-confirm stop-failed")}</div>'
        '<progress value="1250" max="4812" aria-label="Sending progress">1,250 of 4,812 done</progress>'
-       '<p class="ride__ctl" data-show="9b paused">'
-       '<button class="btn btn--sm" type="button" aria-pressed="false" data-show="9b">Pause animation</button>'
+       '<p class="ride__ctl" data-show="9b refreshing paused">'
+       '<button class="btn btn--sm" type="button" aria-pressed="false" data-show="9b refreshing">Pause animation</button>'
        '<button class="btn btn--sm" type="button" aria-pressed="true" data-show="paused">Play animation</button></p></div>'
        # Sent: the postie stopped at the end of the full bar
        f'<div class="run run--ride"{ds("9d")} style="--p: 100%"><div class="track">{rider("", "9d")}</div>'

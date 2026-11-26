@@ -1160,6 +1160,7 @@ crank turn, the legs pedal with feet on the pedals (the D-198 pedalling), and en
 | `9b` Sending | Moving. Under the bar, right-aligned: **Pause animation** (a toggle, `aria-pressed="false"`) |
 | `paused` | The officer pressed Pause: the still twin, and the button reads **Play animation** (`aria-pressed="true"`). The rest of the page is Sending as usual; only the drawing is still |
 | `9c` Couldn't refresh | The still twin, so it never shows motion for progress it can't see. No button. UX-70's error line ("Couldn't refresh at … Retrying…") is unchanged |
+| Refreshing…, and dialogs | A manual Refresh in progress keeps it moving, as UX-70 did, since the last refresh worked. A dialog over the page (Stop sending's confirm, or its failure) shows the still |
 | `reduced` | `prefers-reduced-motion`: the still twin through `<picture>`. No button, since nothing moves |
 | `9d` Sent | The postie stopped at the end of the full bar (the still), with no button. The Sent postmark lands as in UX-70 |
 
