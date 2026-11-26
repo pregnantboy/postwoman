@@ -67,7 +67,7 @@ test("the idle toolbar is the editor's, in the same order, drawn inert; the idle
   const names = () => toolbar(page).getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
   await body(page).waitFor();
   const idle = await names();
-  expect(idle).toHaveLength(17);
+  expect(idle).toHaveLength(18); // Attach file joined after Image (S-036)
   // Inert, never the unavailable look (checklist D-121 (1), J8): no pressed state, one Tab stop, and only Insert
   // field shows its real state (D-141): with no checked file, unavailable with the live button's reason.
   const reason = 'Choose recipients to see their fields, or type {{field}}';

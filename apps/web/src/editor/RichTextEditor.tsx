@@ -139,6 +139,13 @@ export interface EditorHandle {
 /** The uploader, loaded on first use (SA-67 §10). */
 const uploader = () => import('./upload.js');
 
+/** The browser's file chooser, from an input made for the purpose: none sits in the page (S-036 Attach file). */
+function chooseFile(onFile: (file: File) => void) {
+  const input = Object.assign(document.createElement('input'), { type: 'file' });
+  input.onchange = () => input.files?.[0] && onFile(input.files[0]);
+  input.click();
+}
+
 /** Takes an uploaded file's URL out of the message again: its upload stopped, so it would never be checked. */
 function removeUrl(editor: Editor, url: string) {
   const ranges: { from: number; to: number }[] = [];
@@ -170,7 +177,6 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
   const [uploadError, setUploadError] = useState('');
   const [dropping, setDropping] = useState(false);
   const [chosen, setChosen] = useState<File | null>(null);
-  const attachInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const e = new Editor({
@@ -308,7 +314,7 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
           editor={editor}
           fields={fields}
           openDialog={open}
-          attach={campaignId ? () => attachInput.current?.click() : undefined}
+          attach={campaignId ? () => chooseFile((file) => void attach(file)) : undefined}
           say={say}
           picker={picker}
           closePicker={(refocus, typed) => {
@@ -327,25 +333,10 @@ export function RichTextEditor({ value, onChange, labelledBy, fields, describedB
           }}
         />
       )}
-      {campaignId && !readOnly && (
-        <>
-          <input
-            ref={attachInput}
-            type="file"
-            hidden
-            tabIndex={-1}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file) void attach(file);
-            }}
-          />
-          {uploadError && (
-            <p role="alert" className="flex items-start gap-1.5 px-10 pt-3 text-sm font-semibold text-danger max-sm:px-4">
-              {uploadError}
-            </p>
-          )}
-        </>
+      {campaignId && !readOnly && uploadError && (
+        <p role="alert" className="flex items-start gap-1.5 px-10 pt-3 text-sm font-semibold text-danger max-sm:px-4">
+          {uploadError}
+        </p>
       )}
       <div
         className={cn('relative', dropping && 'rte--drop')}

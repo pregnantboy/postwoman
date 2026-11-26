@@ -67,7 +67,8 @@ test('Starting, then Sending with counts, then Sent with a bounce; the list foll
 
   await expect(banner(page)).toHaveText('Starting…');
   await expect(page.getByText('Starting', { exact: true })).toBeVisible(); // the postmark
-  await expect(page.getByRole('button', { name: /Rename|Send|Schedule/ })).toHaveCount(0); // read-only
+  await expect(page.getByRole('button', { name: /Send|Schedule/ })).toHaveCount(0); // read-only, but Rename stays (D-164 Q-A6)
+  await expect(page.getByRole('button', { name: 'Rename campaign' })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
   await expect(page.getByText('from flu-oct.csv', { exact: true })).toBeVisible(); // the envelope's address block (UX-36 L2)
   await expect(page.getByText('Stale local edit')).toHaveCount(0);

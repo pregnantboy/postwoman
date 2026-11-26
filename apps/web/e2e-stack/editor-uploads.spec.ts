@@ -18,8 +18,7 @@ test('the editor uploads an image and attaches files; the scan decides what they
 
   const toolbar = page.getByRole('toolbar', { name: 'Message formatting' });
   const body = page.getByRole('textbox', { name: 'Message' });
-  await body.click(); // wakes the editor
-  await toolbar.getByRole('button', { name: 'Image', exact: true }).click();
+  await page.getByRole('button', { name: 'Image', exact: true }).first().click(); // the idle toolbar's: wakes the editor, then opens
   const dialog = page.getByRole('dialog', { name: 'Add image' });
   await dialog.locator('input[type=file]').setInputFiles({ name: 'crest.png', mimeType: 'image/png', buffer: PNG });
   await dialog.getByLabel('Alt text', { exact: true }).fill('Crest');
