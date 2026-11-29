@@ -1,6 +1,6 @@
 # Postwoman architecture (SA-2)
 
-Owner: system-architect. Status: **draft v4.17 (2026-11-29, SA-72: matches wave 3 code on `build/redesign-2`: uploads and scanning (`files`, `/a/:id`, `scan-results`, SA-67), campaign actions, retry, completion and key-expiry emails (SA-68), migrations `0009`..`0020` listed in §5, landing, error page and guide link (S-100, S-101, S-103 hosting, D-163, D-206); v4.16 (2026-11-24, D-188: Singpass first-open time and officer opened list, `unlock_user` (ADR 0006 §6a); v4.15 (2026-11-24, D-186: ADR 0006 accepted, Singpass message expiry decided; v4.14 (2026-11-24, D-177/D-178: password-protected email replaced by Singpass-verified email, ADR 0006 proposed: `unlock` service §4, §4.2, `singpass_messages` §5.1, expiry §5.2, keys and citizen login §8, §9 row; v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
+Owner: system-architect. Status: **draft v4.17 (2026-11-29, SA-72: matches wave 3 code on `build/redesign-2`: uploads and scanning (`files`, `/a/:id`, `scan-results`, SA-67), campaign actions, retry, completion and key-expiry emails (SA-68), migrations `0009`..`0020` listed in §5, landing and sending loop (S-100, S-064, built); nav (S-101) and docs site (S-103) are planned, not built (D-163, D-206); v4.16 (2026-11-24, D-188: Singpass first-open time and officer opened list, `unlock_user` (ADR 0006 §6a); v4.15 (2026-11-24, D-186: ADR 0006 accepted, Singpass message expiry decided; v4.14 (2026-11-24, D-177/D-178: password-protected email replaced by Singpass-verified email, ADR 0006 proposed: `unlock` service §4, §4.2, `singpass_messages` §5.1, expiry §5.2, keys and citizen login §8, §9 row; v4.13 (2026-11-19, P0 wave 2 designs as ruled in D-155: lists §5.1, scheduled start §6.1/§6.5, API keys §8.1, transactional and idempotency §5.1/§7.2, web data fetching §3; details in `notes/system-architect-wave2-{lists,schedule,api}.md`); v4.12 (2026-10-28, SA-36: D-106 test recommended, `sendWithoutTest`; v4.11 SA-35: matches Sprint 6 code (send route, materialise, worker-send, reconciler, SES event ingest, run status, allowlist; D-098..D-104); v4.10 SA-31: §6.2 limiter confirmed by FE-47, pacing required; v4.9 2026-10-20, SA-28: matches Sprint 5 code at `3d45b97`: CSV upload + `jobs:import`, recipient review, citizen email theme, `template()`, test send, `rl:ses:other`, the checklist campaign page, preview text, server preview, rename, SPA served by the api, D-082/D-089/D-092; v4.8 2026-10-19, D-076: no sign out everywhere, code at `d52aa3d`; v4.7 SA-22: web UI stack in §4.1, code at `3e3c9fe`; v4.6 2026-10-18, SA-21: matches Sprint 3 code at `712d689`: owner policies, campaign list/create/draft/save routes, shared sanitiser; v4.5 SA-17: campaigns `version`/`updated_at`/`sent_at`, list index, draft version check, no audit per autosave; v4.4 2026-10-17, SA-16: matches Sprint 2 code at `647967f`: two DB users, TLS from config, failover healing, `withTx`-only, OTP login, sessions, CSRF, D-053..D-059; v4.3 2026-10-16, D-052 any .gov.sg login, one sender, no admin; v4.2 D-049..D-051 Aurora, password URLs, protected kept forever; v4.1 D-046 two DB users + reader URL; v4.0 D-045: brand-new app, no legacy data or links; v3.3 D-043; SA-11 Sprint 1 gap fills; v3.1 after SA-6 consistency pass)**. Reflects D-015..D-022 (email only,
 BullMQ Pro, pnpm, Pulumi by the human, docker-compose, ORM pending, useSend reference, PM rulings)
 and infra-expert's IE-4 review. The stack in §3 is **locked by the human (D-037, 2026-10-16)**.
 
@@ -145,7 +145,8 @@ flowchart TB
   ses[SES v2]
   sns[SNS topic]
   gd[GuardDuty Malware<br/>Protection, attachments bucket]
-  cf[CloudFront<br/>files. images, guide. docs site]
+  cf[CloudFront files.<br/>uploaded images]
+  guide[CloudFront guide.<br/>docs site, own docs bucket]
 
   API --> pg & redis & s3 & sm & ses
   CIT --> pg & redis & sm
@@ -154,8 +155,8 @@ flowchart TB
   send --> redis & pg & ses
   jobs --> redis & pg & s3 & ses
   ses --> sns --> sqs --> ingest --> pg
+  cf -- images/ --> s3
   s3 --> gd -- "scan result, SQS scan-results" --> ingest
-  cf --> s3
 ```
 
 ### 4.1 Modules and ownership
@@ -269,8 +270,8 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   - Uploads (SA-67, `apps/api/src/files.ts`): `POST …/files { kind, filename, size, contentType }` (row `pending`, audit
     `file.uploaded`, presigned PUT with length and type signed; 429 over 100 images, 20 attachments or 1 GiB per officer per
     24 h) and `GET /api/files/:fileId` (`ownFile`, `touch: false`, the editor's 2 s poll while `pending`).
-- `GET /api/auth/config` (public) also returns `guideUrl` = `GUIDE_URL` (the landing page's and nav's Guide link, S-100,
-  S-101); the worker uses the same key for the key-expiry email's `${GUIDE_URL}/api/keys/#rotate` link (D-206).
+- `GET /api/auth/config` (public) also returns `guideUrl` = `GUIDE_URL` (the landing page's Guide link, S-100; the officer nav's
+  Guide link comes with S-101, todo); the worker uses the same key for the key-expiry email's `${GUIDE_URL}/api/keys/#rotate` link (D-206).
 - The built web app (S-014, `apps/api/src/spa.ts`): mounted after helmet and every router, before the JSON 404:
   `express.static` then a GET/HEAD fallback to `index.html`; `/api`, `/v1`, `/assets`, `/email` and `/health` never
   fall back. `/assets/*` (hashed) `public, max-age=31536000, immutable`; everything else `no-cache`; `/email/*` (the
@@ -278,10 +279,12 @@ Express 5 (D-037). Every route is declared through one helper, `route({ method, 
   adds `connect-src 'self' <uploads origin>`, the origin taken at startup from a real presigned URL. In production the
   api refuses to start without the build. Client routes (`apps/web/src/routes.tsx`): `/` shows the landing page to a
   signed-out visitor (S-100, its own lazy chunk and stylesheet) and sends an officer to `/campaigns`; an unknown path
-  renders `NotFound` and a render or loader error renders the root `errorElement` `ErrorPage` (S-101), so the SPA fallback never
+  renders `NotFound` and a render or loader error renders the root `errorElement` `ErrorPage` (both exist; S-101's nav
+  and its acceptance are still todo), so the SPA fallback never
   shows a blank page. The landing art and the sending loop (S-064) are hashed `/assets` SVGs in `<img>` with still twins
-  in `<picture>`, so they add no JS and no CSP change.
-- Docs site (S-103, `apps/docs`, Fumadocs static export): not served by the api. S3 + CloudFront on `guide.<app host>`
+  in `<picture>`, so they add no CSP change; the sending loop (`apps/web/src/campaigns/Ride.tsx`) runs only while sending
+  and the last refresh worked, with a visible Pause (D-198).
+- Docs site (S-103, todo; planned as `apps/docs`, Fumadocs static export): not served by the api. S3 + CloudFront on `guide.<app host>`
   (D-163, infra.md); the app only links to it through `GUIDE_URL`.
 - Public API `/v1/...` (`Authorization: Bearer`): legacy paths and JSON shapes for `/v1/transactional/email`
   and the email campaign routes are kept (F-72, F-75; FE-1 10), **including the legacy validation error
@@ -350,6 +353,8 @@ erDiagram
   deliveries ||--o{ delivery_events : "SES events"
   campaigns ||--o{ campaign_stats_shards : "16 counter shards"
   campaigns ||--o{ singpass_messages : has
+  users ||--o{ files : uploads
+  campaigns ||--o{ files : "uploaded from"
 ```
 
 ### 5.1 Tables (MVP)
@@ -811,7 +816,7 @@ API names below were checked by fullstack-engineer against the BullMQ / BullMQ P
   campaign `stopped`. In-flight chunks stop at their next status check, about 200 ms (step 3). A result write that
   finds the run no longer `running` writes **`unsent`** where it would have requeued. A `stop-<runId>` job runs
   `deleteGroup(runId)`, marks every remaining `queued` row `unsent`, sweeps expired leases to `unconfirmed`, and sets
-  `finished_at` once nothing is `queued` or `sending`; the reconciler re-adds it if lost. **Resume = retry:** a new `retry`
+  `finished_at` once nothing is `queued` or `sending`; the reconciler re-adds it if lost. **Resume = retry** (wave 3: also from `sent`, for `failed` and `unsent` rows plus `unconfirmed` when the officer opts in; never `rejected` or anything SES accepted; SA-68 §6): a new `retry`
   run, allowed once `finished_at` is set and before redaction, takes the `unsent` + `failed` rows (`unconfirmed` excluded,
   D-022). It re-checks the blacklist and suppressions (`skipped_*`), sets the rest's `active_run_id`, renumbers chunks,
   sets them `queued`, then enqueues fresh jobs under the new run's group. Its `recipient_count` is the campaign total. The
@@ -1035,7 +1040,7 @@ token. BullMQ is at-least-once. The SDK's own retries are off (`maxAttempts: 1`,
   `DB_OPTIONS`; `api` and `worker` need a `rediss://` `REDIS_URL`, a `MAIL_FROM` that is exactly `info@mail.postman.gov.sg`
   (D-099), `RECIPIENT_ALLOWLIST` (D-101) and an https `APP_ORIGIN`; `worker` needs a non-default
   `SES_CONFIGURATION_SET_TRACKING`; both refuse the local-only
-  `S3_ENDPOINT` and `SES_ENDPOINT` (and `worker` `SQS_ENDPOINT`); `api` and `worker` need an explicit https `GUIDE_URL` (the default is the legacy guide) and a bare `https:` `FILES_PUBLIC_ORIGIN`; `worker` needs `SCAN_RESULTS_QUEUE_URL` and refuses `SCANNER=fake`; `api` alone needs `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links,
+  `S3_ENDPOINT` and `SES_ENDPOINT` (and `worker` `SQS_ENDPOINT`); `api` and `worker` need an explicit https `GUIDE_URL` (the default is the legacy guide) and a bare `https:` `FILES_PUBLIC_ORIGIN` (`unlock` too: its page CSP adds it to `img-src`, `apps/api/src/protected-page.ts`); `worker` needs `SCAN_RESULTS_QUEUE_URL` and refuses `SCANNER=fake`; `api` alone needs `CONTACT_URL`, `OTP_HMAC_KEY`, `TRUST_PROXY_HOPS ≥ 1`, explicitly set `TERMS_URL` and `PRIVACY_URL` (footer links,
   D-077; served by `GET /api/auth/config` with `CONTACT_URL`), refuses `S3_PRESIGN_ENDPOINT`, and refuses to start
   without the built web app (`packages/core/src/config.ts`, `apps/api/src/main.ts`). The default service is `api`,
   the strictest. S3 settings come only from the schema (D-082): `S3_BUCKET_UPLOADS`; locally `S3_ENDPOINT` (server
