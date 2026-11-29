@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.35 (draft): Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-review with ADR 0006 closed at 11d46e4, no open disagreements: two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `unlock` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.36 (draft): wave 3 as built at 214eb870 (IE-61 landing half, IE-62): §1.2 (17) all budgets pass, home JS 148.4 of 150 (1.6 kB left), postie SVGs measured; §13 wave 3 checklist rewritten as built (protected-email WAF rule and alarms dropped, no `upload_scan_wait_ms`, no counter job, per-distribution CloudFront alarms); `GUIDE_URL` and the guide go live before the first prod api deploy (PM ruling, D-206); `docs-deploy` trust in §4.2.** v0.35 was **Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-review with ADR 0006 closed at 11d46e4, no open disagreements: two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `unlock` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -791,6 +791,54 @@ unlock).
 - The bundle test (`apps/web/e2e/editor.spec.ts`) should also assert that `index.html` modulepreloads no `landing`,
   `protected` or worker chunk.
 
+**17. Final budgets, wave 3 (IE-61 landing half, IE-62; at 214eb870, 2026-11-29).** Plain and `VITE_EDITOR_HARNESS=1`
+builds into a scratch directory, plus `vite build -c vite.unlock.config.ts`. Node `gzipSync`, KiB, the files each HTML
+loads. Build only; the stack runs in the story commits cover behaviour.
+
+| Budget | Measured | Limit | Headroom | Wave 3 start (16) |
+|---|---|---|---|---|
+| Home JS, signed in (entry 148.0 + runtime 0.4; harness 148.5) | **148.4 kB** | 150 (D-075) | **1.6 kB** | 144.6 |
+| Home CSS (`index-*.css`) | 11.0 kB | 15 | 4.0 kB | 10.7 |
+| Fonts (`bricolage-grotesque-latin-opsz-normal-Cre6nC2_.woff2`, same file) | 75.1 kB | 150 | 74.9 kB | 75.1 |
+| Editor chunk (`RichTextEditor-*.js`, lazy) | 144.5 kB | 150 (D-133 (8)) | 5.5 kB | 142.5 |
+| Landing chunk (`Landing-*.js`, lazy, signed out) | 1.2 kB | 15 (FE-144) | 13.8 kB | new |
+| Landing CSS (`Landing-*.css`, own file) | 1.3 kB | not in `index-*.css` | — | new |
+| Unlock entry (`unlock.html`: JS 0.5, CSS 0.4) | 0.5 kB | 80 (`unlock.spec.ts:78`) | 79.5 kB | 9.1 + 1.2 Worker |
+
+- **All pass, but home JS grew 3.8 kB against the "about 1 kB" planned in (16) and D-142.** The story commits report
+  it step by step (gate method): 145.1 after 78516326 (S-037 flags), 147.2 after fc101def (S-022 row menu; its dialogs
+  are already lazy), 148.1 after c1073580 (S-100's eager `Root` and the split gate), 148.4 after d02fe441 (S-138,
+  S-036). The last step comes from `CampaignLayout.tsx:24` and `blockers.ts:1` importing `editor/file-status.ts`
+  (6.7 kB of source, about 2.6 kB minified in the entry) so the send blockers can name unscanned files. 4501562c
+  (S-144 Singpass officer flow) also touched the entry graph.
+- **Where room could come from** (minified bytes in the entry, from a source-map build, not gzip): `OgpLogo.tsx` 10.8,
+  `CampaignLayout.tsx` 10.7, `CampaignsPage.tsx` 9.0, `shell.tsx` 7.5, `LoginPage.tsx` 5.9, `blockers.ts` 4.4.
+  `CampaignLayout` serves `/campaigns/:id`, not the list, so a route-level `lazy` for it is the largest candidate.
+  Measure before choosing; this is an option for `main`, not a change anyone has asked for.
+- **Signed-out first load:** entry 148.4 plus the landing chunk 1.2 = 149.6 kB JS, CSS 11.0 + 1.3. No landing chunk
+  is modulepreloaded and none is on the signed-in home (`editor.spec.ts:412-424` asserts both).
+- **Unlock entry is now 0.5 kB.** Password protection is gone (S-149, `0018_drop_protected.sql`), so the PBKDF2 Worker
+  and the unlock form went with it. `unlock` (S-146) decrypts on the server, and the page script only sizes the
+  message frame (`apps/web/unlock.html`).
+- **The postie SVGs.** The guide in (5) says "under about 30 kB" for raw files; two animated files are above it raw,
+  but small on the wire. The api serves the `.br` and `.gz` the build writes beside each SVG (`apps/api/src/spa.ts:23-39`,
+  `precompress.ts:15`).
+
+  | File | Raw | gzip | brotli | SVGO safe preset (raw/gzip) | SVGO default (raw/gzip) |
+  |---|---|---|---|---|---|
+  | `arrive.svg` (landing, motion) | 40.3 | 5.9 | 4.8 | 40.1 / 5.9 | 31.5 / **7.9** |
+  | `arrive-still.svg` | 20.5 | 4.0 | 3.5 | 20.5 / 4.0 | 15.3 / 4.0 |
+  | `ride-loop.svg` (status page, motion) | 33.4 | 5.0 | 4.3 | 33.3 / 5.0 | 23.2 / **5.8** |
+  | `ride-loop-still.svg` | 20.4 | 4.0 | 3.5 | 20.4 / 4.0 | 14.5 / 3.8 |
+
+  The files are already optimised: a preset that keeps ids, paths and transforms saves nothing. SVGO's default preset
+  shrinks the raw files but makes the animated ones **larger** after compression (its path rewrites compress worse),
+  and nobody has checked its output still animates. **Don't re-run SVGO defaults on these.** The landing images come to
+  about 6 kB gzip at 1280, far under the 100 kB proposed in (16). From here the 30 kB guide reads as gzip for animated
+  SVGs.
+- **IE-61's docs half stays open:** `apps/docs` (FE-146) isn't built yet, so the export size, cache headers and CSP
+  wait for it.
+
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
 As ruled in D-147 on SA-53 (`notes/system-architect-wave1-suppression.md`) and SA-54
@@ -1445,8 +1493,10 @@ was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
   hour into Redis `stats:sent_total`. Transactional mail isn't in the shards and isn't counted; the label's wording is the
   PM's. a public `GET /api/stats` reads that key
   and answers `Cache-Control: public, max-age=600`. Missing key: answer without the number, never compute it inline. The
-  site-wide WAF rule covers the endpoint; no rule of its own.
-- Budget: §1.2 (16).
+  site-wide WAF rule covers the endpoint; no rule of its own. **Not built (c1073580):** the landing page shipped
+  without a counter, so there is no `/api/stats`, no `stats:sent_total` and no hourly job. The above is the plan if
+  the counter is ever asked for.
+- Budget: §1.2 (16); as built, §1.2 (17).
 
 **11. Docs site (S-103, Fumadocs).** Two options; **(b) ruled** (D-164).
 - (a) **The api serves the static export** at `/guide/*` from its image, like the SPA: no new resource or hostname. But a
@@ -1472,7 +1522,12 @@ was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
   - Images unoptimised (`images.unoptimized: true` for export), screenshots from the e2e suite compressed. Export about
     20 MB at most; FE-146 reports the size and IE-61 checks it.
   - Deploy: a CI OIDC role **`docs-deploy`** (§4.2) with `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket` on `docs`
-    and `cloudfront:CreateInvalidation` on that distribution only. Staging and prod; dev doesn't need one.
+    and `cloudfront:CreateInvalidation` on that distribution only. Staging and prod; dev doesn't need one. Trust:
+    `sub = repo:pregnantboy/postwoman:environment:docs-<env>` (§4.2; the environment name is a proposal), so only
+    the docs job in that GitHub Environment can assume it; prod's environment accepts `main` only.
+  - **Go-live (PM ruling for IE-62, 2026-11-29; D-206):** in prod the `guide` distribution and a docs deploy that has
+    `/api/keys/#rotate` go live **before the first api and worker deploy**, with `GUIDE_URL=https://guide.<app
+    hostname>`. If that slips, the `api_key_expiry` job stays off until the guide is live (§13 wave 3 item 7).
   - No WAF on this distribution (static, Shield Standard). A CloudFront `BytesDownloaded` alarm in `us-east-1` notifies
     on more than 100 GB in a day, for both distributions.
 
@@ -2141,6 +2196,8 @@ the DB with personal credentials issued by the human, never the app users' passw
 | `gha-preview` | `repo:pregnantboy/postwoman:pull_request` | Read-only + read of the Pulumi state bucket and its KMS key; runs `pulumi preview` |
 | `gha-build` (dev only) | `repo:pregnantboy/postwoman:ref:refs/heads/main` | ECR push |
 | `gha-deploy-<env>` | `repo:pregnantboy/postwoman:environment:<env>` | `pulumi up` + ECS deploys. Every IAM role it creates **must carry the `postwoman-boundary` permissions boundary**, enforced by an `iam:PermissionsBoundary` condition on `iam:CreateRole`/`iam:PutRolePolicy`/`iam:AttachRolePolicy` |
+| `docs-deploy` (staging, prod) | `repo:pregnantboy/postwoman:environment:docs-<env>` (name proposed) | Upload the docs export: `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on `docs`; `cloudfront:CreateInvalidation` on `guide` only (§1.5 item 11) |
+| `keys-deploy-<tier>` (key accounts) | `repo:pregnantboy/postwoman:environment:keys-<tier>` | The `keys` Pulumi project only (§1.6 a) |
 
 - The `prod` environment requires reviewers and only accepts `main`.
 - **Migrations** run as a one-off ECS task (`migrate` command, same image), not from a runner holding
@@ -3312,8 +3369,8 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
   7. **Deploy order:** the two transactional configuration sets and their grants first (the api refuses to start in
      production without the names, and SES rejects an unknown set). Then `migrate` (`0012`, `0013`, `0014`), then
      worker-jobs, worker-send, api, as before.
-- **P0 wave 3 checklist for Pulumi (IE-58, as ruled in D-164; §1.5).** New: two CloudFront
-  distributions, one SQS queue pair, one EventBridge rule. IE-62 rewrites this as built. Per story:
+- **P0 wave 3 checklist for Pulumi (IE-58, as ruled in D-164; §1.5), as built at 214eb870 (IE-62).** New: two
+  CloudFront distributions, one SQS queue pair, one EventBridge rule. Per story:
   1. **S-036, S-138 uploads (§1.5 items 1-6):**
      - Bucket `attachments` (already in §1; now built): prefixes `images/` and `files/`; SSE-KMS `files` with Bucket Key;
        versioning on, noncurrent versions expire after 30 days; lifecycle rule filtered on tag
@@ -3348,20 +3405,27 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
        `s3:DeleteObjectVersion` on `attachments/*`, `s3:ListBucket` and `s3:ListBucketVersions` on the bucket,
        `kms:Decrypt` on `files`, `sqs:ReceiveMessage` and `sqs:DeleteMessage` on `scan-results`. worker-send: nothing.
      - Plain env: `S3_BUCKET_ATTACHMENTS` (api, worker-jobs); `FILES_PUBLIC_ORIGIN=https://files.<app hostname>` (api,
-       worker-send, worker-jobs, and `unlock` for the citizen page CSP, §1.5 item 7); `SCAN_RESULTS_QUEUE_URL` (worker-jobs); `SCANNER` is local only (`fake`), and production refuses it. Names are proposals until FE-138 adds them to
-       `packages/core/src/config.ts`.
+       worker-send, worker-jobs, and `unlock` for the citizen page CSP, §1.5 item 7); `SCAN_RESULTS_QUEUE_URL` (worker-jobs); `SCANNER` is local only (`fake`), and production refuses it. As built in
+       `packages/core/src/config.ts:98-106`; production refuses to start `api`, `worker` or `unlock` without an
+       `https://` `FILES_PUBLIC_ORIGIN` (`config.ts:213`).
      - Migration `0016`.
-     - Alarms (worker-jobs, notify): `upload_scan{result=infected}` > 0; `upload_scan{result=scan_failed}` > 0 in 15 min; `upload_scan_wait_ms` p95 > 300,000; SQS `scan-results` oldest message
-       > 5 min and DLQ > 0. In `us-east-1`: CloudFront `BytesDownloaded` > 100 GB in a day (both distributions).
-  2. **S-037, S-044, S-072 protected email (§1.5 item 7):** WAF rate rule per source IP, scope-down `POST` and path
-     prefix `/api/protected/` (SA-66 §6.1), 300-s window, limit 1,000, Block with the 429 JSON body, Count
-     first. The unlock page is a separate Vite entry in the image (D-164), served by the api at `/p` before the SPA
-     fallback: nothing for Pulumi. *(Superseded by D-177: `/p` moves to the `unlock` service, §1.6 c.)* Alarms (api, notify): `protected_unlock{result=rate_limited}` > 0 in 3 consecutive 5-min periods, `{result=locked}` > 50 in 5 min, `{result=not_found}` > 100 in 5 min. Migration `0015`. No secret or key: passwords never reach the server.
+     - Alarms (worker-jobs, notify): `upload_scan{result=infected}` > 0; `upload_scan{result=scan_failed}` > 0 in
+       15 min; SQS `scan-results` oldest message > 5 min and DLQ > 0. `upload_scan` is emitted per result by
+       `apps/worker/src/scan.ts:74,88`. **`upload_scan_wait_ms` was not built**, so there is no p95 alarm: a scan that
+       never answers becomes `scan_failed` 20 minutes after presign (`packages/core/src/uploads/index.ts:210`), which the
+       `scan_failed` alarm catches, and a slow queue shows in the oldest-message alarm.
+     - In `us-east-1` (CloudFront metrics live there), one alarm per distribution, notify: `files` `BytesDownloaded`
+       > 100 GB in a day; `guide` (item 7) the same.
+  2. **S-037, S-044, S-072 protected email: removed (S-149, D-177, 06cb93c7).** Don't build the `/api/protected/` WAF
+     rule or the `protected_unlock` alarms: the routes and the metric are gone from the code. Migration `0015` still
+     runs and `0018_drop_protected.sql` drops its tables. The `/p` WAF rule, the `unlock` service and its alarms are in
+     the Singpass list below (§1.6).
   3. **S-022, S-035, S-038, S-056:** nothing (app and data only). BCC me is option (B) (D-164): one copy per campaign
      through `rl:ses:other`, tag `kind=bcc_copy`, no `delivery_id`. No §9 capacity change.
   4. **S-058 completion email, S-081 expiry reminders (§1.5 items 8, 9):** no IAM or SES change (worker-jobs already
-     sends on `pw-<env>-no-tracking`). Schedulers live in the app (`api-key-expiry` 08:00 `Asia/Singapore`; the hourly
-     counter job). Alarm `job_heartbeat{job=api_key_expiry}` missing for 26 h (notify; missing data breaching). SA-68's `notify` tick
+     sends on `pw-<env>-no-tracking`). Schedulers live in the app (`apps/worker/src/jobs.ts:113-123`: `api-key-expiry`
+     08:00 `Asia/Singapore`, `notify` every 60 s). There is no landing counter job (not built, §1.5 item 10), so no
+     alarm for one. Alarm `job_heartbeat{job=api_key_expiry}` missing for 26 h (notify; missing data breaching). SA-68's `notify` tick
      (every 60 s): alarm `job_heartbeat{job=notify}` missing for 5 min (notify) and `notify_gave_up` > 0 (notify).
      Migration `0017` (SA-68 §9).
   5. **S-064, S-065, S-101:** nothing (in the image).
@@ -3372,17 +3436,27 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      `index.html`; CloudFront Function (viewer request) adding `index.html` to directory paths; 403 and 404 →
      `/404.html` with status 404; `CachingOptimized`; the response headers policy of §1.5 item 11. CI role `docs-deploy`
      (OIDC, §4.2): `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` on `docs`, `cloudfront:CreateInvalidation` on
-     `guide`. Staging and prod.
-     - Plain env **`GUIDE_URL`** (6743403, `packages/core/src/config.ts:83,145`), **required in production on api,
-       worker-send and worker-jobs**. Both worker roles run as service `worker`, so both need it, though only
-       worker-jobs uses it (S-081 emails). The value must be `https://`, and any trailing slash is stripped. It is
-       `https://guide.<app hostname>` once the docs distribution exists; until then `https://postman-v1.guides.gov.sg`
-       (legacy's guide, also the local default). Set it before deploying the image that contains 6743403, or the
-       services refuse to start.
+     `guide`, trusting `sub = repo:pregnantboy/postwoman:environment:docs-<env>` (§4.2). Staging and prod. The
+     `guide` `BytesDownloaded` alarm is in item 1.
+     - Plain env **`GUIDE_URL`** (`packages/core/src/config.ts:87,188`), **required in production on api,
+       worker-send and worker-jobs**. Both worker roles run as service `worker`, so both need it. worker-jobs puts it
+       in the S-081 reminder emails (`${GUIDE_URL}/api/keys/#rotate`, 98df21d0) and the api sends it to the landing
+       page's Guide link (`apps/api/src/auth.ts`). The value must be `https://`, and any trailing slash is stripped.
+     - **Prod value and order (PM ruling for IE-62, 2026-11-29; D-206):** `GUIDE_URL=https://guide.<app hostname>`
+       from the first deploy. The `guide` distribution and a docs deploy that has `/api/keys/#rotate` go live
+       **before the first api and worker deploy**. Don't use the legacy guide (`https://postman-v1.guides.gov.sg`,
+       the local default) in prod: it has no such page, and the emails can't be fixed once sent. A key can last
+       30 days (D-186), so its 28-day reminder can go 2 days after it is made. This is a go/no-go line in S-111.
+     - **Only the runbook enforces this.** `config.ts:188` checks that `GUIDE_URL` is set, not where it points, so the
+       legacy URL would pass. **If the guide slips, the ruling keeps `api_key_expiry` off until it is live, but there
+       is no switch for that today:** `scheduleJobs` upserts `api-key-expiry` on every jobs-role start and every
+       5 minutes (`apps/worker/src/jobs.ts:107-123`), so deleting the scheduler by hand doesn't hold. It needs a code
+       change first (sent to `main`).
   8. **Deploy order:** bucket, GuardDuty plan, EventBridge rule, queues and KMS grants; then the `files` distribution and
-     its DNS; then `migrate` (`0015`, `0016`, `0017`), then worker-jobs, worker-send, api. worker-jobs must have
-     `SCAN_RESULTS_QUEUE_URL` before the api offers uploads, or every upload waits for the reconciler. Docs deploy on
-     their own.
+     its DNS; in prod, the `guide` distribution, its DNS and the first docs deploy (item 7); then `migrate` (`0015` to
+     `0018`; `0019` and `0020` follow the Singpass order below), then worker-jobs, worker-send, api. worker-jobs must
+     have `SCAN_RESULTS_QUEUE_URL` before the api offers uploads, or every upload waits for the reconciler. After
+     launch, docs deploy on their own; in staging they may come later.
 - **Singpass-verified email (§1.6, draft until ADR 0006 is ruled):**
   1. Human creates `postwoman-keys-nonprod` and `postwoman-keys-prod` in the organization, removes their root
      credentials (centralised root access) and attaches the key-account SCP (§1.6 a).
@@ -3548,3 +3622,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-25 | fullstack-engineer (S-151, 0cbd220) | `unlock_user` grants as built | Runbook note | §1.6 c records 0020's guarded grants, the late-user script and the tests; §13 adds the human's per-environment `unlock_user` runbook |
 | 2026-11-25 | fullstack-engineer (S-146, d3967ec) | `unlock` task as built | Env, ALB, CSP, metrics | §13 `unlock` task row; §1.5 item 7 `form-action` adds Singpass; §1.6 b alarms match the built metrics (no error code; record-failed is a log metric filter; AccessDenied from the app trail); self-test canary not built, sent to the PM; asked for `service=unlock` on unlock's EMF lines |
 | 2026-11-25 | fullstack-engineer (S-157, b38b02f) | `unlock` self-test and `service=unlock` | Built | §1.6 b, c and §13 marked built: `KMS_CANARY_BLOB` (plain, required in production), the one-off canary command as worker-jobs, rerun only if the key is replaced; staging check 1 can run |
+| 2026-11-29 | team-lead (IE-61, IE-62; PM ruling on GUIDE_URL) | 214eb870 | Wave 3 budgets, landing, §13 as built, GUIDE_URL, counter, docs-deploy trust | v0.36: §1.2 (17): home JS 148.4 kB (1.6 left; +3.8 kB in wave 3, causes and the lazy `CampaignLayout` option named), CSS 11.0, fonts 75.1, editor 144.5, landing 1.2 + 1.3 CSS, unlock 0.5; postie SVGs 4.0-5.9 kB gzip, SVGO defaults make the animated ones larger. §13: protected-email items removed (S-149), `upload_scan_wait_ms` not built, counter not built (§1.5 item 10 too), one `BytesDownloaded` alarm per distribution, `GUIDE_URL` must point at the live guide before the first prod api deploy; the fallback (reminders off) has no switch yet, sent to `main`. §4.2 gains `docs-deploy` and `keys-deploy-<tier>`. Docs half of IE-61 waits for FE-146 |
