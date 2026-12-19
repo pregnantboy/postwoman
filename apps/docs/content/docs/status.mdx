@@ -1,0 +1,54 @@
+---
+title: Check what happened to your emails
+description: Open the campaign from Campaigns to see its sending status, what happened to each email, and the report.
+---
+
+While it sends, the page shows "Sending" and how many are done so far. When it finishes, it shows "Sent to" and how many of the total, for example "Sent to 1,240 of 1,250". The numbers update every 5 seconds while sending, then every minute.
+
+Each email is counted in one of these:
+
+- **Delivered**: the recipient's email provider accepted it.
+- **Waiting for a result**: handed over for delivery. The recipient's email provider hasn't replied yet.
+- **Waiting to send**: waiting its turn.
+- **Not sent**: held when sending stopped. Resume sends these.
+- **Bounced**: the address doesn't exist or the mailbox refused it. Postman won't email this address again.
+- **Reported as spam**: delivered, then the recipient marked it as spam. Postman won't email them again.
+- **Failed**: Postman couldn't send it, or the email service refused it. It didn't reach the recipient.
+- **Unconfirmed**: handed over, but no result came back, so it may have arrived. Postman doesn't send these again by itself, so nobody gets it twice.
+
+Under **Not sent to**, Postman counts the people it left out when sending started: addresses that aren't valid, and people who unsubscribed or whose earlier email bounced or was reported as spam.
+
+Results can take a few hours to arrive, so the numbers may still change. Select **What each status means** on the page for the same list.
+
+## Download the report [#report]
+
+Select **Download report** for a CSV with one row per recipient. Its columns are Row, Recipient, Status, Reason, Time (SGT), Unsubscribed and Unsubscribe reason.
+
+The report is there for 30 days after sending; the page shows "Available until" and the date. Then Postman deletes the report and recipient details. The counts on the page stay.
+
+## If it says "Sent with problems" or "Halted" [#problems]
+
+"Sent with problems" means at least one of these:
+
+- some emails failed or are unconfirmed
+- someone reported it as spam
+- 1 in 50 or more of the recipients bounced
+
+"Halted" means Postman stopped the send by itself, because more than 10 emails, and more than 1 in 20, bounced. That usually means old or mistyped addresses. Postman emails you when this happens.
+
+What to do next:
+
+1. Download the report and filter **Status** for **Bounced**.
+2. If the rest of your file is right, select **Resume sending**. Bounced addresses are skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.
+
+On **Campaigns**, filter by **Needs attention** to find campaigns that were sent with problems, stopped or halted.
+
+## Retry failed emails [#retry]
+
+After a campaign is sent, if some emails failed or are unconfirmed, the status page has a **Retry** button, for example **Retry 12 failed emails**.
+
+1. Select the **Retry** button.
+2. If some emails are unconfirmed, you can tick **Also retry** them. These emails may have arrived, so some people could get it twice.
+3. Select **Send to** and the number of recipients.
+
+Postman doesn't send again to anyone whose email was delivered, bounced, reported as spam, or refused by the email service.

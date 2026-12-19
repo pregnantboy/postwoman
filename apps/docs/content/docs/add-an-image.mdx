@@ -1,0 +1,36 @@
+---
+title: Add an image to your email
+description: Upload a PNG, JPEG or GIF of up to 5 MB. Postman checks it for viruses before it can be sent.
+---
+
+1. In the message, put the cursor where the image should go.
+2. Select **Image** (the picture icon) on the toolbar.
+3. Drag the image into the box, or select **Choose image**. It can be a PNG, JPEG or GIF, up to 5 MB.
+4. Enter **Alt text**: what the image shows, for people who can't see it. If the image is only for decoration, tick **The image is decorative (no alt text)** instead.
+5. To make the image a link, enter a web address or a field under **Link to (optional)**.
+6. Select **Insert image**.
+
+You can also drag an image file straight onto the message. Postman opens **Add image** with it already chosen, so you can add the alt text.
+
+## While Postman checks the image [#checking]
+
+The image shows as a box saying "Uploading" with a progress bar, then "Checking for viruses". Keep the page open until the upload finishes. When the check is done, the picture appears in the message.
+
+You can carry on writing meanwhile, but you can't send until the check is done. Under **Send**, Postman says "Wait for the virus check on" and the file name.
+
+## If the image can't be used [#image-problems]
+
+Postman tells you what's wrong in the message, by file name:
+
+- **It has a virus.** Postman deleted it. Remove it from the message.
+- **It couldn't be checked for viruses.** Remove it from the message. Password-protected files can't be checked.
+- **It isn't really a PNG** (or JPEG, or GIF). Remove it and upload the real file.
+- **It was removed by Postman.** Remove it from the message.
+
+You can upload up to 100 images a day. After that, try again the next day, or use an image address.
+
+## Using an image link instead [#image-links]
+
+In **Add image**, select **Use an image address instead** and paste the address into **Image address**. It must start with https:// and come from one of these sites: file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg or api.postman.gov.sg.
+
+If an image comes from anywhere else, Postman saves your draft but won't test or send it until you replace the image. It tells you which site is the problem, for example "Replace the image from example.com."

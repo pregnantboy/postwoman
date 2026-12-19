@@ -1,0 +1,17 @@
+---
+title: Why fewer people will get your email than your file has rows
+description: After the upload, Postman lists everyone it's leaving out, and why.
+---
+
+Next to **To**, select **Review**. **Will receive** shows how many people get the email. **Left out** lists the rest by reason:
+
+- **Invalid addresses**: not valid email addresses. Fix them in your file and upload it again, or send without them. Select **View** to see which rows. Row numbers match your spreadsheet: row 1 is the header.
+- **Repeated addresses removed**: each person gets one email. If each row is a different message (say, one row per child for the same parent), tick **Keep repeated addresses** to send one email per row.
+- **Unsubscribed**: they unsubscribed from an email you sent before.
+- **Bounced or spam before**: an earlier government email to them bounced or was reported as spam.
+
+Each reason has a **Download (CSV)** of its rows.
+
+You don't need to take these people out of your file. Postman leaves them out for you.
+
+Postman checks unsubscribes and bounces again when sending starts, so the count can drop a little between now and then. Anyone left out at that point shows as **Not sent to** on the [status page](./status.mdx).

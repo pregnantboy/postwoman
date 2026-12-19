@@ -1,0 +1,22 @@
+---
+title: Stop a send that's under way
+description: Select Stop sending on the campaign's status page. No new emails go out, and you can resume later.
+---
+
+1. On the campaign's status page, select **Stop sending**.
+2. Select **Stop sending** again to confirm, or **Keep sending** to carry on.
+
+No new emails go out. Emails already handed over finish in a few seconds. Emails already sent can't be taken back.
+
+The page then shows "Stopped" and how many were sent. Everyone still waiting is counted as **Not sent**. Postman doesn't email you when you stop a send yourself.
+
+## Resume [#resume]
+
+1. Select **Resume sending**.
+2. Check the summary, then select **Send to** and the number of recipients.
+
+Postman sends to everyone not sent yet, and to emails that failed. It skips anyone who unsubscribed, bounced or reported spam since sending started. Nobody gets the email twice.
+
+## If Postman stopped it ("Halted") [#halted]
+
+Postman halts a send by itself when too many emails bounce: more than 10, and more than 1 in 20. You can resume a few seconds later, once the last emails finish. See [If it says "Sent with problems" or "Halted"](./status.mdx#problems) for what to do first.

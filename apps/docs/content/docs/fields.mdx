@@ -1,0 +1,35 @@
+---
+title: Put each person's details in the email
+description: A field is a column from your recipients file, like {{name}}. Postman fills it in with each person's value when it sends.
+---
+
+1. In the message, type `{{`.
+2. Choose a column from the list. Or type the column name and close it with `}}`, like `{{name}}`.
+
+You can also select **Insert field** on the toolbar. The list shows your columns once you've chosen recipients.
+
+For example, with a file that has a `name` column, "Dear `{{name}}`," becomes "Dear Tan Ah Kow," for that row. You can use fields in the subject and preview text too.
+
+Field names can have letters, numbers and underscores. They aren't case-sensitive, so `{{Name}}` and `{{name}}` are the same.
+
+If a row's value is empty, the field shows nothing for that person. The **Recipients** review lists each field in your message and how many rows have it empty, with a **Download (CSV)** of those rows.
+
+## Links from your file [#links]
+
+If a column's name ends in `_url` or `_link`, like `booking_link`, Postman turns its value into a link. The link text is the web address itself.
+
+## If a field isn't in your file [#missing-field]
+
+Postman won't send until every field in the message has a column in your recipients file. It shows, for example, "Message uses `{{clinic}}`, which isn't in your recipients". In the message, that field has a red dashed border.
+
+Add the column to your file and upload it again, or take the field out of the message.
+
+## If some rows are empty [#fallbacks]
+
+Add a fallback after a bar: `{{name|there}}`. Anyone whose `name` is empty sees "there" instead, so "Dear `{{name|there}}`," becomes "Dear there,". Everyone else sees their own value. A fallback can have spaces and commas, like `{{name|valued resident}}`.
+
+A field used only with a fallback doesn't need a column in your file. If you also use it without one somewhere, like a plain `{{name}}` in the subject, the column is needed as usual.
+
+Fallbacks work in text only, not in a link or image address. If you put one there, Postman holds the test and the send and tells you which link or image to fix, for example "Fallbacks work in text only. Remove “there” from the link “Book now”."
+
+Check the result in **Preview and test**, which shows each recipient's email as they'll get it.

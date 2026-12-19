@@ -1,0 +1,39 @@
+---
+title: Keep a mailing list and reuse it
+description: A mailing list is a group of people you email again and again, like a newsletter's subscribers. Only you see your lists.
+---
+
+1. Go to **Mailing lists** and select **Create a list**.
+2. Enter a **List name** and select **Create list**.
+3. On the list's page, select **Add recipients**.
+4. Choose **Upload a CSV file** (the same format as a [recipients file](./recipients-file.mdx)), or **Paste email addresses** with one per line. Pasted recipients have no fields.
+5. Select the button to check them. Postman shows what will change before anything is saved.
+6. Select the button to add them, for example **Add 120 recipients**.
+
+A list can have up to 1,000,000 recipients.
+
+## Change who's on it [#change-members]
+
+On the list's page, select one of these:
+
+- **Add recipients** adds new people and updates the details of people already on the list.
+- **Replace all recipients** makes your file the whole list. People on the list who aren't in your file are removed.
+- **Remove recipients** takes the people in your file off the list.
+
+Postman shows what will change, and nothing changes until you save. A large list can take a minute to save.
+
+## Use it for a campaign [#use-a-list]
+
+1. Next to **To**, select **Choose recipients**.
+2. Choose **A mailing list**, then pick the list.
+3. Select **Use** and the list's name.
+
+Postman sends to whoever is on the list when sending starts, not when you chose it.
+
+## Unsubscribes [#unsubscribes]
+
+People who unsubscribe from a list stay unsubscribed from it, even if a later upload includes them. An upload can't subscribe someone again. The list's **Unsubscribed** tab shows who unsubscribed, when, and the reason they gave.
+
+## Delete a list [#delete]
+
+On the list's page, select **Delete list**. You can't delete a list while a scheduled or sending campaign uses it: cancel its schedule first, or wait until it has sent. Deleting a list can't be undone.

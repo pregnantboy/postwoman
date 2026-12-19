@@ -1,7 +1,29 @@
 ---
-title: API keys
+title: Let your agency's system send email through Postman
+description: An API key lets a system, like your agency's appointment booking system, send single emails through Postman without anyone signing in. Each key works for 6 months.
 ---
+
+1. Go to **API keys** and select **Create an API key**.
+2. Under **Label**, name the system and where it runs.
+3. Under **Contacts**, add the email addresses of whoever looks after the system, one per line, up to 10. Postman reminds them before the key expires.
+4. Select **Create key**.
+5. Select **Copy key** and store the key somewhere safe. This is the only time you'll see it. Don't send it by email or chat.
+6. Tick **I've saved this key somewhere safe**, then select **Done**.
+
+The **API keys** page lists each key with its label, its last 5 characters, when it expires, when it was last used and its contacts. To change who gets reminders, select **Edit** on the key's row.
+
+To send email with the key, see [Send an email from your system](./transactional.mdx).
 
 ## Change a key before it expires [#rotate]
 
-Placeholder.
+Keys expire 6 months after they're created. After that, emails sent with the key are refused. To change keys without a break:
+
+1. On **API keys**, select **Create an API key** and copy the new key.
+2. Switch your system to the new key.
+3. Check the old key's **Last used** stops changing, then select **Delete** on its row and **Delete key** to confirm.
+
+Deleting a key stops any system using it straight away. You can't undo this.
+
+Postman emails a reminder 28, 14, 3 and 1 days before a key expires, at about 8 am. Reminders go to the key's contacts, or to you if it has none. The **API keys** page also lists any keys that expire within 30 days.
+
+Expired keys stay on the page until you delete them.

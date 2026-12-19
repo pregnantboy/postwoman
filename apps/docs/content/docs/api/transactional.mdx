@@ -1,0 +1,97 @@
+---
+title: Send an email from your system
+description: Send one email at a time with a POST request and your API key. Postman answers with the email's record, which you can look up later.
+---
+
+You need an [API key](./keys.mdx). Send it in the `Authorization` header as a bearer token. The request and response are the same as the old Postman API's, so an existing integration only needs the new key and address.
+
+## Send an email [#send]
+
+`POST /v1/transactional/email/send`, with a JSON, form-urlencoded or multipart body.
+
+```http
+POST /v1/transactional/email/send
+Authorization: Bearer YOUR_API_KEY
+Content-Type: application/json
+Idempotency-Key: booking-12345-confirmation
+
+{
+  "recipient": "tan.ah.kow@example.com",
+  "subject": "Your appointment is confirmed",
+  "body": "<p>Your appointment is on 24 October 2026 at 10 am.</p>",
+  "from": "Bedok Polyclinic <info@mail.postman.gov.sg>",
+  "reply_to": "appointments@agency.gov.sg"
+}
+```
+
+A successful send answers `201 Created` with the email's record:
+
+```json
+{
+  "id": "42",
+  "from": "Bedok Polyclinic <info@mail.postman.gov.sg>",
+  "recipient": "tan.ah.kow@example.com",
+  "params": {
+    "subject": "Your appointment is confirmed",
+    "body": "<p>Your appointment is on 24 October 2026 at 10 am.</p>",
+    "from": "Bedok Polyclinic <info@mail.postman.gov.sg>",
+    "reply_to": "appointments@agency.gov.sg"
+  },
+  "attachments_metadata": null,
+  "status": "ACCEPTED",
+  "error_code": null,
+  "error_sub_type": null,
+  "accepted_at": "2026-10-20T01:30:00.000Z",
+  "sent_at": null,
+  "delivered_at": null,
+  "opened_at": null,
+  "created_at": "2026-10-20T01:30:00.000Z",
+  "updated_at": "2026-10-20T01:30:00.000Z",
+  "classification": null,
+  "tag": null,
+  "cc": [],
+  "bcc": []
+}
+```
+
+## Request fields [#fields]
+
+| Field | Required | What it is |
+|---|---|---|
+| `recipient` | Yes | One email address. |
+| `subject` | Yes | The subject line. |
+| `body` | Yes | The email as HTML, up to 1 MB. |
+| `from` | No | `info@mail.postman.gov.sg`, with a display name if you like, as in the example. Defaults to `Postman <info@mail.postman.gov.sg>`. The older `donotreply@mail.postman.gov.sg` also works. Other addresses are refused. |
+| `reply_to` | No | Where replies go. Defaults to the email address of the officer who owns the key. |
+| `cc`, `bcc` | No | Arrays of email addresses, up to 49 together. |
+| `classification` | No | `URGENT`, `FOR_ACTION` or `FOR_INFO`. |
+| `tag` | No | Your own label, up to 255 characters, for finding emails later. |
+| `disable_tracking` | No | `true` to send without tracking. |
+
+Postman removes HTML it doesn't allow from the subject and body. Attachments aren't supported yet.
+
+## Avoid sending twice [#idempotency]
+
+The `Idempotency-Key` header is optional: up to 255 printable characters that you choose for each email. If you send the same request again with the same key, for example after a timeout, Postman doesn't send a second email. It answers with the first email's record. Reusing a key with a different request is refused with `409`.
+
+## Check what happened [#status]
+
+- `GET /v1/transactional/email/:emailId` returns one email's record, as above.
+- `GET /v1/transactional/email` returns `{ "has_more": …, "data": [ … ] }`, newest first. You can filter by `status`, `tag` and `created_at[gt]`, `created_at[gte]`, `created_at[lt]` or `created_at[lte]`, and page with `limit` (up to 1,000, default 10) and `offset`. Add `exclude_params=true` to leave out the subject and body.
+
+`status` is one of `UNSENT`, `ACCEPTED`, `SENT`, `BOUNCED`, `DELIVERED`, `OPENED` or `COMPLAINT`.
+
+Postman deletes the subject and body of each email 30 days after it was sent. The rest of the record stays.
+
+## Errors [#errors]
+
+Errors answer with a JSON body of `code` and `message`.
+
+| Status | When |
+|---|---|
+| `400` | A field is missing or not valid. The message names the field. Also when the recipient is blocked because an earlier email to them bounced or was reported as spam ("Recipient email is blacklisted"). Blocked `cc` and `bcc` addresses are dropped without an error. |
+| `401` | The key is missing, wrong, deleted or expired. |
+| `403` | The request included a file attachment. A file of 10 MB or more gets `413` instead. |
+| `409` | The `Idempotency-Key` was used with a different request, or the first request with that key is still sending. |
+| `429` | Too many requests. Each officer can send 10 requests a second across all their keys, and there's a limit on recipients a second too. Wait a second and try again. |
+| `503` | Email sending is busy. Nothing was sent; try again in a moment. |

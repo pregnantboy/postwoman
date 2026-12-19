@@ -1,0 +1,29 @@
+{
+  "title": "Postman guide",
+  "pages": [
+    "index",
+    "---Get started---",
+    "sign-in",
+    "create-a-campaign",
+    "manage-campaigns",
+    "---Write---",
+    "write-your-message",
+    "fields",
+    "add-an-image",
+    "attach-a-file",
+    "singpass-verified-email",
+    "---Recipients---",
+    "recipients-file",
+    "left-out",
+    "mailing-lists",
+    "---Send---",
+    "send-a-test",
+    "send",
+    "schedule",
+    "status",
+    "stop-and-resume",
+    "bounces-and-unsubscribes",
+    "---For developers---",
+    "...api"
+  ]
+}

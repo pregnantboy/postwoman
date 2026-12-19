@@ -1,0 +1,44 @@
+---
+title: Prepare and upload your recipients file
+description: Your recipients file is a CSV with one row per person and a column called recipient with each email address.
+---
+
+Any other column can be used as a field in the message.
+
+```csv
+recipient,name,clinic
+tan.ah.kow@example.com,Tan Ah Kow,Bedok Polyclinic
+siti.nur@example.com,Siti Nur,Tampines Polyclinic
+```
+
+Not sure which columns you need? When you choose recipients, Postman lists the **Columns needed** for your message. Select **Download a sample file** to get a CSV with those columns already in it.
+
+A file can have up to 1,000,000 rows and be up to 200 MB.
+
+## Save it as CSV from Excel [#save-as-csv]
+
+In Excel, choose **File** > **Save As** and pick **CSV UTF-8**. Other formats, like `.xlsx`, won't upload.
+
+## Upload it [#upload]
+
+1. Next to **To**, select **Choose recipients**.
+2. Choose **A CSV file, for this campaign only**.
+3. Drag the file into the box, or select **Choose file**. Keep the page open until the upload finishes.
+4. Postman checks every row. When it's done, the **To** row shows how many recipients will get the email.
+5. Select **Review** to see who will get it, and who's left out and why (see [Why fewer people will get your email](./left-out.mdx)).
+
+To use a different file later, select **Change recipients** and upload it. The file in use stays in use until the new one has been checked.
+
+To send to a list you keep, choose **A mailing list** instead (see [Mailing lists](./mailing-lists.mdx#use-a-list)).
+
+## If the upload fails [#upload-errors]
+
+Postman tells you what to fix. For example:
+
+- **The file is an Excel file, or isn't a CSV file.** Save it as CSV UTF-8 and upload that file.
+- **No recipient column.** Rename the column with email addresses to `recipient`, then upload again.
+- **The file has column names but no rows.** Check you picked the right file.
+- **The file is over 200 MB, or has more than 1,000,000 rows.** Delete unused columns, or split it into smaller files.
+- **Postman couldn't read the file.** Save it as CSV UTF-8 and upload it again.
+
+Fix the file and select **Upload a different file**.
