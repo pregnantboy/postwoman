@@ -1,3 +1,136 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
+
+/* The guide in Envelope, landing direction A (UX-73, docs/rewrite/ux/redesign/envelope/docs/): kraft desk, the page on
+   card paper with the book's stacked edge. Each rule overrides a stock Fumadocs part (README "what the design overrides"). */
+:root {
+  --pw-kraft: #ead9bc; --pw-kraft-2: #dfc9a4; --pw-paper: #f6f1e7; --pw-paper-2: #fffcf6; --pw-paper-3: #efe8da;
+  --pw-ink: #221d17; --pw-ink-2: #3a3229; --pw-muted: #645a4c; --pw-kraft-muted: #5a4f41;
+  --pw-rule: #e2d8c6; --pw-navy: #1f2f5c; --pw-navy-soft: #e8ecf5; --pw-stamp: #c8402a; --pw-edge: #b2b0ac;
+
+  --color-fd-background: var(--pw-kraft);
+  --color-fd-foreground: var(--pw-ink);
+  --color-fd-card: var(--pw-kraft);
+  --color-fd-card-foreground: var(--pw-ink);
+  /* Muted is 4.87:1 on kraft; this darker one is 5.8:1. Inside the page it goes back to muted (6.6:1 on card paper). */
+  --color-fd-muted-foreground: var(--pw-kraft-muted);
+  --color-fd-border: var(--pw-kraft-2);
+  --color-fd-popover: var(--pw-paper-2);
+  --color-fd-popover-foreground: var(--pw-ink);
+  --color-fd-primary: var(--pw-navy);
+  --color-fd-primary-foreground: var(--pw-paper-2);
+  --color-fd-accent: var(--pw-navy-soft);
+  --color-fd-accent-foreground: var(--pw-navy);
+  --color-fd-secondary: var(--pw-paper-3);
+  --color-fd-secondary-foreground: var(--pw-ink);
+  --color-fd-muted: var(--pw-paper-3);
+  --color-fd-ring: var(--pw-navy);
+  --color-fd-overlay: rgb(34 29 23 / 0.45);
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  color-scheme: light;
+}
+body { font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--pw-navy); outline-offset: 2px; }
+
+/* Masthead: gov.sg's colours, above the layout, not sticky */
+.pw-masthead { background: #f0f0f0; color: #333; font-size: 0.8125rem; }
+.pw-masthead summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 16px; cursor: pointer; list-style: none; }
+.pw-masthead summary::-webkit-details-marker { display: none; }
+.pw-masthead__how { color: var(--pw-navy); text-decoration: underline; text-underline-offset: 0.2em; min-height: 24px; display: inline-flex; align-items: center; }
+.pw-masthead__panel { display: grid; gap: 16px; padding: 8px 16px 16px; }
+.pw-masthead__panel p + p { margin-top: 4px; color: #555; font-size: 0.875rem; }
+@media (min-width: 40rem) { .pw-masthead__panel { grid-template-columns: 1fr 1fr; gap: 32px; } }
+
+/* Title: the mark, Postman, a hairline, Guide */
+.pw-title { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--pw-ink); font-weight: 700; font-size: 1.2rem; letter-spacing: -0.03em; text-decoration: none; }
+.pw-title__guide { padding-left: 8px; border-left: 1px solid #8a7e6b; font-weight: 600; color: var(--pw-ink-2); }
+
+/* Sidebar: on the desk. Controls on kraft have muted borders (4.87:1; rule-2 would be 2.87:1, 1.4.11). */
+#nd-sidebar { font-size: 0.875rem; }
+#nd-sidebar button[data-search-full], #nd-sidebar button:has(kbd) { border-color: var(--pw-muted); background: var(--pw-paper-2); color: var(--pw-muted); min-height: 40px; }
+#nd-sidebar a { color: var(--pw-ink-2); }
+#nd-sidebar a:hover { color: var(--pw-navy); background: transparent; text-decoration: underline; text-underline-offset: 0.2em; }
+/* The current page: ink, 700, a 2 px navy rule. A border, so forced colours keep it. */
+#nd-sidebar a[data-active='true'] { color: var(--pw-ink); font-weight: 700; background: rgb(255 252 246 / 0.5); border-inline-start: 2px solid var(--pw-navy); border-radius: 0; }
+#nd-sidebar p { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--pw-kraft-muted); }
+#nd-sidebar a[href^='https://email.postman'] { color: var(--pw-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* Phone header: static, the title, a 44 px search button and Menu */
+.pw-subnav { display: none; }
+@media (max-width: 47.99rem) { .pw-subnav { display: flex; } }
+.pw-subnav { align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--pw-kraft-2); }
+.pw-iconbtn svg { width: 18px; height: 18px; flex: none; }
+.pw-subnav .pw-title { font-size: 1.05rem; gap: 6px; }
+.pw-subnav .pw-title__guide { padding-left: 6px; }
+.pw-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--pw-muted); border-radius: 6px; background: var(--pw-paper-2); color: var(--pw-ink); font-weight: 600; font-size: 0.875rem; }
+
+/* The page: a leaf of the book */
+#nd-page {
+  --color-fd-muted-foreground: var(--pw-muted);
+  --color-fd-border: var(--pw-rule);
+  /* Fumadocs makes it w-full; the width leaves room for the desk either side. */
+  width: calc(100% - 48px); margin: 40px 24px 64px; padding: 40px 40px 24px; background: var(--pw-paper-2); border-radius: 6px;
+  box-shadow: 0 2px 0 var(--pw-edge), 0 5px 0 #e9e1cf, 0 8px 0 var(--pw-edge), 0 24px 40px -18px rgb(34 29 23 / 0.4);
+}
+@media (max-width: 47.99rem) { #nd-page { width: calc(100% - 16px); margin: 16px 8px 40px; padding: 24px 16px 16px; } }
+#nd-page h1 { font-size: 2.488rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; max-width: 22ch; }
+@media (max-width: 47.99rem) { #nd-page h1 { font-size: 1.728rem; } }
+#nd-page .prose { --tw-prose-links: var(--pw-navy); max-width: 38rem; }
+#nd-page .prose a { color: var(--pw-navy); font-weight: 600; text-underline-offset: 0.2em; }
+/* A heading's own anchor link keeps the heading's ink */
+#nd-page .prose :is(h2, h3) a { color: inherit; font-weight: inherit; text-decoration: none; }
+/* Landed from a link (the reminder email's #rotate, D-206): the heading gets a tint. No motion. */
+#nd-page h2:target { margin-left: -16px; padding: 4px 12px; background: var(--pw-navy-soft); border-radius: 4px; }
+#nd-page code { background: var(--pw-paper-3); border: 1px solid var(--pw-rule); }
+
+/* TOC: the current item gets a 2 px navy rule */
+#nd-toc a[data-active='true'] { color: var(--pw-ink); font-weight: 700; }
+#nd-toc { --color-fd-primary: var(--pw-navy); }
+/* TOC popover (under xl): static, not sticky (2.4.11), and a full 44 px target */
+[data-toc-popover] { position: static; }
+[data-toc-popover] > button, [data-toc-popover] button:first-child { min-height: 44px; }
+
+/* Home: the open book */
+#nd-page.pw-book { display: grid; padding: 0; }
+@media (min-width: 48rem) { #nd-page.pw-book { grid-template-columns: 1fr 1fr; } }
+.pw-book__l { display: grid; align-content: space-between; gap: 40px; padding: 64px 40px 40px; border-radius: 6px 0 0 6px; background: linear-gradient(to left, rgb(34 29 23 / 0.1), transparent 3.5rem); }
+.pw-book__r { display: grid; gap: 24px; padding: 64px 40px 40px; border-radius: 0 6px 6px 0; background: linear-gradient(to right, rgb(34 29 23 / 0.08), transparent 3.5rem); }
+@media (max-width: 47.99rem) { .pw-book__l, .pw-book__r { padding: 32px 16px; background: none; } }
+.pw-book__l p { max-width: 30ch; }
+.pw-book__contact { color: var(--pw-ink-2); }
+.pw-book a { color: var(--pw-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+.pw-book__r section { display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: 8px; }
+.pw-book__n { font-size: 1.44rem; font-weight: 700; color: var(--pw-stamp); line-height: 1.15; }
+.pw-book__r h2 { font-size: 1.2rem; font-weight: 600; line-height: 1.3; margin: 0; }
+.pw-book__r ul { grid-column: 2; list-style: none; margin: 4px 0 0; padding: 0; }
+.pw-book__r li a { display: inline-flex; align-items: center; min-height: 32px; }
+
+/* Search dialog: the input's focus is the header's 2 px navy rule, not a box */
+[role='dialog'] input:focus-visible { outline: none; }
+[role='dialog'] div:has(> input):focus-within { box-shadow: inset 0 -2px 0 var(--pw-navy); }
+/* the active result has a bar as well as the tint, so it isn't colour alone (2.4.7, 1.4.1) */
+[role='option'][aria-selected='true'] { box-shadow: inset 3px 0 0 var(--pw-navy); }
+::highlight(fd-search) { font-weight: 700; }
+.pw-search-empty { padding: 40px 16px; text-align: center; color: var(--pw-ink-2); }
+.pw-search-empty a { color: var(--pw-navy); font-weight: 600; text-decoration: underline; }
+
+/* The site footer: the app's, on paper below a rule */
+.pw-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 24px; padding: 24px 16px; border-top: 1px solid var(--pw-rule); background: var(--pw-paper); font-size: 0.875rem; }
+@media (min-width: 40rem) { .pw-footer { justify-content: flex-start; padding-inline: 48px; } }
+.pw-footer__name { font-weight: 600; color: var(--pw-ink); }
+.pw-footer ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; }
+.pw-footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--pw-muted); text-decoration: underline; text-underline-offset: 0.16em; }
+.pw-footer a:hover { color: var(--pw-navy); }
+.pw-footer__ogp { text-decoration: none !important; }
+@media (min-width: 40rem) { .pw-footer__ogp { margin-left: auto; } }
+
+/* Fumadocs' dialog, drawer and fade animations aren't guarded */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-fd-fade-in: none; --animate-fd-fade-out: none; --animate-fd-dialog-in: none; --animate-fd-dialog-out: none;
+    --animate-fd-popover-in: none; --animate-fd-popover-out: none; --animate-fd-sidebar-in: none; --animate-fd-sidebar-out: none;
+  }
+  #nd-sidebar, [role='listbox'] { transition: none !important; }
+}
+@media (forced-colors: active) { #nd-page { border: 1px solid CanvasText; } [role='option'][aria-selected='true'] { outline: 2px solid Highlight; } }
