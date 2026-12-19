@@ -13,6 +13,17 @@
   - **P1:** breaks a claim in infra.md or ADR 0006, or blocks turning E14 on.
   - **P2:** drift, or tidying.
 
+## Outcome (D-217, ecc655c0)
+
+- **P1-1:** launch doesn't wait for the key accounts. S-158 turns off the KMS checks and the Singpass import path, and
+  infra adds a `singpassVerifiedEmail` stack switch that leaves out `unlock` and the key wiring.
+- **P0-2:** option (a), infra adds the key ARNs to worker-send's env, when the switch is on.
+- **P1-3, P1-4:** accepted. infra-expert builds them in IE-69. ADR 0006 §5 gets updated once that lands.
+- **P1-6:** goes to fullstack-engineer as FE-149.
+- **README Q2** stays open for the owner, with the recommendation in the deviations table.
+- infra-expert agreed with every P0 and P1 (IE-65 was finished at f4ed100). infra.md is now v0.42; only §1.6 a and the
+  repo name changed since v0.40.
+
 ## Summary
 
 - **Two P0s.** The api listens on the wrong port. worker-send refuses to start. Both are also missing from infra.md §13's
@@ -69,7 +80,7 @@
 - **Proposal:**
   - Infra: a stack switch (for example `singpassVerifiedEmail: false`) that leaves out the `unlock` service, the `/p`
     rule, the key-account statements in the worker-jobs role, the KMS endpoint and `keysProjectInputs`.
-  - App: the S-157 switch also turns off the two KMS production checks and the Singpass import path.
+  - App: the S-158 switch also turns off the two KMS production checks and the Singpass import path.
 
   Whether launch should wait for the key accounts is the PM's call. I have sent it to them.
 
