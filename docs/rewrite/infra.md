@@ -2738,7 +2738,7 @@ the SES row above.
 | ElastiCache | Multi-AZ replica; daily snapshot | 1 day. Not source of truth: the reconciler rebuilds jobs from Postgres (architecture §6.5); sessions are lost on flush |
 | S3 `attachments` | Versioning; noncurrent versions expire after 30 days | While links in sent Postwoman emails must resolve |
 | S3 `uploads` / `exports` | `uploads`: deleted by `jobs:import` when the import ends, unversioned, lifecycle backstop (§1.1); `exports`: lifecycle delete | 7 / 7 days |
-| S3 `audit` | Object Lock compliance | Q-I8 (placeholder 2 years) |
+| S3 `audit` | Object Lock compliance in prod; governance in dev and staging, so test objects can be removed (SA-73 P2-3) | Q-I8 (placeholder 2 years) |
 | Secrets / KMS | 30-day recovery windows, deny-delete, escrow for the unsubscribe token key | — |
 | Infrastructure | Recreated from Pulumi stacks; no hand-made resources (legacy is click-ops apart from the crons, IE-1 §7) | — |
 
