@@ -34,8 +34,11 @@ Everything below shows only when `/api/auth/config` says `demo: true`. With `dem
 
 ### Placement and behaviour
 
-- First thing on the page, above the gov.sg masthead (signed out, citizen) and above the top bar (signed in). In the
-  DOM: the skip link, then the banner, then the header.
+- First thing on the page: above the top bar when signed in, and above the wordmark when signed out or on a citizen
+  page. In the DOM: the skip link, then the banner, then the rest.
+- **No gov.sg masthead under demo** (D-220 (2)). It is hidden on every page, signed out and citizen pages included. On a
+  `vercel.app` address, "A Singapore Government Agency Website" claims an official site, which is the look-alike risk.
+  `Masthead` in `shell.tsx` renders nothing when `demo` is true.
 - In normal flow. **Not sticky or fixed.** At 320 px or at 400% zoom, a fixed strip would cover a third of the screen
   and could hide the focused field.
 - It never dismisses. No close button.
@@ -59,8 +62,7 @@ Everything below shows only when `/api/auth/config` says `demo: true`. With `dem
 |     wiped every night at     |
 |     3:00 am SGT.             |
 +==============================+
-| A Singapore Government Agency|  gov.sg masthead
-| Website  How to identify v   |
+|          Postman             |  wordmark; no gov.sg masthead
 +------------------------------+
 ```
 
@@ -69,7 +71,8 @@ Everything below shows only when `/api/auth/config` says `demo: true`. With `dem
 `/unsubscribe` is plain HTML from the api with no JS (DESIGN.md, Citizen unsubscribe page). It can't read
 `/api/auth/config`. So under `DEMO_MODE` **the api renders the banner** into every unsubscribe state, styled in the
 unsubscribe stylesheet with the same values, and each state's `<title>` gets the same `Demo · ` prefix. Same copy, no
-inbox link. This file is not in the D-4 list in the architect's note, so it is an extra file for S-163.
+inbox link. The api also leaves out the gov.sg masthead under `DEMO_MODE` (D-220 (2)). This file is not in the D-4 list
+in the architect's note; D-220 (3) accepts it as an extra file for S-163.
 
 ## 2. Login page
 
@@ -111,7 +114,6 @@ Everything else stays: Get code, the errors, `not_gov_sg`.
 320 px, code step
 +------------------------------+
 | [DEMO banner]                |
-| [gov.sg masthead]            |
 |          Postman             |
 | +--------------------------+ |  kraft strip
 | | Enter your code          | |
@@ -255,8 +257,8 @@ Unsubscribe link: Open the unsubscribe page (opens in a new tab)
 
 ## 5. Accessibility (WCAG 2.2 AA)
 
-- **Banner landmark.** The top bar and the gov.sg masthead are already `<header>`, the page's `banner` landmark. So the
-  demo strip is a labelled region, `<section aria-label="Demo notice">`, not a second `banner`. It is **not**
+- **Banner landmark.** The top bar is already a `<header>`, the page's `banner` landmark (the gov.sg masthead, the
+  other `<header>`, is hidden under demo). So the demo strip is a labelled region, `<section aria-label="Demo notice">`, not a second `banner`. It is **not**
   `role="status"` or `alert`: it is static and must not be announced again on every route change. It is in the DOM
   after the skip link, so "Skip to main content" stays the first Tab stop.
 - **Never colour alone.** The tag says "Demo" in words. Problem statuses carry the word and the warning icon.
@@ -274,19 +276,16 @@ Unsubscribe link: Open the unsubscribe page (opens in a new tab)
 - S-163's own check: axe clean at 1280 and 320 on the login page (both steps), the inbox (list, empty, error), one
   message, and an unsubscribe state.
 
-## 6. Open questions
+## 6. Settled and open
 
-For the PM:
-1. **Name.** The architect's banner copy says "No email leaves Postwoman", but every screen says "Postman". This spec
-   uses "Postman" so the banner matches the screen it sits on. Please confirm.
-2. **gov.sg masthead.** Signed-out and citizen pages show "A Singapore Government Agency Website" on a `vercel.app`
-   address. That reads as official, which works against "never pass as the real Postman". Options: keep it (the banner
-   above it says Demo), or hide it under demo. Not ruled here.
+Settled by D-220:
+1. **Name:** "Postman", with SGT, as the banner copy above.
+2. **gov.sg masthead:** hidden on every page under `DEMO_MODE`, the unsubscribe page included (section 1).
+3. **Unsubscribe banner:** the api renders it; an extra file for S-163.
 
-For fullstack-engineer:
-3. **Status in the list.** §3.3 lists time, to, subject and campaign for `GET /api/demo/mail`, not delivery status. The
+Open, for fullstack-engineer:
+4. **Status in the list.** §3.3 lists time, to, subject and campaign for `GET /api/demo/mail`, not delivery status. The
    lead asked for status. Does the outbox have it (from the fake's events), or does the api need to join it from the
    recipient rows?
-4. **Campaign cell.** Does the outbox record the mail kind (campaign, test, officer notice, transactional), so the cell
+5. **Campaign cell.** Does the outbox record the mail kind (campaign, test, officer notice, transactional), so the cell
    can say which?
-5. **Unsubscribe banner.** It is api-rendered HTML (section 1), one extra file for S-163.
