@@ -20,6 +20,8 @@
 - **P0-2:** option (a), infra adds the key ARNs to worker-send's env, when the switch is on.
 - **P1-3, P1-4:** accepted. infra-expert builds them in IE-69. ADR 0006 §5 gets updated once that lands.
 - **P1-6:** goes to fullstack-engineer as FE-149.
+- **P0-2, app side:** since 30262a6d (FE-150), `loadConfig` takes `worker-send` and `worker-jobs`, and the KMS ARN checks
+  apply only to worker-jobs and unlock. So worker-send no longer needs the ARNs at all; infra's env addition is optional.
 - **README Q2** stays open for the owner, with the recommendation in the deviations table.
 - infra-expert agreed with every P0 and P1 (IE-65 was finished at f4ed100). infra.md is now v0.42; only §1.6 a and the
   repo name changed since v0.40.
