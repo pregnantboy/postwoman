@@ -9,6 +9,7 @@
 - **Waiting on the owner (skip, do not block):** Pulumi staging (S-006, infra.md §13) and the launch wave; Singpass production (S-139, S-140, S-141, S-156); S-155 (the postie around the app).
 - **Launch wave (needs S-006 staging):** S-005, S-102, S-111, S-052b 500k staging run. Deferred, not dropped: S-012, S-083 (Q-002). P2s unchanged.
 - **Budgets:** home JS 144.7 of 150 kB by the gate (never the vite log); editor chunk 142.5 of 150; CSS 10.7 of 15; landing chunk 15 kB max with its own stylesheet. The docs site must add nothing to the signed-in home JS.
+- **Dashboard:** run `pnpm dashboard` at the end of every story; it rewrites `docs/rewrite/dashboard.html` from backlog.md and git log. Commit the HTML with the story's last commit.
 - **Rules to keep:** shared tree, commit only your own paths; never suggest `git stash`; SVG as `<img>` ignores reduced motion in Chromium, so ship still twins via `<picture>`; hashes from `git log`.
 
 # Wave 3 (D-159): protected email, uploads, campaign actions, landing page, docs site
