@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaigns · Postman</title>
+<meta name="states" content="bar focus">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../app.css">
+<style>
+  .ext { display: inline-flex; align-items: center; gap: var(--space-2xs); color: var(--color-ink-2); font-weight: 600; text-underline-offset: 0.2em; min-height: 32px; }
+  .ext .icon { width: 14px; height: 14px; }
+  .footer .ext { color: var(--color-muted); font-weight: 400; min-height: 44px; }
+  .footer .ext:hover { color: var(--color-accent); }
+  .footer nav ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); list-style: none; margin: 0; padding: 0; }
+  .footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  body[data-state="focus"] .bar .ext { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 2px; }
+  main { padding-block: var(--space-lg) var(--space-2xl); }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg); }
+  .stub { height: 14rem; border: var(--rule-hair) dashed var(--color-rule-2); border-radius: var(--radius-card); display: grid; place-items: center; color: var(--color-muted); }
+  @media (max-width: 40rem) { .footer .container { justify-content: center; } }
+</style>
+</head>
+<body data-default="bar">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#" aria-current="page">Campaigns</a><a href="#">Mailing lists</a><a href="#">API keys</a></nav>
+    <div class="who"><a class="ext" href="#" target="_blank" rel="noopener">Guide<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main" class="container">
+  <div class="head"><h1>Campaigns</h1><a class="btn btn--primary" href="#">Create campaign</a></div>
+  <div class="stub">The campaign list (list.html)</div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <span style="font-weight:600;color:var(--color-ink)">Postman</span>
+    <nav aria-label="Footer"><ul><li><a class="ext" href="#" target="_blank" rel="noopener">Guide<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="visually-hidden"> (opens in a new tab)</span></a></li><li><a href="#">Contact us</a></li><li><a href="#">Terms of Use</a></li><li><a href="#">Privacy Policy</a></li><li><a href="#">Report Vulnerability</a></li></ul></nav>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+<script>
+  const s = location.hash.slice(1) || document.body.dataset.default;
+  document.body.dataset.state = s;
+  document.querySelectorAll('[data-show]').forEach((e) => { e.hidden = !e.dataset.show.split(' ').includes(s); });
+  document.querySelectorAll('[data-hide]').forEach((e) => { if (e.dataset.hide.split(' ').includes(s)) e.hidden = true; });
+  const b = JSON.parse(document.body.dataset.behind || '{}')[s] || 'ready';
+  document.querySelectorAll('[data-bshow]').forEach((e) => { e.hidden = !e.dataset.bshow.split(' ').includes(b); });
+  document.querySelectorAll('[data-bhide]').forEach((e) => { if (e.dataset.bhide.split(' ').includes(b)) e.hidden = true; });
+</script>
+</body>
+</html>
