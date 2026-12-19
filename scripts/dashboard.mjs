@@ -61,24 +61,39 @@ const ids = (text) => {
   }
   return out;
 };
+// Cut a phrase at the first ")" that closes a bracket opened before the phrase began.
+const balanced = (text) => {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')' && --depth < 0) return text.slice(0, i).trim();
+  }
+  return text.trim();
+};
 function waitOf(s, state) {
-  const t = s.status;
-  const m = /((?:needs|waits? for|waiting on|blocked by|after)\s[^;)]+)/i.exec(t);
-  let text = m ? m[1].trim() : '';
-  const refs = ids(text);
-  if (/pulumi staging/i.test(text) && !refs.includes('S-006')) refs.unshift('S-006');
+  const m = /((?:needs|waits? for|waiting on|blocked by|after)\s[^;]+)/i.exec(s.status);
+  const quote = m ? balanced(m[1]) : ''; // the backlog's own words
+  const refs = ids(quote);
+  if (/pulumi staging/i.test(quote) && !refs.includes('S-006')) refs.unshift('S-006');
   const owner = /human/i.test(s.owner) && state !== 'done' && state !== 'staging';
+  let note = ''; // our words, never shown as a quote
   if (launch && launch.ids.includes(s.id) && state !== 'done') {
     for (const r of ids(launch.needs)) if (!refs.includes(r)) refs.push(r);
-    if (!text) text = `${launch.name}, ${launch.needs} (tasks.md)`;
+    if (!quote) note = `In the ${launch.name.toLowerCase()} in tasks.md, which ${launch.needs}.`;
   }
-  if (!text && owner) text = `Owner’s task (owner column: ${s.owner})`;
-  return { text, refs: [...new Set(refs)].filter((r) => r !== s.id), owner };
+  if (!quote && !note && owner) note = `The owner column says ${s.owner}.`;
+  return { quote, note, refs: [...new Set(refs)].filter((r) => r !== s.id), owner };
 }
 
+// A story that would be "later" but names something it waits on counts as blocked.
 const mvp = stories
   .filter((s) => /^P[01]/.test(s.pri) && !/^(dropped|deferred)/i.test(s.status))
-  .map((s) => { const state = stateOf(s); return { ...s, state, wait: waitOf(s, state) }; });
+  .map((s) => {
+    let state = stateOf(s);
+    const wait = waitOf(s, state);
+    if (state === 'later' && wait.refs.length) state = 'blocked';
+    return { ...s, state, wait };
+  });
 const count = (list, st) => list.filter((s) => s.state === st).length;
 const done = count(mvp, 'done');
 const pct = (n, of) => (of ? Math.round((100 * n) / of) : 0);
@@ -91,7 +106,7 @@ const areas = [...new Map(mvp.map((s) => [s.epic.code, s.epic])).values()].map((
 // Checks: every figure adds up, and every blocked or waiting story says what it waits on.
 assert.equal(areas.reduce((n, a) => n + a.list.length, 0), mvp.length, 'area counts must sum to the MVP total');
 assert.equal(STATES.reduce((n, [k]) => n + count(mvp, k), 0), mvp.length, 'state counts must sum to the MVP total');
-for (const s of mvp) if (s.state === 'blocked' || s.state === 'staging') assert.ok(s.wait.text, `${s.id} is ${s.state} but says nothing about what it waits on`);
+for (const s of mvp) if (s.state === 'blocked' || s.state === 'staging') assert.ok(s.wait.quote || s.wait.note, `${s.id} is ${s.state} but says nothing about what it waits on`);
 
 // What holds things up: each blocking story or the owner, with the stories waiting on it.
 const holds = new Map();
@@ -126,10 +141,10 @@ const refLink = (r) => `<a class="ref" href="#${esc(r)}" data-ref="${esc(r)}"><s
 
 const row = (s) => {
   const w = s.wait;
-  const waiting = s.state !== 'done' && (w.text || w.refs.length)
-    ? `<p class="wait"><span class="wait-k">Waiting on</span> ${w.refs.length ? w.refs.map(refLink).join(' ') : ''}${w.owner && !w.refs.length ? '<span class="who">the owner</span>' : ''}${w.owner && w.refs.length ? ' <span class="who">and the owner</span>' : ''}<span class="said">“${inline(w.text)}”</span></p>`
+  const waiting = s.state !== 'done' && (w.quote || w.note || w.refs.length)
+    ? `<p class="wait"><span class="wait-k">Waiting on</span> ${w.refs.length ? w.refs.map(refLink).join(' ') : ''}${w.owner && !w.refs.length ? '<span class="who">the owner</span>' : ''}${w.owner && w.refs.length ? ' <span class="who">and the owner</span>' : ''}${w.quote ? `<span class="said">Backlog: “${inline(w.quote)}”</span>` : ''}${w.note ? `<span class="said">${inline(w.note)}</span>` : ''}</p>`
     : '';
-  const search = `${s.id} ${s.title} ${w.text}`.toLowerCase();
+  const search = `${s.id} ${s.title} ${w.quote} ${w.note}`.toLowerCase();
   return `<li class="story" id="${esc(s.id)}" data-state="${s.state}" data-search="${esc(search)}">
 <span class="fig sid">${esc(s.id)}</span>
 <span class="stitle">${inline(s.title)}</span>
@@ -159,8 +174,8 @@ const nowHtml = nowList.length
   : '<p class="quiet">Nothing is marked in progress in the backlog right now.</p>';
 
 const holdHtml = holdList.length || ownerTasks.length
-  ? `<ul class="holds">${holdList.map(([r, list]) => `<li><span class="hcount fig">${list.length}</span><div>${refLink(r)}<p class="hby">${list.map((s) => `<a href="#${esc(s.id)}" data-ref="${esc(s.id)}" class="fig">${esc(s.id)}</a>`).join(' ')}</p></div></li>`).join('')}
-${ownerTasks.length ? `<li><span class="hcount fig">${ownerTasks.length}</span><div><span class="who-h">The owner’s own tasks</span><p class="hby">${ownerTasks.map((s) => `<a href="#${esc(s.id)}" data-ref="${esc(s.id)}" class="fig">${esc(s.id)}</a>`).join(' ')}</p></div></li>` : ''}</ul>`
+  ? `<ul class="holds">${holdList.map(([r, list]) => `<li><span class="hcount fig">${list.length}</span><div>${refLink(r)}<p class="hby">waiting: ${list.map((s) => `<a href="#${esc(s.id)}" data-ref="${esc(s.id)}" class="fig">${esc(s.id)}</a>`).join(' ')}</p></div></li>`).join('')}
+${ownerTasks.length ? `<li><span class="hcount fig">${ownerTasks.length}</span><div><span class="who-h">The owner’s own tasks</span><p class="hby">held by the owner: ${ownerTasks.map((s) => `<a href="#${esc(s.id)}" data-ref="${esc(s.id)}" class="fig">${esc(s.id)}</a>`).join(' ')}</p></div></li>` : ''}</ul>`
   : '<p class="quiet">Nothing is waiting on anything.</p>';
 
 const phaseHtml = [
@@ -177,7 +192,6 @@ const css = `/* Hallmark · shape: app screen · genre: modern-minimal · theme:
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, a progress page is bars and lists in any hand; made the waits clickable links to the story they wait on */
 /* Hallmark · answered fonts · one self-contained file that opens offline and pastes into a chat, so General Sans and Geist Mono fall back to the system faces */
 /* Hallmark · waive 26b · no disabled attribute or aria-disabled in the page · the dashboard filters and search are always live, so nothing is ever disabled */
-/* Hallmark · dismissed 67 · the capitals are backlog story IDs such as S-006 set as data in the mono figure face, not a label treatment */
 :root {
   color-scheme: light dark;
   --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px;
@@ -360,7 +374,7 @@ section + section { margin-top: var(--space-xl); }
   .seg-opt > span { min-height: 40px; }
   .story { grid-template-columns: 4rem minmax(0, 1fr) auto; }
   .story .pri { display: none; }
-  .story .tag { grid-column: 2; justify-self: start; grid-row: 2; }
+  .story .t-staging { grid-column: 2; grid-row: 2; justify-self: start; }
   .wait { grid-column: 1 / -1; }
   .commits li { grid-template-columns: 5rem minmax(0, 1fr); gap: 2px var(--space-sm); }
   .commits .when { grid-column: 2; grid-row: 1; }
@@ -412,6 +426,7 @@ const js = `(() => {
   }
   radios.forEach((r) => r.addEventListener('change', () => apply(true)));
   q.addEventListener('input', () => apply(true));
+  document.addEventListener('keydown', (e) => { if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
   q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q.value = ''; apply(true); } });
   document.getElementById('clear').addEventListener('click', () => { q.value = ''; radios[0].checked = true; apply(true); q.focus(); });
   document.addEventListener('click', (e) => {
@@ -461,7 +476,7 @@ ${phases.length ? `<div class="phase-now"><h2>Phase</h2><p>Now: <b>${inline(phas
 <div class="sec-head"><h2 id="areas-h">Progress by area</h2><p>MVP is every P0 and P1 story above the cut line, minus dropped and deferred ones.</p></div>
 <div class="tools" hidden>
 <fieldset class="groove"><legend>Show stories that are</legend>${filterHtml}</fieldset>
-<label class="search"><span class="visually-hidden">Search story IDs and titles</span><input id="q" type="search" name="q" placeholder="Search IDs and titles, e.g. S-139 or Singpass" autocomplete="off" spellcheck="false"></label>
+<label class="search"><span class="visually-hidden">Search story IDs and titles</span><input id="q" type="search" name="q" placeholder="Search IDs and titles, e.g. S-139 or Singpass (press /)" autocomplete="off" spellcheck="false"></label>
 <p class="result" id="result" role="status" aria-live="polite"></p>
 </div>
 <div class="areas">
@@ -480,7 +495,7 @@ ${areas.map(area).join('\n')}
 <ol class="commits">${commits.map(([h, d, s]) => `<li><span class="fig">${esc(h)}</span><span class="when">${esc(d)}</span><span class="subj">${esc(s)}</span></li>`).join('')}</ol>
 </section>
 
-<p class="foot">States come from each story’s status cell. Built, waiting on staging: the work is done locally and needs the AWS staging stack or a production service. Blocked: the status names something it needs, or the owner holds the story. Waiting-on text is quoted from the backlog.</p>
+<p class="foot">States come from each story’s status cell. Built, waiting on staging: the work is done locally and needs the AWS staging stack or a production service. Blocked: the status names something it needs, ${launch ? `the story is in the ${esc(launch.name.toLowerCase())} that tasks.md says ${esc(launch.needs)}, ` : ''}or the owner holds it. Text marked Backlog is quoted from the story’s status cell; the rest comes from tasks.md or the owner column.</p>
 </main>
 <script>
 ${js}

@@ -9,7 +9,6 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, a progress page is bars and lists in any hand; made the waits clickable links to the story they wait on */
 /* Hallmark · answered fonts · one self-contained file that opens offline and pastes into a chat, so General Sans and Geist Mono fall back to the system faces */
 /* Hallmark · waive 26b · no disabled attribute or aria-disabled in the page · the dashboard filters and search are always live, so nothing is ever disabled */
-/* Hallmark · dismissed 67 · the capitals are backlog story IDs such as S-006 set as data in the mono figure face, not a label treatment */
 :root {
   color-scheme: light dark;
   --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px;
@@ -192,7 +191,7 @@ section + section { margin-top: var(--space-xl); }
   .seg-opt > span { min-height: 40px; }
   .story { grid-template-columns: 4rem minmax(0, 1fr) auto; }
   .story .pri { display: none; }
-  .story .tag { grid-column: 2; justify-self: start; grid-row: 2; }
+  .story .t-staging { grid-column: 2; grid-row: 2; justify-self: start; }
   .wait { grid-column: 1 / -1; }
   .commits li { grid-template-columns: 5rem minmax(0, 1fr); gap: 2px var(--space-sm); }
   .commits .when { grid-column: 2; grid-row: 1; }
@@ -204,89 +203,89 @@ section + section { margin-top: var(--space-xl); }
 </style></head><body><main class="wrap">
 <header class="top">
 <h1>Postman rebuild: where it stands</h1>
-<p class="meta">Generated 19 Dec 2026, 10:21 pm SGT from backlog.md, tasks.md and git log</p>
+<p class="meta">Generated 19 Dec 2026, 10:25 pm SGT from backlog.md, tasks.md and git log</p>
 </header>
 
 <section class="head" aria-label="Summary">
 <div class="score stock">
 <p class="big"><span class="n">65</span><span class="of">of <b class="fig">77</b> MVP stories done</span><span class="pc fig">84%</span></p>
-<div class="bar " role="img" aria-label="Done 65, Built, waiting on staging 4, In progress 0, Blocked 6, Later 2"><span class="seg s-done" style="flex-grow:65"></span><span class="seg s-staging" style="flex-grow:4"></span><span class="seg s-blocked" style="flex-grow:6"></span><span class="seg s-later" style="flex-grow:2"></span></div>
-<ul class="legend"><li><i class="key s-done" aria-hidden="true"></i>Done <span class="fig">65</span></li><li><i class="key s-staging" aria-hidden="true"></i>Built, waiting on staging <span class="fig">4</span></li><li><i class="key s-progress" aria-hidden="true"></i>In progress <span class="fig">0</span></li><li><i class="key s-blocked" aria-hidden="true"></i>Blocked <span class="fig">6</span></li><li><i class="key s-later" aria-hidden="true"></i>Later <span class="fig">2</span></li></ul>
+<div class="bar " role="img" aria-label="Done 65, Built, waiting on staging 4, In progress 0, Blocked 8, Later 0"><span class="seg s-done" style="flex-grow:65"></span><span class="seg s-staging" style="flex-grow:4"></span><span class="seg s-blocked" style="flex-grow:8"></span></div>
+<ul class="legend"><li><i class="key s-done" aria-hidden="true"></i>Done <span class="fig">65</span></li><li><i class="key s-staging" aria-hidden="true"></i>Built, waiting on staging <span class="fig">4</span></li><li><i class="key s-progress" aria-hidden="true"></i>In progress <span class="fig">0</span></li><li><i class="key s-blocked" aria-hidden="true"></i>Blocked <span class="fig">8</span></li><li><i class="key s-later" aria-hidden="true"></i>Later <span class="fig">0</span></li></ul>
 <div class="now"><h2>In progress now</h2><p class="quiet">Nothing is marked in progress in the backlog right now.</p></div>
 <div class="phase-now"><h2>Phase</h2><p>Now: <b>Wave 3</b>, protected email, uploads, campaign actions, landing page, docs site.</p><p>Next: <b>Launch wave</b>, needs S-006 staging.</p></div>
 </div>
-<div class="holding stock"><h2>What the open stories wait on</h2><ul class="holds"><li><span class="hcount fig">5</span><div><a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><p class="hby"><a href="#S-005" data-ref="S-005" class="fig">S-005</a> <a href="#S-052b" data-ref="S-052b" class="fig">S-052b</a> <a href="#S-102" data-ref="S-102" class="fig">S-102</a> <a href="#S-103" data-ref="S-103" class="fig">S-103</a> <a href="#S-111" data-ref="S-111" class="fig">S-111</a></p></div></li><li><span class="hcount fig">3</span><div><a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a><p class="hby"><a href="#S-146" data-ref="S-146" class="fig">S-146</a> <a href="#S-154" data-ref="S-154" class="fig">S-154</a> <a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li><li><span class="hcount fig">1</span><div><a class="ref" href="#S-140" data-ref="S-140"><span class="fig">S-140</span> Key accounts, KMS keys and alarms</a><p class="hby"><a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li><li><span class="hcount fig">1</span><div><a class="ref" href="#S-141" data-ref="S-141"><span class="fig">S-141</span> unlock service infrastructure</a><p class="hby"><a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li><li><span class="hcount fig">1</span><div><a class="ref" href="#S-156" data-ref="S-156"><span class="fig">S-156</span> Staging verification of the Singpass flow</a><p class="hby"><a href="#S-146" data-ref="S-146" class="fig">S-146</a></p></div></li>
-<li><span class="hcount fig">6</span><div><span class="who-h">The owner’s own tasks</span><p class="hby"><a href="#S-006" data-ref="S-006" class="fig">S-006</a> <a href="#S-111" data-ref="S-111" class="fig">S-111</a> <a href="#S-139" data-ref="S-139" class="fig">S-139</a> <a href="#S-140" data-ref="S-140" class="fig">S-140</a> <a href="#S-141" data-ref="S-141" class="fig">S-141</a> <a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li></ul></div>
+<div class="holding stock"><h2>What the open stories wait on</h2><ul class="holds"><li><span class="hcount fig">5</span><div><a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><p class="hby">waiting: <a href="#S-005" data-ref="S-005" class="fig">S-005</a> <a href="#S-052b" data-ref="S-052b" class="fig">S-052b</a> <a href="#S-102" data-ref="S-102" class="fig">S-102</a> <a href="#S-103" data-ref="S-103" class="fig">S-103</a> <a href="#S-111" data-ref="S-111" class="fig">S-111</a></p></div></li><li><span class="hcount fig">3</span><div><a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a><p class="hby">waiting: <a href="#S-146" data-ref="S-146" class="fig">S-146</a> <a href="#S-154" data-ref="S-154" class="fig">S-154</a> <a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li><li><span class="hcount fig">1</span><div><a class="ref" href="#S-140" data-ref="S-140"><span class="fig">S-140</span> Key accounts, KMS keys and alarms</a><p class="hby">waiting: <a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li><li><span class="hcount fig">1</span><div><a class="ref" href="#S-141" data-ref="S-141"><span class="fig">S-141</span> unlock service infrastructure</a><p class="hby">waiting: <a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li><li><span class="hcount fig">1</span><div><a class="ref" href="#S-156" data-ref="S-156"><span class="fig">S-156</span> Staging verification of the Singpass flow</a><p class="hby">waiting: <a href="#S-146" data-ref="S-146" class="fig">S-146</a></p></div></li>
+<li><span class="hcount fig">6</span><div><span class="who-h">The owner’s own tasks</span><p class="hby">held by the owner: <a href="#S-006" data-ref="S-006" class="fig">S-006</a> <a href="#S-111" data-ref="S-111" class="fig">S-111</a> <a href="#S-139" data-ref="S-139" class="fig">S-139</a> <a href="#S-140" data-ref="S-140" class="fig">S-140</a> <a href="#S-141" data-ref="S-141" class="fig">S-141</a> <a href="#S-156" data-ref="S-156" class="fig">S-156</a></p></div></li></ul></div>
 </section>
 
 <section aria-labelledby="areas-h">
 <div class="sec-head"><h2 id="areas-h">Progress by area</h2><p>MVP is every P0 and P1 story above the cut line, minus dropped and deferred ones.</p></div>
 <div class="tools" hidden>
-<fieldset class="groove"><legend>Show stories that are</legend><label class="seg-opt"><input type="radio" name="state" value="all" checked><span>All <span class="fig">77</span></span></label><label class="seg-opt"><input type="radio" name="state" value="done"><span><i class="key s-done" aria-hidden="true"></i>Done <span class="fig">65</span></span></label><label class="seg-opt"><input type="radio" name="state" value="staging"><span><i class="key s-staging" aria-hidden="true"></i>Built, waiting on staging <span class="fig">4</span></span></label><label class="seg-opt"><input type="radio" name="state" value="progress"><span><i class="key s-progress" aria-hidden="true"></i>In progress <span class="fig">0</span></span></label><label class="seg-opt"><input type="radio" name="state" value="blocked"><span><i class="key s-blocked" aria-hidden="true"></i>Blocked <span class="fig">6</span></span></label><label class="seg-opt"><input type="radio" name="state" value="later"><span><i class="key s-later" aria-hidden="true"></i>Later <span class="fig">2</span></span></label></fieldset>
-<label class="search"><span class="visually-hidden">Search story IDs and titles</span><input id="q" type="search" name="q" placeholder="Search IDs and titles, e.g. S-139 or Singpass" autocomplete="off" spellcheck="false"></label>
+<fieldset class="groove"><legend>Show stories that are</legend><label class="seg-opt"><input type="radio" name="state" value="all" checked><span>All <span class="fig">77</span></span></label><label class="seg-opt"><input type="radio" name="state" value="done"><span><i class="key s-done" aria-hidden="true"></i>Done <span class="fig">65</span></span></label><label class="seg-opt"><input type="radio" name="state" value="staging"><span><i class="key s-staging" aria-hidden="true"></i>Built, waiting on staging <span class="fig">4</span></span></label><label class="seg-opt"><input type="radio" name="state" value="progress"><span><i class="key s-progress" aria-hidden="true"></i>In progress <span class="fig">0</span></span></label><label class="seg-opt"><input type="radio" name="state" value="blocked"><span><i class="key s-blocked" aria-hidden="true"></i>Blocked <span class="fig">8</span></span></label><label class="seg-opt"><input type="radio" name="state" value="later"><span><i class="key s-later" aria-hidden="true"></i>Later <span class="fig">0</span></span></label></fieldset>
+<label class="search"><span class="visually-hidden">Search story IDs and titles</span><input id="q" type="search" name="q" placeholder="Search IDs and titles, e.g. S-139 or Singpass (press /)" autocomplete="off" spellcheck="false"></label>
 <p class="result" id="result" role="status" aria-live="polite"></p>
 </div>
 <div class="areas">
 <details class="area" data-area open data-default-open>
 <summary><span class="acode fig">E0</span><span class="aname">Platform foundations</span>
 <span class="acount"><span class="fig">8</span> of <span class="fig">10</span> done</span>
-<div class="bar bar-s" role="img" aria-label="Done 8, Built, waiting on staging 0, In progress 0, Blocked 1, Later 1"><span class="seg s-done" style="flex-grow:8"></span><span class="seg s-blocked" style="flex-grow:1"></span><span class="seg s-later" style="flex-grow:1"></span></div>
-<span class="aflags"><span class="flag">1 blocked</span></span></summary>
-<ul class="stories"><li class="story" id="S-006" data-state="blocked" data-search="s-006 aws environments in pulumi owner’s task (owner column: human)">
+<div class="bar bar-s" role="img" aria-label="Done 8, Built, waiting on staging 0, In progress 0, Blocked 2, Later 0"><span class="seg s-done" style="flex-grow:8"></span><span class="seg s-blocked" style="flex-grow:2"></span></div>
+<span class="aflags"><span class="flag">2 blocked</span></span></summary>
+<ul class="stories"><li class="story" id="S-005" data-state="blocked" data-search="s-005 observability hooks  in the launch wave in tasks.md, which needs s-006 staging.">
+<span class="fig sid">S-005</span>
+<span class="stitle">Observability hooks</span>
+<span class="tag t-blocked">Blocked</span>
+<span class="pri fig" title="Priority">P1</span>
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">In the launch wave in tasks.md, which needs S-006 staging.</span></p></li>
+<li class="story" id="S-006" data-state="blocked" data-search="s-006 aws environments in pulumi  the owner column says human.">
 <span class="fig sid">S-006</span>
 <span class="stitle">AWS environments in Pulumi</span>
 <span class="tag t-blocked">Blocked</span>
 <span class="pri fig" title="Priority">P0</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">“Owner’s task (owner column: Human)”</span></p></li>
-<li class="story" id="S-005" data-state="later" data-search="s-005 observability hooks launch wave, needs s-006 staging (tasks.md)">
-<span class="fig sid">S-005</span>
-<span class="stitle">Observability hooks</span>
-<span class="tag t-later">Later</span>
-<span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">“Launch wave, needs S-006 staging (tasks.md)”</span></p></li>
-<li class="story" id="S-001" data-state="done" data-search="s-001 pnpm monorepo with `apps/api`, `apps/worker`, `apps/web` and shared packages ">
+<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">The owner column says Human.</span></p></li>
+<li class="story" id="S-001" data-state="done" data-search="s-001 pnpm monorepo with `apps/api`, `apps/worker`, `apps/web` and shared packages  ">
 <span class="fig sid">S-001</span>
 <span class="stitle">pnpm monorepo with <code>apps/api</code>, <code>apps/worker</code>, <code>apps/web</code> and shared packages</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-002" data-state="done" data-search="s-002 docker-compose that runs the whole stack locally ">
+<li class="story" id="S-002" data-state="done" data-search="s-002 docker-compose that runs the whole stack locally  ">
 <span class="fig sid">S-002</span>
 <span class="stitle">docker-compose that runs the whole stack locally</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-003" data-state="done" data-search="s-003 database migrations and seed data ">
+<li class="story" id="S-003" data-state="done" data-search="s-003 database migrations and seed data  ">
 <span class="fig sid">S-003</span>
 <span class="stitle">Database migrations and seed data</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-004" data-state="done" data-search="s-004 audit log ">
+<li class="story" id="S-004" data-state="done" data-search="s-004 audit log  ">
 <span class="fig sid">S-004</span>
 <span class="stitle">Audit log</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-007" data-state="done" data-search="s-007 aws-ready data clients ">
+<li class="story" id="S-007" data-state="done" data-search="s-007 aws-ready data clients  ">
 <span class="fig sid">S-007</span>
 <span class="stitle">AWS-ready data clients</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-008" data-state="done" data-search="s-008 schema clean-up after d-045..d-052 ">
+<li class="story" id="S-008" data-state="done" data-search="s-008 schema clean-up after d-045..d-052  ">
 <span class="fig sid">S-008</span>
 <span class="stitle">Schema clean-up after D-045..D-052</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-009" data-state="done" data-search="s-009 restyle the web app on shadcn/ui + tailwind, postmark look ">
+<li class="story" id="S-009" data-state="done" data-search="s-009 restyle the web app on shadcn/ui + tailwind, postmark look  ">
 <span class="fig sid">S-009</span>
 <span class="stitle">Restyle the web app on shadcn/ui + Tailwind, Postmark look</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-014" data-state="done" data-search="s-014 api serves the built web app ">
+<li class="story" id="S-014" data-state="done" data-search="s-014 api serves the built web app  ">
 <span class="fig sid">S-014</span>
 <span class="stitle">API serves the built web app</span>
 <span class="tag t-done">Done</span>
@@ -297,19 +296,19 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">3</span> of <span class="fig">3</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 3, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:3"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-010" data-state="done" data-search="s-010 email otp login ">
+<ul class="stories"><li class="story" id="S-010" data-state="done" data-search="s-010 email otp login  ">
 <span class="fig sid">S-010</span>
 <span class="stitle">Email OTP login</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-011" data-state="done" data-search="s-011 sessions and logout ">
+<li class="story" id="S-011" data-state="done" data-search="s-011 sessions and logout  ">
 <span class="fig sid">S-011</span>
 <span class="stitle">Sessions and logout</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-013" data-state="done" data-search="s-013 owner-only access to campaigns, lists and keys ">
+<li class="story" id="S-013" data-state="done" data-search="s-013 owner-only access to campaigns, lists and keys  ">
 <span class="fig sid">S-013</span>
 <span class="stitle">Owner-only access to campaigns, lists and keys</span>
 <span class="tag t-done">Done</span>
@@ -320,25 +319,25 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">4</span> of <span class="fig">4</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 4, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:4"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-020" data-state="done" data-search="s-020 campaign list ">
+<ul class="stories"><li class="story" id="S-020" data-state="done" data-search="s-020 campaign list  ">
 <span class="fig sid">S-020</span>
 <span class="stitle">Campaign list</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-021" data-state="done" data-search="s-021 create campaign ">
+<li class="story" id="S-021" data-state="done" data-search="s-021 create campaign  ">
 <span class="fig sid">S-021</span>
 <span class="stitle">Create campaign</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-022" data-state="done" data-search="s-022 rename, delete, duplicate ">
+<li class="story" id="S-022" data-state="done" data-search="s-022 rename, delete, duplicate  ">
 <span class="fig sid">S-022</span>
 <span class="stitle">Rename, delete, duplicate</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-023" data-state="done" data-search="s-023 auto-save drafts and free step navigation ">
+<li class="story" id="S-023" data-state="done" data-search="s-023 auto-save drafts and free step navigation  ">
 <span class="fig sid">S-023</span>
 <span class="stitle">Auto-save drafts and free step navigation</span>
 <span class="tag t-done">Done</span>
@@ -349,61 +348,61 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">10</span> of <span class="fig">10</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 10, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:10"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-030" data-state="done" data-search="s-030 email message fields ">
+<ul class="stories"><li class="story" id="S-030" data-state="done" data-search="s-030 email message fields  ">
 <span class="fig sid">S-030</span>
 <span class="stitle">Email message fields</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-031s" data-state="done" data-search="s-031s editor spike ">
+<li class="story" id="S-031s" data-state="done" data-search="s-031s editor spike  ">
 <span class="fig sid">S-031s</span>
 <span class="stitle">Editor spike</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-031a" data-state="done" data-search="s-031a editor core ">
+<li class="story" id="S-031a" data-state="done" data-search="s-031a editor core  ">
 <span class="fig sid">S-031a</span>
 <span class="stitle">Editor core</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-031b" data-state="done" data-search="s-031b editor: tables and word paste ">
+<li class="story" id="S-031b" data-state="done" data-search="s-031b editor: tables and word paste  ">
 <span class="fig sid">S-031b</span>
 <span class="stitle">Editor: tables and Word paste</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-032" data-state="done" data-search="s-032 templating parity ">
+<li class="story" id="S-032" data-state="done" data-search="s-032 templating parity  ">
 <span class="fig sid">S-032</span>
 <span class="stitle">Templating parity</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-033" data-state="done" data-search="s-033 server-side allowed image hosts ">
+<li class="story" id="S-033" data-state="done" data-search="s-033 server-side allowed image hosts  ">
 <span class="fig sid">S-033</span>
 <span class="stitle">Server-side allowed image hosts</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-034" data-state="done" data-search="s-034 email theme and branding ">
+<li class="story" id="S-034" data-state="done" data-search="s-034 email theme and branding  ">
 <span class="fig sid">S-034</span>
 <span class="stitle">Email theme and branding</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-035" data-state="done" data-search="s-035 bcc me at send time ">
+<li class="story" id="S-035" data-state="done" data-search="s-035 bcc me at send time  ">
 <span class="fig sid">S-035</span>
 <span class="stitle">BCC me at send time</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-036" data-state="done" data-search="s-036 file attachment links ">
+<li class="story" id="S-036" data-state="done" data-search="s-036 file attachment links  ">
 <span class="fig sid">S-036</span>
 <span class="stitle">File attachment links</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-138" data-state="done" data-search="s-138 upload images in the editor ">
+<li class="story" id="S-138" data-state="done" data-search="s-138 upload images in the editor  ">
 <span class="fig sid">S-138</span>
 <span class="stitle">Upload images in the editor</span>
 <span class="tag t-done">Done</span>
@@ -414,25 +413,25 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">4</span> of <span class="fig">4</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 4, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:4"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-040" data-state="done" data-search="s-040 csv upload with async processing ">
+<ul class="stories"><li class="story" id="S-040" data-state="done" data-search="s-040 csv upload with async processing  ">
 <span class="fig sid">S-040</span>
 <span class="stitle">CSV upload with async processing</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-041" data-state="done" data-search="s-041 recipient review before send ">
+<li class="story" id="S-041" data-state="done" data-search="s-041 recipient review before send  ">
 <span class="fig sid">S-041</span>
 <span class="stitle">Recipient review before send</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-042" data-state="done" data-search="s-042 mailing lists: create, upload members, edit, delete ">
+<li class="story" id="S-042" data-state="done" data-search="s-042 mailing lists: create, upload members, edit, delete  ">
 <span class="fig sid">S-042</span>
 <span class="stitle">Mailing lists: create, upload members, edit, delete</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-043" data-state="done" data-search="s-043 campaign targets a list or a one-off csv ">
+<li class="story" id="S-043" data-state="done" data-search="s-043 campaign targets a list or a one-off csv  ">
 <span class="fig sid">S-043</span>
 <span class="stitle">Campaign targets a list or a one-off CSV</span>
 <span class="tag t-done">Done</span>
@@ -443,61 +442,61 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">9</span> of <span class="fig">10</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 9, Built, waiting on staging 1, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:9"></span><span class="seg s-staging" style="flex-grow:1"></span></div>
 <span class="aflags"><span class="flag">1 waiting on staging</span></span></summary>
-<ul class="stories"><li class="story" id="S-052b" data-state="staging" data-search="s-052b send pipeline resilience + load test waits for pulumi staging (runbook infra.md §9.2">
+<ul class="stories"><li class="story" id="S-052b" data-state="staging" data-search="s-052b send pipeline resilience + load test waits for pulumi staging (runbook infra.md §9.2) ">
 <span class="fig sid">S-052b</span>
 <span class="stitle">Send pipeline resilience + load test</span>
 <span class="tag t-staging">Built, waiting on staging</span>
 <span class="pri fig" title="Priority">P0</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">“waits for Pulumi staging (runbook infra.md §9.2”</span></p></li>
-<li class="story" id="S-050" data-state="done" data-search="s-050 test send ">
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">Backlog: “waits for Pulumi staging (runbook infra.md §9.2)”</span></p></li>
+<li class="story" id="S-050" data-state="done" data-search="s-050 test send  ">
 <span class="fig sid">S-050</span>
 <span class="stitle">Test send</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-051" data-state="done" data-search="s-051 send confirmation ">
+<li class="story" id="S-051" data-state="done" data-search="s-051 send confirmation  ">
 <span class="fig sid">S-051</span>
 <span class="stitle">Send confirmation</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-052a" data-state="done" data-search="s-052a send pipeline core on bullmq pro ">
+<li class="story" id="S-052a" data-state="done" data-search="s-052a send pipeline core on bullmq pro  ">
 <span class="fig sid">S-052a</span>
 <span class="stitle">Send pipeline core on BullMQ Pro</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-053" data-state="done" data-search="s-053 suppression at send start ">
+<li class="story" id="S-053" data-state="done" data-search="s-053 suppression at send start  ">
 <span class="fig sid">S-053</span>
 <span class="stitle">Suppression at send start</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-054" data-state="done" data-search="s-054 schedule, reschedule, cancel ">
+<li class="story" id="S-054" data-state="done" data-search="s-054 schedule, reschedule, cancel  ">
 <span class="fig sid">S-054</span>
 <span class="stitle">Schedule, reschedule, cancel</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-055" data-state="done" data-search="s-055 stop and resume sending ">
+<li class="story" id="S-055" data-state="done" data-search="s-055 stop and resume sending  ">
 <span class="fig sid">S-055</span>
 <span class="stitle">Stop and resume sending</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-056" data-state="done" data-search="s-056 retry errored messages ">
+<li class="story" id="S-056" data-state="done" data-search="s-056 retry errored messages  ">
 <span class="fig sid">S-056</span>
 <span class="stitle">Retry errored messages</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-057" data-state="done" data-search="s-057 auto-halt on bounces ">
+<li class="story" id="S-057" data-state="done" data-search="s-057 auto-halt on bounces  ">
 <span class="fig sid">S-057</span>
 <span class="stitle">Auto-halt on bounces</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-058" data-state="done" data-search="s-058 completion email ">
+<li class="story" id="S-058" data-state="done" data-search="s-058 completion email  ">
 <span class="fig sid">S-058</span>
 <span class="stitle">Completion email</span>
 <span class="tag t-done">Done</span>
@@ -508,37 +507,37 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">6</span> of <span class="fig">6</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 6, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:6"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-060" data-state="done" data-search="s-060 ses events via sns → sqs ">
+<ul class="stories"><li class="story" id="S-060" data-state="done" data-search="s-060 ses events via sns → sqs  ">
 <span class="fig sid">S-060</span>
 <span class="stitle">SES events via SNS → SQS</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-061" data-state="done" data-search="s-061 live progress ">
+<li class="story" id="S-061" data-state="done" data-search="s-061 live progress  ">
 <span class="fig sid">S-061</span>
 <span class="stitle">Live progress</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-062" data-state="done" data-search="s-062 delivery report export ">
+<li class="story" id="S-062" data-state="done" data-search="s-062 delivery report export  ">
 <span class="fig sid">S-062</span>
 <span class="stitle">Delivery report export</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-063" data-state="done" data-search="s-063 global blacklist ">
+<li class="story" id="S-063" data-state="done" data-search="s-063 global blacklist  ">
 <span class="fig sid">S-063</span>
 <span class="stitle">Global blacklist</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-064" data-state="done" data-search="s-064 sending animation ">
+<li class="story" id="S-064" data-state="done" data-search="s-064 sending animation  ">
 <span class="fig sid">S-064</span>
 <span class="stitle">Sending animation</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-065" data-state="done" data-search="s-065 status page shows it updates itself, with a manual refresh ">
+<li class="story" id="S-065" data-state="done" data-search="s-065 status page shows it updates itself, with a manual refresh  ">
 <span class="fig sid">S-065</span>
 <span class="stitle">Status page shows it updates itself, with a manual Refresh</span>
 <span class="tag t-done">Done</span>
@@ -549,7 +548,7 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">1</span> of <span class="fig">1</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 1, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:1"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-070" data-state="done" data-search="s-070 unsubscribe v2 with one-click ">
+<ul class="stories"><li class="story" id="S-070" data-state="done" data-search="s-070 unsubscribe v2 with one-click  ">
 <span class="fig sid">S-070</span>
 <span class="stitle">Unsubscribe v2 with one-click</span>
 <span class="tag t-done">Done</span>
@@ -560,19 +559,19 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">3</span> of <span class="fig">3</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 3, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:3"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-080" data-state="done" data-search="s-080 api keys ">
+<ul class="stories"><li class="story" id="S-080" data-state="done" data-search="s-080 api keys  ">
 <span class="fig sid">S-080</span>
 <span class="stitle">API keys</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P0</span>
 </li>
-<li class="story" id="S-081" data-state="done" data-search="s-081 api key expiry reminders needs s-103, d-206">
+<li class="story" id="S-081" data-state="done" data-search="s-081 api key expiry reminders needs s-103, d-206 ">
 <span class="fig sid">S-081</span>
 <span class="stitle">API key expiry reminders</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-082" data-state="done" data-search="s-082 transactional email api ">
+<li class="story" id="S-082" data-state="done" data-search="s-082 transactional email api  ">
 <span class="fig sid">S-082</span>
 <span class="stitle">Transactional email API</span>
 <span class="tag t-done">Done</span>
@@ -581,27 +580,27 @@ section + section { margin-top: var(--space-xl); }
 <details class="area" data-area open data-default-open>
 <summary><span class="acode fig">E10</span><span class="aname">Help and public pages</span>
 <span class="acount"><span class="fig">2</span> of <span class="fig">4</span> done</span>
-<div class="bar bar-s" role="img" aria-label="Done 2, Built, waiting on staging 1, In progress 0, Blocked 0, Later 1"><span class="seg s-done" style="flex-grow:2"></span><span class="seg s-staging" style="flex-grow:1"></span><span class="seg s-later" style="flex-grow:1"></span></div>
-<span class="aflags"><span class="flag">1 waiting on staging</span></span></summary>
-<ul class="stories"><li class="story" id="S-103" data-state="staging" data-search="s-103 documentation site with fumadocs waits for the s-006 pulumi distribution (infra.md §13 item 7">
+<div class="bar bar-s" role="img" aria-label="Done 2, Built, waiting on staging 1, In progress 0, Blocked 1, Later 0"><span class="seg s-done" style="flex-grow:2"></span><span class="seg s-staging" style="flex-grow:1"></span><span class="seg s-blocked" style="flex-grow:1"></span></div>
+<span class="aflags"><span class="flag">1 blocked</span><span class="flag">1 waiting on staging</span></span></summary>
+<ul class="stories"><li class="story" id="S-102" data-state="blocked" data-search="s-102 accessibility verification  in the launch wave in tasks.md, which needs s-006 staging.">
+<span class="fig sid">S-102</span>
+<span class="stitle">Accessibility verification</span>
+<span class="tag t-blocked">Blocked</span>
+<span class="pri fig" title="Priority">P0</span>
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">In the launch wave in tasks.md, which needs S-006 staging.</span></p></li>
+<li class="story" id="S-103" data-state="staging" data-search="s-103 documentation site with fumadocs waits for the s-006 pulumi distribution (infra.md §13 item 7) ">
 <span class="fig sid">S-103</span>
 <span class="stitle">Documentation site with Fumadocs</span>
 <span class="tag t-staging">Built, waiting on staging</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">“waits for the S-006 Pulumi distribution (infra.md §13 item 7”</span></p></li>
-<li class="story" id="S-102" data-state="later" data-search="s-102 accessibility verification launch wave, needs s-006 staging (tasks.md)">
-<span class="fig sid">S-102</span>
-<span class="stitle">Accessibility verification</span>
-<span class="tag t-later">Later</span>
-<span class="pri fig" title="Priority">P0</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">“Launch wave, needs S-006 staging (tasks.md)”</span></p></li>
-<li class="story" id="S-100" data-state="done" data-search="s-100 landing page ">
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a><span class="said">Backlog: “waits for the S-006 Pulumi distribution (infra.md §13 item 7)”</span></p></li>
+<li class="story" id="S-100" data-state="done" data-search="s-100 landing page  ">
 <span class="fig sid">S-100</span>
 <span class="stitle">Landing page</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-101" data-state="done" data-search="s-101 navigation, guide/contact links, error page ">
+<li class="story" id="S-101" data-state="done" data-search="s-101 navigation, guide/contact links, error page  ">
 <span class="fig sid">S-101</span>
 <span class="stitle">Navigation, guide/contact links, error page</span>
 <span class="tag t-done">Done</span>
@@ -612,30 +611,30 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">0</span> of <span class="fig">1</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 0, Built, waiting on staging 0, In progress 0, Blocked 1, Later 0"><span class="seg s-blocked" style="flex-grow:1"></span></div>
 <span class="aflags"><span class="flag">1 blocked</span></span></summary>
-<ul class="stories"><li class="story" id="S-111" data-state="blocked" data-search="s-111 launch runbook and rollback launch wave, needs s-006 staging (tasks.md)">
+<ul class="stories"><li class="story" id="S-111" data-state="blocked" data-search="s-111 launch runbook and rollback  in the launch wave in tasks.md, which needs s-006 staging.">
 <span class="fig sid">S-111</span>
 <span class="stitle">Launch runbook and rollback</span>
 <span class="tag t-blocked">Blocked</span>
 <span class="pri fig" title="Priority">P0</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a> <span class="who">and the owner</span><span class="said">“Launch wave, needs S-006 staging (tasks.md)”</span></p></li></ul></details>
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-006" data-ref="S-006"><span class="fig">S-006</span> AWS environments in Pulumi</a> <span class="who">and the owner</span><span class="said">In the launch wave in tasks.md, which needs S-006 staging.</span></p></li></ul></details>
 <details class="area" data-area>
 <summary><span class="acode fig">E13</span><span class="aname">Redesign</span>
 <span class="acount"><span class="fig">3</span> of <span class="fig">3</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 3, Built, waiting on staging 0, In progress 0, Blocked 0, Later 0"><span class="seg s-done" style="flex-grow:3"></span></div>
 <span class="aflags"></span></summary>
-<ul class="stories"><li class="story" id="S-130" data-state="done" data-search="s-130 new visual system with impeccable ">
+<ul class="stories"><li class="story" id="S-130" data-state="done" data-search="s-130 new visual system with impeccable  ">
 <span class="fig sid">S-130</span>
 <span class="stitle">New visual system with Impeccable</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-131" data-state="done" data-search="s-131 redesigned campaign journey ">
+<li class="story" id="S-131" data-state="done" data-search="s-131 redesigned campaign journey  ">
 <span class="fig sid">S-131</span>
 <span class="stitle">Redesigned campaign journey</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-132" data-state="done" data-search="s-132 redesigned sign-in, editor, recipients review and citizen email ">
+<li class="story" id="S-132" data-state="done" data-search="s-132 redesigned sign-in, editor, recipients review and citizen email  ">
 <span class="fig sid">S-132</span>
 <span class="stitle">Redesigned sign-in, editor, recipients review and citizen email</span>
 <span class="tag t-done">Done</span>
@@ -646,109 +645,109 @@ section + section { margin-top: var(--space-xl); }
 <span class="acount"><span class="fig">12</span> of <span class="fig">18</span> done</span>
 <div class="bar bar-s" role="img" aria-label="Done 12, Built, waiting on staging 2, In progress 0, Blocked 4, Later 0"><span class="seg s-done" style="flex-grow:12"></span><span class="seg s-staging" style="flex-grow:2"></span><span class="seg s-blocked" style="flex-grow:4"></span></div>
 <span class="aflags"><span class="flag">4 blocked</span><span class="flag">2 waiting on staging</span></span></summary>
-<ul class="stories"><li class="story" id="S-139" data-state="blocked" data-search="s-139 singpass onboarding owner’s task (owner column: human)">
+<ul class="stories"><li class="story" id="S-139" data-state="blocked" data-search="s-139 singpass onboarding  the owner column says human.">
 <span class="fig sid">S-139</span>
 <span class="stitle">Singpass onboarding</span>
 <span class="tag t-blocked">Blocked</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">“Owner’s task (owner column: Human)”</span></p></li>
-<li class="story" id="S-140" data-state="blocked" data-search="s-140 key accounts, kms keys and alarms needs second approver named">
+<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">The owner column says Human.</span></p></li>
+<li class="story" id="S-140" data-state="blocked" data-search="s-140 key accounts, kms keys and alarms needs second approver named ">
 <span class="fig sid">S-140</span>
 <span class="stitle">Key accounts, KMS keys and alarms</span>
 <span class="tag t-blocked">Blocked</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">“needs second approver named”</span></p></li>
-<li class="story" id="S-141" data-state="blocked" data-search="s-141 `unlock` service infrastructure owner’s task (owner column: human)">
+<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">Backlog: “needs second approver named”</span></p></li>
+<li class="story" id="S-141" data-state="blocked" data-search="s-141 `unlock` service infrastructure  the owner column says human.">
 <span class="fig sid">S-141</span>
 <span class="stitle"><code>unlock</code> service infrastructure</span>
 <span class="tag t-blocked">Blocked</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">“Owner’s task (owner column: Human)”</span></p></li>
-<li class="story" id="S-156" data-state="blocked" data-search="s-156 staging verification of the singpass flow needs s-139 to s-141">
+<p class="wait"><span class="wait-k">Waiting on</span> <span class="who">the owner</span><span class="said">The owner column says Human.</span></p></li>
+<li class="story" id="S-156" data-state="blocked" data-search="s-156 staging verification of the singpass flow needs s-139 to s-141 ">
 <span class="fig sid">S-156</span>
 <span class="stitle">Staging verification of the Singpass flow</span>
 <span class="tag t-blocked">Blocked</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a> <a class="ref" href="#S-140" data-ref="S-140"><span class="fig">S-140</span> Key accounts, KMS keys and alarms</a> <a class="ref" href="#S-141" data-ref="S-141"><span class="fig">S-141</span> unlock service infrastructure</a> <span class="who">and the owner</span><span class="said">“needs S-139 to S-141”</span></p></li>
-<li class="story" id="S-146" data-state="staging" data-search="s-146 citizen flow wait for s-139 and s-156">
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a> <a class="ref" href="#S-140" data-ref="S-140"><span class="fig">S-140</span> Key accounts, KMS keys and alarms</a> <a class="ref" href="#S-141" data-ref="S-141"><span class="fig">S-141</span> unlock service infrastructure</a> <span class="who">and the owner</span><span class="said">Backlog: “needs S-139 to S-141”</span></p></li>
+<li class="story" id="S-146" data-state="staging" data-search="s-146 citizen flow wait for s-139 and s-156 ">
 <span class="fig sid">S-146</span>
 <span class="stitle">Citizen flow</span>
 <span class="tag t-staging">Built, waiting on staging</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a> <a class="ref" href="#S-156" data-ref="S-156"><span class="fig">S-156</span> Staging verification of the Singpass flow</a><span class="said">“wait for S-139 and S-156”</span></p></li>
-<li class="story" id="S-154" data-state="staging" data-search="s-154 pop-up postie and singpass button on the citizen pages waits for s-139">
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a> <a class="ref" href="#S-156" data-ref="S-156"><span class="fig">S-156</span> Staging verification of the Singpass flow</a><span class="said">Backlog: “wait for S-139 and S-156”</span></p></li>
+<li class="story" id="S-154" data-state="staging" data-search="s-154 pop-up postie and singpass button on the citizen pages waits for s-139 ">
 <span class="fig sid">S-154</span>
 <span class="stitle">Pop-up postie and Singpass button on the citizen pages</span>
 <span class="tag t-staging">Built, waiting on staging</span>
 <span class="pri fig" title="Priority">P1</span>
-<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a><span class="said">“waits for S-139”</span></p></li>
-<li class="story" id="S-142" data-state="done" data-search="s-142 fake singpass for local dev and ci ">
+<p class="wait"><span class="wait-k">Waiting on</span> <a class="ref" href="#S-139" data-ref="S-139"><span class="fig">S-139</span> Singpass onboarding</a><span class="said">Backlog: “waits for S-139”</span></p></li>
+<li class="story" id="S-142" data-state="done" data-search="s-142 fake singpass for local dev and ci  ">
 <span class="fig sid">S-142</span>
 <span class="stitle">Fake Singpass for local dev and CI</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-143" data-state="done" data-search="s-143 nric and fin format check ">
+<li class="story" id="S-143" data-state="done" data-search="s-143 nric and fin format check  ">
 <span class="fig sid">S-143</span>
 <span class="stitle">NRIC and FIN format check</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-144" data-state="done" data-search="s-144 officer flow: singpass campaign type ">
+<li class="story" id="S-144" data-state="done" data-search="s-144 officer flow: singpass campaign type  ">
 <span class="fig sid">S-144</span>
 <span class="stitle">Officer flow: Singpass campaign type</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-145" data-state="done" data-search="s-145 import: encrypt, hash, delete ">
+<li class="story" id="S-145" data-state="done" data-search="s-145 import: encrypt, hash, delete  ">
 <span class="fig sid">S-145</span>
 <span class="stitle">Import: encrypt, hash, delete</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-147" data-state="done" data-search="s-147 test send for singpass campaigns ">
+<li class="story" id="S-147" data-state="done" data-search="s-147 test send for singpass campaigns  ">
 <span class="fig sid">S-147</span>
 <span class="stitle">Test send for Singpass campaigns</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-148" data-state="done" data-search="s-148 expiry job and tombstones ">
+<li class="story" id="S-148" data-state="done" data-search="s-148 expiry job and tombstones  ">
 <span class="fig sid">S-148</span>
 <span class="stitle">Expiry job and tombstones</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-149" data-state="done" data-search="s-149 remove password-protected code ">
+<li class="story" id="S-149" data-state="done" data-search="s-149 remove password-protected code  ">
 <span class="fig sid">S-149</span>
 <span class="stitle">Remove password-protected code</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-150" data-state="done" data-search="s-150 migration: singpass schema ">
+<li class="story" id="S-150" data-state="done" data-search="s-150 migration: singpass schema  ">
 <span class="fig sid">S-150</span>
 <span class="stitle">Migration: Singpass schema</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-151" data-state="done" data-search="s-151 opened status for singpass messages ">
+<li class="story" id="S-151" data-state="done" data-search="s-151 opened status for singpass messages  ">
 <span class="fig sid">S-151</span>
 <span class="stitle">Opened status for Singpass messages</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-152" data-state="done" data-search="s-152 fake kms for local and ci ">
+<li class="story" id="S-152" data-state="done" data-search="s-152 fake kms for local and ci  ">
 <span class="fig sid">S-152</span>
 <span class="stitle">Fake KMS for local and CI</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-153" data-state="done" data-search="s-153 hold the upload while a private-message image is checking or failed ">
+<li class="story" id="S-153" data-state="done" data-search="s-153 hold the upload while a private-message image is checking or failed  ">
 <span class="fig sid">S-153</span>
 <span class="stitle">Hold the upload while a private-message image is checking or failed</span>
 <span class="tag t-done">Done</span>
 <span class="pri fig" title="Priority">P1</span>
 </li>
-<li class="story" id="S-157" data-state="done" data-search="s-157 `unlock` self-test canary and metrics dimension ">
+<li class="story" id="S-157" data-state="done" data-search="s-157 `unlock` self-test canary and metrics dimension  ">
 <span class="fig sid">S-157</span>
 <span class="stitle"><code>unlock</code> self-test canary and metrics dimension</span>
 <span class="tag t-done">Done</span>
@@ -765,10 +764,10 @@ section + section { margin-top: var(--space-xl); }
 
 <section aria-labelledby="commits-h">
 <div class="sec-head"><h2 id="commits-h">Last commits</h2></div>
-<ol class="commits"><li><span class="fig">5fe18478</span><span class="when">19 Dec 22:01</span><span class="subj">docs(pm): S-103 local done, AWS hosting waits for S-006; dashboard</span></li><li><span class="fig">2c3bd544</span><span class="when">19 Dec 22:01</span><span class="subj">feat(S-103): all 13 guide screenshots, 2x JPEG, in their pages</span></li><li><span class="fig">93bc91f9</span><span class="when">19 Dec 21:50</span><span class="subj">fix(S-103): Go to Postman says it opens a new tab (UX-74)</span></li><li><span class="fig">d4613aab</span><span class="when">19 Dec 21:49</span><span class="subj">docs(pm): D-207, D-208 and the guide text for them: app address, API base URL, uploads kept</span></li><li><span class="fig">f562ccc9</span><span class="when">19 Dec 21:41</span><span class="subj">docs(pm): S-101 done; S-103 built and signed off, screenshots pending; dashboard</span></li><li><span class="fig">ea6f7989</span><span class="when">19 Dec 21:40</span><span class="subj">fix(S-103): UX-74 findings: reduced-motion menu closes, Menu name, drawer styles, home at 768-1023, alt braces</span></li><li><span class="fig">7ecf1a29</span><span class="when">19 Dec 21:38</span><span class="subj">docs(ux): UX-74 follow-up, home stacks from 48 to 64rem in the spec, exact fix CSS</span></li><li><span class="fig">07343c69</span><span class="when">19 Dec 21:35</span><span class="subj">docs(ux): UX-74 guide and Guide link review, not signed off (1 P0, 4 P1)</span></li></ol>
+<ol class="commits"><li><span class="fig">75e3eee8</span><span class="when">19 Dec 22:22</span><span class="subj">feat(dashboard): interactive progress page with blockers per area, filters, search and phases</span></li><li><span class="fig">5fe18478</span><span class="when">19 Dec 22:01</span><span class="subj">docs(pm): S-103 local done, AWS hosting waits for S-006; dashboard</span></li><li><span class="fig">2c3bd544</span><span class="when">19 Dec 22:01</span><span class="subj">feat(S-103): all 13 guide screenshots, 2x JPEG, in their pages</span></li><li><span class="fig">93bc91f9</span><span class="when">19 Dec 21:50</span><span class="subj">fix(S-103): Go to Postman says it opens a new tab (UX-74)</span></li><li><span class="fig">d4613aab</span><span class="when">19 Dec 21:49</span><span class="subj">docs(pm): D-207, D-208 and the guide text for them: app address, API base URL, uploads kept</span></li><li><span class="fig">f562ccc9</span><span class="when">19 Dec 21:41</span><span class="subj">docs(pm): S-101 done; S-103 built and signed off, screenshots pending; dashboard</span></li><li><span class="fig">ea6f7989</span><span class="when">19 Dec 21:40</span><span class="subj">fix(S-103): UX-74 findings: reduced-motion menu closes, Menu name, drawer styles, home at 768-1023, alt braces</span></li><li><span class="fig">7ecf1a29</span><span class="when">19 Dec 21:38</span><span class="subj">docs(ux): UX-74 follow-up, home stacks from 48 to 64rem in the spec, exact fix CSS</span></li></ol>
 </section>
 
-<p class="foot">States come from each story’s status cell. Built, waiting on staging: the work is done locally and needs the AWS staging stack or a production service. Blocked: the status names something it needs, or the owner holds the story. Waiting-on text is quoted from the backlog.</p>
+<p class="foot">States come from each story’s status cell. Built, waiting on staging: the work is done locally and needs the AWS staging stack or a production service. Blocked: the status names something it needs, the story is in the launch wave that tasks.md says needs S-006 staging, or the owner holds it. Text marked Backlog is quoted from the story’s status cell; the rest comes from tasks.md or the owner column.</p>
 </main>
 <script>
 (() => {
@@ -812,6 +811,7 @@ section + section { margin-top: var(--space-xl); }
   }
   radios.forEach((r) => r.addEventListener('change', () => apply(true)));
   q.addEventListener('input', () => apply(true));
+  document.addEventListener('keydown', (e) => { if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
   q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q.value = ''; apply(true); } });
   document.getElementById('clear').addEventListener('click', () => { q.value = ''; radios[0].checked = true; apply(true); q.focus(); });
   document.addEventListener('click', (e) => {
