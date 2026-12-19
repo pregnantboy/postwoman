@@ -2,7 +2,7 @@
 
 - Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-151 (S-150 the additive Singpass migration; S-149 the password removal; S-151 opened status, D-188).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
-- Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165;
+- Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165, D-209;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
   this replaces; its §6.3 message-frame rules are kept); architecture.md §4.2, §5.1, §5.2, §8; infra.md §1.1, §1.6 (IE-63: keys,
   alarms, costs), §5.
@@ -195,10 +195,13 @@ Infrastructure detail is infra.md §1.6 (IE-63); this section states what the de
 | `api`, `worker-send`, humans in the app account | none | none |
 | Anyone in the app account | never `ReEncrypt*`, `CreateGrant`, `Encrypt`, `PutKeyPolicy`, `DisableKey`, `ScheduleKeyDeletion` | same |
 
-- **Never deleted, changed only by two people:** key-policy and SCP deny on `ScheduleKeyDeletion` for everyone; `DisableKey` is
+- **Never deleted, changed on one audited path:** key-policy and SCP deny on `ScheduleKeyDeletion` for everyone; `DisableKey` is
   left to `BreakGlass` in the key account as the reversible kill switch for a compromised `unlock` (infra R2); policy changes only through the
-  `keys` Pulumi project applied by CI with a second approver; every key change pages; the key policy's backup is git plus
-  CloudTrail's `PutKeyPolicy` records (infra.md §1.6 a, b; the second approver is the human's Q-I21).
+  CI-only `keys` Pulumi project from `main`, and the SCP blocks key and trail changes for every other principal; the `keys-<tier>`
+  GitHub Environment keeps a required reviewer as a confirm step, but the owner may approve their own run (D-209, which drops
+  D-178's two-person approval); every key change pages, `BreakGlass` included; the key policy's backup is git plus
+  CloudTrail's `PutKeyPolicy` records (infra.md §1.6 a, b). This weakens the defence against an outside attacker: one stolen owner
+  GitHub login can now change a key policy, and the alert detects that but does not prevent it (D-209 accepts this).
 - **Audit.** CloudTrail records every `Decrypt`, `GenerateDataKey` and `GenerateMac` as management events; no trail may exclude
   KMS (Q-I20). One open is exactly one `Decrypt`, and decrypt happens only after a match (§6), so `Decrypt` volume equals
   successful opens. Alarms (infra.md §1.6 b): `Decrypt` ceiling and anomaly band, any `Decrypt` by another principal, MAC call
@@ -546,8 +549,7 @@ If that case arises after §9's deletions, these parts are rebuilt from git hist
   If Singpass refuses onboarding on this ground, §10 applies.
 - **B3 Coverage:** accept who can't open (Consequences, first bullet).
 - **B4 PDPA and agency policy** on officers uploading NRICs (PM plan 5.5).
-- **B5 The key accounts** (`postwoman-keys-nonprod`, `postwoman-keys-prod`) and the second approver for key changes (infra Q-I21);
-  confirm no landing-zone trail excludes KMS events (Q-I20).
+- **B5 The key accounts** (`postwoman-keys-nonprod`, `postwoman-keys-prod`); confirm no landing-zone trail excludes KMS events (Q-I20).
 
 ## Questions for the PM
 
