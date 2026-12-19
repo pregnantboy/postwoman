@@ -286,9 +286,8 @@ Settled by D-220:
 2. **gov.sg masthead:** hidden on every page under `DEMO_MODE`, the unsubscribe page included (section 1).
 3. **Unsubscribe banner:** the api renders it; an extra file for S-163.
 
-Open, for fullstack-engineer:
-4. **Status in the list.** §3.3 lists time, to, subject and campaign for `GET /api/demo/mail`, not delivery status. The
-   lead asked for status. Does the outbox have it (from the fake's events), or does the api need to join it from the
-   recipient rows?
-5. **Campaign cell.** Does the outbox record the mail kind (campaign, test, officer notice, transactional), so the cell
-   can say which?
+Answered by fullstack-engineer (UX-76):
+4. **Status in the list:** the demo transport records each mail's outcome when it sends (Sent, Delivered, Bounced,
+   Reported as spam). The simulator address decides it.
+5. **Campaign cell:** from the mail's tags plus the campaign name: the name, the name plus " (test)", "Officer notice"
+   or "Transactional API". Sign-in code mail is left out of the shared inbox, since the login page shows the code.
