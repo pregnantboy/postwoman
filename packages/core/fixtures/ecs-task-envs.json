@@ -1,5 +1,5 @@
 {
-  "source": "postwoman-infra@e978209",
+  "source": "postwoman-infra@bfbfe14",
   "stacks": {
     "dev": {
       "api": {
@@ -343,8 +343,6 @@
           "DB_SSL_ROOT_CERT": "/app/packages/core/certs/rds-ap-southeast-1-bundle.pem",
           "FILES_PUBLIC_ORIGIN": "https://files.email.postman.gov.sg",
           "GUIDE_URL": "https://guide.email.postman.gov.sg",
-          "KMS_MAC_KEYS": "1=arn:aws:kms:ap-southeast-1:111122223333:key/stand-in-pw-prod-nric-mac",
-          "KMS_MSG_KEY_ARN": "arn:aws:kms:ap-southeast-1:111122223333:key/stand-in-pw-prod-msg",
           "LOG_LEVEL": "info",
           "MAIL_FROM": "info@mail.postman.gov.sg",
           "RECIPIENT_ALLOWLIST": "*@simulator.amazonses.com,*@open.gov.sg",
