@@ -2,7 +2,7 @@
 
 - Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-151 (S-150 the additive Singpass migration; S-149 the password removal; S-151 opened status, D-188).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
-- Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165, D-209;
+- Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165, D-209, D-213, D-215;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
   this replaces; its §6.3 message-frame rules are kept); architecture.md §4.2, §5.1, §5.2, §8; infra.md §1.1, §1.6 (IE-63: keys,
   alarms, costs), §5.
@@ -196,8 +196,12 @@ Infrastructure detail is infra.md §1.6 (IE-63); this section states what the de
 | Anyone in the app account | never `ReEncrypt*`, `CreateGrant`, `Encrypt`, `PutKeyPolicy`, `DisableKey`, `ScheduleKeyDeletion` | same |
 
 - **Never deleted, changed on one audited path:** key-policy and SCP deny on `ScheduleKeyDeletion` for everyone; `DisableKey` is
-  left to `BreakGlass` in the key account as the reversible kill switch for a compromised `unlock` (infra R2); policy changes only through the
-  CI-only `keys` Pulumi project from `main`, and the SCP blocks key and trail changes for every other principal; the `keys-<tier>`
+  left to `BreakGlass` in the key account as the reversible kill switch for a compromised `unlock` (infra R2), and the SCP also denies
+  `EnableKey` to everyone else, so the kill switch can't be undone from inside the key account (D-215 (1)); policy changes only through the
+  `keys` Pulumi project in the IaC repo `pregnantboy/postwoman-infra` (D-213), applied by CI role `keys-deploy-<tier>`, which trusts only
+  that repo's `keys-<tier>` Environment on `main`. The one exception is the first apply per key account: a targeted apply by hand
+  that creates only that CI role. CI then creates the keys, trail and alarms, and the SCP is attached last (infra.md §1.6 a items 1
+  and 7). The SCP blocks key and trail changes for every principal other than `keys-deploy-<tier>` and `BreakGlass`; the `keys-<tier>`
   GitHub Environment keeps a required reviewer as a confirm step, but the owner may approve their own run (D-209, which drops
   D-178's two-person approval); every key change pages, `BreakGlass` included; the key policy's backup is git plus
   CloudTrail's `PutKeyPolicy` records (infra.md §1.6 a, b). This weakens the defence against an outside attacker: one stolen owner
