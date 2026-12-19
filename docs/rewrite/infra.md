@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.36 (draft): wave 3 as built at 214eb870 (IE-61 landing half, IE-62): §1.2 (17) all budgets pass, home JS 148.4 of 150 (1.6 kB left), postie SVGs measured; §13 wave 3 checklist rewritten as built (protected-email WAF rule and alarms dropped, no `upload_scan_wait_ms`, no counter job, per-distribution CloudFront alarms); `GUIDE_URL` and the guide go live before the first prod api deploy (PM ruling, D-206); `docs-deploy` trust in §4.2.** v0.35 was **Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-review with ADR 0006 closed at 11d46e4, no open disagreements: two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `unlock` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.37 (draft): IE-61 docs half done (§1.5 item 11): export 6.6 MB, CSP clean, 404 and `/api/keys/#rotate` resolve; the directory-index function now leaves paths with an extension alone; every non-`_next/static` file uploads as `max-age=0, must-revalidate` (RSC `.txt` payloads, images); §13 key life corrected to 6 months.** v0.36 was ** wave 3 as built at 214eb870 (IE-61 landing half, IE-62): §1.2 (17) all budgets pass, home JS 148.4 of 150 (1.6 kB left), postie SVGs measured; §13 wave 3 checklist rewritten as built (protected-email WAF rule and alarms dropped, no `upload_scan_wait_ms`, no counter job, per-distribution CloudFront alarms); `GUIDE_URL` and the guide go live before the first prod api deploy (PM ruling, D-206); `docs-deploy` trust in §4.2.** v0.35 was **Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-review with ADR 0006 closed at 11d46e4, no open disagreements: two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `unlock` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -836,8 +836,8 @@ loads. Build only; the stack runs in the story commits cover behaviour.
   and nobody has checked its output still animates. **Don't re-run SVGO defaults on these.** The landing images come to
   about 6 kB gzip at 1280, far under the 100 kB proposed in (16). From here the 30 kB guide reads as gzip for animated
   SVGs.
-- **IE-61's docs half stays open:** `apps/docs` (FE-146) isn't built yet, so the export size, cache headers and CSP
-  wait for it.
+- **IE-61's docs half: done (2026-12-19), see §1.5 item 11 "Checked".** The docs build is its own app and adds
+  nothing to the signed-in home JS.
 
 ### 1.3 P0 wave 1: unsubscribe, run control, reports (IE-47, D-146, D-147)
 
@@ -1507,13 +1507,29 @@ was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
   (`https://postman-v1.guides.gov.sg/`, `legacy/frontend/src/locales/en/messages.po:256`).
   - Bucket `docs` (Block Public Access, SSE-S3: public content, no CMK needed, versioning off); OAC; default root object
     `index.html`.
-  - A CloudFront Function on viewer request rewrites `/path/` and `/path` to `/path/index.html`. Build with
-    `trailingSlash: true`. S3's REST origin doesn't resolve directory indexes.
+  - A CloudFront Function on viewer request adds the index file to directory paths only. Build with
+    `trailingSlash: true`. S3's REST origin doesn't resolve directory indexes. **Leave any path whose last segment has
+    a dot alone**: `/search.json`, `/_next/static/*`, `/images/guide/*.png`, and the RSC payloads `/path/index.txt` and
+    `/path/__next.*.txt` must reach S3 as they are. So: URI ends in `/` → append `index.html`; last segment has no `.`
+    → append `/index.html`; else unchanged (IE-61). Viewer-request functions see the URI without the query string,
+    so the router's `?_rsc=` doesn't matter.
+    ```js
+    function handler(event) {
+      var r = event.request, u = r.uri;
+      if (u.endsWith('/')) r.uri = u + 'index.html';
+      else if (u.slice(u.lastIndexOf('/') + 1).indexOf('.') === -1) r.uri = u + '/index.html';
+      return r;
+    }
+    ```
   - Custom error response: 403 and 404 → `/404.html` with status 404 (OAC without `ListBucket` returns 403 for a missing
     key).
-  - Cache: managed `CachingOptimized`. CI uploads `_next/static/*` with `Cache-Control: public, max-age=31536000,
-    immutable` and HTML and the search index with `max-age=0, must-revalidate`, then invalidates `/*`. One path, within
-    the 1,000 free a month.
+  - Cache: managed `CachingOptimized`. CI uploads in two passes: `_next/static/*` (hashed names) with `Cache-Control:
+    public, max-age=31536000, immutable`, then **everything else** with `max-age=0, must-revalidate`, then invalidates
+    `/*`. One path, within the 1,000 free a month. "Everything else" is not just HTML and `search.json`: the export
+    also has unhashed `index.txt` and `__next.*.txt` RSC payloads in every page directory (the client router fetches
+    `/path/index.txt` on navigation), `/images/guide/*.png` and `/sg-crest.png`. A long max-age on any of those would
+    serve old content after a deploy (IE-61). Upload `.txt` as `text/plain` (the `aws s3 sync` default): the Next
+    router accepts only `text/x-component` or `text/plain`, and on anything else falls back to a full page load.
   - Response headers policy: `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
     img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';
     frame-ancestors 'none'`, plus HSTS, `nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
@@ -1521,6 +1537,28 @@ was exactly 28, 14, 3 or 1 days away (`legacy/sst/stacks/MyStack.ts:20-23`,
   - Search must be static: Fumadocs' prebuilt index, fetched same-origin. There's no server for its search route.
   - Images unoptimised (`images.unoptimized: true` for export), screenshots from the e2e suite compressed. Export about
     20 MB at most; FE-146 reports the size and IE-61 checks it.
+  - **Checked (IE-61 docs half, 2026-12-19, build of `apps/docs` after 06936f26 with the 7 screenshots then present
+    in `apps/docs/public/images/guide/`, uncommitted, more may land):**
+    - **Size: pass.** `out/` is 6.6 MB, 139 files: 23 HTML, 84 TXT (RSC), 19 JS, 1 CSS, 3 WOFF2, 8 PNG, 1 JSON.
+      Largest: `sign-in-code.png` 1.03 MB, `campaign-checklist.png` 0.64 MB, `search.json` 0.24 MB, the biggest JS
+      chunk 0.23 MB, `api/transactional/index.html` 0.12 MB. The other five screenshots are 30-55 kB each. The two big
+      ones are 1280 px full-colour PNGs; compress them (pngquant or WebP) the way the other five are. That isn't a
+      budget failure; it is what one page costs on a slow line.
+    - **Cache rule: pass with the two-pass rule above.** The first text ("HTML and the search index") missed the
+      `.txt` payloads and the images. Fonts and CSS are under `_next/static/` and get immutable.
+    - **Directory rewrite: fixed in the text above.** The first text rewrote every `/path` without saying that paths
+      with an extension must pass through; `/search.json` would have become `/search.json/index.html` and search
+      would 404.
+    - **CSP: pass.** No `src`, `srcset`, stylesheet, preload or font from another origin in any page; the only
+      `preconnect` is `/`. Fonts are self-hosted (`_next/static/media/*.woff2`, `url(../media/...)` in the CSS). No
+      inline event handlers, no `iframe` or `object`, no `data:` URIs, no `eval` or `new Function`, no workers. Inline
+      `<script>` tags, a `<style>` tag and `style=` attributes are covered by the `'unsafe-inline'` on script-src and
+      style-src. Search fetches `/search.json` same-origin. Links out (go.gov.sg, open.gov.sg, tech.gov.sg,
+      `https://email.postman.gov.sg`, `mailto:`) are navigation, not loads.
+    - **404: pass.** `out/404.html` exists (also `out/404/index.html`, same bytes), so the 403/404 → `/404.html`
+      rule works. Upload `404.html` with the no-cache header like other HTML.
+    - **Paths: pass.** `out/api/keys/index.html` exists and holds `id="rotate"` once, so
+      `${GUIDE_URL}/api/keys/#rotate` resolves through the function (D-206).
   - Deploy: a CI OIDC role **`docs-deploy`** (§4.2) with `s3:PutObject`, `s3:DeleteObject` and `s3:ListBucket` on `docs`
     and `cloudfront:CreateInvalidation` on that distribution only. Staging and prod; dev doesn't need one. Trust:
     `sub = repo:pregnantboy/postwoman:environment:docs-<env>` (§4.2; the environment name is a proposal), so only
@@ -3445,11 +3483,14 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      - **Prod value and order (PM ruling for IE-62, 2026-11-29; D-206):** `GUIDE_URL=https://guide.<app hostname>`
        from the first deploy. The `guide` distribution and a docs deploy that has `/api/keys/#rotate` go live
        **before the first api and worker deploy**. Don't use the legacy guide (`https://postman-v1.guides.gov.sg`,
-       the local default) in prod: it has no such page, and the emails can't be fixed once sent. A key can last
-       30 days (D-186), so its 28-day reminder can go 2 days after it is made. This is a go/no-go line in S-111.
+       the local default) in prod: it has no such page, and the emails can't be fixed once sent. A key lasts
+       6 months (`packages/core/src/api-keys/index.ts:16`), and no legacy keys move over (migration.md), so the first
+       28-day reminder goes about 5 months after the first prod key is made. The order still holds, because a
+       reminder sent with a wrong link can't be recalled, but a slip of days or weeks breaks nothing. This is a
+       go/no-go line in S-111.
      - **Only the runbook enforces this.** `config.ts:188` checks that `GUIDE_URL` is set, not where it points, so the
        legacy URL would pass. **If the guide slips, the ruling keeps `api_key_expiry` off until it is live, but there
-       is no switch for that today:** `scheduleJobs` upserts `api-key-expiry` on every jobs-role start and every
+       is no switch for that today** (with the 6-month key life above, a switch only matters if the slip runs to months): `scheduleJobs` upserts `api-key-expiry` on every jobs-role start and every
        5 minutes (`apps/worker/src/jobs.ts:107-123`), so deleting the scheduler by hand doesn't hold. It needs a code
        change first (sent to `main`).
   8. **Deploy order:** bucket, GuardDuty plan, EventBridge rule, queues and KMS grants; then the `files` distribution and
@@ -3623,3 +3664,4 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | 2026-11-25 | fullstack-engineer (S-146, d3967ec) | `unlock` task as built | Env, ALB, CSP, metrics | §13 `unlock` task row; §1.5 item 7 `form-action` adds Singpass; §1.6 b alarms match the built metrics (no error code; record-failed is a log metric filter; AccessDenied from the app trail); self-test canary not built, sent to the PM; asked for `service=unlock` on unlock's EMF lines |
 | 2026-11-25 | fullstack-engineer (S-157, b38b02f) | `unlock` self-test and `service=unlock` | Built | §1.6 b, c and §13 marked built: `KMS_CANARY_BLOB` (plain, required in production), the one-off canary command as worker-jobs, rerun only if the key is replaced; staging check 1 can run |
 | 2026-11-29 | team-lead (IE-61, IE-62; PM ruling on GUIDE_URL) | 214eb870 | Wave 3 budgets, landing, §13 as built, GUIDE_URL, counter, docs-deploy trust | v0.36: §1.2 (17): home JS 148.4 kB (1.6 left; +3.8 kB in wave 3, causes and the lazy `CampaignLayout` option named), CSS 11.0, fonts 75.1, editor 144.5, landing 1.2 + 1.3 CSS, unlock 0.5; postie SVGs 4.0-5.9 kB gzip, SVGO defaults make the animated ones larger. §13: protected-email items removed (S-149), `upload_scan_wait_ms` not built, counter not built (§1.5 item 10 too), one `BytesDownloaded` alarm per distribution, `GUIDE_URL` must point at the live guide before the first prod api deploy; the fallback (reminders off) has no switch yet, sent to `main`. §4.2 gains `docs-deploy` and `keys-deploy-<tier>`. Docs half of IE-61 waits for FE-146 |
+| 2026-12-19 | team-lead (IE-61 docs half) | `apps/docs` build after 06936f26 (8f7fca34, f252578e, 06936f26; 7 screenshots uncommitted) | Export size, cache headers, CSP, 404, `/api/keys/#rotate` | v0.37: all pass. 6.6 MB (two 1280 px screenshots are 1.03 and 0.64 MB, compress them). Fixes to this doc: the CloudFront Function must leave paths with an extension alone (else `/search.json` breaks), shown as code; the upload rule is two passes, immutable for `_next/static/*` and `max-age=0, must-revalidate` for everything else (it missed the `index.txt` and `__next.*.txt` RSC payloads and images), `.txt` as `text/plain`. §13: keys last 6 months, not "30 days (D-186)"; first reminder about 5 months after the first key. IE-61 done |
