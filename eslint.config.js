@@ -18,7 +18,7 @@ const serverOnly = {
 };
 
 export default defineConfig(
-  { ignores: ['legacy/', 'reference/', 'docs/', '**/dist/', '**/node_modules/', '**/playwright-report/', '**/test-results/', '**/test-results-stack/', '**/storybook-static/'] },
+  { ignores: ['legacy/', 'reference/', 'docs/', '**/dist/', '**/node_modules/', '**/playwright-report/', '**/test-results/', '**/test-results-stack/', '**/storybook-static/', 'apps/docs/.next/', 'apps/docs/out/', 'apps/docs/.source/', 'apps/docs/next-env.d.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

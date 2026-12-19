@@ -100,10 +100,11 @@ inside the containers are the usual ones (`postgres:5432`, `redis:6379`, `api:30
 | `SQS_UI_HOST_PORT` | 47109 | ElasticMQ UI |
 | `E2E_PORT` | 47110 | vite preview for the mocked Playwright suite |
 | `STORYBOOK_PORT` | 47111 | Storybook |
+| `DOCS_PORT` | 47112 | the guide's dev server, `pnpm docs:dev` (read from the shell, not `.env`) |
 
 To change one, put it in a `.env` file at the repo root (gitignored), e.g. `POSTGRES_HOST_PORT=47115`.
 Docker Compose, vite, both Playwright configs and `pnpm smoke:*` read it; a variable set in your
-shell wins. For the other scripts, run them with `node --env-file-if-exists=.env`. Vite and Storybook
+shell wins. For the other scripts, run them with `node --env-file-if-exists=.env`. Vite, Storybook and the guide's dev server
 stop with an error if their port is taken, rather than moving to a port nothing else knows about.
 
 The `web` container serves the code baked in at `pnpm run setup`. To test your working tree with

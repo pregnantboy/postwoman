@@ -8,7 +8,9 @@
   },
   "scripts": {
     "build": "tsc -b && pnpm --filter @postwoman/web build",
-    "typecheck": "tsc -b && pnpm --filter @postwoman/web typecheck",
+    "typecheck": "tsc -b && pnpm --filter @postwoman/web typecheck && pnpm --filter @postwoman/docs typecheck",
+    "docs:build": "pnpm --filter @postwoman/docs build",
+    "docs:dev": "pnpm --filter @postwoman/docs dev",
     "lint": "eslint .",
     "test": "vitest run --project unit",
     "test:int": "vitest run --project int",

@@ -36,6 +36,8 @@ jobs:
       - run: pnpm db:check
       - run: pnpm test
       - run: pnpm build
+      # The guide's static export (S-103); not in `pnpm build`, which the app image runs.
+      - run: pnpm docs:build
 
   integration:
     runs-on: ubuntu-latest
