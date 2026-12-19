@@ -1,5 +1,5 @@
 {
-  "source": "postwoman-infra@bfbfe14",
+  "source": "postwoman-infra@13df64c",
   "stacks": {
     "dev": {
       "api": {
@@ -241,6 +241,7 @@
           "SES_CONFIGURATION_SET_TX_TRACKING": "pw-prod-tx-tracking",
           "SES_OTHER_RATE_PER_S": "90",
           "SES_TX_RATE_PER_S": "60",
+          "SINGPASS_VERIFIED_EMAIL": "true",
           "TERMS_URL": "https://go.gov.sg/postman-legal-tnc",
           "TRUST_PROXY_HOPS": "1"
         },
@@ -288,6 +289,7 @@
           "SINGPASS_CLIENT_ID": "TODO-singpass-client-id",
           "SINGPASS_ENV": "production",
           "SINGPASS_ISSUER": "https://id.singpass.gov.sg",
+          "SINGPASS_VERIFIED_EMAIL": "true",
           "TERMS_URL": "https://go.gov.sg/postman-legal-tnc",
           "TRUST_PROXY_HOPS": "1"
         },
@@ -321,7 +323,8 @@
           "SEND_STARTS_PAUSED": "false",
           "SES_CONFIGURATION_SET_NO_TRACKING": "pw-prod-no-tracking",
           "SES_CONFIGURATION_SET_TRACKING": "pw-prod-tracking",
-          "SES_EVENTS_QUEUE_URL": "https://mock/provider-events"
+          "SES_EVENTS_QUEUE_URL": "https://mock/provider-events",
+          "SINGPASS_VERIFIED_EMAIL": "true"
         },
         "secrets": [
           "DATABASE_READ_URL",
@@ -348,7 +351,8 @@
           "RECIPIENT_ALLOWLIST": "*@simulator.amazonses.com,*@open.gov.sg",
           "SES_CONFIGURATION_SET_NO_TRACKING": "pw-prod-no-tracking",
           "SES_CONFIGURATION_SET_TRACKING": "pw-prod-tracking",
-          "SES_MAX_SEND_RATE": "500"
+          "SES_MAX_SEND_RATE": "500",
+          "SINGPASS_VERIFIED_EMAIL": "true"
         },
         "secrets": [
           "DATABASE_READ_URL",
