@@ -1,6 +1,6 @@
-import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
+import { policyBucket, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { campaigns, createDb, createFileUploads, createRedis, createWriterDb, runMigrations, uploads, type FileStore } from '../index.js';
+import { campaigns, createDb, createFileStore, createFileUploads, createRedis, createWriterDb, runMigrations, uploads, type FileStore } from '../index.js';
 
 // S-036, S-138 as server_user (SA-67 §3-§7, D-163, D-164): presign, the scan state machine, the backstop,
 // the fake scanner, downloads and the test/send blockers. A Map stands in for the attachments bucket.
@@ -190,6 +190,23 @@ describe('scan results (SA-67 §5, M15, M22)', () => {
     expect(await uploads.reconcileFiles({ db: app.db, store })).toEqual({ ready: 1, scan_failed: 1, abandoned: 1 });
     expect([await statusOf(lost.fileId), await statusOf(noScan.fileId), await statusOf(never.fileId), await statusOf(fresh.fileId)]).toEqual(['ready', 'scan_failed', 'abandoned', 'pending']);
     expect(objects.has(noScan.key)).toBe(false);
+  });
+
+  it('the backstop runs under the AWS bucket policy, which refuses reads of unscanned objects (SA-73 P1-6, D-217 (5))', async () => {
+    const bucket = policyBucket();
+    const store = createFileStore(
+      { S3_BUCKET_ATTACHMENTS: 'pw-attachments', S3_ENDPOINT: undefined, S3_PRESIGN_ENDPOINT: undefined },
+      { region: 'ap-southeast-1', credentials: { accessKeyId: 'local', secretAccessKey: 'localsecret' }, requestHandler: bucket.requestHandler },
+    );
+    const noScan = await upload();
+    const never = await upload();
+    bucket.objects.set(noScan.key, null);
+    await q(`UPDATE files SET created_at = now() - interval '21 minutes' WHERE id = $1`, [noScan.fileId]);
+    await q(`UPDATE files SET created_at = now() - interval '61 minutes' WHERE id = $1`, [never.fileId]);
+    expect(await uploads.reconcileFiles({ db: app.db, store })).toEqual({ scan_failed: 1, abandoned: 1 });
+    expect([await statusOf(noScan.fileId), await statusOf(never.fileId)]).toEqual(['scan_failed', 'abandoned']);
+    expect(bucket.objects.has(noScan.key)).toBe(false);
+    expect(bucket.requests.some((r) => r.startsWith('HEAD '))).toBe(false);
   });
 });
 

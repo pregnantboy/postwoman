@@ -1,5 +1,6 @@
+import { policyBucket } from '@postwoman/testkit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { attachmentDisposition, createFileUploads, createUploads } from './index.js';
+import { attachmentDisposition, createFileStore, createFileUploads, createUploads } from './index.js';
 
 const base = { region: 'ap-southeast-1', credentials: { accessKeyId: 'local', secretAccessKey: 'localsecret' } };
 
@@ -45,5 +46,21 @@ describe('createFileUploads (S-036, S-138; infra.md §1.5 items 2-3)', () => {
     expect(u.searchParams.get('response-content-type')).toBe('application/octet-stream');
     expect(u.searchParams.get('response-content-disposition')).toBe(`attachment; filename="T_n _report__.pdf"; filename*=UTF-8''T%C3%A1n%20%22report%22%5C.pdf`);
     expect(attachmentDisposition("a'(b)*.pdf")).toBe(`attachment; filename="a'(b)*.pdf"; filename*=UTF-8''a%27%28b%29%2A.pdf`);
+  });
+});
+
+describe('createFileStore exists (SA-73 P1-6, D-217 (5))', () => {
+  it('asks GetObjectTagging, never HeadObject, so an unscanned object is found under the bucket policy', async () => {
+    const bucket = policyBucket();
+    const store = createFileStore({ S3_BUCKET_ATTACHMENTS: 'pw-attachments', S3_ENDPOINT: undefined, S3_PRESIGN_ENDPOINT: undefined }, { ...base, requestHandler: bucket.requestHandler });
+    bucket.objects.set('files/unscanned', null);
+    bucket.objects.set('files/clean', 'NO_THREATS_FOUND');
+    bucket.denyTagging.add('files/refused');
+    bucket.objects.set('files/refused', null);
+    expect(await store.exists('files/unscanned')).toBe(true);
+    expect(await store.exists('files/clean')).toBe(true);
+    expect(await store.exists('files/missing')).toBe(false); // NoSuchKey
+    await expect(store.exists('files/refused')).rejects.toMatchObject({ name: 'AccessDenied' }); // any other error throws
+    expect(bucket.requests.every((r) => r.startsWith('GET ') && r.endsWith('?tagging'))).toBe(true);
   });
 });

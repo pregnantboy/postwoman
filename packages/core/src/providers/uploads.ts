@@ -3,7 +3,6 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   GetObjectTaggingCommand,
-  HeadObjectCommand,
   ListObjectVersionsCommand,
   PutObjectCommand,
   PutObjectTaggingCommand,
@@ -143,9 +142,11 @@ export function createFileStore(config: FilesConfig, base: S3ClientConfig = {}):
   const s3 = new S3Client(s3Options(config.S3_ENDPOINT, base));
   const Bucket = config.S3_BUCKET_ATTACHMENTS;
   return {
+    // GetObjectTagging, not HeadObject: the bucket policy denies s3:GetObject (which HeadObject needs) on untagged objects to
+    // all but GuardDuty (infra.md §1.5), and those are exactly the ones the backstop asks about (SA-73 P1-6, D-217 (5)).
     async exists(Key) {
       try {
-        await s3.send(new HeadObjectCommand({ Bucket, Key }));
+        await s3.send(new GetObjectTaggingCommand({ Bucket, Key }));
         return true;
       } catch (err) {
         if (missing(err)) return false;
