@@ -1,9 +1,12 @@
 // Progress dashboard for the owner: reads docs/rewrite/backlog.md, docs/rewrite/tasks.md and git log,
-// writes docs/rewrite/dashboard.html as one self-contained file (inline CSS, JS and data, no network).
-// Run with `pnpm dashboard` at the end of every story (tasks.md). No dependencies.
+// and builds one self-contained HTML page (inline CSS, JS and data, no network) in the OS temp folder.
+// The dashboard lives only as a Claude artifact: https://claude.ai/artifact/QnnBypdKn7s2qCTRGoBP1w
+// Publish the printed file to that link, then delete it. Never write it into the repo. No dependencies.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { URL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
@@ -495,5 +498,6 @@ ${js}
 </script>
 </body></html>
 `;
-writeFileSync(new URL('docs/rewrite/dashboard.html', root), html);
-console.log(`docs/rewrite/dashboard.html: ${done} of ${mvp.length} MVP stories done (${pct(done, mvp.length)}%)`);
+const out = join(tmpdir(), 'postwoman-dashboard.html');
+writeFileSync(out, html);
+console.log(`${out}: ${done} of ${mvp.length} MVP stories done (${pct(done, mvp.length)}%). Publish it to the artifact, then delete it.`);
