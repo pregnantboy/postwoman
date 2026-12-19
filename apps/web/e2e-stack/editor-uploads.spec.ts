@@ -1,10 +1,15 @@
 import { expect, test } from '@playwright/test';
+import { ports } from '../ports.js';
 import { signIn } from './signin.js';
 
 // FE-140 on the local stack (S-138, S-036): the editor's own upload path, end to end. The browser PUTs with the signed
 // headers to SeaweedFS, the fake scanner and worker-jobs take each file to ready or infected, the editor swaps the
 // "Checking…" box for the picture, the attachment link downloads through /a/, and an EICAR file is flagged.
 // Run with docker compose up and `pnpm --filter @postwoman/web e2e:stack editor-uploads`.
+// Attachment links are `${APP_ORIGIN}/a/<id>`, and the editor only treats a link on its own origin as an attachment
+// (file-status.ts). In AWS the page and APP_ORIGIN are one origin; locally that is the api serving the built app, so this
+// spec runs there whatever WEB_URL is.
+test.use({ baseURL: `http://localhost:${ports.api}` });
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
 

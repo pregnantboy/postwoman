@@ -109,9 +109,8 @@ stop with an error if their port is taken, rather than moving to a port nothing 
 
 The `web` container serves the code baked in at `pnpm run setup`. To test your working tree with
 hot reload, `docker compose stop web`, then `pnpm --filter @postwoman/web dev` takes the same port
-(S3 CORS allows only the web and api ports). Attachments in the editor are only recognised when the
-page is on the `APP_ORIGIN` port (the api's), so `editor-uploads.spec.ts` needs
-`WEB_URL=http://localhost:47101` against the built app.
+(S3 CORS allows only the web and api ports). `editor-uploads.spec.ts` always runs against the api's
+built app, because the editor only recognises attachment links on its own origin, which is `APP_ORIGIN`.
 
 The Compose project is named `postwoman`, so containers, the network and volumes are
 `postwoman-*`. To run a second copy of the stack from another checkout, set `COMPOSE_PROJECT_NAME`
