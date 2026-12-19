@@ -213,7 +213,7 @@ Design: `docs/rewrite/notes/system-architect-demo-vercel.md` (SA-72, 827bb03a). 
 
 | ID | Story | Acceptance criteria | Pri | Owner | Scope | Status |
 |---|---|---|---|---|---|---|
-| S-159 | Demo spike files (design D-0) | `vercel.json` (Function, Daemon, `sin1`, previews off), the Neon root PEM in `packages/core/certs/`, `Dockerfile.vercel` only if needed, and a step-by-step setup and pass/fail checklist the owner runs (design §6 D-0, §7) | P1 | FE + Human | config files and a checklist | todo |
+| S-159 | Demo spike files (design D-0) | `vercel.json` (Function, Daemon, `sin1`, previews off), the Neon root PEM in `packages/core/certs/`, `Dockerfile.vercel` only if needed, and a step-by-step setup and pass/fail checklist the owner runs (design §6 D-0, §7) | P1 | FE + Human | config files and a checklist | files done (7505d340); owner runs Phase A of `docs/rewrite/notes/fullstack-engineer-demo-setup.md`; Neon root cert waits for the Neon host |
 | S-160 | `DEMO_MODE` config (design D-1) | Five check changes and the guards in design §6 D-1; every relaxed check stays strict with `DEMO_MODE` off (tests both ways); refuses on ECS, without the Vercel signal, or with S-158 on | P1 | FE | `config.ts`, tests | todo |
 | S-161 | Demo email transport (design D-2) | Fake SES moves into `packages/core/src/demo`; the two factories pick it under `DEMO_MODE`; one shared real-client builder throws under `DEMO_MODE` (test allows exactly one `new SESv2Client`); outbox in Redis | P1 | FE | core demo module, two factories, one call site | todo |
 | S-162 | Redis-list SQS stand-in (design D-3) | Both consumers run unchanged on it under `DEMO_MODE`; one blocking connection per loop; events int test passes through it | P1 | FE | worker `main.ts`, small module | todo |
