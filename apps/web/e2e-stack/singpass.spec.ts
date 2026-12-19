@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { csv } from './campaign.js';
 import { signIn } from './signin.js';
+import { ports } from '../ports.js';
 
 // Singpass-verified email, officer side (S-144, UX-73 singpass.html; ADR 0006 §1, §2, §7) against the local stack with the
 // fake KMS: create with the expiry, the draft's rows, the private message sheet (write, check, preview, prepare, upload),
@@ -199,7 +200,7 @@ test('S-153: an uploaded image in the private message holds the upload while it 
     data.setData('text/html', `<img src="${src}" alt="Payslip header">`);
     data.setData('text/plain', '');
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, `http://localhost:8333/attachments/images/${id}.png`);
+  }, `http://localhost:${ports.s3}/attachments/images/${id}.png`);
   await sheet(page).locator('input[type=file]').setInputFiles(csv('pay.csv', 'recipient,nric,name\nann@example.com,S0000000A,Ann\n'));
   await expect(sheet(page)).toContainText('Checking payslip-header.png for viruses…');
   await expect(sheet(page).getByText('Wait for the virus check on payslip-header.png.')).toBeVisible();
@@ -222,7 +223,7 @@ test('S-153: an uploaded image in the private message holds the upload while it 
 test('S-146: a citizen opens the link in their email by logging in with Singpass; anyone else is told it isn\'t theirs', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const { tag } = await sentSingpass(page);
-  const messages = (await (await fetch(`${process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005'}/messages`)).json()) as { to: string[]; html: string }[];
+  const messages = (await (await fetch(`${process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`}/messages`)).json()) as { to: string[]; html: string }[];
   const linkFor = (who: string) => /(https?:\/\/[^\s"<]+\/p\?id=[0-9a-f-]+)/.exec(messages.find((m) => m.to.includes(`${who}+${tag}@example.com`))!.html)![1]!.replace(/&amp;/g, '&');
 
   const citizen = await (await browser.newContext()).newPage();

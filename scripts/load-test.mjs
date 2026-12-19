@@ -2,8 +2,8 @@
 // injected throttling and one worker kill mid-run. Reports duplicates, failures, duration, peak Redis
 // memory and the worker's peak memory and CPU. Needs the stack built from this tree and running:
 //   pnpm run setup && pnpm tsc -b
-//   node scripts/load-test.mjs [recipients=100000] [--restart=kill|graceful|none] [--no-throttle]
-// Writes nothing outside its own campaign; run `curl -X DELETE localhost:8005/messages` to clear the sink after.
+//   node --env-file-if-exists=.env scripts/load-test.mjs [recipients=100000] [--restart=kill|graceful|none] [--no-throttle]
+// Writes nothing outside its own campaign; run `curl -X DELETE localhost:47104/messages` (SES_HOST_PORT) to clear the sink after.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers';
@@ -14,11 +14,11 @@ import { createDb, createJobsQueue, createRedis, delivery } from '../packages/co
 const n = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 100_000);
 const restart = (process.argv.find((a) => a.startsWith('--restart=')) ?? '--restart=kill').split('=')[1];
 const throttle = !process.argv.includes('--no-throttle');
-const port = process.env.POSTGRES_HOST_PORT ?? '5432';
+const port = process.env.POSTGRES_HOST_PORT ?? '47102';
 const url = process.env.DATABASE_URL ?? `postgres://server_user:server_user@localhost:${port}/postwoman`;
 const { pool: db, end } = createDb({ DATABASE_URL: url, DATABASE_READ_URL: url, DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
-const redis = createRedis(process.env.REDIS_URL ?? `redis://localhost:${process.env.REDIS_HOST_PORT ?? '6379'}`);
-const ses = process.env.SES_ENDPOINT ?? 'http://localhost:8005';
+const redis = createRedis(process.env.REDIS_URL ?? `redis://localhost:${process.env.REDIS_HOST_PORT ?? '47103'}`);
+const ses = process.env.SES_ENDPOINT ?? `http://localhost:${process.env.SES_HOST_PORT ?? '47104'}`;
 const q = async (text, params = []) => (await db.query(text, params)).rows;
 // The ingest logs every event batch, so worker logs run to tens of MB.
 const compose = (...args) => execFileSync('docker', ['compose', ...args], { encoding: 'utf8', maxBuffer: 1 << 30 });

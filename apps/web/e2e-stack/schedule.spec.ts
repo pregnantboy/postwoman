@@ -2,10 +2,11 @@ import { execSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { readyCampaign } from './campaign.js';
 import { signIn } from './signin.js';
+import { ports } from '../ports.js';
 
 // FE-110 (S-054; SA-60 L11): a campaign scheduled in the send sheet is started by the real worker's 15 s poll
 // within 15 s of its time, then sends to everyone once, with no tab action after scheduling.
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const SINK = process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`;
 const sgt = (ms: number) => new Date(ms + 8 * 3_600_000).toISOString();
 const sql = (text: string) => execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 

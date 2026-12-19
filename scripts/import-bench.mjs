@@ -14,7 +14,7 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 // eslint-disable-next-line no-restricted-imports -- the root has no workspace links; this runs the built core
 import { createDb, createUploadSource, recipients } from '../packages/core/dist/index.js';
 
-const config = { S3_BUCKET_UPLOADS: 'uploads', S3_ENDPOINT: process.env.S3_ENDPOINT ?? 'http://localhost:8333', S3_PRESIGN_ENDPOINT: undefined };
+const config = { S3_BUCKET_UPLOADS: 'uploads', S3_ENDPOINT: process.env.S3_ENDPOINT ?? `http://localhost:${process.env.S3_HOST_PORT ?? '47107'}`, S3_PRESIGN_ENDPOINT: undefined };
 const aws = { region: 'ap-southeast-1', credentials: { accessKeyId: 'local', secretAccessKey: 'localsecret' } };
 
 if (process.env.BENCH_IDS) {
@@ -36,7 +36,7 @@ if (process.env.BENCH_IDS) {
 
 const rows = Number(process.argv[2] ?? 1_000_000);
 const concurrency = Number(process.argv[3] ?? 1);
-const port = process.env.POSTGRES_HOST_PORT ?? '5433';
+const port = process.env.POSTGRES_HOST_PORT ?? '47102';
 const url = process.env.DATABASE_URL ?? `postgres://server_user:server_user@localhost:${port}/postwoman`;
 
 // About 70 bytes a row: a valid address, three fields, 1% invalid and 1% repeated addresses.

@@ -16,5 +16,5 @@
       "@postwoman/templating/unlock": ["../../packages/templating/src/unlock.ts"]
     }
   },
-  "include": ["src", "e2e", "e2e-stack", "vite.config.ts", "vite.unlock.config.ts", "precompress.ts", "playwright.config.ts", "playwright.stack.config.ts"]
+  "include": ["src", "e2e", "e2e-stack", "vite.config.ts", "vite.unlock.config.ts", "precompress.ts", "ports.ts", "playwright.config.ts", "playwright.stack.config.ts"]
 }

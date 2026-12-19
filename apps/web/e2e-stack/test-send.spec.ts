@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
 import { csv, upload } from './campaign.js';
+import { ports } from '../ports.js';
 
 // Preview and test (FE-78, D-119, D-122, D-123; ux/redesign/envelope/preview-test.html): one dialog at
 // #preview with the letter one row gets, the row picker on the rows API, and a test of that row that
@@ -19,7 +20,7 @@ const axe = async (page: Page) =>
         .analyze()
     ).violations,
   ).toEqual([]);
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const SINK = process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`;
 const sql = (text: string) =>
   execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 mkdirSync('ux-review', { recursive: true });

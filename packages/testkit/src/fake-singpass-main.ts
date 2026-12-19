@@ -4,7 +4,7 @@ import { createFakeSingpass, type FakeSingpassClient } from './fake-singpass.js'
 // The fake Singpass in compose (S-142). Runs from the build-stage image, since oidc-provider is a dev dependency and
 // never reaches the app image.
 // FAKE_SINGPASS_ISSUER: the issuer URL, which must be the address both the browser and the relying party reach
-//   (default http://localhost:8006, right for a relying party running on the host).
+//   (compose sets http://localhost:$SINGPASS_HOST_PORT; the default suits running this outside compose).
 // FAKE_SINGPASS_CLIENT_ID, FAKE_SINGPASS_REDIRECT_URIS (comma-separated), FAKE_SINGPASS_CLIENT_JWKS_URI: the one
 //   registered client. Without a JWKS URI no client is registered and only discovery answers.
 const PORT = 8006;

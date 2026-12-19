@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { ports } from './ports.js';
 
 // Runs against the built app (vite preview), so bundle sizes are the real ones. E2E_PORT lets two
 // runs share a machine without one reusing (and then losing) the other's server.
-const port = Number(process.env.E2E_PORT ?? 4173);
+const port = ports.e2e;
 
 export default defineConfig({
   testDir: 'e2e',

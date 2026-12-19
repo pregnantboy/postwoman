@@ -4,12 +4,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
 import { readyCampaign, sendTest } from './campaign.js';
+import { ports } from '../ports.js';
 
 // FE-55 (S-051; J5, D-009, D-098, D-100..D-102; mockups/campaign-page.html 8a-8i): Send goes live, the
 // confirm dialog, every recipient in the sink once, then the status page as SES events come back.
 const dir = 'ux-review';
 mkdirSync(dir, { recursive: true });
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const SINK = process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`;
 const sql = (text: string) =>
   execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 const axe = async (page: Page) =>
@@ -411,8 +412,8 @@ test('fonts stay in budget with the send dialog open, and the dialog fits with w
   console.log(`Fonts, sign-in to send dialog: ${(total / 1024).toFixed(1)} kB in ${fonts.size} files`);
   expect(total, 'fonts with the send dialog open, Latin-only data (D-075, D-111 (2))').toBeLessThan(150 * 1024);
   // H4: our origin, plus the uploads bucket the CSV is PUT to (infra.md §1.2), plus the email's crest from the
-  // api's APP_ORIGIN (/email/*, our origin in AWS; :3000 locally). No CDN, no analytics.
-  expect([...origins].filter((o) => ![new URL(page.url()).origin, `${new URL(page.url()).origin}/email`, 'http://localhost:8333', 'http://localhost:3000/email'].includes(o))).toEqual([]);
+  // api's APP_ORIGIN (/email/*, our origin in AWS; the api's port locally). No CDN, no analytics.
+  expect([...origins].filter((o) => ![new URL(page.url()).origin, `${new URL(page.url()).origin}/email`, `http://localhost:${ports.s3}`, `http://localhost:${ports.api}/email`].includes(o))).toEqual([]);
   await page.keyboard.press('Escape');
 
   // H11: with every web font refused, the title, the summary and the buttons don't clip.

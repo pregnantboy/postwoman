@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './signin.js';
+import { ports } from '../ports.js';
 
 // S-040 part 1 (FE-28): the browser PUTs a CSV straight to the uploads bucket (local SeaweedFS)
 // with the api's presigned URL, cross-origin with CORS, then starts the import. The Recipients step
@@ -20,7 +21,7 @@ test('a browser uploads a CSV with a presigned PUT and starts the import', async
   });
   expect(result).toEqual({
     presign: 200,
-    origin: 'http://localhost:8333',
+    origin: `http://localhost:${ports.s3}`,
     put: 200,
     started: 201,
     body: { id: expect.any(Number), filename: 'Flu list.csv', status: 'processing' },

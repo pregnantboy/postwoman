@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
+import { ports } from '../ports.js';
 
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const SINK = process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`;
 
 /** Newest code mailed to `email` in the fake SES sink. */
 export async function codeFor(email: string): Promise<string> {

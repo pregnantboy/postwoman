@@ -3,7 +3,7 @@
 // Usage: docker compose up -d && pnpm smoke:email
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 
-const endpoint = process.env.SES_ENDPOINT ?? 'http://localhost:8005';
+const endpoint = process.env.SES_ENDPOINT ?? `http://localhost:${process.env.SES_HOST_PORT ?? '47104'}`;
 
 const ses = new SESv2Client({
   region: 'ap-southeast-1',

@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
 import { csv, upload } from './campaign.js';
+import { ports } from '../ports.js';
 
 // Recipients on the v4 compose window (FE-80, D-118 (3); recipients.html, campaign-v4.html To row; DESIGN.md
 // "Upload dialog", "Review panel"): the upload dialog at #upload picks the file, the To row shows the
@@ -134,7 +135,7 @@ test('the To row shows the upload with Cancel, and checking survives a reload', 
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   // The cancelled request is gone by the time it's released, so continuing it may throw.
-  await page.route('http://localhost:8333/**', async (route) => (await held, route.continue().catch(() => undefined)));
+  await page.route(`http://localhost:${ports.s3}/**`, async (route) => (await held, route.continue().catch(() => undefined)));
   await fileInput(page).setInputFiles(csv('flu-oct.csv', `recipient\n${'a@b.sg\n'.repeat(20_000)}`));
   await expect(toRow(page)).toContainText(/Uploading… flu-oct\.csv, \d+ KB\. \d+% uploaded\./);
   await expect(toRow(page).getByRole('progressbar', { name: 'Upload progress' })).toBeVisible();
@@ -144,7 +145,7 @@ test('the To row shows the upload with Cancel, and checking survives a reload', 
   await toRow(page).getByRole('button', { name: 'Cancel upload' }).click();
   await expect(toRow(page)).toContainText('Nobody yet.');
   release();
-  await page.unroute('http://localhost:8333/**');
+  await page.unroute(`http://localhost:${ports.s3}/**`);
 
   // D-128 (5): once the file is in S3 and being registered, cancelling is over: "Checking…", no Cancel,
   // and leaving doesn't offer to cancel the upload.
@@ -282,7 +283,7 @@ test('leaving the campaign page mid-upload asks, and leaving cancels the upload 
   const url = page.url();
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
-  await page.route('http://localhost:8333/**', async (route) => (await held, route.continue().catch(() => undefined)));
+  await page.route(`http://localhost:${ports.s3}/**`, async (route) => (await held, route.continue().catch(() => undefined)));
   await toRow(page).getByRole('link', { name: 'Choose recipients' }).click();
   await uploadDialog(page).locator('input[type=file]').setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
   await expect(toRow(page)).toContainText('Uploading…');
@@ -297,7 +298,7 @@ test('leaving the campaign page mid-upload asks, and leaving cancels the upload 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Leave and cancel the upload' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Campaigns' })).toBeVisible();
   release();
-  await page.unroute('http://localhost:8333/**');
+  await page.unroute(`http://localhost:${ports.s3}/**`);
   // Nothing was imported: the upload stopped before the import was started.
   await page.goto(url);
   await expect(toRow(page)).toContainText('Nobody yet.');

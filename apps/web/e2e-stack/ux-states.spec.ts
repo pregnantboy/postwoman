@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
 import { csv, upload } from './campaign.js';
+import { ports } from '../ports.js';
 
 // The remaining mockup states of Preview and test (preview-test.html) and recipients (recipients.html,
 // campaign-v4.html to-error-*), each set up on the stack, its words checked, and shot at 1280×720 and 320
@@ -178,7 +179,7 @@ test('the To row: malformed, not UTF-8, no rows, and a stopped upload (campaign-
     await shot(page, `fe80-to-error-${state}`);
   }
   // network: the PUT to S3 fails after the file was chosen.
-  await page.route('http://localhost:8333/**', (r) => r.abort());
+  await page.route(`http://localhost:${ports.s3}/**`, (r) => r.abort());
   await page.locator('#sec-to').getByRole('link', { name: /^Upload (recipients|a different file)$/ }).click();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles(csv('flu-oct.csv', 'recipient\na@b.sg\n'));
   await expect(alert).toHaveText('The upload stopped. Check your connection and upload it again.');

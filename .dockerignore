@@ -11,3 +11,4 @@ reference
 docs
 **/.env*
 AGENTS.md
+.env

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { ports } from './ports.js';
 import { precompress } from './precompress.js';
 
 export default defineConfig({
@@ -21,11 +22,16 @@ export default defineConfig({
   },
   // Dev server only: the api serves the built SPA in AWS (D-027).
   // Test output under apps/web isn't app code: a trace written mid-run would otherwise reload the page.
+  // strictPort: fail if the port is taken rather than move to one the proxy, S3 CORS and tests don't know. 127.0.0.1,
+  // where compose publishes too: on `localhost` vite takes [::1] beside a container's 127.0.0.1 and the clash goes unseen.
   server: {
+    host: '127.0.0.1',
+    port: ports.web,
+    strictPort: true,
     // /unsubscribe: the citizen page and one-click POST are the api's (D-147 (1)), so fake-inbox links work on the dev port.
     // /a: file download links (S-036, `APP_ORIGIN/a/<id>`), so they reach the api rather than the SPA fallback.
     // /p and /.well-known: the citizen's Singpass pages, which the api serves locally (S-146, UNLOCK_IN_API).
-    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/', '^/p(/|\\?|$)', '/.well-known/'].map((path) => [path, process.env.API_PROXY_TARGET ?? 'http://localhost:3000'])),
+    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/', '^/p(/|\\?|$)', '/.well-known/'].map((path) => [path, process.env.API_PROXY_TARGET ?? `http://localhost:${ports.api}`])),
     watch: { ignored: ['**/test-results*/**', '**/playwright-report/**', '**/ux-review/**', '**/storybook-static/**'] },
   },
 });

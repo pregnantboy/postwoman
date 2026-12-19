@@ -16,7 +16,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const s3 = new S3Client({
   region: 'ap-southeast-1',
-  endpoint: process.env.S3_ENDPOINT ?? 'http://localhost:8333',
+  endpoint: process.env.S3_ENDPOINT ?? `http://localhost:${process.env.S3_HOST_PORT ?? '47107'}`,
   forcePathStyle: true,
   // The SDK otherwise signs a CRC32 of the *empty* body into presigned PUT URLs, so the browser's
   // upload fails with BadDigest (real S3 too). The app's S3 client needs the same setting.
@@ -75,11 +75,12 @@ await s3.send(new CompleteMultipartUploadCommand({ Bucket: 'exports', Key: mpKey
 const head = await s3.send(new HeadObjectCommand({ Bucket: 'exports', Key: mpKey }));
 check(head.ContentLength === big.length + 4, `multipart upload (${head.ContentLength} bytes)`);
 
+const webOrigin = `http://localhost:${process.env.WEB_HOST_PORT ?? '47100'}`;
 const preflight = await fetch(putUrl, {
   method: 'OPTIONS',
-  headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type' },
+  headers: { origin: webOrigin, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type' },
 });
 check(
-  preflight.headers.get('access-control-allow-origin') === 'http://localhost:5173',
-  `CORS preflight from http://localhost:5173 (${preflight.status}, allow-origin ${preflight.headers.get('access-control-allow-origin')})`,
+  preflight.headers.get('access-control-allow-origin') === webOrigin,
+  `CORS preflight from ${webOrigin} (${preflight.status}, allow-origin ${preflight.headers.get('access-control-allow-origin')})`,
 );

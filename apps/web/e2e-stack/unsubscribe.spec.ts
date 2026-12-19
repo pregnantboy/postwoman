@@ -2,11 +2,12 @@ import { execSync } from 'node:child_process';
 import type { CampaignRunStatus } from '@postwoman/contracts';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
+import { ports } from '../ports.js';
 
 // S-070 end to end: real send route, worker and fake SES. A campaign's email carries List-Unsubscribe and
 // one-click (RFC 8058) and the footer link; a mail client's one-click POST unsubscribes; the footer link then
 // shows "already"; the same officer's next campaign skips that address and still mails the other.
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const SINK = process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`;
 
 const sql = (text: string) => execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 type Sent = { to: string[]; html: string; headers: { Name: string; Value: string }[]; tags: { Name: string; Value: string }[] };

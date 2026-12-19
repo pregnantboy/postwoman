@@ -61,9 +61,8 @@ pnpm secrets:scan      # gitleaks over the git history
 ```
 
 Run the whole stack. The first build takes a few minutes; the token reaches the image build as a
-BuildKit secret and is not stored in any layer. If port 5432 or 3000 is taken on your machine, first
-put the override in a `.env` file at the repo root (compose reads it; it's gitignored), e.g.
-`POSTGRES_HOST_PORT=5433`, `API_HOST_PORT=3001` or `REDIS_HOST_PORT=6381`.
+BuildKit secret and is not stored in any layer. The stack uses its own block of host ports (see
+[Ports](#ports)), so it can run beside other projects.
 
 ```sh
 pnpm run setup         # docker compose up -d --build --wait (not `pnpm setup`, a built-in pnpm command)
@@ -73,24 +72,58 @@ pnpm smoke:s3          # presigned PUT/GET, multipart and CORS against the S3 st
 
 | What | Where |
 |---|---|
-| Web (Vite dev server) | http://localhost:5173 |
-| API | http://localhost:3000/health |
-| Built web app, served by the API as in AWS (CSP and cache headers apply) | http://localhost:3000, after `pnpm run setup` |
-| Mail sink (fake SES) | http://localhost:8005 (JSON at `/messages`) |
-| S3 (SeaweedFS) | http://localhost:8333, path-style, key `local` / secret `localsecret`; buckets `uploads`, `attachments`, `exports`, `audit` |
-| ElasticMQ (SQS) | http://localhost:9324, UI http://localhost:9325 |
-| Postgres | `localhost:5432`, db `postwoman`; users `migrator_user` and `server_user`, password = user name |
-| Redis | `localhost:6379` |
+| Web (Vite dev server) | http://localhost:47100 |
+| API | http://localhost:47101/health |
+| Built web app, served by the API as in AWS (CSP and cache headers apply) | http://localhost:47101, after `pnpm run setup` |
+| Mail sink (fake SES) | http://localhost:47104 (JSON at `/messages`) |
+| S3 (SeaweedFS) | http://localhost:47107, path-style, key `local` / secret `localsecret`; buckets `uploads`, `attachments`, `exports`, `audit` |
+| ElasticMQ (SQS) | http://localhost:47108, UI http://localhost:47109 |
+| Postgres | `localhost:47102`, db `postwoman`; users `migrator_user` and `server_user`, password = user name |
+| Redis | `localhost:47103` |
+
+### Ports
+
+Every host port has an env var and a default in the block 47100 to 47119, kept for this project. Ports
+inside the containers are the usual ones (`postgres:5432`, `redis:6379`, `api:3000` and so on).
+
+| Env var | Default | What |
+|---|---|---|
+| `WEB_HOST_PORT` | 47100 | Vite dev server (the `web` container, or your own `pnpm --filter @postwoman/web dev`) |
+| `API_HOST_PORT` | 47101 | api, and the built web app it serves |
+| `POSTGRES_HOST_PORT` | 47102 | Postgres |
+| `REDIS_HOST_PORT` | 47103 | Redis |
+| `SES_HOST_PORT` | 47104 | fake SES and mail sink |
+| `SINGPASS_HOST_PORT` | 47105 | fake Singpass |
+| `KMS_HOST_PORT` | 47106 | fake KMS |
+| `S3_HOST_PORT` | 47107 | SeaweedFS S3 |
+| `SQS_HOST_PORT` | 47108 | ElasticMQ |
+| `SQS_UI_HOST_PORT` | 47109 | ElasticMQ UI |
+| `E2E_PORT` | 47110 | vite preview for the mocked Playwright suite |
+| `STORYBOOK_PORT` | 47111 | Storybook |
+
+To change one, put it in a `.env` file at the repo root (gitignored), e.g. `POSTGRES_HOST_PORT=47115`.
+Docker Compose, vite, both Playwright configs and `pnpm smoke:*` read it; a variable set in your
+shell wins. For the other scripts, run them with `node --env-file-if-exists=.env`. Vite and Storybook
+stop with an error if their port is taken, rather than moving to a port nothing else knows about.
+
+The `web` container serves the code baked in at `pnpm run setup`. To test your working tree with
+hot reload, `docker compose stop web`, then `pnpm --filter @postwoman/web dev` takes the same port
+(S3 CORS allows only the web and api ports). Attachments in the editor are only recognised when the
+page is on the `APP_ORIGIN` port (the api's), so `editor-uploads.spec.ts` needs
+`WEB_URL=http://localhost:47101` against the built app.
+
+The Compose project is named `postwoman`, so containers, the network and volumes are
+`postwoman-*`. To run a second copy of the stack from another checkout, set `COMPOSE_PROJECT_NAME`
+and a different set of ports in that checkout's `.env`.
 
 `migrate` applies the migrations as `migrator_user` and seeds one officer, `officer@open.gov.sg`.
-Postgres is on `POSTGRES_HOST_PORT` from `.env` if you set one.
 
 Sign in (S-010, S-011):
-1. Open http://localhost:5173 (use `localhost`, not `127.0.0.1`: the session cookie is `Secure`,
+1. Open http://localhost:47100 (use `localhost`, not `127.0.0.1`: the session cookie is `Secure`,
    which browsers allow on `http://localhost` only). You land on **Sign in**.
 2. Enter any `.gov.sg` address, e.g. `officer@open.gov.sg`, and choose **Get code**. A first login
    creates the user.
-3. Open the mail sink, http://localhost:8005, and copy the 8-character code from the newest
+3. Open the mail sink, http://localhost:47104, and copy the 8-character code from the newest
    message ("One-Time Password (OTP) for Postwoman - …").
 4. Enter it and choose **Sign in**. **Sign out** is in the top bar (D-076).
    Sessions end after 30 minutes without activity (warning 2 minutes before) or 12 hours.
@@ -106,7 +139,7 @@ Upload recipients and see the review (S-040, S-041):
    not-an-email,Cat
    ```
 3. Choose **Choose file** (or drag the file onto the box). The browser uploads it straight to S3
-   (SeaweedFS on :8333) with a presigned PUT, then the worker's `jobs:import` checks it.
+   (SeaweedFS on :47107) with a presigned PUT, then the worker's `jobs:import` checks it.
 4. After a moment the step shows **Who will get this email**: 2 will receive, 1 invalid, 1 repeated
    address removed. **View 1 invalid address** lists it with the reason, and the downloads are CSV.
    Tick **Keep repeated addresses** to send one email per row. **Find a recipient** takes an exact
@@ -131,21 +164,21 @@ Send a campaign and see bounces and complaints (S-051, S-060):
    page becomes **Starting**, then **Sending**, then **Sent to 2 of 3** with "1 bounced" and one
    **Reported as spam** a few seconds later, as the fake SES's events come back through ElasticMQ
    (`provider-events`) to the worker's ingest.
-3. Each address reaches the mail sink once: `curl localhost:8005/stats` shows `accepted` and
+3. Each address reaches the mail sink once: `curl localhost:47104/stats` shows `accepted` and
    `duplicateDeliveryIds` (always `[]`). The bounced and complaining addresses are now blacklisted,
    so the next campaign leaves them out:
    ```sh
    docker compose exec postgres psql -U postgres -d postwoman \
      -c "SELECT recipient_normalised, reason FROM email_blacklist ORDER BY created_at DESC LIMIT 5"
    ```
-4. Make SES refuse sends to see the throttle handling: `curl -X PUT localhost:8005/hooks/throttle -d
+4. Make SES refuse sends to see the throttle handling: `curl -X PUT localhost:47104/hooks/throttle -d
    '{"maxPerSecond": 0}'` (every send gets `TooManyRequestsException`), `-d '{"dailyQuotaExceeded": true}'`
    (the daily-quota error, which pauses sending), and `-d '{}'` to turn it off. `curl -X DELETE
-   localhost:8005/messages` empties the sink and its counts.
+   localhost:47104/messages` empties the sink and its counts.
 
    After `dailyQuotaExceeded` the worker has paused the `send` queue (SES account blocked: daily quota,
    suspension, MAIL FROM or IAM). Turn the hook off, then resume it as ops would once SES is cleared:
-   `pnpm exec tsc -b && node scripts/resume-send.mjs`. The run carries on from where it stopped.
+   `pnpm exec tsc -b && node --env-file-if-exists=.env scripts/resume-send.mjs`. The run carries on from where it stopped.
 
 Outside production a recipient allowlist applies (`RECIPIENT_ALLOWLIST`, addresses and `*@domain`,
 or `*`); locally it's unset, so the sink takes everything.
@@ -156,15 +189,15 @@ campaign and 100,000 messages in the sink; nobody else should use the stack mean
 
 ```sh
 pnpm exec tsc -b
-node scripts/load-test.mjs 100000 --restart=kill   # or --restart=graceful | none; POSTGRES_HOST_PORT / REDIS_HOST_PORT if .env sets them
-curl -X DELETE localhost:8005/messages              # afterwards, to empty the sink
+node --env-file-if-exists=.env scripts/load-test.mjs 100000 --restart=kill   # or --restart=graceful | none
+curl -X DELETE localhost:47104/messages             # afterwards, to empty the sink
 ```
 
 It prints a JSON summary and exits 1 on any duplicate `delivery_id` or any row failed by throttling. A
 kill leaves the few rows that job had claimed but not sent `unconfirmed` (never sent twice), about 3.5
 minutes after the last send. Results: `docs/rewrite/notes/fullstack-engineer-s052b-load.md`.
 
-Import memory and time on a big file: `pnpm exec tsc -b && node scripts/import-bench.mjs 1000000 1`
+Import memory and time on a big file: `pnpm exec tsc -b && node --env-file-if-exists=.env scripts/import-bench.mjs 1000000 1`
 (rows, concurrency) against the running stack.
 
 `pnpm --filter @postwoman/web e2e:stack` runs that flow in Chromium against the running stack. It is not in CI yet: CI

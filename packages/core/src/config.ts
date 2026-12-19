@@ -90,7 +90,7 @@ const schema = z.object({
   FEEDBACK_URL: z.url({ protocol: /^https$/ }).default('https://form.gov.sg/6465cefc1e7d8b0012576d6a?6357af36c23cd700125f9d7c='),
   // S3 (S-040, infra.md §1.1, D-082). Every S3 setting comes through here. The endpoints are local
   // only: the server-side one (compose: http://s3:8333) and the host presigned URLs are signed for,
-  // the one the browser reaches (http://localhost:8333). AWS leaves both unset.
+  // the one the browser reaches (http://localhost:$S3_HOST_PORT). AWS leaves both unset.
   S3_BUCKET_UPLOADS: z.string().default('uploads'),
   S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(), // also turns on path-style (SeaweedFS)
   S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
@@ -136,7 +136,7 @@ const schema = z.object({
   // Outside `production` (staging, where Singpass issues it, and local), acr loa:1 (password only) is accepted (ADR §6 step 4).
   SINGPASS_ENV: z.enum(['local', 'staging', 'production']).default('local'),
   // Local only: `<from origin>=<to origin>` for the server's own calls, so a container reaches the fake Singpass the
-  // browser knows as localhost (compose: http://localhost:8006=http://fake-singpass:8006). The issuer stays as named.
+  // browser knows as localhost (compose: http://localhost:$SINGPASS_HOST_PORT=http://fake-singpass:8006). The issuer stays as named.
   SINGPASS_FETCH_REWRITE: z.string().regex(/^https?:\/\/[^=\s]+=https?:\/\/\S+$/).optional(),
   // AES-256-GCM key for the sealed citizen cookies (§6), base64 of 32 bytes; only the unlock role reads it.
   CITIZEN_SESSION_KEY: z

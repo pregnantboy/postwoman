@@ -2,11 +2,12 @@ import { execSync } from 'node:child_process';
 import type { CampaignRunStatus } from '@postwoman/contracts';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
+import { ports } from '../ports.js';
 
 // S-055's measure (SA-54 §3.4, D-147 (6)): no SES call for a run later than 5 s after Stop, p95. Real api, worker
 // and fake SES; the recipients are written by SQL as a checked import, so each cycle needs no upload. Pass: 19 of 20
 // cycles within 5 s and none past the 15 s request timeout, then one cycle with a slow SES (2 s a call).
-const SINK = process.env.MAIL_SINK_URL ?? 'http://127.0.0.1:8005';
+const SINK = process.env.MAIL_SINK_URL ?? `http://127.0.0.1:${ports.ses}`;
 const ROWS = 5_000;
 const CYCLES = 20;
 
