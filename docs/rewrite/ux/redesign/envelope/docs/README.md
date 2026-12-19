@@ -99,6 +99,8 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
 - **`#nd-page`:** the leaf. Card paper, 6px radius, the landing's stacked edge shadow (`.lp__book`), and a margin from
   the desk. On the home page, the book's two halves are a two-column wrapper in `index.mdx`. The left half has the
   gutter shade from `.lp__l`.
+  The two halves sit side by side from 64rem only, with no gap between them. Between 48rem and 64rem they stack as on
+  phones, because a half there is under 200 px wide (UX-74).
 - **`#nd-sidebar a[aria-current="page"]`:** the current page. Ink, 700 weight, a 2px navy left border. It is a border,
   not a shadow or a tint alone, so forced colours keep it. Replace Fumadocs' `bg-fd-primary/10` look.
 - **`#nd-toc` current item** (`data-active="true"`): the same 2px navy rule.

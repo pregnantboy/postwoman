@@ -595,6 +595,7 @@ The four signed-out notices are the info note above the card, focused on arrival
 muted.
 
 ### Officer guide (`apps/docs`; S-103, UX-73, UX-74; `ux/redesign/envelope/docs/`)
+The target once the UX-74 fixes are in:
 - Fumadocs' stock layout in Envelope: the kraft desk, each page a card-paper leaf with the book's stacked edge, the
   title "Postman | Guide". The home is the open book: title on the left, the numbered contents on the right. Two pages
   from 64rem; stacked below (UX-74).

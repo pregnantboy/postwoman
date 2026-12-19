@@ -14,7 +14,7 @@ slug: guide-and-guide-link
 # Critique: UX-74, the guide (S-103, 06936f26 plus the uncommitted `layout.tsx` and MDX hunks) and the Guide link (S-101, 9ffe9758)
 
 Spec: UX-73 `docs/rewrite/ux/redesign/envelope/docs/` (README, `docs.css`, shots) and D-207.
-Seen: the static export at 127.0.0.1:47113 at 320, 768, 1024 and 1280, with reduced motion, forced colours and axe
+Seen: the static export at 127.0.0.1:47113 at 320 and 1280 (the home also at 768 and 1024), with reduced motion, forced colours and axe
 (wcag2a to wcag22aa). The app: `vite preview` of `apps/web/dist` with `/api/**` mocked as `e2e/guide-link.spec.ts`
 does, at 1280 and 320, focused and in forced colours. The shot and probe scripts were throwaway files outside the repo.
 
@@ -40,8 +40,8 @@ does, at 1280 and 320, focused and in forced colours. The shot and probe scripts
 ## Design specificity verdict
 The guide is plainly Envelope: the kraft desk, the card-paper leaf with the stacked edge, the stamp numerals and the
 Postman | Guide title. It reads as Postman's own book, not stock Fumadocs. Detector (URL scan, 1280, home and
-`api/keys`): 13 gray-on-color, all `#5a4f41` and `#645a4c` on kraft. These are the designed kraft-muted labels
-(5.8:1, UX-73 README contrast table), so they're false positives. Advisory: 1 hard-offset-shadow, which is the book's
+`api/keys`): 13 gray-on-color on kraft: 11 are `#5a4f41`, the designed kraft-muted labels (5.8:1), and 2 are muted
+`#645a4c` (4.87:1, above 4.5:1). Both pass AA and come from the UX-73 README contrast table, so they're false positives. Advisory: 1 hard-offset-shadow, which is the book's
 stacked edge (`.lp__book`, kept).
 
 ## What matches
@@ -87,10 +87,12 @@ stacked edge (`.lp__book`, kept).
   `:is(#nd-sidebar, #nd-sidebar-mobile)` on lines 50 to 57 and 134.
 - **[P1-3] The home page is too cramped between 768 and 1023 px.** The book's right page is 191 px wide at 768. The
   links break to one or two words per line, and one link runs into the next ("Rename, / duplicate / or delete / a /
-  campaign"). D-207 (2) keeps the list at these widths, so it has to work there. **Fix:**
-  `apps/docs/app/global.css:96`: two columns from `64rem`, not `48rem`. `:99`: the stacked padding up to `63.99rem`.
-  Checked by injecting it: at 768 the book stacks like the phone layout, with the contents under the title. At 1024
-  and 1280 it stays two pages.
+  campaign"). D-207 (2) keeps the list at these widths, so it has to work there. The fault is in my spec too: UX-73's
+  `docs.css:91` set two columns at every width above 48rem, and the mockups were only shot at 1280 and 320. The README
+  now says 64rem. **Fix** (the CSS I injected and checked): add after `global.css:99`
+  `@media (min-width: 48rem) and (max-width: 63.99rem) { #nd-page.pw-book { grid-template-columns: 1fr; } .pw-book__l, .pw-book__r { padding: 40px 32px; background: none; } .pw-book__l { padding-bottom: 0; gap: 24px; } }`.
+  At 768 the book stacks with the contents under the title. At 1024 and 1280 it stays two pages. This changes the
+  approved mockup between 768 and 1023 px only, so the PM has been told.
 - **[P1-4] The editor screenshot's alt text loses a pair of braces.** `apps/docs/content/docs/write-your-message.mdx:14`
   builds to `alt="… two fields, {name} and {clinic} …"`, because MDX reads `{…}` as an expression. A screen-reader user
   is taught the wrong field syntax on the page that teaches it. **Fix:** escape the braces as `\{\{name\}\}` and
@@ -118,6 +120,8 @@ stacked edge (`.lp__book`, kept).
 - The previous and next cards show a chevron and the page description, with no "Previous" or "Next" word as in the
   mockup.
 - The drawer's close button is Fumadocs' panel icon, not an X.
+- The TOC's current item is Fumadocs' thin line with a dot, not the mockup's 2 px navy rule. It survives forced colours.
+- The TOC popover opens and closes under both motion settings (checked on `create-a-campaign` at 320).
 - The Guide link's focus ring is square in the app and rounded in the mockup (`nav-focus-1280.jpg`).
 - The prose says "three rows: From, To and Message", and the alt text says the same. The screenshot shows From, To,
   Subject, Preview text and the editor. The engineer should confirm the words match what the officer sees.
@@ -131,4 +135,5 @@ stacked edge (`.lp__book`, kept).
 - **Screen-reader user learning fields:** hears `{name}` where the app wants `{{name}}` (P1-4).
 - **Officer on a 768 to 1023 px tablet or a narrow window:** the contents list is hard to scan (P1-3).
 
-Questions skipped: none for the PM. All findings are build fixes within the UX-73 spec and D-207.
+For the PM: P1-3 changes the approved home layout between 768 and 1023 px (stacked, contents kept). Sent as a note.
+The DESIGN.md guide section describes the target after these fixes, not what is built now.
