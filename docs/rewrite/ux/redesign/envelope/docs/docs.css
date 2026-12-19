@@ -64,8 +64,8 @@ kbd { font: 600 var(--text-xs)/1 var(--font-body); padding: 3px 5px; border: var
 /* Heading anchor (Fumadocs Heading): the link icon shows on hover and focus only */
 .prose h2 a.anchor { margin-left: var(--space-xs); color: var(--color-muted); font-weight: 400; text-decoration: none; opacity: 0; }
 .prose h2:hover a.anchor, .prose h2 a.anchor:focus-visible { opacity: 1; }
-/* Landed from a link (the reminder email's #rotate, D-206): the heading gets a navy rule and a tint. No motion. */
-.prose h2:target { margin-left: calc(-1 * var(--space-md)); padding: var(--space-2xs) var(--space-sm); border-left: 4px solid var(--color-accent); background: var(--color-accent-soft); border-radius: 0 4px 4px 0; }
+/* Landed from a link (the reminder email's #rotate, D-206): the heading gets a tint. No motion. */
+.prose h2:target { margin-left: calc(-1 * var(--space-md)); padding: var(--space-2xs) var(--space-sm); background: var(--color-accent-soft); border-radius: 4px; }
 /* Page footer (Fumadocs Footer): previous and next */
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); margin-top: var(--space-2xl); }
 .pager a { display: grid; gap: 2px; padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); text-decoration: none; color: var(--color-ink); }
