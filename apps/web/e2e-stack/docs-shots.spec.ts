@@ -27,15 +27,17 @@ async function shot(page: Page, target: Locator | Locator[] | null, name: string
     for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.includes(from!)) n.nodeValue = n.nodeValue.replaceAll(from!, to!);
     for (const i of document.querySelectorAll('input')) if (i.value.includes(from!)) i.value = i.value.replaceAll(from!, to!);
   }, [LOGIN, OFFICER]);
-  const path = new URL(`${name}.png`, OUT).pathname;
+  // JPEG: the paper texture makes 2x PNGs several MB each (infra.md §1.5 item 11 budget).
+  const path = new URL(`${name}.jpg`, OUT).pathname;
+  const opts = { path, type: 'jpeg' as const, quality: 82 };
   if (Array.isArray(target)) {
     // A crop around several parts, e.g. the message and the field menu that floats over it.
     const boxes = (await Promise.all(target.map((t) => t.boundingBox()))).filter((b) => b !== null);
     const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
     const pad = 24;
     const clip = { x: x - pad, y: y - pad, width: Math.max(...boxes.map((b) => b.x + b.width)) - x + 2 * pad, height: Math.max(...boxes.map((b) => b.y + b.height)) - y + 2 * pad };
-    await page.screenshot({ path, clip });
-  } else await (target ? target.screenshot({ path }) : page.screenshot({ path }));
+    await page.screenshot({ ...opts, clip });
+  } else await (target ? target.screenshot(opts) : page.screenshot(opts));
 }
 
 async function signInAs(page: Page) {
@@ -43,7 +45,7 @@ async function signInAs(page: Page) {
   await page.getByRole('textbox', { name: 'Email address' }).fill(LOGIN);
   await page.getByRole('button', { name: 'Get code' }).click();
   await page.getByRole('heading', { level: 1, name: 'Check your email' }).waitFor();
-  await shot(page, [page.getByRole('heading', { level: 1, name: 'Check your email' }), page.getByRole('link', { name: 'Use a different email' })], 'sign-in-code');
+  await shot(page, [page.getByRole('heading', { level: 1, name: 'Check your email' }), page.getByText('Use a different email')], 'sign-in-code');
   await page.getByRole('textbox', { name: 'Code' }).fill(await codeFor(LOGIN));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { level: 1, name: 'Campaigns' }).waitFor();
@@ -79,7 +81,12 @@ test('guide screenshots', async ({ page }) => {
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   await shot(page, [message, menu], 'field-menu', { keepFocus: true });
-  await menu.getByRole('menuitem', { name: 'name', exact: true }).click();
+  // By keyboard, as the menu's hint says: the cursor stays after the field (a click puts it back at the start).
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'name', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  await expect(body).toContainText('{{name}}');
   await page.keyboard.type(', your flu jab is ready at {{clinic}}. Book a slot this week.');
   await expect(page.getByText(/^Saved$/)).toBeVisible();
   await shot(page, message, 'editor');
@@ -142,7 +149,7 @@ test('guide screenshots', async ({ page }) => {
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await page.getByRole('alertdialog', { name: 'Send this campaign?' }).getByRole('button', { name: 'Send to 3 recipients' }).click();
   await expect(page.locator('#run-h')).toHaveText('Sent to 2 of 3', { timeout: 60_000 });
-  await expect(page.getByText(/1 bounced/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('row', { name: 'Bounced 1' })).toBeVisible({ timeout: 30_000 });
   await shot(page, null, 'status-sent');
   const mails = (await (await fetch(`${SINK}/messages`)).json()) as { to: string[]; html: string }[];
   const link = /href="([^"]+\/unsubscribe\?t=[^"]+)"/.exec(mails.find((m) => m.to.includes(ok[0]!))?.html ?? '')?.[1];
