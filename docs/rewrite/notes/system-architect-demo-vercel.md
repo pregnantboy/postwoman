@@ -288,9 +288,9 @@ Every path through which mail could leave, and what stops it:
 | 4. `DEMO_MODE` is refused when ECS is detected (`ECS_CONTAINER_METADATA_URI_V4`, which AWS documents for Fargate 1.4.0+), and needs a positive Vercel signal **(D-0)** that the variable is present in Functions and Daemons | A second production guard | Closed once the Vercel signal is confirmed |
 | 5. `RECIPIENT_ALLOWLIST` = `example.gov.sg`, the simulators | Campaign, test, transactional and officer mail, **not OTP** (`identity/otp.ts:111` skips the allowlist) | Closed for what it covers |
 
-OTP mail is covered by guards 1 to 4. That was IE-66's P0: guard 5 alone never protected OTP mail. infra-expert will add
-"`DEMO_MODE` is never set" to infra.md's task env list, and a `postwoman-infra` test that fails if any task definition sets
-it.
+OTP mail is covered by guards 1 to 4. That was IE-66's P0: guard 5 alone never protected OTP mail. On the AWS side,
+infra.md v0.44 §13 says "`DEMO_MODE` is never set in any task definition" (8f0fcd6d), and `postwoman-infra` e978209 has a test
+that fails if any task in dev, staging, prod or prod-singpass sets it.
 
 ### 5.2 Real data
 
