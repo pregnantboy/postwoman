@@ -23,7 +23,18 @@ export default function Layout({ children }: { children: ReactNode }) {
             slots={{ navTitle: NavTitle, header: PhoneHeader }}
             sidebar={{ collapsible: false }}
             themeSwitch={{ enabled: false }}
-            links={[{ text: 'Go to Postman', url: 'https://email.postman.gov.sg', external: true }]}
+            links={[
+              {
+                // external: a new tab, so it says so (UX-74).
+                text: (
+                  <>
+                    Go to Postman<span className="sr-only"> (opens in a new tab)</span>
+                  </>
+                ),
+                url: 'https://email.postman.gov.sg',
+                external: true,
+              },
+            ]}
           >
             {children}
           </DocsLayout>
