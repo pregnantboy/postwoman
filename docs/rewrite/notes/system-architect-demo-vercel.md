@@ -205,8 +205,8 @@ are.
   - **One shared builder** makes the real `SESv2Client`, and it **throws under `DEMO_MODE`** (D-215 (2)). A test fails if
     `new SESv2Client` appears anywhere else, so a third client added later fails CI, not production.
   - `createCampaignSes(config, redis)` returns the demo client under `DEMO_MODE`. **This changes its signature**: it gains
-    a Redis argument. Its one production call site is `apps/worker/src/main.ts:61`, which passes the worker's existing
-    non-blocking client from `:46`.
+    a Redis argument. Its one production call site is `apps/worker/src/main.ts:58`, which passes the worker's existing
+    non-blocking client from `:43`.
   - `createSesMailer`: under `DEMO_MODE` the default for its `ses` argument is the demo client, so the mailer keeps its
     rate limiter and configuration sets. An injected client, as in the int tests, is used as given. It throws only when
     it would have to build a real one.
@@ -242,8 +242,8 @@ are.
 
 ### 3.4 Fake events reach the real consumers (D-3)
 
-New `apps/worker/src/demo-sqs.ts`: an object with the SQS client's `send()`, chosen in `apps/worker/src/main.ts` (`:75`,
-`:81`) under `DEMO_MODE`.
+New `apps/worker/src/demo-sqs.ts`: an object with the SQS client's `send()`, chosen in `apps/worker/src/main.ts` (`:72`,
+`:78`) under `DEMO_MODE`.
 - `ReceiveMessageCommand`: `BRPOP demo:q:<name>` for up to 20 s, then `RPOP key 9`, for up to 10 messages with
   `MessageId` and `Body`. `<name>` comes from the placeholder queue URL (`https://demo.invalid/ses-events`,
   `…/scan-results`).
@@ -264,7 +264,7 @@ New `apps/worker/src/demo-sqs.ts`: an object with the SQS client's `send()`, cho
 
 | Off | How |
 |---|---|
-| Singpass-verified email (E14) | **S-158 off**, the production launch switch. Off means: no E14 option or routes, `unlock` routes not served, and the app starts with no KMS settings (`config.ts:200-209`, worker `main.ts:40`). **`DEMO_MODE` refuses to start with S-158 on**, because the demo has no KMS or Singpass |
+| Singpass-verified email (E14) | **S-158 off**, the production launch switch. Off means: no E14 option or routes, `unlock` routes not served, and the app starts with no KMS settings (`config.ts:205-214` for worker-jobs and unlock, worker `main.ts:37`). **`DEMO_MODE` refuses to start with S-158 on**, because the demo has no KMS or Singpass |
 | `unlock` routes | S-158 off; `UNLOCK_IN_API` unset |
 | Real email | The real SES builder throws under `DEMO_MODE`, and `SES_ENDPOINT` is `.invalid` (§5.1) |
 | GuardDuty, SQS | `SCANNER=fake`, placeholder queue URLs, the Redis stand-in |
@@ -308,7 +308,7 @@ A `demo:reset` job scheduler in the worker at 03:00 SGT, registered only under `
 2. **`FLUSHDB`.** That clears BullMQ, sessions, OTPs, rate limits and the demo outbox in one step. **(D-0)** checks that
    Upstash allows it.
 3. **`process.exit(0)`.** Vercel restarts the Daemon. The start command then migrates (nothing to apply), re-seeds and
-   starts the worker, and `scheduleJobs()` restores the schedulers (`apps/worker/src/main.ts:89-93`; the code already heals
+   starts the worker, and `scheduleJobs()` restores the schedulers (`apps/worker/src/main.ts:86-90`; the code already heals
    from a Redis flush, SA-60 §3). **(D-0)** checks that the Daemon restarts after a clean exit. If it doesn't, the reset
    runs as a one-off command instead (D-216 (3)).
 
@@ -373,11 +373,11 @@ plus browser upload changes. It is the biggest story. If the betas fail, use §1
 Production code, needed anyway (D-211). It comes before D-4, so demo screens never show E14 (D-216 (6)).
 
 **Files:**
-- `packages/core/src/config.ts`: one key. When off, skip the KMS and Singpass checks at `:200-209`;
+- `packages/core/src/config.ts`: one key. When off, skip the KMS and Singpass checks at `:205-214` (worker-jobs and unlock only, since 30262a6d split the worker service names);
 - `apps/api/src/auth.ts`: one field in `/api/auth/config`;
 - route guards in `apps/api/src/campaigns.ts`, `recipients.ts`, `run.ts` and `protected-page.ts`, plus not serving the
   `unlock` routes;
-- `apps/worker/src/main.ts:40`: no KMS client when off;
+- `apps/worker/src/main.ts:37`: no KMS client when off;
 - about 15 web files under `apps/web/src/campaigns/` (entry point `CreateCampaignDialog.tsx`), and
   `apps/web/src/recipients/Review.tsx`;
 - a build-time docs switch in `apps/docs/next.config.*` that leaves out the four E14 pages under `apps/docs/content/docs/`;
@@ -389,11 +389,11 @@ Production path: `config.ts` rules.
 
 **Files:**
 - `packages/core/src/config.ts`: one schema key, `DEMO_MODE`, default off. Under it, five rule changes:
-  1. `MAIL_FROM` must **not** be the real sender (`:175`);
-  2. `S3_ENDPOINT` allowed (`:194`);
-  3. `S3_PRESIGN_ENDPOINT` allowed (`:195`);
-  4. `SCANNER=fake` allowed (`:211`);
-  5. `SES_ENDPOINT` must be exactly `https://ses.demo.invalid` (`:196`).
+  1. `MAIL_FROM` must **not** be the real sender (`:179`);
+  2. `S3_ENDPOINT` allowed (`:198`);
+  3. `S3_PRESIGN_ENDPOINT` allowed (`:199`);
+  4. `SCANNER=fake` allowed (`:216`);
+  5. `SES_ENDPOINT` must be exactly `https://ses.demo.invalid` (`:200`).
 
   Three guards:
   1. refuse when `ECS_CONTAINER_METADATA_URI_V4` is set;
@@ -401,7 +401,7 @@ Production path: `config.ts` rules.
   3. refuse when S-158 is on.
 
   The configuration-set names, queue URLs and seed need no code; they run on env values (D-216 (1)).
-- `packages/core/src/config.test.ts`: each relaxed rule tested in both states, plus each guard.
+- `packages/core/src/config.test.ts`: each relaxed rule tested in both states, plus each guard, using the service names `api`, `worker-send`, `worker-jobs` and `unlock` (`loadConfig` no longer takes `worker`, 30262a6d). The placeholder queue URLs pass the worker-jobs rules that moved into the config table there.
 - `apps/api/src/auth.ts`: `demo: config.DEMO_MODE` in `/api/auth/config` (`:80-88`).
 - `apps/web/src/contact.ts`: the `demo` field on `SiteLinks` (`:15-17`).
 
@@ -417,7 +417,7 @@ Production paths: the two SES factories, one signature change, one type.
   `SendDeps.ses` type;
 - `packages/core/src/providers/mail.ts`: the `createSesMailer` default;
 - the shared real-client builder that throws under `DEMO_MODE`;
-- `apps/worker/src/main.ts:61`: the extra Redis argument;
+- `apps/worker/src/main.ts:58`: the extra Redis argument;
 - importers of the fake: `packages/testkit/src/index.ts`, `apps/api/src/test-send.int.test.ts`,
   `apps/worker/src/send.int.test.ts`, `apps/worker/src/events.int.test.ts`, `packages/core/src/providers/mail.int.test.ts`
   and `packages/core/src/delivery/send.int.test.ts`;
@@ -438,7 +438,7 @@ Production paths: worker `main.ts` (choice of client), plus type widenings.
 
 **Files:**
 - **new** `apps/worker/src/demo-sqs.ts`;
-- `apps/worker/src/main.ts` (`:75`, `:81`, one events loop);
+- `apps/worker/src/main.ts` (`:72`, `:78`, one events loop);
 - `apps/worker/src/events.ts:22` and `scan.ts:18`: types only.
 
 **Tests:** the `events.int.test.ts` pattern through the stand-in, and a stop while blocked.
