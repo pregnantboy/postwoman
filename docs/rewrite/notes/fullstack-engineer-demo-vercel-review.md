@@ -127,22 +127,26 @@ Buildable. Two things in the note are wrong:
   - Steps: update the compose `ses` command path (`docker-compose.yml`, the `ses` service) and the test imports in api,
     worker and core.
 
-**Where the demo client is chosen: D-215 (2) settles most of it.**
-- D-215 (2) says: under `DEMO_MODE` the config requires `SES_ENDPOINT=https://ses.demo.invalid`, and both real SES client
-  factories throw. I agree. It fits the call-site choice I proposed first, as a second guard:
-  - The three call sites choose the demo client under `DEMO_MODE`: `apps/api/src/main.ts:29`,
-    `apps/worker/src/main.ts:46` and `apps/worker/src/main.ts:61`.
-  - `createCampaignSes` (`packages/core/src/delivery/send.ts:30`) throws under `DEMO_MODE`. The worker never calls it then.
-  - `createSesMailer` needs one detail. It already takes the client as its third argument
-    (`packages/core/src/providers/mail.ts`, `createSesMailer(config, redis, ses = new SESv2Client(...))`), and the demo
-    still wants its rate limiter and its configuration sets. So it should throw under `DEMO_MODE` **only when no client is
-    passed in**. The demo calls `createSesMailer(config, redis, demoSes)`. A forgotten call site throws at start.
-  - Even if a real client were built, it would point at `ses.demo.invalid`, which never resolves. That is the third guard.
-- One type-only change: `SendDeps.ses` from `SESv2Client` to `Pick<SESv2Client, 'send'>` (`delivery/send.ts:42`). The only
-  call is `deps.ses.send(...)` (`delivery/send.ts:196`).
-- This means `createCampaignSes` doesn't need a Redis argument, which the note's "one branch in each factory" would have needed.
-- Small fix for the PM: D-215 cites `packages/core/src/auth/otp.ts:111`. The file is `packages/core/src/identity/otp.ts`.
-  Line 111 is right.
+**Where the demo client is chosen: settled by D-216 (2), in the two factories.**
+- I proposed choosing the client at the three call sites. D-216 (2) keeps the choice in the two SES factories instead, so
+  each factory has one choice point. I follow D-216. How it maps onto the code:
+  - **One shared builder for the real client.** Both factories build their `SESv2Client` through it, and it throws under
+    `DEMO_MODE` (D-215 (2)). Any path that tries to build a real client fails closed, including one added later.
+  - **`createCampaignSes`** (`packages/core/src/delivery/send.ts:30`): under `DEMO_MODE` it returns the demo client.
+    - The demo client writes its outbox to Redis, so the factory needs a Redis argument. Today it takes only `config`.
+    - That changes its signature and its one production call site, `apps/worker/src/main.ts:61`. The worker already has
+      a non-blocking client for the mailer (`main.ts:46`), so the two can share it.
+  - **`createSesMailer`** (`packages/core/src/providers/mail.ts`, `createSesMailer(config, redis, ses = ...)`): under
+    `DEMO_MODE` the default for `ses` becomes the demo client. The mailer keeps its rate limiter and configuration sets.
+    - My detail stands (D-216): it throws only when no client is injected **and** it would have to build a real one. An
+      injected client, as in the int tests, is used as given.
+  - **No call site changes** except the extra Redis argument at `apps/worker/src/main.ts:61`. `apps/api/src/main.ts:29` and
+    `apps/worker/src/main.ts:46` stay as they are.
+  - **`SES_ENDPOINT=https://ses.demo.invalid`** is required under `DEMO_MODE` (D-215 (2)). It never resolves, so it is the
+    last guard.
+- One type-only change: `SendDeps.ses` from `SESv2Client` to `Pick<SESv2Client, 'send'>` (`delivery/send.ts:42`), because
+  the demo client is not an `SESv2Client`. The only call is `deps.ses.send(...)` (`delivery/send.ts:196`).
+- The otp.ts path in D-215 is now fixed.
 
 Other D-2 notes:
 - **OTP codes.** They are 8 characters from `OTP_ALPHABET`, not 6 digits (`packages/core/src/identity/otp.ts:11-12`).
@@ -153,8 +157,10 @@ Other D-2 notes:
 - **"HTML for the first 50 messages of each run".** It works: campaign mail carries the `run_id` tag
   (`delivery/send.ts:192`).
 - **Scope:** move two files from testkit into `core/src/demo/` and update their importers, add one transport file (client
-  plus outbox), wire three call sites, and add the two factory throws (D-215). Tests:
-  - each factory throws under `DEMO_MODE` (the mailer only without an injected client)
+  plus outbox), add the `DEMO_MODE` choice and the real-client throw in both factories, and pass Redis to
+  `createCampaignSes` at `apps/worker/src/main.ts:61`. Tests:
+  - under `DEMO_MODE` each factory returns the demo client, and building a real client throws
+  - an injected client is used as given
   - a campaign chunk's events land on `demo:q:ses-events`
   - an OTP lands on `demo:otp:*`
   - the outbox trims and sets a TTL
@@ -295,7 +301,7 @@ S-158 scope, as I read the code:
 
 It is wide but shallow. It is needed for production too.
 
-**P1-3. The allowlist hides officer mail in the demo.**
+**P1-3. The allowlist hides officer mail in the demo.** Settled by D-216 (5): option (a).
 - With `RECIPIENT_ALLOWLIST` set to reserved domains (note §5.1, layer 4), every mail **to an officer** is skipped:
   - test sends (`test-send.ts:209`)
   - completion emails (`notifications/completion.ts:80`)
@@ -309,14 +315,12 @@ It is wide but shallow. It is needed for production too.
   - **(b)** Set the allowlist to `*`. Layer 1 (no SES client) already stops all real mail, but then layer 4 does nothing.
 - **I recommend (a), with the login page under `DEMO_MODE` suggesting an `@example.gov.sg` address.** Note also that
   allowlist entries match one domain exactly, with no subdomains (`packages/core/src/allowlist.ts:1-3`).
-- **After D-214 and D-215:**
-  - (a) still fits D-214's ".gov.sg only", because `example.gov.sg` is a `.gov.sg` address.
-  - D-215 (4) accepts testers using their real work addresses. That's fine for data, but those testers won't see their
-    test sends, completion emails or digests in the inbox. The PM should choose: (a), (b), or accept the gap and say so on
-    the banner.
-  - **Transactional API (on, mocked, D-214):** it also checks the allowlist (`packages/core/src/transactional/index.ts:233`).
-    A call to an address off the list is recorded as failed, not shown in the inbox. The API key page or the guide should
-    tell testers to send to `@example.com` or the simulator addresses.
+- **D-216 (5) settles it:** testers sign in as `<name>@example.gov.sg`, and the demo allowlist is `example.gov.sg` plus the
+  bounce and complaint simulator addresses. Officer mail reaches the demo inbox, and no real officer address is stored. The
+  login page says so.
+- **Transactional API (on, mocked, D-214):** it also checks the allowlist (`packages/core/src/transactional/index.ts:233`).
+  A call to an address off the list is recorded as failed, not shown in the inbox. The API key page or the guide should
+  tell testers to send to `@example.gov.sg` or the simulator addresses.
 
 **P1-5. The Daemon start command.**
 - In compose, migrate runs as `migrator_user` with its own `DATABASE_URL` and `DB_OPTIONS` (`docker-compose.yml`, the
@@ -384,7 +388,7 @@ Beyond the note's list, the demo needs:
 |---|---|---|---|
 | D-0 | none | `vercel.json`, a CA PEM, maybe `Dockerfile.vercel` | Highest: two betas, the build secret, Tigris features |
 | D-1 | `config.ts`, `auth.ts`, web `contact.ts` (+ `config.test.ts`) | none | Low: five rule changes and a guard, tested both ways |
-| D-2 | api `main.ts`, worker `main.ts`, `delivery/send.ts` (one type); compose `ses` command | `core/src/demo/` (moved fake SES plus the transport) | Low to medium: the file move touches test imports |
+| D-2 | `delivery/send.ts` (factory, one type), `providers/mail.ts` (factory), worker `main.ts:61` (one argument); compose `ses` command | `core/src/demo/` (moved fake SES plus the transport) | Low to medium: the file move touches test imports |
 | D-3 | worker `main.ts`, `events.ts` and `scan.ts` (types only) | one shim file | Low |
 | D-4 | `app.ts` (register routes), `shell.tsx`, `LoginPage.tsx`, `routes.tsx` | one api route file, one page | Low; ux-designer may want to see the inbox |
 | D-5 | `jobs.ts`, `config.ts` (one key) | demo seed script | Medium: destructive by design; the int test matters most |
@@ -397,10 +401,10 @@ Beyond the note's list, the demo needs:
    `MAIL_FROM`, `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SCANNER`, plus `SES_ENDPOINT` as D-215 (2) adds.
 2. **§2.1 step 5**: the system CA bundle doesn't exist in our image (P0-1).
 3. **§3.2 step 3**: testkit can't re-export from core; move the fake SES into core instead (P1-2).
-4. **§3.2**: choose the demo client at the call sites, with the factories throwing as D-215 (2) rules. The mailer factory
-   throws only when no client is passed in. That is not "one branch in each factory" returning the demo client.
-5. **§4 and §5.1 layer 4**: the allowlist blocks officer mail, so the digest and test sends won't appear for testers on real
-   addresses (P1-3).
+4. **§3.2**: settled by D-216 (2). The choice stays in the factories, as the note had it. The real-client builder throws
+   under `DEMO_MODE`, and `createCampaignSes` takes Redis.
+5. **§4 and §5.1 layer 4**: settled by D-216 (5). Testers sign in as `@example.gov.sg`. The allowlist is `example.gov.sg`
+   plus the simulators, so officer mail reaches the inbox (P1-3).
 6. **§5.3**: the reset should truncate, flush, then exit, not obliterate from inside a job (P1-7). 03:00 SGT stays.
 7. **§5.1 layer 5**: require a Vercel signal as well as refusing the ECS signal.
 8. **§1, §2, §4, §6**: the E14 switch is S-158, not S-157 (P1-1).
