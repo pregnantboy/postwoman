@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { SignedInContext } from './auth/RequireSession.js';
 import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
-import { Footer } from './Footer.js';
+import { Footer, GuideLink } from './Footer.js';
 import { BuildingIcon, ChevronDownIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -158,6 +158,8 @@ function AppBar({ email }: { email: string }) {
           </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-6 whitespace-nowrap">
+          {/* Another site, so beside Sign out rather than in the main nav (UX-73 nav.html). */}
+          <GuideLink className="inline-flex min-h-8 items-center font-semibold text-ink-soft underline underline-offset-[0.2em] hover:text-primary" />
           <span className="text-muted-foreground max-sm:hidden">{email}</span>
           <Button variant="link" size="sm" type="button" onClick={() => void signOut()}>
             Sign out
