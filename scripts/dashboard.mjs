@@ -178,7 +178,7 @@ const areaBtn = (a) => {
   const d = count(a.list, 'done');
   const b = count(a.list, 'blocked');
   const st = count(a.list, 'staging');
-  return `<li><button type="button" class="area" data-area="${esc(a.code)}" aria-pressed="false">
+  return `<li><button type="button" class="area" data-area="${esc(a.code)}" data-label="${esc(`${a.code} ${a.name}`)}" aria-pressed="false">
 <span class="a-name"><span class="fig a-code">${esc(a.code)}</span>${esc(a.name)}</span>
 <span class="a-n fig">${d}/${a.list.length}</span>
 <span class="meter" role="img" aria-label="${d} of ${a.list.length} done"><span style="width:${pct(d, a.list.length)}%"></span></span>
@@ -408,7 +408,7 @@ const js = `(() => {
     doneBtn.setAttribute('aria-expanded', String(showDone));
     areaBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
     const ab = areaBtns.find((b) => b.dataset.area === area);
-    title.textContent = area === 'all' ? 'All areas' : ab.querySelector('.a-name').textContent.trim();
+    title.textContent = area === 'all' ? 'All areas' : ab.dataset.label;
     empty.hidden = shown > 0;
     note.textContent = (term ? shown + ' of ' + cards.length + ' stories match. ' : '') + (emptyCols.length ? emptyCols.join(' and ') + (emptyCols.length > 1 ? ' are' : ' is') + ' empty.' : '');
     save();
