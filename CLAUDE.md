@@ -9,11 +9,11 @@ platform for public officers to send mass email, SMS and Telegram messages to ci
    push, open PRs or file issues against it. Its read-only clone lives in `./legacy/`
    (run `scripts/fetch-legacy.sh` to create it).
 2. **All output goes to this repo (`pregnantboy/postwoman`).** Docs under `docs/rewrite/`,
-   code under `apps/` and `packages/`; `infra/` (Pulumi) is the human's.
-3. **AWS only** for infrastructure. The team designs it in `docs/rewrite/infra.md`; the human writes
-   the IaC in Pulumi. Never deploy or call AWS APIs with real credentials.
+   code under `apps/` and `packages/`; Pulumi lives in the separate repo `../postwoman-infra` (D-213).
+3. **AWS only** for infrastructure. The team designs it in `docs/rewrite/infra.md` and writes the
+   Pulumi in `../postwoman-infra` (D-213). Never deploy or call AWS APIs with real credentials.
 4. **Stack:** TypeScript on Node.js, pnpm workspaces. Email only, via Amazon SES. Queues: BullMQ Pro.
-   IaC is Pulumi, written by the human; the team documents infra in `docs/rewrite/infra.md` only.
+   IaC is Pulumi in `../postwoman-infra`; only the human runs `pulumi up`.
 5. **Cite the legacy source.** When a doc or design describes existing behaviour, name the
    `legacy/...` file it came from.
 
@@ -24,7 +24,7 @@ platform for public officers to send mass email, SMS and Telegram messages to ci
 | `docs/rewrite/backlog.md`, `docs/rewrite/decisions.md`, `docs/rewrite/legacy-inventory.md`, `apps/web/PRODUCT.md` | product-manager (lead) |
 | `docs/rewrite/architecture.md`, `docs/rewrite/adr/`, `docs/rewrite/migration.md` | system-architect |
 | `docs/rewrite/infra.md` | infra-expert |
-| `infra/` (Pulumi) | the human |
+| `../postwoman-infra` repo (Pulumi) | infra-expert writes it, product-manager leads (D-213); the human creates AWS accounts and runs `pulumi up` |
 | `docs/rewrite/ux/`, `apps/web/DESIGN.md`, `apps/web/.impeccable/` | ux-designer |
 | `apps/`, `packages/`, root `package.json`, `docker-compose.yml`, CI config | fullstack-engineer |
 
