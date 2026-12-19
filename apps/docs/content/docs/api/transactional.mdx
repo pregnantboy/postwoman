@@ -6,12 +6,15 @@ description: Send one email at a time with a POST request and your API key. Post
 
 You need an [API key](./keys.mdx). Send it in the `Authorization` header as a bearer token. The request and response are the same as the old Postman API's, so an existing integration only needs the new key and address.
 
+The API is at `https://email.postman.gov.sg/v1`.
+
 ## Send an email [#send]
 
 `POST /v1/transactional/email/send`, with a JSON, form-urlencoded or multipart body.
 
 ```http
 POST /v1/transactional/email/send
+Host: email.postman.gov.sg
 Authorization: Bearer YOUR_API_KEY
 Content-Type: application/json
 Idempotency-Key: booking-12345-confirmation

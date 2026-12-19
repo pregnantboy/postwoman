@@ -23,6 +23,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             slots={{ navTitle: NavTitle, header: PhoneHeader }}
             sidebar={{ collapsible: false }}
             themeSwitch={{ enabled: false }}
+            links={[{ text: 'Go to Postman', url: 'https://email.postman.gov.sg', external: true }]}
           >
             {children}
           </DocsLayout>
