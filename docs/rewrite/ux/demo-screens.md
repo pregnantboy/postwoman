@@ -86,6 +86,9 @@ The existing email hint is **replaced**, not added to:
 
 Everything else stays: Get code, the errors, `not_gov_sg`.
 
+The landing page at `/` has its own sign-in field (`Landing.tsx`, "Sign in with your .gov.sg email"). Under demo its
+placeholder becomes `name@example.gov.sg` instead of `name@agency.gov.sg` (UX-76). The label stays.
+
 ### Code step
 
 - The h1 and tab title change from "Check your email" to **"Enter your code"**. No email goes anywhere a tester can
