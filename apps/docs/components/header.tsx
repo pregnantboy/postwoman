@@ -14,7 +14,7 @@ export function PhoneHeader(props: ComponentProps<'header'>) {
       <div className="flex-1" />
       {slots.searchTrigger && <slots.searchTrigger.sm hideIfDisabled className="pw-iconbtn" />}
       {slots.sidebar && (
-        <slots.sidebar.trigger className="pw-iconbtn">
+        <slots.sidebar.trigger className="pw-iconbtn" aria-label="Menu">
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
             <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" />
           </svg>

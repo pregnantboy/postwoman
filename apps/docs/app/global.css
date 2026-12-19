@@ -47,14 +47,14 @@ body { font-family: var(--font-sans); }
 .pw-title__guide { padding-left: 8px; border-left: 1px solid #8a7e6b; font-weight: 600; color: var(--pw-ink-2); }
 
 /* Sidebar: on the desk. Controls on kraft have muted borders (4.87:1; rule-2 would be 2.87:1, 1.4.11). */
-#nd-sidebar { font-size: 0.875rem; }
-#nd-sidebar button[data-search-full], #nd-sidebar button:has(kbd) { border-color: var(--pw-muted); background: var(--pw-paper-2); color: var(--pw-muted); min-height: 40px; }
-#nd-sidebar a { color: var(--pw-ink-2); }
-#nd-sidebar a:hover { color: var(--pw-navy); background: transparent; text-decoration: underline; text-underline-offset: 0.2em; }
+:is(#nd-sidebar, #nd-sidebar-mobile) { font-size: 0.875rem; }
+:is(#nd-sidebar, #nd-sidebar-mobile) button[data-search-full], :is(#nd-sidebar, #nd-sidebar-mobile) button:has(kbd) { border-color: var(--pw-muted); background: var(--pw-paper-2); color: var(--pw-muted); min-height: 40px; }
+:is(#nd-sidebar, #nd-sidebar-mobile) a { color: var(--pw-ink-2); }
+:is(#nd-sidebar, #nd-sidebar-mobile) a:hover { color: var(--pw-navy); background: transparent; text-decoration: underline; text-underline-offset: 0.2em; }
 /* The current page: ink, 700, a 2 px navy rule. A border, so forced colours keep it. */
-#nd-sidebar a[data-active='true'] { color: var(--pw-ink); font-weight: 700; background: rgb(255 252 246 / 0.5); border-inline-start: 2px solid var(--pw-navy); border-radius: 0; }
-#nd-sidebar p { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--pw-kraft-muted); }
-#nd-sidebar a[href^='https://email.postman'] { color: var(--pw-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+:is(#nd-sidebar, #nd-sidebar-mobile) a[data-active='true'] { color: var(--pw-ink); font-weight: 700; background: rgb(255 252 246 / 0.5); border-inline-start: 2px solid var(--pw-navy); border-radius: 0; }
+:is(#nd-sidebar, #nd-sidebar-mobile) p { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--pw-kraft-muted); }
+:is(#nd-sidebar, #nd-sidebar-mobile) a[href^='https://email.postman'] { color: var(--pw-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* Phone header: static, the title, a 44 px search button and Menu */
 .pw-subnav { display: none; }
@@ -92,11 +92,13 @@ body { font-family: var(--font-sans); }
 [data-toc-popover] > button, [data-toc-popover] button:first-child { min-height: 44px; }
 
 /* Home: the open book */
-#nd-page.pw-book { display: grid; padding: 0; }
-@media (min-width: 48rem) { #nd-page.pw-book { grid-template-columns: 1fr 1fr; } }
+#nd-page.pw-book { display: grid; gap: 0; padding: 0; }
+@media (min-width: 64rem) { #nd-page.pw-book { grid-template-columns: 1fr 1fr; } }
 .pw-book__l { display: grid; align-content: space-between; gap: 40px; padding: 64px 40px 40px; border-radius: 6px 0 0 6px; background: linear-gradient(to left, rgb(34 29 23 / 0.1), transparent 3.5rem); }
 .pw-book__r { display: grid; gap: 24px; padding: 64px 40px 40px; border-radius: 0 6px 6px 0; background: linear-gradient(to right, rgb(34 29 23 / 0.08), transparent 3.5rem); }
 @media (max-width: 47.99rem) { .pw-book__l, .pw-book__r { padding: 32px 16px; background: none; } }
+/* One column until 64rem: beside the sidebar, half the page is too narrow for the contents (UX-74). */
+@media (min-width: 48rem) and (max-width: 63.99rem) { .pw-book__l, .pw-book__r { padding: 40px 32px; background: none; } .pw-book__l { padding-bottom: 0; gap: 24px; } }
 .pw-book__l p { max-width: 30ch; }
 .pw-book__contact { color: var(--pw-ink-2); }
 .pw-book a { color: var(--pw-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
@@ -128,9 +130,10 @@ body { font-family: var(--font-sans); }
 /* Fumadocs' dialog, drawer and fade animations aren't guarded */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --animate-fd-fade-in: none; --animate-fd-fade-out: none; --animate-fd-dialog-in: none; --animate-fd-dialog-out: none;
-    --animate-fd-popover-in: none; --animate-fd-popover-out: none; --animate-fd-sidebar-in: none; --animate-fd-sidebar-out: none;
+    /* In: none. Out: 1 ms, because Fumadocs hides the drawer and overlay on animationend, which `none` never fires. */
+    --animate-fd-fade-in: none; --animate-fd-dialog-in: none; --animate-fd-popover-in: none; --animate-fd-sidebar-in: none;
+    --animate-fd-fade-out: fd-fade-out 1ms; --animate-fd-dialog-out: fd-dialog-out 1ms; --animate-fd-popover-out: fd-popover-out 1ms; --animate-fd-sidebar-out: fd-sidebar-out 1ms;
   }
-  #nd-sidebar, [role='listbox'] { transition: none !important; }
+  #nd-sidebar, #nd-sidebar-mobile, [role='listbox'] { transition: none !important; }
 }
-@media (forced-colors: active) { #nd-page { border: 1px solid CanvasText; } [role='option'][aria-selected='true'] { outline: 2px solid Highlight; } }
+@media (forced-colors: active) { #nd-page { border: 1px solid CanvasText; } #nd-page h2:target { outline: 2px solid Highlight; } [role='option'][aria-selected='true'] { outline: 2px solid Highlight; } }

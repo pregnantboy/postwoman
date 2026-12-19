@@ -9,7 +9,7 @@ import { codeFor } from './signin.js';
 // 1280 px, cropped to what the step talks about, written into the guide and committed. A fixed, plausible officer, so
 // no throwaway e2e address reaches the guide. Run against the api's built app, like editor-uploads (APP_ORIGIN).
 test.skip(!process.env.DOCS_SHOTS, 'guide screenshots only on request');
-test.use({ baseURL: `http://localhost:${ports.api}`, viewport: { width: 1280, height: 800 }, contextOptions: { reducedMotion: 'reduce' } });
+test.use({ baseURL: `http://localhost:${ports.api}`, viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, contextOptions: { reducedMotion: 'reduce' } });
 
 const OUT = new URL('../../docs/public/images/guide/', import.meta.url);
 const OFFICER = 'tan_ah_kow@agency.gov.sg';
