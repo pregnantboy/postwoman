@@ -1,7 +1,10 @@
 # FE-148: buildability review of the Vercel demo design (SA-72, D-212)
 
 - Reviewer: fullstack-engineer, 2026-12-19. Review only: no app code is written until the owner approves the design (D-212).
-- Input: `docs/rewrite/notes/system-architect-demo-vercel.md` (commit 1bf46539), D-211 and D-212 in `docs/rewrite/decisions.md`.
+- Input: `docs/rewrite/notes/system-architect-demo-vercel.md` (commit 1bf46539, renumbering 14a5cad0), D-211 and D-212 in
+  `docs/rewrite/decisions.md`.
+- Update (same day): reviewed again against D-214 (the owner's answers to §7), D-215 (2) (the demo email guard) and
+  backlog story S-158 (the E14 switch). D-6 and D-7 are out (D-214), so they are gone from this review. §3 has the S-158 review.
 - Method: I read the code each story touches. I also checked the built image (`postwoman-app:latest`) with `docker run` and
   `docker history`. I did not check Vercel, Neon, Upstash or Tigris behaviour. Those claims stay as D-0 checks or go to infra-expert.
 - Severity: **P0** means the design as written does not start or does not work. **P1** means it works, but the note is wrong
@@ -15,13 +18,13 @@ serves the web build, and the worker already runs as one process with `--role=al
 Three things stop the demo from starting as written. Each needs only env values or a file, not code (§1, P0-1 to P0-3).
 
 The changes I would make to the stories:
-- **D-1 is smaller than the note says.** Four production checks need to change. The configuration-set names, the queue URLs
+- **D-1 is smaller than the note says.** Five production checks need to change (four, plus `SES_ENDPOINT` from D-215). The configuration-set names, the queue URLs
   and the seed need no code.
 - **D-2 should not make testkit re-export from core.** That creates a project-reference cycle.
 - **D-3 needs its own blocking Redis connection.**
 - **D-5 should not use `obliterate` from inside a jobs-queue job.** A smaller reset is to truncate, flush Redis, then exit
   and let Vercel restart the Daemon.
-- **D-6 can be dropped.** The code already refuses a whole send if any row is outside the allowlist.
+- **S-158 needs two more lines** before the demo or launch can run with E14 off (§3, P1-1).
 
 ## 1. P0: the demo would not start
 
@@ -40,7 +43,8 @@ The changes I would make to the stories:
 - Fix, with no code: set placeholder ARNs on another account, for example
   `arn:aws:kms:ap-southeast-1:111111111111:alias/demo-off`. With no `KMS_ENDPOINT` and no AWS keys for KMS, any E14 import
   fails at KMS, which matches the note's §4 "until the flag exists".
-- When the D-211 flag exists (P1-1), it should skip these two checks while E14 is off.
+- S-158 should skip these two checks while E14 is off (P1-1). Then the placeholders aren't needed, for the demo or for a
+  production launch before the key accounts exist.
 
 **P0-3. `DATABASE_READ_URL` is required, and the note doesn't list it.**
 - `createDb` throws without it (`packages/core/src/db/client.ts:106`). The api and the worker both call `createDb`
@@ -91,6 +95,7 @@ Buildable, and **smaller than the note says**. Against `PRODUCTION` in `packages
 | `SES_CONFIGURATION_SET_*` | 178-181 | **No.** They refuse only the `pw-local-*` defaults. Set `pw-demo-tracking` and the rest |
 | Queue URLs | 72, 104 | **No.** No production check reads them. `https://demo.invalid/ses-events` passes the schema and the worker's checks (`apps/worker/src/main.ts:21-23`) |
 | `RECIPIENT_ALLOWLIST` must be set | 177 | No; already required. Note: `*` passes this check (P1-3) |
+| `SES_ENDPOINT` must be unset | 196 | **Yes**, added by D-215 (2): under `DEMO_MODE`, require exactly `https://ses.demo.invalid` |
 | `KMS_*` | 200-201 | No if placeholder ARNs are set (P0-2) |
 | `FILES_PUBLIC_ORIGIN` | 213 | No, but the value must be an origin with **no path** (P1-6) |
 
@@ -104,7 +109,7 @@ Buildable, and **smaller than the note says**. Against `PRODUCTION` in `packages
   Tests would set the variable on purpose.
 - `/api/auth/config` gets `demo: config.DEMO_MODE` (`apps/api/src/auth.ts:80-88`), and the web's `SiteLinks` type gets
   the field (`apps/web/src/contact.ts:15-17`).
-- **Scope:** `config.ts` (one schema key, four rule changes, one guard), `config.test.ts` (each relaxed check both ways,
+- **Scope:** `config.ts` (one schema key, five rule changes, one guard), `config.test.ts` (each relaxed check both ways,
   plus the ECS and Vercel guard), `auth.ts` (one field), `contact.ts` (one field). Four files, no new module.
 
 ### D-2 (demo transport)
@@ -122,21 +127,22 @@ Buildable. Two things in the note are wrong:
   - Steps: update the compose `ses` command path (`docker-compose.yml`, the `ses` service) and the test imports in api,
     worker and core.
 
-**Factory branches vs. call-site choice: the PM settles this.**
-- The two factories are not the same shape:
-  - `createSesMailer` already takes an injected client as its third argument (`packages/core/src/providers/mail.ts`,
-    `createSesMailer(config, redis, ses = new SESv2Client(...))`).
-  - `createCampaignSes` takes no Redis argument (`packages/core/src/delivery/send.ts:30`).
-  - So "one branch in each factory" also means changing `createCampaignSes`'s signature to take a Redis client.
-- The other cut is to leave the core factories alone and choose the client at the three call sites:
-  `apps/api/src/main.ts:29`, `apps/worker/src/main.ts:46` and `apps/worker/src/main.ts:61`.
-  - It needs one type-only change: `SendDeps.ses` from `SESv2Client` to `Pick<SESv2Client, 'send'>`
-    (`delivery/send.ts:42`). The only call is `deps.ses.send(...)` (`delivery/send.ts:196`).
-  - The note's "no SES client is built" (§5.1, layer 1) still holds, because the `main.ts` files are the only places that
-    build one.
-- **My preference is the call-site choice.** The shared core code stays exactly as production runs it, and the demo wiring
-  sits next to the D-3 wiring in the same file.
-- **The architect's case for the factory branch:** a future caller can't forget the flag.
+**Where the demo client is chosen: D-215 (2) settles most of it.**
+- D-215 (2) says: under `DEMO_MODE` the config requires `SES_ENDPOINT=https://ses.demo.invalid`, and both real SES client
+  factories throw. I agree. It fits the call-site choice I proposed first, as a second guard:
+  - The three call sites choose the demo client under `DEMO_MODE`: `apps/api/src/main.ts:29`,
+    `apps/worker/src/main.ts:46` and `apps/worker/src/main.ts:61`.
+  - `createCampaignSes` (`packages/core/src/delivery/send.ts:30`) throws under `DEMO_MODE`. The worker never calls it then.
+  - `createSesMailer` needs one detail. It already takes the client as its third argument
+    (`packages/core/src/providers/mail.ts`, `createSesMailer(config, redis, ses = new SESv2Client(...))`), and the demo
+    still wants its rate limiter and its configuration sets. So it should throw under `DEMO_MODE` **only when no client is
+    passed in**. The demo calls `createSesMailer(config, redis, demoSes)`. A forgotten call site throws at start.
+  - Even if a real client were built, it would point at `ses.demo.invalid`, which never resolves. That is the third guard.
+- One type-only change: `SendDeps.ses` from `SESv2Client` to `Pick<SESv2Client, 'send'>` (`delivery/send.ts:42`). The only
+  call is `deps.ses.send(...)` (`delivery/send.ts:196`).
+- This means `createCampaignSes` doesn't need a Redis argument, which the note's "one branch in each factory" would have needed.
+- Small fix for the PM: D-215 cites `packages/core/src/auth/otp.ts:111`. The file is `packages/core/src/identity/otp.ts`.
+  Line 111 is right.
 
 Other D-2 notes:
 - **OTP codes.** They are 8 characters from `OTP_ALPHABET`, not 6 digits (`packages/core/src/identity/otp.ts:11-12`).
@@ -147,7 +153,8 @@ Other D-2 notes:
 - **"HTML for the first 50 messages of each run".** It works: campaign mail carries the `run_id` tag
   (`delivery/send.ts:192`).
 - **Scope:** move two files from testkit into `core/src/demo/` and update their importers, add one transport file (client
-  plus outbox), and wire three call sites (or two factories). Tests:
+  plus outbox), wire three call sites, and add the two factory throws (D-215). Tests:
+  - each factory throws under `DEMO_MODE` (the mailer only without an injected client)
   - a campaign chunk's events land on `demo:q:ses-events`
   - an OTP lands on `demo:otp:*`
   - the outbox trims and sets a TTL
@@ -224,27 +231,19 @@ Checks and settings for this reset:
 - **(unsure)** that Upstash allows `FLUSHDB`. D-0 checks.
 - **Storage:** a 2-day expiry lifecycle rule on the buckets, if Tigris supports one **(unsure)**. That needs no code;
   otherwise the reset lists and deletes the objects.
-- **Time:** move it off 03:00 SGT. The redaction job already runs then (`apps/worker/src/jobs.ts:120`).
+- **Time: 03:00 SGT, as D-214 decides.** The redaction job runs at the same minute (`apps/worker/src/jobs.ts:120`). That is
+  fine, but `TRUNCATE` may wait on redaction's lock and hit `lock_timeout` (10 s in the migrate `DB_OPTIONS`). Give the
+  reset job `attempts: 3` with a backoff, so a lock wait retries instead of skipping a night.
 
 **Scope:** one handler in `apps/worker/src/jobs.ts` (dispatch at `:30-80`, scheduler at `:117-123`, both only under
 `DEMO_MODE`), one config key, one demo seed script, and the Daemon command (P1-5). Test: an int test that seeds data, runs
 the reset against a migrated test DB, and checks that a second migrate applies nothing and `suppression_policy` keeps its rows.
 
-### D-6 (reject real addresses at import): drop it
+### D-6 and D-7: not built (D-214)
 
-- The code already refuses a **whole send** if any row is outside the allowlist: "Outside production, anyone outside the
-  allowlist refuses the whole send" (`packages/core/src/campaigns/send.ts:91-95`, D-101 (2)).
-- `delivery/send.ts:171` is the per-row backstop, `test-send.ts:209` refuses test sends, and `transactional/index.ts:233`
-  fails transactional sends.
-- So real addresses can be stored until the nightly wipe, but nothing is ever "sent" to them, even into the demo inbox.
-- D-6 would only stop them being stored. The sample CSV and the banner cover the rest. If Q6 = yes anyway, it is one check in
-  `packages/core/src/recipients/import.ts` near the address validation (`:140`).
-
-### D-7 (app-level gate)
-
-Buildable as one middleware in `apps/api/src/app.ts`. It must sit after helmet (`app.ts:85`) and before the routes and the
-SPA (`app.ts:105-123`). Leave `/health`, `/unsubscribe` and `/email/` open, because sent mail links to them. Scope: one
-middleware, one config key, one test file.
+D-214 rules out both: no CSV address rejection, and no app access gate (the owner manages access). One fact for the record:
+the code already refuses a **whole send** if any row is outside the allowlist (`packages/core/src/campaigns/send.ts:91-95`,
+D-101 (2)). So stored real addresses are never "sent" to, not even into the demo inbox. That supports D-214's choice.
 
 ### D-8 (Vercel Blob adapter)
 
@@ -253,18 +252,48 @@ and the browser upload code. It needs a stand-in for object tags (`uploads.ts:16
 
 ## 3. Other findings
 
-**P1-1. The D-211 flag is a bigger prerequisite than one line, and the demo depends on it.**
-- No flag exists. I searched config, the api and the web.
-- E14 appears in 15 web files: `apps/web/src/campaigns/*` (CreateCampaignDialog, Singpass, MessageView, ReviewPanel,
-  RunStatus, TestDialog and more) and `apps/web/src/recipients/Review.tsx`. In the api it appears in `campaigns.ts`,
-  `recipients.ts`, `run.ts` and `protected-page.ts`.
-- Turning it off means:
-  - a config key
-  - a field on `/api/auth/config`
-  - hiding the Singpass choice in CreateCampaignDialog
-  - the api refusing to create E14 campaigns
-  - the worker skipping the KMS checks (P0-2)
-- The PM should number it before D-4, so the demo doesn't ship screens that fail at KMS.
+**P1-1. S-158 (the E14 switch): the design treats it right, with two gaps and one wrong number.**
+
+What the design gets right:
+- It uses the same switch as production, off, and adds nothing demo-only for E14 (note §4). That matches D-211 and S-158.
+- It doesn't deploy the fake KMS or the fake Singpass, and `UNLOCK_IN_API` stays off. With the switch off, nothing in the
+  demo needs them.
+- The note calls the switch a prerequisite for the demo. It should be. Until S-158 lands, the demo shows E14 screens that
+  fail at KMS.
+
+What to fix:
+1. **The note still says S-157** (§1, §2, §4, §6, after 14a5cad0). S-157 is the `unlock` canary (done). The switch is
+   **S-158** (D-214). The architect should update the five places.
+2. **S-158 should also cover the KMS config checks.** The worker refuses the default KMS ARNs (`config.ts:200-201`), and the
+   unlock service checks Singpass and KMS settings (`config.ts:203-209`).
+   - With the switch off, those checks should be skipped. The worker also shouldn't build the KMS client
+     (`apps/worker/src/main.ts:40`).
+   - Without this, the demo needs placeholder ARNs (P0-2), and so does a **production launch before the key accounts
+     exist**, which is the case D-211 was written for.
+   - I suggest the PM adds one line to S-158's acceptance: "Off: the worker starts with no KMS settings."
+3. **"The guide page is hidden" can't be a server-side setting.** The guide is a static export (`apps/docs/next.config.*`,
+   `output: 'export'`). Four pages mention E14: `singpass-verified-email.mdx`, `index.mdx`, `create-a-campaign.mdx` and
+   `manage-campaigns.mdx` under `apps/docs/content/docs/`.
+   - Hiding them needs a **build-time** setting for the docs site, or a docs build without those pages.
+   - For the demo this matters only if the optional docs project is deployed (note §1, last row).
+   - The PM should say which. A build-time env for the docs site is the smaller change.
+
+Two small additions I'd make:
+- **`DEMO_MODE` should refuse E14 on.** The demo has no KMS and no Singpass, so `DEMO_MODE=true` with the switch on can't
+  work. One check in `config.ts`, beside D-1's guard.
+- **Both switches go out through `/api/auth/config`** (`apps/api/src/auth.ts:80-88`). S-158 and D-1 each add one field
+  there. Build S-158 first, so D-4's screens never show E14.
+
+S-158 scope, as I read the code:
+- one config key
+- route guards in `apps/api/src/campaigns.ts`, `recipients.ts`, `run.ts` and `protected-page.ts`
+- the web hides the option in about 15 files under `apps/web/src/campaigns/` and `apps/web/src/recipients/Review.tsx`;
+  most are a single condition, and the entry point is `CreateCampaignDialog.tsx`
+- skip the KMS checks and the KMS client when off (gap 2)
+- the docs build-time setting (gap 3)
+- tests in both states
+
+It is wide but shallow. It is needed for production too.
 
 **P1-3. The allowlist hides officer mail in the demo.**
 - With `RECIPIENT_ALLOWLIST` set to reserved domains (note §5.1, layer 4), every mail **to an officer** is skipped:
@@ -280,6 +309,14 @@ and the browser upload code. It needs a stand-in for object tags (`uploads.ts:16
   - **(b)** Set the allowlist to `*`. Layer 1 (no SES client) already stops all real mail, but then layer 4 does nothing.
 - **I recommend (a), with the login page under `DEMO_MODE` suggesting an `@example.gov.sg` address.** Note also that
   allowlist entries match one domain exactly, with no subdomains (`packages/core/src/allowlist.ts:1-3`).
+- **After D-214 and D-215:**
+  - (a) still fits D-214's ".gov.sg only", because `example.gov.sg` is a `.gov.sg` address.
+  - D-215 (4) accepts testers using their real work addresses. That's fine for data, but those testers won't see their
+    test sends, completion emails or digests in the inbox. The PM should choose: (a), (b), or accept the gap and say so on
+    the banner.
+  - **Transactional API (on, mocked, D-214):** it also checks the allowlist (`packages/core/src/transactional/index.ts:233`).
+    A call to an address off the list is recorded as failed, not shown in the inbox. The API key page or the guide should
+    tell testers to send to `@example.com` or the simulator addresses.
 
 **P1-5. The Daemon start command.**
 - In compose, migrate runs as `migrator_user` with its own `DATABASE_URL` and `DB_OPTIONS` (`docker-compose.yml`, the
@@ -338,31 +375,32 @@ Beyond the note's list, the demo needs:
 - `OTP_HMAC_KEY` and `UNSUBSCRIBE_TOKEN_KEYS`, new random values (`config.ts:191-192`)
 - `APP_ORIGIN`, `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL`, `GUIDE_URL`, all set on purpose (`config.ts:183-188`)
 - `SES_CONFIGURATION_SET_TRACKING`, `_NO_TRACKING`, `_TX_TRACKING`, `_TX_NO_TRACKING`, as `pw-demo-*` values
-- `PORT=3000` (Function), `NODE_ENV=production`, `DEMO_MODE=true`
+- `SES_ENDPOINT=https://ses.demo.invalid` (D-215 (2))
+- `PORT=3000` (Function), `NODE_ENV=production`, `DEMO_MODE=true`, and the S-158 switch off
 
 ## 5. Scope summary (files and steps, not time)
 
 | Story | Production files touched | New files | Risk |
 |---|---|---|---|
 | D-0 | none | `vercel.json`, a CA PEM, maybe `Dockerfile.vercel` | Highest: two betas, the build secret, Tigris features |
-| D-1 | `config.ts`, `auth.ts`, web `contact.ts` (+ `config.test.ts`) | none | Low: four rule changes and a guard, tested both ways |
+| D-1 | `config.ts`, `auth.ts`, web `contact.ts` (+ `config.test.ts`) | none | Low: five rule changes and a guard, tested both ways |
 | D-2 | api `main.ts`, worker `main.ts`, `delivery/send.ts` (one type); compose `ses` command | `core/src/demo/` (moved fake SES plus the transport) | Low to medium: the file move touches test imports |
 | D-3 | worker `main.ts`, `events.ts` and `scan.ts` (types only) | one shim file | Low |
 | D-4 | `app.ts` (register routes), `shell.tsx`, `LoginPage.tsx`, `routes.tsx` | one api route file, one page | Low; ux-designer may want to see the inbox |
 | D-5 | `jobs.ts`, `config.ts` (one key) | demo seed script | Medium: destructive by design; the int test matters most |
-| D-6 | drop (P1-3 / `campaigns/send.ts:91-95`) | — | — |
-| D-7 | `app.ts` | one middleware | Low |
 | D-8 | `providers/uploads.ts`, web upload code | adapter, upload route | High; only if Tigris fails |
-| D-211 flag | config, `auth.ts`, about 15 web files, `campaigns.ts`, worker KMS checks | none | Medium: wide but shallow; needed for production too |
+| S-158 (prerequisite) | `config.ts`, `auth.ts`, 4 api route files, about 15 web files, worker `main.ts:40`, docs build | none | Medium: wide but shallow; needed for production too |
 
 ## 6. Where I disagree with the note
 
 1. **D-1 scope** (§6): the configuration-set names, the placeholder queue URLs and `seed.ts` need no change. Relax only
-   `MAIL_FROM`, `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SCANNER`.
+   `MAIL_FROM`, `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` and `SCANNER`, plus `SES_ENDPOINT` as D-215 (2) adds.
 2. **§2.1 step 5**: the system CA bundle doesn't exist in our image (P0-1).
 3. **§3.2 step 3**: testkit can't re-export from core; move the fake SES into core instead (P1-2).
-4. **§3.2**: I would choose the SES client at the call sites, not branch inside the factories. The PM decides.
-5. **§4 and §5.1 layer 4**: the allowlist blocks officer mail and already blocks whole sends, so the digest won't appear and
-   D-6 isn't needed (P1-3).
-6. **§5.3**: the reset should truncate, flush, then exit, not obliterate from inside a job (P1-7).
+4. **§3.2**: choose the demo client at the call sites, with the factories throwing as D-215 (2) rules. The mailer factory
+   throws only when no client is passed in. That is not "one branch in each factory" returning the demo client.
+5. **§4 and §5.1 layer 4**: the allowlist blocks officer mail, so the digest and test sends won't appear for testers on real
+   addresses (P1-3).
+6. **§5.3**: the reset should truncate, flush, then exit, not obliterate from inside a job (P1-7). 03:00 SGT stays.
 7. **§5.1 layer 5**: require a Vercel signal as well as refusing the ECS signal.
+8. **§1, §2, §4, §6**: the E14 switch is S-158, not S-157 (P1-1).
