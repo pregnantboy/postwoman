@@ -1,423 +1,548 @@
 # SA-72: a Postwoman demo on Vercel (D-212)
 
-- Status: **draft for review** (2026-12-19). Reviewers: infra-expert (Vercel and provider fit, cost, operations),
-  fullstack-engineer (can it be built). No code until the owner approves (D-212).
-- Scope: a demo for testers only. Production stays AWS-only (CLAUDE.md rule 3). The demo never sends real email and
-  never holds real citizen data. Singpass-verified email is off (D-211).
+- Status: **revised after review** (2026-12-19). This version folds in:
+  - infra-expert's IE-66 review (`notes/infra-expert-demo-vercel-review.md`, 0be2b077);
+  - fullstack-engineer's FE-148 review (`notes/fullstack-engineer-demo-vercel-review.md`, b04d777c, updated f354fc27);
+  - the rulings D-214 (owner's answers), D-215 (IE-66) and D-216 (FE-148);
+  - S-158 as it is now in the backlog (ce275f4c).
+
+  No code until the owner approves the story list in §6 (D-212).
+- Scope: a demo for testers only. Production stays AWS-only (CLAUDE.md rule 3). The demo never sends real email and never
+  holds real citizen data. Singpass-verified email is off: S-158, the same switch production launches with (D-211).
 - Sources: I read the Vercel, Upstash, Neon, Cloudflare R2 and Tigris docs directly on 2026-12-19, because Context7 was not
-  available in this session. I fetched the BullMQ production guide from its repository. Facts from those pages are
-  quoted with their page. **(unsure)** marks the claims I am least sure of, so the reviewers can check those first.
+  available. infra-expert could not read non-AWS docs, so nobody has checked these vendor facts a second time. Every
+  claim marked **(D-0)** is a pass or fail test in the spike, not a settled fact (D-215 (5)).
 
 ## 0. Summary
 
-- **Run the code we already have, not a rewrite for serverless.** Vercel now has two beta products that fit:
-  - **Container Runtime**: a Vercel Function built from a `Dockerfile`.
-  - **Daemons**: always-on containers. Vercel's docs name BullMQ workers as a use for them.
+- **Run the code we already have** on two beta Vercel products:
+  - **Container Runtime**: a Vercel Function built from our `Dockerfile`. The api and the built web app run here.
+  - **Daemons**: an always-on container. The worker runs here, from the same image, with `--role=all`. Its BullMQ
+    schedulers run inside it as they do today.
 
-  The api and the web app run as one container Function, from our existing image. The worker runs as one Daemon,
-  from the same image, with `--role=all`. The BullMQ schedulers (reconciler, scheduled starts, partition maintenance and
-  the rest) keep running inside the worker as they do today. **No Vercel Cron, no Vercel Queues, no rewrite of the
-  workers.**
-- **Four things to sign up for:** Vercel (Pro, see §7 Q1), Postgres (Neon, through the Vercel Marketplace), Redis
-  (Upstash on a Fixed plan, or Redis Cloud, through the Marketplace), and S3-compatible storage (Tigris, through the
-  Marketplace). Nothing from AWS, and no Singpass.
-- **Email is a demo transport inside our own code.** It saves every "sent" email in Redis and makes the same fake SES events
-  that the local fake SES makes, using the same function. A demo inbox page shows the emails. The existing events consumer
-  applies the events, so statuses, bounces, the auto-halt and reports all move.
-- **One flag, `DEMO_MODE`, turns on every demo change**, and the config refuses it on AWS. This is the only change to a
-  production code path that needs a careful review (§6, D-1).
-- **Fallback if the betas don't hold up:** one small always-on container host outside Vercel, running
-  `docker-compose.yml` almost as it is (§1.4).
+  So there is no Vercel Cron, no Vercel Queues and no rewrite of the workers. The plan is **Vercel Pro** (D-214 (1)).
+- **The owner signs up for four things:** Vercel Pro, Neon Postgres, Redis (Upstash Fixed or Redis Cloud) and Tigris
+  storage, all through the Vercel Marketplace, in Singapore where the vendor offers it (D-215 (4)). Nothing from AWS, and no
+  Singpass.
+- **Email is a demo transport in our own code.** The fake SES moves from testkit into `packages/core/src/demo/`. Under
+  `DEMO_MODE`:
+  - both SES factories return a demo client that saves mail in Redis and makes the fake's SES events;
+  - building a real SES client throws.
+
+  A Redis-list stand-in for the SQS client feeds the events to the existing consumers, so statuses, bounces, the auto-halt
+  and reports still move. Testers read mail on a demo inbox page.
+- **`DEMO_MODE`** relaxes exactly five production checks and adds three guards (§6, D-1). Every other production check
+  stays on.
+- **Testers sign in as `<name>@example.gov.sg`** (D-216 (5)). The owner manages who gets the address, so there is no
+  password and no app access gate (D-214 (2)).
+- **Fallback:** if D-0 fails the betas, one always-on host. It becomes Amazon Lightsail once the owner has an AWS account
+  (D-215 (3), §1.4).
 
 ```mermaid
 flowchart LR
   T[Tester's browser] -->|HTTPS| V
-  subgraph Vercel project
+  subgraph Vercel project, previews off
     V["app: container Function<br/>api + built web app<br/>(existing image, DEMO_MODE)"]
-    D["worker: Daemon<br/>same image, --role=all<br/>BullMQ workers + schedulers"]
+    D["worker: Daemon<br/>same image: migrate, demo seed,<br/>then worker --role=all"]
   end
-  V --> PG[(Neon Postgres)]
+  V --> PG[(Neon Postgres 17)]
   D --> PG
   V --> R[(Redis: Upstash Fixed<br/>or Redis Cloud)]
   D --> R
-  T -->|presigned PUT, image GET| S[(Tigris bucket<br/>S3 API)]
+  T -->|presigned PUT, image GET| S[(Tigris buckets<br/>S3 API)]
   V -->|sign only| S
   D --> S
-  R -.->|"demo outbox, fake SES and<br/>scan events (lists)"| D
+  R -.->|"demo outbox, OTPs,<br/>fake SES and scan events"| D
 ```
 
 ## 1. Where each piece runs
 
-| Local today (`docker-compose.yml`) | Demo on Vercel | Code change |
+| Local today (`docker-compose.yml`) | Demo on Vercel | Change |
 |---|---|---|
-| `api` + `web` (the api serves `apps/web/dist`, S-014) | One **container Function** from the existing `Dockerfile` | None to the api. A `vercel.json` (fullstack-engineer owns it) |
-| `worker --role=all` (send, jobs, events consumer, scan consumer, schedulers) | One **Daemon**, same image, `command` = worker `--role=all` | The SQS shim (D-3) |
-| `migrate` (migrate + seed) | Daemon start command: `migrate` with the migrator URL, then the worker | Seed must be allowed under `DEMO_MODE` (D-1) |
-| `postgres` + pg_partman | **Neon** Postgres 17 (Marketplace) | None |
-| `redis` (BullMQ Pro) | **Upstash Fixed** or **Redis Cloud** (Marketplace) | None |
-| `s3` SeaweedFS (four buckets) | **Tigris** (Marketplace, S3 API), four buckets | None if Tigris passes the D-0 checks |
-| `ses` (fake SES, in memory, own port) | Gone. **Demo transport** in `packages/core` | D-2 |
-| `sqs` ElasticMQ (SES events, scan results) | Gone. **Redis-list shim** for the SQS client | D-3 |
-| `kms` (fake KMS), `fake-singpass` | Not deployed. Singpass-verified email is off (D-211) | Needs the S-157 switch (§4) |
-| `apps/docs` (Fumadocs static export) | Optional second Vercel project, static | None. `GUIDE_URL` points at it |
+| `api` + `web` (the api serves `apps/web/dist`, S-014) | One **container Function** from the existing `Dockerfile`, `PORT=3000` | `vercel.json` (D-0) |
+| `worker --role=all` (send, jobs, events and scan consumers, schedulers) | One **Daemon**, same image, start command in §1.2 | D-3 (the SQS stand-in) |
+| `migrate` | First step of the Daemon's start command, with the migrator login (§1.2) | None |
+| `postgres` + pg_partman | **Neon** Postgres 17 | Setup steps (§7) |
+| `redis` | **Upstash Fixed** or **Redis Cloud** (§1.5) | None |
+| `s3` SeaweedFS (four buckets) | **Tigris**, four buckets | Setup steps (§7), if Tigris passes D-0 |
+| `ses` fake SES (in memory, own port) | Gone. The fake's code moves to `packages/core/src/demo/` and becomes the demo transport | D-2 |
+| `sqs` ElasticMQ | Gone. A Redis-list stand-in for the SQS client | D-3 |
+| `kms`, `fake-singpass` | Not deployed. With S-158 off, the app starts with no KMS or Singpass settings (S-158 acceptance) | S-158 |
+| `apps/docs` | Optional second Vercel project, static, built with S-158's docs switch off | None |
 
-### 1.1 The api: a container Function, not an Express Function
+### 1.1 The api: a container Function
 
-Vercel can run an Express app as a Function ("Vercel runs the entire app as one Vercel Function", docs
-`frameworks/backend/express`). Our `apps/api/src/main.ts` does work before it listens: it presigns two probe URLs for the
-CSP and checks that the web build exists. It also uses top-level `await`. The image already builds the web app into the
-place the api serves it from. The Container Runtime builds "an OCI image from your `Dockerfile`" and routes requests to
-port 80 or to `PORT` (docs `functions/runtimes/container`). So we set `PORT=3000` and deploy the image as it is. That is less
-change than reshaping `main.ts` into a default export.
+Vercel can run Express as a Function, but `apps/api/src/main.ts` does real work before it listens:
+- it presigns two probe URLs for the CSP;
+- it checks that the web build exists;
+- it uses top-level `await`.
 
-How it behaves:
-- "Functions not receiving any traffic for 5 minutes in production ... will automatically scale down", with `SIGTERM` and 30 s
-  of grace. `main.ts` already closes the server, the queue, Redis and the pools on `SIGTERM`. Sessions, OTPs and rate limits
-  are in Redis, so losing an instance loses nothing.
-- **Cold start:** the first request after 5 idle minutes starts our full image (Node, dependencies, DB and Redis
-  connections). **(unsure)** how long that takes on Vercel. D-0 measures it.
-- **Request bodies:** "Vercel Functions accept request bodies up to **4.5 MB** by default", or 20 MiB in a public beta that
-  needs the 4 GB memory size on Pro (docs `functions/limitations`). CSV and image uploads go straight to storage through
-  presigned URLs, so the limit doesn't touch them. The transactional API's multipart attachments (up to 10 MiB,
-  `apps/api/src/transactional.ts`) get a 413 above 4.5 MB in the demo. I think that is fine for a demo. Streamed responses
-  (the problem-rows CSV in `apps/api/src/recipients.ts`) are not capped.
-- **Region:** Functions default to `iad1`. Set the project's region to Singapore (`sin1`), next to the database and Redis.
-  Every BullMQ step and every request makes several round trips to Redis and Postgres, so a region far from them would be
-  slow.
+The Container Runtime builds "an OCI image from your `Dockerfile`" and routes to port 80, or to `PORT` (Vercel docs
+`functions/runtimes/container`). So the image runs as it is, with `PORT=3000`.
 
-### 1.2 The workers: one Daemon
+- **Scale-down:** "Functions not receiving any traffic for 5 minutes ... will automatically scale down", with `SIGTERM` and
+  30 s of grace. `main.ts` already closes cleanly. Sessions, OTPs and rate limits are in Redis.
+- **The api presigns at boot**, so the Function needs the Tigris keys (`AWS_REGION`, `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`) at start. Without them it never listens (FE-148).
+- **Request bodies:** 4.5 MB by default (Vercel docs `functions/limitations`). Uploads go straight to storage, so only the
+  transactional API's attachments over 4.5 MB fail, with a 413. That is accepted for a demo.
+- **Region:** Singapore (`sin1`), next to the database and Redis. **(D-0)**
+- **Cold start, and sockets after idle.** **(D-0)** checks both: idle 10 minutes, then sign in, and confirm the first
+  request doesn't hang on a dead pg or Redis socket.
+- **`TRUST_PROXY_HOPS=1`** is required in production. **(D-0)** checks that `X-Forwarded-For` gives the tester's IP, so the
+  per-IP OTP limits count testers, not Vercel's proxy.
 
-The Daemons docs say: "Run a Celery worker, BullMQ consumer, or video processing worker", and "Vercel restarts daemon
-instances that exit or crash", with a `SIGTERM` on deploys (docs `background-workers`, `daemons`). That is exactly
-`apps/worker/src/main.ts`: long-running BullMQ Pro workers, the SES events loop, the scan loop, and `scheduleJobs()` every
-5 minutes (`apps/worker/src/jobs.ts:117-123`: reconciler every 60 s, scheduled starts every 15 s, partition maintenance
-hourly, redaction, digest, notify, key expiry). One instance with `--role=all` is enough for a demo.
+### 1.2 The worker: one Daemon
 
-Limits that matter (docs `daemons/limits`, beta):
-- No inbound HTTP or TCP. That is why the fake SES, ElasticMQ and the fake KMS can't run as Daemons.
-- No Preview deployments: Daemons run "in production and custom environments" only.
-- Instances: 1, 2, 4 or 8 GiB (default 2 GiB), Linux `amd64`, built from a `Dockerfile`, with a configurable `command`.
-- **Hobby quota:** "5 Active CPU-hours and 420 GB-hours of Provisioned Memory per month". When a team runs out, "Vercel stops
-  the team's daemons until the first of the next month". A 1 GiB instance running all the time uses 720 GB-hours a month, so
-  on Hobby it stops after about 17 days. An always-on demo needs **Pro**. On Pro, Daemons are billed for Active CPU and
-  Provisioned Memory, and "Idle instances still use Provisioned Memory". Owner question Q1.
+Vercel's docs name "a BullMQ consumer" as what Daemons are for, and say Vercel "restarts daemon instances that exit or
+crash" (docs `background-workers`, `daemons`).
+- Limits (docs `daemons/limits`, beta): no inbound traffic, no Preview deployments, and a `command` override.
+- On Pro, billing is Active CPU plus Provisioned Memory, and idle instances still pay for memory.
 
-**(unsure)** Daemons and Container Runtime are both beta. If either has gaps we can't see from the docs, the fallback in
-§1.4 removes the problem.
+**Start command** (FE-148 P1-5):
 
-### 1.3 Options I weighed and rejected for the workers
+```sh
+sh -c 'DATABASE_URL="$MIGRATOR_DATABASE_URL" DB_OPTIONS="-c lock_timeout=10s -c idle_in_transaction_session_timeout=60s" \
+  node packages/core/dist/db/migrate.js \
+  && node packages/core/dist/demo/seed.js \
+  && exec node apps/worker/dist/main.js --role=all'
+```
 
-- **Vercel Functions + Vercel Cron.** On Hobby, cron runs "once per day" at most, and the reconciler needs every minute and
-  scheduled starts need every 15 s. On Pro the minimum is one minute, still not 15 s. Worse, the send worker would have to
-  drain BullMQ inside a Function capped at 300 s (Hobby) or 800 s (Pro), so we would rewrite the worker loop, the
-  limiter and the in-flight rules (arch §6.2). Rejected: a big rewrite for a demo, and the code would differ from
-  production.
-- **Vercel Queues (beta).** Its push mode calls a Function for each message. That would replace BullMQ Pro, which is a
-  stack rule (CLAUDE.md rule 4) and the core of sending (groups per run, the global limiter, `rateLimit`). Rejected.
-- **A small always-on host outside Vercel** (§1.4). Not needed if Daemons work. It is the fallback.
+- `migrate` runs as `migrator_user`, from its own URL, the same split as compose's `migrate` service.
+- The demo seed (D-5) is idempotent. It replaces `seed.ts`, which seeds a real `open.gov.sg` address; the demo never runs
+  `seed.ts`.
+- `exec` makes Node PID 1, so `SIGTERM` reaches the worker. The image has no init, unlike compose's `init: true`.
+- On a deploy, the api Function can start before the Daemon has migrated. New api code then briefly runs on the old schema.
+  That is accepted for a demo.
 
-### 1.4 Fallback: one small always-on host
+### 1.3 Options rejected for the workers
 
-If the Daemons or Container Runtime betas fail D-0, run the stack on one always-on container host. Railway, Render and
-Fly.io all run a compose-style set of containers. The image, the fakes and ElasticMQ then run as they do locally, and D-2
-and D-3 are not needed (the fake SES already has an inbox page, `packages/testkit/src/fake-ses.ts#indexPage`). Vercel
-would then host only the docs site. The cost: one more vendor, and the owner asked for Vercel. Owner question Q2. I have
-not compared those hosts' prices or limits. infra-expert would do that if we go this way.
+- **Functions + Vercel Cron.**
+  - Cron runs at most once a minute on Pro, but scheduled starts need every 15 s.
+  - The send worker would also have to drain BullMQ inside Functions capped at 800 s, which means a rewrite of the send loop.
+- **Vercel Queues (beta).** It would replace BullMQ Pro, which is a stack rule (CLAUDE.md rule 4).
 
-### 1.5 Redis: does BullMQ Pro work with what Vercel offers?
+### 1.4 Fallback
 
-Vercel KV is gone. The Marketplace offers Redis integrations, including Upstash and Redis Cloud (docs `redis`).
+Vercel comes first (D-214 (1)). If D-0 fails the betas, run the stack on one always-on host. Once the owner has an AWS
+account, that host is **Amazon Lightsail** in `ap-southeast-1`: 4 GB for USD 24 a month by infra-expert's reading of the
+AWS pricing page, or 2 GB if `docker stats` shows it is enough (IE-66 P1-3, D-215 (3)).
 
-BullMQ needs:
-- **`maxmemory-policy noeviction`**: "the **only** setting that guarantees the correct behavior of the queues" (BullMQ guide,
-  going-to-production).
-- **Blocking commands** for workers (`createRedis(..., { blocking: true })` in `packages/core/src/redis.ts`).
-- **Lua scripts**, which BullMQ uses heavily.
+It is **not** "compose as it is":
+- compose sets `NODE_ENV: development`, which skips every production check. The fallback still needs D-1, real secret
+  values, and the built image instead of the Vite dev server.
+- The fake SES index page lists every message, OTP codes included, with no login. It must never be public, and neither
+  must ElasticMQ or SeaweedFS. They already bind to `127.0.0.1`; keep that, and put only the app behind TLS (for example
+  Caddy).
 
-**Upstash:**
-- Eviction: "By default eviction is disabled" and writes are rejected when full. That has the same effect as `noeviction`
-  (Upstash docs, `features/eviction`).
-- Blocking commands: `BRPOP`, `BLMOVE`, `BRPOPLPUSH` and `BZPOPMIN` are in its command list.
-- Upstash says BullMQ works, and adds: "BullMQ accesses Redis regularly, even when there is no queue activity ... **we
-  recommend switching to a Fixed plan**" (Upstash docs, `integrations/bullmq`).
-- Billing: "EVAL ... billed as one command, plus one command for every `redis.call`". Free tier: 500K commands a month. Pay
-  as you go: $0.20 per 100K. Fixed: 250 MB for $10 a month or 1 GB for $20, with no per-command charge (Upstash docs,
-  `overall/billing`).
-- **The cost of polling: my rough estimate, not measured (unsure).**
-  - Idle, the worker still runs about six scheduler jobs a minute (scheduled starts every 15 s, the reconciler and notify
-    every minute). Each job runs several BullMQ Lua scripts with many `redis.call`s each.
-  - On top of that come the blocking waits on two queues, and `scheduleJobs()` every 5 minutes.
-  - That is very likely millions of billed commands a month, far over the free 500K. On pay as you go that could cost more
-    than the $10 Fixed plan.
-  - D-0 measures it: diff `INFO commandstats` on the local stack, idle for 10 minutes.
-- Connection limits: **(unsure)** I could not find Upstash's limit on concurrent connections. We open about 4: api
-  request client, api queue producer, worker blocking client, worker mailer client. Each container Function instance adds 2.
-- BullMQ's own docs list ElastiCache, MemoryDB, Valkey and Dragonfly as hosts, not Upstash. **(unsure)** whether BullMQ
-  **Pro** groups (one group per run, `apps/worker/src/send.ts`) run cleanly on Upstash's Lua engine. D-0 sends a real run
-  to check.
+With the fallback, D-2, D-3 and the storage setup aren't needed. D-1, S-158, D-4 (reading from the fake SES) and D-5 still
+are.
 
-**Redis Cloud:** real Redis, where we can set the eviction policy. Its plans are a flat monthly price, so polling costs
-nothing extra. **(unsure)** I couldn't read its free-tier size or connection cap from the docs today.
+### 1.5 Redis and BullMQ Pro
 
-**Recommendation:** Upstash **Fixed 250 MB** ($10 a month), unless D-0 shows a BullMQ Pro problem on Upstash. In that case
-use Redis Cloud. Either way, check that eviction is off, and use the `rediss://` URL (the production check in
-`packages/core/src/config.ts` wants TLS).
+- BullMQ needs `noeviction` ("the **only** setting that guarantees the correct behavior", BullMQ guide), blocking commands
+  and Lua.
+- **Upstash:**
+  - eviction is off by default, and full writes are refused;
+  - `BRPOP`, `BLMOVE` and `BZPOPMIN` are supported;
+  - Upstash itself recommends a **Fixed** plan for BullMQ, because it polls while idle;
+  - Lua is billed per `redis.call`;
+  - Fixed 250 MB costs $10 a month, with no per-command charge.
 
-## 2. Services the owner signs up for
+  The idle command count and the connection cap are unknown **(D-0)**.
+- BullMQ's docs don't list Upstash as a host. BullMQ **Pro** groups on Upstash's Lua engine **(D-0)**: send a real
+  1,000-row run.
+- **Redis Cloud** is real Redis at a flat price, used if Upstash fails D-0. Its free-tier size and connection cap are
+  unknown **(D-0)**.
+- Use the `rediss://` URL; the production check requires TLS.
 
-| Need | Real service (production) | Demo replacement | Code change |
+## 2. Services
+
+| Need | Production | Demo | Change |
 |---|---|---|---|
-| Hosting | ECS Fargate + ALB + CloudFront (infra.md) | **Vercel Pro**: container Function + Daemon | `vercel.json`. A Dockerfile variant if the build secret fails (below) |
-| Database | Aurora PostgreSQL 17 + pg_partman | **Neon** PG 17 via the Marketplace. Neon lists `pg_partman` 5.5.0 for PG 14-17 (docs `extensions/pg-extensions`), the same version as `docker/postgres/Dockerfile` | None. Setup steps below |
-| Redis | ElastiCache | **Upstash Fixed** or **Redis Cloud** (§1.5) | None |
-| Files: CSV uploads, images, attachments, exports | S3 (four buckets) + CloudFront for public images | **Tigris** via the Marketplace, S3 API, four buckets, one public-read for images | None if D-0 passes. Else a Vercel Blob adapter (below) |
-| Upload virus scan | GuardDuty → SQS | The existing **fake scanner** (`SCANNER=fake`), with results through the Redis shim | D-3 (shim only) |
-| Campaign, test, OTP and transactional email | SES | **Demo transport** (§3) | D-2 |
-| SES events (delivery, bounce, complaint) | SES → SNS → SQS | Fake events from `sesEvents()`, through the Redis shim, into the existing consumer | D-2, D-3 |
-| OTP login email | SES | Code shown in the demo (§3.3) | D-4 |
-| KMS (Singpass-verified email) | KMS in key accounts (ADR 0006 §5) | **None**. Feature off | S-157 switch (D-211) |
-| Singpass | Singpass Login (FAPI 2.0) | **None**. Feature off | S-157 switch (D-211) |
-| Docs site | CloudFront + S3 static | Optional second Vercel project (static export) | None |
-| BullMQ Pro licence | Taskforce token | Same token, as a Vercel build variable (below) | Maybe a Dockerfile variant |
-
-### 2.1 Setup notes and risks per service
-
-**Build token (BullMQ Pro).**
-- The `Dockerfile` reads `NPM_TASKFORCESH_TOKEN` from a BuildKit **secret mount** (`RUN --mount=type=secret,id=npm_token`).
-- Vercel says: "Vercel passes the same variables to the image build as build arguments" (docs `daemons`). I found nothing
-  about secret mounts. **(unsure)**
-- If secret mounts don't work, D-0 adds a `Dockerfile.vercel` that takes the token as an `ARG`, in the `build` stage only.
-  The final stage copies from `prod-deps`, so the token is not in the shipped image's layers. It is still in the build
-  stage's metadata in Vercel's private registry. infra-expert should say whether that is acceptable for this token.
-- The owner should also check that the BullMQ Pro licence covers a second, demo deployment. **(unsure)**
-
-**Neon.** Six steps, all by the owner in the Neon console, or by a one-off script run from a laptop with `vercel env pull`.
-1. Create a PG 17 project in the Singapore region **(unsure that Neon offers that region through the Marketplace
-   integration)**.
-2. Create roles `migrator_user` and `server_user` (the same two roles as production, D-046).
-3. Run `packages/core/src/db/pg-partman.sql` as the owner role. It is idempotent.
-4. Put two URLs in the env: `DATABASE_URL` (server_user) and a migrator URL for the Daemon's start command. **Both must be
-   without a query string**, because `dbUrl` in `config.ts` refuses `?` (D-053). Neon's injected `DATABASE_URL` probably
-   ends in `?sslmode=require` **(unsure)**, so we set our own variables instead of using the injected ones.
-5. TLS: `DB_SSL_ROOT_CERT` must point to a CA file, or the pool connects without TLS and Neon refuses it. Neon's
-   certificates chain to public roots **(unsure)**, so a system CA bundle in the image should work, for example
-   `/etc/ssl/certs/ca-certificates.crt`. **(unsure)** the `node:*-trixie-slim` base may not ship that file. If not, D-0
-   adds the one root PEM next to the RDS bundle in `packages/core/certs/`.
-6. Use Neon's **direct** endpoint, not the `-pooler` one. Our pools send `DB_OPTIONS` (`-c statement_timeout=...`) as a
-   startup option, and Neon's pooler is PgBouncer in transaction mode: "`statement_timeout` ... carry over" between clients
-   (docs `connect/connection-pooling`). **(unsure)** that the direct endpoint accepts the `options` startup parameter. D-0
-   checks it.
-
-Keep `DB_POOL_MAX` small (3 for the Function, 5 for the Daemon), since every Function instance opens its own pool.
-
-**Tigris.**
-- Our storage code needs these S3 features (`packages/core/src/providers/uploads.ts`, `packages/core/src/uploads/index.ts`):
-  - presigned PUT with a signed `Content-Length` (the size cap)
-  - `GetObject` with `Range`, `HeadObject` and `DeleteObject`
-  - `ListObjectVersions`
-  - `PutObjectTagging` and `GetObjectTagging`: the fake scanner and the backstop store the scan result as a tag (`fakeScan`,
-    `reconcileFiles`)
-  - path-style addressing, which turns on whenever `S3_ENDPOINT` is set
-  - browser CORS for the presigned PUT
-  - a public-read bucket for images (`FILES_PUBLIC_ORIGIN`)
-- Tigris's S3 compatibility page marks `PutObjectTagging`, `GetObjectTagging` and `ListObjectVersions` as supported
-  **(unsure: I read a table whose columns I could not fully match to its headings)**. Path-style, the signed
-  `Content-Length` and public buckets are not yet checked.
-- **Cloudflare R2 is out:** its S3 API page marks `PutObjectTagging` and `GetObjectTagging` as unsupported, so every image
-  upload would end `scan_failed`.
-- **Vercel Blob** is not an S3 API. Its browser uploads use `@vercel/blob/client` tokens (docs `vercel-blob/client-upload`).
-  Using it means a new adapter behind the four interfaces in `providers/uploads.ts`, plus a tag stand-in. That is a story of
-  its own (D-8), only if Tigris fails.
-- Env: `S3_ENDPOINT` and `S3_PRESIGN_ENDPOINT` = Tigris's endpoint, the `S3_BUCKET_*` names, `FILES_PUBLIC_ORIGIN` = the
-  public bucket's URL, and AWS-style keys from Tigris.
+| Hosting | ECS Fargate + ALB + CloudFront | Vercel Pro: container Function + Daemon, previews off | `vercel.json` |
+| Database | Aurora PostgreSQL 17 + pg_partman | Neon PG 17, Singapore. Neon lists `pg_partman` 5.5.0 for PG 14-17 | Setup (§7) |
+| Redis | ElastiCache | Upstash Fixed or Redis Cloud | None |
+| Files | S3 ×4 + CloudFront | Tigris ×4, one public-read bucket for images | Setup (§7) |
+| Upload virus scan | GuardDuty → SQS | Existing fake scanner (`SCANNER=fake`), results through the Redis stand-in | D-1 (allow `fake`), D-3 |
+| All email | SES | Demo transport (§3) | D-2 |
+| SES events | SES → SNS → SQS | `sesEvents()` → Redis stand-in → existing consumer | D-2, D-3 |
+| OTP sign-in | SES | Code shown on the login page (§3.3) | D-2, D-4 |
+| KMS, Singpass | Key accounts, Singpass Login | None: S-158 off | S-158 |
+| Docs site | CloudFront + S3 | Optional static Vercel project | None |
+| BullMQ Pro licence | Taskforce token | Same token; the licence covers the demo (D-214 (4)) | Maybe `Dockerfile.vercel` (§7) |
 
 ## 3. The email mock
 
-### 3.1 What the code does today, and what we reuse
+### 3.1 What exists today
 
-- Campaign mail: `createCampaignSes(config)` builds an `SESv2Client` and `sendChunk` calls `ses.send(SendEmailCommand)`
-  (`packages/core/src/delivery/send.ts`).
-- Other mail (OTP, test sends, transactional, digests): `createSesMailer(config, redis)` (`packages/core/src/providers/mail.ts`).
-- Locally both point `SES_ENDPOINT` at the fake SES. The fake keeps messages in memory and pushes SES-shaped events to
-  ElasticMQ. `sesEvents(message)` builds those events from the message, using simulator-style recipients
-  (`bounce@simulator.amazonses.com` and the rest, `packages/testkit/src/fake-ses.ts`).
-- The worker reads events with `startEventsConsumer`, and `handleBatch` parses them, applies them, updates transactional
-  rows, runs the auto-halt and writes metrics (`apps/worker/src/events.ts`).
-
-The fake SES can't run on Vercel: it is an HTTP server that keeps its state in memory. So the demo keeps the **logic** and
-moves the **state** into Redis.
+- Campaign mail goes through `createCampaignSes(config)` → `sendChunk` → `ses.send(SendEmailCommand)`
+  (`packages/core/src/delivery/send.ts:30`, `:196`).
+- All other mail goes through `createSesMailer(config, redis, ses = …)` (`packages/core/src/providers/mail.ts`). That is
+  OTP, test sends, transactional, completion, expiry and digest.
+- infra-expert checked every send path: these two factories are the only places that build an SES client, and no other
+  mail library exists (IE-66).
+- Locally both point at the fake SES (`packages/testkit/src/fake-ses.ts`). It keeps messages in memory and publishes
+  `sesEvents(message)` to ElasticMQ.
 
 ### 3.2 Demo transport (D-2)
 
-When `DEMO_MODE` is on, both factories return a **demo SES client** instead of an `SESv2Client`. It has the same
-`send(SendEmailCommand)` shape. The transport works like this:
-1. It takes the `SendEmailCommand` input and builds the fake's `StoredMessage` from it, the same mapping as `sendEmail` in
-   `fake-ses.ts`. It returns `{ MessageId }`.
-2. It saves the message in Redis: `LPUSH demo:mail` + `LTRIM 0 1999`.
-   - Each item holds the time, from, to, cc, subject, tags (`delivery_id`, campaign) and the HTML.
-   - **It keeps the HTML only for the first 50 messages of each run**; the rest keep the headers and status only. A
-     10,000-row campaign at about 50 KB of HTML each would otherwise fill a 250 MB Redis.
-   - Every key gets a TTL (7 days), because Redis is `noeviction`.
-3. If the message has a configuration set (as real SES needs), it pushes the bodies from `sesEvents(message)` to the Redis
-   list `demo:q:ses-events`. **The shared function moves from `packages/testkit` to `packages/core`** (testkit re-exports it),
-   because the production image installs no dev dependencies.
+- **Move** `fake-ses.ts` and `fake-ses-main.ts` (with their tests) from `packages/testkit/src/` to `packages/core/src/demo/`.
+  - A testkit re-export from core would make a `tsc -b` cycle, because `packages/core/tsconfig.json:10-13` references
+    testkit (D-216 (2)).
+  - The fake uses only `node:http` and `node:crypto`.
+  - Update its importers: `packages/testkit/src/index.ts`, the int tests in api, worker and core, and the `ses` command
+    in `docker-compose.yml`.
+- **New `packages/core/src/demo/transport.ts`:** a demo client with `send(SendEmailCommand)`. It reuses the fake's request
+  to `StoredMessage` mapping and returns `{ MessageId }`. It then does three things:
+  1. Saves the message: `LPUSH demo:mail` + `LTRIM 0 1999`, 7-day TTL. HTML is kept only for the first 50 messages of
+     each run; campaign mail carries the `run_id` tag (`delivery/send.ts:192`).
+  2. If the tag `kind` is `otp`, saves `demo:otp:<email>` from the subject. OTPs are 8 characters from `OTP_ALPHABET`, and
+     the subject ends with the code (`identity/otp.ts:11-12`, `:113-117`). `requestOtp` awaits the send, so the code is
+     saved before `POST /api/auth/otp` returns. `otp.ts` doesn't change.
+  3. If the message names a configuration set, pushes `sesEvents(message)` bodies to `demo:q:ses-events`.
+- **The choice stays in the two factories** (D-216 (2)):
+  - **One shared builder** makes the real `SESv2Client`, and it **throws under `DEMO_MODE`** (D-215 (2)). A test fails if
+    `new SESv2Client` appears anywhere else, so a third client added later fails CI, not production.
+  - `createCampaignSes(config, redis)` returns the demo client under `DEMO_MODE`. **This changes its signature**: it gains
+    a Redis argument. Its one production call site is `apps/worker/src/main.ts:61`, which passes the worker's existing
+    non-blocking client from `:46`.
+  - `createSesMailer`: under `DEMO_MODE` the default for its `ses` argument is the demo client, so the mailer keeps its
+    rate limiter and configuration sets. An injected client, as in the int tests, is used as given. It throws only when
+    it would have to build a real one.
+  - `SendDeps.ses` widens from `SESv2Client` to `Pick<SESv2Client, 'send'>` (`delivery/send.ts:42`). That is a type-only
+    change.
+- **`SES_ENDPOINT=https://ses.demo.invalid`** is required under `DEMO_MODE` (D-215 (2)). `.invalid` never resolves, so a
+  real client that somehow got built still can't reach AWS.
+- The rate limiters stay. Set `SES_MAX_SEND_RATE` low (for example 14), so a run takes long enough to watch.
 
-The rate limiters stay as they are (the BullMQ limiter, `rl:ses:other`), so the demo sends at a realistic pace. Set
-`SES_MAX_SEND_RATE` low (for example 14) so a run takes long enough to watch.
+### 3.3 What testers see (D-4)
 
-### 3.3 What testers see
+- **"Demo" in the page title** (`apps/web/index.html`, and the title suffix in `apps/web/src/routes.tsx` and `shell.tsx`).
+  **A banner on every page:** "Demo. No email leaves Postwoman. Data is wiped every night at 3 am." It reads `demo` from
+  `/api/auth/config` (D-1).
+- **Login page:**
+  - It suggests `<name>@example.gov.sg` and says why: mail to that domain lands in the demo inbox.
+  - After a code is requested, it fetches `GET /api/demo/otp?email=` and shows "Demo: your code is XXXXXXXX".
+  - That route is public, rate-limited like the OTP routes, and registered only under `DEMO_MODE`.
+- **Demo inbox** at `/demo/inbox`, a lazy route, so the home bundle budget doesn't move:
+  - backed by `GET /api/demo/mail` for signed-in users;
+  - one shared inbox for all testers (D-214);
+  - a list of time, to, subject and campaign, with a filter by recipient;
+  - each message opens in the **existing** sandboxed preview (`apps/web/src/campaigns/Preview.tsx`, with `frameCsp` as in
+    `PrivateMessageDialog.tsx:160-161`), not a new iframe;
+  - the message's `List-Unsubscribe` link appears as a normal link beside the frame, because links inside a `sandbox=""`
+    frame can't open a new page (FE-148);
+  - a hint lists the simulator addresses for bounces and complaints.
+- **What reaches the inbox.** The allowlist is `example.gov.sg` plus the simulators (D-216 (5)):
+  - officer mail to `@example.gov.sg` testers arrives: test sends, completion, digest and key expiry;
+  - transactional API calls to other addresses are recorded as failed (`transactional/index.ts:233`), and the API key page
+    hint says so;
+  - a campaign with any row outside the allowlist is refused as a whole (`campaigns/send.ts:91-95`).
 
-- **A banner on every page:** "Demo. No email leaves Postwoman. Data is wiped every night." The web app reads a new
-  `demo: true` field from the public `/api/auth/config` it already calls (`apps/api/src/auth.ts:77-89`).
-- **Demo inbox page** (`/demo/inbox`, signed-in officers only, registered only under `DEMO_MODE`):
-  - The list shows the time, to, subject and campaign.
-  - A filter by recipient address.
-  - Opening a message shows the rendered HTML in an `<iframe sandbox srcdoc>` with no `allow-same-origin` and no
-    scripts. The email HTML then can't act as the app, even though it is shown on the app's origin.
-  - Unsubscribe links work. They point at `APP_ORIGIN`, which is the demo.
-- **Sign-in code:** the OTP is also saved by the demo transport. A demo-only route, `GET /api/demo/otp?email=`, returns the
-  latest code for that address. It is rate-limited like the OTP routes. Under `DEMO_MODE` the login page shows "Demo: your
-  code is 123456" after the officer asks for a code. No change to `identity/otp.ts` or the OTP route.
-- **Bounces and complaints:** the same simulator addresses as locally. A CSV with `bounce@simulator.amazonses.com` rows
-  bounces, moves the status page, feeds the blacklist, and trips the auto-halt at the usual thresholds. A hint on the inbox
-  page lists the addresses, like the fake SES's own index page.
+### 3.4 Fake events reach the real consumers (D-3)
 
-### 3.4 Fake events reach the real consumer (D-3)
+New `apps/worker/src/demo-sqs.ts`: an object with the SQS client's `send()`, chosen in `apps/worker/src/main.ts` (`:75`,
+`:81`) under `DEMO_MODE`.
+- `ReceiveMessageCommand`: `BRPOP demo:q:<name>` for up to 20 s, then `RPOP key 9`, for up to 10 messages with
+  `MessageId` and `Body`. `<name>` comes from the placeholder queue URL (`https://demo.invalid/ses-events`,
+  `…/scan-results`).
+- `DeleteMessageBatchCommand`: returns `{}`, because the consumer reads `out.Failed`.
+- `SendMessageCommand`: `LPUSH`. The fake scanner publishes this way.
+- **Each consumer loop gets its own blocking connection** (`createRedis(url, { blocking: true })`, FE-148 P1-4):
+  - a 20 s `BRPOP` blocks a whole connection;
+  - the normal client times out after 2 s (`packages/core/src/redis.ts:15`);
+  - the BullMQ connection must stay free.
 
-The worker builds `new SQSClient(...)` for the SES events queue and the scan results queue (`apps/worker/src/main.ts`).
-Under `DEMO_MODE` it passes a **small object with the same `send()`** that understands three commands:
-- `ReceiveMessageCommand`: `BRPOP` from `demo:q:<name>` with the same 20 s wait, up to 10 messages.
-- `DeleteMessageBatchCommand`: does nothing.
-- `SendMessageCommand`: `LPUSH`.
+  On `stop()`, disconnect it, since ioredis can't cancel a `BRPOP`.
+- Type-only widenings: `SQSClient` → `Pick<SQSClient, 'send'>` in `events.ts:22` and `scan.ts:18`.
+- `startEventsConsumer(deps, 1)`: one loop under `DEMO_MODE` (`events.ts:30` already takes the count).
+- `ponytail:` delivery is at-most-once. A crash or a failed `handleBatch` loses that batch, so a status stays at "sent".
+  The upgrade is `BLMOVE` to an in-flight list. A demo doesn't need it.
 
-`<name>` comes from the queue URL. Set `SES_EVENTS_QUEUE_URL` and `SCAN_RESULTS_QUEUE_URL` to placeholder URLs such as
-`https://demo.invalid/ses-events`.
-
-`startEventsConsumer`, `handleBatch`, `startScanConsumer` and `fakeScan` don't change. Upstash supports `BRPOP`, so idle
-waiting costs one command per 20 s per loop. Set the events consumer to one loop under `DEMO_MODE` instead of 4.
-
-`ponytail:` the pop is at-most-once: an event is lost if the worker dies between `BRPOP` and the commit. The reconciler
-already handles rows with no event (SA-30 P-10). The move to "reliable" would be `BLMOVE` to a processing list, but a demo
-doesn't need it.
-
-## 4. What is off in the demo, and how
+## 4. What is off, and how
 
 | Off | How |
 |---|---|
-| Singpass-verified email (E14) | **The S-157 switch** (D-211), off. It is the same switch production uses at launch, so the demo adds nothing here. **It is not built yet** (I found nothing in `config.ts`, the api or the web on 2026-12-19). It is a prerequisite for both production and the demo. Until it exists, the demo shows E14 screens that fail at KMS |
-| `unlock` routes (`/p/*`) | `UNLOCK_IN_API` unset (it defaults to false) |
-| Real email of any kind | `DEMO_MODE` swaps both SES factories for the demo transport, so no SES client exists (§5) |
-| Real SES events, GuardDuty | `SCANNER=fake`. Placeholder queue URLs with the Redis shim |
-| Transactional API sending | **Stays on**. It goes through the demo transport like everything else, so testers can try API keys safely. Owner may turn it off (Q7) |
-| Attachments above 4.5 MB on the transactional API | Vercel's body limit (413). Not worth working around |
-| Weekly report digest, key-expiry mail | Stay on, into the demo inbox |
-| Real Singpass demo with the fakes | Not in this design. The fake Singpass keeps its login state in memory, which breaks when a Function scales or restarts. Possible later (Q8) |
+| Singpass-verified email (E14) | **S-158 off**, the production launch switch. Off means: no E14 option or routes, `unlock` routes not served, and the app starts with no KMS settings (`config.ts:200-209`, worker `main.ts:40`). **`DEMO_MODE` refuses to start with S-158 on**, because the demo has no KMS or Singpass |
+| `unlock` routes | S-158 off; `UNLOCK_IN_API` unset |
+| Real email | The real SES builder throws under `DEMO_MODE`, and `SES_ENDPOINT` is `.invalid` (§5.1) |
+| GuardDuty, SQS | `SCANNER=fake`, placeholder queue URLs, the Redis stand-in |
+| Transactional API | **On**, mocked, to allowlisted addresses only (D-214) |
+| Transactional attachments over 4.5 MB | Vercel's body limit (413), accepted |
+| Preview deployments | **Off** for the project (D-216 (7)). A preview api would run new code on the shared database with no migrate, and its random origin fails the bucket's CORS rule |
+| Guide pages about E14 | S-158's build-time docs switch, off, if the docs project is deployed |
+| A fake-Singpass demo | Not built. A later story only if the owner asks (D-214) |
 
 ## 5. Safety
 
 ### 5.1 No real email can leave
 
-Five layers:
-1. **No SES code path.** Under `DEMO_MODE` both factories return the demo client. No `SESv2Client` is built, so nothing can
-   reach AWS even if someone set AWS keys.
-2. **No AWS account.** The owner has none, so there are no SES credentials to leak into the env.
-3. **`MAIL_FROM` is not the real sender.** The config refuses `info@mail.postman.gov.sg` (D-099) under `DEMO_MODE`. The demo
-   uses something like `demo@postwoman.invalid`. Nothing in the demo can mail as Postman.
-4. **`RECIPIENT_ALLOWLIST`** set to reserved domains (`*@example.com`, `*@example.gov.sg`, `*@simulator.amazonses.com`). The
-   send path refuses anything else (`packages/core/src/delivery/send.ts`, the P-12 backstop), and the review step counts rows
-   outside the list (D-101). The app already shows a "Test environment" notice when the allowlist is set (D-102 (4)).
-5. **`DEMO_MODE` can't reach production.** The config refuses it when it sees ECS (the Fargate metadata variable
-   `ECS_CONTAINER_METADATA_URI_V4`). infra.md should also list `DEMO_MODE` as never set in a task definition.
-   **(unsure)** that this variable is always present on our Fargate tasks. infra-expert to confirm, or name a better signal.
+Every path through which mail could leave, and what stops it:
 
-### 5.2 No real citizen data
+| Guard | Covers | Fails |
+|---|---|---|
+| 1. The shared real-SES builder throws under `DEMO_MODE` (D-215 (2)) | Every mail kind, OTP included | Closed: no real client can exist |
+| 2. `SES_ENDPOINT` must be `https://ses.demo.invalid` under `DEMO_MODE` (D-215 (2)) | Any real client that slipped past guard 1 | Closed: the name never resolves, even with real AWS keys in the env |
+| 3. `MAIL_FROM` must **not** be `info@mail.postman.gov.sg` under `DEMO_MODE`; production requires exactly that address | Keeps `DEMO_MODE` out of production: no config passes both rules. **The main production guard** (D-215 (2), IE-66 P1-1) | Closed |
+| 4. `DEMO_MODE` is refused when ECS is detected (`ECS_CONTAINER_METADATA_URI_V4`, which AWS documents for Fargate 1.4.0+), and needs a positive Vercel signal **(D-0)** that the variable is present in Functions and Daemons | A second production guard | Closed once the Vercel signal is confirmed |
+| 5. `RECIPIENT_ALLOWLIST` = `example.gov.sg`, the simulators | Campaign, test, transactional and officer mail, **not OTP** (`identity/otp.ts:111` skips the allowlist) | Closed for what it covers |
 
-- Testers could still upload a CSV with real addresses. Layer 4 stops sends to them, but the rows land in Postgres until the
-  nightly wipe. Two options for the owner (Q6):
-  - Rely on the allowlist, the banner and the nightly wipe (no new code).
-  - Also reject uploads with addresses outside the reserved domains under `DEMO_MODE` (a small check in the import, D-6).
-- Provide a **sample CSV** with reserved-domain and simulator addresses, linked from the upload step in the demo, so
-  testers have no reason to use real ones.
+OTP mail is covered by guards 1 to 4. That was IE-66's P0: guard 5 alone never protected OTP mail. infra-expert will add
+"`DEMO_MODE` is never set" to infra.md's task env list, and a `postwoman-infra` test that fails if any task definition sets
+it.
 
-### 5.3 Demo data reset (D-5)
+### 5.2 Real data
 
-A BullMQ scheduler `demo:reset` in the worker, nightly at 03:00 SGT, registered only under `DEMO_MODE`. **No Vercel Cron.**
-Each night it:
-1. Pauses both queues and obliterates their jobs.
-2. Truncates every app table except the migrations journal and the reference rows. It runs as `migrator_user`: `server_user`
-   can't `TRUNCATE` (`audit_log` is SELECT and INSERT only, S-008).
-3. Deletes all objects in the four buckets and all `demo:*` Redis keys.
-4. Re-seeds: one sample officer, a template, a list, and a finished sample campaign with its report.
-5. Resumes the queues.
+- The demo holds no citizen data by rule. The banner, the nightly wipe and the allowlist enforce it, and the sample CSV
+  uses only `example.gov.sg` and simulator addresses. No upload rejection is built (D-6 dropped, D-214).
+- A CSV with real addresses can't be sent, even into the inbox: the whole send is refused (`campaigns/send.ts:91-95`).
+- Testers' sign-ins are `example.gov.sg` addresses, not their real work addresses (D-216 (5)). If one uses a real
+  address, D-215 (4) accepts a work address at a non-AWS vendor, and the nightly wipe removes it.
 
-A simpler alternative is Neon's branch reset from a clean parent branch. It is cleaner for the database, but it needs a Neon
-API key in the env and still leaves the storage and Redis. I prefer the job.
+### 5.3 Nightly reset (D-5)
+
+A `demo:reset` job scheduler in the worker at 03:00 SGT, registered only under `DEMO_MODE`. It does three things:
+1. **Truncates** every table in `public` except `suppression_policy`, the one table a migration fills
+   (`0000_init.sql:304`), with `TRUNCATE … CASCADE`. The migration journal (`ops`) stays.
+2. **`FLUSHDB`.** That clears BullMQ, sessions, OTPs, rate limits and the demo outbox in one step. **(D-0)** checks that
+   Upstash allows it.
+3. **`process.exit(0)`.** Vercel restarts the Daemon. The start command then migrates (nothing to apply), re-seeds and
+   starts the worker, and `scheduleJobs()` restores the schedulers (`apps/worker/src/main.ts:89-93`; the code already heals
+   from a Redis flush, SA-60 §3). **(D-0)** checks that the Daemon restarts after a clean exit. If it doesn't, the reset
+   runs as a one-off command instead (D-216 (3)).
+
+Why not `obliterate`: the reset runs as a job on the jobs queue, so it would delete itself (FE-148 P1-7).
+
+**Which database login, and why not the app's own.**
+- The app's own login, `server_user`, **can't do this**:
+  - it has no `TRUNCATE` privilege;
+  - `DELETE` fails on `audit_log` (`INSERT` and `SELECT` only) and on `suppression_policy` (`SELECT` only), by design
+    (architecture §8.3, D-033, S-008).
+  - Granting it more would change production's grants, which a demo must not do.
+- The reset uses **`migrator_user`**, which owns the tables (D-046). It is not an admin login:
+  - it isn't the Neon owner role or a superuser;
+  - the Daemon already holds it for the migrate step.
+- The worker reads it from `MIGRATOR_DATABASE_URL`, a new config key, read only under `DEMO_MODE`. The production check
+  refuses it in a worker when `DEMO_MODE` is off, so production workers never carry the migrator login.
+- Give the job `attempts: 3` with backoff. Redaction runs in the same minute (`apps/worker/src/jobs.ts:120`), and a
+  `TRUNCATE` waiting on its lock hits `lock_timeout`.
+- **Storage:** a 2-day expiry lifecycle rule on the buckets **(D-0: Tigris supports it)**. Otherwise the reset lists and
+  deletes the objects.
 
 ### 5.4 Who can sign in
 
-Today any `.gov.sg` address can sign in by OTP (`isGovSg`, `packages/core/src/identity/otp.ts:67`, D-052). Because the demo
-shows the code on screen, **anyone who can reach the demo can sign in as any `.gov.sg` address**. The demo's identity check
-is not a security control, so access to the whole site is what needs gating.
+- Only `.gov.sg` addresses, as in production (D-214 (3)). Testers use `<name>@example.gov.sg`.
+- The code is shown on screen, so anyone who reaches the demo can sign in as any address. **The demo's sign-in is not a
+  security control.** The owner accepted managing access himself (D-214 (2)). No Vercel password, no app gate (D-7 not
+  built).
+- The address is a `vercel.app` name, never under `gov.sg`, with "Demo" in the title and the banner (D-214). That keeps it
+  from passing as the real Postman.
 
-Options for the owner (Q3, Q4):
-- **(a) Vercel Password Protection, scope "All Deployments".** One shared password for the whole site, no code. "Available on
-  Pro for $20 per month per protected project" and "Not available on Hobby". "All Deployments" is on all plans (docs
-  `deployment-protection`).
-- **(b) Vercel Authentication, "All Deployments".** Only "Vercel users with suitable access rights", so each tester needs
-  a seat on the team. Probably not practical.
-- **(c) An app-level gate under `DEMO_MODE`.** A shared access code checked by the api before any route. It sets a cookie.
-  A small story (D-7), with no Vercel add-on.
-- **(d) Open to the public.** Not recommended. A public site with the government crest and "Postman" branding on a
-  `vercel.app` address is a ready-made phishing look-alike. **This is a product trade-off for the PM**: the demo's
-  domain, branding and banner text.
+## 6. Stories in build order
 
-On top of any of these, the owner may want to limit sign-in to listed testers (`DEMO_OFFICERS`), or let non-`.gov.sg`
-testers in (Q4).
+Each story lists its scope as files. Stories that touch production code paths say so; each such change sits behind
+`DEMO_MODE` or S-158, defaults off, with tests in both states.
 
-## 6. Code changes as stories (smallest set first)
+### D-0: spike (config only, no app code)
 
-| Id | Story | Touches production code? | Scope |
-|---|---|---|---|
-| **D-0** | **Spike, no app code.** Deploy the current image as a container Function and a Daemon. Connect Neon, Redis and Tigris. Check each **(unsure)** item in this note: build token, Neon TLS, direct endpoint plus `options`, `sin1` for Functions and Daemons, cold start, BullMQ Pro groups on the chosen Redis, idle `INFO commandstats`, and the Tigris tagging, signed `Content-Length`, path-style, CORS and public read. Writes `vercel.json` and maybe `Dockerfile.vercel`. Go or no-go on §1.4 | No | Config files only. The biggest risk is the betas. Its result decides D-8 and §1.4 |
-| **D-1** | `DEMO_MODE` in `config.ts`. Off by default. Refused when ECS is detected. When on, with `NODE_ENV=production` still applying every other production check, the production checks allow: `S3_ENDPOINT` and `S3_PRESIGN_ENDPOINT`, `SCANNER=fake`, the local configuration set names, and placeholder queue URLs. They require `MAIL_FROM` **not** to be the real sender and `RECIPIENT_ALLOWLIST` to be set. `seed.ts` may run under `DEMO_MODE`. `/api/auth/config` returns `demo` | **Yes**: `config.ts`, `seed.ts`, `auth.ts`. Justified below | One schema key, a few check changes, `config.test.ts` cases in both directions |
-| **D-2** | Demo transport in `packages/core` (`demo/` module): the demo SES client, the Redis outbox, `sesEvents` moved from testkit into core. `createCampaignSes` and `createSesMailer` return it under `DEMO_MODE` | **Yes**: one branch in each factory. Default unchanged | A new module plus two branches. Test: a run's events reach `demo:q:ses-events` |
-| **D-3** | The Redis-list SQS shim. `apps/worker/src/main.ts` picks it under `DEMO_MODE` for both consumers, with one events loop | Worker `main.ts` only: one choice of client | Small module. The existing `events.int.test.ts` pattern, run through the shim |
-| **D-4** | Web and api demo screens: the banner, `/demo/inbox` (sandboxed iframe), `GET /api/demo/otp` with the code on the login page, the simulator hint and the sample CSV link | Demo routes registered only under `DEMO_MODE`. The web shows them only when `demo` is true | Two api routes, one page, a login-page addition, a banner. ux-designer may want to see the inbox |
-| **D-5** | `demo:reset` scheduler and the demo seed (§5.3) | Worker `jobs.ts`: registered only under `DEMO_MODE` | One job, one seed script |
-| D-6 | *(If Q6 = yes)* Reject non-reserved addresses at CSV import under `DEMO_MODE` | Import path: one check | Small |
-| D-7 | *(If Q3 = c)* App-level access gate | api: one middleware, only under `DEMO_MODE` | Small |
-| D-8 | *(Only if Tigris fails D-0)* Vercel Blob adapter for the four storage interfaces, plus a tag stand-in in Redis | Storage factories: one branch | Medium: four interfaces, a client-upload route, browser upload changes |
-| — | **Prerequisite (production too):** S-157, the switch for E14 (D-211) | Yes, but production needs it anyway | Backlog story S-157 |
+**Files:**
+- `vercel.json`: the Function with `PORT=3000` and the Daemon with its `command` (§1.2), region `sin1`, previews off;
+- `packages/core/certs/<neon-root>.pem`: the root Neon's certificate chains to, found with
+  `openssl s_client -starttls postgres -connect <host>:5432 -showcerts`;
+- maybe `Dockerfile.vercel` (§7 step 1).
 
-**Why D-1 to D-5 touch production paths, and how to keep that safe.**
-- Each change is a branch on one flag, and the default leaves production behaviour as it is.
-- I chose a flag over running the demo with `NODE_ENV=development`. Development mode skips **every** production check, which
-  would let a public demo run on the local-only secrets (`OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS`, `CITIZEN_SESSION_KEY`
-  defaults in `config.ts`).
-- With `DEMO_MODE`, the demo keeps those checks and relaxes only the named keys.
-- The reviewer for D-1 should check that each relaxed check stays strict when `DEMO_MODE` is off, with tests for both.
-- The other way to avoid touching factories is to run the fake SES as its own Function service and point `SES_ENDPOINT`
-  at it. It fails on three counts: its state is in memory, a Function scales to zero, and Daemons can't call a protected
-  deployment URL without bypass tokens. So I didn't choose it.
+**Pass or fail tests.** Don't approve the Vercel path until each one passes (D-215 (5), IE-66 P1-4, FE-148):
 
-## 7. Open questions for the owner
+| Area | Test |
+|---|---|
+| Betas | Function and Daemon deploy with region Singapore, read back from the deployment. Confirm the Pro quota on the owner's actual plan |
+| Daemon lifecycle | It restarts after `process.exit(0)`. `SIGTERM` reaches Node (with `exec`) |
+| Positive Vercel signal | Which env variable Vercel sets in both the Function and the Daemon (for example `VERCEL`), for D-1's guard 4 |
+| Build | The existing `Dockerfile` builds on Vercel unchanged. That needs the secret mount, the cache mounts the offline install relies on (`Dockerfile:25-26`, `:32-34`), and an image size within Vercel's limit. A missing secret fails the build with a 401 (closed), never a leak |
+| Neon | `CREATE EXTENSION pg_partman` and `pg-partman.sql` work. The direct endpoint accepts `options` (`SHOW statement_timeout` after connecting with one). The project is in Singapore. TLS verifies with the committed PEM |
+| Redis | A 1,000-row run through BullMQ Pro groups works. `INFO commandstats` diffed over 10 idle minutes. Open connections counted with one Function instance plus the Daemon, then with three. `FLUSHDB` allowed. Eviction off |
+| Tigris | `PutObjectTagging` then `GetObjectTagging` work. A presigned PUT one byte longer than signed gets 403. A browser preflight from the demo origin passes. Path-style requests work. An anonymous GET on the public bucket's virtual-hosted URL (`https://<bucket>.<endpoint>`, no path) works. A lifecycle expiry rule is accepted |
+| Network | `X-Forwarded-For` gives the tester's IP with `TRUST_PROXY_HOPS=1`. The first request after 10 idle minutes doesn't hang. Note whether Vercel has fixed egress IPs; if not, the databases are protected by password and TLS only, which is acceptable for a demo with no real data |
 
-1. **Vercel plan.** Pro, so the worker can run all month. On Hobby the Daemon stops after about 17 days at 1 GiB, or you
-   stop it between demo sessions.
-2. **Betas or a plain host.** Vercel Daemons and Container Runtime are both beta. Accept that, with D-0 deciding? Or go
-   straight to one always-on container host outside Vercel (§1.4), which needs almost no code but adds a vendor?
-3. **Access gate.** Vercel Password Protection ($20 a month on Pro, no code), an app-level access code (D-7), or open (not
-   recommended)?
-4. **Who signs in.** Only `.gov.sg` addresses, as in production? Any address, for testers outside government? Only a listed
-   set of testers?
-5. **One shared inbox.** All testers see all demo mail. Fine for fake data, or should each officer see only mail from their
-   own campaigns?
-6. **Real data.** Rely on the recipient allowlist, the banner and the nightly wipe? Or also reject CSVs with
-   non-reserved addresses (D-6)?
-7. **Transactional API in the demo.** Keep it on (it is mocked like everything else), or hide API keys?
-8. **Singpass-verified email in the demo, later.** Not in this design. Do you want a later story that runs it with the fake
-   Singpass and fake KMS?
-9. **Address and branding** (with the PM). A `vercel.app` name or a custom domain (never under `gov.sg`)? How strongly should
-   it say "demo" so it can't pass as the real Postman?
-10. **Reset time.** Nightly at 03:00 SGT, or on demand only?
-11. **Licence.** Does the BullMQ Pro licence cover a demo deployment?
+If Tigris fails, add D-8: a Vercel Blob adapter behind the four interfaces in `packages/core/src/providers/uploads.ts`,
+plus browser upload changes. It is the biggest story. If the betas fail, use §1.4.
+
+### S-158: the E14 switch (PM's story; prerequisite for the demo and for launch)
+
+Production code, needed anyway (D-211). It comes before D-4, so demo screens never show E14 (D-216 (6)).
+
+**Files:**
+- `packages/core/src/config.ts`: one key. When off, skip the KMS and Singpass checks at `:200-209`;
+- `apps/api/src/auth.ts`: one field in `/api/auth/config`;
+- route guards in `apps/api/src/campaigns.ts`, `recipients.ts`, `run.ts` and `protected-page.ts`, plus not serving the
+  `unlock` routes;
+- `apps/worker/src/main.ts:40`: no KMS client when off;
+- about 15 web files under `apps/web/src/campaigns/` (entry point `CreateCampaignDialog.tsx`), and
+  `apps/web/src/recipients/Review.tsx`;
+- a build-time docs switch in `apps/docs/next.config.*` that leaves out the four E14 pages under `apps/docs/content/docs/`;
+- tests in both states.
+
+### D-1: `DEMO_MODE` in config
+
+Production path: `config.ts` rules.
+
+**Files:**
+- `packages/core/src/config.ts`: one schema key, `DEMO_MODE`, default off. Under it, five rule changes:
+  1. `MAIL_FROM` must **not** be the real sender (`:175`);
+  2. `S3_ENDPOINT` allowed (`:194`);
+  3. `S3_PRESIGN_ENDPOINT` allowed (`:195`);
+  4. `SCANNER=fake` allowed (`:211`);
+  5. `SES_ENDPOINT` must be exactly `https://ses.demo.invalid` (`:196`).
+
+  Three guards:
+  1. refuse when `ECS_CONTAINER_METADATA_URI_V4` is set;
+  2. require the Vercel signal D-0 names;
+  3. refuse when S-158 is on.
+
+  The configuration-set names, queue URLs and seed need no code; they run on env values (D-216 (1)).
+- `packages/core/src/config.test.ts`: each relaxed rule tested in both states, plus each guard.
+- `apps/api/src/auth.ts`: `demo: config.DEMO_MODE` in `/api/auth/config` (`:80-88`).
+- `apps/web/src/contact.ts`: the `demo` field on `SiteLinks` (`:15-17`).
+
+### D-2: demo transport (§3.2)
+
+Production paths: the two SES factories, one signature change, one type.
+
+**Files:**
+- **moved** `packages/testkit/src/fake-ses.ts`, `fake-ses-main.ts`, `fake-ses.test.ts` and `fake-ses.int.test.ts` →
+  `packages/core/src/demo/`;
+- **new** `packages/core/src/demo/transport.ts`, with the outbox and OTP capture;
+- `packages/core/src/delivery/send.ts`: the `createCampaignSes(config, redis)` signature, the demo choice, and the
+  `SendDeps.ses` type;
+- `packages/core/src/providers/mail.ts`: the `createSesMailer` default;
+- the shared real-client builder that throws under `DEMO_MODE`;
+- `apps/worker/src/main.ts:61`: the extra Redis argument;
+- importers of the fake: `packages/testkit/src/index.ts`, `apps/api/src/test-send.int.test.ts`,
+  `apps/worker/src/send.int.test.ts`, `apps/worker/src/events.int.test.ts`, `packages/core/src/providers/mail.int.test.ts`
+  and `packages/core/src/delivery/send.int.test.ts`;
+- `docker-compose.yml`: the `ses` command path.
+
+**Tests:**
+- each factory returns the demo client under `DEMO_MODE`;
+- the real builder throws there;
+- an injected client is used as given;
+- only one `new SESv2Client` exists in the code;
+- chunk events land on `demo:q:ses-events`;
+- an OTP lands on `demo:otp:*`;
+- the outbox trims and sets a TTL.
+
+### D-3: Redis-list SQS stand-in (§3.4)
+
+Production paths: worker `main.ts` (choice of client), plus type widenings.
+
+**Files:**
+- **new** `apps/worker/src/demo-sqs.ts`;
+- `apps/worker/src/main.ts` (`:75`, `:81`, one events loop);
+- `apps/worker/src/events.ts:22` and `scan.ts:18`: types only.
+
+**Tests:** the `events.int.test.ts` pattern through the stand-in, and a stop while blocked.
+
+### D-4: demo screens (§3.3)
+
+Production paths: route registration only under `DEMO_MODE`. The web shows the screens only when `demo` is true.
+
+**Files:**
+- **new** `apps/api/src/demo.ts`: `GET /api/demo/mail` and `GET /api/demo/otp`;
+- `apps/api/src/app.ts`: register them beside `authRoutes` (`:105`) under `DEMO_MODE`;
+- **new** `apps/web/src/demo/InboxPage.tsx`, reusing `campaigns/Preview.tsx`;
+- `apps/web/src/routes.tsx`: a lazy route and the title suffix;
+- `apps/web/src/shell.tsx`: the banner and title;
+- `apps/web/index.html`: the title;
+- `apps/web/src/auth/LoginPage.tsx`: the `example.gov.sg` hint and the shown code;
+- the API key page hint for transactional sends.
+
+**Tests:** route tests in both `DEMO_MODE` states (404 when off), and a page test for the inbox. ux-designer may want to
+see the inbox and the banner.
+
+### D-5: nightly reset and demo seed (§5.3)
+
+Production paths: `jobs.ts` (registered only under `DEMO_MODE`) and one config key.
+
+**Files:**
+- `apps/worker/src/jobs.ts`: the handler in the dispatch (`:30-80`), the scheduler (`:117-123`), `attempts: 3`;
+- `packages/core/src/config.ts`: `MIGRATOR_DATABASE_URL`, read only under `DEMO_MODE` and refused in a worker otherwise;
+- **new** `packages/core/src/demo/seed.ts`: one sample officer at `example.gov.sg`, a template, a list and a finished
+  sample campaign. Idempotent.
+
+**Test:** an int test that seeds, resets against a migrated database, then checks three things: `suppression_policy`
+keeps its rows, a second migrate applies nothing, and the seed runs again cleanly.
+
+## 7. Setup steps for the owner
+
+1. **Vercel Pro project** from the repo:
+   - previews off, region `sin1`;
+   - `vercel.json` from D-0;
+   - the BullMQ Pro token as a build variable. If D-0 shows the secret mount doesn't work, use `Dockerfile.vercel` with
+     the token as a build-stage `ARG`. Then it should be a separate token if Taskforce issues one, and rotated when the
+     demo ends or if it leaks (IE-66 P2-2).
+2. **Neon**, PG 17, Singapore:
+   - Create `migrator_user` and `server_user` **with SQL as the owner role**, not in the console. Console-made roles may
+     inherit Neon's admin role and lose `server_user`'s limits (FE-148, D-0 confirms).
+   - Run `packages/core/src/db/pg-partman.sql` as the owner role.
+   - Use the **direct** endpoint, not `-pooler`. `DB_OPTIONS` goes as a startup option, and PgBouncer carries
+     `statement_timeout` across clients.
+   - Set our own URL variables with **no query string** (D-053), not Neon's injected ones.
+   - The compute never sleeps, because the reconciler queries every 60 s. Plan Neon's cost for that.
+3. **Redis**: Upstash Fixed 250 MB, Singapore, eviction off, or Redis Cloud if D-0 picks it.
+4. **Tigris**: four buckets (`uploads`, `attachments`, `exports`, `audit`), one access key.
+   - A **CORS rule** on `uploads` and `attachments`: the demo origin, `PUT`, header `content-type`. Run
+     `aws s3api put-bucket-cors` against the Tigris endpoint.
+   - `attachments` public-read for images.
+   - A 2-day expiry lifecycle rule, if supported.
+5. **Env vars** (Function = F, Daemon = D):
+
+| Variable | Where | Value |
+|---|---|---|
+| `NODE_ENV` | F, D | `production` (the image's default; every production check stays on) |
+| `DEMO_MODE` | F, D | `true` |
+| S-158 switch | F, D | off |
+| `PORT` | F | `3000` |
+| `DATABASE_URL` | F, D | Neon direct URL as `server_user`, no query string |
+| `DATABASE_READ_URL` | F, D | the same URL; required (`client.ts:106`) |
+| `MIGRATOR_DATABASE_URL` | D | Neon direct URL as `migrator_user` (start command and D-5) |
+| `DB_SSL_ROOT_CERT` | F, D | `/app/packages/core/certs/<neon-root>.pem`. The image has no system CA bundle, and the file replaces Node's roots (`client.ts:23-33`) |
+| `DB_OPTIONS` | F, D | the api value (F) and the worker-jobs value (D) from infra.md §3 |
+| `DB_POOL_MAX`, `DB_READ_POOL_MAX` | F, D | F: 3 and 2. D: 5 and 2 |
+| `REDIS_URL` | F, D | `rediss://…` |
+| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | F, D | Tigris's region and keys. The api presigns at boot |
+| `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` | F, D | Tigris's endpoint |
+| `S3_BUCKET_UPLOADS`, `S3_BUCKET_ATTACHMENTS` | F, D | bucket names |
+| `FILES_PUBLIC_ORIGIN` | F, D | the public bucket's virtual-hosted origin, **no path** (`config.ts:213`) |
+| `SCANNER` | D | `fake` |
+| `SES_ENDPOINT` | F, D | `https://ses.demo.invalid` |
+| `SES_EVENTS_QUEUE_URL`, `SCAN_RESULTS_QUEUE_URL` | D | `https://demo.invalid/ses-events`, `https://demo.invalid/scan-results` |
+| `SES_CONFIGURATION_SET_TRACKING`, `_NO_TRACKING`, `_TX_TRACKING`, `_TX_NO_TRACKING` | F, D | `pw-demo-tracking` and the rest |
+| `SES_MAX_SEND_RATE` | D | `14` |
+| `MAIL_FROM` | F, D | `donotreply@postwoman-demo.invalid` (never the real sender) |
+| `RECIPIENT_ALLOWLIST` | F, D | `*@example.gov.sg,*@simulator.amazonses.com` |
+| `APP_ORIGIN` | F, D | `https://<project>.vercel.app` |
+| `CONTACT_URL`, `TERMS_URL`, `PRIVACY_URL`, `GUIDE_URL` | F, D | set on purpose (production requires them) |
+| `TRUST_PROXY_HOPS` | F | `1` (D-0 confirms) |
+| `OTP_HMAC_KEY`, `UNSUBSCRIBE_TOKEN_KEYS` | F, D | new random values, demo only |
+
+No KMS or Singpass variables: S-158 off starts the app without them (S-158 acceptance), so the demo needs no placeholder
+ARNs.
+
+## 8. Decided, and what is still open
+
+Decided (D-214 to D-216):
+- Vercel Pro, with D-0 first and §1.4 as the fallback.
+- The owner manages access: no password, no D-7.
+- `.gov.sg` sign-ins only, as `example.gov.sg`.
+- The licence covers the demo.
+- One shared inbox.
+- No D-6.
+- The transactional API on.
+- E14 off.
+- A `vercel.app` address with "Demo" in the title and a banner.
+- A nightly reset at 03:00 SGT.
+- Preview deployments off.
+
+Open: only D-0's results. They decide Upstash or Redis Cloud, whether Tigris needs D-8, and whether the betas hold or §1.4
+applies.
