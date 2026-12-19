@@ -130,373 +130,366 @@ const commits = execFileSync('git', ['log', '-8', '--format=%h%x09%ad%x09%s', '-
 
 const now = new Date().toLocaleString('en-SG', { timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short' });
 
-// ---- markup ----
-const bar = (list, cls = '') =>
-  `<div class="bar ${cls}" role="img" aria-label="${STATES.map(([k, l]) => `${l} ${count(list, k)}`).join(', ')}">${STATES.map(([k]) => {
-    const n = count(list, k);
-    return n ? `<span class="seg s-${k}" style="flex-grow:${n}"></span>` : '';
-  }).join('')}</div>`;
 
-const refLink = (r) => `<a class="ref" href="#${esc(r)}" data-ref="${esc(r)}"><span class="fig">${esc(r)}</span>${titleOf(r) ? ` ${esc(titleOf(r))}` : ''}</a>`;
+// ---- markup: a board in the style of an issue tracker. Columns are states, the sidebar is areas. ----
+const COLS = ['blocked', 'staging', 'progress', 'later', 'done'];
+const COL_LABEL = { blocked: 'Blocked', staging: 'Built, waiting on staging', progress: 'In progress', later: 'Later', done: 'Done' };
 
-const row = (s) => {
-  const w = s.wait;
-  const waiting = s.state !== 'done' && (w.quote || w.note || w.refs.length)
-    ? `<p class="wait"><span class="wait-k">Waiting on</span> ${w.refs.length ? w.refs.map(refLink).join(' ') : ''}${w.owner && !w.refs.length ? '<span class="who">the owner</span>' : ''}${w.owner && w.refs.length ? ' <span class="who">and the owner</span>' : ''}${w.quote ? `<span class="said">Backlog: “${inline(w.quote)}”</span>` : ''}${w.note ? `<span class="said">${inline(w.note)}</span>` : ''}</p>`
-    : '';
-  const search = `${s.id} ${s.title} ${w.quote} ${w.note}`.toLowerCase();
-  return `<li class="story" id="${esc(s.id)}" data-state="${s.state}" data-search="${esc(search)}">
-<span class="fig sid">${esc(s.id)}</span>
-<span class="stitle">${inline(s.title)}</span>
-<span class="tag t-${s.state}">${LABEL[s.state]}</span>
-<span class="pri fig" title="Priority">${esc(s.pri)}</span>
-${waiting}</li>`;
+// Status icons, drawn on a 14px grid in one stroke weight.
+const ICON = {
+  blocked: '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 11 11 3" stroke="currentColor" stroke-width="1.5"/></svg>',
+  staging: '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3a4 4 0 1 1 -4 4h4z" fill="currentColor"/></svg>',
+  progress: '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 3a4 4 0 0 1 0 8z" fill="currentColor"/></svg>',
+  later: '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.2"/></svg>',
+  done: '<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor"/><path d="m4.2 7.2 1.9 1.9 3.8-3.9" fill="none" stroke="var(--color-panel)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
-const area = (a) => {
+const chip = (r) => `<a class="chip" href="#${esc(r)}" data-ref="${esc(r)}">Waits on <span class="fig">${esc(r)}</span> ${esc(titleOf(r))}</a>`;
+
+const card = (s) => {
+  const w = s.wait;
+  const open = s.state !== 'done';
+  const chips = open ? [
+    ...w.refs.map(chip),
+    w.owner ? '<span class="chip chip-owner">Owner</span>' : '',
+  ].join('') : '';
+  // A wait with no story to link to (an owner decision) shows its own words.
+  const reason = open && !w.refs.length && w.quote ? `<p class="reason">${inline(w.quote)}</p>` : '';
+  const tip = open && (w.quote || w.note) ? ` title="${esc(w.quote ? `Backlog: ${w.quote}` : w.note)}"` : '';
+  return `<li class="card" id="${esc(s.id)}" data-state="${s.state}" data-area="${esc(s.epic.code)}" data-search="${esc(`${s.id} ${s.title} ${w.quote} ${w.note}`.toLowerCase())}"${tip}>
+<div class="c-top"><span class="fig sid">${esc(s.id)}</span><span class="fig pri">${esc(s.pri)}</span></div>
+<p class="c-title">${inline(s.title)}</p>
+${chips || reason ? `<div class="c-waits">${chips}</div>${reason}` : ''}
+<p class="c-area">${esc(s.epic.code)} ${esc(s.epic.name)}</p>
+</li>`;
+};
+
+const column = (k) => {
+  const list = mvp.filter((s) => s.state === k);
+  const isDone = k === 'done';
+  return `<section class="col col-${k}" data-col="${k}" aria-labelledby="h-${k}">
+<h2 id="h-${k}" class="col-h"><span class="ic ic-${k}">${ICON[k]}</span>${COL_LABEL[k]}<span class="fig n" data-count>${list.length}</span>${isDone ? '<button type="button" class="show-done" aria-expanded="true" data-js hidden>Hide</button>' : ''}</h2>
+<ul class="cards">${list.map(card).join('\n')}</ul>
+<p class="col-empty" hidden>None</p>
+</section>`;
+};
+
+const areaBtn = (a) => {
   const d = count(a.list, 'done');
   const b = count(a.list, 'blocked');
   const st = count(a.list, 'staging');
-  const p = count(a.list, 'progress');
-  const flags = [b && `${b} blocked`, st && `${st} waiting on staging`, p && `${p} in progress`].filter(Boolean);
-  const open = b || st || p ? ' open data-default-open' : '';
-  return `<details class="area" data-area${open}>
-<summary><span class="acode fig">${esc(a.code)}</span><span class="aname">${esc(a.name)}</span>
-<span class="acount"><span class="fig">${d}</span> of <span class="fig">${a.list.length}</span> done</span>
-${bar(a.list, 'bar-s')}
-<span class="aflags">${flags.map((f) => `<span class="flag">${f}</span>`).join('')}</span></summary>
-<ul class="stories">${[...a.list].sort((x, y) => ORDER[x.state] - ORDER[y.state]).map(row).join('\n')}</ul></details>`;
+  return `<li><button type="button" class="area" data-area="${esc(a.code)}" aria-pressed="false">
+<span class="a-name"><span class="fig a-code">${esc(a.code)}</span>${esc(a.name)}</span>
+<span class="a-n fig">${d}/${a.list.length}</span>
+<span class="meter" role="img" aria-label="${d} of ${a.list.length} done"><span style="width:${pct(d, a.list.length)}%"></span></span>
+${b || st ? `<span class="a-open">${[b && `${b} blocked`, st && `${st} waiting on staging`].filter(Boolean).join(', ')}</span>` : ''}
+</button></li>`;
 };
 
-const nowList = mvp.filter((s) => s.state === 'progress');
-const nowHtml = nowList.length
-  ? `<ul class="now-list">${nowList.map((s) => `<li><a href="#${esc(s.id)}" data-ref="${esc(s.id)}"><span class="fig">${esc(s.id)}</span> ${inline(s.title)}</a></li>`).join('')}</ul>`
-  : '<p class="quiet">Nothing is marked in progress in the backlog right now.</p>';
+const holdsHtml = holdList.map(([r, list]) => `<li><a href="#${esc(r)}" data-ref="${esc(r)}"><span class="fig">${esc(r)}</span> ${esc(titleOf(r))}</a><span class="fig h-n" title="Stories waiting on it">${list.length}</span></li>`).join('');
 
-const holdHtml = holdList.length || ownerTasks.length
-  ? `<ul class="holds">${holdList.map(([r, list]) => `<li><span class="hcount fig">${list.length}</span><div>${refLink(r)}<p class="hby">waiting: ${list.map((s) => `<a href="#${esc(s.id)}" data-ref="${esc(s.id)}" class="fig">${esc(s.id)}</a>`).join(' ')}</p></div></li>`).join('')}
-${ownerTasks.length ? `<li><span class="hcount fig">${ownerTasks.length}</span><div><span class="who-h">The owner’s own tasks</span><p class="hby">held by the owner: ${ownerTasks.map((s) => `<a href="#${esc(s.id)}" data-ref="${esc(s.id)}" class="fig">${esc(s.id)}</a>`).join(' ')}</p></div></li>` : ''}</ul>`
-  : '<p class="quiet">Nothing is waiting on anything.</p>';
-
-const phaseHtml = [
-  ...phases.map((p, i) => `<li class="phase${i === phases.length - 1 ? ' is-now' : ''}"${i === phases.length - 1 ? ' aria-current="step"' : ''}><span class="pn fig">${i + 1}</span><span class="pname">${inline(p.name)}</span>${p.detail ? `<span class="pdetail">${inline(p.detail)}</span>` : ''}${i === phases.length - 1 ? '<span class="pstate">Now</span>' : ''}</li>`),
-  launch ? `<li class="phase is-next"><span class="pn fig">${phases.length + 1}</span><span class="pname">${esc(launch.name)}</span><span class="pdetail">${inline(launch.ids.join(', '))}; ${inline(launch.needs)}</span><span class="pstate">Next</span></li>` : '',
+const nowPhase = phases.at(-1);
+const phaseList = [
+  ...phases.map((p, i) => `<li${i === phases.length - 1 ? ' class="is-now" aria-current="step"' : ''}><span class="fig">${i + 1}</span> ${inline(p.name)}${i === phases.length - 1 ? ' <b>now</b>' : ''}</li>`),
+  launch ? `<li class="is-next"><span class="fig">${phases.length + 1}</span> ${esc(launch.name)} <b>next</b></li>` : '',
 ].join('');
 
-const filterHtml = [['all', 'All', mvp.length], ...STATES.map(([k, l]) => [k, l, count(mvp, k)])].map(([k, l, n]) =>
-  `<label class="seg-opt"><input type="radio" name="state" value="${k}"${k === 'all' ? ' checked' : ''}><span>${k === 'all' ? '' : `<i class="key s-${k}" aria-hidden="true"></i>`}${l} <span class="fig">${n}</span></span></label>`).join('');
-
-const css = `/* Hallmark · shape: app screen · genre: modern-minimal · theme: Coral (deal 1/3, seed project-progress-dashboard-owner-ff4f·6fadd3e3·2026-12-19·r0)
- * nav: a title bar, no links · signature: the area ledger, each bar opening into its stories and what each waits on · states: full, empty (no match, nothing in progress), no script
- * axes: light/grotesk-sans/warm · posture: restrained · modes: light+dark · contrast: pass · copy: verbatim · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, a progress page is bars and lists in any hand; made the waits clickable links to the story they wait on */
-/* Hallmark · answered fonts · one self-contained file that opens offline and pastes into a chat, so General Sans and Geist Mono fall back to the system faces */
-/* Hallmark · waive 26b · no disabled attribute or aria-disabled in the page · the dashboard filters and search are always live, so nothing is ever disabled */
+const DARK = `color-scheme: dark;
+    --color-paper: oklch(17% 0.006 270); --color-panel: oklch(21% 0.007 270); --color-sunk: oklch(19% 0.006 270);
+    --color-ink: oklch(94% 0.004 270); --color-ink-2: oklch(84% 0.006 270); --color-muted: oklch(70% 0.01 270);
+    --color-rule: oklch(28% 0.008 270); --color-rule-2: oklch(35% 0.01 270);
+    --color-accent: oklch(72% 0.13 275); --color-accent-soft: oklch(28% 0.05 275); --color-focus: oklch(72% 0.13 275);
+    --color-blocked: oklch(70% 0.15 25); --color-blocked-soft: oklch(27% 0.05 25);
+    --color-staging: oklch(76% 0.13 60); --color-progress: oklch(82% 0.13 90); --color-later: oklch(65% 0.01 270); --color-done: oklch(72% 0.13 275);
+    --color-flash: oklch(32% 0.05 90);
+    --shadow-card: 0 0 0 1px var(--color-rule);
+`;
+const css = `/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (by request: an issue-tracker board, neutral greys, one indigo)
+ * nav: a top bar and an areas sidebar · signature: the blocked column, each card naming the story it waits on and linking to it · states: full, empty column, no match, no script
+ * axes: light/grotesk-sans/cool · posture: restrained · modes: light+dark · contrast: pass · copy: verbatim · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, a kanban board is a known shape; the owner asked for exactly that, so the waits-on links carry the specificity */
+/* Hallmark · waive 26b · no disabled attribute or aria-disabled in the page · the board filters and search are always live, so nothing is ever disabled */
 :root {
   color-scheme: light dark;
-  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px;
-  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-hero: 3.2rem;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 120ms; --dur-short: 220ms;
-  --color-paper: oklch(97% 0.006 55); --color-paper-2: oklch(94.5% 0.007 55); --color-paper-3: oklch(91.5% 0.009 55);
-  --color-ink: oklch(21% 0.012 38); --color-ink-2: oklch(29% 0.013 40); --color-muted: oklch(47% 0.013 45);
-  --color-rule: oklch(87% 0.009 55); --color-rule-2: oklch(81% 0.011 55);
-  --color-accent-2: oklch(54% 0.165 29); --color-focus: oklch(54% 0.17 30);
-  --color-cotton: oklch(98.8% 0.0045 80); --color-print: oklch(23% 0.012 38);
-  --color-board: oklch(22% 0.011 40); --color-board-type: oklch(96.5% 0.006 70); --color-paid: oklch(55.5% 0.15 33);
-  --color-mark-progress: oklch(47% 0.013 45); --color-mark-blocked: oklch(21% 0.012 38); --color-flash: oklch(93% 0.035 40);
-  --shade: 32% 0.03 50; --lit: 100% 0.005 80;
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px;
+  --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-md: 0.875rem; --text-lg: 1rem; --text-xl: 1.25rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --dur-micro: 120ms;
+  --color-paper: oklch(98.4% 0.002 270); --color-panel: oklch(99.6% 0.001 270); --color-sunk: oklch(96.2% 0.003 270);
+  --color-ink: oklch(23% 0.012 270); --color-ink-2: oklch(36% 0.012 270); --color-muted: oklch(50% 0.012 270);
+  --color-rule: oklch(91.5% 0.004 270); --color-rule-2: oklch(86% 0.006 270);
+  --color-accent: oklch(52% 0.17 275); --color-accent-soft: oklch(94% 0.03 275); --color-focus: oklch(52% 0.17 275);
+  --color-blocked: oklch(55% 0.19 25); --color-blocked-soft: oklch(95.5% 0.025 25);
+  --color-staging: oklch(64% 0.15 60); --color-progress: oklch(74% 0.15 90); --color-later: oklch(62% 0.01 270); --color-done: oklch(52% 0.17 275);
+  --color-flash: oklch(94% 0.04 90);
   --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-outlier: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius-card: 8px; --radius-input: 6px;
-  --edge-stock: inset 0 1px 0 oklch(var(--lit) / 0.9), inset 0 -1px 0 oklch(var(--shade) / 0.07), 0 0 0 0.5px oklch(var(--shade) / 0.22), 0 1px 0 oklch(var(--shade) / 0.12);
-  --cast-stock: 6px 5px 10px -6px oklch(var(--shade) / 0.3);
-  --press-groove: inset 1px 1.5px 2px oklch(var(--shade) / 0.16), inset -1px -1px 0 oklch(var(--lit) / 0.9), 0 0 0 0.5px oklch(var(--shade) / 0.2);
-  --tracking-display: -0.03em; --weight-body: 400;
+  --radius: 6px; --radius-card: 8px;
+  --shadow-card: 0 1px 2px oklch(20% 0.02 270 / 0.06), 0 0 0 1px var(--color-rule);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: oklch(17% 0.01 55); --color-paper-2: oklch(20% 0.01 55); --color-paper-3: oklch(23% 0.011 55);
-    --color-ink: oklch(94% 0.008 60); --color-ink-2: oklch(86% 0.009 58); --color-muted: oklch(72% 0.012 52);
-    --color-rule: oklch(30% 0.01 55); --color-rule-2: oklch(37% 0.012 55);
-    --color-accent-2: oklch(74% 0.13 30); --color-focus: oklch(74% 0.13 30);
-    --color-cotton: oklch(21% 0.01 60); --color-print: oklch(94% 0.008 60);
-    --color-board: oklch(92% 0.008 60); --color-board-type: oklch(19% 0.01 50); --color-paid: oklch(70% 0.13 33);
-    --color-mark-progress: oklch(62% 0.012 52); --color-mark-blocked: oklch(94% 0.008 60); --color-flash: oklch(28% 0.04 40);
-    --edge-stock: inset 0 0 0 1px var(--color-rule); --cast-stock: 0 0 0 0 transparent;
-    --press-groove: inset 0 0 0 1px var(--color-rule); --weight-body: 350;
-  }
+  :root:not([data-theme="light"]) { ${DARK} }
 }
+:root[data-theme="dark"] { ${DARK} }
+:root[data-theme="light"] { color-scheme: light; }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
-html { scroll-padding-top: 120px; scrollbar-color: var(--color-rule-2) var(--color-paper); }
-body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-weight: var(--weight-body); font-size: var(--text-md); line-height: 1.5; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent-2); }
-::selection { background: var(--color-flash); }
+html { scroll-padding-top: 80px; scrollbar-color: var(--color-rule-2) var(--color-paper); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.45; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: var(--color-accent-soft); }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; text-decoration-color: var(--color-rule-2); }
-a:hover { text-decoration-color: var(--color-accent-2); }
-h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: var(--tracking-display); line-height: 1.1; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
-h1 { font-size: var(--text-xl); } h2 { font-size: var(--text-lg); }
-p { margin: 0; text-wrap: pretty; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: break-word; min-width: 0; }
+p { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
-code { font-family: var(--font-outlier); font-size: 0.9em; }
+code { font-family: var(--font-outlier); font-size: 0.92em; }
 button, input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
-.fig { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; font-weight: 400; }
+.fig { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.wrap { max-width: 76rem; margin-inline: auto; padding: var(--space-xl) var(--space-lg) var(--space-2xl); }
-.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs) var(--space-lg); margin-bottom: var(--space-lg); }
-.meta { color: var(--color-muted); font-size: var(--text-sm); }
-.stock { background: var(--color-cotton); color: var(--color-print); border-radius: var(--radius-card); box-shadow: var(--edge-stock), var(--cast-stock); }
-section + section { margin-top: var(--space-xl); }
-.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs) var(--space-md); margin-bottom: var(--space-sm); }
-.sec-head p { color: var(--color-muted); font-size: var(--text-sm); }
 
-/* headline */
-.head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-lg); align-items: start; }
-.score { padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md); }
-.big { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-sm); }
-.big .n { font-family: var(--font-outlier); font-size: var(--text-hero); line-height: 0.9; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-.big .of { font-size: var(--text-lg); color: var(--color-muted); }
-.big .of b { font-weight: 500; color: var(--color-print); }
-.big .pc { margin-left: auto; color: var(--color-paid); font-weight: 600; font-size: var(--text-lg); }
-.phase-now { display: grid; gap: var(--space-2xs); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); }
-.phase-now p { color: var(--color-muted); }
-.phase-now b { color: var(--color-print); font-weight: 500; }
-.now h2, .holding h2, .phase-now h2 { font-size: var(--text-md); letter-spacing: 0; margin-bottom: var(--space-xs); }
-.now-list li + li { margin-top: var(--space-2xs); }
-.quiet { color: var(--color-muted); }
-.holding { padding: var(--space-lg); }
-.holds li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--space-sm); align-items: baseline; padding: var(--space-xs) 0; border-top: 1px solid var(--color-rule); }
-.holds li:first-child { border-top: 0; padding-top: 0; }
-.holds li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-sm); }
-.hcount { font-size: var(--text-lg); line-height: 1.2; color: var(--color-print); }
-.hby { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); }
-.who-h { font-weight: 500; }
+/* top bar */
+.top { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); padding: var(--space-sm) var(--space-lg); background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
+.top h1 { font-size: var(--text-lg); }
+.prog { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); }
+.prog b { color: var(--color-ink); font-weight: 600; }
+.prog .meter { width: 120px; }
+.phase-now { color: var(--color-muted); }
+.phase-now b { color: var(--color-ink); font-weight: 500; }
+.theme { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 32px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule-2); border-radius: var(--radius); background: var(--color-panel); color: var(--color-ink-2); font-size: var(--text-xs); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.theme:hover { background: var(--color-sunk); color: var(--color-ink); }
+.theme:active { transform: translateY(1px); }
+.updated { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
 
-/* bars */
-.bar { display: flex; gap: 2px; height: 14px; border-radius: 3px; overflow: hidden; background: var(--color-paper-3); }
-.bar-s { height: 8px; }
-.seg { display: block; min-width: 3px; }
-.s-done { background: var(--color-paid); }
-.s-staging { background: repeating-linear-gradient(135deg, var(--color-paid) 0 3px, var(--color-cotton) 3px 6px); box-shadow: inset 0 0 0 1px var(--color-paid); }
-.s-progress { background: var(--color-mark-progress); }
-.s-blocked { background: var(--color-mark-blocked); }
-.s-later { background: var(--color-paper-3); box-shadow: inset 0 0 0 1px var(--color-rule-2); }
-.legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
-.legend .fig { color: var(--color-print); }
-.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: var(--space-xs); vertical-align: -1px; }
+/* layout */
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: calc(100vh - 53px); }
+.side { border-right: 1px solid var(--color-rule); padding: var(--space-md) var(--space-sm); display: grid; align-content: start; gap: var(--space-lg); }
+.side h2 { font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); padding: 0 var(--space-xs); margin-bottom: var(--space-2xs); }
+.areas { display: grid; gap: 2px; }
+.side > div, .areas > li, .cards > li, .card, .c-waits { min-width: 0; }
+.area { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-xs); align-items: center; padding: var(--space-xs); border: 0; border-radius: var(--radius); background: transparent; text-align: left; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
+.area:hover { background: var(--color-sunk); }
+.area[aria-pressed="true"] { background: var(--color-accent-soft); }
+.a-name { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a-code { color: var(--color-muted); font-size: var(--text-xs); margin-right: var(--space-xs); }
+.a-n { font-size: var(--text-xs); color: var(--color-muted); }
+.area .meter { grid-column: 1 / -1; }
+.a-open { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--color-blocked); }
+.meter { display: block; height: 3px; border-radius: 2px; background: var(--color-rule); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--color-done); }
+.holds li { display: flex; justify-content: space-between; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xs); font-size: var(--text-sm); border-radius: var(--radius); }
+.holds li:hover { background: var(--color-sunk); }
+.holds a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.holds a .fig { color: var(--color-muted); font-size: var(--text-xs); }
+.h-n { color: var(--color-blocked); font-size: var(--text-xs); font-weight: 600; }
 
 /* toolbar */
-.tools { position: sticky; top: 0; z-index: 10; background: var(--color-paper); padding: var(--space-sm) 0; display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; border-bottom: 1px solid var(--color-rule); }
-.groove { display: flex; flex-wrap: wrap; gap: 2px; padding: var(--space-2xs); border: 0; margin: 0; border-radius: 10px; background: var(--color-paper-2); box-shadow: var(--press-groove); }
-.groove legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.seg-opt { position: relative; }
-.seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.seg-opt > span { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 34px; padding: 0 var(--space-sm); border-radius: 7px; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
-.seg-opt > span .fig { color: inherit; }
-.seg-opt:hover > span { color: var(--color-ink); }
-.seg-opt input:checked + span { background: var(--color-cotton); color: var(--color-print); box-shadow: var(--edge-stock), var(--cast-stock); font-weight: 500; }
-.seg-opt input:focus-visible + span { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.seg-opt input:active + span { transform: translateY(1px); }
-.search { flex: 1 1 14rem; min-width: 0; display: flex; }
-.search input { width: 100%; min-height: 40px; padding: 0 var(--space-sm); border: 1px solid var(--color-muted); border-radius: var(--radius-input); background: var(--color-cotton); font-size: var(--text-md); }
-.search input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+.main { min-width: 0; padding: var(--space-md) var(--space-lg) var(--space-xl); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.toolbar h2 { font-size: var(--text-lg); margin-right: auto; }
+.search input { width: 18rem; max-width: 100%; min-height: 32px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule-2); border-radius: var(--radius); background: var(--color-panel); font-size: var(--text-md); }
 .search input::placeholder { color: var(--color-muted); }
-.result { width: 100%; font-size: var(--text-sm); color: var(--color-muted); min-height: 1lh; }
+.search input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -1px; }
+.note { font-size: var(--text-xs); color: var(--color-muted); width: 100%; min-height: 1lh; }
+.btn-link { border: 0; background: none; padding: 0; color: var(--color-accent); cursor: pointer; font-size: inherit; }
+.btn-link:hover { text-decoration: underline; }
 
-/* areas */
-.areas { margin-top: var(--space-sm); }
-.area { border-bottom: 1px solid var(--color-rule); }
-.area summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 2.75rem minmax(0, 15rem) 7.5rem minmax(6rem, 1fr) minmax(0, 15rem); align-items: center; gap: var(--space-xs) var(--space-md); min-height: 52px; padding: var(--space-xs) var(--space-xs); border-radius: var(--radius-input); }
-.area summary::-webkit-details-marker { display: none; }
-.area summary:hover { background: var(--color-paper-2); }
-.area summary:focus-visible { outline-offset: -2px; }
-.acode { color: var(--color-muted); font-size: var(--text-sm); display: flex; align-items: center; gap: var(--space-xs); }
-.acode::before { content: ""; width: 6px; height: 8px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); transition: transform var(--dur-short) var(--ease-out); }
-.area[open] .acode::before { transform: rotate(90deg); }
-.aname { font-weight: 500; }
-.acount { font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
-.aflags { display: flex; flex-wrap: wrap; gap: var(--space-2xs); justify-content: flex-end; }
-.flag { font-size: var(--text-xs); padding: 2px var(--space-xs); border: 1px solid var(--color-rule-2); border-radius: 4px; color: var(--color-ink-2); white-space: nowrap; }
-.stories { padding: 0 0 var(--space-md) calc(2.75rem + var(--space-md) + var(--space-xs)); }
-.story { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto 1.75rem; gap: var(--space-2xs) var(--space-md); align-items: baseline; padding: var(--space-xs) var(--space-xs); border-top: 1px solid var(--color-rule); border-radius: 4px; scroll-margin-top: 120px; }
-.story:first-child { border-top: 0; }
-.story.flash, .story:target { background: var(--color-flash); }
-.sid { font-size: var(--text-sm); color: var(--color-muted); }
-.pri { font-size: var(--text-xs); color: var(--color-muted); text-align: right; }
-.tag { font-size: var(--text-xs); padding: 2px var(--space-xs); border-radius: 4px; border: 1px solid var(--color-rule-2); color: var(--color-ink-2); white-space: nowrap; justify-self: end; }
-.t-done { border-color: transparent; color: var(--color-muted); }
-.t-blocked { background: var(--color-board); color: var(--color-board-type); border-color: var(--color-board); }
-.t-staging, .t-progress { border-color: var(--color-ink-2); }
-.wait { grid-column: 2 / -1; font-size: var(--text-sm); display: flex; flex-wrap: wrap; gap: 2px var(--space-sm); align-items: baseline; }
-.wait-k { color: var(--color-muted); }
-.ref { font-weight: 500; }
-.ref .fig { font-weight: 400; }
-.who { font-weight: 500; }
-.said { flex-basis: 100%; color: var(--color-muted); overflow-wrap: anywhere; }
-.empty { padding: var(--space-xl) 0; text-align: center; color: var(--color-muted); display: grid; gap: var(--space-sm); justify-items: center; }
-.btn { min-height: 40px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-input); background: var(--color-cotton); color: var(--color-print); box-shadow: var(--edge-stock), var(--cast-stock); cursor: pointer; font-weight: 500; transition: transform var(--dur-micro) var(--ease-out); }
-.btn:hover { transform: translateY(-1px); }
-.btn:active { transform: translateY(1px); }
+/* board */
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 1fr); gap: var(--space-sm); align-items: start; overflow-x: auto; padding-bottom: var(--space-xs); }
+.col { background: var(--color-sunk); border-radius: var(--radius-card); padding: var(--space-xs); min-width: 0; }
+.col-h { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); font-weight: 600; padding: var(--space-2xs) var(--space-xs) var(--space-xs); }
+.col-h .n { color: var(--color-muted); font-weight: 400; }
+.ic { display: inline-flex; }
+.ic-blocked { color: var(--color-blocked); } .ic-staging { color: var(--color-staging); } .ic-progress { color: var(--color-progress); } .ic-later { color: var(--color-later); } .ic-done { color: var(--color-done); }
+.show-done { margin-left: auto; border: 0; background: none; color: var(--color-muted); font-size: var(--text-xs); cursor: pointer; padding: var(--space-2xs) var(--space-xs); border-radius: 4px; }
+.show-done:hover { color: var(--color-ink); background: var(--color-rule); }
+.cards { display: grid; gap: var(--space-xs); }
+.card { background: var(--color-panel); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--space-sm); display: grid; gap: var(--space-xs); scroll-margin: 90px; transition: background-color var(--dur-micro) var(--ease-out); }
+.card.flash { background: var(--color-flash); }
+.c-top { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--color-muted); }
+.c-title { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.c-area { font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-waits { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.c-waits:empty { display: none; }
+.chip { display: inline-flex; gap: var(--space-2xs); align-items: baseline; max-width: 100%; padding: 2px var(--space-xs); border-radius: 4px; font-size: var(--text-xs); background: var(--color-blocked-soft); color: var(--color-blocked); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.chip:hover { text-decoration: underline; }
+.chip-owner { background: var(--color-sunk); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-2); }
+.col-staging .chip { background: var(--color-sunk); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-rule-2); }
+.reason { font-size: var(--text-xs); color: var(--color-blocked); }
+.col-done .card { padding: var(--space-xs) var(--space-sm); gap: 2px; }
+.col-done .c-title { font-weight: 400; color: var(--color-ink-2); }
+.col-empty { font-size: var(--text-sm); color: var(--color-muted); padding: var(--space-xs); }
+.empty { padding: var(--space-xl) 0; text-align: center; color: var(--color-muted); }
 
-/* phases */
-.phases { display: flex; gap: var(--space-xs); overflow-x: auto; padding: 2px 2px var(--space-sm); scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
-.phases:focus-visible { outline-offset: 2px; }
-.phase { flex: 0 0 11.5rem; scroll-snap-align: end; display: grid; grid-template-rows: auto auto 1fr auto; gap: 2px; padding: var(--space-sm); border-top: 3px solid var(--color-paid); background: var(--color-paper-2); border-radius: 0 0 var(--radius-input) var(--radius-input); }
-.pn { font-size: var(--text-xs); color: var(--color-muted); }
-.pname { font-weight: 500; line-height: 1.25; }
-.pdetail { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.4; }
-.pstate { font-size: var(--text-xs); font-weight: 600; margin-top: var(--space-xs); }
-.phase.is-now { background: var(--color-cotton); box-shadow: var(--edge-stock), var(--cast-stock); border-top-color: var(--color-ink); }
-.phase.is-next { background: transparent; border: 1px dashed var(--color-rule-2); border-top: 3px dashed var(--color-rule-2); }
-
-/* commits */
-.commits li { display: grid; grid-template-columns: 5.5rem 7.5rem minmax(0, 1fr); gap: var(--space-md); padding: var(--space-xs) 0; border-top: 1px solid var(--color-rule); font-size: var(--text-sm); }
+/* timeline and commits */
+.below { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-lg); margin-top: var(--space-xl); }
+.below h2 { font-size: var(--text-sm); margin-bottom: var(--space-xs); }
+.phases { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.phases li { font-size: var(--text-xs); padding: var(--space-2xs) var(--space-xs); border-radius: 4px; background: var(--color-sunk); color: var(--color-muted); }
+.phases li .fig { opacity: 0.7; }
+.phases li b { font-weight: 600; }
+.phases .is-now { background: var(--color-accent-soft); color: var(--color-ink); }
+.phases .is-next { background: transparent; box-shadow: inset 0 0 0 1px var(--color-rule-2); color: var(--color-ink-2); }
+.commits li { display: grid; grid-template-columns: 4.5rem 6.5rem minmax(0, 1fr); gap: var(--space-xs); font-size: var(--text-xs); padding: var(--space-2xs) 0; border-top: 1px solid var(--color-rule); }
 .commits li:first-child { border-top: 0; }
-.commits .when, .commits .fig { color: var(--color-muted); }
-.foot { margin-top: var(--space-xl); color: var(--color-muted); font-size: var(--text-sm); max-width: 70ch; }
+.commits .fig, .commits .when { color: var(--color-muted); }
+.commits .subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foot { margin-top: var(--space-lg); font-size: var(--text-xs); color: var(--color-muted); max-width: 80ch; }
 
-@media (max-width: 60rem) {
-  .head { grid-template-columns: minmax(0, 1fr); }
-  .area summary { grid-template-columns: 2.75rem minmax(0, 1fr) auto; }
-  .area summary .bar { grid-column: 2 / -1; }
-  .aflags { grid-column: 2 / -1; justify-content: flex-start; }
-  .aflags:empty { display: none; }
-  .stories { padding-left: 0; }
+@media (max-width: 56rem) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { border-right: 0; border-bottom: 1px solid var(--color-rule); padding: var(--space-sm) var(--space-md); gap: var(--space-sm); }
+  .areas { grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding-bottom: var(--space-2xs); }
+  .area { min-height: 44px; }
+  .a-name { overflow: visible; }
+  .side-holds { display: none; }
+  .main { padding: var(--space-md); }
+  .board { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; }
+  .below { grid-template-columns: minmax(0, 1fr); }
+  .top { padding: var(--space-sm) var(--space-md); }
+  .updated { margin-left: 0; flex: 1 1 auto; }
 }
 @media (max-width: 40rem) {
-  .wrap { padding: var(--space-lg) var(--space-md) var(--space-xl); }
-  .big .n { font-size: 2.6rem; }
-  .tools { position: static; }
-  .groove { width: 100%; }
-  .seg-opt { flex: 1 1 auto; }
-  .seg-opt > span { width: 100%; justify-content: center; }
-  .seg-opt > span { min-height: 40px; }
-  .story { grid-template-columns: 4rem minmax(0, 1fr) auto; }
-  .story .pri { display: none; }
-  .story .t-staging { grid-column: 2; grid-row: 2; justify-self: start; }
-  .wait { grid-column: 1 / -1; }
-  .commits li { grid-template-columns: 5rem minmax(0, 1fr); gap: 2px var(--space-sm); }
-  .commits .when { grid-column: 2; grid-row: 1; }
-  .commits .subj { grid-column: 1 / -1; }
+  .search { width: 100%; } .search input { width: 100%; min-height: 40px; font-size: 1rem; }
+  .commits li { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .commits .when { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }`;
 
-// Filters and search only hide rows that are already in the page; everything reads without script.
+// Area and search filters only hide cards that are already in the page; everything reads without script.
 const js = `(() => {
-  const areas = [...document.querySelectorAll('[data-area]')];
-  const rows = [...document.querySelectorAll('.story')];
+  const cards = [...document.querySelectorAll('.card')];
+  const cols = [...document.querySelectorAll('.col')];
+  const areaBtns = [...document.querySelectorAll('.area')];
   const q = document.getElementById('q');
-  const radios = [...document.querySelectorAll('input[name=state]')];
-  const result = document.getElementById('result');
+  const title = document.getElementById('view-title');
+  const note = document.getElementById('note');
   const empty = document.getElementById('empty');
-  const total = rows.length;
-  const params = () => { try { return new URLSearchParams(location.search); } catch { return new URLSearchParams(); } };
-  const p = params();
-  const start = p.get('state');
-  if (start) radios.forEach((r) => { r.checked = r.value === start; });
-  if (p.get('q')) q.value = p.get('q');
-  function apply(push) {
-    const state = (radios.find((r) => r.checked) || radios[0]).value;
+  const doneBtn = document.querySelector('.show-done');
+  const doneCol = document.querySelector('.col-done');
+  let area = 'all';
+  let showDone = false;
+  try {
+    const p = new URLSearchParams(location.search);
+    if (p.get('area')) area = p.get('area');
+    if (p.get('q')) q.value = p.get('q');
+    showDone = p.get('done') === '1';
+  } catch {}
+  if (!areaBtns.some((b) => b.dataset.area === area)) area = 'all';
+  function save() {
+    try {
+      const u = new URL(location.href);
+      area === 'all' ? u.searchParams.delete('area') : u.searchParams.set('area', area);
+      q.value.trim() ? u.searchParams.set('q', q.value.trim()) : u.searchParams.delete('q');
+      showDone ? u.searchParams.set('done', '1') : u.searchParams.delete('done');
+      history.replaceState(null, '', u);
+    } catch {}
+  }
+  function apply() {
     const term = q.value.trim().toLowerCase();
-    const active = state !== 'all' || term;
     let shown = 0;
-    for (const row of rows) {
-      const ok = (state === 'all' || row.dataset.state === state) && (!term || row.dataset.search.includes(term));
-      row.hidden = !ok;
+    for (const c of cards) {
+      const ok = (area === 'all' || c.dataset.area === area) && (!term || c.dataset.search.includes(term));
+      c.hidden = !ok;
       if (ok) shown++;
     }
-    for (const a of areas) {
-      const any = a.querySelector('.story:not([hidden])');
-      a.hidden = !any;
-      a.open = active ? !!any : a.hasAttribute('data-default-open');
+    const emptyCols = [];
+    for (const col of cols) {
+      const n = col.querySelectorAll('.card:not([hidden])').length;
+      col.querySelector('[data-count]').textContent = n;
+      const isDone = col === doneCol;
+      col.hidden = n === 0 && !isDone;
+      if (n === 0 && !isDone) emptyCols.push(col.querySelector('.col-h').childNodes[1].textContent.trim());
+      col.querySelector('.col-empty').hidden = n > 0 || !isDone;
     }
+    doneCol.querySelector('.cards').hidden = !showDone;
+    doneBtn.textContent = showDone ? 'Hide' : 'Show';
+    doneBtn.setAttribute('aria-expanded', String(showDone));
+    areaBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === area)));
+    const ab = areaBtns.find((b) => b.dataset.area === area);
+    title.textContent = area === 'all' ? 'All areas' : ab.querySelector('.a-name').textContent.trim();
     empty.hidden = shown > 0;
-    result.textContent = active ? shown + ' of ' + total + ' stories shown' : '';
-    if (push) {
-      try {
-        const u = new URL(location.href);
-        state === 'all' ? u.searchParams.delete('state') : u.searchParams.set('state', state);
-        term ? u.searchParams.set('q', q.value.trim()) : u.searchParams.delete('q');
-        history.replaceState(null, '', u);
-      } catch {}
-    }
+    note.textContent = (term ? shown + ' of ' + cards.length + ' stories match. ' : '') + (emptyCols.length ? emptyCols.join(' and ') + (emptyCols.length > 1 ? ' are' : ' is') + ' empty.' : '');
+    save();
   }
-  radios.forEach((r) => r.addEventListener('change', () => apply(true)));
-  q.addEventListener('input', () => apply(true));
+  areaBtns.forEach((b) => b.addEventListener('click', () => { area = area === b.dataset.area && area !== 'all' ? 'all' : b.dataset.area; apply(); }));
+  q.addEventListener('input', apply);
+  q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q.value = ''; apply(); } });
   document.addEventListener('keydown', (e) => { if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
-  q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { q.value = ''; apply(true); } });
-  document.getElementById('clear').addEventListener('click', () => { q.value = ''; radios[0].checked = true; apply(true); q.focus(); });
+  doneBtn.hidden = false;
+  doneBtn.addEventListener('click', () => { showDone = !showDone; apply(); });
+  document.getElementById('clear').addEventListener('click', () => { q.value = ''; area = 'all'; apply(); q.focus(); });
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-ref]');
     if (!a) return;
-    const row = document.getElementById(a.dataset.ref);
-    if (!row) return;
+    const card = document.getElementById(a.dataset.ref);
+    if (!card) return;
     e.preventDefault();
-    if (row.hidden) { q.value = ''; radios[0].checked = true; apply(true); }
-    row.closest('details').open = true;
-    row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    rows.forEach((r) => r.classList.remove('flash'));
-    row.classList.add('flash');
-    row.setAttribute('tabindex', '-1');
-    row.focus({ preventScroll: true });
+    if (card.hidden) { q.value = ''; area = 'all'; }
+    if (card.dataset.state === 'done') showDone = true;
+    apply();
+    card.scrollIntoView({ block: 'center', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    cards.forEach((c) => c.classList.remove('flash'));
+    card.classList.add('flash');
+    card.setAttribute('tabindex', '-1');
+    card.focus({ preventScroll: true });
   });
-  const strip = document.querySelector('.phases');
-  strip.scrollLeft = strip.scrollWidth;
-  document.querySelector('.tools').hidden = false;
-  apply(false);
+  const themeBtn = document.getElementById('theme');
+  const dark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const label = () => { themeBtn.querySelector('span').textContent = dark() ? 'Light mode' : 'Dark mode'; themeBtn.setAttribute('aria-label', dark() ? 'Switch to light mode' : 'Switch to dark mode'); };
+  themeBtn.hidden = false;
+  label();
+  themeBtn.addEventListener('click', () => {
+    const next = dark() ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('pw-dashboard-theme', next); } catch {}
+    label();
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', label);
+  apply();
 })();`;
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Postman rebuild: where it stands</title>
-<meta name="description" content="Progress of the Postman rebuild, generated from the backlog: MVP stories done, what is blocked and on what, the phase timeline and the last commits.">
+<title>Postman rebuild board</title>
+<meta name="description" content="Postman rebuild progress as a board, generated from the backlog: what is blocked and on what, what is built and waiting on staging, and what is done.">
+<script>try { const t = localStorage.getItem('pw-dashboard-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 <style>
 ${css}
-</style></head><body><main class="wrap">
+</style></head><body>
 <header class="top">
-<h1>Postman rebuild: where it stands</h1>
-<p class="meta">Generated ${esc(now)} SGT from backlog.md, tasks.md and git log</p>
+<h1>Postman rebuild</h1>
+<p class="prog"><b class="fig">${done}/${mvp.length}</b> MVP stories done <span class="meter" role="img" aria-label="${pct(done, mvp.length)}% done"><span style="width:${pct(done, mvp.length)}%"></span></span><span class="fig">${pct(done, mvp.length)}%</span></p>
+${nowPhase ? `<p class="phase-now">Now <b>${inline(nowPhase.name)}</b>${launch ? `. Next <b>${esc(launch.name)}</b>, ${inline(launch.needs)}` : ''}</p>` : ''}
+<p class="updated" title="Generated from backlog.md, tasks.md and git log">Updated ${esc(now)} SGT</p>
+<button type="button" class="theme" id="theme" hidden><svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 1.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></svg><span></span></button>
 </header>
-
-<section class="head" aria-label="Summary">
-<div class="score stock">
-<p class="big"><span class="n">${done}</span><span class="of">of <b class="fig">${mvp.length}</b> MVP stories done</span><span class="pc fig">${pct(done, mvp.length)}%</span></p>
-${bar(mvp)}
-<ul class="legend">${STATES.map(([k, l]) => `<li><i class="key s-${k}" aria-hidden="true"></i>${l} <span class="fig">${count(mvp, k)}</span></li>`).join('')}</ul>
-<div class="now"><h2>In progress now</h2>${nowHtml}</div>
-${phases.length ? `<div class="phase-now"><h2>Phase</h2><p>Now: <b>${inline(phases.at(-1).name)}</b>${phases.at(-1).detail ? `, ${inline(phases.at(-1).detail)}` : ''}.</p>${launch ? `<p>Next: <b>${esc(launch.name)}</b>, ${inline(launch.needs)}.</p>` : ''}</div>` : ''}
+<div class="layout">
+<nav class="side" aria-label="Areas">
+<div><h2>Areas</h2><ul class="areas">
+<li><button type="button" class="area" data-area="all" aria-pressed="true"><span class="a-name">All areas</span><span class="a-n fig">${done}/${mvp.length}</span></button></li>
+${areas.map(areaBtn).join('\n')}
+</ul></div>
+${holdList.length ? `<div class="side-holds"><h2>Holding up other stories</h2><ul class="holds">${holdsHtml}</ul></div>` : ''}
+</nav>
+<main class="main">
+<div class="toolbar">
+<h2 id="view-title">All areas</h2>
+<label class="search"><span class="visually-hidden">Search story IDs and titles</span><input id="q" type="search" name="q" placeholder="Search stories (press /)" autocomplete="off" spellcheck="false"></label>
+<p class="note" id="note" role="status" aria-live="polite"></p>
 </div>
-<div class="holding stock"><h2>What the open stories wait on</h2>${holdHtml}</div>
-</section>
-
-<section aria-labelledby="areas-h">
-<div class="sec-head"><h2 id="areas-h">Progress by area</h2><p>MVP is every P0 and P1 story above the cut line, minus dropped and deferred ones.</p></div>
-<div class="tools" hidden>
-<fieldset class="groove"><legend>Show stories that are</legend>${filterHtml}</fieldset>
-<label class="search"><span class="visually-hidden">Search story IDs and titles</span><input id="q" type="search" name="q" placeholder="Search IDs and titles, e.g. S-139 or Singpass (press /)" autocomplete="off" spellcheck="false"></label>
-<p class="result" id="result" role="status" aria-live="polite"></p>
+<div class="board">
+${COLS.map(column).join('\n')}
 </div>
-<div class="areas">
-${areas.map(area).join('\n')}
+<div class="empty" id="empty" hidden><p>No stories match.</p><button type="button" class="btn-link" id="clear">Show all stories</button></div>
+<div class="below">
+<section aria-labelledby="ph-h"><h2 id="ph-h">Phases</h2><ol class="phases">${phaseList}</ol></section>
+<section aria-labelledby="cm-h"><h2 id="cm-h">Recent commits</h2><ol class="commits">${commits.map(([h, d, s]) => `<li><span class="fig">${esc(h)}</span><span class="when">${esc(d)}</span><span class="subj" title="${esc(s)}">${esc(s)}</span></li>`).join('')}</ol></section>
 </div>
-<div class="empty" id="empty" hidden><p>No stories match this filter and search.</p><button type="button" class="btn" id="clear">Show all stories</button></div>
-</section>
-
-<section aria-labelledby="phases-h">
-<div class="sec-head"><h2 id="phases-h">Phases</h2><p>From the top-level headings of tasks.md, oldest first.</p></div>
-<ol class="phases" tabindex="0" aria-labelledby="phases-h">${phaseHtml}</ol>
-</section>
-
-<section aria-labelledby="commits-h">
-<div class="sec-head"><h2 id="commits-h">Last commits</h2></div>
-<ol class="commits">${commits.map(([h, d, s]) => `<li><span class="fig">${esc(h)}</span><span class="when">${esc(d)}</span><span class="subj">${esc(s)}</span></li>`).join('')}</ol>
-</section>
-
-<p class="foot">States come from each story’s status cell. Built, waiting on staging: the work is done locally and needs the AWS staging stack or a production service. Blocked: the status names something it needs, ${launch ? `the story is in the ${esc(launch.name.toLowerCase())} that tasks.md says ${esc(launch.needs)}, ` : ''}or the owner holds it. Text marked Backlog is quoted from the story’s status cell; the rest comes from tasks.md or the owner column.</p>
+<p class="foot">MVP is every P0 and P1 story above the cut line, minus dropped and deferred ones. Blocked: the status names something it needs${launch ? `, the story is in the ${esc(launch.name.toLowerCase())} that tasks.md says ${esc(launch.needs)},` : ''} or the owner holds it. Built, waiting on staging: done locally, needs the AWS staging stack or a production service. Hover a card for the backlog’s own words. Phases are the top-level headings of tasks.md.</p>
 </main>
+</div>
 <script>
 ${js}
 </script>
