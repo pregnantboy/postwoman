@@ -1,6 +1,6 @@
 # Postwoman infrastructure (AWS)
 
-Owner: infra-expert. Status: **v0.37 (draft): IE-61 docs half done (§1.5 item 11): export 6.6 MB, CSP clean, 404 and `/api/keys/#rotate` resolve; the directory-index function now leaves paths with an extension alone; every non-`_next/static` file uploads as `max-age=0, must-revalidate` (RSC `.txt` payloads, images); §13 key life corrected to 6 months.** v0.36 was ** wave 3 as built at 214eb870 (IE-61 landing half, IE-62): §1.2 (17) all budgets pass, home JS 148.4 of 150 (1.6 kB left), postie SVGs measured; §13 wave 3 checklist rewritten as built (protected-email WAF rule and alarms dropped, no `upload_scan_wait_ms`, no counter job, per-distribution CloudFront alarms); `GUIDE_URL` and the guide go live before the first prod api deploy (PM ruling, D-206); `docs-deploy` trust in §4.2.** v0.35 was **Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-review with ADR 0006 closed at 11d46e4, no open disagreements: two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `unlock` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
+Owner: infra-expert. Status: **v0.38 (draft): D-209: one approver for key changes; `keys-<tier>` keeps a required reviewer with "Prevent self-review" off; `BreakGlass`, `CloseAccount` and `pw-keys-alerts` on-call are the owner's (§1.6, §4.1, Q-I21).** v0.37 was **IE-61 docs half done (§1.5 item 11): export 6.6 MB, CSP clean, 404 and `/api/keys/#rotate` resolve; the directory-index function now leaves paths with an extension alone; every non-`_next/static` file uploads as `max-age=0, must-revalidate` (RSC `.txt` payloads, images); §13 key life corrected to 6 months.** v0.36 was ** wave 3 as built at 214eb870 (IE-61 landing half, IE-62): §1.2 (17) all budgets pass, home JS 148.4 of 150 (1.6 kB left), postie SVGs measured; §13 wave 3 checklist rewritten as built (protected-email WAF rule and alarms dropped, no `upload_scan_wait_ms`, no counter job, per-distribution CloudFront alarms); `GUIDE_URL` and the guide go live before the first prod api deploy (PM ruling, D-206); `docs-deploy` trust in §4.2.** v0.35 was **Singpass-verified email, §1.6 (IE-63, D-177, D-178, D-179), cross-review with ADR 0006 closed at 11d46e4, no open disagreements: two key accounts, KMS `msg` and HMAC `nric-mac` keys, two-person key changes through CI, decrypt and key-change alarms in the key account, `unlock` service behind ALB path rules, Singpass egress, raw NRIC upload rules, cost and failure cases; §1.5 item 7 superseded** v0.34 was ** wave 3 infra as ruled in D-164 (§1.5, §13): no GuardDuty plan on `uploads`, uploads kept, BCC option (B), unlock page a separate entry, landing a lazy chunk, docs on S3 + CloudFront.** v0.33 was **P0 wave 3 infra note (IE-58, §1.5, §13), drafted before SA-66..SA-68: CloudFront for uploaded images and the docs site only, GuardDuty scan on both upload prefixes, unlock WAF rule, system emails inside the D-155 (4a) reserve; wave 3 budget baseline (IE-60, §1.2 (16)).** v0.32 was **P0 wave 2 as built at 7f84e08: final budgets all green (IE-57, §1.2 (15)); §13 wave 2 Pulumi checklist as built.** v0.31 was **P0 wave 2 infra note (IE-53, §1.4, §13), drafted before SA-59..SA-61; wave 1 as built in §13 (IE-52); wave 2 budget baseline (IE-55, §1.2 (13)); WAF 8 KB body rules found (§1.4 item 1).** v0.30 was **P0 wave 1 infra as ruled in D-147: unsubscribe page is plain HTML from the api, one URL `/unsubscribe?t=` (§1.2 (11), §1.3, §13).** v0.29 was **IE-49 budget baseline; IE-47 draft.** v0.28 was **IE-46 infra.md in step with S-132 + S-033 as built at 634c01a; nothing new for Pulumi (§13).** v0.27 was **IE-45 final S-132 budgets at 634c01a (after FE-86), all pass (§1.2 (10)).** v0.26 was the same at eda32a7. v0.25 was **IE-44 citizen email pass; SA-49 agreed with IE-41 (§1.2 (9)).** v0.24 was **IE-42 S-033 cross-review: `data:` out of the preview CSP, `images_dropped` metric proposed (§7.1).** v0.23 was **S-132 + S-033: preview `img-src` narrowed (IE-41) and the S-132 budget baseline (IE-43), §1.2 (9).** v0.22 was **Build v4 as built, IE-39 closed at final HEAD de4d079 (IE-39, IE-40): final D-075 budgets on every route (§1.2 (7)); WAF rate rules sized for shared government egress IPs (§1, Q-I18).** v0.20 was §1.2 (7) D-121 editor on first use measured (FE-75 part B); D-127 `img-src` adds the five allowed image hosts. v0.19 was §1.2 measured on the Envelope foundation (IE-36, IE-37, FE-73 at 09765c9). v0.18 was §1.2 checked against the Envelope DESIGN.md (IE-33): one font family, the page texture. v0.17 was §1.2 front-end delivery constraints for the redesign (IE-31, ruled in D-111). v0.15 was **Sprint 6 as built (IE-30, code at 16a16a5): sender identity `mail.postman.gov.sg` shared with legacy (D-099, §6), SES event path and contract (§6.1, §6.2), send and ingest metrics (§7.1), send-path config (§9.1), 500k staging runbook (§9.2), Sprint 6 Pulumi checklist (§13).** v0.14 was the spec before code (IE-25). Checked against:
 - `decisions.md` D-001..D-052;
 - `backlog.md` v1.0;
 - `architecture.md` v3 and ADR 0001 (BullMQ Pro);
@@ -1618,7 +1618,7 @@ may exclude `kms.amazonaws.com`.
   (`docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html`). Keep the root email and phone number valid: AWS
   Support recovers an unmanageable KMS key only after confirming through the root user's phone (same page).
 
-  Humans get `ReadOnly` there, plus the existing two-person `BreakGlass` (§4.1).
+  Humans get `ReadOnly` there, plus `BreakGlass` (§4.1: owner only, alarmed, D-209).
 - **Two keys per environment.** Both are single-Region in `ap-southeast-1`, with AWS-generated material. Names follow
   ADR 0006 §5:
 
@@ -1695,20 +1695,24 @@ may exclude `kms.amazonaws.com`.
   doesn't match (`docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html`, "IAM role
   principals").
   - If Pulumi replaces `worker-jobs` or `unlock`, imports or opens fail with `AccessDenied` until the key policy is
-    re-applied, which takes two people.
+    re-applied through CI, which takes the owner's approval of a `keys` run.
   - So give both roles `protect: true`, and make `pulumi preview` in CI fail on any replacement of them.
-- **Two-person approval for key changes.** AWS has nothing built in for KMS: Multi-party approval in Organizations
-  covers AWS Backup and Payment Cryptography only (`docs.aws.amazon.com/mpa/latest/userguide/what-is.html`). So:
+- **One approver for key changes (D-209, changes D-178).** AWS has nothing built in for KMS: Multi-party approval in
+  Organizations covers AWS Backup and Payment Cryptography only (`docs.aws.amazon.com/mpa/latest/userguide/what-is.html`).
+  D-178 asked for two people on every key change. Only one person has approve rights on the repo, so D-209 drops that.
+  The rest stays:
   1. **One CI-only project.** Every resource in the key accounts lives in one Pulumi project, `keys`. Only the CI role
      `keys-deploy-<tier>` applies it, and that role trusts GitHub OIDC
      `sub = repo:pregnantboy/postwoman:environment:keys-<tier>`.
   2. **The GitHub gate.** The GitHub Environment `keys-<tier>`:
-     - requires a reviewer, with **"Prevent self-review"** on;
-     - accepts `main` only, with no admin bypass;
-     - sits behind `main`, which needs an approving PR review.
+     - requires a reviewer, with **"Prevent self-review" off**, so the owner approves their own run. It is a deliberate
+       confirm step, not a second person;
+     - accepts `main` only, with no admin bypass.
 
-     So two people see every change. **This needs a second human with approve rights** (Q-I21; the PM has asked the
-     human).
+     **What is lost:** one stolen owner login (GitHub plus its MFA) can merge to `main`, approve the `keys` run and
+     change the key policy. Nothing stops it in advance. What still holds: the change can only go through `main` and CI,
+     it is in git history, and it pages `pw-keys-alerts` (item 5) from the key account, where nobody in the app account
+     can mute it. The owner accepted this in D-209.
   3. **The SCP.** An SCP on both key accounts denies these actions to every principal except `keys-deploy-<tier>` and
      `BreakGlass`:
      - `kms:PutKeyPolicy`, `CreateGrant`, `DisableKey`, `DisableKeyRotation`, `CreateAlias`, `UpdateAlias`,
@@ -1718,9 +1722,9 @@ may exclude `kms.amazonaws.com`.
 
      It denies `kms:ScheduleKeyDeletion` to everyone. SCPs bind every principal in a member account.
   4. **This differs from §4.2,** where the human may run `pulumi up` for prod by hand. Nobody runs `keys` by hand. The
-     human's only route outside CI is `BreakGlass`, which is already two-person and alarmed.
+     human's only route outside CI is `BreakGlass`, which is owner only and alarmed (D-209).
   5. **Every change alerts** (item b), including changes made through `BreakGlass`.
-  6. **What it doesn't cover.** Two-person approval guards the key policy, not who can run code as the `unlock` role.
+  6. **What it doesn't cover.** The `keys` gate guards the key policy, not who can run code as the `unlock` role.
      Anyone who can deploy a task definition with that role through `gha-deploy-prod` (reviewer required, §4.2) can
      decrypt. That is inside D-178's trusted-operator model, but it is the real boundary.
   7. **Bootstrap.** The SCP denies IAM writes, so it is attached last. Once per key account, the human creates the
@@ -1734,10 +1738,10 @@ may exclude `kms.amazonaws.com`.
 - **Deletion protection, every route.**
   - `ScheduleKeyDeletion` is denied in the key policy and in the SCP.
   - **`DisableKey` stays possible for `BreakGlass` only** (SCP), and it alarms. It is the one fast kill switch if
-    `unlock` or its role is compromised: disabling is reversible, while a policy change needs two people through CI.
+    `unlock` or its role is compromised: disabling is reversible, while a policy change has to go through CI.
     ADR 0006 §5 proposed a key-policy deny here; that is review point R2.
   - Account closure would delete the keys after the post-closure period. Root credentials are removed, and
-    `organizations:CloseAccount` in the management account belongs to `BreakGlass` only (Q-I21).
+    `organizations:CloseAccount` in the management account belongs to `BreakGlass` only, held by the owner (D-209).
   - Pulumi: `protect: true` and `retainOnDelete: true` on both keys.
   - **Imported key material is rejected.** It would allow an escrow copy, but we would then guard that copy for ever.
     AWS-generated material can't be exported, so these controls are the backup.
@@ -1798,7 +1802,7 @@ may exclude `kms.amazonaws.com`.
   can be opened (2 years, ADR 0006 §7) plus a year for complaints. Move to Glacier Deep Archive after 90 days.
 - **Alarms in the key account.**
   - Each alarm is a metric filter on `pw-keys-trail` feeding namespace `Postwoman/Keys`.
-  - Each posts to SNS `pw-keys-alerts` in that account, which emails the security on-call (Q-I21) and posts to the ops
+  - Each posts to SNS `pw-keys-alerts` in that account, which emails the security on-call (the owner, D-209) and posts to the ops
     Slack channel through Amazon Q Developer in chat applications.
   - The topic lives in the key account, so nobody in the app account can mute it.
   - Missing data is not breaching except where noted.
@@ -2219,7 +2223,7 @@ the DB with personal credentials issued by the human, never the app users' passw
 | `ReadOnly` | yes | yes | yes (no S3 object or DB data access) |
 | `Developer` | broad | deploy + logs | — |
 | `Operator` | — | yes | time-bound with approval: scale services, run `migrate`, open a DB session |
-| `BreakGlass` | — | — | admin, alarmed, two-person rule |
+| `BreakGlass` | — | — | admin, alarmed, owner only (D-209: one human, so no two-person rule) |
 
 - Prod data access is logged by CloudTrail and by the SSM session log.
 
@@ -3511,7 +3515,7 @@ The human writes the IaC (D-018). These are requirements and suggestions, not co
      4. Check: as `unlock_user`, `SELECT 1 FROM singpass_messages LIMIT 1` works, and `SELECT 1 FROM import_rows`
         fails with permission denied.
   2. New Pulumi project **`keys`**, applied only by CI role `keys-deploy-<tier>` through GitHub Environment
-     `keys-<tier>` (required reviewer, prevent self-review). It holds both keys per environment with the §1.6 a key
+     `keys-<tier>` (required reviewer, "Prevent self-review" off, D-209). It holds both keys per environment with the §1.6 a key
      policies, `protect: true` and `retainOnDelete: true`; the trail, log group `pw-keys-trail`, metric filters,
      alarms and SNS `pw-keys-alerts` (§1.6 b).
   3. App accounts: `kms` interface endpoint (staging, prod); `unlock` service, target group, ALB listener rule
@@ -3585,7 +3589,7 @@ PM-tracked IDs are in brackets. Withdrawn items keep their number.
 | Q-I19 | *Answered (D-163):* CloudFront in front of officer-uploaded email images (`files.<app hostname>`) and the docs site (`guide.<app hostname>`) is accepted, including edge caching outside Singapore and `us-east-1` certificates and metrics. Both hostnames join Q-009 | — |
 | Q-I18 | How many officers reach Postwoman from one public IP (GSIB or agency internet gateways, proxies, virtual-desktop egress), and do those gateways keep the client IP in `X-Forwarded-For`? IE-40 assumes up to about 100 busy officers behind one IP and keys on the source IP only (a forwarded header can be spoofed) | Sizes the site-wide per-IP WAF rule (§1, limit 50,000 per 5 min). Too low blocks a whole agency mid-campaign; the Count-mode period in prod measures it before Block |
 | Q-I20 (D-178) | Does the landing zone's organization trail log KMS events in the app and key accounts (no `ExcludeManagementEventSources`), and may the key accounts' own trail be their first copy? Retention of the key-account trail: 7 years proposed (Q-I8) | Decrypt audit; cost (§1.6 f) |
-| Q-I21 (D-178) | Who holds `organizations:CloseAccount` and `BreakGlass` in the management account, who is the security on-call for `pw-keys-alerts`, and who is the second approver for GitHub Environment `keys-<tier>`? | Key deletion by account closure; two-person rule (§1.6 a, b) |
+| Q-I21 (D-178) | ~~Who holds `organizations:CloseAccount` and `BreakGlass` in the management account, who is the security on-call for `pw-keys-alerts`, and who is the second approver for GitHub Environment `keys-<tier>`?~~ **Answered by D-209:** the owner holds all three; no second approver, "Prevent self-review" off | Key deletion by account closure; key-change approval (§1.6 a, b) |
 | Q-I22 (D-178, D-188) | *Recommended (ADR 0006 §6a):* the human creates `unlock_user` (`SELECT` on `singpass_messages` and `campaigns`; column-level `UPDATE (first_opened_at)` on `singpass_messages`; nothing else) and its secret `postwoman/<env>/unlock/database-url` | Keeps `unlock`'s DB login from rewriting ciphertexts, MACs or officer data (§1.6 c) |
 
 ## 15. Review log
