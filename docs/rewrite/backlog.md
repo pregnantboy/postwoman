@@ -207,6 +207,19 @@ onboarding (B1). Launch does not wait for this epic (D-187); B2 (Singpass cannot
 
 ---
 
+## E15 Vercel demo for testers (D-212, D-214 to D-218; not MVP)
+
+Design: `docs/rewrite/notes/system-architect-demo-vercel.md` (SA-72, 827bb03a). The owner sets up every account and runs every deploy (D-218); agents write code, config and setup notes only.
+
+| ID | Story | Acceptance criteria | Pri | Owner | Scope | Status |
+|---|---|---|---|---|---|---|
+| S-159 | Demo spike files (design D-0) | `vercel.json` (Function, Daemon, `sin1`, previews off), the Neon root PEM in `packages/core/certs/`, `Dockerfile.vercel` only if needed, and a step-by-step setup and pass/fail checklist the owner runs (design §6 D-0, §7) | P1 | FE + Human | config files and a checklist | todo |
+| S-160 | `DEMO_MODE` config (design D-1) | Five check changes and the guards in design §6 D-1; every relaxed check stays strict with `DEMO_MODE` off (tests both ways); refuses on ECS, without the Vercel signal, or with S-158 on | P1 | FE | `config.ts`, tests | todo |
+| S-161 | Demo email transport (design D-2) | Fake SES moves into `packages/core/src/demo`; the two factories pick it under `DEMO_MODE`; one shared real-client builder throws under `DEMO_MODE` (test allows exactly one `new SESv2Client`); outbox in Redis | P1 | FE | core demo module, two factories, one call site | todo |
+| S-162 | Redis-list SQS stand-in (design D-3) | Both consumers run unchanged on it under `DEMO_MODE`; one blocking connection per loop; events int test passes through it | P1 | FE | worker `main.ts`, small module | todo |
+| S-163 | Demo screens (design D-4) | Banner on every page, `/demo/inbox` in a sandboxed iframe, OTP code on the login page, `example.gov.sg` and simulator hints; routes exist only under `DEMO_MODE`; axe clean at 1280 and 320 | P1 | FE (UX check) | two api routes, one page, login addition, banner | todo |
+| S-164 | Nightly reset and demo seed (design D-5) | 03:00 SGT: truncate as `migrator_user` (read from `MIGRATOR_DATABASE_URL` only under `DEMO_MODE`), `FLUSHDB`, exit; 3 attempts; demo seed after restart | P1 | FE | one job, one seed script | todo |
+
 ## Below the cut line (E12, post-MVP)
 
 | ID | Story | Pri | Notes |
