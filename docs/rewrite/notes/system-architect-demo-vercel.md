@@ -350,7 +350,39 @@ Each story lists its scope as files. Stories that touch production code paths sa
 - `vercel.json`: the Function with `PORT=3000` and the Daemon with its `command` (§1.2), region `sin1`, previews off;
 - `packages/core/certs/<neon-root>.pem`: the root Neon's certificate chains to, found with
   `openssl s_client -starttls postgres -connect <host>:5432 -showcerts`;
-- maybe `Dockerfile.vercel` (§7 step 1).
+- `Dockerfile.vercel` (§7 step 1): a copy of the `Dockerfile` that takes the token as a build-stage `ARG`. Vercel passes
+  env vars to image builds "as build arguments" (docs `daemons/config-reference`, `entrypoint`), and its docs never mention
+  BuildKit secret mounts. The name also makes Vercel pick the Container preset over any detected framework (docs
+  `functions/runtimes/container`).
+
+What the Vercel docs show for `vercel.json` (read 2026-12-20):
+- **Function from the Dockerfile:** no `vercel.json` key. The project uses the Container preset (from `Dockerfile.vercel`, or
+  `vercel project update --framework container`). `PORT` is a project env var, not a `vercel.json` field.
+- **Region:** top-level `"regions": ["sin1"]` covers Functions only. A Daemon's region is the key in its `instances`.
+- **Daemon:** top-level `daemons.<name>` with `root` and `entrypoint` (required), `instances` (required, per region),
+  `command` (a string array, not run through a shell), `resources.requests.memory` (`"1Gi"` to `"8Gi"`, default `"2Gi"`) and
+  `terminationGracePeriodSeconds` (default 30). Vercel rejects any other field.
+- **Previews off:** `git.deploymentEnabled` takes branch patterns. A branch matching several rules deploys if any rule is
+  `true`, so `{ "**": false, "main": true }` builds `main` only.
+
+Sketch (fullstack-engineer owns the real file):
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
+  "daemons": {
+    "worker": {
+      "root": "./",
+      "entrypoint": "Dockerfile.vercel",
+      "command": ["sh", "-c", "<the §1.2 start command>"],
+      "instances": { "sin1": 1 },
+      "resources": { "requests": { "memory": "2Gi" } }
+    }
+  }
+}
+```
 
 **Pass or fail tests.** Don't approve the Vercel path until each one passes (D-215 (5), IE-66 P1-4, FE-148):
 
@@ -358,8 +390,9 @@ Each story lists its scope as files. Stories that touch production code paths sa
 |---|---|
 | Betas | Function and Daemon deploy with region Singapore, read back from the deployment. Confirm the Pro quota on the owner's actual plan |
 | Daemon lifecycle | It restarts after `process.exit(0)`. `SIGTERM` reaches Node (with `exec`) |
-| Positive Vercel signal | Which env variable Vercel sets in both the Function and the Daemon (for example `VERCEL`), for D-1's guard 4 |
-| Build | The existing `Dockerfile` builds on Vercel unchanged. That needs the secret mount, the cache mounts the offline install relies on (`Dockerfile:25-26`, `:32-34`), and an image size within Vercel's limit. A missing secret fails the build with a 401 (closed), never a leak |
+| Positive Vercel signal | `VERCEL_REGION` is present in both the Function and the Daemon. The Daemons docs say Vercel sets it on each instance and ignores a user-defined value; the system env docs list it at runtime. `VERCEL=1` needs system env vars exposed, so it is the weaker choice |
+| Build | `Dockerfile.vercel` builds for both the Function and the Daemon, with the token as a build arg. Also: the cache mounts the offline install relies on (`Dockerfile:25-26`, `:32-34`), the image size limit, and that `root: "./"` for the Daemon doesn't clash with the project's output directory (the docs say a daemon's root may not be the output directory). A missing token fails the build with a 401 (closed) |
+| `vercel.json` | `sin1` is accepted as a Daemon `instances` key. `{ "**": false, "main": true }` builds `main` only, including branches with `/` in the name |
 | Neon | `CREATE EXTENSION pg_partman` and `pg-partman.sql` work. The direct endpoint accepts `options` (`SHOW statement_timeout` after connecting with one). The project is in Singapore. TLS verifies with the committed PEM |
 | Redis | A 1,000-row run through BullMQ Pro groups works. `INFO commandstats` diffed over 10 idle minutes. Open connections counted with one Function instance plus the Daemon, then with three. `FLUSHDB` allowed. Eviction off |
 | Tigris | `PutObjectTagging` then `GetObjectTagging` work. A presigned PUT one byte longer than signed gets 403. A browser preflight from the demo origin passes. Path-style requests work. An anonymous GET on the public bucket's virtual-hosted URL (`https://<bucket>.<endpoint>`, no path) works. A lifecycle expiry rule is accepted |
@@ -397,7 +430,7 @@ Production path: `config.ts` rules.
 
   Three guards:
   1. refuse when `ECS_CONTAINER_METADATA_URI_V4` is set;
-  2. require the Vercel signal D-0 names;
+  2. require `VERCEL_REGION` (D-0 confirms it is set in both the Function and the Daemon);
   3. refuse when S-158 is on.
 
   The configuration-set names, queue URLs and seed need no code; they run on env values (D-216 (1)).
@@ -478,9 +511,10 @@ keeps its rows, a second migrate applies nothing, and the seed runs again cleanl
 1. **Vercel Pro project** from the repo:
    - previews off, region `sin1`;
    - `vercel.json` from D-0;
-   - the BullMQ Pro token as a build variable. If D-0 shows the secret mount doesn't work, use `Dockerfile.vercel` with
-     the token as a build-stage `ARG`. Then it should be a separate token if Taskforce issues one, and rotated when the
-     demo ends or if it leaks (IE-66 P2-2).
+   - the BullMQ Pro token as a project env var named `NPM_TASKFORCESH_TOKEN`; no `vercel.json` entry. Vercel passes it to
+     `Dockerfile.vercel` as a build arg. A project env var is also visible at runtime, so IE-66 P2-2's conditions apply: a
+     separate token if Taskforce issues one, rotated when the demo ends or if it leaks.
+   - `PORT=3000` as a project env var (the Daemon ignores it).
 2. **Neon**, PG 17, Singapore:
    - Create `migrator_user` and `server_user` **with SQL as the owner role**, not in the console. Console-made roles may
      inherit Neon's admin role and lose `server_user`'s limits (FE-148, D-0 confirms).
