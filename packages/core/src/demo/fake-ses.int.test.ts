@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { afterAll, expect, it } from 'vitest';
-import { startElasticMq } from './elasticmq.js';
+import { startElasticMq } from '@postwoman/testkit';
 import { createFakeSes } from './fake-ses.js';
 
 const mq = await startElasticMq();

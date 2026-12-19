@@ -21,6 +21,8 @@ export {
   type UploadSource,
   type Uploads,
 } from './providers/index.js';
+// The Vercel demo's transport and the fake SES it shares code with (S-161); the fake still serves compose and tests.
+export { createDemoSes, createFakeSes, DEMO_MAIL_KEY, DEMO_SES_EVENTS_KEY, demoOtpKey, sesEvents, type DemoMail, type FakeSesStats, type SesSender, type StoredMessage } from './demo/index.js';
 export { createDb, createWriterDb, withTx, type Db, type DbWriter } from './db/index.js';
 // Not in db/index.ts: schema files import that, and drizzle-kit can't load migrate.ts's top-level await.
 export { runMigrations } from './db/migrate.js';

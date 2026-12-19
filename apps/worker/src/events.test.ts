@@ -1,6 +1,5 @@
 import type { Message, SQSClient } from '@aws-sdk/client-sqs';
-import type { DbWriter, JobsQueue } from '@postwoman/core';
-import { sesEvents } from '@postwoman/testkit';
+import { sesEvents, type DbWriter, type JobsQueue } from '@postwoman/core';
 import { pino } from 'pino';
 import { expect, it } from 'vitest';
 import { handleBatch } from './events.js';

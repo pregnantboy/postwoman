@@ -1,4 +1,5 @@
-import { sesEvents, startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { sesEvents } from '../demo/index.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, type SendQueue } from '../index.js';
 import { applyEvents, finishIfDone, finishRun, haltIfOver, materialise, parseSesEvent, redact, resumeCampaign, runStatus, stopCampaign, stopRun } from './index.js';

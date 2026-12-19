@@ -1,4 +1,4 @@
-import { sesEvents, type StoredMessage } from '@postwoman/testkit';
+import { sesEvents, type StoredMessage } from '../demo/index.js';
 import { describe, expect, it } from 'vitest';
 import { nextStatus, parseSesEvent } from './events.js';
 

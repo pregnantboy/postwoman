@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { createFakeSes, startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { startPostgres, type TestPostgres } from '@postwoman/testkit';
+import { createFakeSes } from '../demo/index.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, createWriterDb, runMigrations, suppression, type DbWriter, type SendQueue } from '../index.js';
 import { createCampaignSes, finishIfDone, finishRun, materialise, sendChunk, stopRun, type SendDeps } from './index.js';
@@ -353,7 +354,7 @@ describe('send processor', () => {
     const { run } = await running(1);
     const silent = createServer(() => undefined).listen(0); // accepts, reads, never answers
     try {
-      const ses = createCampaignSes({ SES_ENDPOINT: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`, SEND_JOB_CONCURRENCY: 1, SEND_INFLIGHT_PER_JOB: 1 }, 300);
+      const ses = createCampaignSes({ SES_ENDPOINT: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`, SEND_JOB_CONCURRENCY: 1, SEND_INFLIGHT_PER_JOB: 1 }, undefined, 300);
       const t0 = Date.now();
       const result = await sendChunk(deps({ ses, inflight: 1 }), { runId: run, chunkNo: 0, lastAttempt: true });
       expect(result).toEqual({ classes: { ambiguous: 1 }, stop: null, finished: true, imagesDropped: 0 });

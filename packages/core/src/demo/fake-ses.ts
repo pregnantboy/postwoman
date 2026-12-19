@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
+// Moved from packages/testkit (S-161, D-216 (2)): the Vercel demo's transport (./transport.ts) reuses its message
+// mapping and sesEvents in production, which installs no dev dependencies.
 // Local SES v2 stand-in (FE-5, infra.md §12): accepts SendEmail, stores messages in memory and lists
 // them. FE-53 (S-060): when a ConfigurationSetName is sent it publishes SES events (event-publishing JSON, as
 // SNS raw delivery puts them on SQS) to `eventsQueueUrl`; simulator-style recipients produce Bounce, Complaint
@@ -23,7 +25,7 @@ export interface StoredMessage {
   configurationSet?: string;
 }
 
-interface SendEmailRequest {
+export interface SendEmailRequest {
   FromEmailAddress?: string;
   Destination?: { ToAddresses?: string[]; CcAddresses?: string[]; BccAddresses?: string[] };
   ReplyToAddresses?: string[];
@@ -151,27 +153,12 @@ export function createFakeSes(options: FakeSesOptions = {}): {
   });
 
   function sendEmail(body: SendEmailRequest, res: ServerResponse) {
-    const simple = body.Content?.Simple;
-    if (!simple) {
+    const message = storedMessage(body);
+    if (!message) {
       // Real SES error shape: x-amzn-ErrorType header plus { message }.
       res.setHeader('x-amzn-ErrorType', 'BadRequestException');
       return json(res, 400, { message: 'fake SES supports Content.Simple only' });
     }
-    const message: StoredMessage = {
-      messageId: randomUUID(),
-      receivedAt: new Date().toISOString(),
-      from: body.FromEmailAddress,
-      to: body.Destination?.ToAddresses ?? [],
-      cc: body.Destination?.CcAddresses ?? [],
-      bcc: body.Destination?.BccAddresses ?? [],
-      replyTo: body.ReplyToAddresses ?? [],
-      subject: simple.Subject?.Data,
-      html: simple.Body?.Html?.Data,
-      text: simple.Body?.Text?.Data,
-      headers: simple.Headers ?? [],
-      tags: body.EmailTags ?? [],
-      configurationSet: body.ConfigurationSetName,
-    };
     messages.unshift(message);
     messages.length = Math.min(messages.length, MAX_MESSAGES);
     stats.accepted++;
@@ -187,6 +174,27 @@ export function createFakeSes(options: FakeSesOptions = {}): {
   }
 
   return { server, messages, stats, flushEvents: events.flush };
+}
+
+/** A SendEmail request as the fake (and the demo transport) keeps it; null if it isn't Content.Simple, which is all we send. */
+export function storedMessage(body: SendEmailRequest): StoredMessage | null {
+  const simple = body.Content?.Simple;
+  if (!simple) return null;
+  return {
+    messageId: randomUUID(),
+    receivedAt: new Date().toISOString(),
+    from: body.FromEmailAddress,
+    to: body.Destination?.ToAddresses ?? [],
+    cc: body.Destination?.CcAddresses ?? [],
+    bcc: body.Destination?.BccAddresses ?? [],
+    replyTo: body.ReplyToAddresses ?? [],
+    subject: simple.Subject?.Data,
+    html: simple.Body?.Html?.Data,
+    text: simple.Body?.Text?.Data,
+    headers: simple.Headers ?? [],
+    tags: body.EmailTags ?? [],
+    configurationSet: body.ConfigurationSetName,
+  };
 }
 
 type SesEvent = Record<string, unknown> & { eventType: string };

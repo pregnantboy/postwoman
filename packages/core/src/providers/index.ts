@@ -1,6 +1,6 @@
 // Public interface of the providers module. Other modules import only this file (lint rule postwoman/module-boundaries).
 
-export { acquireSesToken, buildEmail, createSesMailer, encodeDisplayName, type Mail, type Mailer } from './mail.js';
+export { acquireSesToken, buildEmail, createRealSes, createSesMailer, encodeDisplayName, type Mail, type Mailer } from './mail.js';
 export {
   attachmentDisposition,
   createFileStore,

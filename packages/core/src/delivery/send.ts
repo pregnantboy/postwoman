@@ -1,14 +1,16 @@
 import http from 'node:http';
 import https from 'node:https';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
+import { SendEmailCommand } from '@aws-sdk/client-sesv2';
+import type { Redis } from 'ioredis';
 import { sql } from 'drizzle-orm';
 import type { CampaignMessage } from '@postwoman/contracts';
 import { allows, type Allowlist } from '../allowlist.js';
 import * as campaigns from '../campaigns/index.js';
 import type { Config } from '../config.js';
 import { type DbWriter, type Tx, withTx } from '../db/index.js';
-import { buildEmail } from '../providers/index.js';
+import { createDemoSes, type SesSender } from '../demo/index.js';
+import { buildEmail, createRealSes } from '../providers/index.js';
 import * as recipients from '../recipients/index.js';
 import * as suppression from '../suppression/index.js';
 import { classifySendError, type SendClass } from './classify.js';
@@ -27,19 +29,27 @@ const WRITE_RETRY_MS = 120_000; // IE-26: hold results through a failover rather
  * twice, FE-2 A4), keep-alive sockets for every call in flight, and a timeout so a hung call becomes
  * `ambiguous` rather than holding its chunk forever.
  */
-export function createCampaignSes(config: Pick<Config, 'SES_ENDPOINT' | 'SEND_JOB_CONCURRENCY' | 'SEND_INFLIGHT_PER_JOB'>, requestTimeout = 15_000): SESv2Client {
+/** Under DEMO_MODE, the demo outbox in `redis` (S-161, D-216 (2)); otherwise the real client, from the one builder. */
+export function createCampaignSes(
+  config: Pick<Config, 'SES_ENDPOINT' | 'SEND_JOB_CONCURRENCY' | 'SEND_INFLIGHT_PER_JOB'> & Partial<Pick<Config, 'DEMO_MODE'>>,
+  redis?: Redis,
+  requestTimeout = 15_000,
+): SesSender {
+  if (config.DEMO_MODE) {
+    if (!redis) throw new Error('createCampaignSes: DEMO_MODE needs Redis for the demo outbox');
+    return createDemoSes(redis);
+  }
   const agent = { keepAlive: true, maxSockets: config.SEND_JOB_CONCURRENCY * config.SEND_INFLIGHT_PER_JOB };
-  return new SESv2Client({
-    maxAttempts: 1,
-    endpoint: config.SES_ENDPOINT,
-    // throwOnRequestTimeout: without it @smithy/node-http-handler 4.x only logs a warning and the call never ends (SA-33 R16).
+  // throwOnRequestTimeout: without it @smithy/node-http-handler 4.x only logs a warning and the call never ends (SA-33 R16).
+  return createRealSes(config, {
     requestHandler: { connectionTimeout: 3_000, requestTimeout, throwOnRequestTimeout: true, httpAgent: new http.Agent(agent), httpsAgent: new https.Agent(agent) },
   });
 }
 
 export interface SendDeps {
   db: DbWriter;
-  ses: SESv2Client;
+  /** SES, or the demo outbox under DEMO_MODE (S-161). */
+  ses: SesSender;
   /** MAIL_FROM, the one sender address (D-099). */
   mailFrom: string;
   /** APP_ORIGIN: the crest and the unsubscribe link. */

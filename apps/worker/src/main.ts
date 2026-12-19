@@ -20,6 +20,8 @@ const config = loadConfig(process.env, ROLES[role].map((q) => `worker-${q}` as c
 const jobsRole = (ROLES[role] as readonly string[]).includes('jobs');
 const logger = pino({ level: config.LOG_LEVEL });
 const connection = createRedis(config.REDIS_URL, { blocking: true });
+// Non-blocking commands: rl:ses:other, and the demo outbox under DEMO_MODE (S-161). Not the blocking BullMQ client.
+const mailRedis = createRedis(config.REDIS_URL);
 const { db, pool, end } = createDb(config, logger);
 
 const sendQueue = createSendQueue(connection);
@@ -41,7 +43,7 @@ const workers = ROLES[role].map((queue) =>
         reconcile: { db, jobs: jobsQueue, send: sendQueue, startsPaused: config.SEND_STARTS_PAUSED },
         // System mail (the report digest, jobs:notify, key reminders): rl:ses:other on its own client, not the blocking one (S-062, S-058, S-081).
         retention: {
-          mailer: createSesMailer(config, createRedis(config.REDIS_URL)),
+          mailer: createSesMailer(config, mailRedis),
           appOrigin: config.APP_ORIGIN,
           allowlist: config.RECIPIENT_ALLOWLIST,
           guideUrl: config.GUIDE_URL,
@@ -56,7 +58,7 @@ const workers = ROLES[role].map((queue) =>
         logger,
         send: {
           db,
-          ses: delivery.createCampaignSes(config),
+          ses: delivery.createCampaignSes(config, mailRedis),
           mailFrom: config.MAIL_FROM,
           appOrigin: config.APP_ORIGIN,
           filesOrigin: config.FILES_PUBLIC_ORIGIN,
@@ -96,5 +98,6 @@ process.on('SIGTERM', async () => {
   clearInterval(reupsert);
   await Promise.all([...workers.map((w) => w.close()), events?.stop(), scans?.stop()]);
   connection.disconnect();
+  mailRedis.disconnect();
   await end();
 });

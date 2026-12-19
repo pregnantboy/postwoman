@@ -1,6 +1,7 @@
-import { SendEmailCommand, SESv2Client, type SendEmailCommandInput } from '@aws-sdk/client-sesv2';
+import { SendEmailCommand, SESv2Client, type SESv2ClientConfig, type SendEmailCommandInput } from '@aws-sdk/client-sesv2';
 import type { Redis } from 'ioredis';
 import type { Config } from '../config.js';
+import { createDemoSes, type SesSender } from '../demo/index.js';
 import { AppError } from '../errors.js';
 
 // Every non-campaign email: OTP and test sends now; transactional, digests and completion mail
@@ -141,6 +142,16 @@ export async function acquireSesToken(redis: Redis, ratePerS: number, { n = 1, t
   }
 }
 
+/**
+ * The one place a real SES client is made (S-161, D-215 (2)): both factories come here, and a test allows no other
+ * `new SESv2Client` in the app. Under DEMO_MODE it throws, so the Vercel demo can't hold a client that reaches AWS,
+ * whichever path asks. maxAttempts 1: an SDK retry of SendEmail after a timeout can send twice (arch §6.2, FE-2 A4).
+ */
+export function createRealSes(config: Pick<Config, 'SES_ENDPOINT'> & Partial<Pick<Config, 'DEMO_MODE'>>, options: Pick<SESv2ClientConfig, 'requestHandler'>): SESv2Client {
+  if (config.DEMO_MODE) throw new Error('DEMO_MODE: no real SES client (D-215)');
+  return new SESv2Client({ maxAttempts: 1, endpoint: config.SES_ENDPOINT, ...options });
+}
+
 export const SES_REQUEST_TIMEOUT_MS = 10_000;
 type TxConfig = Pick<Config, 'SES_TX_RATE_PER_S' | 'SES_CONFIGURATION_SET_TX_TRACKING' | 'SES_CONFIGURATION_SET_TX_NO_TRACKING'>;
 
@@ -152,13 +163,12 @@ type TxConfig = Pick<Config, 'SES_TX_RATE_PER_S' | 'SES_CONFIGURATION_SET_TX_TRA
  * request still open after 10 s throws, and classifySendError calls it ambiguous (L26c).
  */
 export function createSesMailer(
-  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT' | 'SES_CONFIGURATION_SET_NO_TRACKING'> & Partial<TxConfig>,
+  config: Pick<Config, 'MAIL_FROM' | 'SES_OTHER_RATE_PER_S' | 'SES_ENDPOINT' | 'SES_CONFIGURATION_SET_NO_TRACKING'> & Partial<TxConfig> & Partial<Pick<Config, 'DEMO_MODE'>>,
   redis: Redis,
-  ses = new SESv2Client({
-    maxAttempts: 1,
-    endpoint: config.SES_ENDPOINT,
-    requestHandler: { connectionTimeout: 3_000, requestTimeout: SES_REQUEST_TIMEOUT_MS, throwOnRequestTimeout: true },
-  }),
+  // Under DEMO_MODE the demo outbox, so the limiter and configuration sets still run (S-161); an injected client as given.
+  ses: SesSender = config.DEMO_MODE
+    ? createDemoSes(redis)
+    : createRealSes(config, { requestHandler: { connectionTimeout: 3_000, requestTimeout: SES_REQUEST_TIMEOUT_MS, throwOnRequestTimeout: true } }),
 ): Mailer {
   return {
     async send(mail) {

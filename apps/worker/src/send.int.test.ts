@@ -1,6 +1,6 @@
 import type { AddressInfo } from 'node:net';
-import { createDb, createJobsQueue, createRedis, createSendQueue, createWriterDb, delivery, runMigrations, suppression } from '@postwoman/core';
-import { createFakeSes, startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
+import { createDb, createFakeSes, createJobsQueue, createRedis, createSendQueue, createWriterDb, delivery, runMigrations, suppression } from '@postwoman/core';
+import { startPostgres, startRedis, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createJobsWorker } from './jobs.js';

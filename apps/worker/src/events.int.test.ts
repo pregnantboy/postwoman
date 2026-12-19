@@ -1,8 +1,8 @@
 import type { AddressInfo } from 'node:net';
 import { GetQueueAttributesCommand, SendMessageCommand, SQSClient } from '@aws-sdk/client-sqs';
 import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
-import { createDb, createWriterDb, runMigrations, type JobsQueue } from '@postwoman/core';
-import { createFakeSes, sesEvents, startElasticMq, startPostgres, type StoredMessage, type TestPostgres } from '@postwoman/testkit';
+import { createDb, createFakeSes, createWriterDb, runMigrations, sesEvents, type JobsQueue, type StoredMessage } from '@postwoman/core';
+import { startElasticMq, startPostgres, type TestPostgres } from '@postwoman/testkit';
 import { pino } from 'pino';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { handleBatch, startEventsConsumer } from './events.js';

@@ -128,7 +128,7 @@ services:
     build:
       context: .
       secrets: [npm_token]
-    command: ['node', 'packages/testkit/dist/fake-ses-main.js']
+    command: ['node', 'packages/core/dist/demo/fake-ses-main.js']
     # SES events (FE-53) go straight to ElasticMQ; locally there is no SNS (infra.md §12).
     environment:
       SES_EVENTS_QUEUE_URL: http://sqs:9324/000000000000/provider-events
