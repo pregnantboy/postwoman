@@ -110,9 +110,12 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
   tint. The active result then isn't shown by a pale colour alone (2.4.7, 1.4.1).
 - **`::highlight(fd-search)`:** keep Fumadocs' navy underline. Add 700 weight.
 - **`[data-toc-popover]`:** make it static rather than sticky. It is 44px high, not 40, so it is a full-size target.
-- **Reduced motion:** Fumadocs' dialog, drawer and fade animations are not guarded. Add:
-  `@media (prefers-reduced-motion: reduce) { :root { --animate-fd-fade-in: none; --animate-fd-fade-out: none; --animate-fd-dialog-in: none; --animate-fd-dialog-out: none; --animate-fd-popover-in: none; --animate-fd-popover-out: none; --animate-fd-sidebar-in: none; --animate-fd-sidebar-out: none; } }`.
-  Also add `transition: none` on `#nd-sidebar` and on the search list's animated height.
+- **Reduced motion:** Fumadocs' dialog, drawer and fade animations are not guarded. Turn the in-animations off, and
+  make the out-animations 1 ms, not `none`. Fumadocs hides the drawer and its overlay on `animationend`, so with `none`
+  the drawer never closes (UX-74 P0):
+  `@media (prefers-reduced-motion: reduce) { :root { --animate-fd-fade-in: none; --animate-fd-dialog-in: none; --animate-fd-popover-in: none; --animate-fd-sidebar-in: none; --animate-fd-fade-out: fd-fade-out 1ms; --animate-fd-dialog-out: fd-dialog-out 1ms; --animate-fd-popover-out: fd-popover-out 1ms; --animate-fd-sidebar-out: fd-sidebar-out 1ms; } }`.
+  Also add `transition: none` on `#nd-sidebar`, `#nd-sidebar-mobile` and the search list's animated height. Every
+  `#nd-sidebar` rule also targets the phone drawer, `#nd-sidebar-mobile`.
 
 ### 3. Slots and props
 

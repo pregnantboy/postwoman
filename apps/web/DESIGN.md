@@ -431,8 +431,11 @@ instant), active (1 px down), unavailable, loading, error and success where they
 ### Shell, masthead and footer
 - **Top bar:** on the paper, 56 px, 1 px rule below. The mark and "Postman", the links Campaigns, Mailing lists and
   API keys (current page: a 2 px navy bottom border on that link only, also on `/campaigns/:id`, V-7; a border, not a
-  shadow, so forced colours keep it, FE-121), and at the right the officer's email and "Sign out". Under 40rem the
-  email hides, the mark and Sign out share row 1 and the links move to row 2.
+  shadow, so forced colours keep it, FE-121), and at the right **Guide**, the officer's email and "Sign out". Under
+  40rem the email hides, the mark, Guide and Sign out share row 1 and the links move to row 2.
+- **Guide link (S-101, D-207):** ink-2 600, underlined, a 14 px external-link icon and hidden "(opens in a new tab)".
+  It opens a new tab in the top bar and the footer (first link), the one footer link that does. It is a link, never a
+  nav tab. The landing's Guide link stays same-tab.
 - **Masthead:** the gov.sg masthead appears only on signed-out and citizen-facing pages, above everything (V-6,
   D-077). It is never on the officer's signed-in screens. Its greys (`#f0f0f0`, `#333`, `#555`) and 0.8125rem text are
   gov.sg's spec, not ours (`shell.tsx`), and stay outside the palette.
@@ -590,6 +593,13 @@ secondary; unavailable with "You can ask for a new code in 23 s" during the wait
 The resent and already-sent lines show visibly above the field, through one live region (D-135 (1)). Times say SGT.
 The four signed-out notices are the info note above the card, focused on arrival. The tagline sits under the card in
 muted.
+
+### Officer guide (`apps/docs`; S-103, UX-73, UX-74; `ux/redesign/envelope/docs/`)
+- Fumadocs' stock layout in Envelope: the kraft desk, each page a card-paper leaf with the book's stacked edge, the
+  title "Postman | Guide". The home is the open book: title on the left, the numbered contents on the right. Two pages
+  from 64rem; stacked below (UX-74).
+- The phone drawer (`#nd-sidebar-mobile`) takes every sidebar rule: the current page is ink 700 with a 2 px navy rule.
+- Reduced motion: Fumadocs' in-animations off, its out-animations 1 ms (it hides the drawer on `animationend`).
 
 ### Error and not-found pages (UX-52, FE-84; `ux/redesign/envelope/errors.html`)
 - **Not found:** h1 "Page not found", "Check the address, or go to the home page." A signed-in officer gets the
