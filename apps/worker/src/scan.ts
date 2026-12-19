@@ -15,7 +15,8 @@ const FAKE_MS = 1_000;
 
 export interface ScanDeps {
   db: DbWriter;
-  sqs: SQSClient;
+  /** SQS, or the demo's Redis lists under DEMO_MODE (S-162): only `send` is used. */
+  sqs: Pick<SQSClient, 'send'>;
   queueUrl: string;
   store: FileStore;
   bucket: string;

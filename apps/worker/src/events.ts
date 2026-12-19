@@ -19,7 +19,8 @@ const safe = (err: unknown) => ({ err: (err as Error).name, code: ((err as { cau
 
 export interface EventsDeps {
   db: DbWriter;
-  sqs: SQSClient;
+  /** SQS, or the demo's Redis lists under DEMO_MODE (S-162): only `send` is used. */
+  sqs: Pick<SQSClient, 'send'>;
   queueUrl: string;
   logger: Logger;
   /** For the stop job of a run the halt check halts (S-057). */

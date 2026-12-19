@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
 import { createDb, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, singpass, suppression } from '@postwoman/core';
+import { createDemoSqs } from './demo-sqs.js';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
 import { startScanConsumer } from './scan.js';
@@ -70,15 +71,23 @@ const workers = ROLES[role].map((queue) =>
         },
       }),
 );
+// Under DEMO_MODE both consumers read Redis lists instead of SQS, each loop on its own blocking connection (S-162).
+const demoSqs: ReturnType<typeof createDemoSqs>[] = [];
+const sqsClient = () => {
+  if (!config.DEMO_MODE) return new SQSClient({ endpoint: config.SQS_ENDPOINT });
+  const client = createDemoSqs(config.REDIS_URL);
+  demoSqs.push(client);
+  return client;
+};
 const events =
   jobsRole && config.SES_EVENTS_QUEUE_URL
-    ? startEventsConsumer({ db, sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }), queueUrl: config.SES_EVENTS_QUEUE_URL, logger, jobs: jobsQueue })
+    ? startEventsConsumer({ db, sqs: sqsClient(), queueUrl: config.SES_EVENTS_QUEUE_URL, logger, jobs: jobsQueue }, config.DEMO_MODE ? 1 : undefined)
     : null;
 const scans =
   jobsRole && config.SCAN_RESULTS_QUEUE_URL
     ? startScanConsumer({
         db,
-        sqs: new SQSClient({ endpoint: config.SQS_ENDPOINT }),
+        sqs: sqsClient(),
         queueUrl: config.SCAN_RESULTS_QUEUE_URL,
         store: createFileStore(config),
         bucket: config.S3_BUCKET_ATTACHMENTS,
@@ -97,6 +106,7 @@ logger.info({ role, queues: ROLES[role], sesEvents: !!events, scans: scans ? con
 process.on('SIGTERM', async () => {
   clearInterval(reupsert);
   await Promise.all([...workers.map((w) => w.close()), events?.stop(), scans?.stop()]);
+  demoSqs.forEach((c) => c.close());
   connection.disconnect();
   mailRedis.disconnect();
   await end();
