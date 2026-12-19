@@ -53,9 +53,9 @@ describe('loadConfig', () => {
   it.each([
     ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, SES_CONFIGURATION_SET_TX_TRACKING, SES_CONFIGURATION_SET_TX_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, GUIDE_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
     ['worker-send', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
-    ['worker-jobs', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, SES_EVENTS_QUEUE_URL, SCAN_RESULTS_QUEUE_URL, FILES_PUBLIC_ORIGIN'],
+    ['worker-jobs', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, SES_EVENTS_QUEUE_URL, SCAN_RESULTS_QUEUE_URL, FILES_PUBLIC_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
-    ['unlock', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, SINGPASS_ISSUER, SINGPASS_CLIENT_ID, SINGPASS_CLIENT_JWKS, SINGPASS_ENV, KMS_CANARY_BLOB, CITIZEN_SESSION_KEY, FILES_PUBLIC_ORIGIN'],
+    ['unlock', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, SINGPASS_VERIFIED_EMAIL, SINGPASS_ISSUER, SINGPASS_CLIENT_ID, SINGPASS_CLIENT_JWKS, SINGPASS_ENV, KMS_CANARY_BLOB, CITIZEN_SESSION_KEY, FILES_PUBLIC_ORIGIN'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
   });
@@ -67,8 +67,11 @@ describe('loadConfig', () => {
       KMS_MSG_KEY_ARN: 'arn:aws:kms:ap-southeast-1:444455556666:alias/pw-prod-msg', KMS_MAC_KEYS: '1=arn:aws:kms:ap-southeast-1:444455556666:alias/pw-prod-nric-mac',
       SINGPASS_ISSUER: 'https://id.singpass.gov.sg/fapi', SINGPASS_CLIENT_ID: 'abc', SINGPASS_CLIENT_JWKS: '{"keys":[]}', SINGPASS_ENV: 'production',
       CITIZEN_SESSION_KEY: Buffer.alloc(32, 9).toString('base64'), FILES_PUBLIC_ORIGIN: 'https://files.postman.gov.sg', KMS_CANARY_BLOB: 'AQID',
+      SINGPASS_VERIFIED_EMAIL: 'true',
     };
     expect(loadConfig(unlock, 'unlock').SINGPASS_ENV).toBe('production');
+    // unlock exists only for Singpass-verified email (S-158).
+    expect(() => loadConfig({ ...unlock, SINGPASS_VERIFIED_EMAIL: 'false' }, 'unlock')).toThrow(/^Invalid config: SINGPASS_VERIFIED_EMAIL$/);
     for (const [key, value] of [
       ['KMS_ENDPOINT', 'http://kms:8007'],
       ['KMS_MSG_KEY_ARN', 'arn:aws:kms:ap-southeast-1:000000000000:alias/pw-local-msg'],
@@ -105,13 +108,18 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...worker, SCANNER: 'fake' }, 'worker-jobs')).toThrow('Invalid config: SCANNER');
     // ElasticMQ is local only (IE-25).
     expect(() => loadConfig({ ...worker, SQS_ENDPOINT: 'http://sqs:9324' }, 'worker-jobs')).toThrow('Invalid config: SQS_ENDPOINT');
-    // worker-send never reaches KMS: it starts without the key ARNs; worker-jobs and a local `all` (both roles) don't (SA-73 P0-2, D-217).
-    const send: Record<string, string> = { ...worker };
-    delete send.KMS_MSG_KEY_ARN;
-    delete send.KMS_MAC_KEYS;
-    expect(loadConfig(send, 'worker-send').KMS_MSG_KEY_ARN).toMatch(/:000000000000:/);
-    expect(() => loadConfig(send, 'worker-jobs')).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
-    expect(() => loadConfig(send, ['worker-send', 'worker-jobs'])).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
+    // worker-send never reaches KMS: it starts without the key ARNs (SA-73 P0-2, D-217). worker-jobs and a local `all`
+    // (both roles) need them only with Singpass-verified email on (S-158).
+    const noKeys: Record<string, string> = { ...worker };
+    delete noKeys.KMS_MSG_KEY_ARN;
+    delete noKeys.KMS_MAC_KEYS;
+    expect(loadConfig(noKeys, 'worker-send').KMS_MSG_KEY_ARN).toMatch(/:000000000000:/);
+    expect(loadConfig(noKeys, 'worker-jobs').SINGPASS_VERIFIED_EMAIL).toBe(false);
+    const on = { ...noKeys, SINGPASS_VERIFIED_EMAIL: 'true' };
+    expect(loadConfig(on, 'worker-send').SINGPASS_VERIFIED_EMAIL).toBe(true);
+    expect(() => loadConfig(on, 'worker-jobs')).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
+    expect(() => loadConfig(on, ['worker-send', 'worker-jobs'])).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
+    expect(loadConfig({ ...worker, SINGPASS_VERIFIED_EMAIL: 'true' }, 'worker-jobs').SINGPASS_VERIFIED_EMAIL).toBe(true);
     expect(loadConfig(worker, ['worker-send', 'worker-jobs'])).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379', RECIPIENT_ALLOWLIST: { exact: [], domains: ['simulator.amazonses.com'] } });
   });
 

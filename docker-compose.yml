@@ -24,6 +24,8 @@ x-server-env: &server-env
   DATABASE_URL: postgres://server_user:server_user@postgres:5432/postwoman
   DATABASE_READ_URL: postgres://server_user:server_user@postgres:5432/postwoman
   DB_OPTIONS: -c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s
+  # Singpass-verified email (S-158) is on locally, with the fake KMS and fake Singpass; production starts with it off (D-211).
+  SINGPASS_VERIFIED_EMAIL: 'true'
   # Links in mail and file URLs point at host ports the browser reaches.
   APP_ORIGIN: http://localhost:${API_HOST_PORT:-47101}
   FILES_PUBLIC_ORIGIN: http://localhost:${S3_HOST_PORT:-47107}/attachments

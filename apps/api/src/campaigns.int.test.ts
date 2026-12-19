@@ -29,7 +29,7 @@ beforeAll(async () => {
   db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
   redis = createRedis(r.url);
   [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), SINGPASS_VERIFIED_EMAIL: 'true' });
   server = createApp({
     logger: pino({ level: 'silent' }),
     auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => undefined } },
@@ -60,6 +60,35 @@ async function as(userId: number) {
     });
 }
 const list = async (call: Awaited<ReturnType<typeof as>>, query = '') => (await (await call('GET', `/api/campaigns${query}`)).json()) as CampaignListPage;
+
+describe('Singpass-verified email switched off (S-158)', () => {
+  it('the type is refused, its routes are 404, the site config says off; a standard campaign is made as before', async () => {
+    const off = createApp({
+      logger: pino({ level: 'silent' }),
+      auth: { db: db.db, dbRead: db.dbRead, redis, config: loadConfig({ DATABASE_URL: pgc.url('server_user') }), mailer: { send: async () => undefined } },
+    }).listen(0);
+    try {
+      const { id: session } = await identity.createSession(redis, a);
+      const at = `http://127.0.0.1:${(off.address() as AddressInfo).port}`;
+      const call = (method: string, path: string, body?: unknown) =>
+        fetch(`${at}${path}`, { method, headers: { cookie: `${SESSION_COOKIE}=${session}`, 'x-postwoman-csrf': '1', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      expect(((await (await call('GET', '/api/auth/config')).json()) as { singpassVerifiedEmail: boolean }).singpassVerifiedEmail).toBe(false);
+      expect((await call('POST', '/api/campaigns', { name: 'Pay', kind: 'singpass' })).status).toBe(400);
+      const made = (await (await call('POST', '/api/campaigns', { name: 'Pay', kind: 'standard' })).json()) as { id: number; kind: string };
+      expect(made.kind).toBe('standard');
+      // Existing Singpass-verified data stays as it is; only the routes go.
+      const [{ id: old }] = await q(`INSERT INTO campaigns (owner_user_id, name, kind, singpass_retention_days) VALUES ($1, 'Old', 'singpass', 365) RETURNING id`, [a]);
+      for (const [method, path, body] of [
+        ['PUT', `/api/campaigns/${old}/singpass-retention`, { retentionDays: 30 }],
+        ['GET', `/api/campaigns/${old}/opens`],
+        ['GET', `/api/campaigns/${old}/opens.csv`],
+      ] as const) expect((await call(method, path, body)).status, path).toBe(404);
+      expect(await q(`SELECT kind, singpass_retention_days FROM campaigns WHERE id = $1`, [old])).toEqual([{ kind: 'singpass', singpass_retention_days: 365 }]);
+    } finally {
+      off.close();
+    }
+  });
+});
 
 describe('create campaign (S-021)', () => {
   it('creates a draft with an empty template (reply-to the officer) and an audit row', async () => {

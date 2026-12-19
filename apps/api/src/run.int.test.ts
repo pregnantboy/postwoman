@@ -31,7 +31,7 @@ beforeAll(async () => {
   db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
   redis = createRedis(r.url);
   [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), SINGPASS_VERIFIED_EMAIL: 'true' }); // the opens routes (S-158)
   server = createApp({ logger: pino({ level: 'silent' }), auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => {} } }, jobs }).listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });

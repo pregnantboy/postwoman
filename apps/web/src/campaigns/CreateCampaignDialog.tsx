@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '../api.js';
-import { useContactUrl } from '../contact.js';
+import { useSiteLinks } from '../contact.js';
 import { RETENTION_HINT, RetentionChoice } from './retention.js';
 
 // J1 and wireframe 01 frame 1, in Envelope (list.html #create). Legacy:
@@ -21,7 +21,8 @@ import { RETENTION_HINT, RetentionChoice } from './retention.js';
 export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const contactUrl = useContactUrl();
+  // With Singpass-verified email off (S-158) there is one type, so no choice to show; standard is sent.
+  const { contactUrl, singpassVerifiedEmail } = useSiteLinks();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<CampaignKind>('standard');
   const [retention, setRetention] = useState<SingpassRetentionDays>(SINGPASS_RETENTION_DEFAULT);
@@ -42,7 +43,7 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
     if (problem) return nameRef.current?.focus();
     setBusy(true);
     try {
-      const made = await api<CreatedCampaign>('POST', '/api/campaigns', kind === 'singpass' ? { name: value, kind, singpassRetentionDays: retention } : { name: value, kind });
+      const made = await api<CreatedCampaign>('POST', '/api/campaigns', singpassVerifiedEmail && kind === 'singpass' ? { name: value, kind, singpassRetentionDays: retention } : { name: value, kind });
       created.current = true;
       // The draft loads from the writer on the next page (arch §5.4); focus goes to its heading.
       // The new draft's campaign page, its name focused (D-090; campaign-page.html "new").
@@ -97,32 +98,34 @@ export function CreateCampaignDialog({ open, onClose }: { open: boolean; onClose
               aria-describedby={`campaign-name-hint${nameError ? ' campaign-name-error' : ''}`}
             />
           </Field>
-          <fieldset className="space-y-2">
-            <legend className="font-semibold">Type</legend>
-            <p className="m-0" id="type-hint">
-              Can’t be changed later.
-            </p>
-            {(
-              [
-                ['standard', 'Standard email', 'Everyone reads it in their inbox.'],
-                ['singpass', 'Singpass-verified email', 'For payslips, results and other private details. The email holds a link, and only the person you name can open the message, after logging in with Singpass.'],
-              ] as const
-            ).map(([value, label, hint]) => (
-              <label key={value} className={`flex cursor-pointer gap-3 rounded-md border bg-card p-4 ${kind === value ? 'border-2 border-primary' : 'border-input'}`}>
-                <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} aria-describedby={`kind-${value}-hint type-hint`} className="mt-1" />
-                <span>
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    {value === 'singpass' && <IdCardIcon className="size-4" aria-hidden="true" />}
-                    {label}
+          {singpassVerifiedEmail && (
+            <fieldset className="space-y-2">
+              <legend className="font-semibold">Type</legend>
+              <p className="m-0" id="type-hint">
+                Can’t be changed later.
+              </p>
+              {(
+                [
+                  ['standard', 'Standard email', 'Everyone reads it in their inbox.'],
+                  ['singpass', 'Singpass-verified email', 'For payslips, results and other private details. The email holds a link, and only the person you name can open the message, after logging in with Singpass.'],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label key={value} className={`flex cursor-pointer gap-3 rounded-md border bg-card p-4 ${kind === value ? 'border-2 border-primary' : 'border-input'}`}>
+                  <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} aria-describedby={`kind-${value}-hint type-hint`} className="mt-1" />
+                  <span>
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      {value === 'singpass' && <IdCardIcon className="size-4" aria-hidden="true" />}
+                      {label}
+                    </span>
+                    <span id={`kind-${value}-hint`} className="block text-sm text-muted-foreground">
+                      {hint}
+                    </span>
                   </span>
-                  <span id={`kind-${value}-hint`} className="block text-sm text-muted-foreground">
-                    {hint}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          {kind === 'singpass' && (
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {singpassVerifiedEmail && kind === 'singpass' && (
             <fieldset className="space-y-2">
               <legend className="font-semibold">People can open it for</legend>
               <p className="m-0">{RETENTION_HINT}</p>

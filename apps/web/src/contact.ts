@@ -13,8 +13,10 @@ export interface SiteLinks {
   guideUrl: string;
   /** Sends are limited to an allowlist here (not production): the send dialog says so (D-102 (4)). */
   recipientAllowlist: boolean;
+  /** Officers can choose Singpass-verified email (S-158); off, nothing about it shows. */
+  singpassVerifiedEmail: boolean;
 }
-const NONE: SiteLinks = { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: false };
+const NONE: SiteLinks = { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: false, singpassVerifiedEmail: false };
 let links: Promise<SiteLinks> | undefined;
 
 export function useSiteLinks(): SiteLinks {

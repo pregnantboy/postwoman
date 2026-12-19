@@ -106,6 +106,9 @@ const schema = z.object({
   SCANNER: z.enum(['guardduty', 'fake']).default('guardduty'),
   // The fake SES locally (compose: http://ses:8005); AWS leaves it unset (D-082).
   SES_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // Singpass-verified email (E14) on or off (S-158, D-211). Off, the default: officers can't choose it, its routes aren't
+  // served, worker-jobs builds no KMS client and needs no key ARNs, and unlock refuses to start. Existing data is untouched.
+  SINGPASS_VERIFIED_EMAIL: z.stringbool().default(false),
   // The fake KMS locally (compose: http://kms:8007; ADR 0006 §9a, S-152); AWS leaves it unset.
   KMS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // Singpass-verified messages (ADR 0006 §4, §5): full key ARNs, never bare aliases (they fail cross-account). The MAC keys
@@ -200,10 +203,12 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'SES_ENDPOINT', services: ['api', ...WORKER], ok: (c) => !c.SES_ENDPOINT },
   { key: 'SQS_ENDPOINT', services: [...WORKER], ok: (c) => !c.SQS_ENDPOINT },
   // The fake KMS and its keys are local only, for every service that reaches KMS (ADR 0006 §9a). worker-send never does
-  // (Singpass imports are jobs work), so it needs no key ARNs (SA-73 P0-2, D-217).
+  // (Singpass imports are jobs work), so it needs no key ARNs (SA-73 P0-2, D-217); nor does worker-jobs with E14 off (S-158).
   { key: 'KMS_ENDPOINT', services: ['api', ...WORKER, 'unlock'], ok: (c) => !c.KMS_ENDPOINT },
-  { key: 'KMS_MSG_KEY_ARN', services: ['worker-jobs', 'unlock'], ok: (c) => !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
-  { key: 'KMS_MAC_KEYS', services: ['worker-jobs', 'unlock'], ok: (c) => [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
+  { key: 'KMS_MSG_KEY_ARN', services: ['worker-jobs', 'unlock'], ok: (c) => !c.SINGPASS_VERIFIED_EMAIL || !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
+  { key: 'KMS_MAC_KEYS', services: ['worker-jobs', 'unlock'], ok: (c) => !c.SINGPASS_VERIFIED_EMAIL || [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
+  // unlock exists only for E14: with the switch off it must not run (S-158; unlock-main.ts refuses everywhere, too).
+  { key: 'SINGPASS_VERIFIED_EMAIL', services: ['unlock'], ok: (c) => c.SINGPASS_VERIFIED_EMAIL },
   // Singpass Login (ADR 0006 §6): the real issuer over https, the registered keys, a real session key, no rewrite.
   { key: 'SINGPASS_ISSUER', services: ['unlock'], ok: (c) => c.SINGPASS_ISSUER.startsWith('https://') },
   { key: 'SINGPASS_CLIENT_ID', services: ['unlock'], ok: (c) => c.SINGPASS_CLIENT_ID !== 'postwoman-local' },

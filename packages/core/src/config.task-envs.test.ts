@@ -41,10 +41,6 @@ const SECRETS: Record<string, string> = {
   CITIZEN_SESSION_KEY: KEY32,
 };
 
-// Refusals known to need app work, with the story that removes them. Delete each entry when it lands.
-// S-158: with the Singpass switch off, infra gives worker-jobs no KMS ARNs (D-217 (1)); the app must stop checking them.
-// Only while the task has no ARNs: `prod-singpass` (the switch on) must pass in full.
-const pending = (name: string, task: Task) => (name === 'worker-jobs' && !task.env.KMS_MSG_KEY_ARN ? ['KMS_MSG_KEY_ARN', 'KMS_MAC_KEYS'] : []);
 
 const refused = (env: Record<string, string>, services: Service[]) => {
   try {
@@ -67,12 +63,21 @@ describe(`ECS task envs (${contract.source})`, () => {
     for (const byTask of Object.values(contract.stacks)) expect(Object.keys(byTask)).toEqual(expect.arrayContaining(['api', 'worker-send', 'worker-jobs', 'migrate']));
   });
 
-  it.each(tasks)('$stack $name passes its production checks', ({ name, task }) => {
+  it.each(tasks)('$stack $name passes its production checks', ({ task }) => {
     const missing = task.secrets.filter((s) => !(s in SECRETS));
     expect(missing, 'secrets with no dummy value in this test').toEqual([]);
     const env = { NODE_ENV: 'production', ...task.env, ...Object.fromEntries(task.secrets.map((s) => [s, SECRETS[s]!])) };
-    const known = pending(name, task);
-    expect(refused(env, servicesOf(task.command)).filter((k) => !known.includes(k))).toEqual([]);
+    expect(refused(env, servicesOf(task.command))).toEqual([]);
+  });
+
+  // S-158: the app's switch matches the stack's. A stack with unlock has Singpass-verified email on, so the officer app and
+  // worker-jobs must have it on too; a stack without unlock has it off everywhere.
+  it.each(Object.entries(contract.stacks))('%s: SINGPASS_VERIFIED_EMAIL is the same on every task, and on only with unlock', (_stack, byTask) => {
+    const on = 'unlock' in byTask;
+    for (const [name, task] of Object.entries(byTask)) {
+      if (name === 'migrate') continue; // migrate reads no feature switch
+      expect(task.env.SINGPASS_VERIFIED_EMAIL === 'true', name).toBe(on);
+    }
   });
 
   it.each(tasks)('$stack $name sets only keys the app reads', ({ task }) => {

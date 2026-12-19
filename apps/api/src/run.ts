@@ -16,7 +16,8 @@ const sgt = (d: Date) => new Date(new Date(d).getTime() + 8 * 3_600_000).toISOSt
 const REPORT_STREAMS = 2; // per api task, so one officer can't hold the reader pool (IE-47 item 6)
 let streams = 0;
 
-export function runRoutes(app: Express, { db, dbRead, jobs }: { db: DbWriter; dbRead: Db; jobs?: JobsQueue }) {
+/** `singpass`: Singpass-verified email is on (S-158); off, its opens routes aren't registered, so they answer 404. */
+export function runRoutes(app: Express, { db, dbRead, jobs, singpass: e14 = false }: { db: DbWriter; dbRead: Db; jobs?: JobsQueue; singpass?: boolean }) {
   const current = async (campaignId: number): Promise<CampaignRunStatus> => {
     const run = await delivery.runStatus(db, campaignId);
     if (!run) throw new AppError(404, 'not_found', 'Not found');
@@ -66,7 +67,7 @@ export function runRoutes(app: Express, { db, dbRead, jobs }: { db: DbWriter; db
 
   // Who opened a Singpass-verified message (S-151, ADR 0006 §6a, UX-74): the count, and the list while the emails exist.
   // Owner only; polled with the status page, so not activity.
-  route(app, {
+  if (e14) route(app, {
     method: 'get', path: '/api/campaigns/:campaignId/opens', auth: 'session', access: ownCampaign, touch: false,
     params: idParam('campaignId'), query: opensQuery, body: noBody,
     handler: async ({ params, query }, _req, res) => {
@@ -77,7 +78,7 @@ export function runRoutes(app: Express, { db, dbRead, jobs }: { db: DbWriter; db
   });
 
   // "Download this list (CSV)": email, opened, first opened (SGT) only (UX-74); audited, as the report export is.
-  route(app, {
+  if (e14) route(app, {
     method: 'get', path: '/api/campaigns/:campaignId/opens.csv', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: z.strictObject({ filter: z.enum(OPENS_FILTERS).optional() }), body: noBody,
     handler: async ({ params, query }, req, res) => {

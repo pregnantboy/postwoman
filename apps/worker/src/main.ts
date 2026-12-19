@@ -34,7 +34,8 @@ const workers = ROLES[role].map((queue) =>
           uploads: createUploadSource(config),
           appOrigin: config.APP_ORIGIN,
           // Singpass-verified files (ADR 0006 §2): KMS as worker-jobs, the only role allowed GenerateDataKey and the MAC (§5).
-          singpass: { kms: singpass.createSingpassKms(config, 'worker-jobs'), filesOrigin: config.FILES_PUBLIC_ORIGIN },
+          // None with E14 off (S-158): no KMS client, and a Singpass file's import fails without touching KMS.
+          singpass: config.SINGPASS_VERIFIED_EMAIL ? { kms: singpass.createSingpassKms(config, 'worker-jobs'), filesOrigin: config.FILES_PUBLIC_ORIGIN } : undefined,
         },
         materialise: { db, send: sendQueue, chunkSize: config.SEND_CHUNK_SIZE },
         reconcile: { db, jobs: jobsQueue, send: sendQueue, startsPaused: config.SEND_STARTS_PAUSED },

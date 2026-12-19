@@ -24,7 +24,7 @@ const spa = existsSync(`${dir}/index.html`) ? { dir, uploadsOrigin, filesUploadO
 if (!spa && config.NODE_ENV === 'production') throw new Error(`No web build at ${dir}`);
 if (!spa) logger.warn({ dir }, 'no web build, serving the api only');
 // Locally only (refused in production): the api serves unlock's routes too, as the ALB sends them to unlock in AWS (S-146).
-const unlock = config.UNLOCK_IN_API ? unlockDeps(config, db, redis) : undefined;
+const unlock = config.UNLOCK_IN_API && config.SINGPASS_VERIFIED_EMAIL ? unlockDeps(config, db, redis) : undefined; // not without E14 (S-158)
 if (unlock) await startSelfTest(unlock.kms, config.KMS_CANARY_BLOB, logger);
 const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, files, jobs, spa, unlock });
 const server = app.listen(config.PORT, () => {
