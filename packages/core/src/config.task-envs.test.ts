@@ -80,6 +80,11 @@ describe(`ECS task envs (${contract.source})`, () => {
     }
   });
 
+  // SA-72 §5.1: the Vercel demo's switch is never set in AWS (infra.md §13; postwoman-infra has the same test).
+  it.each(tasks)('$stack $name never sets DEMO_MODE', ({ task }) => {
+    expect(task.env).not.toHaveProperty('DEMO_MODE');
+  });
+
   it.each(tasks)('$stack $name sets only keys the app reads', ({ task }) => {
     const known = new Set<string>([...CONFIG_KEYS, 'AWS_REGION']); // AWS_REGION: read by the AWS SDK
     expect([...Object.keys(task.env), ...task.secrets].filter((k) => !known.has(k))).toEqual([]);

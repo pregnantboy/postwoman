@@ -234,6 +234,7 @@ describe('OTP login (S-010)', () => {
       guideUrl: 'https://postman-v1.guides.gov.sg',
       recipientAllowlist: false,
       singpassVerifiedEmail: false, // S-158: off unless set
+      demo: false, // S-160: off unless set
     });
     // An allowlist other than `*` turns on the send dialog's Test environment notice (D-102 (4)).
     for (const [RECIPIENT_ALLOWLIST, recipientAllowlist] of [['*@simulator.amazonses.com', true], ['*', false]] as const) {

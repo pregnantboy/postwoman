@@ -202,3 +202,72 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ DATABASE_URL, SEND_CHUNK_SIZE: '30' })).toThrow('Invalid config: SEND_CHUNK_SIZE');
   });
 });
+
+// The Vercel demo (S-160, SA-72 §5.1, §7 step 5): five production rules flip or relax under DEMO_MODE, and three guards
+// keep DEMO_MODE off AWS in every NODE_ENV.
+describe('DEMO_MODE (S-160)', () => {
+  const demo = {
+    NODE_ENV: 'production',
+    DEMO_MODE: 'true',
+    VERCEL_REGION: 'sin1',
+    DATABASE_URL,
+    DB_SSL_ROOT_CERT: '/app/packages/core/certs/neon-root.pem',
+    DB_OPTIONS: '-c statement_timeout=30s',
+    REDIS_URL: 'rediss://default:pw@demo.upstash.io:6379',
+    MAIL_FROM: 'donotreply@postwoman-demo.invalid',
+    RECIPIENT_ALLOWLIST: '*@example.gov.sg,*@simulator.amazonses.com',
+    SES_ENDPOINT: 'https://ses.demo.invalid',
+    SES_CONFIGURATION_SET_TRACKING: 'pw-demo-tracking',
+    SES_CONFIGURATION_SET_NO_TRACKING: 'pw-demo-no-tracking',
+    SES_CONFIGURATION_SET_TX_TRACKING: 'pw-demo-tx-tracking',
+    SES_CONFIGURATION_SET_TX_NO_TRACKING: 'pw-demo-tx-no-tracking',
+    SES_EVENTS_QUEUE_URL: 'https://demo.invalid/ses-events',
+    SCAN_RESULTS_QUEUE_URL: 'https://demo.invalid/scan-results',
+    APP_ORIGIN: 'https://postwoman-demo.vercel.app',
+    CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
+    TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
+    PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
+    GUIDE_URL: 'https://postman-v1.guides.gov.sg',
+    TRUST_PROXY_HOPS: '1',
+    OTP_HMAC_KEY: 'demo-only-otp-hmac-key-0123456789',
+    UNSUBSCRIBE_TOKEN_KEYS: KEYS,
+    S3_ENDPOINT: 'https://t3.storage.dev',
+    S3_PRESIGN_ENDPOINT: 'https://t3.storage.dev',
+    FILES_PUBLIC_ORIGIN: 'https://pw-demo-attachments.t3.storage.dev',
+    SCANNER: 'fake',
+  };
+  const services = ['api', 'worker-send', 'worker-jobs'] as const;
+
+  it('the demo env from SA-72 §7 starts every demo service, with no KMS or Singpass settings', () => {
+    for (const s of services) expect(loadConfig(demo, s).DEMO_MODE, s).toBe(true);
+    expect(loadConfig(demo, ['worker-send', 'worker-jobs']).SCANNER).toBe('fake');
+    expect(loadConfig({ ...demo, DATABASE_URL }, 'migrate').DEMO_MODE).toBe(true);
+  });
+
+  it('with DEMO_MODE off, the same env fails each relaxed rule: they stay strict in production', () => {
+    const off = { ...demo, DEMO_MODE: 'false' };
+    expect(() => loadConfig(off, 'api')).toThrow(/^Invalid config: MAIL_FROM, S3_ENDPOINT, S3_PRESIGN_ENDPOINT, SES_ENDPOINT$/);
+    expect(() => loadConfig(off, 'worker-jobs')).toThrow(/^Invalid config: MAIL_FROM, S3_ENDPOINT, SES_ENDPOINT, SCANNER$/);
+    const unset: Record<string, string> = { ...demo };
+    delete unset.DEMO_MODE;
+    expect(() => loadConfig(unset, 'worker-send')).toThrow(/^Invalid config: MAIL_FROM, S3_ENDPOINT, SES_ENDPOINT, SCANNER$/);
+  });
+
+  it('under DEMO_MODE the sender must not be Postman, and SES_ENDPOINT must be the never-resolving demo host', () => {
+    expect(() => loadConfig({ ...demo, MAIL_FROM: 'info@mail.postman.gov.sg' }, 'api')).toThrow(/^Invalid config: MAIL_FROM$/);
+    for (const SES_ENDPOINT of [undefined, 'http://ses:8005', 'https://email.ap-southeast-1.amazonaws.com']) {
+      expect(() => loadConfig({ ...demo, SES_ENDPOINT }, 'worker-send'), String(SES_ENDPOINT)).toThrow(/^Invalid config: SES_ENDPOINT$/);
+    }
+  });
+
+  it('refuses on ECS, without VERCEL_REGION, or with Singpass-verified email on, in development too', () => {
+    for (const NODE_ENV of ['production', 'development']) {
+      const base = { ...demo, NODE_ENV };
+      expect(() => loadConfig({ ...base, ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc' }, 'api')).toThrow(/^Invalid config: ECS_CONTAINER_METADATA_URI_V4$/);
+      expect(() => loadConfig({ ...base, VERCEL_REGION: '' }, 'api')).toThrow(/^Invalid config: VERCEL_REGION$/);
+      expect(() => loadConfig({ ...base, SINGPASS_VERIFIED_EMAIL: 'true' }, 'api')).toThrow(/^Invalid config: SINGPASS_VERIFIED_EMAIL$/);
+    }
+    // Off, none of the guards applies: production on ECS is the normal case.
+    expect(loadConfig({ DATABASE_URL, ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc', SINGPASS_VERIFIED_EMAIL: 'true' }).DEMO_MODE).toBe(false);
+  });
+});

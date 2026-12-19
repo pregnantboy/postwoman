@@ -109,6 +109,10 @@ const schema = z.object({
   // Singpass-verified email (E14) on or off (S-158, D-211). Off, the default: officers can't choose it, its routes aren't
   // served, worker-jobs builds no KMS client and needs no key ARNs, and unlock refuses to start. Existing data is untouched.
   SINGPASS_VERIFIED_EMAIL: z.stringbool().default(false),
+  // The Vercel demo for testers (D-212, S-160; SA-72 §5.1): mail goes to the demo outbox, never SES. Off by default, and
+  // it can't reach AWS: refused on ECS, without Vercel's VERCEL_REGION, or with Singpass-verified email on (DEMO_GUARDS),
+  // and production's sender rule is the opposite of the demo's, so no config passes both.
+  DEMO_MODE: z.stringbool().default(false),
   // The fake KMS locally (compose: http://kms:8007; ADR 0006 §9a, S-152); AWS leaves it unset.
   KMS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // Singpass-verified messages (ADR 0006 §4, §5): full key ARNs, never bare aliases (they fail cross-account). The MAC keys
@@ -167,6 +171,7 @@ export type Config = z.infer<typeof schema>;
 export const CONFIG_KEYS = Object.keys(schema.shape) as (keyof Config)[];
 
 const POSTMAN_SENDER = 'info@mail.postman.gov.sg'; // D-099
+export const DEMO_SES_ENDPOINT = 'https://ses.demo.invalid'; // D-215 (2)
 // The ECS services (infra.md §13). The two worker roles are checked apart: only worker-jobs reaches KMS (D-217).
 export type Service = 'api' | 'worker-send' | 'worker-jobs' | 'migrate' | 'unlock';
 const WORKER = ['worker-send', 'worker-jobs'] as const;
@@ -179,7 +184,8 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'DB_OPTIONS', services: ['api', ...WORKER, 'migrate', 'unlock'], ok: (c) => !!c.DB_OPTIONS },
   { key: 'REDIS_URL', services: ['api', ...WORKER, 'unlock'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   // D-099: exactly this address, so no display name, no other local part and no look-alike domain.
-  { key: 'MAIL_FROM', services: ['api', ...WORKER], ok: (c) => c.MAIL_FROM === POSTMAN_SENDER },
+  // The demo must never send as Postman (S-160): it requires anything but the real sender.
+  { key: 'MAIL_FROM', services: ['api', ...WORKER], ok: (c) => (c.DEMO_MODE ? c.MAIL_FROM !== POSTMAN_SENDER : c.MAIL_FROM === POSTMAN_SENDER) },
   // Required in every AWS environment; production sets `*` only once S-070 has landed (D-101 (1)).
   { key: 'RECIPIENT_ALLOWLIST', services: ['api', ...WORKER], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
   { key: 'SES_CONFIGURATION_SET_TRACKING', services: [...WORKER], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
@@ -198,9 +204,11 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
   { key: 'UNSUBSCRIBE_TOKEN_KEYS', services: ['api', ...WORKER], ok: (c) => !c.UNSUBSCRIBE_TOKEN_KEYS.includes(LOCAL_TOKEN_KEYS) },
   // Local S3 stand-in settings (infra.md §1.1).
-  { key: 'S3_ENDPOINT', services: ['api', ...WORKER], ok: (c) => !c.S3_ENDPOINT },
-  { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
-  { key: 'SES_ENDPOINT', services: ['api', ...WORKER], ok: (c) => !c.SES_ENDPOINT },
+  // The demo's storage is S3-compatible but not S3 (Tigris, S-160).
+  { key: 'S3_ENDPOINT', services: ['api', ...WORKER], ok: (c) => c.DEMO_MODE || !c.S3_ENDPOINT },
+  { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => c.DEMO_MODE || !c.S3_PRESIGN_ENDPOINT },
+  // The demo's must name a host that never resolves, so even a real SES client would reach nothing (D-215 (2)).
+  { key: 'SES_ENDPOINT', services: ['api', ...WORKER], ok: (c) => (c.DEMO_MODE ? c.SES_ENDPOINT === DEMO_SES_ENDPOINT : !c.SES_ENDPOINT) },
   { key: 'SQS_ENDPOINT', services: [...WORKER], ok: (c) => !c.SQS_ENDPOINT },
   // The fake KMS and its keys are local only, for every service that reaches KMS (ADR 0006 §9a). worker-send never does
   // (Singpass imports are jobs work), so it needs no key ARNs (SA-73 P0-2, D-217); nor does worker-jobs with E14 off (S-158).
@@ -218,7 +226,8 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'KMS_CANARY_BLOB', services: ['unlock'], ok: (c) => !!c.KMS_CANARY_BLOB },
   { key: 'CITIZEN_SESSION_KEY', services: ['unlock'], ok: (c) => c.CITIZEN_SESSION_KEY !== LOCAL_CITIZEN_SESSION_KEY },
   { key: 'UNLOCK_IN_API', services: ['api'], ok: (c) => !c.UNLOCK_IN_API },
-  { key: 'SCANNER', services: [...WORKER], ok: (c) => c.SCANNER !== 'fake' },
+  // The demo has no GuardDuty: the fake scanner tags uploads (S-160).
+  { key: 'SCANNER', services: [...WORKER], ok: (c) => c.DEMO_MODE || c.SCANNER !== 'fake' },
   // The SES events ingest and the scan consumer run on worker-jobs (infra.md §6.2, D-163): without them bounces never
   // reach the blacklist and no upload ever becomes usable.
   { key: 'SES_EVENTS_QUEUE_URL', services: ['worker-jobs'], ok: (c) => !!c.SES_EVENTS_QUEUE_URL },
@@ -227,14 +236,25 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'FILES_PUBLIC_ORIGIN', services: ['api', ...WORKER, 'unlock'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
 ];
 
+// Where DEMO_MODE may run, in every NODE_ENV (S-160, SA-72 §5.1 guard 4). Each names the variable at fault.
+const DEMO_GUARDS: { key: string; ok: (c: Config, env: NodeJS.ProcessEnv) => boolean }[] = [
+  // Fargate 1.4.0+ sets it in every task: the demo can't be an ECS task.
+  { key: 'ECS_CONTAINER_METADATA_URI_V4', ok: (_c, env) => !env.ECS_CONTAINER_METADATA_URI_V4 },
+  // Vercel sets it on every Function and Daemon instance (SA-72 §6 D-0; S-159 check B-b confirms).
+  { key: 'VERCEL_REGION', ok: (_c, env) => !!env.VERCEL_REGION },
+  // The demo has no KMS and no Singpass (D-214).
+  { key: 'SINGPASS_VERIFIED_EMAIL', ok: (c) => !c.SINGPASS_VERIFIED_EMAIL },
+];
+
 /** Parse once at startup. Fails fast naming the bad keys; values are never printed. Several services: a process running more than one role. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, service: Service | readonly Service[] = 'api'): Config {
   const services: readonly Service[] = typeof service === 'string' ? [service] : service;
   const result = schema.safeParse(env);
   const bad = result.success
-    ? result.data.NODE_ENV === 'production'
-      ? PRODUCTION.filter((p) => p.services.some((s) => services.includes(s)) && !p.ok(result.data, env)).map((p) => p.key)
-      : []
+    ? [
+        ...(result.data.DEMO_MODE ? DEMO_GUARDS.filter((g) => !g.ok(result.data, env)).map((g) => g.key) : []),
+        ...(result.data.NODE_ENV === 'production' ? PRODUCTION.filter((p) => p.services.some((s) => services.includes(s)) && !p.ok(result.data, env)).map((p) => p.key) : []),
+      ]
     : result.error.issues.map((i) => i.path.join('.'));
   if (bad.length) throw new Error(`Invalid config: ${bad.join(', ')}`);
   return result.data!;
