@@ -58,7 +58,7 @@ flowchart LR
 | `s3` SeaweedFS (four buckets) | **Tigris** (Marketplace, S3 API), four buckets | None if Tigris passes the D-0 checks |
 | `ses` (fake SES, in memory, own port) | Gone. **Demo transport** in `packages/core` | D-2 |
 | `sqs` ElasticMQ (SES events, scan results) | Gone. **Redis-list shim** for the SQS client | D-3 |
-| `kms` (fake KMS), `fake-singpass` | Not deployed. Singpass-verified email is off (D-211) | Needs the D-211 flag (§4) |
+| `kms` (fake KMS), `fake-singpass` | Not deployed. Singpass-verified email is off (D-211) | Needs the S-157 switch (§4) |
 | `apps/docs` (Fumadocs static export) | Optional second Vercel project, static | None. `GUIDE_URL` points at it |
 
 ### 1.1 The api: a container Function, not an Express Function
@@ -175,8 +175,8 @@ use Redis Cloud. Either way, check that eviction is off, and use the `rediss://`
 | Campaign, test, OTP and transactional email | SES | **Demo transport** (§3) | D-2 |
 | SES events (delivery, bounce, complaint) | SES → SNS → SQS | Fake events from `sesEvents()`, through the Redis shim, into the existing consumer | D-2, D-3 |
 | OTP login email | SES | Code shown in the demo (§3.3) | D-4 |
-| KMS (Singpass-verified email) | KMS in key accounts (ADR 0006 §5) | **None**. Feature off | D-211 flag |
-| Singpass | Singpass Login (FAPI 2.0) | **None**. Feature off | D-211 flag |
+| KMS (Singpass-verified email) | KMS in key accounts (ADR 0006 §5) | **None**. Feature off | S-157 switch (D-211) |
+| Singpass | Singpass Login (FAPI 2.0) | **None**. Feature off | S-157 switch (D-211) |
 | Docs site | CloudFront + S3 static | Optional second Vercel project (static export) | None |
 | BullMQ Pro licence | Taskforce token | Same token, as a Vercel build variable (below) | Maybe a Dockerfile variant |
 
@@ -304,7 +304,7 @@ doesn't need it.
 
 | Off | How |
 |---|---|
-| Singpass-verified email (E14) | **The D-211 flag**, off. It is the same flag production uses at launch, so the demo adds nothing here. **No such flag exists in code yet** (I found none in `config.ts`, the api or the web). It is a prerequisite story for both production and the demo; the PM numbers it. Until it exists, the demo shows E14 screens that fail at KMS |
+| Singpass-verified email (E14) | **The S-157 switch** (D-211), off. It is the same switch production uses at launch, so the demo adds nothing here. **It is not built yet** (I found nothing in `config.ts`, the api or the web on 2026-12-19). It is a prerequisite for both production and the demo. Until it exists, the demo shows E14 screens that fail at KMS |
 | `unlock` routes (`/p/*`) | `UNLOCK_IN_API` unset (it defaults to false) |
 | Real email of any kind | `DEMO_MODE` swaps both SES factories for the demo transport, so no SES client exists (§5) |
 | Real SES events, GuardDuty | `SCANNER=fake`. Placeholder queue URLs with the Redis shim |
@@ -387,7 +387,7 @@ testers in (Q4).
 | D-6 | *(If Q6 = yes)* Reject non-reserved addresses at CSV import under `DEMO_MODE` | Import path: one check | Small |
 | D-7 | *(If Q3 = c)* App-level access gate | api: one middleware, only under `DEMO_MODE` | Small |
 | D-8 | *(Only if Tigris fails D-0)* Vercel Blob adapter for the four storage interfaces, plus a tag stand-in in Redis | Storage factories: one branch | Medium: four interfaces, a client-upload route, browser upload changes |
-| — | **Prerequisite (production too):** the D-211 flag for E14 | Yes, but production needs it anyway | PM numbers it |
+| — | **Prerequisite (production too):** S-157, the switch for E14 (D-211) | Yes, but production needs it anyway | Backlog story S-157 |
 
 **Why D-1 to D-5 touch production paths, and how to keep that safe.**
 - Each change is a branch on one flag, and the default leaves production behaviour as it is.
