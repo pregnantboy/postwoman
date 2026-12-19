@@ -7,7 +7,8 @@ kraft, as on the landing. The page you read is card paper with the book's stacke
 The guide is drawn on **Fumadocs UI 17's own skeleton** (`fumadocs-ui` and `fumadocs-core` 17.0.2, read from the npm
 packages on 2026-12-19). The mockup uses Fumadocs' DOM ids (`#nd-docs-layout`, `#nd-sidebar`, `#nd-subnav`, `#nd-page`,
 `#nd-toc`, `[data-toc-popover]`) and its breakpoints (md 48rem, xl 80rem). So each rule in `docs.css` is a CSS override
-on a stock Fumadocs part. No component needs rewriting. The one replaced slot is the phone header (see below).
+on a stock Fumadocs part. No component needs rewriting. Two things are put together from Fumadocs' own pieces: the
+phone header and the search dialog (see "Slots and props").
 
 ## Files
 
@@ -19,11 +20,13 @@ on a stock Fumadocs part. No component needs rewriting. The one replaced slot is
 | `nav.html` | `bar`, `focus` | The signed-in app with the Guide link in the top bar and the footer (S-101). `focus` shows Guide's focus ring |
 
 - **Shots:** `shots/<file>-<state>-1280.jpg` and `-320.jpg`. Home and `article-top` are whole pages. `article-rotate-1280`
-  is the screen you land on. The dialog and drawer shots at 320 are one 320×640 screen.
+  is the screen you land on. The dialog and drawer shots at 320 are one 320×640 screen, from `_gen/shoot_overlay.mjs`.
 - **Sources:** `../_gen/docs_site.py` writes the HTML. `docs.css` is the guide's stylesheet. `nav.html` uses `../app.css`
   only.
 - **To rebuild:** `python3 _gen/docs_site.py`, then `node _gen/shoot2.mjs docs/<file>.html`. Use `FULL=1` for `home` and
-  `article top`.
+  `article top`. Then run `node _gen/shoot_overlay.mjs <absolute path to docs/>` for `article-menu-320` and
+  `search-*-320`, because `shoot2` leaves those tall and blank. Delete `article-menu-1280.jpg`: the drawer is for
+  phones only.
 
 ## The Guide link in the app (S-101)
 
@@ -36,6 +39,9 @@ on a stock Fumadocs part. No component needs rewriting. The one replaced slot is
 - **New tab:** in the app, both Guide links open in a new tab. They show the external-link icon and have the hidden text
   "(opens in a new tab)". An officer opens the guide in the middle of a task and should not lose the screen they are on.
   This answers the outline's question 4.
+- **For the PM:** the comment in `Footer.tsx` says footer links open in the same tab. With this change, Guide is the one
+  footer link that opens a new tab. This is a proposal for the PM to rule on. If the PM says same tab, drop the icon and
+  the hidden text, and nothing else changes.
 - **Landing page:** the landing keeps its own Guide and Contact us links (`Landing.tsx`). Those open in the same tab,
   because nobody is mid-task there.
 - **Style:** Guide uses ink-2 at 600 weight, underlined, with a 14 px icon. It is a link, not a nav tab, so it never gets
@@ -53,11 +59,11 @@ on a stock Fumadocs part. No component needs rewriting. The one replaced slot is
 | `links` | One item | `{ text: 'Go to Postman', url: APP_URL, external: true }`. It sits above the page tree |
 | Page tree | As is | `meta.json` separators make the five groups (see "Page tree" below) |
 | `SidebarDrawer` (under md) | As is | Opens from the right, 85% wide, max 380px. The drawer has no title, because the header behind it already shows it |
-| `DocsPage` | As is | `DocsTitle`, `DocsDescription` (the lead line) and `DocsBody`. The home page uses `full` |
+| `DocsPage` | As is | `DocsTitle`, `DocsDescription` (the lead line) and `DocsBody`. The home page uses `full`, which turns off the TOC column. Also set `tableOfContentPopover.enabled: false` on home. Otherwise the group headings fill an "On this page" bar below xl |
 | TOC (`#nd-toc`, xl and up) and TOC popover (below xl) | As is | Label "On this page". The current item gets a 2px navy rule |
 | Page footer (`Footer`) | As is | The previous and next cards |
 | `Heading` anchors | As is | The `[#id]` custom ids from the outline. `remarkHeading` has `customId` on by default |
-| `DefaultSearchDialog` (static index) | As is, with two changes | `RootProvider search.links` gives the no-query list: Your recipients file, Personalise with fields, Send a test, Sending status and report. Results come from the page tree, so separator names show above each page, for example "For developers" |
+| Search dialog parts (`fumadocs-ui/components/dialog/search`) | As is, put together for static search | In 17.0.2, `DefaultSearchDialog` only calls `useFetchSearch`, which needs a server. A static export needs a small `SearchDialog` built from the same parts with `useStaticSearch` (`fumadocs-core/search/client`). That is also where `Empty` goes (see "Slots and props"). `RootProvider search.links` gives the no-query list: Your recipients file, Personalise with fields, Send a test, Sending status and report. Results come from the page tree, so separator names show above each page, for example "For developers" |
 | `SkipToContent` | As is | |
 
 **Turn off:**
@@ -105,7 +111,7 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
 - **`::highlight(fd-search)`:** keep Fumadocs' navy underline. Add 700 weight.
 - **`[data-toc-popover]`:** make it static rather than sticky. It is 44px high, not 40, so it is a full-size target.
 - **Reduced motion:** Fumadocs' dialog, drawer and fade animations are not guarded. Add:
-  `@media (prefers-reduced-motion: reduce) { :root { --animate-fd-fade-in: none; --animate-fd-fade-out: none; --animate-fd-dialog-in: none; --animate-fd-dialog-out: none; --animate-fd-sidebar-in: none; --animate-fd-sidebar-out: none; } }`.
+  `@media (prefers-reduced-motion: reduce) { :root { --animate-fd-fade-in: none; --animate-fd-fade-out: none; --animate-fd-dialog-in: none; --animate-fd-dialog-out: none; --animate-fd-popover-in: none; --animate-fd-popover-out: none; --animate-fd-sidebar-in: none; --animate-fd-sidebar-out: none; } }`.
   Also add `transition: none` on `#nd-sidebar` and on the search list's animated height.
 
 ### 3. Slots and props
@@ -117,12 +123,13 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
   - It is static, not sticky, as the app's bar is (2.4.11).
   - It fits at 320: the title, a 44px search button and the Menu button.
 - **`nav.title`:** the stamp mark, "Postman", a hairline, then "Guide". It links to the guide home.
+- **Search dialog:** build it from the parts `DefaultSearchDialog` uses (`SearchDialog`, `SearchDialogOverlay`,
+  `SearchDialogContent`, `SearchDialogHeader`, `SearchDialogIcon`, `SearchDialogInput`, `SearchDialogClose`,
+  `SearchDialogList`), with `useStaticSearch` instead of `useFetchSearch`. Give it to
+  `RootProvider search={{ SearchDialog }}`.
 - **No-results message:** Fumadocs' "No results found" doesn't say what to do (D-156 (6)). The new text is: Nothing
-  matches "payslip". Try another word, or **contact us**.
-  - The text has a link, so a translation override isn't enough.
-  - Pass `Empty` to `SearchDialogList` in a `SearchDialog` built from `fumadocs-ui/components/dialog/search`. That is the
-    same parts `DefaultSearchDialog` uses, about 30 lines.
-  - Give it to `RootProvider search={{ SearchDialog }}`.
+  matches "payslip". Try another word, or **contact us**. The text has a link, so pass it as `Empty` to
+  `SearchDialogList`.
 - **Placeholder:** "Search" (Fumadocs' default), and the same in the sidebar button.
 - **Masthead and footer:** these sit outside `DocsLayout`, in the root layout, in this order: the gov.sg masthead (as
   `Masthead` in `shell.tsx`, not sticky), then `DocsLayout`, then the site footer.
@@ -140,7 +147,7 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
   keys" and "Let your agency's system send email through Postman".
   - Put the short name in `title` and add a `heading` field to the front matter schema.
   - Render `<DocsTitle>{page.data.heading ?? page.data.title}</DocsTitle>`.
-- **Home:** `index.mdx` with `full: true`. Its group links repeat the sidebar, as the outline says.
+- **Home:** `index.mdx` with `full: true`, and the TOC popover off.
 
 ## Accessibility checks (WCAG 2.2 AA)
 
@@ -155,7 +162,9 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
   | Navy links | paper | 12.7:1 |
   | Muted | card paper | 6.6:1 |
 
-  The search button's border is `#8a7e6b` on card paper, 3.9:1 (1.4.11). Muted text never goes on kraft-2 (4.19:1).
+  Borders of controls on kraft (the search button, the header buttons) use muted `#645a4c`: 4.87:1 against kraft and
+  6.6:1 against the button's card paper (1.4.11). Rule-2 `#8a7e6b` would be only 2.87:1 against kraft. Muted text never
+  goes on kraft-2 (4.19:1).
 - **Focus:** a 2px navy outline with a 2px offset on links, buttons and the search button. In the search dialog the
   input has a 2px navy rule, and the active result has its bar. `nav-focus` shows the Guide link focused.
 - **Reflow at 320:** the scroll width is 320 on every state, so nothing scrolls sideways. Checked with a Playwright script
@@ -171,5 +180,9 @@ Set these on `:root` in `apps/docs`, after Fumadocs' `style.css`. They use the E
 - **The `#rotate` section:** S-081 is built (98df21d0). The outline's line about reminder emails is still a placeholder,
   so it isn't shown here. FE-146 writes it from the S-081 ruling.
 - **The guide's host name:** waits on IE-58, which feeds `GUIDE_URL` and the app's Guide link.
+- **The home page repeats the sidebar:** at 768px and wider, all 20 page links show twice, in the sidebar and on the
+  right-hand page (D-156 (1)). The outline asks for the groups as links, but it doesn't say the sidebar stays. Another
+  option: hide the sidebar on home only (`sidebar.enabled: false` on a separate home layout). That would leave the search
+  button and the title for the home page to show. This is for the PM to rule on. The mockup keeps the stock layout.
 - **The no-query search list:** the four pages are a proposal (the questions the outline says officers ask most). The PM
   can change the list.
