@@ -2,7 +2,7 @@
 
 - Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-151 (S-150 the additive Singpass migration; S-149 the password removal; S-151 opened status, D-188).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
-- Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165, D-209, D-213, D-215;
+- Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165, D-209, D-211, D-213, D-215, D-217;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design
   this replaces; its §6.3 message-frame rules are kept); architecture.md §4.2, §5.1, §5.2, §8; infra.md §1.1, §1.6 (IE-63: keys,
   alarms, costs), §5.
@@ -194,6 +194,11 @@ Infrastructure detail is infra.md §1.6 (IE-63); this section states what the de
 | `unlock` (citizen pages, §6) | `Decrypt` | `GenerateMac` (see Disagreements, point 2) |
 | `api`, `worker-send`, humans in the app account | none | none |
 | Anyone in the app account | never `ReEncrypt*`, `CreateGrant`, `Encrypt`, `PutKeyPolicy`, `DisableKey`, `ScheduleKeyDeletion` | same |
+| Anyone else, key-account admins (`keys-deploy-<tier>`, `BreakGlass`) included | **denied** `Decrypt`, `ReEncrypt*`, `GenerateDataKey*` (key-policy `DenyUseExceptAppRoles`) | **denied** `GenerateMac`, `VerifyMac` (same statement) |
+
+The deny names the two role ARNs by `aws:PrincipalArn`, so the key account's `kms:*` root statement can't be used to decrypt
+or MAC; only a `PutKeyPolicy`, which pages, could lift it. It denies no management action, so KMS's lockout check still
+passes (infra.md §1.6 a, IE-69; SA-73 P1-3).
 
 - **Never deleted, changed on one audited path:** key-policy and SCP deny on `ScheduleKeyDeletion` for everyone; `DisableKey` is
   left to `BreakGlass` in the key account as the reversible kill switch for a compromised `unlock` (infra R2), and the SCP also denies
@@ -205,11 +210,20 @@ Infrastructure detail is infra.md §1.6 (IE-63); this section states what the de
   GitHub Environment keeps a required reviewer as a confirm step, but the owner may approve their own run (D-209, which drops
   D-178's two-person approval); every key change pages, `BreakGlass` included; the key policy's backup is git plus
   CloudTrail's `PutKeyPolicy` records (infra.md §1.6 a, b). This weakens the defence against an outside attacker: one stolen owner
-  GitHub login can now change a key policy, and the alert detects that but does not prevent it (D-209 accepts this).
+  GitHub login can now change a key policy, and the alert detects that but does not prevent it (D-209 accepts this). It can't
+  decrypt or MAC without that change, because of `DenyUseExceptAppRoles`. The alarms themselves are protected: the SCP's
+  `AlarmsOnlyThroughCi` statement blocks changes to CloudWatch alarms, Logs filters and log groups, and the SNS topic for every
+  principal other than `keys-deploy-<tier>` and `BreakGlass`, every monitoring resource has `protect: true`, and the
+  `MonitoringChange` alarm pages on any such change. One case stays open and is accepted under D-209: a single `keys-deploy`
+  run, from one commit, that removes an alarm's protection, deletes it and changes a key policy (infra.md §1.6 a, b).
 - **Audit.** CloudTrail records every `Decrypt`, `GenerateDataKey` and `GenerateMac` as management events; no trail may exclude
   KMS (Q-I20). One open is exactly one `Decrypt`, and decrypt happens only after a match (§6), so `Decrypt` volume equals
-  successful opens. Alarms (infra.md §1.6 b): `Decrypt` ceiling and anomaly band, any `Decrypt` by another principal, MAC call
-  volume, every key change, a silent trail. CloudTrail does not record `GenerateMac`'s `Message` (the NRIC)
+  successful opens. Alarms (infra.md §1.6 b): `Decrypt` ceiling and anomaly band; any `Decrypt` or `ReEncrypt` by another
+  principal, denied attempts included; any `GenerateMac` or `VerifyMac` on `nric-mac` by another principal
+  (`MacCallsOtherPrincipal`); MAC call volume; every key change; every monitoring change; a silent trail. Both other-principal
+  alarms match on the caller's account id or role session, so a CloudTrail record without `userIdentity.arn` still fires;
+  `MacCallsUnlock` still needs `arn`. A staging check before S-156 confirms each filter with one `unlock` open and one decrypt
+  by another principal (SA-73 P1-5). CloudTrail does not record `GenerateMac`'s `Message` (the NRIC)
   (infra.md §1.6 a), so the NRIC reaches no log. No `audit_log` row per open; the first-open time is §6a's.
 
 **Unlock service: recommended.** Run a fourth ECS service, `unlock`, from the same image as `api`, `worker-send` and `worker-jobs`,
@@ -219,6 +233,12 @@ execution in the api can't decrypt a message or see one that a citizen opens. Th
 more task set, one more task role and ALB rules (infra-expert prices it); no new codebase (ADR 0002 still holds: one image, two
 deployables, now four services). Rejected alternative: the api decrypts, guarded only by the alarm; that is detection, not prevention, for the
 one attacker D-178 names.
+
+- **Switched off at launch (D-211, D-217).** Postwoman can launch with Singpass-verified email off and no key accounts.
+  Infra's `singpassVerifiedEmail` stack switch, off, leaves out `unlock`, the `/p` and JWKS rules, the key grants, the `kms`
+  endpoint and the KMS env vars. **This depends on S-158**: until it lands, worker-jobs still requires the key ARNs at start
+  (`packages/core/src/config.ts`, worker-jobs rules since 30262a6d), so a stack with the switch off can't start worker-jobs.
+  With S-158 off, the app starts with no KMS settings and serves none of this section's routes.
 
 ### 6. Citizen login and open
 
