@@ -14,13 +14,10 @@ const { values } = parseArgs({ options: { role: { type: 'string', default: 'all'
 const role = values.role as keyof typeof ROLES;
 if (!Object.hasOwn(ROLES, role)) throw new Error(`--role must be one of ${Object.keys(ROLES).join(', ')}`);
 
-const config = loadConfig(process.env, 'worker');
-// SES events ingest on the jobs role (infra.md §6.2). Locally an unset queue means no ingest; in AWS
-// worker-jobs must have it, or bounces and complaints would never reach the blacklist.
+// Each role is checked as its ECS service; `all` (local) as both (config.ts, D-217).
+const config = loadConfig(process.env, ROLES[role].map((q) => `worker-${q}` as const));
+// Locally an unset queue means no SES events ingest or scan consumer; production worker-jobs needs both (config.ts).
 const jobsRole = (ROLES[role] as readonly string[]).includes('jobs');
-if (jobsRole && config.NODE_ENV === 'production' && !config.SES_EVENTS_QUEUE_URL) throw new Error('Invalid config: SES_EVENTS_QUEUE_URL');
-// Upload scan results (S-036, S-138; D-163): without them no upload ever becomes usable.
-if (jobsRole && config.NODE_ENV === 'production' && !config.SCAN_RESULTS_QUEUE_URL) throw new Error('Invalid config: SCAN_RESULTS_QUEUE_URL');
 const logger = pino({ level: config.LOG_LEVEL });
 const connection = createRedis(config.REDIS_URL, { blocking: true });
 const { db, pool, end } = createDb(config, logger);

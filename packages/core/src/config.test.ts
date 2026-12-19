@@ -52,7 +52,8 @@ describe('loadConfig', () => {
   // One image runs every service with NODE_ENV=production; each is checked for what it uses (IE-16).
   it.each([
     ['api', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_NO_TRACKING, SES_CONFIGURATION_SET_TX_TRACKING, SES_CONFIGURATION_SET_TX_NO_TRACKING, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, GUIDE_URL, TRUST_PROXY_HOPS, OTP_HMAC_KEY, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
-    ['worker', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, FILES_PUBLIC_ORIGIN'],
+    ['worker-send', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
+    ['worker-jobs', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, SES_EVENTS_QUEUE_URL, SCAN_RESULTS_QUEUE_URL, FILES_PUBLIC_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
     ['unlock', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, KMS_MSG_KEY_ARN, KMS_MAC_KEYS, SINGPASS_ISSUER, SINGPASS_CLIENT_ID, SINGPASS_CLIENT_JWKS, SINGPASS_ENV, KMS_CANARY_BLOB, CITIZEN_SESSION_KEY, FILES_PUBLIC_ORIGIN'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
@@ -101,10 +102,17 @@ describe('loadConfig', () => {
       KMS_MAC_KEYS: '1=arn:aws:kms:ap-southeast-1:444455556666:alias/pw-staging-nric-mac',
     };
     // The fake scanner is local only (infra.md §1.5 item 4).
-    expect(() => loadConfig({ ...worker, SCANNER: 'fake' }, 'worker')).toThrow('Invalid config: SCANNER');
+    expect(() => loadConfig({ ...worker, SCANNER: 'fake' }, 'worker-jobs')).toThrow('Invalid config: SCANNER');
     // ElasticMQ is local only (IE-25).
-    expect(() => loadConfig({ ...worker, SQS_ENDPOINT: 'http://sqs:9324' }, 'worker')).toThrow('Invalid config: SQS_ENDPOINT');
-    expect(loadConfig(worker, 'worker')).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379', RECIPIENT_ALLOWLIST: { exact: [], domains: ['simulator.amazonses.com'] } });
+    expect(() => loadConfig({ ...worker, SQS_ENDPOINT: 'http://sqs:9324' }, 'worker-jobs')).toThrow('Invalid config: SQS_ENDPOINT');
+    // worker-send never reaches KMS: it starts without the key ARNs; worker-jobs and a local `all` (both roles) don't (SA-73 P0-2, D-217).
+    const send: Record<string, string> = { ...worker };
+    delete send.KMS_MSG_KEY_ARN;
+    delete send.KMS_MAC_KEYS;
+    expect(loadConfig(send, 'worker-send').KMS_MSG_KEY_ARN).toMatch(/:000000000000:/);
+    expect(() => loadConfig(send, 'worker-jobs')).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
+    expect(() => loadConfig(send, ['worker-send', 'worker-jobs'])).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
+    expect(loadConfig(worker, ['worker-send', 'worker-jobs'])).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379', RECIPIENT_ALLOWLIST: { exact: [], domains: ['simulator.amazonses.com'] } });
   });
 
   it('production api needs DB TLS, rediss:// and real sender/OTP key values', () => {

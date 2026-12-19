@@ -67,8 +67,8 @@ const schema = z.object({
   // Transactional API mail (api): the same two sets plus Send events, so `SENT` keeps legacy's meaning (D-155 (4) Q-A2, infra.md §6).
   SES_CONFIGURATION_SET_TX_TRACKING: z.string().min(1).default('pw-local-tx-tracking'),
   SES_CONFIGURATION_SET_TX_NO_TRACKING: z.string().min(1).default('pw-local-tx-no-tracking'),
-  // The SES events queue the ingest reads (worker-jobs, infra.md §6.2). Unset locally = no ingest; a production
-  // jobs worker refuses to start without it (apps/worker/src/main.ts), or bounces would never blacklist.
+  // The SES events queue the ingest reads (worker-jobs, infra.md §6.2). Unset locally = no ingest; production
+  // worker-jobs refuses to start without it (PRODUCTION below), or bounces would never blacklist.
   SES_EVENTS_QUEUE_URL: z.url({ protocol: /^https?$/ }).optional(),
   // Who mail may go to outside production (arch §8.2, D-101): addresses and *@domain, or * for everyone.
   // Parsed here; null is everyone. Unset locally (the mail sink takes everything).
@@ -99,8 +99,8 @@ const schema = z.object({
   // Where uploaded images are public, no trailing slash (SA-67 §6.1): CloudFront's origin in AWS (D-163); locally
   // SeaweedFS with the bucket in the path. The S-033 rule, img-src and the editor all read it.
   FILES_PUBLIC_ORIGIN: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')).default('http://localhost:8333/attachments'),
-  // GuardDuty scan results on SQS (worker-jobs, infra.md §1.5 item 4). Unset locally = no scan consumer; a production
-  // jobs worker refuses to start without it (apps/worker/src/main.ts), or no upload would ever become usable.
+  // GuardDuty scan results on SQS (worker-jobs, infra.md §1.5 item 4). Unset locally = no scan consumer; production
+  // worker-jobs refuses to start without it (PRODUCTION below), or no upload would ever become usable.
   SCAN_RESULTS_QUEUE_URL: z.url({ protocol: /^https?$/ }).optional(),
   // `fake`: worker-jobs tags new objects and sends GuardDuty-shaped results itself (local and tests; production refuses).
   SCANNER: z.enum(['guardduty', 'fake']).default('guardduty'),
@@ -160,45 +160,50 @@ const schema = z.object({
 });
 
 export type Config = z.infer<typeof schema>;
+/** Every key the config reads, for the ECS env contract test (SA-73 P1-7). */
+export const CONFIG_KEYS = Object.keys(schema.shape) as (keyof Config)[];
 
 const POSTMAN_SENDER = 'info@mail.postman.gov.sg'; // D-099
-export type Service = 'api' | 'worker' | 'migrate' | 'unlock';
+// The ECS services (infra.md §13). The two worker roles are checked apart: only worker-jobs reaches KMS (D-217).
+export type Service = 'api' | 'worker-send' | 'worker-jobs' | 'migrate' | 'unlock';
+const WORKER = ['worker-send', 'worker-jobs'] as const;
 
 // TLS can be off only outside AWS (S-007); local-only defaults can't reach production. Each
-// service is checked only for what it uses, since one image runs all three (IE-16).
-const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env: NodeJS.ProcessEnv) => boolean }[] = [
-  { key: 'DB_SSL_ROOT_CERT', services: ['api', 'worker', 'migrate', 'unlock'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
+// service is checked only for what it uses, since one image runs them all (IE-16).
+const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Config, env: NodeJS.ProcessEnv) => boolean }[] = [
+  { key: 'DB_SSL_ROOT_CERT', services: ['api', ...WORKER, 'migrate', 'unlock'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
   // else no statement or transaction timeout (infra §3)
-  { key: 'DB_OPTIONS', services: ['api', 'worker', 'migrate', 'unlock'], ok: (c) => !!c.DB_OPTIONS },
-  { key: 'REDIS_URL', services: ['api', 'worker', 'unlock'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
+  { key: 'DB_OPTIONS', services: ['api', ...WORKER, 'migrate', 'unlock'], ok: (c) => !!c.DB_OPTIONS },
+  { key: 'REDIS_URL', services: ['api', ...WORKER, 'unlock'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   // D-099: exactly this address, so no display name, no other local part and no look-alike domain.
-  { key: 'MAIL_FROM', services: ['api', 'worker'], ok: (c) => c.MAIL_FROM === POSTMAN_SENDER },
+  { key: 'MAIL_FROM', services: ['api', ...WORKER], ok: (c) => c.MAIL_FROM === POSTMAN_SENDER },
   // Required in every AWS environment; production sets `*` only once S-070 has landed (D-101 (1)).
-  { key: 'RECIPIENT_ALLOWLIST', services: ['api', 'worker'], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
-  { key: 'SES_CONFIGURATION_SET_TRACKING', services: ['worker'], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
-  { key: 'SES_CONFIGURATION_SET_NO_TRACKING', services: ['api', 'worker'], ok: (c) => c.SES_CONFIGURATION_SET_NO_TRACKING !== 'pw-local-no-tracking' },
+  { key: 'RECIPIENT_ALLOWLIST', services: ['api', ...WORKER], ok: (_c, env) => !!env.RECIPIENT_ALLOWLIST?.trim() },
+  { key: 'SES_CONFIGURATION_SET_TRACKING', services: [...WORKER], ok: (c) => c.SES_CONFIGURATION_SET_TRACKING !== 'pw-local-tracking' },
+  { key: 'SES_CONFIGURATION_SET_NO_TRACKING', services: ['api', ...WORKER], ok: (c) => c.SES_CONFIGURATION_SET_NO_TRACKING !== 'pw-local-no-tracking' },
   { key: 'SES_CONFIGURATION_SET_TX_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_TX_TRACKING !== 'pw-local-tx-tracking' },
   { key: 'SES_CONFIGURATION_SET_TX_NO_TRACKING', services: ['api'], ok: (c) => c.SES_CONFIGURATION_SET_TX_NO_TRACKING !== 'pw-local-tx-no-tracking' },
   // Citizens follow these links, so production must name its own https origin. worker-send puts it in every email (IE-25).
-  { key: 'APP_ORIGIN', services: ['api', 'worker', 'unlock'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
+  { key: 'APP_ORIGIN', services: ['api', ...WORKER, 'unlock'], ok: (c, env) => !!env.APP_ORIGIN && c.APP_ORIGIN.startsWith('https://') },
   { key: 'CONTACT_URL', services: ['api', 'unlock'], ok: (c) => !c.CONTACT_URL.includes('postwoman.localhost') },
   // The legacy defaults are real pages, but production must choose them on purpose (D-077).
   { key: 'TERMS_URL', services: ['api', 'unlock'], ok: (_c, env) => !!env.TERMS_URL },
   { key: 'PRIVACY_URL', services: ['api', 'unlock'], ok: (_c, env) => !!env.PRIVACY_URL },
-  { key: 'GUIDE_URL', services: ['api', 'worker'], ok: (_c, env) => !!env.GUIDE_URL },
+  { key: 'GUIDE_URL', services: ['api', ...WORKER], ok: (_c, env) => !!env.GUIDE_URL },
   // else every officer shares the ALB's IP bucket
   { key: 'TRUST_PROXY_HOPS', services: ['api', 'unlock'], ok: (c) => c.TRUST_PROXY_HOPS >= 1 },
   { key: 'OTP_HMAC_KEY', services: ['api'], ok: (c) => c.OTP_HMAC_KEY !== 'local-only-otp-hmac-key' },
-  { key: 'UNSUBSCRIBE_TOKEN_KEYS', services: ['api', 'worker'], ok: (c) => !c.UNSUBSCRIBE_TOKEN_KEYS.includes(LOCAL_TOKEN_KEYS) },
+  { key: 'UNSUBSCRIBE_TOKEN_KEYS', services: ['api', ...WORKER], ok: (c) => !c.UNSUBSCRIBE_TOKEN_KEYS.includes(LOCAL_TOKEN_KEYS) },
   // Local S3 stand-in settings (infra.md §1.1).
-  { key: 'S3_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.S3_ENDPOINT },
+  { key: 'S3_ENDPOINT', services: ['api', ...WORKER], ok: (c) => !c.S3_ENDPOINT },
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => !c.S3_PRESIGN_ENDPOINT },
-  { key: 'SES_ENDPOINT', services: ['api', 'worker'], ok: (c) => !c.SES_ENDPOINT },
-  { key: 'SQS_ENDPOINT', services: ['worker'], ok: (c) => !c.SQS_ENDPOINT },
-  // The fake KMS and its keys are local only, for every service that reaches KMS (ADR 0006 §9a).
-  { key: 'KMS_ENDPOINT', services: ['api', 'worker', 'unlock'], ok: (c) => !c.KMS_ENDPOINT },
-  { key: 'KMS_MSG_KEY_ARN', services: ['worker', 'unlock'], ok: (c) => !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
-  { key: 'KMS_MAC_KEYS', services: ['worker', 'unlock'], ok: (c) => [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
+  { key: 'SES_ENDPOINT', services: ['api', ...WORKER], ok: (c) => !c.SES_ENDPOINT },
+  { key: 'SQS_ENDPOINT', services: [...WORKER], ok: (c) => !c.SQS_ENDPOINT },
+  // The fake KMS and its keys are local only, for every service that reaches KMS (ADR 0006 §9a). worker-send never does
+  // (Singpass imports are jobs work), so it needs no key ARNs (SA-73 P0-2, D-217).
+  { key: 'KMS_ENDPOINT', services: ['api', ...WORKER, 'unlock'], ok: (c) => !c.KMS_ENDPOINT },
+  { key: 'KMS_MSG_KEY_ARN', services: ['worker-jobs', 'unlock'], ok: (c) => !c.KMS_MSG_KEY_ARN.startsWith(LOCAL_KMS) },
+  { key: 'KMS_MAC_KEYS', services: ['worker-jobs', 'unlock'], ok: (c) => [...c.KMS_MAC_KEYS.values()].every((k) => !k.startsWith(LOCAL_KMS)) },
   // Singpass Login (ADR 0006 §6): the real issuer over https, the registered keys, a real session key, no rewrite.
   { key: 'SINGPASS_ISSUER', services: ['unlock'], ok: (c) => c.SINGPASS_ISSUER.startsWith('https://') },
   { key: 'SINGPASS_CLIENT_ID', services: ['unlock'], ok: (c) => c.SINGPASS_CLIENT_ID !== 'postwoman-local' },
@@ -208,17 +213,22 @@ const PRODUCTION: { key: keyof Config; services: Service[]; ok: (c: Config, env:
   { key: 'KMS_CANARY_BLOB', services: ['unlock'], ok: (c) => !!c.KMS_CANARY_BLOB },
   { key: 'CITIZEN_SESSION_KEY', services: ['unlock'], ok: (c) => c.CITIZEN_SESSION_KEY !== LOCAL_CITIZEN_SESSION_KEY },
   { key: 'UNLOCK_IN_API', services: ['api'], ok: (c) => !c.UNLOCK_IN_API },
-  { key: 'SCANNER', services: ['worker'], ok: (c) => c.SCANNER !== 'fake' },
+  { key: 'SCANNER', services: [...WORKER], ok: (c) => c.SCANNER !== 'fake' },
+  // The SES events ingest and the scan consumer run on worker-jobs (infra.md §6.2, D-163): without them bounces never
+  // reach the blacklist and no upload ever becomes usable.
+  { key: 'SES_EVENTS_QUEUE_URL', services: ['worker-jobs'], ok: (c) => !!c.SES_EVENTS_QUEUE_URL },
+  { key: 'SCAN_RESULTS_QUEUE_URL', services: ['worker-jobs'], ok: (c) => !!c.SCAN_RESULTS_QUEUE_URL },
   // Emails carry these image URLs for years: production names its own https origin, with no path (CloudFront).
-  { key: 'FILES_PUBLIC_ORIGIN', services: ['api', 'worker', 'unlock'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
+  { key: 'FILES_PUBLIC_ORIGIN', services: ['api', ...WORKER, 'unlock'], ok: (c, env) => !!env.FILES_PUBLIC_ORIGIN && c.FILES_PUBLIC_ORIGIN.startsWith('https://') && new URL(c.FILES_PUBLIC_ORIGIN).origin === c.FILES_PUBLIC_ORIGIN },
 ];
 
-/** Parse once at startup. Fails fast naming the bad keys; values are never printed. */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env, service: Service = 'api'): Config {
+/** Parse once at startup. Fails fast naming the bad keys; values are never printed. Several services: a process running more than one role. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, service: Service | readonly Service[] = 'api'): Config {
+  const services: readonly Service[] = typeof service === 'string' ? [service] : service;
   const result = schema.safeParse(env);
   const bad = result.success
     ? result.data.NODE_ENV === 'production'
-      ? PRODUCTION.filter((p) => p.services.includes(service) && !p.ok(result.data, env)).map((p) => p.key)
+      ? PRODUCTION.filter((p) => p.services.some((s) => services.includes(s)) && !p.ok(result.data, env)).map((p) => p.key)
       : []
     : result.error.issues.map((i) => i.path.join('.'));
   if (bad.length) throw new Error(`Invalid config: ${bad.join(', ')}`);

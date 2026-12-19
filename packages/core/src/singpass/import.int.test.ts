@@ -32,7 +32,7 @@ beforeAll(async () => {
   const url = pgc.url('server_user');
   app = createDb({ DATABASE_URL: url, DATABASE_READ_URL: url, DB_POOL_MAX: 4, DB_READ_POOL_MAX: 1 });
   [{ id: owner }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: url, KMS_ENDPOINT: kmsUrl, AWS_REGION: 'ap-southeast-1' }, 'worker');
+  const config = loadConfig({ DATABASE_URL: url, KMS_ENDPOINT: kmsUrl, AWS_REGION: 'ap-southeast-1' }, 'worker-jobs');
   unlock = createSingpassKms(config, 'unlock');
   deps = {
     db: app.db,
