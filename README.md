@@ -38,6 +38,11 @@ Tips: in the agent panel below the prompt, use the Up/Down arrows and Enter to o
 Ctrl+T to see the task list. Set `"teammateMode": "auto"` in `~/.claude/settings.json` for tmux
 split panes.
 
+## Vercel demo
+
+A copy for testers runs on Vercel with mocked email and no AWS. Setup and deploy steps:
+[`docs/vercel-demo.md`](docs/vercel-demo.md).
+
 ## Local development
 
 Needs Node 24, pnpm 11 (`npm i -g pnpm@11.21.0`), Docker with Compose v2, and a BullMQ Pro npm
