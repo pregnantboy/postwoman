@@ -580,3 +580,124 @@ Decided (D-214 to D-216):
 
 Open: only D-0's results. They decide Upstash or Redis Cloud, whether Tigris needs D-8, and whether the betas hold or §1.4
 applies.
+
+## 9. SA-74: the BullMQ Pro token doesn't reach the Function build
+
+### 9.1 What happened
+
+The PM read this from the owner's project (`postwoman`, preset Container, `sin1`, commit f7b23c0) with read-only tools:
+- **Deploy 1** (`dpl_32MNDPTnprT5ASZLXKD3JZVHKAFY`). The token was a Sensitive project variable. buildah logged
+  `missing "NPM_TASKFORCESH_TOKEN" build argument`, and then `pnpm fetch` got a 401 from npm.taskforce.sh.
+- **Deploy 2** (`dpl_7uQwncTwg6KB7BByX4Aoum5Rq78j`). The variable was plain, with a fake value. The same warning appeared.
+- So **Container Function builds don't pass project env vars as build args**, Sensitive or not.
+- Vercel's Daemons docs say they do for Daemons ("passes your deployment's environment variables to the build as build
+  arguments", `daemons/config-reference`, `entrypoint`). The Container Runtime pages (`functions/runtimes/container`,
+  `functions/container-images`) say nothing about env vars, build args or build secrets.
+- The Daemon's build never showed in either deploy's log. **Unverified:** whether Vercel builds Daemons at all after the
+  Function build fails.
+
+My §6 D-0 sketch assumed the Function build also got build args. That was wrong for Functions.
+
+### 9.2 Options, ranked
+
+I read these Vercel docs on 2026-12-20: `container-registry`, `container-registry/github-actions`,
+`container-registry/public-and-shared-repositories`, `functions/container-images`, `services/config-reference`,
+`build-output-api/daemons`, `build-output-api/configuration`, `build-output-api/primitives`,
+`project-configuration/vercel-json` (`build.env`), `cli/deploy`, `cli/build`, `deploy-hooks`.
+
+**1 (recommended). Build the image in GitHub Actions and push it to Vercel Container Registry. Vercel builds only a
+one-line `Dockerfile.vercel` that starts `FROM` that image.**
+- **How it works:**
+  - A workflow on `main` builds the **existing `Dockerfile`, unchanged**. The token comes from the repo secret that CI
+    already uses (`.github/workflows/ci.yml:33`), through the BuildKit secret mount.
+  - The workflow logs in to VCR with `vercel/vcr-action/login@v1`. That action trades GitHub's OIDC token for a
+    short-lived Vercel token scoped to the team, and revokes it when the job ends, so no long-lived Vercel token is stored
+    (docs `container-registry/github-actions`).
+  - It pushes `vcr.vercel.com/<team>/postwoman/postwoman-app:<commit sha>`, for `linux/amd64`, with zstd compression.
+  - `Dockerfile.vercel` is one line: `FROM vcr.vercel.com/<team>/postwoman/postwoman-app@sha256:<digest>`. The Function
+    uses it through the Container preset, and the Daemon uses it through `daemons.worker.entrypoint`, with its `command` as
+    in §1.2.
+  - Each release is a commit that updates the digest. That commit triggers Vercel's normal git deploy. Pinning the digest
+    means no race with the push, and Vercel's instant rollback still works.
+- **The token** sits only in the GitHub secret and a BuildKit secret mount, which never lands in a layer.
+  fullstack-engineer confirmed with `docker history` that the image has no token. GitHub masks the secret in logs. It
+  never reaches Vercel: delete the `NPM_TASKFORCESH_TOKEN` project variable.
+- **Repo changes** (fullstack-engineer owns CI): one new workflow file (`.github/workflows/demo-image.yml`) and the
+  one-line `Dockerfile.vercel`.
+- **Owner steps:**
+  - Create a VCR OIDC policy with **read-write** access, limited to project `postwoman` and repo `pregnantboy/postwoman`,
+    using `vercel oidc-policies create --app vercel-container-registry … --access read-write --project postwoman`.
+  - Add repo variable `VERCEL_TEAM_ID`.
+  - Delete the token variable from the Vercel project.
+- **Unverified (the test in §9.3 settles it):** whether Vercel's own image build can pull a **private** VCR image of the
+  same project in a `FROM` line. The docs say VCR repositories belong to one project and that Functions "can run the
+  images you store in it", but they don't show a build pulling one.
+  - Don't make the repository public: the image contains the licensed BullMQ Pro package.
+  - If the build can't pull a private image, sharing the repository with the owner's own team is the documented route for
+    other projects (`public-and-shared-repositories`). Whether that also covers the builder is unverified.
+- **Daemon alternative, documented:** the Build Output API lets a Daemon descriptor point at a prebuilt VCR image
+  (`build-output-api/daemons`: "references an image that's already pushed ... Vercel doesn't build images from the Build
+  Output API"). The docs show no such descriptor for container **Functions**, so this covers the worker only.
+- **Cost:** a second build pipeline, and a digest-bump commit per release. A Deploy Hook could automate the deploy, but
+  whether it fires with `git.deploymentEnabled` off for `main` is unverified. Keep the digest commit.
+
+**2. Declare the Function as a Service with `"runtime": "container"`, in case that build path passes build args the way
+Daemons do.**
+- **Repo changes:** `vercel.json` gets `services.web` (`root: "./"`, `runtime: "container"`,
+  `entrypoint: "Dockerfile.vercel"`) and a rewrite of `/(.*)` to it. `Dockerfile.vercel` takes `ARG NPM_TASKFORCESH_TOKEN`
+  in the build stage only.
+- **Token:**
+  - in the build stage's history, but not in the final stage's layers, since the final stage copies only from `prod-deps`;
+  - visible at runtime as a project env var, in both the Function and the Daemon;
+  - buildah doesn't print build-arg values in its log, but that is **unverified** on Vercel's builder.
+
+  IE-66 P2-2's conditions apply: a separate token, rotated after the demo.
+- **Owner steps:** keep the project variable.
+- **Unverified:** the docs never say services get build args. Ranked second because it needs the least work if it works,
+  but it leaves the token inside Vercel.
+
+**3. `vercel deploy --build-env NPM_TASKFORCESH_TOKEN=…` from CI.**
+- The docs say `--build-env` passes env vars "to the build step" (`cli/deploy`). Whether they reach buildah's build args
+  for a container is **unverified**, and project env vars don't.
+- It also needs a Vercel token in CI and moves deploys off git. Worse than option 1 on both counts.
+
+**4. `build.env` in `vercel.json`.**
+- The docs mark it "We recommend against using this property". It takes either a literal value, which would commit the
+  token, or a legacy `@secret` reference.
+- Nothing says it feeds container build args. **Rejected.**
+
+**5. An install step outside the Dockerfile** (an install or build command that runs with env vars, then `COPY` of
+`node_modules`).
+- The Container preset docs show no install or build step before the image build. `services` accepts `installCommand` and
+  `buildCommand`, but the docs don't say they run for container services. **Unverified.**
+- Even if it worked, `node_modules` would come from Vercel's build image (its Node version and libc), not the
+  `node:24.22.0-trixie-slim` base, and the token would still sit in Vercel's build env. **Not recommended.**
+
+**Also rejected:**
+- committing the token or a tarball (the task rules it out);
+- republishing `@taskforcesh/bullmq-pro` to another registry (a licence question, and a copy to maintain);
+- swapping to open-source BullMQ (stack rule 4, and the code uses `QueuePro` groups, `apps/worker/src/send.ts`).
+
+I found no Vercel docs on private npm registries or build secrets for container builds.
+
+### 9.3 Test for option 1, with no real token
+
+It answers the one unknown: can Vercel's build pull a private VCR image from the same project in a `FROM` line? No
+BullMQ Pro code and no token are involved.
+1. On a machine logged in to the project (`vercel link`, `vercel vcr login docker`), build and push a tiny image. For
+   example, a Dockerfile with `FROM node:24.22.0-trixie-slim` and
+   `CMD ["node","-e","require('http').createServer((q,s)=>s.end('vcr-pull-ok')).listen(process.env.PORT||80)"]`, pushed
+   with `vercel vcr build docker . vcr-probe:1 --push`. Note the digest from `vercel vcr tag inspect vcr-probe 1`.
+2. On a throwaway branch, set `Dockerfile.vercel` to `FROM vcr.vercel.com/<team>/postwoman/vcr-probe@sha256:<digest>`,
+   with no `daemons` key. Deploy it as a preview: previews are off for the demo, so use `vercel deploy` from that branch,
+   or allow that one branch for the test.
+3. **Pass:** the build log shows the pull, and the deployment URL answers `vcr-pull-ok`. **Fail:** an auth error on the
+   pull. Then share the repository with the owner's own team and retry. If it still fails, option 1 is out for the
+   Function; use option 2's test.
+4. **Option 2's test, also with no real token:** set the project variable to a fake value, declare `services.web` as in
+   option 2, and add `RUN test -n "$NPM_TASKFORCESH_TOKEN" && echo "build arg present"` after the `ARG` line in a scratch
+   `Dockerfile.vercel`. **Pass:** the `missing ... build argument` warning is gone and the echo prints. Never print the
+   value itself.
+5. Delete the probe repository and the branch afterwards.
+
+The test needs Docker and the Vercel CLI, both on the owner's machine. Nothing in it touches the production deployment.
