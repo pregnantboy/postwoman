@@ -684,20 +684,43 @@ I found no Vercel docs on private npm registries or build secrets for container 
 
 It answers the one unknown: can Vercel's build pull a private VCR image from the same project in a `FROM` line? No
 BullMQ Pro code and no token are involved.
-1. On a machine logged in to the project (`vercel link`, `vercel vcr login docker`), build and push a tiny image. For
-   example, a Dockerfile with `FROM node:24.22.0-trixie-slim` and
-   `CMD ["node","-e","require('http').createServer((q,s)=>s.end('vcr-pull-ok')).listen(process.env.PORT||80)"]`, pushed
-   with `vercel vcr build docker . vcr-probe:1 --push`. Note the digest from `vercel vcr tag inspect vcr-probe 1`.
-2. On a throwaway branch, set `Dockerfile.vercel` to `FROM vcr.vercel.com/<team>/postwoman/vcr-probe@sha256:<digest>`,
-   with no `daemons` key. Deploy it as a preview: previews are off for the demo, so use `vercel deploy` from that branch,
-   or allow that one branch for the test.
-3. **Pass:** the build log shows the pull, and the deployment URL answers `vcr-pull-ok`. **Fail:** an auth error on the
-   pull. Then share the repository with the owner's own team and retry. If it still fails, option 1 is out for the
-   Function; use option 2's test.
-4. **Option 2's test, also with no real token:** set the project variable to a fake value, declare `services.web` as in
-   option 2, and add `RUN test -n "$NPM_TASKFORCESH_TOKEN" && echo "build arg present"` after the `ARG` line in a scratch
-   `Dockerfile.vercel`. **Pass:** the `missing ... build argument` warning is gone and the echo prints. Never print the
-   value itself.
-5. Delete the probe repository and the branch afterwards.
 
-The test needs Docker and the Vercel CLI, both on the owner's machine. Nothing in it touches the production deployment.
+**Where it runs: a CLI preview deploy from a scratch folder, not a branch push.**
+- `vercel.json` turns off git deploys for every branch but `main` (`git.deploymentEnabled`, D-216 (7)), so a pushed branch
+  deploys nothing.
+- The docs describe that setting as branches that "should not trigger a deployment upon commits", so it covers git-triggered
+  deploys only. A `vercel deploy` from the CLI uploads a local folder and isn't a git deploy. **Unverified**, but step 4
+  shows it at once: either a deployment URL appears or it doesn't.
+- A scratch folder holding only `Dockerfile.vercel` keeps the repo's `vercel.json` and its Daemon out of the test, uploads
+  nothing from the repo, and never touches `main` or production.
+- I don't rely on a dashboard deploy of a branch, because the docs don't say whether it works with git deploys off.
+
+**Owner steps, in order** (needs Docker and the Vercel CLI):
+1. Make an empty folder, for example `vcr-probe/`, and in it write a `Dockerfile` with two lines:
+   `FROM node:24.22.0-trixie-slim` and
+   `CMD ["node","-e","require('http').createServer((q,s)=>s.end('vcr-pull-ok')).listen(process.env.PORT||80)"]`.
+2. In that folder, run `vercel link --project postwoman`, then `vercel vcr login docker`, then
+   `vercel vcr build docker . vcr-probe:1 --push`. Then run `vercel vcr tag inspect vcr-probe 1` and copy the full
+   reference with its `sha256` digest.
+3. Make a second empty folder, for example `vcr-probe-deploy/`. Run `vercel link --project postwoman` there too. Write a
+   `Dockerfile.vercel` with one line: `FROM vcr.vercel.com/<team-slug>/postwoman/vcr-probe@sha256:<digest>`.
+4. In `vcr-probe-deploy/`, run `vercel deploy` with no `--prod`. That makes a preview deployment and prints its URL.
+5. Read the result:
+   - **Pass:** the build log shows the image pulled, and the preview URL answers `vcr-pull-ok`. Deployment Protection may
+     ask the owner to sign in first. Option 1 works for the Function, and the Daemon uses the same `FROM` line.
+   - **Fail with an auth error on the pull:** share the repository with the owner's own team
+     (`vercel vcr permissions vcr-probe add <team-slug>`), and repeat step 4. If it still fails, option 1 is out for the
+     Function; go to step 6.
+   - **No deployment at all** (the CLI refuses because of the git setting): fall back to `main`. Commit the one-line
+     `Dockerfile.vercel` to `main`, let it deploy, check the URL, then revert at once. The demo isn't live, so this is
+     safe. But the Daemon would also start from the probe image and crash-loop on its start command until the revert,
+     so revert straight after reading the result.
+6. **Option 2's test, only if option 1 fails, also with no real token:**
+   - In a scratch folder linked to the project, add a `vercel.json` declaring `services.web` (`root: "./"`,
+     `runtime: "container"`, `entrypoint: "Dockerfile.vercel"`) and a `Dockerfile.vercel` with
+     `FROM node:24.22.0-trixie-slim`, `ARG NPM_TASKFORCESH_TOKEN` and
+     `RUN test -n "$NPM_TASKFORCESH_TOKEN" && echo "build arg present"`.
+   - Set the project variable to a fake value, then run `vercel deploy`.
+   - **Pass:** no `missing ... build argument` warning, and the echo prints. Never print the value itself.
+7. Clean up: `vercel vcr delete vcr-probe` (or delete the repository on the project's **Images** page), remove the probe
+   preview deployments, and put the project variable back as it was.
