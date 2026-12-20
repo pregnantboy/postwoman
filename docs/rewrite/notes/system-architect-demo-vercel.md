@@ -625,10 +625,38 @@ one-line `Dockerfile.vercel` that starts `FROM` that image.**
 - **Repo changes** (fullstack-engineer owns CI): one new workflow file (`.github/workflows/demo-image.yml`) and the
   one-line `Dockerfile.vercel`.
 - **Owner steps:**
-  - Create a VCR OIDC policy with **read-write** access, limited to project `postwoman` and repo `pregnantboy/postwoman`,
-    using `vercel oidc-policies create --app vercel-container-registry … --access read-write --project postwoman`.
+  - Create a VCR OIDC policy with **read-write** access, limited to project `postwoman` and to `main` of
+    `pregnantboy/postwoman`:
+
+    ```
+    vercel oidc-policies create --app vercel-container-registry --name postwoman-demo-image \
+      --issuer https://token.actions.githubusercontent.com \
+      --claim aud=https://github.com/pregnantboy --claim repository=pregnantboy/postwoman \
+      --claim ref=refs/heads/main --access read-write --project postwoman
+    ```
+
+    Claims "match exactly", and the CLI docs show `--claim ref=refs/heads/main` as the way to limit a policy to one branch
+    (docs `cli/oidc-policies`). This needs a team member's own Vercel login, not a CI token.
   - Add repo variable `VERCEL_TEAM_ID`.
   - Delete the token variable from the Vercel project.
+- **Tightenings from infra-expert's review (IE, SA-74):**
+  - **The branch limit.** The policy matches `ref=refs/heads/main`, so a workflow run on another branch or a pull request
+    can't get a push token. The workflow also runs only `on: push` to `main`, never `pull_request` or `workflow_dispatch`.
+    It runs in a GitHub Environment `demo-image` that accepts `main` only.
+  - **The digest pin is the real guard.** A stray image in the registry never runs unless a commit on `main` pins its
+    digest in `Dockerfile.vercel`, and every such commit is in git history.
+  - **The token stays a BuildKit secret in the workflow,** never a build arg. With `docker/build-push-action`, pass it as
+    `secrets: npm_token=${{ secrets.NPM_TASKFORCESH_TOKEN }}`, matching the Dockerfile's `id=npm_token`. Provenance
+    attestations (`mode=max`) record build args but not secret mounts, so a build-arg slip would publish the token in the
+    image's attestation. The workflow review checks this one line.
+  - **Build cache is fine** (`cache-from` and `cache-to`, gha or registry), because secret mounts aren't cached. No step
+    may copy `~/.npmrc` or a token file into the build context.
+  - **The registry repository stays private,** shared at most with the owner's own team, never public. Delete old tags
+    now and then, so copies of the licensed package don't pile up. Whether the licence covers the demo is the owner's
+    question, already answered yes in D-214 (4).
+  - **Who can read the token:** anyone who can change a workflow on `main` can print it. That is no worse than today's CI,
+    and with one writer it is accepted.
+  - The image holds code, not personal data, so there is no data residency concern.
 - **Unverified (the test in §9.3 settles it):** whether Vercel's own image build can pull a **private** VCR image of the
   same project in a `FROM` line. The docs say VCR repositories belong to one project and that Functions "can run the
   images you store in it", but they don't show a build pulling one.
@@ -642,7 +670,8 @@ one-line `Dockerfile.vercel` that starts `FROM` that image.**
   whether it fires with `git.deploymentEnabled` off for `main` is unverified. Keep the digest commit.
 
 **2. Declare the Function as a Service with `"runtime": "container"`, in case that build path passes build args the way
-Daemons do.**
+Daemons do.** A fallback only: the token would sit in the runtime env of the Function and the Daemon, so any env dump,
+crash log or remote code execution leaks it, and so does anyone with access to project variables (IE review).
 - **Repo changes:** `vercel.json` gets `services.web` (`root: "./"`, `runtime: "container"`,
   `entrypoint: "Dockerfile.vercel"`) and a rewrite of `/(.*)` to it. `Dockerfile.vercel` takes `ARG NPM_TASKFORCESH_TOKEN`
   in the build stage only.
