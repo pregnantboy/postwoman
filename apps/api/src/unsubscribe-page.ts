@@ -33,6 +33,8 @@ export interface PageModel {
   links: { contact: string; terms: string; privacy: string };
   /** The stylesheet's URL, versioned by its content. */
   css: string;
+  /** The Vercel demo (S-163, UX-75 §1): the demo notice instead of the gov.sg masthead, and "Demo · " in the title. */
+  demo?: boolean;
 }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -172,8 +174,16 @@ const PANEL = `<div class="masthead__panel">
 <p><strong>Secure websites use HTTPS</strong>Look for a lock or https:// as an added precaution. Share sensitive information only on official, secure websites.</p>
 </div>`;
 
+const MASTHEAD = `<header class="masthead">
+<div class="container"><details class="masthead__how"><summary><span class="masthead__id"><img src="/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span><span class="masthead__link">How to identify <span aria-hidden="true">▾</span></span></summary>${PANEL}</details></div>
+</header>`;
+// The demo's notice (UX-75 §1, D-220): no gov.sg masthead on a vercel.app copy; a labelled region, not announced.
+const DEMO_NOTICE = `<section class="demo" aria-label="Demo notice">
+<div class="container">${INFO_ICON}<p><span class="demo__tag">Demo</span>This is not the real Postman. No email is sent, and all data is wiped every night at 3:00 am SGT.</p></div>
+</section>`;
+
 /** The citizen page shell (masthead, wordmark, footer) around one card; unlock's Singpass pages use it too (S-146). */
-export function shell(p: { title: string; state: string; css: string; links: PageModel['links']; card: string; tagline?: boolean; script?: string; wide?: boolean }): string {
+export function shell(p: { title: string; state: string; css: string; links: PageModel['links']; card: string; tagline?: boolean; script?: string; wide?: boolean; demo?: boolean }): string {
   const links = [
     ['Contact us', p.links.contact],
     ['Terms of Use', p.links.terms],
@@ -188,14 +198,12 @@ export function shell(p: { title: string; state: string; css: string; links: Pag
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${p.title} - Postman</title>
+<title>${p.demo ? 'Demo · ' : ''}${p.title} - Postman</title>
 <link rel="stylesheet" href="${escape(p.css)}">
 ${p.script ? `<script type="module" src="${escape(p.script)}"></script>\n` : ''}</head>
 <body data-state="${escape(p.state)}">
 <a class="skip" href="#main">Skip to main content</a>
-<header class="masthead">
-<div class="container"><details class="masthead__how"><summary><span class="masthead__id"><img src="/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span><span class="masthead__link">How to identify <span aria-hidden="true">▾</span></span></summary>${PANEL}</details></div>
-</header>
+${p.demo ? DEMO_NOTICE : MASTHEAD}
 <main id="main" class="so">
 <div class="so__col${p.wide ? ' so__col--wide' : ''}">
 <p class="wordmark so__mark">${MARK}Postman</p>
@@ -213,5 +221,5 @@ ${p.tagline === false ? '' : '<p class="tagline muted">Postman is how Singapore 
 
 /** One state as a full page. */
 export function renderPage(m: PageModel): string {
-  return shell({ title: TITLES[m.state], state: m.state, css: m.css, links: m.links, card: card(m) });
+  return shell({ title: TITLES[m.state], state: m.state, css: m.css, links: m.links, card: card(m), demo: m.demo });
 }

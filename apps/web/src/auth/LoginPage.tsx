@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, clock, safeNext, toLocal, type LoginNotice } from '../api.js';
-import { useContactUrl } from '../contact.js';
+import { useSiteLinks } from '../contact.js';
 import { Page, PageHeading, PaperCard } from '../shell.js';
 import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 
@@ -23,6 +23,10 @@ const NOTICES: Record<LoginNotice, string> = {
   other: 'You were signed out.',
   signed_out: "You've signed out.",
 };
+// The Vercel demo (S-163, UX-75 §2): the nightly reset ends every session, so "other" says why.
+const DEMO_OTHER = 'You were signed out. The demo wipes all data and sign-ins every night at 3:00 am SGT.';
+/** The demo's code, in the status line: mono, spaced, one selectable word, so 0 and O read apart (UX-75 §2). */
+const DemoCode = ({ code }: { code: string }) => <strong className="font-mono tracking-[0.2em] select-all">{code}</strong>;
 /** Every time an officer sees says SGT (DESIGN.md, D-136 (2)). */
 const sgt = (ms: number) => `${clock(ms)} SGT`;
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/;
@@ -63,7 +67,7 @@ function Submit({ busy, label, busyLabel }: { busy: boolean; label: string; busy
 
 
 export function LoginPage() {
-  const contactUrl = useContactUrl();
+  const { contactUrl, demo } = useSiteLinks();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const notice = params.get('reason') as LoginNotice | null;
@@ -78,7 +82,7 @@ export function LoginPage() {
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   // One live region for both steps (J13): resend and already-sent lines show; the end of the wait is only heard.
-  const [status, setStatus] = useState({ text: '', shown: false });
+  const [status, setStatus] = useState<{ text: ReactNode; shown: boolean }>({ text: '', shown: false });
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -112,6 +116,34 @@ export function LoginPage() {
     return () => clearInterval(t);
   }, [resendAt]);
 
+  // The demo shows the code here, in the one status line, instead of emailing it (S-163, UX-75 §2).
+  const showDemoCode = async (address: string, kind: 'new' | 'resent' | 'already') => {
+    setStatus({ text: 'Getting your demo code…', shown: true });
+    try {
+      const { code: demoCode } = await api<{ code: string }>('GET', `/api/demo/otp?email=${encodeURIComponent(address)}`, undefined, { on401: 'throw' });
+      const shown = <DemoCode code={demoCode} />;
+      setStatus({
+        text:
+          kind === 'resent' ? (
+            <>Your new demo code is {shown}. The earlier code no longer works.</>
+          ) : kind === 'already' ? (
+            <>We already sent you a code. Your demo code is {shown}.</>
+          ) : (
+            <>Your demo code is {shown}.</>
+          ),
+        shown: true,
+      });
+    } catch (err) {
+      const limited = err instanceof ApiError && err.body.code === 'rate_limited';
+      setStatus({
+        text: limited
+          ? `We couldn't get your demo code: too many tries. Try again after ${sgt(Date.now() + (err.body.retryAfterSeconds ?? 60) * 1000)}.`
+          : "We couldn't get your demo code. Use Resend code in a minute.",
+        shown: true,
+      });
+    }
+  };
+
   const sendCode = async (address: string, resend: boolean) => {
     setSending(true);
     setError(null); // the earlier answer isn't this request's (D-138 (1))
@@ -126,6 +158,7 @@ export function LoginPage() {
       setStatus({ text: resend ? `We sent a new code to ${sent.email}. The earlier code no longer works.` : '', shown: resend });
       setStep('code');
       focusOn('code');
+      if (demo) void showDemoCode(sent.email, resend ? 'resent' : 'new');
     } catch (err) {
       // No new email went out and the earlier code still works (J13 "Code already sent").
       if (err instanceof ApiError && err.body.code === 'otp_resend_wait') {
@@ -137,6 +170,7 @@ export function LoginPage() {
         setStatus({ text: 'We already sent you a code. Use that one.', shown: true });
         setStep('code');
         focusOn('code');
+        if (demo) void showDemoCode(address, 'already');
       } else {
         fail(serverMessage(err, 'send', contactUrl), step === 'code' ? 'code' : 'email');
       }
@@ -195,14 +229,19 @@ export function LoginPage() {
     }
   };
 
-  const noticeText = notice && NOTICES[notice];
-  const fieldAria = (id: string) => ({ 'aria-invalid': error ? true : undefined, 'aria-describedby': `${id}-hint${error ? ` ${id}-error` : ''}` });
+  const noticeText = notice && (demo && notice === 'other' ? DEMO_OTHER : NOTICES[notice]);
+  // In the demo the code field is also described by the status line, so tabbing back to it reads the code again.
+  const fieldAria = (id: string) => ({
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': `${id}-hint${error ? ` ${id}-error` : ''}${demo && id === 'code' ? ' login-status' : ''}`,
+  });
+  const codeTitle = demo ? 'Enter your code' : 'Check your email';
   const resendBlocked = wait > 0 || sending;
   const onEmail = step === 'email';
 
   // One tree for both steps, so the live region stays mounted when the step changes and its text is heard.
   return (
-    <Page title={onEmail ? 'Sign in' : 'Check your email'} heading={null}>
+    <Page title={onEmail ? 'Sign in' : codeTitle} heading={null}>
       {onEmail && noticeText && (
         // Focused on arrival so it is read first (J13); the ring wraps the whole note.
         <Alert className="mb-4" role="region" aria-label="Signed out" tabIndex={-1} ref={noticeRef}>
@@ -212,14 +251,21 @@ export function LoginPage() {
       )}
       <form noValidate onSubmit={onEmail ? submitEmail : submitCode}>
         <PaperCard>
-          <PageHeading className="text-sheet">{onEmail ? 'Sign in' : 'Check your email'}</PageHeading>
-          <p role="status" className={cn(status.shown && status.text ? 'grid grid-cols-[16px_minmax(0,1fr)] gap-2 text-sm text-ink-soft' : 'sr-only')}>
+          <PageHeading className="text-sheet">{onEmail ? 'Sign in' : codeTitle}</PageHeading>
+          <p id="login-status" role="status" className={cn(status.shown && status.text ? 'grid grid-cols-[16px_minmax(0,1fr)] gap-2 text-sm text-ink-soft' : 'sr-only')}>
             {status.shown && status.text && <InfoIcon className="mt-0.5 size-4 text-primary" aria-hidden="true" />}
             <span>{status.text}</span>
           </p>
           {onEmail ? (
             <>
-              <Field id="email" label="Email address" hint="Your .gov.sg email, for example name@agency.gov.sg" error={error} errorKey={errorKey} alert>
+              <Field
+                id="email"
+                label="Email address"
+                hint={demo ? 'Use any name at example.gov.sg, for example tan.mei@example.gov.sg. Mail to it lands in the demo inbox.' : 'Your .gov.sg email, for example name@agency.gov.sg'}
+                error={error}
+                errorKey={errorKey}
+                alert
+              >
                 <Input id="email" ref={emailRef} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...fieldAria('email')} />
               </Field>
               <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
@@ -230,7 +276,7 @@ export function LoginPage() {
                 id="code"
                 label="Code"
                 // After a reload the page may not know the expiry; then it says nothing rather than guess.
-                hint={`We sent an 8-character code to ${email}.${expiresAt ? ` It works until ${sgt(expiresAt)}.` : ''}`}
+                hint={`${demo ? 'No email is sent in the demo. Your code is above.' : `We sent an 8-character code to ${email}.`}${expiresAt ? ` It works until ${sgt(expiresAt)}.` : ''}`}
                 error={error}
                 errorKey={errorKey}
                 alert

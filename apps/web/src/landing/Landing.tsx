@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSiteLinks } from '../contact.js';
 import { Footer } from '../Footer.js';
-import { COLUMN, Masthead, Wordmark } from '../shell.js';
+import { COLUMN, DemoBanner, Masthead, Title, Wordmark } from '../shell.js';
 import './landing.css';
 
 // The landing page at `/` for anyone signed out (S-100, F-90; UX-69 round 5 direction A). Short: the headline, sign-in,
@@ -21,7 +21,7 @@ const BLOCKS = [
 ];
 
 export default function Landing() {
-  const { guideUrl, contactUrl } = useSiteLinks();
+  const { guideUrl, contactUrl, demo } = useSiteLinks();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -34,10 +34,11 @@ export default function Landing() {
   };
   return (
     <div className="lp">
-      <title>Postman · Email citizens, safely and at scale</title>
+      <Title>Postman · Email citizens, safely and at scale</Title>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
+      <DemoBanner />
       <Masthead />
       <header className={COLUMN}>
         <div className="lp__bar">
@@ -67,7 +68,7 @@ export default function Landing() {
                     id="lp-email"
                     type="email"
                     autoComplete="email"
-                    placeholder="name@agency.gov.sg"
+                    placeholder={demo ? 'name@example.gov.sg' : 'name@agency.gov.sg'} // the demo signs in at example.gov.sg (UX-75 §2)
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     aria-invalid={error ? true : undefined}

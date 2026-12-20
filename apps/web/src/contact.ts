@@ -31,3 +31,13 @@ export function useSiteLinks(): SiteLinks {
 }
 
 export const useContactUrl = (): string => useSiteLinks().contactUrl;
+
+/** The same links, or null until they have loaded: for a page that must know, not guess (the demo's pages, S-163). */
+export function useLoadedSiteLinks(): SiteLinks | null {
+  const [value, setValue] = useState<SiteLinks | null>(null);
+  useEffect(() => {
+    links ??= api<SiteLinks>('GET', '/api/auth/config', undefined, { on401: 'throw' });
+    links.then(setValue, () => ((links = undefined), setValue(NONE)));
+  }, []);
+  return value;
+}

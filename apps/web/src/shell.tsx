@@ -5,7 +5,8 @@ import { SignedInContext } from './auth/RequireSession.js';
 import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { Footer, GuideLink } from './Footer.js';
-import { BuildingIcon, ChevronDownIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
+import { BuildingIcon, ChevronDownIcon, InfoIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
+import { useSiteLinks } from './contact.js';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -65,6 +66,8 @@ function Crest() {
  *  is the control; the panel opens below the bar. Copy from legacy/frontend/src/components/landing/banner/Banner.tsx. */
 export function Masthead() {
   const [open, setOpen] = useState(false);
+  // Never on the demo: on a vercel.app address it would claim an official gov.sg site (D-220 (2), UX-75 §1).
+  if (useSiteLinks().demo) return null;
   return (
     <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">
       {/* The grey runs full width; the content sits in the body's and footer's column (D-080). */}
@@ -117,6 +120,40 @@ export function Masthead() {
         </div>
       </div>
     </header>
+  );
+}
+
+/** The tab title; the demo puts "Demo" first, so a cut-off tab still shows it (UX-75 §1). */
+export function Title({ children }: { children: string }) {
+  return <title>{useSiteLinks().demo ? `Demo · ${children}` : children}</title>;
+}
+
+/**
+ * The demo notice on every page (S-163, UX-75 §1, D-220 (1)): first after the skip link, in normal flow, never dismissed.
+ * A labelled region, not a second banner landmark and not a live region, so it isn't announced on every route.
+ * `inbox`: the way a signed-in officer reaches the demo inbox (not shown on the inbox itself).
+ */
+export function DemoBanner({ inbox = false }: { inbox?: boolean }) {
+  const { pathname } = useLocation();
+  if (!useSiteLinks().demo) return null;
+  return (
+    <section aria-label="Demo notice" className="border-b border-primary bg-accent text-sm text-foreground">
+      <div className={cn(COLUMN, 'flex items-start gap-2 py-2')}>
+        <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+        <p className="m-0">
+          <span className="mr-2 inline-block rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground">Demo</span>{' '}
+          This is not the real Postman. No email is sent, and all data is wiped every night at 3:00 am SGT.
+          {inbox && !pathname.startsWith('/demo/inbox') && (
+            <>
+              {' '}
+              <Link to="/demo/inbox" className="text-primary underline underline-offset-3">
+                Open the demo inbox
+              </Link>
+            </>
+          )}
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -235,10 +272,11 @@ export function Page({
   return (
     // Signed out: the footer sits at the window's foot and the sign-in page fits a laptop screen (D-080).
     <div className={cn(!signedIn && 'grid min-h-dvh grid-rows-[auto_1fr_auto]')}>
-      <title>{`${title} · Postman`}</title>
+      <Title>{`${title} · Postman`}</Title>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
+      <DemoBanner inbox={!!signedIn} />
       {signedIn ? <AppBar email={signedIn.user.email} /> : <Masthead />}
       <main id="main" tabIndex={-1}>
         {signedIn ? (

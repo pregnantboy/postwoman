@@ -50,7 +50,7 @@ const FAILED: Record<Action | 'show', PageState> = { show: 'load-failed', unsubs
 
 export function unsubscribeRoutes(
   app: Express,
-  { db, redis, tokenKeys, links }: { db: DbWriter; redis: Redis; tokenKeys: string; links: PageModel['links'] },
+  { db, redis, tokenKeys, links, demo = false }: { db: DbWriter; redis: Redis; tokenKeys: string; links: PageModel['links']; demo?: boolean },
 ) {
   const keys = suppression.parseTokenKeys(tokenKeys);
   const page = (res: Response, status: number, model: Omit<PageModel, 'links' | 'css'>) =>
@@ -58,7 +58,7 @@ export function unsubscribeRoutes(
       .status(status)
       .set({ ...NO_STORE, 'Content-Security-Policy': CSP })
       .type('html')
-      .send(renderPage({ ...model, links, css: CSS_URL }));
+      .send(renderPage({ ...model, links, css: CSS_URL, demo }));
 
   /** Counts against a per-IP limit; over it, answers the 429 (page or text) with Retry-After and returns false. */
   const within = async (req: Request, res: Response, limit: (r: Redis, ip: string) => Promise<void>, asPage: boolean, url?: string) => {

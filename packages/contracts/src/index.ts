@@ -140,3 +140,4 @@ export * from './images.js';
 export * from './files.js';
 export * from './nric.js';
 export * from './singpass.js';
+export * from './demo.js';

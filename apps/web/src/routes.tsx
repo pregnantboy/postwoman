@@ -10,7 +10,7 @@ import { CampaignsPage } from './campaigns/CampaignsPage.js';
 import { CampaignLayout } from './campaigns/CampaignLayout.js';
 
 export { Page } from './shell.js';
-import { Page, PageHeading, PaperCard } from './shell.js';
+import { Page, PageHeading, PaperCard, Title } from './shell.js';
 
 // The landing page is its own chunk, fetched only when someone signed out opens `/` (S-100, infra.md "Two budgets").
 const Landing = lazy(() => import('./landing/Landing.js'));
@@ -41,12 +41,12 @@ function Root() {
  * A signed-in officer keeps the signed-in shell (D-133 (2)); anyone else gets the signed-out one. The
  * session check never redirects (D-135 (3)) and, as RequireSession, shows nothing until it answers.
  */
-function NotFound() {
+export function NotFound() {
   const [who, setWho] = useState<SignedIn | null>();
   useEffect(() => {
     api<SignedIn>('GET', '/api/auth/session', undefined, { on401: 'throw' }).then(setWho, () => setWho(null));
   }, []);
-  if (who === undefined) return <title>Page not found · Postman</title>;
+  if (who === undefined) return <Title>Page not found · Postman</Title>;
   const text = (
     <p>
       Check the address, or go to the <a href="/">home page</a>.
@@ -109,6 +109,9 @@ export const routes: RouteObject[] = [
           // Mailing lists (S-042): lazy, nothing on the home page (IE-55).
           { path: 'lists', lazy: () => import('./lists/ListsPage.js') },
           { path: 'lists/:listId', lazy: () => import('./lists/ListPage.js') },
+          // The Vercel demo's shared inbox (S-163): lazy, and its api exists only under DEMO_MODE.
+          { path: 'demo/inbox', lazy: () => import('./demo/InboxPage.js') },
+          { path: 'demo/inbox/:id', lazy: () => import('./demo/MessagePage.js') },
           {
             path: 'campaigns/:campaignId',
             element: <CampaignLayout />,

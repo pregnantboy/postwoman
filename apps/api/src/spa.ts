@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { middleware } from './route.js';
@@ -41,8 +41,10 @@ function precompressed(dir: string) {
   };
 }
 
-/** Static files from `dir` (assets precompressed where the browser allows), then index.html for client routes (GET and HEAD only). */
-export function serveSpa(dir: string) {
+/** Static files from `dir` (assets precompressed where the browser allows), then index.html for client routes (GET and HEAD only).
+ *  `demo`: the Vercel demo's tab says "Demo" before any script runs (S-163, UX-75 §1). */
+export function serveSpa(dir: string, { demo = false }: { demo?: boolean } = {}) {
+  const demoIndex = demo ? readFileSync(join(dir, 'index.html'), 'utf8').replace('<title>Postman</title>', '<title>Demo · Postman</title>') : null;
   const files = express.static(dir, {
     index: false, // `/` goes through the fallback, so it gets the same no-cache header
     setHeaders: (res, path) => {
@@ -56,6 +58,7 @@ export function serveSpa(dir: string) {
   const fallback = (req: Request, res: Response, next: NextFunction) => {
     if ((req.method !== 'GET' && req.method !== 'HEAD') || NOT_SPA.test(req.path)) return next();
     res.setHeader('Cache-Control', NO_CACHE);
+    if (demoIndex !== null) return void res.type('html').send(demoIndex);
     res.sendFile(join(dir, 'index.html'), (err) => err && next(err));
   };
   return [middleware(precompressed(dir)), middleware(files), middleware(fallback)];

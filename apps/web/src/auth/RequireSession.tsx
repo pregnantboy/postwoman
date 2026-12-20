@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Outlet } from 'react-router';
 import { Footer } from '../Footer.js';
-import { PaperCard, Wordmark } from '../shell.js';
+import { DemoBanner, PaperCard, Title, Wordmark } from '../shell.js';
 import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 import { clearStoredDrafts } from '../campaigns/useDraftSave.js';
 import { api, ApiError, clock, loginUrl, onSessionTimes, sessionTimes, signOutReason, type SessionTimes } from '../api.js';
@@ -52,8 +52,9 @@ export function RequireSession() {
   if (failed) {
     // errors.html#session-error: the session is unknown, so neither the top bar nor the masthead.
     return (
-      <div className="grid min-h-dvh grid-rows-[1fr_auto]">
-        <title>Postman</title>
+      <div className="grid min-h-dvh grid-rows-[auto_1fr_auto]">
+        <Title>Postman</Title>
+        <DemoBanner />
         <main id="main" tabIndex={-1} className="flex flex-col items-center justify-center px-4 py-4">
           <Wordmark to="/" height={32} className="mb-6 text-[1.44rem]" />
           <div className="w-full max-w-[28rem]">

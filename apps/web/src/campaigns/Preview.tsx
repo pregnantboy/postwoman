@@ -22,9 +22,14 @@ export function Letter({ fromName, preview, src, className }: { fromName: string
           </span>
         )}
       </p>
-      {/* A sandboxed frame without scripts can't be measured, so it can't size to the email: it has a
-          max height and scrolls inside (UX-31 M1). */}
-      <iframe key={src} src={src} sandbox="" title="Email preview" className="h-[24rem] w-full rounded-lg border border-border bg-background" />
+      <EmailFrame src={src} title="Email preview" />
     </div>
   );
+}
+
+/** The email as its own document in a frame with an empty sandbox: no scripts, no same-origin (SA-29 S4). The demo
+ *  inbox draws its messages in the same frame (S-163). A sandboxed frame without scripts can't be measured, so it can't
+ *  size to the email: it has a max height and scrolls inside (UX-31 M1). */
+export function EmailFrame({ src, title }: { src: string; title: string }) {
+  return <iframe key={src} src={src} sandbox="" title={title} className="h-[24rem] w-full rounded-lg border border-border bg-background" />;
 }

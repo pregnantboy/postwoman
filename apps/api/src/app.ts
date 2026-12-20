@@ -8,6 +8,7 @@ import { AppError, type FileUploads, type JobsQueue, type Uploads } from '@postw
 import { apiKeyRoutes, createAuthenticateApiKey } from './api-keys.js';
 import { authRoutes, createAuthenticate, type AuthDeps } from './auth.js';
 import { campaignRoutes } from './campaigns.js';
+import { demoRoutes } from './demo.js';
 import { fileRoutes } from './files.js';
 import { recipientRoutes } from './recipients.js';
 import { runRoutes } from './run.js';
@@ -103,6 +104,8 @@ export function createApp({
     app.set('authenticateApiKey', createAuthenticateApiKey(auth));
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
+    // The Vercel demo's inbox and sign-in code (S-163): only under DEMO_MODE, so nowhere else has them.
+    if (auth.config.DEMO_MODE) demoRoutes(app, { db: auth.db, redis: auth.redis, config: auth.config });
     apiKeyRoutes(app, auth);
     transactionalRoutes(app, { db: auth.db, redis: auth.redis, mailer: auth.mailer, allowlist: auth.config.RECIPIENT_ALLOWLIST });
     campaignRoutes(app, auth);
@@ -115,12 +118,13 @@ export function createApp({
       redis: auth.redis,
       tokenKeys: auth.config.UNSUBSCRIBE_TOKEN_KEYS,
       links: { contact: auth.config.CONTACT_URL, terms: auth.config.TERMS_URL, privacy: auth.config.PRIVACY_URL },
+      demo: auth.config.DEMO_MODE,
     });
   }
   if (unlock) unlockRoutes(app, unlock);
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.
-  if (spa) app.use(...serveSpa(spa.dir));
+  if (spa) app.use(...serveSpa(spa.dir, { demo: auth?.config.DEMO_MODE }));
 
   app.use(
     middleware((_req: Request, res: Response) => {

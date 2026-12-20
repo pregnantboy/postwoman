@@ -1,4 +1,5 @@
 import type { SendEmailCommand } from '@aws-sdk/client-sesv2';
+import type { DemoMailStatus } from '@postwoman/contracts';
 import type { Redis } from 'ioredis';
 import { OTP_ALPHABET, OTP_LENGTH } from '../identity/index.js';
 import { sesEvents, storedMessage, type SendEmailRequest } from './fake-ses.js';
@@ -37,6 +38,8 @@ export interface DemoMail {
   html?: string;
   headers: { Name: string; Value: string }[];
   tags: { Name: string; Value: string }[];
+  /** What its SES events say, known at send: the simulator decides them (the inbox's Status, S-163). */
+  status: DemoMailStatus;
 }
 
 export function createDemoSes(redis: Redis): SesSender {
@@ -52,6 +55,9 @@ export function createDemoSes(redis: Redis): SesSender {
         const [[, n]] = (await redis.multi().incr(counter).expire(counter, WEEK_S).exec()) as [[null, number], unknown];
         keepHtml = n <= HTML_PER_RUN;
       }
+      // Real SES publishes events only through a configuration set (infra.md §6).
+      const events = message.configurationSet ? sesEvents(message) : [];
+      const has = (type: string) => events.some((e) => e.eventType === type);
       const mail: DemoMail = {
         messageId: message.messageId,
         receivedAt: message.receivedAt,
@@ -63,12 +69,12 @@ export function createDemoSes(redis: Redis): SesSender {
         ...(keepHtml && { html: message.html }),
         headers: message.headers,
         tags: message.tags,
+        status: has('Complaint') ? 'complained' : has('Bounce') ? 'bounced' : has('Delivery') ? 'delivered' : 'sent',
       };
       const tx = redis.multi().lpush(DEMO_MAIL_KEY, JSON.stringify(mail)).ltrim(DEMO_MAIL_KEY, 0, OUTBOX_MAX - 1).expire(DEMO_MAIL_KEY, WEEK_S);
       const otp = tag('kind') === 'otp' ? OTP_SUBJECT.exec(message.subject ?? '')?.[1] : undefined;
       if (otp && message.to[0]) tx.set(demoOtpKey(message.to[0]), otp, 'EX', OTP_TTL_S);
-      // Real SES publishes events only through a configuration set (infra.md §6). LPUSH here, BRPOP there: first in, first out.
-      const events = message.configurationSet ? sesEvents(message) : [];
+      // LPUSH here, BRPOP there (S-162): first in, first out.
       if (events.length) tx.lpush(DEMO_SES_EVENTS_KEY, ...events.map((e) => JSON.stringify(e))).expire(DEMO_SES_EVENTS_KEY, WEEK_S);
       await tx.exec();
       return { MessageId: message.messageId };
