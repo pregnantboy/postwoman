@@ -45,8 +45,10 @@ Sign up through the Vercel Marketplace where it offers the service, and pick Sin
 ### 1. Vercel project
 
 1. Import this repo as a new project on Vercel Pro.
-2. Framework preset: **Container**. Vercel should pick `Dockerfile.vercel` by itself. If it doesn't, set it in the
-   project settings.
+2. Application preset: **Container**. Vercel may suggest **Services** because it finds several apps in the repo. Don't
+   use it: Services needs a `services` block in `vercel.json`, which this repo doesn't have. The worker runs as a Daemon,
+   which works beside the Container preset. If Container isn't offered, run
+   `vercel project update --framework container --yes` after the import.
 3. Add a build environment variable, `NPM_TASKFORCESH_TOKEN`, with the BullMQ Pro token.
 4. Deploy `main` once. Only the build has to pass now. The app won't start until Phase B.
 
