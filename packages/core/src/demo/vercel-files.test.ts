@@ -24,7 +24,7 @@ describe('Vercel demo files (S-159)', () => {
     expect(vercel.slice(shipped).join('\n')).not.toContain('NPM_TASKFORCESH_TOKEN');
   });
 
-  it('vercel.json: Singapore, main only, one worker Daemon that migrates as migrator_user then becomes the worker', () => {
+  it('vercel.json: Singapore, main only, one worker Daemon that migrates as migrator_user, seeds, then becomes the worker', () => {
     const json = JSON.parse(read('vercel.json')) as {
       regions: string[];
       git: { deploymentEnabled: Record<string, boolean> };
@@ -40,6 +40,8 @@ describe('Vercel demo files (S-159)', () => {
     // migrate first, as migrator_user, with its own session options; then exec, so SIGTERM reaches Node (no init in the image).
     expect(script).toMatch(/^DATABASE_URL="\$MIGRATOR_DATABASE_URL" DB_OPTIONS="[^"]+" node packages\/core\/dist\/db\/migrate\.js && /);
     expect(script).toMatch(/&& exec node apps\/worker\/dist\/main\.js --role=all$/);
-    expect(script).not.toContain('db/seed.js'); // seed.ts seeds a real-domain officer; the demo has its own seed (S-164)
+    // Then the demo's own seed (S-164), never db/seed.ts, which seeds a real-domain officer.
+    expect(script).toContain('&& node packages/core/dist/demo/seed.js && exec');
+    expect(script).not.toContain('db/seed.js');
   });
 });

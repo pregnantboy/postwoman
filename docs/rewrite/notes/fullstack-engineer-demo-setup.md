@@ -162,7 +162,7 @@ Deploy `main`. Then run each check.
 
 | Check | How | Pass when |
 |---|---|---|
-| B-a Both start | Function and Daemon logs | the Daemon logs `migrations applied` and then `worker started`; the home page loads |
+| B-a Both start | Function and Daemon logs | the Daemon logs `migrations applied`, `demo seed done` and then `worker started`; the home page loads. Sign in as `demo@example.gov.sg` to see the sample list and campaign |
 | B-b Vercel signal | the same | both started. `DEMO_MODE` refuses to start without Vercel's `VERCEL_REGION` (S-160), so starting proves it is there |
 | B-c Sign in | open the demo, ask for a code for `tester@example.gov.sg` | the login page shows the code; it signs you in |
 | B-d Your IP is seen | after B-c, in Neon: `SELECT actor_ip FROM audit_log WHERE action = 'auth.login' ORDER BY id DESC LIMIT 1;` | it is your own public IP, not a Vercel address |

@@ -29,6 +29,7 @@ export {
   DEMO_SES_EVENTS_KEY,
   demoMailSources,
   demoOtpKey,
+  resetDemo,
   sesEvents,
   type DemoMail,
   type FakeSesStats,

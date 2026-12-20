@@ -260,6 +260,14 @@ describe('DEMO_MODE (S-160)', () => {
     }
   });
 
+  it('MIGRATOR_DATABASE_URL: the demo worker may hold it for the reset; a production worker never (S-164, D-218 (3))', () => {
+    const MIGRATOR_DATABASE_URL = 'postgres://migrator_user:pw@db.example:5432/postwoman';
+    expect(loadConfig({ ...demo, MIGRATOR_DATABASE_URL }, 'worker-jobs').MIGRATOR_DATABASE_URL).toBe(MIGRATOR_DATABASE_URL);
+    const prod = { NODE_ENV: 'production', DATABASE_URL, MIGRATOR_DATABASE_URL };
+    for (const s of ['worker-send', 'worker-jobs'] as const) expect(() => loadConfig(prod, s), s).toThrow(/MIGRATOR_DATABASE_URL/);
+    expect(() => loadConfig({ DATABASE_URL, MIGRATOR_DATABASE_URL: `${MIGRATOR_DATABASE_URL}?sslmode=disable` })).toThrow(/^Invalid config: MIGRATOR_DATABASE_URL$/);
+  });
+
   it('refuses on ECS, without VERCEL_REGION, or with Singpass-verified email on, in development too', () => {
     for (const NODE_ENV of ['production', 'development']) {
       const base = { ...demo, NODE_ENV };

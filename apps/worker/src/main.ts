@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, singpass, suppression } from '@postwoman/core';
+import { createDb, resetDemo, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, singpass, suppression } from '@postwoman/core';
 import { createDemoSqs } from './demo-sqs.js';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
@@ -50,6 +50,11 @@ const workers = ROLES[role].map((queue) =>
           guideUrl: config.GUIDE_URL,
           filesOrigin: config.FILES_PUBLIC_ORIGIN,
         },
+        // Only under DEMO_MODE, with the migrator login the reset needs (S-164); exit lets Vercel restart the Daemon.
+        demoReset:
+          config.DEMO_MODE && config.MIGRATOR_DATABASE_URL
+            ? { run: () => resetDemo({ ...config, MIGRATOR_DATABASE_URL: config.MIGRATOR_DATABASE_URL! }, mailRedis), exit: () => process.exit(0) }
+            : undefined,
         logger,
       })
     : createSendWorker({
@@ -95,10 +100,11 @@ const scans =
         fake: config.SCANNER === 'fake',
       })
     : null;
-if (jobsRole) await scheduleJobs(jobsQueue); // the reconciler, scheduled starts, partition maintenance, redaction, digest
+const schedule = () => scheduleJobs(jobsQueue, { demo: config.DEMO_MODE && !!config.MIGRATOR_DATABASE_URL });
+if (jobsRole) await schedule(); // the reconciler, scheduled starts, partition maintenance, redaction, digest
 // Again every 5 minutes: a Redis flush without a restart would otherwise lose every scheduler (SA-60 §3).
 const reupsert = jobsRole
-  ? setInterval(() => scheduleJobs(jobsQueue).catch((err: Error) => logger.error({ err: err.message }, 'scheduleJobs failed')), 300_000)
+  ? setInterval(() => schedule().catch((err: Error) => logger.error({ err: err.message }, 'scheduleJobs failed')), 300_000)
   : undefined;
 if (config.SEND_STARTS_PAUSED) logger.warn('SEND_STARTS_PAUSED: no scheduled starts, no re-added send chunks');
 logger.info({ role, queues: ROLES[role], sesEvents: !!events, scans: scans ? config.SCANNER : null }, 'worker started');

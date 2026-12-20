@@ -113,6 +113,9 @@ const schema = z.object({
   // it can't reach AWS: refused on ECS, without Vercel's VERCEL_REGION, or with Singpass-verified email on (DEMO_GUARDS),
   // and production's sender rule is the opposite of the demo's, so no config passes both.
   DEMO_MODE: z.stringbool().default(false),
+  // The demo's nightly reset truncates as migrator_user, which owns the tables (S-164, D-218 (3)): server_user can't and
+  // mustn't get more grants. Read only under DEMO_MODE; a production worker refuses it, so none carries that login.
+  MIGRATOR_DATABASE_URL: dbUrl.optional(),
   // The fake KMS locally (compose: http://kms:8007; ADR 0006 §9a, S-152); AWS leaves it unset.
   KMS_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
   // Singpass-verified messages (ADR 0006 §4, §5): full key ARNs, never bare aliases (they fail cross-account). The MAC keys
@@ -226,6 +229,7 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'KMS_CANARY_BLOB', services: ['unlock'], ok: (c) => !!c.KMS_CANARY_BLOB },
   { key: 'CITIZEN_SESSION_KEY', services: ['unlock'], ok: (c) => c.CITIZEN_SESSION_KEY !== LOCAL_CITIZEN_SESSION_KEY },
   { key: 'UNLOCK_IN_API', services: ['api'], ok: (c) => !c.UNLOCK_IN_API },
+  { key: 'MIGRATOR_DATABASE_URL', services: [...WORKER], ok: (c) => c.DEMO_MODE || !c.MIGRATOR_DATABASE_URL },
   // The demo has no GuardDuty: the fake scanner tags uploads (S-160).
   { key: 'SCANNER', services: [...WORKER], ok: (c) => c.DEMO_MODE || c.SCANNER !== 'fake' },
   // The SES events ingest and the scan consumer run on worker-jobs (infra.md §6.2, D-163): without them bounces never

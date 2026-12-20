@@ -14,6 +14,7 @@ export function createJobsWorker({
   materialise,
   reconcile,
   retention,
+  demoReset,
   logger,
 }: {
   connection: Redis;
@@ -22,6 +23,8 @@ export function createJobsWorker({
   reconcile: delivery.ReconcileDeps;
   /** System mail (the report digest, jobs:notify); absent, neither is processed (tests that don't need it). */
   retention?: Omit<Parameters<typeof delivery.sendReportDigest>[0], 'db'> & { guideUrl: string; filesOrigin: string };
+  /** The Vercel demo's nightly wipe (S-164), only under DEMO_MODE: empty the tables and Redis, then end the process. */
+  demoReset?: { run: () => Promise<{ tables: number }>; exit: () => void };
   logger: Logger;
 }) {
   const worker = new WorkerPro(
@@ -76,6 +79,13 @@ export function createJobsWorker({
         if (failed) logger.error({ keys: failed }, 'api key expiry reminders: some sends failed');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'api_key_expiry' });
       }
+      if (job.name === DEMO_RESET_JOB && demoReset) {
+        // Not obliterate: this job is on the queue it would empty (FE-148 P1-7). FLUSHDB takes this job with the rest,
+        // and the restarted Daemon migrates, seeds and re-adds the schedulers (SA-72 §5.3).
+        const { tables } = await demoReset.run();
+        logger.warn({ tables }, 'demo reset: tables and Redis emptied; exiting for a fresh start');
+        return demoReset.exit();
+      }
       if (job.name === PARTITION_JOB) {
         // pg_partman makes the coming deliveries/delivery_events partitions ahead (arch §5.2, infra.md §9).
         await imports.pool.query('SELECT ops.run_partition_maintenance()');
@@ -103,6 +113,7 @@ export function createJobsWorker({
 }
 
 export const PARTITION_JOB = 'partition_maintenance';
+export const DEMO_RESET_JOB = 'demo_reset';
 
 /**
  * BullMQ job schedulers (arch §7.2), one per type, upserted when a jobs-role worker starts and every 5 minutes
@@ -111,7 +122,7 @@ export const PARTITION_JOB = 'partition_maintenance';
  * 2 h), redaction at 03:00, API key expiry reminders at 08:00 and the report digest Mondays 09:00, in SGT (infra.md
  * §1.3 item 7, §1.5 item 9), and jobs:notify every minute (SA-68 §7).
  */
-export async function scheduleJobs(jobs: JobsQueue) {
+export async function scheduleJobs(jobs: JobsQueue, { demo = false }: { demo?: boolean } = {}) {
   const opts = { removeOnComplete: true, removeOnFail: true };
   const sgt = (pattern: string) => ({ pattern, tz: 'Asia/Singapore' });
   await jobs.upsertJobScheduler('reconciler', { every: 60_000 }, { name: delivery.RECONCILE_JOB, opts });
@@ -121,6 +132,9 @@ export async function scheduleJobs(jobs: JobsQueue) {
   await jobs.upsertJobScheduler('report-digest', sgt('0 9 * * 1'), { name: delivery.REPORT_DIGEST_JOB, opts });
   await jobs.upsertJobScheduler('notify', { every: 60_000 }, { name: notifications.NOTIFY_JOB, opts });
   await jobs.upsertJobScheduler('api-key-expiry', sgt('0 8 * * *'), { name: notifications.API_KEY_EXPIRY_JOB, opts });
+  // The Vercel demo's nightly wipe at 03:00 SGT (S-164, D-214). Retried: redaction runs in the same minute, and a
+  // TRUNCATE waiting on its lock hits lock_timeout (SA-72 §5.3).
+  if (demo) await jobs.upsertJobScheduler('demo-reset', sgt('0 3 * * *'), { name: DEMO_RESET_JOB, opts: { ...opts, attempts: 3, backoff: { type: 'exponential', delay: 30_000 } } });
 }
 
 /**
