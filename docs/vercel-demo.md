@@ -40,7 +40,10 @@ The files in this repo:
 - `vercel.json`: the Container preset, region `sin1`, deploys only `main`, and the worker Daemon.
 
 So a release has two steps: a push to `main` builds a new image, then you pin its digest. A push that doesn't change
-the pin redeploys the same image as before.
+the pin redeploys the same image as before. Every push to `main` builds and stores an image, docs-only pushes too.
+
+Your pin commit is a push to `main` too, so it starts another **Demo image** run with a new digest. That image holds the
+same code. Don't pin it; pin again only after a code change you want on the demo.
 
 What `DEMO_MODE` changes:
 - A demo banner on every page, and no gov.sg masthead.
@@ -89,7 +92,7 @@ What `DEMO_MODE` changes:
 
 ### 3. GitHub settings
 
-1. Repo Settings, Environments, **New environment**: `demo-image`.
+1. Repo Settings, Environments: create `demo-image`, or open it if a run already made it (a run makes it with no rules).
    - Deployment branches and tags: **Selected branches**, add `main` only.
    - Environment secret: `NPM_TASKFORCESH_TOKEN` = the demo BullMQ Pro token.
 2. Repo Settings, Secrets and variables, Actions, **Variables** tab: add `VERCEL_TEAM_ID` = the team ID from step 2.1.
