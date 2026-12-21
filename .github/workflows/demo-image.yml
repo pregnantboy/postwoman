@@ -10,6 +10,8 @@ name: Demo image
 on:
   push:
     branches: [main]
+    # D-227 (3): docs commits and the digest pin build no image.
+    paths-ignore: ['docs/**', '**/*.md', 'Dockerfile.vercel']
 
 permissions:
   contents: read

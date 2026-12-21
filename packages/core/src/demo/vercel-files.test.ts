@@ -28,8 +28,9 @@ describe('Vercel demo files (S-166)', () => {
       .split('\n')
       .filter((l) => !l.trimStart().startsWith('#'))
       .join('\n');
-    // One trigger: a push to main. No pull requests, manual runs, schedules or other workflows.
-    expect(code).toMatch(/^on:\n {2}push:\n {4}branches: \[main\]\n\n/m);
+    // One trigger: a push to main, except docs-only pushes and the digest pin (D-227 (3)). No pull requests, manual runs,
+    // schedules or other workflows.
+    expect(code).toMatch(/^on:\n {2}push:\n {4}branches: \[main\]\n {4}paths-ignore: \['docs\/\*\*', '\*\*\/\*\.md', 'Dockerfile\.vercel'\]\n\n/m);
     for (const t of ['pull_request', 'workflow_dispatch', 'workflow_run', 'workflow_call', 'schedule', 'repository_dispatch']) expect(code, t).not.toContain(t);
     expect(code).toContain('    environment: demo-image\n');
     // The token: once, as the Dockerfile's secret id; never a build arg (provenance would record one).

@@ -40,10 +40,10 @@ The files in this repo:
 - `vercel.json`: the Container preset, region `sin1`, deploys only `main`, and the worker Daemon.
 
 So a release has two steps: a push to `main` builds a new image, then you pin its digest. A push that doesn't change
-the pin redeploys the same image as before. Every push to `main` builds and stores an image, docs-only pushes too.
+the pin redeploys the same image as before.
 
-Your pin commit is a push to `main` too, so it starts another **Demo image** run with a new digest. That image holds the
-same code. Don't pin it; pin again only after a code change you want on the demo.
+A push that changes only `docs/`, Markdown files or `Dockerfile.vercel` builds no image. So your pin commit doesn't start
+a **Demo image** run, and neither does a docs-only push.
 
 What `DEMO_MODE` changes:
 - A demo banner on every page, and no gov.sg masthead.
@@ -99,7 +99,8 @@ What `DEMO_MODE` changes:
 
 ### 4. First image
 
-The workflow runs only on a push to `main`. Push any small commit to `main`, or open the newest **Demo image** run in the
+The workflow runs only on a push to `main` that changes a file outside `docs/`, Markdown files and `Dockerfile.vercel`.
+Push such a commit to `main`, or open the newest **Demo image** run in the
 Actions tab and click **Re-run all jobs**.
 
 | Check | How | Pass when |
@@ -270,11 +271,28 @@ Then run each check. Vercel's log times may be in UTC: 03:00 SGT is 19:00 UTC.
 
 If B-e or B-k fails, stop: that is the Railway fallback (D-226 (6)). Tell the PM.
 
+## Before testers get the link
+
+The production address is open to anyone with the link. There is no sign-in gate (D-214 (2)).
+
+1. **Neon, Upstash, Tigris:** in each, set a usage or spend limit, or stay on the free tier.
+2. **Vercel:** check the team Core Products' spend limit (team Settings, Billing).
+3. **GitHub:** keep Vercel's GitHub app limited to this repo (GitHub Settings, Applications, Vercel, Configure, "Only
+   select repositories").
+
+`main` has no branch protection: you push the digest pin straight to `main` (D-227).
+
+| Check | Pass when |
+|---|---|
+| C-a Store limits | Neon, Upstash and Tigris each have a limit set, or are on the free tier |
+| C-b Vercel limit | you've read the team's spend limit and are happy with it |
+| C-c GitHub app | Vercel's app lists only this repo |
+
 ## Results
 
 | Check | Result | Notes |
 |---|---|---|
-| V1-a … B-l | | |
+| V1-a … C-c | | |
 
 Send the results to the PM.
 
