@@ -75,9 +75,13 @@ describe('Vercel demo files (S-166)', () => {
     expect([sh, flag]).toEqual(['sh', '-c']);
     // migrate first, as migrator_user, with its own session options; then exec, so SIGTERM reaches Node (no init in the image).
     expect(script).toMatch(/^DATABASE_URL="\$MIGRATOR_DATABASE_URL" DB_OPTIONS="[^"]+" node packages\/core\/dist\/db\/migrate\.js && /);
-    expect(script).toMatch(/&& exec node apps\/worker\/dist\/main\.js --role=all$/);
+    // D-228: Vercel has no per-Daemon variables, so the worker's own DB settings go inline before it starts; the project's
+    // values are the api's.
+    expect(script).toMatch(
+      /&& DB_OPTIONS="-c statement_timeout=5min -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=10min" DB_POOL_MAX=5 DB_READ_POOL_MAX=2 exec node apps\/worker\/dist\/main\.js --role=all$/,
+    );
     // Then the demo's own seed (S-164), never db/seed.ts, which seeds a real-domain officer.
-    expect(script).toContain('&& node packages/core/dist/demo/seed.js && exec');
+    expect(script).toContain('&& node packages/core/dist/demo/seed.js && DB_OPTIONS=');
     expect(script).not.toContain('db/seed.js');
   });
 

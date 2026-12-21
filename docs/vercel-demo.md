@@ -217,7 +217,10 @@ app refuses to connect to Neon.
 
 ### 9. Environment variables
 
-Set these in the Vercel project, for Production. F is the Function, D is the worker Daemon. Don't set any `KMS_…` or
+Set these in the Vercel project, for Production. Vercel has no per-Daemon variables: every variable reaches both the
+Function (F) and the worker Daemon (D). The Where column only says which one reads it. The Daemon's own `DB_OPTIONS`,
+`DB_POOL_MAX` and `DB_READ_POOL_MAX` are set in its command in `vercel.json`, so set those three once, with the api's
+values below. Don't set any `KMS_…` or
 `SINGPASS_…` variable, and don't set `NPM_TASKFORCESH_TOKEN`.
 
 | Variable | Where | Value |
@@ -226,12 +229,10 @@ Set these in the Vercel project, for Production. F is the Function, D is the wor
 | `SINGPASS_VERIFIED_EMAIL` | F, D | leave unset |
 | `PORT` | F | `3000` |
 | `DATABASE_URL`, `DATABASE_READ_URL` | F, D | `postgres://server_user:<password>@<direct host>/<db>`, no `?` part, the same URL twice |
-| `MIGRATOR_DATABASE_URL` | D | the same, as `migrator_user` |
+| `MIGRATOR_DATABASE_URL` | D | the same, as `migrator_user`. The api can see it too (shared variables) but never reads it. Accepted for the demo (D-228): the data is fake and wiped nightly, and production keeps each service's variables apart |
 | `DB_SSL_ROOT_CERT` | F, D | `/app/packages/core/certs/neon-root.pem` |
-| `DB_OPTIONS` | F | `-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s` |
-| `DB_OPTIONS` | D | `-c statement_timeout=5min -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=10min` |
-| `DB_POOL_MAX`, `DB_READ_POOL_MAX` | F | `3`, `2` |
-| `DB_POOL_MAX`, `DB_READ_POOL_MAX` | D | `5`, `2` |
+| `DB_OPTIONS` | F (D: set in `vercel.json`) | `-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s` |
+| `DB_POOL_MAX`, `DB_READ_POOL_MAX` | F (D: set in `vercel.json`) | `3`, `2` |
 | `REDIS_URL` | F, D | the `rediss://` URL |
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | F, D | Tigris region and key |
 | `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` | F, D | the Tigris endpoint |
