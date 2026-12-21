@@ -1,0 +1,5 @@
+# The Vercel demo's image (S-166, D-226 (1)): built and pushed by .github/workflows/demo-image.yml, which holds the
+# BullMQ Pro token. Vercel only pulls it, for the Function (Container preset) and the worker Daemon (vercel.json).
+# Pin a new image with: scripts/pin-demo-image.sh sha256:<digest> (docs/vercel-demo.md). The all-zero digest is a
+# placeholder until the first image exists: a build with it fails, as nothing has that digest.
+FROM vcr.vercel.com/core-products-ogp/postwoman/postwoman-app@sha256:0000000000000000000000000000000000000000000000000000000000000000

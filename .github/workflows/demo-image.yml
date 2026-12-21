@@ -1,0 +1,63 @@
+# The demo's image (S-166, D-226 (1), SA-72 §9.2 option 1). Vercel passes no variables into container builds (D-225),
+# so the image is built here, where CI already holds the BullMQ Pro token, and Vercel only pulls it. Dockerfile.vercel
+# pins the digest; this workflow never writes to the repo (D-226 (2)). Owner steps: docs/vercel-demo.md.
+# - Runs only on a push to main, in the demo-image environment, which accepts main only. The registry's OIDC policy
+#   also matches only refs/heads/main of this repo.
+# - The token is a BuildKit secret (the Dockerfile's id=npm_token), never a build arg: provenance records build args,
+#   and an image layer never holds a secret mount. vercel-files.test.ts checks this file.
+name: Demo image
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-image
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: demo-image
+    permissions:
+      contents: read
+      id-token: write # the registry login trades GitHub's OIDC token for a short-lived Vercel token
+    env:
+      IMAGE: vcr.vercel.com/core-products-ogp/postwoman/postwoman-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # No stored Vercel token: the action revokes its token when the job ends.
+      - uses: vercel/vcr-action/login@6888f841cb0d2255ef9dab40f068cba07234ef47 # v1.1.0
+        with:
+          team: ${{ vars.VERCEL_TEAM_ID }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          provenance: false
+          sbom: false
+          secrets: npm_token=${{ secrets.NPM_TASKFORCESH_TOKEN }}
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          # zstd, as the registry docs recommend.
+          outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true
+      - name: Digest to pin
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          case "$DIGEST" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "no digest from the build" >&2; exit 1 ;; esac
+          {
+            echo "### Demo image pushed"
+            echo
+            echo "\`${IMAGE}@${DIGEST}\`"
+            echo
+            echo "To deploy it: \`scripts/pin-demo-image.sh ${DIGEST}\`, then push the commit it makes (docs/vercel-demo.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
