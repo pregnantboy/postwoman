@@ -203,7 +203,7 @@ describe('loadConfig', () => {
   });
 });
 
-// The Railway demo (S-160, S-165, SA-72 §5.1, D-222): six production rules flip or relax under DEMO_MODE, and three
+// The Railway demo (S-160, S-165, SA-72 §5.1, D-222): seven production rules flip or relax under DEMO_MODE, and three
 // guards keep DEMO_MODE off AWS in every NODE_ENV.
 describe('DEMO_MODE (S-160)', () => {
   const demo = {
@@ -258,6 +258,28 @@ describe('DEMO_MODE (S-160)', () => {
     for (const SES_ENDPOINT of [undefined, 'http://ses:8005', 'https://email.ap-southeast-1.amazonaws.com']) {
       expect(() => loadConfig({ ...demo, SES_ENDPOINT }, 'worker-send'), String(SES_ENDPOINT)).toThrow(/^Invalid config: SES_ENDPOINT$/);
     }
+  });
+
+  it('REDIS_URL: plain redis:// only under DEMO_MODE and only to a *.railway.internal host; production still demands rediss:// (D-222 (5))', () => {
+    const railway = 'redis://default:pw@redis.railway.internal:6379';
+    for (const s of services) expect(loadConfig({ ...demo, REDIS_URL: railway }, s).REDIS_URL, s).toBe(railway);
+    // Only the parsed host name counts: look-alikes, other hosts, and the name in a path, query or fragment all fail.
+    for (const REDIS_URL of [
+      'redis://default:pw@redis.railway.internal.evil.example:6379',
+      'redis://default:pw@railway.internal:6379',
+      'redis://default:pw@demo.upstash.io:6379',
+      'redis://default:pw@evil.example:6379/.railway.internal',
+      'redis://default:pw@evil.example:6379/?h=.railway.internal',
+      'redis://default:pw@evil.example:6379/#.railway.internal',
+    ]) {
+      expect(() => loadConfig({ ...demo, REDIS_URL }, 'api'), REDIS_URL).toThrow(/^Invalid config: REDIS_URL$/);
+    }
+    // DEMO_MODE off: the Railway host is refused like any plain redis:// URL, for every service that uses Redis.
+    const prod = { ...demo, DEMO_MODE: 'false', REDIS_URL: railway };
+    for (const s of ['api', 'worker-send', 'worker-jobs', 'unlock'] as const) {
+      expect(() => loadConfig(prod, s), s).toThrow(/REDIS_URL/);
+    }
+    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL, REDIS_URL: railway }, 'api')).toThrow(/\bREDIS_URL\b/);
   });
 
   it('MIGRATOR_DATABASE_URL: the demo worker may hold it for the reset; a production worker never (S-164, D-218 (3))', () => {
