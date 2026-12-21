@@ -185,9 +185,7 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   { key: 'DB_SSL_ROOT_CERT', services: ['api', ...WORKER, 'migrate', 'unlock'], ok: (c) => !!c.DB_SSL_ROOT_CERT },
   // else no statement or transaction timeout (infra §3)
   { key: 'DB_OPTIONS', services: ['api', ...WORKER, 'migrate', 'unlock'], ok: (c) => !!c.DB_OPTIONS },
-  // The demo's Railway Redis has no TLS on Railway's private network (D-222 (5)): plain redis:// only under DEMO_MODE and
-  // only to a *.railway.internal host. The parsed host name, so no path, query or fragment can fake it.
-  { key: 'REDIS_URL', services: ['api', ...WORKER, 'unlock'], ok: (c) => c.REDIS_URL.startsWith('rediss://') || (c.DEMO_MODE && new URL(c.REDIS_URL).hostname.endsWith('.railway.internal')) },
+  { key: 'REDIS_URL', services: ['api', ...WORKER, 'unlock'], ok: (c) => c.REDIS_URL.startsWith('rediss://') },
   // D-099: exactly this address, so no display name, no other local part and no look-alike domain.
   // The demo must never send as Postman (S-160): it requires anything but the real sender.
   { key: 'MAIL_FROM', services: ['api', ...WORKER], ok: (c) => (c.DEMO_MODE ? c.MAIL_FROM !== POSTMAN_SENDER : c.MAIL_FROM === POSTMAN_SENDER) },
