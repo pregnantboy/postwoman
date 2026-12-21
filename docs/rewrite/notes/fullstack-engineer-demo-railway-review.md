@@ -52,7 +52,7 @@ step 3 above checks.
 keeps it in step. No such file is in git. The real test is `packages/core/src/demo/vercel-files.test.ts`. **Fix:** the
 new header in `Dockerfile.railway` names `railway-files.test.ts`. The plan's rework of that test is right. One detail:
 the cache-mount line in the `Dockerfile` follows the secret line (`Dockerfile:14-15`) but leads the other two `RUN`s
-(`Dockerfile:25`, `:32`). So the test should compare the `Dockerfile` with every
+(`Dockerfile:23`, `:29`). So the test should compare the `Dockerfile` with every
 `--mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store` fragment removed, and allow only the secret line to
 become `ARG NPM_TASKFORCESH_TOKEN`. Keep both token checks (the `ARG` before `FROM build AS prod-deps`; no token in the
 shipped stage).
@@ -126,7 +126,7 @@ Complete after P1-2 and P1-3. Files I would touch:
 | 16 | `apps/api/src/app.ts` | Only if B-d fails (P1-1, Q5) | Low |
 | — | about 20 comment-only files (P1-3) | One sweep commit | None |
 
-Count: 15 files for S-165 itself (16 with the X-Real-IP change), plus the comment sweep. Tests: 3 test files change
+Count: 17 files for S-165 itself (18 with the X-Real-IP change), plus the comment sweep. Tests: 3 test files change
 (`config.test.ts`, `demo.int.test.ts`, `railway-files.test.ts`). About 6 test cases change and about 5 are new: 3 for
 Redis, 2 for the start script, and 2 more in `demo.int.test.ts` if P1-1's code is needed.
 
@@ -165,8 +165,8 @@ has no `VERCEL_REGION` (I grepped), so nothing there.
   final image's `docker history --no-trunc` (for the value and for `TASKFORCE`). The final image's env has no token. I
   then deleted the image. The local BuildKit cache still holds the build stage. That is the same machine and token as the
   env it came from.
-- **Limits of the proof.** It ran on arm64 with Docker 29. Railway builds amd64 with its own builder. There are no native
-  modules that care, but A1-a is still the real check. Without the mount, every Railway build downloads the store cold.
+- **Limits of the proof.** It ran on arm64 with Docker 29. Railway may build for amd64, with its own builder. I didn't check the lockfile for native modules, so
+  A1-a is still the real check. Without the mount, every Railway build downloads the store cold.
   That took about 11 s here.
 - **The test:** see P1-2.
 - **How anyone can repeat it without Railway:** the command above, with `NPM_TASKFORCESH_TOKEN` exported. Without the
@@ -242,7 +242,7 @@ then, every Railway start fails closed with a TLS error. That is safe, but B-a c
 
 | Check | Can the owner run it and read it alone? | Fix |
 |---|---|---|
-| A1-a Build | **Vague.** The docs show "Using detected Dockerfile!" only for the root file. Nothing says what a custom path prints | Pass: the build log has **no** "Using detected Dockerfile!" banner, **and** it shows the step `ARG NPM_TASKFORCESH_TOKEN`, which only `Dockerfile.railway` has. The build ends without an error |
+| A1-a Build | **Vague.** The docs show "Using detected Dockerfile!" only for the root file. Nothing says what a custom path prints | Pass: the build ends without an error, and its log has **no** "Using detected Dockerfile!" banner. (The root `Dockerfile` would fail: its secret mount gets no secret, so `pnpm fetch` gets a 401. An `ARG` line is not a build step, so it isn't a marker.) |
 | A1-b Cache mounts | Not needed | Delete it: the mounts are dropped (§3) |
 | A1-c Region | Yes | — |
 | A1-d Main only | Nearly | Add: "wait 2 minutes. Neither service's Deployments list shows a new entry" |
@@ -255,7 +255,7 @@ then, every Railway start fails closed with a TLS error. That is safe, but B-a c
 | B-e to B-i | Yes | B-h: see P2-4 |
 | **B-j Clean stop** | **No: nothing is logged** | Code: one log line at the start and end of each `SIGTERM` handler (P1-4). Pass: after "Redeploy worker", the old deployment's log shows `shutting down`, then `shut down`, less than 30 s apart. Don't run it until B-a's `worker started` is showing (P2-1) |
 | B-k Nightly reset | Nearly | Railway's log times may be in UTC: 03:00 SGT is 19:00 UTC. Pass: the log shows `demo reset: tables and Redis emptied; exiting for a fresh start`, then `migrations applied`, `demo seed done`, `worker started`. Signed in as `demo@example.gov.sg`, you see only the sample list and campaign |
-| **B-l Redis restart** | **No: no command** | In `railway connect redis`, run `ZRANGE bull:jobs:repeat 0 -1` (queue `jobs`, `packages/core/src/queues.ts:6`, BullMQ's default prefix). Pass: `demo-reset` is in the list now, or within 5 minutes (the worker re-adds schedulers every 5 minutes, `apps/worker/src/main.ts:107`) |
+| **B-l Redis restart** | **No: no command** | In `railway connect redis`, run `ZRANGE bull:jobs:repeat 0 -1` (queue `jobs`, `packages/core/src/queues.ts:6`, BullMQ's default prefix; I read this key from the local compose Redis). Pass: `demo-reset` is in the list now, or within 5 minutes (the worker re-adds schedulers every 5 minutes, `apps/worker/src/main.ts:107`) |
 
 ## For the PM (scope, not ruled here)
 
