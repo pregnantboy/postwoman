@@ -36,7 +36,7 @@ Everything below shows only when `/api/auth/config` says `demo: true`. With `dem
 
 - First thing on the page: above the top bar when signed in, and above the wordmark when signed out or on a citizen
   page. In the DOM: the skip link, then the banner, then the rest.
-- **No gov.sg masthead under demo** (D-220 (2)). It is hidden on every page, signed out and citizen pages included. On a
+- **No gov.sg masthead under demo** (D-220 (2)). It is hidden on every page, signed out and citizen pages included. On an
   `up.railway.app` address, "A Singapore Government Agency Website" claims an official site, which is the look-alike risk.
   `Masthead` in `shell.tsx` renders nothing when `demo` is true.
 - In normal flow. **Not sticky or fixed.** At 320 px or at 400% zoom, a fixed strip would cover a third of the screen
