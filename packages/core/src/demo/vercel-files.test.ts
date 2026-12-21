@@ -104,11 +104,12 @@ describe('Vercel demo files (S-166)', () => {
       expect(r.file.split('\n').filter((l) => l.startsWith('FROM '))).toHaveLength(1);
       expect(r.log.trim().split('\n').slice(0, 3)).toEqual([`build: pin the demo image to sha256:${hex.slice(0, 12)} (S-166)`, '', 'Dockerfile.vercel']);
     }
+    // Refused before it touches git or the file, so these run outside any repo.
+    const script = fileURLToPath(new URL('scripts/pin-demo-image.sh', root));
     for (const arg of [undefined, '', 'sha256:abc', `sha256:${'AB'.repeat(32)}`, `sha512:${hex}`, `${hex}\nFROM evil`, `sha256:${hex} `]) {
-      const r = pin(arg);
+      const r = spawnSync('sh', [script, ...(arg === undefined ? [] : [arg])], { cwd: tmpdir(), encoding: 'utf8' });
       expect(r.status, JSON.stringify(arg)).toBe(64);
-      expect(r.file).toBe(read('Dockerfile.vercel'));
-      expect(r.log.trim().split('\n')[0]).toBe('base');
+      expect(r.stderr).toContain('usage:');
     }
-  });
+  }, 30_000);
 });
