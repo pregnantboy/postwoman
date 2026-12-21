@@ -3,17 +3,17 @@
 // demo buckets; it never touches AWS. Pass/fail lines; exit 1 on the first failure.
 //
 // Usage: pnpm build && node --env-file=demo-storage.env scripts/demo-check-storage.mjs
-// The env file (not committed) holds the demo's own values: AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
-// S3_ENDPOINT, S3_BUCKET_UPLOADS, S3_BUCKET_ATTACHMENTS, FILES_PUBLIC_ORIGIN and APP_ORIGIN (for the CORS preflight).
+// The env file (not committed) holds the demo's own values: AWS_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY (the app's
+// own names for the Tigris key, as on Vercel, S-166), S3_ENDPOINT, S3_BUCKET_UPLOADS, S3_BUCKET_ATTACHMENTS, FILES_PUBLIC_ORIGIN and APP_ORIGIN (for the CORS preflight).
 import { randomUUID } from 'node:crypto';
 // eslint-disable-next-line no-restricted-imports -- the root has no workspace links; this runs the built core
 import { createFileStore, createFileUploads, createUploads } from '../packages/core/dist/index.js';
 
 const env = process.env;
-for (const k of ['AWS_REGION', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'S3_ENDPOINT', 'S3_BUCKET_UPLOADS', 'S3_BUCKET_ATTACHMENTS', 'FILES_PUBLIC_ORIGIN', 'APP_ORIGIN']) {
+for (const k of ['AWS_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_ENDPOINT', 'S3_BUCKET_UPLOADS', 'S3_BUCKET_ATTACHMENTS', 'FILES_PUBLIC_ORIGIN', 'APP_ORIGIN']) {
   if (!env[k]) throw new Error(`set ${k}`);
 }
-const cfg = { S3_ENDPOINT: env.S3_ENDPOINT, S3_PRESIGN_ENDPOINT: env.S3_PRESIGN_ENDPOINT, S3_BUCKET_UPLOADS: env.S3_BUCKET_UPLOADS, S3_BUCKET_ATTACHMENTS: env.S3_BUCKET_ATTACHMENTS };
+const cfg = { S3_ENDPOINT: env.S3_ENDPOINT, S3_PRESIGN_ENDPOINT: env.S3_PRESIGN_ENDPOINT, S3_BUCKET_UPLOADS: env.S3_BUCKET_UPLOADS, S3_BUCKET_ATTACHMENTS: env.S3_BUCKET_ATTACHMENTS, S3_ACCESS_KEY_ID: env.S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY: env.S3_SECRET_ACCESS_KEY };
 const check = (ok, what) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}: ${what}`);
   if (!ok) process.exit(1);

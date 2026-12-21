@@ -192,8 +192,8 @@ If A3-c, A3-d or A3-e fails, use Redis Cloud instead and run the same checks.
 7. Check the buckets with the app's own storage code. Put the values in `demo-storage.env` and **don't commit it**:
    ```sh
    AWS_REGION=auto
-   AWS_ACCESS_KEY_ID=<tigris key id>
-   AWS_SECRET_ACCESS_KEY=<tigris secret>
+   S3_ACCESS_KEY_ID=<tigris key id>
+   S3_SECRET_ACCESS_KEY=<tigris secret>
    S3_ENDPOINT=<tigris endpoint>
    S3_BUCKET_UPLOADS=<uploads bucket>
    S3_BUCKET_ATTACHMENTS=<attachments bucket>
@@ -234,7 +234,8 @@ values below. Don't set any `KMS_…` or
 | `DB_OPTIONS` | F (D: set in `vercel.json`) | `-c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s` |
 | `DB_POOL_MAX`, `DB_READ_POOL_MAX` | F (D: set in `vercel.json`) | `3`, `2` |
 | `REDIS_URL` | F, D | the `rediss://` URL |
-| `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | F, D | Tigris region and key |
+| `AWS_REGION` | F, D | `auto` (Tigris) |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | F, D | the Tigris key id and secret. Not `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`: Vercel's container Function didn't hand those to the app (the api failed at boot with "Could not load credentials"), so the app reads its own names. Keep the two `AWS_…` key variables for the first deploy with this change: at boot the api and the worker log `demo: S3 credentials` with `s3Credentials`, `awsAccessKeyIdInEnv` (true or false, never a value) and `awsRegion`. Send that line to the PM, then delete the two `AWS_…` key variables |
 | `S3_ENDPOINT`, `S3_PRESIGN_ENDPOINT` | F, D | the Tigris endpoint |
 | `S3_BUCKET_UPLOADS`, `S3_BUCKET_ATTACHMENTS` | F, D | the bucket names |
 | `FILES_PUBLIC_ORIGIN` | F, D | from step 8.4 |
