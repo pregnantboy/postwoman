@@ -7,6 +7,7 @@ export {
   createFileUploads,
   createUploadSource,
   createUploads,
+  s3CredentialSource,
   SCAN_TAG_KEY,
   type FileStore,
   type FileUploads,

@@ -260,6 +260,22 @@ describe('DEMO_MODE (S-160)', () => {
     }
   });
 
+  it('S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY: the demo sets both or neither; production without DEMO_MODE refuses them (S-166)', () => {
+    const keys = { S3_ACCESS_KEY_ID: 'tid_demo', S3_SECRET_ACCESS_KEY: 'tsec_demo' };
+    for (const s of services) expect(loadConfig({ ...demo, ...keys }, s).S3_ACCESS_KEY_ID, s).toBe('tid_demo');
+    expect(loadConfig(demo, 'api').S3_ACCESS_KEY_ID).toBeUndefined(); // unset: the SDK's default chain
+    expect(() => loadConfig({ ...demo, S3_ACCESS_KEY_ID: 'tid_demo' }, 'api')).toThrow(/^Invalid config: S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY$/);
+    expect(() => loadConfig({ ...demo, S3_SECRET_ACCESS_KEY: 'tsec_demo' }, 'worker-jobs')).toThrow(/^Invalid config: S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY$/);
+    // Production uses task roles: either key alone or both is refused without DEMO_MODE, for every service with an S3 client.
+    const prod = { NODE_ENV: 'production', DATABASE_URL };
+    for (const s of ['api', 'worker-send', 'worker-jobs'] as const) {
+      expect(() => loadConfig({ ...prod, ...keys }, s), s).toThrow(/\bS3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY\b/);
+      expect(() => loadConfig({ ...prod, S3_SECRET_ACCESS_KEY: 'x' }, s), s).toThrow(/\bS3_SECRET_ACCESS_KEY\b/);
+      expect(() => loadConfig({ ...demo, ...keys, DEMO_MODE: 'false' }, s), s).toThrow(/\bS3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY\b/);
+    }
+    expect(() => loadConfig({ ...prod, ...keys }, 'migrate')).not.toThrow(/S3_/); // migrate has no S3 client
+  });
+
   it('MIGRATOR_DATABASE_URL: the demo worker may hold it for the reset; a production worker never (S-164, D-218 (3))', () => {
     const MIGRATOR_DATABASE_URL = 'postgres://migrator_user:pw@db.example:5432/postwoman';
     expect(loadConfig({ ...demo, MIGRATOR_DATABASE_URL }, 'worker-jobs').MIGRATOR_DATABASE_URL).toBe(MIGRATOR_DATABASE_URL);

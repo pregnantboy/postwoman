@@ -94,6 +94,11 @@ const schema = z.object({
   S3_BUCKET_UPLOADS: z.string().default('uploads'),
   S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(), // also turns on path-style (SeaweedFS)
   S3_PRESIGN_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  // The demo's Tigris key (S-166): explicit S3 credentials, because Vercel's container Function doesn't hand the app
+  // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Unset, the SDK's default chain (the task role in AWS); production
+  // refuses them without DEMO_MODE (PRODUCTION below).
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   // Uploaded images and attachments (S-036, S-138; SA-67, infra.md §1.5): images/<uuid>.<ext> and files/<uuid>.
   S3_BUCKET_ATTACHMENTS: z.string().default('attachments'),
   // Where uploaded images are public, no trailing slash (SA-67 §6.1): CloudFront's origin in AWS (D-163); locally
@@ -210,6 +215,9 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
   // The demo's storage is S3-compatible but not S3 (Tigris, S-160).
   { key: 'S3_ENDPOINT', services: ['api', ...WORKER], ok: (c) => c.DEMO_MODE || !c.S3_ENDPOINT },
   { key: 'S3_PRESIGN_ENDPOINT', services: ['api'], ok: (c) => c.DEMO_MODE || !c.S3_PRESIGN_ENDPOINT },
+  // Production uses task roles; the demo sets both keys or neither, so a half pair can't fall back to the default chain.
+  { key: 'S3_ACCESS_KEY_ID', services: ['api', ...WORKER], ok: (c) => (c.DEMO_MODE ? !c.S3_ACCESS_KEY_ID === !c.S3_SECRET_ACCESS_KEY : !c.S3_ACCESS_KEY_ID) },
+  { key: 'S3_SECRET_ACCESS_KEY', services: ['api', ...WORKER], ok: (c) => (c.DEMO_MODE ? !c.S3_ACCESS_KEY_ID === !c.S3_SECRET_ACCESS_KEY : !c.S3_SECRET_ACCESS_KEY) },
   // The demo's must name a host that never resolves, so even a real SES client would reach nothing (D-215 (2)).
   { key: 'SES_ENDPOINT', services: ['api', ...WORKER], ok: (c) => (c.DEMO_MODE ? c.SES_ENDPOINT === DEMO_SES_ENDPOINT : !c.SES_ENDPOINT) },
   { key: 'SQS_ENDPOINT', services: [...WORKER], ok: (c) => !c.SQS_ENDPOINT },

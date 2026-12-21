@@ -1,8 +1,27 @@
 import { policyBucket } from '@postwoman/testkit';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { attachmentDisposition, createFileStore, createFileUploads, createUploads } from './index.js';
+import { attachmentDisposition, createFileStore, createFileUploads, createUploads, s3CredentialSource } from './index.js';
 
 const base = { region: 'ap-southeast-1', credentials: { accessKeyId: 'local', secretAccessKey: 'localsecret' } };
+
+describe('explicit S3 credentials for the demo (S-166)', () => {
+  const cfg = { S3_BUCKET_UPLOADS: 'uploads', S3_ENDPOINT: 'https://t3.storage.dev', S3_PRESIGN_ENDPOINT: 'https://t3.storage.dev' };
+  const keyId = async (extra: object) => new URL((await createUploads({ ...cfg, ...extra }, base).presignPut('k', 1)).url).searchParams.get('X-Amz-Credential')?.split('/')[0];
+
+  it('signs with S3_ACCESS_KEY_ID when both keys are set, else with the SDK default (here the base credentials)', async () => {
+    expect(await keyId({ S3_ACCESS_KEY_ID: 'tid_demo', S3_SECRET_ACCESS_KEY: 'tsec_demo' })).toBe('tid_demo');
+    expect(await keyId({})).toBe('local');
+    expect(await keyId({ S3_ACCESS_KEY_ID: 'tid_demo' })).toBe('local'); // half a pair: config refuses it in production
+    const files = createFileUploads({ S3_BUCKET_ATTACHMENTS: 'a', S3_ENDPOINT: cfg.S3_ENDPOINT, S3_PRESIGN_ENDPOINT: cfg.S3_ENDPOINT, S3_ACCESS_KEY_ID: 'tid_demo', S3_SECRET_ACCESS_KEY: 'tsec_demo' }, base);
+    expect(new URL((await files.presignPut('k', 1, 'image/png')).url).searchParams.get('X-Amz-Credential')).toMatch(/^tid_demo\//);
+  });
+
+  it('the boot log says which source and whether AWS_ACCESS_KEY_ID is in the env, never a value', () => {
+    expect(s3CredentialSource({ S3_ACCESS_KEY_ID: 'tid_demo', S3_SECRET_ACCESS_KEY: 'tsec_demo' }, { AWS_ACCESS_KEY_ID: 'AKIAEXAMPLE', AWS_REGION: 'auto' })).toEqual({ s3Credentials: 'S3_ACCESS_KEY_ID', awsAccessKeyIdInEnv: true, awsRegion: 'auto' });
+    expect(s3CredentialSource({}, {})).toEqual({ s3Credentials: 'default chain', awsAccessKeyIdInEnv: false, awsRegion: null });
+    expect(JSON.stringify(s3CredentialSource({ S3_ACCESS_KEY_ID: 'tid_demo', S3_SECRET_ACCESS_KEY: 'tsec_demo' }, { AWS_ACCESS_KEY_ID: 'AKIAEXAMPLE' }))).not.toMatch(/tid_demo|tsec_demo|AKIAEXAMPLE/);
+  });
+});
 
 describe('createUploads presignPut (S-040, infra.md §1)', () => {
   afterEach(() => vi.unstubAllEnvs());

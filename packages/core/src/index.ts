@@ -14,6 +14,7 @@ export {
   createSesMailer,
   createUploadSource,
   createUploads,
+  s3CredentialSource,
   type FileStore,
   type FileUploads,
   type Mail,

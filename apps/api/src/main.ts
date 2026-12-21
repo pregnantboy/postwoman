@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
-import { createDb, createFileUploads, createJobsQueue, createRedis, createSesMailer, createUploads, loadConfig } from '@postwoman/core';
+import { createDb, createFileUploads, createJobsQueue, createRedis, createSesMailer, createUploads, loadConfig, s3CredentialSource } from '@postwoman/core';
 import { createApp } from './app.js';
 import { unlockDeps } from './unlock/deps.js';
 import { startSelfTest } from './unlock/selftest.js';
@@ -10,6 +10,8 @@ const config = loadConfig(process.env, 'api');
 const logger = pino({ level: config.LOG_LEVEL });
 const { db, dbRead, end } = createDb(config, logger);
 const redis = createRedis(config.REDIS_URL);
+// The demo's host decides which env names reach the app (S-166): say which S3 credentials are in use, never a value.
+if (config.DEMO_MODE) logger.info(s3CredentialSource(config), 'demo: S3 credentials');
 const uploads = createUploads(config);
 const files = createFileUploads(config);
 const jobs = createJobsQueue(redis);

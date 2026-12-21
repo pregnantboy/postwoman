@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { pino } from 'pino';
-import { createDb, resetDemo, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, singpass, suppression } from '@postwoman/core';
+import { createDb, resetDemo, createFileStore, createJobsQueue, createRedis, createSendQueue, createSesMailer, createUploadSource, delivery, loadConfig, s3CredentialSource, singpass, suppression } from '@postwoman/core';
 import { createDemoSqs } from './demo-sqs.js';
 import { startEventsConsumer } from './events.js';
 import { createJobsWorker, scheduleJobs } from './jobs.js';
@@ -20,6 +20,8 @@ const config = loadConfig(process.env, ROLES[role].map((q) => `worker-${q}` as c
 // Locally an unset queue means no SES events ingest or scan consumer; production worker-jobs needs both (config.ts).
 const jobsRole = (ROLES[role] as readonly string[]).includes('jobs');
 const logger = pino({ level: config.LOG_LEVEL });
+// The demo's host decides which env names reach the app (S-166): say which S3 credentials are in use, never a value.
+if (config.DEMO_MODE) logger.info(s3CredentialSource(config), 'demo: S3 credentials');
 const connection = createRedis(config.REDIS_URL, { blocking: true });
 // Non-blocking commands: rl:ses:other, and the demo outbox under DEMO_MODE (S-161). Not the blocking BullMQ client.
 const mailRedis = createRedis(config.REDIS_URL);

@@ -12,8 +12,9 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Config } from '../config.js';
 
-type S3Config = Pick<Config, 'S3_BUCKET_UPLOADS' | 'S3_ENDPOINT' | 'S3_PRESIGN_ENDPOINT'>;
-type FilesConfig = Pick<Config, 'S3_BUCKET_ATTACHMENTS' | 'S3_ENDPOINT' | 'S3_PRESIGN_ENDPOINT'>;
+type S3Keys = Partial<Pick<Config, 'S3_ACCESS_KEY_ID' | 'S3_SECRET_ACCESS_KEY'>>;
+type S3Config = Pick<Config, 'S3_BUCKET_UPLOADS' | 'S3_ENDPOINT' | 'S3_PRESIGN_ENDPOINT'> & S3Keys;
+type FilesConfig = Pick<Config, 'S3_BUCKET_ATTACHMENTS' | 'S3_ENDPOINT' | 'S3_PRESIGN_ENDPOINT'> & S3Keys;
 
 export interface Uploads {
   /** Presigned PUT into the uploads bucket that S3 accepts only with a body of exactly `size` bytes. */
@@ -37,11 +38,21 @@ const UPLOAD_URL_TTL_S = 300;
  * AWS_ENDPOINT_URL_S3 is never what decides. `requestChecksumCalculation: 'WHEN_REQUIRED'`, or the
  * SDK signs a CRC32 of the empty body into presigned PUTs and the browser gets BadDigest (infra.md §1).
  */
-const s3Options = (endpoint: string | undefined, base: S3ClientConfig): S3ClientConfig => ({
+const s3Options = (endpoint: string | undefined, base: S3ClientConfig, keys: S3Keys): S3ClientConfig => ({
   ...base,
+  // The demo's explicit key (S-166) when both are set; otherwise the SDK's default chain, as in AWS.
+  ...(keys.S3_ACCESS_KEY_ID && keys.S3_SECRET_ACCESS_KEY && { credentials: { accessKeyId: keys.S3_ACCESS_KEY_ID, secretAccessKey: keys.S3_SECRET_ACCESS_KEY } }),
   endpoint,
   forcePathStyle: !!endpoint,
   requestChecksumCalculation: 'WHEN_REQUIRED',
+});
+
+/** For the demo's boot log (S-166): which credentials the S3 clients use, whether the platform passed the AWS key name
+ * at all (true or false, never its value), and the region the SDK will read (not a secret). */
+export const s3CredentialSource = (keys: S3Keys, env: NodeJS.ProcessEnv = process.env) => ({
+  s3Credentials: keys.S3_ACCESS_KEY_ID && keys.S3_SECRET_ACCESS_KEY ? 'S3_ACCESS_KEY_ID' : 'default chain',
+  awsAccessKeyIdInEnv: !!env.AWS_ACCESS_KEY_ID,
+  awsRegion: env.AWS_REGION ?? null,
 });
 
 /**
@@ -50,7 +61,7 @@ const s3Options = (endpoint: string | undefined, base: S3ClientConfig): S3Client
  * s3:GetObject on uploads, so the worker checks the object.
  */
 export function createUploads(config: S3Config, base: S3ClientConfig = {}): Uploads {
-  const presigner = new S3Client(s3Options(config.S3_PRESIGN_ENDPOINT ?? config.S3_ENDPOINT, base));
+  const presigner = new S3Client(s3Options(config.S3_PRESIGN_ENDPOINT ?? config.S3_ENDPOINT, base, config));
   const Bucket = config.S3_BUCKET_UPLOADS;
   return {
     async presignPut(Key, size) {
@@ -64,7 +75,7 @@ export function createUploads(config: S3Config, base: S3ClientConfig = {}): Uplo
 
 /** jobs:import's reader (S-040, IE-20 step 3). */
 export function createUploadSource(config: S3Config, base: S3ClientConfig = {}): UploadSource {
-  const s3 = new S3Client(s3Options(config.S3_ENDPOINT, base));
+  const s3 = new S3Client(s3Options(config.S3_ENDPOINT, base, config));
   const Bucket = config.S3_BUCKET_UPLOADS;
   return {
     async get(Key) {
@@ -100,7 +111,7 @@ export function attachmentDisposition(filename: string): string {
 }
 
 export function createFileUploads(config: FilesConfig, base: S3ClientConfig = {}): FileUploads {
-  const presigner = new S3Client(s3Options(config.S3_PRESIGN_ENDPOINT ?? config.S3_ENDPOINT, base));
+  const presigner = new S3Client(s3Options(config.S3_PRESIGN_ENDPOINT ?? config.S3_ENDPOINT, base, config));
   const Bucket = config.S3_BUCKET_ATTACHMENTS;
   return {
     async presignPut(Key, size, contentType) {
@@ -139,7 +150,7 @@ const missing = (err: unknown) => ['NoSuchKey', 'NotFound'].includes((err as { n
 export const SCAN_TAG_KEY = 'GuardDutyMalwareScanStatus';
 
 export function createFileStore(config: FilesConfig, base: S3ClientConfig = {}): FileStore {
-  const s3 = new S3Client(s3Options(config.S3_ENDPOINT, base));
+  const s3 = new S3Client(s3Options(config.S3_ENDPOINT, base, config));
   const Bucket = config.S3_BUCKET_ATTACHMENTS;
   return {
     // GetObjectTagging, not HeadObject: the bucket policy denies s3:GetObject (which HeadObject needs) on untagged objects to
