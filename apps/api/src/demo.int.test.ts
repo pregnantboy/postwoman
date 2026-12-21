@@ -19,11 +19,11 @@ let db: ReturnType<typeof createDb>;
 let redis: ReturnType<typeof createRedis>;
 const servers: Server[] = [];
 const q = async (text: string, params: unknown[] = []) => (await db.pool.query(text, params)).rows;
-const APP = 'https://postwoman-demo.up.railway.app';
+const APP = 'https://postwoman-demo.vercel.app';
 const spaDir = mkdtempSync(join(tmpdir(), 'pw-demo-spa-'));
 writeFileSync(join(spaDir, 'index.html'), '<!doctype html><title>Postman</title><div id="root"></div>');
 
-const demoEnv = { DEMO_MODE: 'true', RAILWAY_REPLICA_REGION: 'asia-southeast1-eqsg3a', APP_ORIGIN: APP, MAIL_FROM: 'donotreply@postwoman-demo.invalid', SES_ENDPOINT: 'https://ses.demo.invalid', OTP_IP_VERIFIES_PER_15_MIN: '20' };
+const demoEnv = { DEMO_MODE: 'true', VERCEL_REGION: 'sin1', APP_ORIGIN: APP, MAIL_FROM: 'donotreply@postwoman-demo.invalid', SES_ENDPOINT: 'https://ses.demo.invalid', OTP_IP_VERIFIES_PER_15_MIN: '20' };
 function start(env: Record<string, string>) {
   const config: Config = loadConfig({ DATABASE_URL: pgc.url('server_user'), ...env });
   const server = createApp({

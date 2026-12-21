@@ -109,9 +109,9 @@ const schema = z.object({
   // Singpass-verified email (E14) on or off (S-158, D-211). Off, the default: officers can't choose it, its routes aren't
   // served, worker-jobs builds no KMS client and needs no key ARNs, and unlock refuses to start. Existing data is untouched.
   SINGPASS_VERIFIED_EMAIL: z.stringbool().default(false),
-  // The Railway demo for testers (D-212, D-221, S-160, S-165): mail goes to the demo outbox, never SES. Off by default, and
-  // it can't reach AWS: refused on ECS, without Railway's RAILWAY_REPLICA_REGION, or with Singpass-verified email on
-  // (DEMO_GUARDS), and production's sender rule is the opposite of the demo's, so no config passes both.
+  // The Vercel demo for testers (D-212, D-226, S-160, S-166; SA-72 §5.1): mail goes to the demo outbox, never SES. Off by default, and
+  // it can't reach AWS: refused on ECS, without Vercel's VERCEL_REGION, or with Singpass-verified email on (DEMO_GUARDS),
+  // and production's sender rule is the opposite of the demo's, so no config passes both.
   DEMO_MODE: z.stringbool().default(false),
   // The demo's nightly reset truncates as migrator_user, which owns the tables (S-164, D-218 (3)): server_user can't and
   // mustn't get more grants. Read only under DEMO_MODE; a production worker refuses it, so none carries that login.
@@ -244,9 +244,9 @@ const PRODUCTION: { key: keyof Config; services: readonly Service[]; ok: (c: Con
 const DEMO_GUARDS: { key: string; ok: (c: Config, env: NodeJS.ProcessEnv) => boolean }[] = [
   // Fargate 1.4.0+ sets it in every task: the demo can't be an ECS task.
   { key: 'ECS_CONTAINER_METADATA_URI_V4', ok: (_c, env) => !env.ECS_CONTAINER_METADATA_URI_V4 },
-  // Railway sets it on every deployment (SA-75 §5, D-222 (6)). Presence only: the Singapore value is unverified, and a
-  // wrong pin would block the first deploy. The ECS guard above, not this one, keeps the demo off AWS.
-  { key: 'RAILWAY_REPLICA_REGION', ok: (_c, env) => !!env.RAILWAY_REPLICA_REGION },
+  // Vercel sets it on every Function and Daemon instance (SA-72 §6 D-0; the setup page's start check confirms). Presence
+  // only: the ECS guard above, not this one, keeps the demo off AWS.
+  { key: 'VERCEL_REGION', ok: (_c, env) => !!env.VERCEL_REGION },
   // The demo has no KMS and no Singpass (D-214).
   { key: 'SINGPASS_VERIFIED_EMAIL', ok: (c) => !c.SINGPASS_VERIFIED_EMAIL },
 ];
