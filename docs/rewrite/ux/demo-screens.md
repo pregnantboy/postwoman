@@ -1,10 +1,10 @@
 # Demo screens (UX-75; story S-163, design D-4)
 
 Status: draft for build, 2026-12-20. Sources: `docs/rewrite/notes/system-architect-demo-vercel.md` §3.3 and §5,
-decisions D-212, D-214, D-216, D-218, D-220 and D-221 (the demo moved to Railway), and `apps/web/DESIGN.md` (Envelope). No new visual direction: every colour,
+decisions D-212, D-214, D-216, D-218, D-220 and D-226 (the demo stays on Vercel), and `apps/web/DESIGN.md` (Envelope). No new visual direction: every colour,
 note and table here is one Envelope already has.
 
-The demo is a copy of Postman on a Railway address (`<name>.up.railway.app`, D-221). It sends no real email. Testers sign in as
+The demo is a copy of Postman on a Vercel address (`<project>.vercel.app`, D-226). It sends no real email. Testers sign in as
 `<name>@example.gov.sg`, read their code on the login page, and read "sent" mail in one shared inbox. Everything is
 wiped at 03:00 SGT. The one job of these screens is that nobody can mistake the demo for the real Postman.
 
@@ -36,8 +36,8 @@ Everything below shows only when `/api/auth/config` says `demo: true`. With `dem
 
 - First thing on the page: above the top bar when signed in, and above the wordmark when signed out or on a citizen
   page. In the DOM: the skip link, then the banner, then the rest.
-- **No gov.sg masthead under demo** (D-220 (2)). It is hidden on every page, signed out and citizen pages included. On an
-  `up.railway.app` address, "A Singapore Government Agency Website" claims an official site, which is the look-alike risk.
+- **No gov.sg masthead under demo** (D-220 (2)). It is hidden on every page, signed out and citizen pages included. On a
+  `vercel.app` address, "A Singapore Government Agency Website" claims an official site, which is the look-alike risk.
   `Masthead` in `shell.tsx` renders nothing when `demo` is true.
 - In normal flow. **Not sticky or fixed.** At 320 px or at 400% zoom, a fixed strip would cover a third of the screen
   and could hide the focused field.
