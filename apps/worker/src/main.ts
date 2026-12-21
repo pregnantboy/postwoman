@@ -50,8 +50,8 @@ const workers = ROLES[role].map((queue) =>
           guideUrl: config.GUIDE_URL,
           filesOrigin: config.FILES_PUBLIC_ORIGIN,
         },
-        // Only under DEMO_MODE, with the migrator login the reset needs (S-164). Exit 0: Railway's restart policy Always
-        // starts the service again, and scripts/railway-start.sh migrates and seeds (D-222 (7)).
+        // Only under DEMO_MODE, with the migrator login the reset needs (S-164). Exit 0: Vercel starts the Daemon again, and
+        // its command in vercel.json migrates and seeds (D-226; the setup page's reset check confirms the restart).
         demoReset:
           config.DEMO_MODE && config.MIGRATOR_DATABASE_URL
             ? { run: () => resetDemo({ ...config, MIGRATOR_DATABASE_URL: config.MIGRATOR_DATABASE_URL! }, mailRedis), exit: () => process.exit(0) }

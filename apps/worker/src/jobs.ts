@@ -81,7 +81,7 @@ export function createJobsWorker({
       }
       if (job.name === DEMO_RESET_JOB && demoReset) {
         // Not obliterate: this job is on the queue it would empty (FE-148 P1-7). FLUSHDB takes this job with the rest,
-        // and the restarted worker service migrates, seeds and re-adds the schedulers (SA-72 §5.3, scripts/railway-start.sh).
+        // and the restarted worker Daemon migrates, seeds and re-adds the schedulers (SA-72 §5.3, its command in vercel.json).
         const { tables } = await demoReset.run();
         logger.warn({ tables }, 'demo reset: tables and Redis emptied; exiting for a fresh start');
         return demoReset.exit();

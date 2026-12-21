@@ -3,7 +3,7 @@ import type { Redis } from 'ioredis';
 import type { Config } from '../config.js';
 import { createWriterDb } from '../db/index.js';
 
-// The Railway demo's nightly wipe (S-164; SA-72 §5.3, D-216 (3), D-218 (3)). The sample data is seed.ts.
+// The Vercel demo's nightly wipe (S-164; SA-72 §5.3, D-216 (3), D-218 (3)). The sample data is seed.ts.
 
 /** The only table a migration fills (0000_init.sql): truncating it would lose the suppression rules (D-033). */
 const KEEP = 'suppression_policy';
@@ -14,8 +14,8 @@ const migrator = (config: MigratorConfig) => createWriterDb({ DATABASE_URL: conf
 /**
  * Empties every app table but the kept ones, then the whole Redis database: BullMQ, sessions, codes, limits, the demo
  * outbox. As migrator_user, which owns the tables; server_user can't truncate and mustn't be given more (D-218 (3)).
- * The caller then exits, and the restarted worker service migrates, seeds and re-adds the schedulers
- * (scripts/railway-start.sh, apps/worker/src/main.ts).
+ * The caller then exits, and the restarted worker Daemon migrates, seeds and re-adds the schedulers
+ * (its command in vercel.json, apps/worker/src/main.ts).
  */
 export async function resetDemo(config: MigratorConfig, redis: Redis): Promise<{ tables: number }> {
   const { db, end } = migrator(config);

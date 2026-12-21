@@ -2,8 +2,8 @@ import { sql } from 'drizzle-orm';
 import { loadConfig } from '../config.js';
 import { createWriterDb, withTx, type DbWriter } from '../db/index.js';
 
-// The Railway demo's sample data (S-164, SA-72 §5.3): run by scripts/railway-start.sh after migrate, on every worker
-// start, so the nightly reset's restart brings it back. Replaces db/seed.ts there, which seeds a real-domain officer.
+// The Vercel demo's sample data (S-164, SA-72 §5.3): run by the worker Daemon's command in vercel.json after migrate, on
+// every start, so the nightly reset's restart brings it back. Replaces db/seed.ts there, which seeds a real-domain officer.
 
 /** The address testers can sign in as to see the sample data (owner-only, as every officer's data is). */
 export const DEMO_SEED_OFFICER = 'demo@example.gov.sg';
