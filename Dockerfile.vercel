@@ -2,4 +2,4 @@
 # BullMQ Pro token. Vercel only pulls it, for the Function (Container preset) and the worker Daemon (vercel.json).
 # Pin a new image with: scripts/pin-demo-image.sh sha256:<digest> (docs/vercel-demo.md). The all-zero digest is a
 # placeholder until the first image exists: a build with it fails, as nothing has that digest.
-FROM vcr.vercel.com/core-products-ogp/postwoman/postwoman-app@sha256:4bbc068beff40d2536f165a2edb824c60581511d0d27461e28ca752be2d8c18c
+FROM vcr.vercel.com/core-products-ogp/postwoman/postwoman-app@sha256:cdccd9cf451f2ea2faab9ca9b1d56e1c3b347c6338f8d2d3d06990d4b64f0532
