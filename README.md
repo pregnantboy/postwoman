@@ -38,10 +38,10 @@ Tips: in the agent panel below the prompt, use the Up/Down arrows and Enter to o
 Ctrl+T to see the task list. Set `"teammateMode": "auto"` in `~/.claude/settings.json` for tmux
 split panes.
 
-## Railway demo
+## Vercel demo
 
-A copy for testers runs on Railway with mocked email and no AWS. Setup steps and pass/fail checks:
-[`docs/railway-demo.md`](docs/railway-demo.md).
+A copy for testers runs on Vercel with mocked email and no AWS. GitHub Actions builds its image. Setup steps and
+pass/fail checks: [`docs/vercel-demo.md`](docs/vercel-demo.md).
 
 ## Local development
 

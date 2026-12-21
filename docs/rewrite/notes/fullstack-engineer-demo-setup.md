@@ -1,7 +1,7 @@
 # Vercel demo: setup steps and pass/fail checks (S-159, design D-0)
 
-> **Replaced** by `docs/railway-demo.md` (S-165, D-221, D-222): the demo moved from Vercel to Railway. Kept as a
-> record; its steps and check IDs no longer apply.
+> **Replaced** by `docs/vercel-demo.md` (S-166, D-226): the image is now built in GitHub Actions. Kept as a record;
+> its steps and check IDs no longer apply.
 
 - For: the owner. You set up every account and run every deploy and check (D-218 (2)). Agents write the code and these
   notes. They never deploy, never run the Vercel CLI against your project, and never hold your credentials.
