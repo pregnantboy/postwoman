@@ -203,13 +203,13 @@ describe('loadConfig', () => {
   });
 });
 
-// The Vercel demo (S-160, SA-72 §5.1, §7 step 5): five production rules flip or relax under DEMO_MODE, and three guards
-// keep DEMO_MODE off AWS in every NODE_ENV.
+// The Railway demo (S-160, S-165, SA-72 §5.1, D-222): six production rules flip or relax under DEMO_MODE, and three
+// guards keep DEMO_MODE off AWS in every NODE_ENV.
 describe('DEMO_MODE (S-160)', () => {
   const demo = {
     NODE_ENV: 'production',
     DEMO_MODE: 'true',
-    VERCEL_REGION: 'sin1',
+    RAILWAY_REPLICA_REGION: 'asia-southeast1-eqsg3a',
     DATABASE_URL,
     DB_SSL_ROOT_CERT: '/app/packages/core/certs/neon-root.pem',
     DB_OPTIONS: '-c statement_timeout=30s',
@@ -223,7 +223,7 @@ describe('DEMO_MODE (S-160)', () => {
     SES_CONFIGURATION_SET_TX_NO_TRACKING: 'pw-demo-tx-no-tracking',
     SES_EVENTS_QUEUE_URL: 'https://demo.invalid/ses-events',
     SCAN_RESULTS_QUEUE_URL: 'https://demo.invalid/scan-results',
-    APP_ORIGIN: 'https://postwoman-demo.vercel.app',
+    APP_ORIGIN: 'https://postwoman-demo.up.railway.app',
     CONTACT_URL: 'https://go.gov.sg/postman-contact-us',
     TERMS_URL: 'https://go.gov.sg/postman-legal-tnc',
     PRIVACY_URL: 'https://go.gov.sg/postman-privacy',
@@ -268,11 +268,16 @@ describe('DEMO_MODE (S-160)', () => {
     expect(() => loadConfig({ DATABASE_URL, MIGRATOR_DATABASE_URL: `${MIGRATOR_DATABASE_URL}?sslmode=disable` })).toThrow(/^Invalid config: MIGRATOR_DATABASE_URL$/);
   });
 
-  it('refuses on ECS, without VERCEL_REGION, or with Singpass-verified email on, in development too', () => {
+  it('refuses on ECS, without RAILWAY_REPLICA_REGION, or with Singpass-verified email on, in development too', () => {
     for (const NODE_ENV of ['production', 'development']) {
       const base = { ...demo, NODE_ENV };
       expect(() => loadConfig({ ...base, ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc' }, 'api')).toThrow(/^Invalid config: ECS_CONTAINER_METADATA_URI_V4$/);
-      expect(() => loadConfig({ ...base, VERCEL_REGION: '' }, 'api')).toThrow(/^Invalid config: VERCEL_REGION$/);
+      expect(() => loadConfig({ ...base, RAILWAY_REPLICA_REGION: '' }, 'api')).toThrow(/^Invalid config: RAILWAY_REPLICA_REGION$/);
+      // Any region passes (D-222 (6): presence only), and the old Vercel signal no longer counts.
+      expect(loadConfig({ ...base, RAILWAY_REPLICA_REGION: 'us-west2' }, 'api').DEMO_MODE).toBe(true);
+      const vercel: Record<string, string> = { ...base, VERCEL_REGION: 'sin1' };
+      delete vercel.RAILWAY_REPLICA_REGION;
+      expect(() => loadConfig(vercel, 'api')).toThrow(/^Invalid config: RAILWAY_REPLICA_REGION$/);
       expect(() => loadConfig({ ...base, SINGPASS_VERIFIED_EMAIL: 'true' }, 'api')).toThrow(/^Invalid config: SINGPASS_VERIFIED_EMAIL$/);
     }
     // Off, none of the guards applies: production on ECS is the normal case.
