@@ -23,7 +23,7 @@ export function createJobsWorker({
   reconcile: delivery.ReconcileDeps;
   /** System mail (the report digest, jobs:notify); absent, neither is processed (tests that don't need it). */
   retention?: Omit<Parameters<typeof delivery.sendReportDigest>[0], 'db'> & { guideUrl: string; filesOrigin: string };
-  /** The Vercel demo's nightly wipe (S-164), only under DEMO_MODE: empty the tables and Redis, then end the process. */
+  /** The demo's nightly wipe (S-164), only under DEMO_MODE: empty the tables and Redis, then end the process. */
   demoReset?: { run: () => Promise<{ tables: number }>; exit: () => void };
   logger: Logger;
 }) {
@@ -81,7 +81,7 @@ export function createJobsWorker({
       }
       if (job.name === DEMO_RESET_JOB && demoReset) {
         // Not obliterate: this job is on the queue it would empty (FE-148 P1-7). FLUSHDB takes this job with the rest,
-        // and the restarted Daemon migrates, seeds and re-adds the schedulers (SA-72 §5.3).
+        // and the restarted worker service migrates, seeds and re-adds the schedulers (SA-72 §5.3, scripts/railway-start.sh).
         const { tables } = await demoReset.run();
         logger.warn({ tables }, 'demo reset: tables and Redis emptied; exiting for a fresh start');
         return demoReset.exit();
@@ -132,7 +132,7 @@ export async function scheduleJobs(jobs: JobsQueue, { demo = false }: { demo?: b
   await jobs.upsertJobScheduler('report-digest', sgt('0 9 * * 1'), { name: delivery.REPORT_DIGEST_JOB, opts });
   await jobs.upsertJobScheduler('notify', { every: 60_000 }, { name: notifications.NOTIFY_JOB, opts });
   await jobs.upsertJobScheduler('api-key-expiry', sgt('0 8 * * *'), { name: notifications.API_KEY_EXPIRY_JOB, opts });
-  // The Vercel demo's nightly wipe at 03:00 SGT (S-164, D-214). Retried: redaction runs in the same minute, and a
+  // The demo's nightly wipe at 03:00 SGT (S-164, D-214). Retried: redaction runs in the same minute, and a
   // TRUNCATE waiting on its lock hits lock_timeout (SA-72 §5.3).
   if (demo) await jobs.upsertJobScheduler('demo-reset', sgt('0 3 * * *'), { name: DEMO_RESET_JOB, opts: { ...opts, attempts: 3, backoff: { type: 'exponential', delay: 30_000 } } });
 }

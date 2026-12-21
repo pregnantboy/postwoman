@@ -31,10 +31,13 @@ const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });
 
+// The two log lines let anyone read a clean stop from the log alone (D-222 (10), the demo's shutdown check).
 process.on('SIGTERM', () => {
+  logger.info('SIGTERM: api shutting down');
   server.close(async () => {
     await jobs.close();
     redis.disconnect();
     await end();
+    logger.info('api shut down');
   });
 });

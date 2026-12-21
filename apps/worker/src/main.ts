@@ -50,7 +50,8 @@ const workers = ROLES[role].map((queue) =>
           guideUrl: config.GUIDE_URL,
           filesOrigin: config.FILES_PUBLIC_ORIGIN,
         },
-        // Only under DEMO_MODE, with the migrator login the reset needs (S-164); exit lets Vercel restart the Daemon.
+        // Only under DEMO_MODE, with the migrator login the reset needs (S-164). Exit 0: Railway's restart policy Always
+        // starts the service again, and scripts/railway-start.sh migrates and seeds (D-222 (7)).
         demoReset:
           config.DEMO_MODE && config.MIGRATOR_DATABASE_URL
             ? { run: () => resetDemo({ ...config, MIGRATOR_DATABASE_URL: config.MIGRATOR_DATABASE_URL! }, mailRedis), exit: () => process.exit(0) }
@@ -109,11 +110,14 @@ const reupsert = jobsRole
 if (config.SEND_STARTS_PAUSED) logger.warn('SEND_STARTS_PAUSED: no scheduled starts, no re-added send chunks');
 logger.info({ role, queues: ROLES[role], sesEvents: !!events, scans: scans ? config.SCANNER : null }, 'worker started');
 
+// The two log lines let anyone read a clean stop from the log alone (D-222 (10), the demo's shutdown check).
 process.on('SIGTERM', async () => {
+  logger.info('SIGTERM: worker shutting down');
   clearInterval(reupsert);
   await Promise.all([...workers.map((w) => w.close()), events?.stop(), scans?.stop()]);
   demoSqs.forEach((c) => c.close());
   connection.disconnect();
   mailRedis.disconnect();
   await end();
+  logger.info('worker shut down');
 });
