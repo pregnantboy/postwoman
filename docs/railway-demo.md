@@ -46,7 +46,7 @@ What `DEMO_MODE` changes:
 
 - A Railway account on the **Hobby** plan. Only you open the dashboard.
 - A BullMQ Pro token just for the demo. Ask Taskforce for one, so you can revoke it when the demo ends.
-- A checkout with Node 24, pnpm, `psql`, `curl` and the AWS CLI. The AWS CLI is only an S3 client for Tigris here, so
+- A checkout with Node 24, pnpm, `psql`, `redis-cli`, `curl` and the AWS CLI. The AWS CLI is only an S3 client for Tigris here, so
   give it the Tigris key, never AWS credentials.
 - The Railway CLI, for the Redis checks: install it, then run `railway login`, and `railway link` in the checkout to pick
   the project.
@@ -107,8 +107,8 @@ token on that service. If the log shows "Using detected Dockerfile!", Railway us
 
 ### 3. Railway Redis
 
-Run these from the checkout with `railway connect redis`. It opens `redis-cli` through Railway, so Redis needs no public
-address.
+Run these from the checkout with `railway connect redis`. It opens `redis-cli` through an SSH tunnel when Redis has no
+public address, so Redis needs none.
 
 | Check | Command | Pass when |
 |---|---|---|
@@ -236,7 +236,8 @@ If B-k fails because the worker didn't start again after the reset, tell the PM.
 The demo has no sign-in gate (D-214 (2)). Anyone with the link can use it. So limit the cost and who can change it.
 
 1. **Spend caps.**
-   - Railway: in the workspace's usage settings, set a hard usage limit.
+   - Railway: on the workspace's Usage page, click **Set Usage Limits**. Set a **Hard limit** for Compute Usage, and an
+     email alert below it. At the hard limit Railway shuts the services down.
    - Neon: in the project settings, set the compute size limit (the smallest size is enough) and the storage limit.
    - Tigris: turn on billing alerts.
 2. **Railway's GitHub app on this repo only.** On GitHub: Settings, Applications, Railway, Configure. Choose "Only select
@@ -246,7 +247,7 @@ The demo has no sign-in gate (D-214 (2)). Anyone with the link can use it. So li
 
 | Check | Pass when |
 |---|---|
-| C-a Railway limit | the limit is set. If Railway offers only an alert, not a hard limit, set the alert and tell the PM |
+| C-a Railway limit | `railway usage limit status` shows the hard limit you set |
 | C-b Neon limits | compute and storage limits are set |
 | C-c Tigris alert | a billing alert is set |
 | C-d GitHub app | Railway's app lists only this repo |
