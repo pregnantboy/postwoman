@@ -104,7 +104,7 @@ export function createApp({
     app.set('authenticateApiKey', createAuthenticateApiKey(auth));
     app.set('db', auth.db); // for owner policies (access.ts)
     authRoutes(app, auth);
-    // The Vercel demo's inbox and sign-in code (S-163): only under DEMO_MODE, so nowhere else has them.
+    // The demo's inbox and sign-in code (S-163): only under DEMO_MODE, so nowhere else has them.
     if (auth.config.DEMO_MODE) demoRoutes(app, { db: auth.db, redis: auth.redis, config: auth.config });
     apiKeyRoutes(app, auth);
     transactionalRoutes(app, { db: auth.db, redis: auth.redis, mailer: auth.mailer, allowlist: auth.config.RECIPIENT_ALLOWLIST });

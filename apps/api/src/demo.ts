@@ -5,7 +5,7 @@ import { AppError, DEMO_MAIL_KEY, demoMailSources, demoOtpKey, identity, type Co
 import { logRateLimit } from './metrics.js';
 import { type AccessPolicy, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
-// The Vercel demo's own routes (S-163, SA-72 §3.3, UX-75 docs/rewrite/ux/demo-screens.md). Registered only under
+// The demo's own routes (S-163, SA-72 §3.3, UX-75 docs/rewrite/ux/demo-screens.md). Registered only under
 // DEMO_MODE (app.ts), so they don't exist anywhere else. The inbox is one shared outbox for every tester (D-214): any
 // signed-in officer reads all of it, by design, and it only ever holds demo mail.
 

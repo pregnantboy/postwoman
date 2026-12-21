@@ -21,7 +21,7 @@ export {
   type UploadSource,
   type Uploads,
 } from './providers/index.js';
-// The Vercel demo's transport and the fake SES it shares code with (S-161); the fake still serves compose and tests.
+// The demo's transport and the fake SES it shares code with (S-161); the fake still serves compose and tests.
 export {
   createDemoSes,
   createFakeSes,

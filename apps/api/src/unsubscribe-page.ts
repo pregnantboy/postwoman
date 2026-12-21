@@ -33,7 +33,7 @@ export interface PageModel {
   links: { contact: string; terms: string; privacy: string };
   /** The stylesheet's URL, versioned by its content. */
   css: string;
-  /** The Vercel demo (S-163, UX-75 §1): the demo notice instead of the gov.sg masthead, and "Demo · " in the title. */
+  /** The demo (S-163, UX-75 §1): the demo notice instead of the gov.sg masthead, and "Demo · " in the title. */
   demo?: boolean;
 }
 
@@ -177,7 +177,7 @@ const PANEL = `<div class="masthead__panel">
 const MASTHEAD = `<header class="masthead">
 <div class="container"><details class="masthead__how"><summary><span class="masthead__id"><img src="/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span><span class="masthead__link">How to identify <span aria-hidden="true">▾</span></span></summary>${PANEL}</details></div>
 </header>`;
-// The demo's notice (UX-75 §1, D-220): no gov.sg masthead on a vercel.app copy; a labelled region, not announced.
+// The demo's notice (UX-75 §1, D-220): no gov.sg masthead on an up.railway.app copy; a labelled region, not announced.
 const DEMO_NOTICE = `<section class="demo" aria-label="Demo notice">
 <div class="container">${INFO_ICON}<p><span class="demo__tag">Demo</span>This is not the real Postman. No email is sent, and all data is wiped every night at 3:00 am SGT.</p></div>
 </section>`;

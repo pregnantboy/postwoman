@@ -1,4 +1,4 @@
-// The Vercel demo's inbox (S-163, UX-75 docs/rewrite/ux/demo-screens.md §3): GET /api/demo/mail and /api/demo/mail/:id.
+// The demo's inbox (S-163, UX-75 docs/rewrite/ux/demo-screens.md §3): GET /api/demo/mail and /api/demo/mail/:id.
 
 /** What "Campaign" shows: a campaign's name (a test send says so), or what the mail is. */
 export type DemoMailSource = { campaign: string; test: boolean } | { other: 'officer_notice' | 'transactional' };

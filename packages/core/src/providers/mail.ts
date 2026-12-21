@@ -144,7 +144,7 @@ export async function acquireSesToken(redis: Redis, ratePerS: number, { n = 1, t
 
 /**
  * The one place a real SES client is made (S-161, D-215 (2)): both factories come here, and a test allows no other
- * `new SESv2Client` in the app. Under DEMO_MODE it throws, so the Vercel demo can't hold a client that reaches AWS,
+ * `new SESv2Client` in the app. Under DEMO_MODE it throws, so the demo can't hold a client that reaches AWS,
  * whichever path asks. maxAttempts 1: an SDK retry of SendEmail after a timeout can send twice (arch §6.2, FE-2 A4).
  */
 export function createRealSes(config: Pick<Config, 'SES_ENDPOINT'> & Partial<Pick<Config, 'DEMO_MODE'>>, options: Pick<SESv2ClientConfig, 'requestHandler'>): SESv2Client {

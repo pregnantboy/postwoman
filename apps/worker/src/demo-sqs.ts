@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { DeleteMessageBatchCommand, ReceiveMessageCommand, SendMessageCommand, type Message, type SQSClient } from '@aws-sdk/client-sqs';
 import { createRedis } from '@postwoman/core';
 
-// The Vercel demo's stand-in for SQS (S-162, SA-72 §3.4): Redis lists under the same client calls, so the SES events
+// The demo's stand-in for SQS (S-162, SA-72 §3.4): Redis lists under the same client calls, so the SES events
 // consumer and the scan consumer run unchanged. The queue is `demo:q:<last path part of the queue URL>`: the placeholder
 // URLs https://demo.invalid/ses-events and …/scan-results read the lists the demo transport and the fake scanner fill.
 //

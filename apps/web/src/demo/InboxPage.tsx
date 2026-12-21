@@ -14,7 +14,7 @@ import { useLoadedSiteLinks } from '../contact.js';
 import { NotFound } from '../routes.js';
 import { Page } from '../shell.js';
 
-// The Vercel demo's shared inbox (S-163; UX-75 docs/rewrite/ux/demo-screens.md §3). A lazy route; the api serves it
+// The demo's shared inbox (S-163; UX-75 docs/rewrite/ux/demo-screens.md §3). A lazy route; the api serves it
 // only under DEMO_MODE, so elsewhere the load fails and the page says so. Newest first, the newest 200.
 
 const SGT = 'Asia/Singapore';

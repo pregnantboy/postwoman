@@ -1,4 +1,4 @@
-// S-159 (design D-0): checks that an S3-compatible store (Tigris for the Vercel demo) does what the app's own storage
+// S-159 (design D-0): checks that an S3-compatible store (Tigris for the demo) does what the app's own storage
 // code needs, through that code (packages/core/src/providers/uploads.ts), not a copy of it. The owner runs it against the
 // demo buckets; it never touches AWS. Pass/fail lines; exit 1 on the first failure.
 //

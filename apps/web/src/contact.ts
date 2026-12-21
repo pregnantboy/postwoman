@@ -15,7 +15,7 @@ export interface SiteLinks {
   recipientAllowlist: boolean;
   /** Officers can choose Singpass-verified email (S-158); off, nothing about it shows. */
   singpassVerifiedEmail: boolean;
-  /** The Vercel demo for testers (S-160): the banner, the demo inbox and the sign-in code on the login page (S-163). */
+  /** The demo for testers (S-160): the banner, the demo inbox and the sign-in code on the login page (S-163). */
   demo: boolean;
 }
 const NONE: SiteLinks = { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: false, singpassVerifiedEmail: false, demo: false };

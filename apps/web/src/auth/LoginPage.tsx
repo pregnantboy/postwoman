@@ -23,7 +23,7 @@ const NOTICES: Record<LoginNotice, string> = {
   other: 'You were signed out.',
   signed_out: "You've signed out.",
 };
-// The Vercel demo (S-163, UX-75 §2): the nightly reset ends every session, so "other" says why.
+// The demo (S-163, UX-75 §2): the nightly reset ends every session, so "other" says why.
 const DEMO_OTHER = 'You were signed out. The demo wipes all data and sign-ins every night at 3:00 am SGT.';
 /** The demo's code, in the status line: mono, spaced, one selectable word, so 0 and O read apart (UX-75 §2). */
 const DemoCode = ({ code }: { code: string }) => <strong className="font-mono tracking-[0.2em] select-all">{code}</strong>;

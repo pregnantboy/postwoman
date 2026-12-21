@@ -4,7 +4,7 @@ import type { Redis } from 'ioredis';
 import { OTP_ALPHABET, OTP_LENGTH } from '../identity/index.js';
 import { sesEvents, storedMessage, type SendEmailRequest } from './fake-ses.js';
 
-// The Vercel demo's email transport (S-161, SA-72 §3.2): what SES would do, kept in Redis. Under DEMO_MODE both SES
+// The demo's email transport (S-161, SA-72 §3.2): what SES would do, kept in Redis. Under DEMO_MODE both SES
 // factories hand this out instead of an SESv2Client, so no mail can leave. Each send:
 // 1. goes to the demo outbox (`demo:mail`, newest first, 2,000 kept) that the demo inbox reads (S-163);
 // 2. for a sign-in code, keeps the code by address (`demo:otp:<email>`) for the login page (S-163);

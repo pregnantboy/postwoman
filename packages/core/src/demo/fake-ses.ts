@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
-// Moved from packages/testkit (S-161, D-216 (2)): the Vercel demo's transport (./transport.ts) reuses its message
+// Moved from packages/testkit (S-161, D-216 (2)): the demo's transport (./transport.ts) reuses its message
 // mapping and sesEvents in production, which installs no dev dependencies.
 // Local SES v2 stand-in (FE-5, infra.md §12): accepts SendEmail, stores messages in memory and lists
 // them. FE-53 (S-060): when a ConfigurationSetName is sent it publishes SES events (event-publishing JSON, as

@@ -109,7 +109,7 @@ export const routes: RouteObject[] = [
           // Mailing lists (S-042): lazy, nothing on the home page (IE-55).
           { path: 'lists', lazy: () => import('./lists/ListsPage.js') },
           { path: 'lists/:listId', lazy: () => import('./lists/ListPage.js') },
-          // The Vercel demo's shared inbox (S-163): lazy, and its api exists only under DEMO_MODE.
+          // The demo's shared inbox (S-163): lazy, and its api exists only under DEMO_MODE.
           { path: 'demo/inbox', lazy: () => import('./demo/InboxPage.js') },
           { path: 'demo/inbox/:id', lazy: () => import('./demo/MessagePage.js') },
           {

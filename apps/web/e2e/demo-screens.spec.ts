@@ -96,7 +96,7 @@ for (const width of [1280, 320]) {
       const m = MAIL[0]!;
       await page.route('/api/demo/mail', (r) => r.fulfill({ json: { items: MAIL, more: false } }));
       await page.route(`/api/demo/mail/${m.id}`, (r) =>
-        r.fulfill({ json: { ...m, from: '"Health Promotion Board via Postman" <donotreply@postwoman-demo.invalid>', unsubscribeUrl: 'https://postwoman-demo.vercel.app/unsubscribe?t=abc', hasHtml: true } }),
+        r.fulfill({ json: { ...m, from: '"Health Promotion Board via Postman" <donotreply@postwoman-demo.invalid>', unsubscribeUrl: 'https://postwoman-demo.up.railway.app/unsubscribe?t=abc', hasHtml: true } }),
       );
       await page.route(`/api/demo/mail/${m.id}/html`, (r) => r.fulfill({ contentType: 'text/html', body: '<p>Dear Tan</p>' }));
       await page.goto('/demo/inbox');

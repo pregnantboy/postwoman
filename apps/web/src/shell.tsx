@@ -66,7 +66,7 @@ function Crest() {
  *  is the control; the panel opens below the bar. Copy from legacy/frontend/src/components/landing/banner/Banner.tsx. */
 export function Masthead() {
   const [open, setOpen] = useState(false);
-  // Never on the demo: on a vercel.app address it would claim an official gov.sg site (D-220 (2), UX-75 §1).
+  // Never on the demo: on an up.railway.app address it would claim an official gov.sg site (D-220 (2), UX-75 §1).
   if (useSiteLinks().demo) return null;
   return (
     <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">

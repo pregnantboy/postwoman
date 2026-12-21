@@ -87,7 +87,7 @@ export function authRoutes(app: Express, deps: AuthDeps) {
         recipientAllowlist: config.RECIPIENT_ALLOWLIST !== null,
         // Whether officers can choose Singpass-verified email (S-158, D-211).
         singpassVerifiedEmail: config.SINGPASS_VERIFIED_EMAIL,
-        // The Vercel demo's screens: banner, inbox, the sign-in code (S-160, S-163).
+        // The demo's screens: banner, inbox, the sign-in code (S-160, S-163).
         demo: config.DEMO_MODE,
       }),
   });

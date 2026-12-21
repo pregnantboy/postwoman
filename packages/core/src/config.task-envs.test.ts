@@ -80,7 +80,7 @@ describe(`ECS task envs (${contract.source})`, () => {
     }
   });
 
-  // SA-72 §5.1: the Vercel demo's switch is never set in AWS (infra.md §13; postwoman-infra has the same test).
+  // SA-72 §5.1: the demo's switch is never set in AWS (infra.md §13; postwoman-infra has the same test).
   it.each(tasks)('$stack $name never sets DEMO_MODE', ({ task }) => {
     expect(task.env).not.toHaveProperty('DEMO_MODE');
   });
