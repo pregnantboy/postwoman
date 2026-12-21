@@ -1,10 +1,13 @@
 # syntax=docker/dockerfile:1
-# The Vercel demo's copy of the Dockerfile (S-159, design D-0, D-218): identical except that the BullMQ Pro token comes
-# in as a build-stage ARG, because Vercel passes env vars to image builds as build arguments and has no BuildKit secret
-# mounts. The ARG is declared in the build stage only, so the shipped stage (FROM … below, copying from prod-deps) has
-# no layer or metadata with it; the build stage's history does, in Vercel's builder (IE-66 P2-2: a demo-only token,
-# rotated when the demo ends). The name also makes Vercel pick its Container preset. Never used for AWS.
-# dockerfile-sync.test.ts keeps every other line equal to the Dockerfile.
+# The Railway demo's copy of the Dockerfile (S-165, D-221, D-222 (9)). Never used for AWS. Two differences only:
+# - The BullMQ Pro token comes in as a build-stage ARG. Railway passes service variables to a Dockerfile build only as
+#   build arguments, and has no BuildKit secret mounts. The ARG is in the build stage only, so the shipped stage (FROM …
+#   below, copying /app from prod-deps) has no layer or metadata with it. The build stage's history in Railway's builder
+#   does (IE-66 P2-2: a demo-only token, revoked when the demo ends).
+# - No cache mounts. Railway wants a per-service id in each one, and one file serves two services. pnpm fetch writes the
+#   store into the build stage's layer instead, and the --offline installs read it from there. It never ships.
+# Railway picks this file by RAILWAY_DOCKERFILE_PATH. packages/core/src/demo/railway-files.test.ts keeps every other line
+# equal to the Dockerfile. Start commands: scripts/railway-start.sh.
 
 FROM node:24.22.0-trixie-slim AS build
 # CI=true: non-interactive pnpm (lets the prod install purge dev deps without a TTY prompt).
@@ -15,7 +18,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 # pnpm 11 won't expand env vars in the committed .npmrc, so the auth line goes in the user config,
 # for this RUN only. It holds the ${...} placeholder; the token is the build argument.
 ARG NPM_TASKFORCESH_TOKEN
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+RUN \
     echo '//npm.taskforce.sh/:_authToken=${NPM_TASKFORCESH_TOKEN}' > /root/.npmrc \
     && pnpm fetch --frozen-lockfile \
     && rm /root/.npmrc
@@ -23,13 +26,13 @@ COPY . .
 # The web build lands in apps/web/dist, which the api serves (S-014). The /editor test harness must
 # never ship: VITE_EDITOR_HARNESS is unset here and .env files are dockerignored; the grep proves it.
 # Storybook is dev-only (D-116): the second grep proves none of it reached the bundle.
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+RUN \
     pnpm install --frozen-lockfile --offline && pnpm build \
     && ! grep -rqs EditorPage apps/web/dist && ! grep -rqis storybook apps/web/dist
 
 FROM build AS prod-deps
 # Fresh install: --prod over the full install would leave dev packages in node_modules/.pnpm.
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+RUN \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules \
     && pnpm install --prod --frozen-lockfile --offline \
     && chmod -R a+rX packages/core/certs # RDS CA bundle (DB_SSL_ROOT_CERT), whatever the host umask was
