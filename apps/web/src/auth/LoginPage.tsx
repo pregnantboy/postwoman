@@ -109,14 +109,29 @@ export function LoginPage() {
     const t = setInterval(() => {
       setNow(Date.now());
       if (Date.now() >= resendAt) {
-        setStatus({ text: 'You can now ask for a new code.', shown: false });
+        // The demo's code sits in this line and stays valid, so it stays on screen; the end of the wait is added for
+        // screen readers only (S-163, UX-75 §2). Elsewhere the line holds nothing that must stay.
+        setStatus((s) =>
+          demo && s.shown && s.text
+            ? { text: <>{s.text} <span className="sr-only">You can now ask for a new code.</span></>, shown: true }
+            : { text: 'You can now ask for a new code.', shown: false },
+        );
         clearInterval(t);
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [resendAt]);
+  }, [resendAt, demo]);
 
   // The demo shows the code here, in the one status line, instead of emailing it (S-163, UX-75 §2).
+  // Asked for at each send, and fetched once the demo flag is known: the landing page's handover sends before
+  // /api/auth/config has answered, and a send made then would otherwise never show its code (S-163).
+  const [demoCodeFor, setDemoCodeFor] = useState<{ address: string; kind: 'new' | 'resent' | 'already' } | null>(null);
+  useEffect(() => {
+    if (!demo || !demoCodeFor) return;
+    setDemoCodeFor(null);
+    void showDemoCode(demoCodeFor.address, demoCodeFor.kind);
+  }, [demo, demoCodeFor]);
+
   const showDemoCode = async (address: string, kind: 'new' | 'resent' | 'already') => {
     setStatus({ text: 'Getting your demo code…', shown: true });
     try {
@@ -158,7 +173,7 @@ export function LoginPage() {
       setStatus({ text: resend ? `We sent a new code to ${sent.email}. The earlier code no longer works.` : '', shown: resend });
       setStep('code');
       focusOn('code');
-      if (demo) void showDemoCode(sent.email, resend ? 'resent' : 'new');
+      setDemoCodeFor({ address: sent.email, kind: resend ? 'resent' : 'new' });
     } catch (err) {
       // No new email went out and the earlier code still works (J13 "Code already sent").
       if (err instanceof ApiError && err.body.code === 'otp_resend_wait') {
@@ -170,7 +185,7 @@ export function LoginPage() {
         setStatus({ text: 'We already sent you a code. Use that one.', shown: true });
         setStep('code');
         focusOn('code');
-        if (demo) void showDemoCode(address, 'already');
+        setDemoCodeFor({ address, kind: 'already' });
       } else {
         fail(serverMessage(err, 'send', contactUrl), step === 'code' ? 'code' : 'email');
       }
