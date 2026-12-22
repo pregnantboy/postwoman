@@ -108,6 +108,7 @@ placeholder becomes `name@example.gov.sg` instead of `name@agency.gov.sg` (UX-76
 | Already sent (`otp_resend_wait`) | We already sent you a code. Your demo code is **K7QX2MPA**. |
 | Fetch failed | We couldn't get your demo code. Use Resend code in a minute. |
 | Rate limited | We couldn't get your demo code: too many tries. Try again after 10:47 am SGT. |
+| Resend wait over | The line keeps the code as it was, and adds a visually hidden "You can now ask for a new code." at its end. The code never leaves the screen while the hint says "Your code is above." |
 
 - Focus still moves to the Code field, as today. The status line announces the code politely after the field is read.
   The Code field's `aria-describedby` also points at the status line, so tabbing back to the field reads the code again.
