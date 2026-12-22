@@ -376,6 +376,37 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
     expect((await (await as(b))('GET', `/api/campaigns/${id}/preview.html`)).status).toBe(404);
   });
 
+  it('preview after the send: a row the send wrote, even once that recipient unsubscribed', async () => {
+    const api = await as(a);
+    const { id } = await draft(api);
+    const imp = await readyFile(id);
+    const [{ id: run }] = await q(`INSERT INTO campaign_runs (campaign_id, kind, import_id, status) VALUES ($1, 'initial', $2, 'done') RETURNING id`, [id, imp]);
+    await q(
+      `INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, params, status, queued_at)
+       SELECT $1, $2, $2, c.chunk, c.row_no, c.recipient, c.params::jsonb, c.status, r.created_at FROM campaign_runs r,
+       (VALUES (-1, 2, 'skipped@example.com', '{"name":"Skipped"}', 'skipped_unsubscribed'), (0, 3, 'tan.ah.kow@example.com', '{"name":"Tan Ah Kow"}', 'delivered'),
+               (0, 4, 'lim.mei@example.com', '{"name":"Lim Mei"}', 'delivered')) c(chunk, row_no, recipient, params, status) WHERE r.id = $2`,
+      [id, run],
+    );
+    // Both rows that got it unsubscribe after the send: the live list now has no one, the send still went to them.
+    await q(`INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via) VALUES ('officer', $1, 'tan.ah.kow@example.com', 'link'), ('officer', $1, 'lim.mei@example.com', 'link')`, [a]);
+    const first = (await (await api('GET', `/api/campaigns/${id}/preview`)).json()) as EmailPreview;
+    expect(first.row).toEqual({ rowNo: 3, recipient: 'tan.ah.kow@example.com' });
+    const html = await api('GET', `/api/campaigns/${id}/preview.html?rowNo=4`);
+    expect(html.status).toBe(200);
+    expect(await html.text()).toContain('Lim Mei');
+    expect((await api('GET', `/api/campaigns/${id}/preview.html?rowNo=2`)).status).toBe(404); // skipped: never sent
+    // The iframe asks for HTML first: its error is a line of text, not JSON.
+    const { id: sid } = await identity.createSession(redis, a);
+    const frame = await fetch(`${base}/api/campaigns/${id}/preview.html?rowNo=2`, { headers: { cookie: `${SESSION_COOKIE}=${sid}`, accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } });
+    expect(frame.status).toBe(404);
+    expect(frame.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(await frame.text()).toBe('<p style="font-family: sans-serif">That row is not one the email went to</p>');
+    await q(`DELETE FROM suppressions`);
+    await q(`DELETE FROM deliveries`);
+    await q(`DELETE FROM campaign_runs`);
+  });
+
   it('SES busy for every address: 503 with Retry-After 1 (SA-27)', async () => {
     const api = await as(a);
     const { id, version } = await draft(api);

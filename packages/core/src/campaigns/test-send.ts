@@ -94,6 +94,26 @@ async function rowFor(db: DbWriter, input: { campaignId: number; owner: { id: nu
 }
 
 /**
+ * A started campaign's preview row: one its send wrote (deliveries, skipped rows aside), not one that would get the email
+ * now, since a later unsubscribe or bounce doesn't unsend it. `undefined` when nothing was sent (use rowFor); null when
+ * the send wrote no row to show; 404 if `rowNo` isn't one it sent to. Probes deliveries_first_run_row_key.
+ */
+async function sentRow(db: DbWriter, input: { campaignId: number; rowNo?: number }): Promise<Row | null | undefined> {
+  const [run] = (await db.execute(sql`SELECT id, import_id FROM campaign_runs WHERE campaign_id = ${input.campaignId} AND kind = 'initial' ORDER BY id LIMIT 1`)).rows as { id: string; import_id: string }[];
+  if (!run) return undefined;
+  // queued_at is the run's created_at on every row (materialise); compared in SQL, as a JS Date drops the microseconds.
+  const [d] = (
+    await db.execute(sql`
+      SELECT import_row_no, recipient, params FROM deliveries
+      WHERE first_run_id = ${run.id} AND queued_at = (SELECT created_at FROM campaign_runs WHERE id = ${run.id}) AND status NOT LIKE 'skipped\_%'
+        ${input.rowNo !== undefined ? sql`AND import_row_no = ${input.rowNo}` : sql``}
+      ORDER BY import_row_no LIMIT 1`)
+  ).rows as { import_row_no: number; recipient: string; params: Record<string, string> }[];
+  if (!d && input.rowNo !== undefined) throw new AppError(404, 'row_not_found', 'That row is not one the email went to');
+  return d ? { importId: Number(run.import_id), rowNo: d.import_row_no, recipient: d.recipient, params: d.params } : null;
+}
+
+/**
  * The citizen email for one set of params: the same chain a test and a campaign send use (D12, SA-30 R14).
  * The renderer removes foreign images (S-033 row R); `onImageDropped` counts the body's for the worker.
  */
@@ -160,8 +180,9 @@ export async function previewEmail(
   const draft = await getDraft(deps.db, input.campaignId, input.owner.id);
   if (!draft) throw new AppError(404, 'not_found', 'Not found');
   if (!parses(draft.message)) throw new AppError(409, 'template_invalid', 'Fix a field in your message: write each field with two curly brackets on both sides, like {{name}}'); // the page's blocker wording (PM)
-  // The CSV's row, or a list campaign's member (campaignSource); a missing rowNo is a 404 there.
-  const row = await rowFor(deps.db, input);
+  // Once sent, a row the send wrote; before, the CSV's row or a list campaign's member (campaignSource). A missing rowNo is a 404.
+  const sent = await sentRow(deps.db, input);
+  const row = sent === undefined ? await rowFor(deps.db, input) : sent;
   const params = withTestLink(draft.kind, previewParams(await messageFields(deps.db, input.campaignId), row), deps.appOrigin);
   const themed = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   // An uploaded image that isn't ready yet is its name in a box, not a broken image (UX-72): its URL is 403 until clean.

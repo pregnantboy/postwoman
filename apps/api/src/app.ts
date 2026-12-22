@@ -155,6 +155,15 @@ function errorHandler(err: unknown, req: Request, res: Response, next: NextFunct
   if (typeof type === 'string' && BODY_PARSER_ERRORS.has(type)) {
     err = new AppError(400, 'malformed', 'Malformed request body');
   }
+  // A page load (the preview iframe, a link opened in a tab) asks for HTML first: one line of text, never raw JSON.
+  // fetch() sends */*, so the web app's calls still get the JSON body.
+  if (!req.originalUrl.startsWith('/v1') && req.accepts(['json', 'html']) === 'html') {
+    if (!(err instanceof AppError)) req.log.error({ err }, 'Unexpected error');
+    const [status, text] = err instanceof AppError ? [err.status, err.message] : [500, `Something went wrong. Reload the page to try again. Tracking ID ${String(req.id)}.`];
+    const esc = text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    res.status(status).type('html').send(`<p style="font-family: sans-serif">${esc}</p>`);
+    return;
+  }
   if (err instanceof AppError) {
     let body: ApiErrorBody = { code: err.code, message: err.message };
     // The public /v1 contract keeps legacy's two-key body.
