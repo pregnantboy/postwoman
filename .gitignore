@@ -13,3 +13,6 @@ storybook-static/
 # (README). No .env file is tracked; to track one later (an .env.example), add a ! line for it.
 .vercel
 .env*
+
+# Hallmark design screenshots and logs
+.hallmark/
