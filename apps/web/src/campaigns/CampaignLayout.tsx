@@ -96,9 +96,9 @@ export function CampaignLayout() {
   if (failed === 'missing') {
     // Same words for another officer's, a deleted or a wrong id (S-013): nothing hints it exists.
     return (
-      <Page title="Campaign not found" before={<BackLink />}>
-        <p>We can't find this campaign. Check the link, or go to your campaigns.</p>
-        <Button asChild variant="outline" className="mt-4">
+      <Page title="Campaign not found" before={<BackLink />} field="marigold" className={DESK}>
+        <p className="mt-3">We can't find this campaign. Check the link, or go to your campaigns.</p>
+        <Button asChild variant="outline" className="mt-4 mb-40">
           <Link to="/campaigns">Go to campaigns</Link>
         </Button>
       </Page>
@@ -107,7 +107,7 @@ export function CampaignLayout() {
   if (failed) {
     return (
       // campaign-v4.html#load-error: the danger note with Try again; the h1 is for screen readers only.
-      <Page title="Campaign" heading={null} before={<BackLink />}>
+      <Page title="Campaign" heading={null} before={<BackLink />} field="marigold">
         <h1 className="sr-only">Campaign</h1>
         <Alert variant="danger" role="alert" className="w-fit max-w-full">
           <CircleAlertIcon aria-hidden="true" />
@@ -124,6 +124,9 @@ export function CampaignLayout() {
   if (!draft) return <LoadingSheet slow={slow} />;
   return <Draft key={draft.id} initial={draft} />;
 }
+
+/** How far the compose sheet climbs onto the field. */
+const DESK = '[--over:15rem]';
 
 function Draft({ initial }: { initial: CampaignDraft }) {
   const { user } = useSignedIn();
@@ -258,11 +261,11 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     },
   };
   return (
-    <Page title={draft.name} heading={null}>
+    // The status pages draw their own field, in the run's colour (StatusField.tsx).
+    <Page title={draft.name} heading={null} before={<BackLink />} field="marigold" className={DESK} bare={draft.status !== 'draft'}>
       <p className="sr-only" role="status">
         <span key={said.n}>{said.text}</span>
       </p>
-      {draft.status === 'draft' && <BackLink />}
       {/* Above the sheet and as wide as it (campaign-v4.html #conflict). */}
       {conflict && (
         <div className="mx-auto max-w-[60rem]">
@@ -520,16 +523,15 @@ function LoadingSheet({ slow }: { slow: boolean }) {
     </div>
   );
   return (
-    <Page title="Campaign" heading={null}>
-      <BackLink />
+    <Page title="Campaign" heading={null} before={<BackLink />} field="marigold" className={DESK}>
       <p role="status" className="mx-auto mb-4 max-w-[60rem] text-muted-foreground empty:hidden">
         {slow ? 'Loading campaign…' : ''}
       </p>
-      <div aria-hidden="true" className="relative mx-auto max-w-[60rem] rounded-[3px] border border-border bg-card before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:bg-brand-kraft">
+      <div aria-hidden="true" className="relative mx-auto max-w-[60rem] rounded-[3px] border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-4 px-10 pt-6 pb-4 max-sm:px-4">
           <Skeleton className="h-9 w-80 max-w-full" />
           <div className="flex gap-2">
-            <Skeleton className="h-10 w-40 rounded-full" />
+            <Skeleton className="h-10 w-36 rounded-full" />
             <Skeleton className="h-10 w-24 rounded-full" />
           </div>
         </div>

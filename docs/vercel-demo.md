@@ -4,8 +4,9 @@ A copy of Postwoman on Vercel that testers can try. It sends no real email, hold
 Production stays on AWS.
 
 - Design: `docs/rewrite/notes/system-architect-demo-vercel.md` (SA-72), and §9.2 option 1 for the image build.
-- Decisions: D-212, D-214 to D-220, and D-223 to D-226 in `docs/rewrite/decisions.md`. D-226 has the final rulings.
-- The owner sets up every account and runs every deploy. Agents write the code and this page. They never deploy and
+- Decisions: D-212, D-214 to D-220, D-223 to D-226 and D-240 in `docs/rewrite/decisions.md`. D-226 has the final
+  rulings, except that the workflow now deploys the image itself (D-240).
+- The owner sets up every account and starts every deploy by pushing to `main`. Agents write the code and this page. They never deploy and
   never hold the credentials.
 
 Work through the steps in order. Each check has an ID. If a check fails, stop and send the PM its ID and what you saw.
@@ -32,18 +33,16 @@ token is never stored in Vercel.**
 
 The files in this repo:
 - `.github/workflows/demo-image.yml`: runs on every push to `main`. It builds the image, pushes it, and prints its
-  digest (its unique ID, `sha256:…`) in the run's summary. It never changes the repo.
-- `Dockerfile.vercel`: one line, `FROM …/postwoman-app@sha256:<digest>`. Vercel deploys whichever image this line names.
-  Until the first image exists, it names a placeholder digest of all zeros, and every Vercel build fails. That is
-  expected.
-- `scripts/pin-demo-image.sh`: changes the digest in `Dockerfile.vercel` and makes one commit.
-- `vercel.json`: the Container preset, region `sin1`, deploys only `main`, and the worker Daemon.
+  digest (its unique ID, `sha256:…`) in the run's summary. When CI passes for the same commit, its `deploy` job
+  deploys that image to Vercel. It commits nothing.
+- `Dockerfile.vercel`: one line, `FROM …/postwoman-app@sha256:<digest>`. In the repo the digest is a placeholder of all
+  zeros. The `deploy` job puts the real one in a copy and deploys the copy.
+- `vercel.json`: the Container preset, region `sin1`, Vercel's own git deploys off, and the worker Daemon.
 
-So a release has two steps: a push to `main` builds a new image, then you pin its digest. A push that doesn't change
-the pin redeploys the same image as before.
+So a push to `main` is a release: the image is built, CI passes, and the `deploy` job deploys it.
+If CI fails, nothing is deployed and the demo stays as it was.
 
-A push that changes only `docs/`, Markdown files or `Dockerfile.vercel` builds no image. So your pin commit doesn't start
-a **Demo image** run, and neither does a docs-only push.
+A push that changes only `docs/` or Markdown files builds no image and deploys nothing.
 
 What `DEMO_MODE` changes:
 - A demo banner on every page, and no gov.sg masthead.
@@ -72,9 +71,9 @@ What `DEMO_MODE` changes:
 2. Framework preset: **Container**. `vercel.json` also sets it (`"framework": "container"`). Without it, Vercel serves
    `Dockerfile.vercel` as a static file (D-224).
 3. **Don't add `NPM_TASKFORCESH_TOKEN`** or any other build variable. If the project already has one, delete it.
-4. The import starts a deploy. It fails, because `Dockerfile.vercel` still has the placeholder digest. That is expected.
+4. If the import starts a deploy, it fails, because `Dockerfile.vercel` has the placeholder digest. That is expected.
 
-### 2. Let GitHub push to the registry
+### 2. Let GitHub push to the registry and deploy
 
 1. Find the team ID: Vercel, team Settings, General, **Team ID** (`team_…`).
 2. From your checkout, create the registry policy. It lets only this repo's `main` branch push, and only to project
@@ -88,7 +87,14 @@ What `DEMO_MODE` changes:
 3. Check it: `vercel oidc-policies list --scope core-products-ogp`, then
    `vercel oidc-policies inspect <policy id> --scope core-products-ogp`. You should see the three claims, project
    `postwoman` and read-write access.
-4. Link your checkout to the project, for the `vercel vcr` commands below: `vercel link --scope core-products-ogp --project postwoman`.
+4. Create the deploy policy. It lets only this repo's `main` branch deploy, and only project `postwoman`:
+   ```sh
+   vercel oidc-policies create --scope core-products-ogp --app vercel-cli --name postwoman-demo-deploy \
+     --issuer https://token.actions.githubusercontent.com \
+     --claim aud=https://github.com/pregnantboy --claim repository=pregnantboy/postwoman \
+     --claim ref=refs/heads/main --command deploy --project postwoman
+   ```
+5. Link your checkout to the project, for the `vercel vcr` commands below: `vercel link --scope core-products-ogp --project postwoman`.
 
 ### 3. GitHub settings
 
@@ -99,7 +105,7 @@ What `DEMO_MODE` changes:
 
 ### 4. First image
 
-The workflow runs only on a push to `main` that changes a file outside `docs/`, Markdown files and `Dockerfile.vercel`.
+The workflow runs only on a push to `main` that changes a file other than `docs/` and Markdown files.
 Push such a commit to `main`, or open the newest **Demo image** run in the
 Actions tab and click **Re-run all jobs**.
 
@@ -114,22 +120,16 @@ Actions tab and click **Re-run all jobs**.
 If V1-a fails at **Log in**: check `VERCEL_TEAM_ID` and the policy's claims (step 2.3). If it fails at **Build** with a
 401 from `npm.taskforce.sh`: check the environment secret.
 
-### 5. Pin the image and deploy
+### 5. Deploy
 
-1. Copy the digest from the run's summary (`sha256:…`).
-2. From an up-to-date checkout of `main`:
-   ```sh
-   scripts/pin-demo-image.sh sha256:<digest>
-   git push origin main
-   ```
-   The script changes only `Dockerfile.vercel` and commits it.
-3. Vercel deploys that commit.
+The `deploy` job does this when CI passes. Its summary shows the commit, the digest and the deployment's address. If it
+fails at **authenticate-cli-action**, check `VERCEL_TEAM_ID` and the deploy policy's claims (step 2.4).
 
 | Check | How | Pass when |
 |---|---|---|
 | **V2-a The Vercel build pulls it** | the deployment's build logs, for the Function and for the `worker` Daemon | both pull `…/postwoman-app@sha256:<your digest>` and end without an error |
 | V2-b Region | the deployment | `sin1` for the Function and the Daemon |
-| V2-c Previews off | push a branch other than `main`, including one with `/` in its name | no Vercel deployment starts |
+| V2-c Git deploys off | push to `main`, and to a branch with `/` in its name | the only Vercel deployment is the one from the `deploy` job |
 
 The Function and the Daemon fail to start until Phase B. That is expected.
 
@@ -146,8 +146,8 @@ The Function and the Daemon fail to start until Phase B. That is expected.
 4. Copy the **direct** host name, not the one with `-pooler`. It looks like `ep-xxxx.ap-southeast-1.aws.neon.tech`. The
    app sends session settings when it connects, and the pooler would carry them between clients.
 5. Send that host name to the team. **No password.** The engineer commits Neon's root certificate as
-   `packages/core/certs/neon-root.pem`. **Phase B can't start until it is on `main`.** After it lands, run step 4 and 5
-   again (new image, new pin), because the certificate is inside the image.
+   `packages/core/certs/neon-root.pem`. **Phase B can't start until it is on `main`.** After it lands, wait for a new
+   **Demo image** run to deploy, because the certificate is inside the image.
 
 | Check | How | Pass when |
 |---|---|---|
@@ -282,7 +282,7 @@ The production address is open to anyone with the link. There is no sign-in gate
 3. **GitHub:** keep Vercel's GitHub app limited to this repo (GitHub Settings, Applications, Vercel, Configure, "Only
    select repositories").
 
-`main` has no branch protection: you push the digest pin straight to `main` (D-227).
+`main` has no branch protection (D-227), so anyone who can push to `main` can deploy.
 
 | Check | Pass when |
 |---|---|
@@ -300,14 +300,17 @@ Send the results to the PM.
 
 ## Releasing a new version
 
-1. Push to `main` as usual. The **Demo image** workflow builds a new image.
-2. Pin its digest with `scripts/pin-demo-image.sh sha256:<digest>` and push.
-3. Now and then, delete old images in the `postwoman-app` repository (`vercel vcr tag ls postwoman-app` lists them), so
-   copies of the licensed package don't pile up. Keep the pinned one.
+1. Push to `main` as usual. The **Demo image** workflow builds a new image and deploys it once CI
+   passes.
+2. If the `deploy` job failed because CI failed, fix CI and push. If CI failed by chance, re-run CI, then re-run the job.
+3. To go back to an older version, open its **Demo image** run and re-run only the `deploy` job. The next push that
+   builds an image replaces it. GitHub allows re-runs for 30 days; after that, revert the commit and push.
+4. Now and then, delete old images in the `postwoman-app` repository (`vercel vcr tag ls postwoman-app` lists them), so
+   copies of the licensed package don't pile up. Keep the deployed one.
 
 ## When the demo ends
 
 1. Revoke the demo BullMQ Pro token at Taskforce. Delete the `demo-image` environment in GitHub.
-2. Delete the registry policy (`vercel oidc-policies delete <policy id> --scope core-products-ogp`) and the image
+2. Delete the registry and deploy policies (`vercel oidc-policies delete <policy id> --scope core-products-ogp`) and the image
    repository (`vercel vcr delete postwoman-app`).
 3. Delete the Vercel project, the Neon project, the Upstash database, and the Tigris buckets and key.

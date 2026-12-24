@@ -9,7 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), precompress()],
   // Everything `/` loads statically in one file (IE-57, infra.md §1.2 (14)): otherwise each lazy route that shares an
   // entry module splits it into its own small chunk, all still loaded on `/` (FE-116: +1.2 kB of overhead).
-  build: { rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'app', tags: ['$initial'] }] } } } },
+  // Drawn art always loads as a file: Vite would inline an SVG under 4 kB into the JS or CSS, which have budgets.
+  build: { assetsInlineLimit: (file) => (file.endsWith('.svg') ? false : undefined), rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'app', tags: ['$initial'] }] } } } },
   // Shared shapes from source, so the web build needs no workspace build first (CI e2e job).
   resolve: {
     alias: {

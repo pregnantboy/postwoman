@@ -66,7 +66,19 @@ test("a campaign that won't load: the note and Try again, which asks again", asy
   await expect.poll(() => asked).toBe(2);
 });
 
-test('something went wrong: the signed-out card with the note and Try again, which reloads', async ({ page }) => {
+test('not found and something went wrong at 320: axe clean, no sideways scroll (S-168)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route('/api/auth/session', (r) => r.fulfill({ json: OFFICER }));
+  await page.route('/api/campaigns?*', (r) => r.fulfill({ json: { items: null } }));
+  for (const [path, name] of <[string, string][]>[['/nope', 'Page not found'], ['/campaigns', 'Something went wrong']]) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
+    await axe(page);
+  }
+});
+
+test('something went wrong: the signed-out shell with the note and Try again, which reloads', async ({ page }) => {
   await page.route('/api/auth/session', (r) => r.fulfill({ json: OFFICER }));
   // A list answer the page can't read makes it throw, so the route's error page shows.
   await page.route('/api/campaigns?*', (r) => r.fulfill({ json: { items: null } }));

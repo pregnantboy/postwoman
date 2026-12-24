@@ -14,9 +14,19 @@ import { FieldChip } from '../campaigns/Envelope.js';
 import { Page, PageHeading } from '../shell.js';
 import { ChangeDialog } from './ChangeDialog.js';
 import { n, NameDialog, sgtDate, sgtTime } from './common.js';
+import './rows.css';
 
 // A mailing list (S-042; lists.html #detail..#delete-list-busy, UX-68 copy; SA-59 §5, §8, D-155 (1)): who is on
 // it and who unsubscribed from it, its columns, the campaigns using it, and Add, Replace all, Remove and Delete.
+// On the leaf field (S-170; ux/redesign/flourish/BUILD.md): not drawn, so c/list.html's layout.
+
+const POSTIE = <i className="postie postie--lean" />;
+
+const BACK = (
+  <Link to="/lists" className="self-start text-sm text-foreground underline underline-offset-3">
+    Back to mailing lists
+  </Link>
+);
 
 const APPLY_POLL_MS = 1_500;
 const REASONS: Record<string, string> = {
@@ -96,7 +106,7 @@ export function ListPage() {
 
   if (failed && !list) {
     return (
-      <Page title="Mailing list" heading="Mailing list">
+      <Page title="Mailing list" heading={null} field="leaf" before={BACK} tools={<PageHeading className="text-hero">Mailing list</PageHeading>} note={<></>}>
         <Alert variant="danger" role="alert">
           <CircleAlertIcon aria-hidden="true" />
           <AlertDescription>
@@ -111,17 +121,22 @@ export function ListPage() {
   }
   if (!list) {
     return (
-      <Page title="Mailing list" heading={null}>
-        <p className="text-muted-foreground" role="status">
-          Loading the list…
-        </p>
-      </Page>
+      <Page
+        title="Mailing list"
+        heading={null}
+        field="leaf"
+        note={
+          <p className="pb-2" role="status">
+            Loading the list…
+          </p>
+        }
+      />
     );
   }
 
   const empty = list.memberCount === 0;
   const actions = !empty && !applying && (
-    <div className="ml-auto flex flex-wrap gap-2 max-sm:ml-0 max-sm:basis-full">
+    <div className="mt-4 flex flex-wrap gap-2">
       <Button type="button" onClick={open('add')}>
         <PlusIcon aria-hidden="true" />
         Add recipients
@@ -138,41 +153,51 @@ export function ListPage() {
   );
 
   return (
-    <Page title={list.name} heading={null}>
-      <Link to="/lists" className="mb-2 inline-flex items-center gap-1 text-sm">
-        <ChevronLeftIcon className="size-4" aria-hidden="true" />
-        Back to mailing lists
-      </Link>
-      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <PageHeading className="[overflow-wrap:anywhere]">{list.name}</PageHeading>
-        <Button type="button" variant="link" size="sm" className="text-muted-foreground" onClick={open('rename')}>
-          Rename<span className="sr-only"> list</span>
-        </Button>
-        {actions}
-      </div>
-
-      {applying && (
-        <Alert variant="info" role="status" className="mb-6">
-          <Spinner aria-hidden="true" />
-          <AlertDescription>
-            <strong>Saving your changes to this list…</strong> A large list can take a minute.
-          </AlertDescription>
-        </Alert>
-      )}
-      {said && (
-        <p role={said.ok ? 'status' : 'alert'} className={cn('mb-4 flex items-start gap-2 font-semibold', !said.ok && 'text-danger')}>
-          {said.ok ? <CircleCheckIcon className="mt-1 size-4 shrink-0 text-success" aria-hidden="true" /> : <CircleAlertIcon className="mt-1 size-4 shrink-0" aria-hidden="true" />}
-          {said.text}
-        </p>
-      )}
-
-      {/* At 320 the side (columns, used by, delete) comes after the count and before the members (UX-65 P3); wide, it's the right column. */}
-      <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section aria-label="Who is on this list" className="grid min-w-0 justify-items-start gap-1 rounded-lg bg-brand-kraft px-8 py-6 shadow-envelope max-sm:px-4">
+    <Page
+      title={list.name}
+      heading={null}
+      field="leaf"
+      className="list-page"
+      before={BACK}
+      tools={
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <PageHeading className="text-hero [overflow-wrap:anywhere]">{list.name}</PageHeading>
+            <Button type="button" variant="link" size="sm" className="text-foreground" onClick={open('rename')}>
+              Rename<span className="sr-only"> list</span>
+            </Button>
+          </div>
+          {actions}
+        </>
+      }
+      note={
+        <>
+          {applying && (
+            <Alert variant="info" role="status" className="mb-4">
+              <Spinner aria-hidden="true" />
+              <AlertDescription>
+                <strong>Saving your changes to this list…</strong> A large list can take a minute.
+              </AlertDescription>
+            </Alert>
+          )}
+          {said &&
+            (said.ok ? (
+              <p role="status" className="mb-4 flex items-start gap-2 font-semibold">
+                <CircleCheckIcon className="mt-1 size-4 shrink-0" aria-hidden="true" />
+                {said.text}
+              </p>
+            ) : (
+              // On its own paper: red text on the field is under 4.5:1.
+              <Alert variant="danger" role="alert" className="mb-4 font-semibold">
+                <CircleAlertIcon aria-hidden="true" />
+                <AlertDescription>{said.text}</AlertDescription>
+              </Alert>
+            ))}
+          <section aria-label="Who is on this list" className="grid justify-items-start gap-1 pb-4">
             <span className="text-sm font-semibold">On this list</span>
             {empty ? (
               <>
-                <strong className="text-3xl font-bold text-ink-soft">Nobody yet</strong>
+                <strong className="text-3xl font-bold">Nobody yet</strong>
                 {!applying && (
                   <Button type="button" className="mt-2" onClick={open('add')}>
                     <PlusIcon aria-hidden="true" />
@@ -182,18 +207,24 @@ export function ListPage() {
               </>
             ) : (
               <>
-                <strong className="text-count font-bold tabular-nums">
+                <strong className="list-count text-count font-bold tabular-nums">
                   {n(list.memberCount)} <small className="text-xl font-semibold">{list.memberCount === 1 ? 'recipient' : 'recipients'}</small>
                 </strong>
                 {list.unsubscribedCount > 0 && <p>{n(list.unsubscribedCount)} unsubscribed</p>}
               </>
             )}
-        </section>
+          </section>
+        </>
+      }
+      postie={POSTIE}
+    >
+      {/* Under 64rem the side (columns, used by, delete) comes after the count and before the members (UX-65 P3); wide, it's the right column. */}
+      <div className={cn('list-cols', !empty && 'list-cols--two')}>
         <Side list={list} onDelete={open('delete')} />
         {!empty && (
-          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <Card className="list-people">
             <People list={list} tab={tab} setTab={setTab} version={version} />
-          </div>
+          </Card>
         )}
       </div>
 
@@ -268,7 +299,9 @@ function People({ list, tab, setTab, version }: { list: ListDetail; tab: 'member
   );
 }
 
-const cell = 'px-4 py-3 text-left text-sm align-baseline max-sm:p-0';
+const cell = 'text-left text-sm align-baseline'; // padding: .list-table in rows.css
+/** A value with no space for 25 characters (a second address, a link) may break anywhere; ordinary words never do. */
+const unbroken = (v = '') => /\S{25}/.test(v) && 'list-long';
 const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground sm:hidden">{children}</span>;
 
 function Pager({ label, from, count, total, prev, next }: { label: string; from: number; count: number; total: number; prev?: () => void; next?: () => void }) {
@@ -334,7 +367,7 @@ function Members({ list, version }: { list: ListDetail; version: number }) {
         </p>
       )}
       {page && size > 0 && (
-        <Card className="overflow-x-auto">
+        <div className="list-table">
           <table role="table" className="w-full border-collapse">
             <caption className="sr-only">Recipients, newest first</caption>
             <thead role="rowgroup" className="max-sm:hidden">
@@ -348,12 +381,12 @@ function Members({ list, version }: { list: ListDetail; version: number }) {
             </thead>
             <tbody role="rowgroup">
               {page.members.map((m) => (
-                <tr role="row" key={m.recipient} className="border-b border-border last:border-b-0 max-sm:grid max-sm:gap-1 max-sm:p-3">
+                <tr role="row" key={m.recipient} className="border-b border-border last:border-b-0 max-sm:grid max-sm:gap-1">
                   <th role="rowheader" scope="row" className={cn(cell, 'font-semibold [overflow-wrap:anywhere]')}>
                     {m.recipient}
                   </th>
                   {columns.map((c) => (
-                    <td key={c} role="cell" className={cn(cell, '[overflow-wrap:anywhere]')}>
+                    <td key={c} role="cell" className={cn(cell, unbroken(m.params[c]))}>
                       <Prefix>{`${c} `}</Prefix>
                       {m.params[c] ?? ''}
                     </td>
@@ -366,7 +399,7 @@ function Members({ list, version }: { list: ListDetail; version: number }) {
               ))}
             </tbody>
           </table>
-        </Card>
+        </div>
       )}
       {page && !found && (
         <Pager
@@ -399,7 +432,7 @@ function Unsubscribed({ list, version }: { list: ListDetail; version: number }) 
   return (
     <>
       <p className="mb-4 max-w-[70ch] text-ink-soft">Campaigns to this list skip them, even if a later upload includes them.</p>
-      <Card className="overflow-x-auto">
+      <div className="list-table">
         <table role="table" className="w-full border-collapse">
           <caption className="sr-only">Unsubscribed, newest first</caption>
           <thead role="rowgroup" className="max-sm:hidden">
@@ -413,7 +446,7 @@ function Unsubscribed({ list, version }: { list: ListDetail; version: number }) 
           </thead>
           <tbody role="rowgroup">
             {page.items.map((u) => (
-              <tr role="row" key={u.id} className="border-b border-border last:border-b-0 max-sm:grid max-sm:gap-1 max-sm:p-3">
+              <tr role="row" key={u.id} className="border-b border-border last:border-b-0 max-sm:grid max-sm:gap-1">
                 <th role="rowheader" scope="row" className={cn(cell, 'font-semibold [overflow-wrap:anywhere]')}>
                   {u.recipient}
                 </th>
@@ -433,7 +466,7 @@ function Unsubscribed({ list, version }: { list: ListDetail; version: number }) 
             ))}
           </tbody>
         </table>
-      </Card>
+      </div>
       <Pager
         label="Pages of unsubscribed people"
         from={(pages.length - 1) * 50 + 1}
@@ -450,57 +483,63 @@ function Unsubscribed({ list, version }: { list: ListDetail; version: number }) 
 function Side({ list, onDelete }: { list: ListDetail; onDelete: (e: { currentTarget: HTMLElement }) => void }) {
   const h = 'text-base font-semibold';
   return (
-    <aside aria-label="About this list" className="grid justify-items-start gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-      <h2 className={h}>Columns</h2>
-      {list.columns.length ? (
-        <p className="flex flex-wrap gap-1">
-          {list.columns.map((c) => (
-            <FieldChip key={c}>{c}</FieldChip>
-          ))}
-        </p>
-      ) : (
-        <p className="text-muted-foreground">None yet</p>
-      )}
-      <h2 className={cn(h, 'mt-4')}>Used by</h2>
-      {list.usedBy.length ? (
-        <ul className="grid gap-3">
-          {list.usedBy.map((u) => (
-            <li key={u.id}>
-              <Link to={`/campaigns/${u.id}`}>{u.name}</Link>
-              <br />
-              <UseChip use={u} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">None yet</p>
-      )}
-      {list.recentCampaigns.length > 0 && (
-        <>
-          <h2 className={cn(h, 'mt-4')}>Recent campaigns</h2>
+    <aside aria-label="About this list" className="list-facts rounded-lg border border-border bg-card">
+      <div>
+        <h2 className={h}>Columns</h2>
+        {list.columns.length ? (
+          <p className="flex flex-wrap gap-1">
+            {list.columns.map((c) => (
+              <FieldChip key={c}>{c}</FieldChip>
+            ))}
+          </p>
+        ) : (
+          <p className="text-muted-foreground">None yet</p>
+        )}
+      </div>
+      <div>
+        <h2 className={h}>Used by</h2>
+        {list.usedBy.length ? (
           <ul className="grid gap-3">
-            {list.recentCampaigns.map((c) => (
-              <li key={c.id}>
-                <Link to={`/campaigns/${c.id}`}>{c.name}</Link>
+            {list.usedBy.map((u) => (
+              <li key={u.id}>
+                <Link to={`/campaigns/${u.id}`}>{u.name}</Link>
                 <br />
-                <span className="text-sm text-muted-foreground">
-                  Sent {sgtDate(c.sentAt)} to {n(c.recipientCount)}
-                </span>
+                <UseChip use={u} />
               </li>
             ))}
           </ul>
-        </>
-      )}
-      <dl className="my-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-        <dt className="text-muted-foreground">Created</dt>
-        <dd>{sgtDate(list.createdAt)}</dd>
-        <dt className="text-muted-foreground">Updated</dt>
-        <dd>{sgtTime(list.updatedAt)}</dd>
-      </dl>
-      <Button type="button" variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={onDelete}>
-        <Trash2Icon aria-hidden="true" />
-        Delete list
-      </Button>
+        ) : (
+          <p className="text-muted-foreground">None yet</p>
+        )}
+        {list.recentCampaigns.length > 0 && (
+          <>
+            <h2 className={cn(h, 'mt-4')}>Recent campaigns</h2>
+            <ul className="grid gap-3">
+              {list.recentCampaigns.map((c) => (
+                <li key={c.id}>
+                  <Link to={`/campaigns/${c.id}`}>{c.name}</Link>
+                  <br />
+                  <span className="text-sm text-muted-foreground">
+                    Sent {sgtDate(c.sentAt)} to {n(c.recipientCount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <div>
+        <dl className="mb-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+          <dt className="text-muted-foreground">Created</dt>
+          <dd>{sgtDate(list.createdAt)}</dd>
+          <dt className="text-muted-foreground">Updated</dt>
+          <dd>{sgtTime(list.updatedAt)}</dd>
+        </dl>
+        <Button type="button" variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={onDelete}>
+          <Trash2Icon aria-hidden="true" />
+          Delete list
+        </Button>
+      </div>
     </aside>
   );
 }
@@ -596,7 +635,7 @@ function DeleteDialog({ open, list, onClose, onDeleted }: { open: boolean; list:
               <Button type="button" variant="outline" size="lg" onClick={onClose}>
                 Close
               </Button>
-              <Button asChild size="lg">
+              <Button asChild size="lg" className="h-auto py-3 text-center" style={{ whiteSpace: 'normal' }}>
                 <Link to={`/campaigns/${first.id}`}>Go to {first.name}</Link>
               </Button>
             </>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email citizens, safely and at scale - Postman</title>
+<meta name="description" content="Direction C, the landing page: a marigold hero with a giant postie, then one band of coloured card for each capability.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../envelope/app.css">
+<style>
+
+</style>
+<link rel="stylesheet" href="flourish.css">
+<link rel="stylesheet" href="landing.css">
+</head>
+<body data-area="campaigns">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+<header class="lbar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#">Guide</a><a href="#">Contact us</a></nav>
+  </div>
+</header>
+<main id="main">
+  <section class="stock hero" aria-labelledby="hero-h">
+    <div class="container">
+      <div class="hero__say">
+        <h1 id="hero-h">Email citizens, safely and at scale.</h1>
+        <p class="sub">For Singapore public officers.</p>
+        <form class="go" novalidate aria-label="Sign in">
+        <label for="ea">Sign in with your .gov.sg email</label>
+        <div class="go__row"><input class="input" id="ea" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
+      </form>
+      </div>
+    </div>
+    <picture><source srcset="art/hero.svg" media="(prefers-reduced-motion: no-preference)"><img class="postie postie--hero" src="art/hero-still.svg" alt="" width="184" height="164"></picture>
+  </section>
+  <section class="stock stock--flap band band--write" aria-labelledby="w-h">
+    <div class="container">
+      <div class="band__say"><h2 id="w-h">Write once. Each person gets their own.</h2><p>Add a field, and Postman fills it in from your recipients file.</p></div>
+      <div class="letters" aria-hidden="true">
+        <div class="sheet-l sheet-l--back"><p>Dear Tan Ah Kow,</p><p>Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p></div>
+        <div class="sheet-l"><p>Dear <span class="field">{{name}}</span>,</p><p>Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="stock band band--check" aria-labelledby="c-h">
+    <div class="container">
+      <img class="art art--tray" src="art/tray.svg" alt="" width="426" height="254" loading="lazy">
+      <div class="band__say"><h2 id="c-h">Bad addresses are caught first.</h2><p>Invalid, repeated and unsubscribed rows are set aside before you send.</p></div>
+    </div>
+  </section>
+  <section class="stock band band--send" aria-labelledby="s-h">
+    <div class="container">
+      <div class="band__say"><h2 id="s-h">Send now, or pick a time.</h2><p>Stop a send and resume it when you need to.</p></div>
+    </div>
+    <img class="art art--ride" src="art/round.svg" alt="" width="420" height="214" loading="lazy">
+  </section>
+  <section class="stock band band--track" aria-labelledby="t-h">
+    <div class="container">
+      <img class="art art--boxes" src="art/boxes.svg" alt="" width="410" height="230" loading="lazy">
+      <div class="band__say"><h2 id="t-h">See which emails arrived.</h2><p>Delivered, bounced and reported as spam, with a report to download.</p></div>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+</body>
+</html>

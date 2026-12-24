@@ -39,4 +39,5 @@ describe('the frame policy and page', () => {
     expect(page.indexOf('Content-Security-Policy')).toBeLessThan(page.indexOf('<style>'));
     expect(page).toContain(`content="default-src 'none'"`);
   });
+  it('names no serif font, like the emails (S-172)', () => expect(letter('<h1>x</h1>', 'https://a.example', "default-src 'none'")).not.toMatch(/(?<!sans-)serif/));
 });

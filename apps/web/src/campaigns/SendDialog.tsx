@@ -8,13 +8,16 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError, serverNow } from '../api.js';
 import { useSiteLinks } from '../contact.js';
 import { SECTIONS, type Section } from './blockers.js';
+import sit from '../assets/postie/sit.svg?url';
 import { Breakable } from './Breakable.js';
+import { CampaignStamp } from './CampaignStamp.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, FieldText, Stamp } from './Envelope.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, FieldText, SHEET_BODY, Stamp } from './Envelope.js';
 import { lastTestLine } from './RunStatus.js';
 import { focusSection } from './sections.js';
 import { dateBounds, inWords, nextMinute, scheduleIso, sgtClock, sgtDateTime, sgtInputs, stampDay, timeError, timeProblem, type TimeProblem } from './when.js';
 import { fileFix } from '../editor/file-status.js';
+import './campaign.css';
 
 // The send confirmation (S-051, J5, D-009, D-100, D-101, D-102; envelope/confirm.html 8a-8m,
 // components.md SendConfirmDialog, accessibility.md "Send and status"). Every answer of the send route
@@ -259,7 +262,9 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && !busy && (single ? single.run() : back())}>
       <AlertDialogContent
-        className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 data-[size=default]:sm:max-w-[50rem]"
+        // Not clipped: the postie sits on its top edge. `data-plain`: the shortest state, so he fits on a lower screen too.
+        className="send flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-visible p-0 data-[size=default]:sm:max-w-[50rem]"
+        data-plain={!needsAck && !failure && !later && !recipientAllowlist ? '' : undefined}
         // The summary, and the note when there's no current test, so it's heard on open (UX-38); never inside
         // AlertDialogDescription (Known issue 1).
         aria-describedby={needsAck ? 'send-summary send-note' : 'send-summary'}
@@ -277,70 +282,82 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
           next();
         }}
       >
-        <AlertDialogTitle className="px-8 pt-6 pb-4 text-sheet text-balance max-sm:px-4">Send this campaign?</AlertDialogTitle>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-8 pb-6 max-sm:px-4">
-          {error}
-          {recipientAllowlist && (
-            <Alert variant="info">
-              <InfoIcon aria-hidden="true" />
-              <AlertDescription>
-                <p>Test environment: sending only starts if every recipient is on its allowlist.</p>
-              </AlertDescription>
-            </Alert>
-          )}
-          <div id="send-summary" className="space-y-4">
-            <Envelope>
+        <img src={sit} alt="" className="send__postie" />
+        <div className="send__top send__title relative rounded-t-[5px] pt-5 pb-3">
+          <AlertDialogTitle className="text-sheet text-balance">Send this campaign?</AlertDialogTitle>
+          <CampaignStamp id={draft.id} />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto bg-background pb-5">
+          <div className="send__top space-y-3 pt-1 pb-3 empty:hidden">
+            {error}
+            {recipientAllowlist && (
+              <Alert variant="info">
+                <InfoIcon aria-hidden="true" />
+                <AlertDescription>
+                  <p>Test environment: sending only starts if every recipient is on its allowlist.</p>
+                </AlertDescription>
+              </Alert>
+            )}
+          </div>
+          <div id="send-summary">
+            <Envelope
+              campaignId={draft.id}
+              stamp={
+                !later ? (
+                  <Stamp small="now">Starts</Stamp>
+                ) : (
+                  timeOk && (
+                    <Stamp
+                      small={
+                        <>
+                          {stampDay(atMs)}
+                          <br />
+                          {sgtClock(atMs)}
+                        </>
+                      }
+                    >
+                      Starts
+                    </Stamp>
+                  )
+                )
+              }
+            >
               <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo?.trim() || draft.officerEmail} />
               <EnvelopeTo count={willReceive}>{review?.filename && (list ? `from the list ${review.filename}` : `from ${review.filename}`)}</EnvelopeTo>
-              {!later ? (
-                <Stamp small="now">Starts</Stamp>
-              ) : (
-                timeOk && (
-                  <Stamp
-                    small={
-                      <>
-                        {stampDay(atMs)}
-                        <br />
-                        {sgtClock(atMs)}
-                      </>
-                    }
-                  >
-                    Starts
-                  </Stamp>
-                )
-              )}
             </Envelope>
-            <WhenToSend
-              later={later}
-              setLater={(v) => {
-                if (busy) return;
-                setLater(v);
-                setTimeErr(null);
-              }}
-              date={date}
-              time={time}
-              onDate={(v) => (setDate(v), setTimeErr(null))}
-              onTime={(v) => (setTime(v), setTimeErr(null))}
-              bounds={bounds}
-              error={timeErr}
-              say={timeOk ? `Starts ${sgtDateTime(atMs)} SGT, ${inWords(atMs, now)}.` : null}
-              list={list}
-              locked={busy}
-              dateRef={dateRef}
-            />
-            <dl className="m-0 grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0">
-              <dt>Campaign</dt>
-              <dd className="break-words">{draft.name}</dd>
-              <dt>Subject</dt>
-              <dd className="break-words">
-                <FieldText text={message.subject ?? ''} />
-              </dd>
-              <dt>Last test</dt>
-              <dd>{lastTestLine(draft.lastTest)}</dd>
-            </dl>
+            <div className={SHEET_BODY}>
+              <WhenToSend
+                later={later}
+                setLater={(v) => {
+                  if (busy) return;
+                  setLater(v);
+                  setTimeErr(null);
+                }}
+                date={date}
+                time={time}
+                onDate={(v) => (setDate(v), setTimeErr(null))}
+                onTime={(v) => (setTime(v), setTimeErr(null))}
+                bounds={bounds}
+                error={timeErr}
+                say={timeOk ? `Starts ${sgtDateTime(atMs)} SGT, ${inWords(atMs, now)}.` : null}
+                list={list}
+                locked={busy}
+                dateRef={dateRef}
+              />
+              <dl className="m-0 grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0">
+                <dt>Campaign</dt>
+                <dd className="break-words">{draft.name}</dd>
+                <dt>Subject</dt>
+                <dd className="break-words">
+                  <FieldText text={message.subject ?? ''} />
+                </dd>
+                <dt>Last test</dt>
+                <dd>{lastTestLine(draft.lastTest)}</dd>
+              </dl>
+            </div>
           </div>
           {needsAck && (
-            <Alert variant="info" ref={noteRef} tabIndex={-1}>
+            <Alert variant="info" ref={noteRef} tabIndex={-1} className="mx-8 mt-4 w-auto max-sm:mx-4">
               <InfoIcon aria-hidden="true" />
               <AlertDescription className="flex flex-col gap-3">
                 <p id="send-note" className={serverTest ? 'font-semibold' : undefined}>
@@ -380,7 +397,7 @@ export function SendDialog({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
         {/* Footer: Go back, the irreversibility line, Send. Under 640 px they stack full width: the line, Send,
             then Go back (D-117 (6)). */}
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-border bg-card px-8 py-4 max-sm:flex-col max-sm:items-stretch max-sm:px-4">
+        <div className="flex items-center gap-x-8 gap-y-3 rounded-b-[5px] border-t border-border bg-card px-8 py-4 max-sm:flex-col max-sm:items-stretch max-sm:px-4">
           {single ? (
             <>
               <p className="ml-auto max-w-[24ch] text-right font-semibold max-sm:ml-0 max-sm:max-w-none max-sm:text-left">{irrev}</p>
@@ -439,15 +456,15 @@ function WhenToSend(p: {
 }) {
   const invalid = p.error ? { 'aria-invalid': true, 'aria-describedby': 'when-err' } : {};
   const radio = (later: boolean, text: string) => (
-    <label className="flex items-center gap-2 font-semibold">
+    <label className="flex h-10 items-center gap-2 rounded-full border border-input px-4 font-semibold has-checked:border-primary has-checked:bg-accent has-checked:text-primary">
       <input type="radio" name="when" className="size-[18px] accent-primary" checked={p.later === later} aria-disabled={p.locked || undefined} onChange={() => p.setLater(later)} />
       {text}
     </label>
   );
   return (
-    <fieldset className="m-0 space-y-3 border-0 p-0">
+    <fieldset className="mb-6 space-y-3 border-0 p-0">
       <legend className="mb-2 font-semibold">When to send</legend>
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
+      <div className="flex flex-wrap gap-2">
         {radio(false, 'Now')}
         {radio(true, 'At a time I choose')}
       </div>

@@ -2,9 +2,16 @@ import { expect, test, type Page } from '@playwright/test';
 
 // D-080 on the built app, so CI runs it (no api: the sign-in page renders without one).
 
-const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+/** No vertical scroll at any of D-080's four sizes; leaves the window at 1280×720. */
+const fits = async (page: Page) => {
+  for (const [width, height] of <[number, number][]>[[1920, 1080], [1440, 900], [1366, 768], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    if (!(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight))) return false;
+  }
+  return true;
+};
 
-test('sign-in has no vertical scroll at 1280×720, masthead closed: email and code steps, with an error', async ({ page }) => {
+test('sign-in has no vertical scroll at D-080’s four sizes, masthead closed: email and code steps, with an error', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
@@ -27,7 +34,7 @@ test('sign-in has no vertical scroll at 1280×720, masthead closed: email and co
   expect(await fits(page)).toBe(true);
 });
 
-test('sign-in has no vertical scroll at 1280×720 with a sign-out notice', async ({ page }) => {
+test('sign-in has no vertical scroll at D-080’s four sizes with a sign-out notice', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   for (const reason of ['idle', 'absolute', 'other', 'signed_out']) {
     await page.goto(`/login?reason=${reason}`);
@@ -36,24 +43,23 @@ test('sign-in has no vertical scroll at 1280×720 with a sign-out notice', async
   }
 });
 
-// D-081: the column sits midway between masthead and footer; a short window scrolls, nothing is cut off.
-test('signed-out content is centred vertically on sign-in and not-found pages', async ({ page }) => {
+// D-081: the column sits midway between the masthead and the window's foot; a short window scrolls, nothing is cut off.
+// Page not found is not centred: its words sit at the top of the scene (D-230 (4)).
+test('the sign-in form is centred vertically', async ({ page }) => {
   const gaps = () =>
     page.evaluate(() => {
-      const column = document.querySelector('main > div')!;
+      const column = document.querySelector('.signin__form')!;
       const first = column.firstElementChild!.getBoundingClientRect();
       const last = column.lastElementChild!.getBoundingClientRect();
-      return <[number, number]>[first.top - document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('footer')!.getBoundingClientRect().top - last.bottom];
+      return <[number, number]>[first.top - document.querySelector('header')!.getBoundingClientRect().bottom, document.querySelector('main')!.getBoundingClientRect().bottom - last.bottom];
     });
   for (const [width, height] of <[number, number][]>[[1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
-    for (const path of ['/login', '/nope']) {
-      await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      const [above, below] = await gaps();
-      expect(above, `${path} at ${width}×${height}`).toBeGreaterThan(40);
-      expect(Math.abs(above - below), `${path} at ${width}×${height}`).toBeLessThanOrEqual(1);
-    }
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const [above, below] = await gaps();
+    expect(above, `${width}×${height}`).toBeGreaterThan(40);
+    expect(Math.abs(above - below), `${width}×${height}`).toBeLessThanOrEqual(1);
   }
   await page.setViewportSize({ width: 1280, height: 400 });
   await page.goto('/login');
@@ -61,14 +67,32 @@ test('signed-out content is centred vertically on sign-in and not-found pages', 
   expect(above).toBeGreaterThanOrEqual(16); // the column's own padding, not pushed above the masthead
 });
 
-// The masthead's content starts where the page's 72 rem column does (the footer's, on signed-out pages).
+// S-168: the stamps are beside the form, or a short band above it under 60rem; the sheet never makes the page scroll sideways.
+test('the stamp panel is right of the form at 1280 and above it at 768 and 320', async ({ page }) => {
+  await page.goto('/login');
+  const art = page.locator('.signin__art');
+  await expect(art).toHaveAttribute('aria-hidden', 'true');
+  for (const [width, height] of <[number, number][]>[[1280, 800], [768, 1024], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    const [a, f] = [(await art.boundingBox())!, (await page.locator('.signin__form').boundingBox())!];
+    if (width === 1280) expect(a.x).toBeGreaterThanOrEqual(f.x + f.width);
+    else {
+      expect(a.y + a.height, `${width}`).toBeLessThanOrEqual(f.y);
+      expect(a.height, `${width}`).toBeLessThan(240);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}`).toBe(true);
+  }
+});
+
+// The masthead's content starts where the page's column does: the landing page's header and footer, the one signed-out page with both.
 test('masthead content lines up with the page column at 1440 px, open or closed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/login');
+  await page.route('/api/auth/session', (r) => r.fulfill({ status: 401, json: { code: 'unauthenticated', message: '' } }));
+  await page.goto('/');
   const left = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().left);
   const column = await left('footer > div > :first-child'); // "Postman", inside the column's padding
   expect(column).toBeGreaterThan(24); // centred, not at the window edge
-  expect(await left('header > div > :first-child')).toBe(column);
+  expect(await left('header:has(#masthead-panel) > div > :first-child')).toBe(column);
   await page.getByRole('button', { name: 'How to identify' }).click();
   expect(await left('#masthead-panel')).toBe(column);
 });

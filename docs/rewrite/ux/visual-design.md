@@ -66,17 +66,27 @@ adds nothing new to them; it names the three traits they already have:
 
 ### Logo
 
-- **Mark:** a red postage stamp (perforated edge, cream envelope inside) with a navy postmark
-  ring over its corner and three wavy cancellation lines. It has no letterforms, so it works with
-  any product name.
-- **Wordmark:** "Postman" in Fraunces 600 (D-092; was the codename "Postwoman"), ink `#221d17`, after the mark with an 8 px gap.
-- **Sizes:** 32 px tall in the app bar, 40 px on sign-in; never under 24 px. Favicon: the stamp
-  alone.
-- **Clear space:** half the mark's height on every side.
-- **Rules:** the mark is decorative next to the wordmark (`aria-hidden`, the link text names the
-  page). Only on paper or card backgrounds, because the perforations are cut in paper colour.
-  Don't recolour it, don't put it on kraft or ink, don't use the stamp red anywhere else.
-- **Source:** the SVG `<symbol id="mark">` in any mockup; FE turns it into `apps/web` assets.
+Replaced by D-238 (2026-12-24). The red stamp with the navy postmark is gone.
+
+- **Logo:** the word "Postman", its o wearing the postie's cap. Letters in ink `#221d17`, the cap in navy. It is one
+  image, never type set beside a mark.
+- **Mark:** the postie looking out of a marigold card. It is used alone, as the favicon.
+- **White version:** only where forced colours give a dark page, because ink letters would vanish there.
+- **Sizes (height):**
+
+  | Place | Height |
+  |---|---|
+  | App top bar | 28 px; 24 px under 352 px wide |
+  | Landing page | 36 px; 28 px under 416 px, 24 px under 368 px |
+  | Sign-in and the signed-out error pages | 44 px |
+  | Citizen pages (unsubscribe, unlock) | 32 px |
+  | Officer guide | 28 px; 24 px in the phone header, 20 px there under 352 px |
+
+- **Rules:** the image's alt text is "Postman". It sits on paper, kraft, marigold or sky. Don't recolour it. Citizen emails
+  have no logo (D-085 (4)).
+- **Source:** `logo.svg` and `logo-white.svg` in `apps/web/src/assets/logo/`, copied to `apps/docs/public/` and
+  `apps/api/public/unsubscribe/`; `favicon.svg` and `favicon.png` in `apps/web/public/`; `icon.svg` and `icon.png` in
+  `apps/docs/app/`. The drawings are in `ux/redesign/flourish/logo/`.
 
 ### Imagery and icons
 
@@ -111,7 +121,7 @@ adds nothing new to them; it names the three traits they already have:
 | Danger | `#a12a1c` on `#fbe9e6`, border `#f1bfb6` | Halted, field errors, error alerts |
 | Destructive | `#b3261e` | Delete buttons (white text) |
 | Kraft | `#ead9bc` | **Brand only:** sign-in envelope flap, empty-state envelope |
-| Stamp | `#c8402a` | **Brand only:** the logo mark |
+| Stamp | `#c8402a` | **Art only** since D-238; it was the logo mark |
 
 Rule: **kraft and stamp red never appear in app chrome or next to status colours.** Kraft is close
 to the warning background and stamp red is close to danger. Keeping them on brand surfaces stops
@@ -181,7 +191,6 @@ be checked by eye; shadcn accepts any colour format.
   --color-danger-muted: var(--danger-muted);
   --color-danger-border: var(--danger-border);
   --color-brand-kraft: var(--brand-kraft);
-  --color-brand-stamp: var(--brand-stamp);
 
   --radius-sm: calc(var(--radius) * 0.6);   /* 4.8 px: field tokens */
   --radius-md: calc(var(--radius) * 0.8);   /* 6.4 px: toolbar buttons */
@@ -220,7 +229,6 @@ be checked by eye; shadcn accepts any colour format.
   --warning: #854d0e;  --warning-muted: #fdf2d8;  --warning-border: #f0d58f;
   --danger: #a12a1c;   --danger-muted: #fbe9e6;   --danger-border: #f1bfb6;
   --brand-kraft: #ead9bc;
-  --brand-stamp: #c8402a;
 }
 
 @layer base {
@@ -338,7 +346,7 @@ are in rem, so 200% zoom works (1.4.4).
 - **Depth:** borders do the work. Shadows: `xs` on outline buttons, `md` on the sign-in envelope,
   `lg` on dialogs, popovers and the toast. Shadows are tinted with ink, not grey.
 - **Signed-out pages:** masthead bar (not sticky), then one centred column 28 rem wide: logo,
-  envelope card (kraft flap across the top), tagline, footer.
+  envelope card (kraft flap across the top), tagline. No footer since D-236.
 - **Signed-in pages:** app bar 64 px, paper, bottom rule, **not sticky** (2.4.11): logo + wordmark,
   main nav links 24 px apart (current: `aria-current="page"`, ink 700 with a 3 px navy underline 8 px
   below the text, so the state isn't colour alone; hover: ink with a 1 px underline),
@@ -347,7 +355,7 @@ are in rem, so 200% zoom works (1.4.4).
 - **Campaign steps:** a 13 rem stepper column and a form up to 54 rem wide. Under 1024 px the
   stepper sits above the form; under 640 px it collapses to "Step 2 of 4: Recipients" with a menu
   (`accessibility.md` 1.4.10).
-- **Footer** (every page, signed in or out; follows one.gov.sg, D-077): paper, top rule, content
+- **Footer** (landing page only since D-236; follows one.gov.sg, D-077): paper, top rule, content
   max width 72 rem, padding 32 px top and bottom, 24 px sides. One row, as one.gov.sg (built in
   6c6350e, final):
   - "Postman" (Inter 14/600, ink), then the links Contact us, Terms of Use, Privacy Policy and

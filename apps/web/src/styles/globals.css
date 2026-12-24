@@ -42,10 +42,11 @@
   --color-danger-border: var(--danger-border);
   --color-brand-kraft: var(--brand-kraft);
   --color-brand-kraft-rule: var(--brand-kraft-rule);
-  --color-brand-stamp: var(--brand-stamp);
   --color-ink-soft: var(--ink-soft);
 
-  /* Type scale, ratio 1.2 (DESIGN.md Typography). */
+  /* Type scale, ratio 1.2 (DESIGN.md Typography). hero and giant: the title and the count on a coloured field. */
+  --text-hero: clamp(2.6rem, 6vw, 4.75rem); --text-hero--line-height: 1; --text-hero--letter-spacing: -0.045em; --text-hero--font-weight: 700;
+  --text-giant: clamp(4rem, 9vw, 7rem); --text-giant--line-height: 1; --text-giant--letter-spacing: -0.055em; --text-giant--font-weight: 700;
   --text-count: 3.583rem; --text-count--line-height: 1; --text-count--letter-spacing: -0.04em;
   --text-title: 2.074rem; --text-title--line-height: 1.05; --text-title--letter-spacing: -0.025em;
   --text-sheet: 1.728rem; --text-sheet--line-height: 1.1; --text-sheet--letter-spacing: -0.025em;
@@ -59,7 +60,6 @@
   --radius-2xl: 6px;
 
   --shadow-xs: 0 1px 2px rgb(34 29 23 / 0.06);
-  --shadow-envelope: 0 18px 40px -18px rgb(34 29 23 / 0.16), 0 2px 4px -2px rgb(34 29 23 / 0.16);
   --shadow-letter: 0 2px 6px -3px rgb(34 29 23 / 0.16);
   --shadow-sheet: 0 30px 60px -20px rgb(34 29 23 / 0.16);
 
@@ -100,10 +100,9 @@
   --danger: #a12a1c;   --danger-muted: #fbe9e6;   --danger-border: #f1bfb6;
   --brand-kraft: #ead9bc;
   --brand-kraft-rule: #dfc9a4;
-  --brand-stamp: #c8402a;
   --ink-soft: #3a3229;
-  --texture-fibre: 0.12;
-  --texture-speck: 0.08;
+  /* Card stock, one colour per area: campaigns, lists, API keys, sending, sent. */
+  --stock-marigold: #f0b13a; --stock-leaf: #9dbb66; --stock-sky: #9cc5dc; --stock-coral: #ee8a66; --stock-green: #1c5a3d;
   --dur-micro: 120ms;
   --dur-short: 220ms;
 }
@@ -131,23 +130,159 @@
   [aria-disabled="true"]:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 
-/* Rough paper (DESIGN.md Elevation): a fibre mottle and fine specks on the page ground only, as data: SVGs
-   (img-src 'self' data:, no request). Fixed, behind everything, never animated; hidden in forced colours. */
-body { position: relative; isolation: isolate; min-height: 100dvh; }
-body::before,
-body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-body::before {
-  opacity: var(--texture-fibre);
-  background-size: 420px 420px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011 0.05' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 1.6 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-}
-body::after {
-  opacity: var(--texture-speck);
-  background-size: 200px 200px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 0 0.1 0 0 0 9 -4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+body { min-height: 100dvh; }
+
+/* The new look (ux/redesign/flourish/BUILD.md): flat paper, one field of coloured card per area with a cut edge, and
+   the postie standing on it. Components layer, so a utility on the same element wins. Page (shell.tsx) sets
+   `data-field` on its root, which colours the bar's tab on every page and the field on pages that ask for one. */
+@layer components {
+  [data-field] { --field: var(--stock-marigold); --field-ink: var(--foreground); --cut: color-mix(in srgb, var(--field) 70%, black); }
+  [data-field="leaf"] { --field: var(--stock-leaf); }
+  [data-field="sky"] { --field: var(--stock-sky); }
+  [data-field="coral"] { --field: var(--stock-coral); }
+  [data-field="green"] { --field: var(--stock-green); --field-ink: var(--card); }
+
+  /* The logo on signed-out and error pages: always smaller than the title. */
+  .logo { height: 2.25rem; }
+  @media (width < 26rem) { .logo { height: 1.75rem; } }
+  @media (width < 23rem) { .logo { height: 1.5rem; } }
+
+  /* `--over`: how far the content below climbs onto the field. */
+  .stock {
+    position: relative; z-index: 0; padding-block: 1.5rem var(--over, 2.5rem);
+    background: var(--field) url("../assets/field/field.svg") no-repeat right -4rem top / 27rem auto;
+    color: var(--field-ink); box-shadow: 0 4px 0 var(--cut);
+    --muted-foreground: var(--field-ink); --input: var(--field-ink);
+  }
+  /* Card paper on the field keeps the ordinary colours. */
+  .stock :is(.paper, input, select, [data-slot="alert"], [aria-disabled="true"]) { --muted-foreground: #645a4c; }
+  .stock .paper { --input: #8a7e6b; color: var(--foreground); }
+  [data-field="green"] :is(.stock :not(.paper *), [aria-current="page"]):focus-visible { outline-color: var(--card); }
+  .stock__in { position: relative; display: flex; flex-direction: column; }
+  .stock__note { margin-top: auto; padding-top: 1rem; }
+  .stock ~ .stock__body { position: relative; z-index: 1; margin-top: calc(-1 * var(--over, 2.5rem)); }
+
+  /* The postie's feet are at the content's top edge; `right` is measured from the window side of the gutter. */
+  .postie { position: absolute; bottom: 0; right: 3.5rem; width: 16.5rem; max-width: none; pointer-events: none; }
+  /* The home page's two, as backgrounds: their file names stay out of the home JS. Other pages use an <img>. */
+  .postie--lean { aspect-ratio: 118 / 126; background: url("../assets/postie/lean.svg") center / contain no-repeat; }
+  .postie--parcel { aspect-ratio: 246 / 254; background: url("../assets/postie/parcel.svg") center / contain no-repeat; }
+  .stock--postie { min-height: 14rem; }
+  .stock--postie > :is(.stock__tools, .stock__note) { padding-right: 17rem; }
+
+  /* Empty states: the field fills the screen, words left, art right, its foot on the cut edge (the margin keeps that
+     edge inside the window). */
+  .stock--full { flex: 1; margin-bottom: 4px; display: grid; padding-block: 0; background-size: 40rem auto; }
+  .stock--full > .stock__in { justify-content: center; align-items: flex-start; gap: 0.75rem; padding-block: 2.5rem 4rem; }
+  .stock--full > .stock__in > :not(.postie) { max-width: 54%; margin: 0; padding: 0; }
+  .stock--full .postie { width: auto; max-width: 48%; height: min(41rem, 96%); right: 1rem; object-fit: contain; object-position: bottom; background-position: bottom; }
+
+  @media (width < 76rem) {
+    .stock:not(.stock--full) .postie { width: 11rem; right: 3rem; }
+    .stock--postie > :is(.stock__tools, .stock__note) { padding-right: 12rem; }
+  }
+  @media (width < 52rem) {
+    .stock { background-image: none; }
+    .stock:not(.stock--full) .postie { width: 9rem; right: 1rem; }
+    .stock--postie { min-height: 0; }
+    .stock--postie > .stock__tools { padding-right: 0; }
+    .stock--postie > .stock__note { display: grid; align-content: end; min-height: 10.5rem; padding-right: 9.5rem; }
+  }
+  @media (width < 40rem) {
+    .stock--full > .stock__in { justify-content: flex-start; padding-block: 1.5rem 0; }
+    .stock--full > .stock__in > :not(.postie) { max-width: none; }
+    .stock--full .postie { position: static; max-width: none; align-self: center; height: auto; width: min(100%, 20rem); margin-top: auto; }
+  }
+
+  /* The current place is a tab cut from the field's card, its corner folded down. Forced colours drop the fill, so
+     there it has an underline (1.4.1). */
+  .tab { position: relative; white-space: nowrap; padding: 0.75rem 1rem 1rem; color: var(--muted-foreground); text-decoration: none; transition: color var(--dur-micro); }
+  .tab:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; }
+  .tab[aria-current="page"] { padding-right: 1.5rem; background: var(--field); color: var(--field-ink); font-weight: 600; text-decoration: none; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+  .tab[aria-current="page"]::after { content: ""; position: absolute; top: 0; right: 0; border: 7px solid var(--cut); border-top-color: transparent; border-right-color: transparent; }
+  .tab[aria-current="page"]:focus-visible { outline-offset: -4px; }
+  @media (width < 40rem) {
+    .tab { padding: 0.5rem 0.25rem 0.625rem; }
+    .tab[aria-current="page"] { padding-inline: 0.5rem 1.125rem; }
+  }
+
+  /* A campaign's stamp (CampaignStamp.tsx). Every size comes from the width. Art as CSS backgrounds: the file names stay
+     out of the home JS. `data-cancelled`: the postmark's lines across it. */
+  .stamp { position: relative; display: block; flex: none; width: 2.5rem; aspect-ratio: 122 / 142; background: center / contain no-repeat; pointer-events: none; }
+  .stamp[data-cancelled]::after { content: ""; position: absolute; left: -35%; top: 28%; width: 150%; aspect-ratio: 150 / 72; background: url("../assets/stamps/cancel.svg") center / contain no-repeat; transform: rotate(-8deg); }
+  [data-stamp="chess"] { background-image: url("../assets/stamps/chess.svg"); }
+  [data-stamp="ferry"] { background-image: url("../assets/stamps/ferry.svg"); }
+  [data-stamp="hdb"] { background-image: url("../assets/stamps/hdb.svg"); }
+  [data-stamp="hornbill"] { background-image: url("../assets/stamps/hornbill.svg"); }
+  [data-stamp="kite"] { background-image: url("../assets/stamps/kite.svg"); }
+  [data-stamp="kopi"] { background-image: url("../assets/stamps/kopi.svg"); }
+  [data-stamp="kueh"] { background-image: url("../assets/stamps/kueh.svg"); }
+  [data-stamp="mrt"] { background-image: url("../assets/stamps/mrt.svg"); }
+  [data-stamp="orchid"] { background-image: url("../assets/stamps/orchid.svg"); }
+  [data-stamp="otter"] { background-image: url("../assets/stamps/otter.svg"); }
+  [data-stamp="raintree"] { background-image: url("../assets/stamps/raintree.svg"); }
+  [data-stamp="tiffin"] { background-image: url("../assets/stamps/tiffin.svg"); }
+
+  /* The campaign list (CampaignsPage.tsx): 64 px rows, the stamp left of the name. Under 64rem each row stacks, the stamp
+     left of every line; the status and Actions stay on the right until 40rem, then join the stack. */
+  .clist :is(th, td) { padding: 0.5rem 1rem; text-align: left; }
+  .clist thead th { background: var(--muted); font-weight: 400; }
+  .clist thead th:first-child { border-top-left-radius: 5px; }
+  .clist thead th:last-child { border-top-right-radius: 5px; }
+  .clist tbody th { position: relative; min-width: 13rem; font-weight: 600; }
+  .clist tr { height: 4rem; }
+  .clist thead tr { height: auto; }
+  .clist th:first-child { padding-left: 5rem; }
+  .clist td:last-child { width: 1px; }
+  .clist .stamp { position: absolute; left: 1rem; top: calc(50% - 1.45rem); }
+  @media (width >= 80rem) {
+    .clist :is(th, td) { padding-inline: 1.5rem; }
+    .clist th:first-child { padding-left: 5.5rem; }
+    .clist .stamp { left: 1.5rem; }
+  }
+  @media (width < 64rem) {
+    .clist thead { display: none; }
+    .clist tr { display: grid; height: auto; grid-template-columns: minmax(0, 1fr) auto auto; padding-block: 0.75rem; }
+    .clist :is(th, td), .clist th:first-child { grid-column: 1 / -1; min-width: 0; padding-block: 0.125rem; padding-left: 4.25rem; }
+    .clist .stamp { top: 0.125rem; }
+    .clist td:last-child { width: auto; }
+  }
+  @media (40rem <= width < 64rem) {
+    .clist tbody th:first-child { grid-area: 1 / 1; }
+    .clist td:is(:nth-of-type(1), :last-child) { grid-row: 1; padding-left: 0; }
+    .clist td:nth-of-type(1) { grid-column: 2; }
+    .clist td:last-child { grid-column: 3; }
+  }
 }
 @media (forced-colors: active) {
-  body::before, body::after { display: none; }
+  .stock { background-image: none; }
+  .tab[aria-current="page"] { border-bottom: 2px solid; }
+}
+
+/* The filled button is a thick piece of cut card: on hover it rises and its cut edge shows; pressed, it sinks onto that
+   edge. The edge's foot stays put, so nothing around it moves. Outside the layers, to win over the button's utilities. */
+@media (forced-colors: none) {
+  .btn-cut {
+    --rise: -2px; --sink: 1px; --edge: 4px; --edge-down: 1px; --cut: #101b40;
+    transition: background-color 150ms ease-out, translate 150ms ease-out, box-shadow 150ms ease-out;
+    svg { transition: translate 150ms ease-out, rotate 150ms ease-out; }
+    &:not([aria-disabled="true"], :disabled) {
+      @media (hover: hover) {
+        &:hover:not(:focus-visible, :active) { translate: 0 var(--rise); box-shadow: 0 var(--edge) 0 var(--cut), 0 calc(var(--edge) + 3px) 6px -2px rgb(34 29 23 / 0.35); }
+        /* The pointer's target reaches past the button while it moves, so an edge never slips from under the pointer. */
+        &:hover::before { content: ""; position: absolute; inset: -5px 0; }
+        &:hover:focus-visible { background-color: var(--primary-hover); } /* the ring has the edge's place */
+        &:hover:not(:focus-visible) .lucide-send { translate: 1.5px -1.5px; }
+        &:hover:not(:focus-visible) .lucide-plus { rotate: 90deg; }
+      }
+      &:active { translate: 0 var(--sink); background-color: var(--primary-hover); box-shadow: 0 var(--edge-down) 0 var(--cut); transition-duration: 60ms; }
+    }
+    /* No movement: only the edge comes and goes. */
+    @media (prefers-reduced-motion: reduce) {
+      --rise: 0; --sink: 0; --edge: 3px; --edge-down: 0px;
+      svg { translate: none !important; rotate: none !important; }
+    }
+  }
 }
 
 /* 2.4.1 Bypass blocks: hidden until focused. A plain class, so the shell test can find it. */
@@ -164,4 +299,45 @@ body::after {
 }
 .skip-link:focus {
   top: 0.5rem;
+}
+
+/* Sign in, page not found and the error page (S-168). */
+@layer components {
+  /* Sign in: the form on paper, the sheet of stamps beside it. The art has no size of its own (`container-type`), so the
+     form alone sets the height (D-080). Under 60rem it is a band above the form. */
+  .signin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); min-height: 100%; }
+  .signin__form { display: grid; align-content: center; justify-items: start; gap: 1rem; width: min(100%, 28rem); margin-inline: auto; padding: 1rem; }
+  .signin__form > :not(a) { width: 100%; }
+  .signin h1 { font-size: clamp(1.728rem, 8vh, clamp(2.6rem, 6vw, 4.75rem)) !important; } /* over `text-hero`: a short window shrinks it */
+  .signin__art { position: relative; container-type: size; overflow: clip; overflow-clip-margin: 0; background: var(--primary); border-left: 4px solid var(--cut); }
+  /* Wide enough to cover the panel at 7 degrees, whatever its shape. */
+  .signin__art > div { position: absolute; left: 50%; top: 50%; display: grid; grid-template-columns: repeat(5, 1fr); width: max(50rem, 102cqw + 13cqh, 73cqh + 9cqw); transform: translate(-50%, -50%) rotate(-7deg); }
+  .signin__art .stamp { width: auto; }
+  .signin__art::after {
+    content: ""; position: absolute; right: 9%; bottom: 7%; width: min(46cqw, 49cqh); aspect-ratio: 31 / 38; padding: 20px; transform: rotate(5deg);
+    background: url("../assets/postie/hero.svg") center / contain no-repeat content-box, linear-gradient(#e3a72f 0 0) content-box, var(--card);
+    mask: linear-gradient(#000 0 0) center / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle, transparent 3px, #000 3.4px) -5px -5px / 10px 10px;
+  }
+  @media (width < 60rem) {
+    .signin { grid-template-columns: minmax(0, 1fr); grid-template-rows: 13rem 1fr; }
+    .signin__form { padding-block: 1.5rem; }
+    .signin__art { order: -1; border-left: 0; border-bottom: 4px solid var(--cut); }
+    .signin__art > div { grid-template-columns: repeat(9, 1fr); width: 64rem; }
+    .signin__art::after { right: 6%; bottom: 8px; width: 65cqh; padding: 12px; }
+  }
+
+  /* Page not found: A's scene. The words sit on plain sky, the town along the foot of the window.
+     Under 80rem the art keeps its place from the left edge, so it crops at the right. */
+  .lost__scene {
+    --shift: max(0px, 40rem - 50vw); position: relative; flex: 1; min-width: 0; padding-block: 1.5rem 25.5rem;
+    background: #a9d9e8 url("../assets/field/lost-street.svg") calc(50% + var(--shift)) 100% / 125rem auto repeat-x;
+  }
+  .lost__scene p { margin-top: 1rem; }
+  .lost__scene::after { content: ""; position: absolute; left: calc(50% + 52px + var(--shift)); bottom: 44px; width: 172px; aspect-ratio: 4 / 5; background: url("../assets/postie/puzzled.svg") center / contain no-repeat; }
+  @media (width < 60rem) {
+    .lost__scene { --shift: 0px; padding-block: 1.5rem 16rem; background-position-x: calc(50% - 120px); background-size: 1100px auto; }
+    .lost__scene::after { left: calc(50% - 90px); bottom: 22px; width: 90px; }
+  }
+
+  .postie--lost { aspect-ratio: 128 / 166; background: url("../assets/postie/lost.svg") center / contain no-repeat; }
 }

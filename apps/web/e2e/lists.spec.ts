@@ -105,6 +105,12 @@ test.describe('lists index (lists.html)', () => {
     await expect(table.getByRole('row', { name: /Polyclinic/ })).toContainText('1 draft');
     await expect(table.getByRole('row', { name: /Primary 1/ })).toContainText('Not in use');
     await check(page, 'index');
+    // Under 64rem the rows stack (S-170): no column heads, nothing off the side.
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expect(table.getByRole('row')).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+    await check(page, 'index-768');
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     await page.getByRole('searchbox', { name: 'Search by list name' }).fill('school');
     await expect(page.getByText('No lists match “school”.')).toBeVisible();
@@ -183,6 +189,37 @@ test.describe('a list (lists.html #detail)', () => {
     await expect(unsub.getByRole('row', { name: /ong\.bk/ })).toContainText('I don’t want these emails any more');
     await expect(unsub.getByRole('row', { name: /h\.ismail/ })).toContainText('No reason given');
     await check(page, 'detail-unsub');
+  });
+
+  test('in the table ordinary words stay whole, and a long unbroken address still fits', async ({ page }) => {
+    await listPage(page);
+    const address = 'clinic.appointments.support.team.for.jurong.east@agency.example.gov.sg';
+    await page.route('/api/lists/1/members**', (r) => r.fulfill({ json: { members: [{ recipient: address, params: { name: 'Tan Ah Kow', clinic: 'Bedok Polyclinic', date: address }, addedAt: T }], next: null, prev: null } }));
+    for (const width of [1280, 1024, 768, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/lists/1');
+      const cell = page.getByRole('cell', { name: 'Bedok Polyclinic' });
+      await expect(cell).toBeVisible();
+      const lines = await cell.evaluate((td) => {
+        const text = [...td.childNodes].findLast((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('Polyclinic'))!;
+        const range = document.createRange();
+        const from = text.textContent!.indexOf('Polyclinic');
+        range.setStart(text, from);
+        range.setEnd(text, from + 'Polyclinic'.length);
+        return range.getClientRects().length;
+      });
+      expect(lines, `Polyclinic on one line at ${width}`).toBe(1);
+      expect(await page.locator('.list-table').evaluate((t) => t.scrollWidth - t.clientWidth), `the table fits at ${width}`).toBe(0);
+    }
+  });
+
+  test('a failed load says so, with the way back', async ({ page }) => {
+    await listPage(page);
+    await page.route('/api/lists/1', (r) => r.fulfill({ status: 500, json: {} }));
+    await page.goto('/lists/1');
+    await expect(page.getByRole('alert')).toContainText("We couldn't load this list.");
+    await expect(page.getByRole('link', { name: 'Back to mailing lists' })).toHaveAttribute('href', '/lists');
+    await check(page, 'detail-error');
   });
 
   test('add by paste: checked, counted, saved, then the saved line (SA-65)', async ({ page }) => {

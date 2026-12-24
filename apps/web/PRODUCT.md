@@ -77,7 +77,7 @@ upload, and the real delivery state is shown, never an optimistic one.
 - gov.sg masthead on signed-out and citizen-facing pages only (V-6); footer links per D-077.
 - Visual system "Envelope" (human, 2026-10-30, D-114): the Postmark palette on warm rough paper; each campaign
   is an envelope (return address, stamp, address block) with the letter tucked under it. Recorded in `DESIGN.md`;
-  references in `docs/rewrite/ux/redesign/round-3/envelope/`. Replaces Postmark's composition (D-071, D-108).
+  references in `docs/rewrite/ux/redesign/envelope/`. Replaces Postmark's composition (D-071, D-108).
 - Voice: plain language, no jargon, say exactly what will happen before it happens
   (`docs/rewrite/ux/journeys.md` §0). Sign-in tagline: "Email citizens, safely and at scale.
   For Singapore public officers."

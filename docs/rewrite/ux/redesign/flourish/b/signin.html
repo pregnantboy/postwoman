@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in - Postman</title>
+<meta name="description" content="Flourish mockup, direction B, Stamp album: Sign in.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../envelope/app.css">
+<style>
+  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .so { display: grid; place-items: center; min-height: calc(100dvh - 28px - 64px); padding: var(--space-lg) var(--space-md); }
+  .so__col { width: min(100%, 28rem); display: grid; gap: var(--space-md); }
+  .so__mark { justify-self: center; font-size: var(--text-xl); }
+  .so__mark .mark { width: 45px; height: 32px; }
+  /* Card paper with the compose sheet's 6 px kraft edge (D-133 (1)); a rule, no shadow */
+  .card { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xl) var(--space-xl) var(--space-lg); }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-kraft); }
+  .card h1 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+  .so .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }
+  .card { display: grid; gap: var(--space-md); }
+  .card h1 { margin-bottom: 0; }
+  .btn--block { width: 100%; }
+  .is-busy[aria-disabled="true"] { background: var(--color-accent-hover); border-color: var(--color-accent-hover); color: var(--color-accent-ink); cursor: progress; }
+  .field-row .err { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); }
+  .field-row .err .icon { margin-top: var(--space-3xs); }
+  /* The code: spaced so 8 characters read easily; no forced capitals (the server ignores case, LoginPage.tsx:172) */
+  .input--code { font-size: var(--text-lg); font-weight: 600; letter-spacing: 0.2em; }
+  .resend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); font-size: var(--text-sm); }
+  .other { justify-self: start; font-size: var(--text-sm); }
+  .status-line { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); }
+  .status-line .icon { color: var(--color-accent); margin-top: var(--space-2xs); }
+  .note:focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .tagline { text-align: center; font-size: var(--text-sm); }
+  .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: calc(100dvh - 28px - 73px); padding: 0; }
+  .pane { position: relative; overflow: clip; background: var(--color-accent); border-right: 10px solid; border-image: var(--stripe) 10; }
+  .pane__sheet { position: absolute; left: 50%; top: 50%; width: 50rem; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); transform: translate(-50%, -50%) rotate(-7deg); }
+  .pane__sheet img { width: 100%; }
+  .pane .guy { position: absolute; right: 9%; bottom: 7%; width: 310px; transform: rotate(5deg); filter: var(--cast); }
+  .guy__in { height: 380px; padding: 20px; background: linear-gradient(var(--color-mustard) 0 0) content-box, var(--color-paper-2); mask: var(--perf); }
+  .duo .so__col { place-self: center; width: min(100% - 2rem, 27rem); }
+  .duo .card { border: 10px solid transparent; }
+  .duo .card h1 { font-size: var(--text-4xl); }
+  .duo + .footer { margin-top: 0; }
+  @media (max-width: 60rem) { .duo { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-bottom: var(--space-xl); gap: var(--space-xl); } .pane { height: 13rem; border-right: 0; border-bottom: 10px solid; } .pane__sheet { width: 34rem; } .pane .guy { width: 140px; right: 6%; bottom: 8px; } .guy__in { height: 170px; padding: var(--space-sm); } }
+</style>
+<link rel="stylesheet" href="b.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+<main id="main" class="duo">
+  <div class="pane" aria-hidden="true"><div class="pane__sheet"><img src="art/stamp-raintree.svg" alt="" width="122" height="142"><img src="art/stamp-hdb.svg" alt="" width="122" height="142"><img src="art/stamp-tiffin.svg" alt="" width="122" height="142"><img src="art/stamp-otter.svg" alt="" width="122" height="142"><img src="art/stamp-kite.svg" alt="" width="122" height="142"><img src="art/stamp-otter.svg" alt="" width="122" height="142"><img src="art/stamp-kite.svg" alt="" width="122" height="142"><img src="art/stamp-kopi.svg" alt="" width="122" height="142"><img src="art/stamp-orchid.svg" alt="" width="122" height="142"><img src="art/stamp-kueh.svg" alt="" width="122" height="142"><img src="art/stamp-orchid.svg" alt="" width="122" height="142"><img src="art/stamp-kueh.svg" alt="" width="122" height="142"><img src="art/stamp-hornbill.svg" alt="" width="122" height="142"><img src="art/stamp-chess.svg" alt="" width="122" height="142"><img src="art/stamp-mrt.svg" alt="" width="122" height="142"><img src="art/stamp-chess.svg" alt="" width="122" height="142"><img src="art/stamp-mrt.svg" alt="" width="122" height="142"><img src="art/stamp-ferry.svg" alt="" width="122" height="142"><img src="art/stamp-raintree.svg" alt="" width="122" height="142"><img src="art/stamp-hdb.svg" alt="" width="122" height="142"><img src="art/stamp-raintree.svg" alt="" width="122" height="142"><img src="art/stamp-hdb.svg" alt="" width="122" height="142"><img src="art/stamp-tiffin.svg" alt="" width="122" height="142"><img src="art/stamp-otter.svg" alt="" width="122" height="142"><img src="art/stamp-kite.svg" alt="" width="122" height="142"><img src="art/stamp-otter.svg" alt="" width="122" height="142"><img src="art/stamp-kite.svg" alt="" width="122" height="142"><img src="art/stamp-kopi.svg" alt="" width="122" height="142"><img src="art/stamp-orchid.svg" alt="" width="122" height="142"><img src="art/stamp-kueh.svg" alt="" width="122" height="142"></div>
+    <div class="guy"><div class="guy__in"><img src="../../envelope/mascot/round-2/c/poses/hero.svg" alt="" width="300" style="width: 100%; height: 100%; object-fit: contain"></div></div></div>
+  <div class="so__col">
+    <a class="wordmark so__mark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"></rect><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"></rect><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"></path><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"></circle><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"></path></svg>Postman</a>
+    <form class="card air" novalidate="">
+      <h1>Sign in</h1>
+      <div class="field-row"><label for="email">Email address</label><p class="hint" id="email-hint">Your .gov.sg email, for example name@agency.gov.sg</p><input class="input" id="email" type="email" value="" aria-describedby="email-hint" autocomplete="email"></div>
+      <button class="btn btn--primary btn--lg btn--block" type="submit">Get code</button>
+    </form>
+  </div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+</body>
+</html>

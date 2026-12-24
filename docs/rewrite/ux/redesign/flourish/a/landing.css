@@ -1,0 +1,66 @@
+/* Hallmark · shape: landing page, one town from morning to evening · genre: playful · theme: custom (by request: the Envelope system plus a paper-cut town)
+ * paper: #fffcf6 cards on flat walls · accent: #1f2f5c navy · display: Bricolage Grotesque · body: Bricolage Grotesque
+ * nav: wordmark and two links · footer: a landscape with the links under it · signature: the street, continued down the page · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S4 R4 V5 · weakest: E, three sections share one card-in-scene pattern; the side and the room change each time */
+.lbar { background: var(--color-paper-2); }
+.street { --sky: var(--color-sky); --art: url("./art/street.svg"); --foot: 250px; --x: -180px; --b: 22px; --w: 440px; min-height: max(640px, calc(100dvh - 92px)); padding-top: var(--space-2xl); }
+.street h1 { font-size: 4.5rem; line-height: 0.95; letter-spacing: -0.04em; max-width: 9ch; }
+.street .sub { font-size: var(--text-xl); color: var(--color-ink); }
+.street .go { margin-top: var(--space-md); }
+.go__row .input { border-color: var(--color-ink-2); }
+
+/* Each section is another room in the town: a flat wall, the art along its foot, one card standing in front */
+.room { padding-block: var(--space-3xl) var(--space-2xl); min-height: 42rem; display: grid; align-items: end; }
+.room .container { display: grid; }
+.room h2 { font-size: var(--text-5xl); line-height: 1; max-width: 16ch; }
+.room__say { display: grid; gap: var(--space-sm); font-size: var(--text-lg); max-width: 27rem; }
+.room .stand { padding: 0; overflow: hidden; }
+.room .tbl caption { text-align: left; padding: var(--space-md) var(--space-lg); font-weight: 600; }
+.room .tbl th, .room .tbl .n { font-weight: 600; }
+.room .tbl .n { font-size: var(--text-lg); }
+.room .tbl thead th { font-weight: 400; }
+
+.write { --sky: var(--color-blush); --art: url("./art/desk.svg"); --aw: 3000px; --dx: -190px; min-height: 0; padding-block: 8rem 7rem; }
+.write::after { content: ""; position: absolute; inset: 0 0 auto; height: 40px; background: url("./art/awning.svg") 50% 0 / 104px 40px repeat-x; }
+.write .container { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--space-2xl); align-items: start; }
+.write .stand { overflow: visible; }
+.write .stand + .stand { box-shadow: var(--pop), 0 -5px 14px -4px var(--color-shadow); }
+.pair > :first-child { padding-bottom: var(--space-md); }
+.pair { display: grid; }
+.pair > :last-child { width: 78%; margin: calc(-1 * var(--space-lg)) 0 0 auto; position: relative; }
+.pair__h { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--space-xs); padding: var(--space-md) var(--space-lg); border-bottom: 1px solid var(--color-rule); }
+.pair__h > span { color: var(--color-muted); }
+.pair__b { padding: var(--space-md) var(--space-lg) var(--space-lg); display: grid; gap: var(--space-sm); }
+
+.sort { --sky: var(--color-sage); --art: url("./art/sorting.svg"); --aw: 2700px; --dx: 62px; }
+.sort .container { grid-template-columns: minmax(0, 26rem); gap: var(--space-xl); }
+.arrive { --sky: var(--color-mint); --art: url("./art/letterboxes.svg"); --aw: 2900px; --dx: -500px; --x: -110px; --b: 22px; --w: 232px; min-height: 43rem; padding-top: var(--space-2xl); }
+.arrive .container { align-content: space-between; align-self: stretch; justify-items: end; }
+.arrive .room__say { justify-self: stretch; max-width: none; }
+.arrive h2 { max-width: none; }
+.arrive .stand { width: min(100%, 27rem); }
+
+.town { --sky: var(--color-ember); --art: url("./art/night.svg"); --foot: 420px; padding-top: var(--space-2xl); }
+.town p { font-size: var(--text-3xl); font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; }
+.town + .footer { background: var(--color-paper-2); }
+
+/* Scenes stand up as they come into view; without scroll timelines they are simply there */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .room::before, .town::before { animation: rise linear both; animation-timeline: view(); animation-range: entry 10% entry 90%; }
+  }
+}
+@media (max-width: 60rem) { .write .container { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); } }
+@media (max-width: 60rem) {
+  .street { --aw: 1300px; --dx: -110px; --foot: 350px; --x: -130px; --b: 10px; --w: 240px; min-height: 0; padding-top: var(--space-xl); }
+  .street h1 { font-size: var(--text-5xl); }
+  .room { min-height: 0; padding-block: var(--space-2xl) 240px; }
+  .room h2 { font-size: var(--text-4xl); }
+  .write { --aw: 1900px; --dx: -60px; padding-block: var(--space-3xl) 180px; }
+  .pair > :last-child { width: 94%; }
+  .sort { --aw: 1100px; --dx: -150px; }
+  .arrive { --aw: 1300px; --dx: -110px; --x: 50px; --b: 8px; --w: 100px; padding-bottom: 252px; }
+  .arrive .container { gap: var(--space-lg); }
+  .town { --aw: 1300px; --foot: 280px; padding-top: var(--space-xl); }
+  .town p { font-size: var(--text-2xl); }
+}

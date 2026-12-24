@@ -17,12 +17,14 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { api } from '../api.js';
-import { Mark, Page } from '../shell.js';
+import { Page } from '../shell.js';
 import { CampaignActions } from './CampaignActions.js';
+import { CampaignStamp } from './CampaignStamp.js';
 import { CreateCampaignDialog } from './CreateCampaignDialog.js';
 import { STATUS_LABEL, StatusBadge } from './StatusBadge.js';
 
-// J8 and wireframe 04 (S-020), in Envelope (ux/redesign/envelope/list.html, D-117 (2)).
+// J8 and wireframe 04 (S-020), in Envelope (ux/redesign/envelope/list.html, D-117 (2)) on the marigold field
+// (ux/redesign/flourish/BUILD.md: c/list.html with b/list.html's stamps).
 // Legacy: legacy/frontend/src/components/dashboard/campaigns/Campaigns.tsx.
 
 // D-117 (2): Needs attention is "sent with problems" (plus halted and stopped, which S-055/S-057 bring).
@@ -38,16 +40,6 @@ const SORT_LABEL: Record<CampaignSort, string> = {
   sent_asc: 'Least recently sent first',
 };
 
-/** A blank kraft envelope with the stamp mark, for first use (list.html #empty): decorative. */
-export function BlankEnvelope() {
-  return (
-    <div aria-hidden="true" className="grid h-56 justify-items-end rounded-lg border border-transparent bg-brand-kraft p-4 shadow-envelope max-sm:h-36">
-      <div className="grid h-28 w-24 rotate-[4deg] place-items-center border-[6px] border-dotted border-card bg-card bg-clip-padding outline outline-1 -outline-offset-[12px] outline-input">
-        <Mark height={40} />
-      </div>
-    </div>
-  );
-}
 const SEARCH_DELAY_MS = 300; // legacy Campaigns.tsx:307-311
 
 const sgt = (iso: string, withYear = true) =>
@@ -73,8 +65,8 @@ function SentCell({ c }: { c: CampaignListItem }) {
   return <>Not sent</>;
 }
 
-/** "Created " and "Sent " before a date when the table stacks at 320, where there is no column head (D-117 (2)). */
-const Prefix = ({ children }: { children: string }) => <span className="sm:hidden">{children}</span>;
+/** "Created " and "Sent " before a date when the table stacks under 64rem, where there is no column head (D-117 (2)). */
+const Prefix = ({ children }: { children: string }) => <span className="lg:hidden">{children}</span>;
 
 export function CampaignsPage() {
   const [params, setParams] = useSearchParams();
@@ -194,7 +186,7 @@ export function CampaignsPage() {
     </Button>
   );
   const status_ = (
-    <p className={noMatch ? 'text-base text-foreground' : 'text-sm text-muted-foreground'} role="status" tabIndex={-1} ref={summaryRef} id="campaigns-caption">
+    <p className={noMatch ? 'text-base text-foreground' : 'text-sm'} role="status" tabIndex={-1} ref={summaryRef} id="campaigns-caption">
       {loading && slow ? 'Loading campaigns…' : summary}
     </p>
   );
@@ -222,40 +214,37 @@ export function CampaignsPage() {
     );
   } else if (firstUse) {
     results = (
-      <section aria-labelledby="first-h" className="mt-10 grid max-w-[60rem] items-center gap-16 md:grid-cols-[22rem_minmax(0,1fr)] max-md:gap-4">
-        <BlankEnvelope />
-        <div>
-          <h2 id="first-h" className="mb-6 text-sheet">
-            No campaigns yet
-          </h2>
-          {createAction}
-        </div>
+      <section aria-labelledby="first-h">
+        <h2 id="first-h" className="mb-6 text-title">
+          No campaigns yet
+        </h2>
+        {createAction}
       </section>
     );
   } else if (noMatch) {
     results = null; // the note around the status line says so
   } else {
-    // At 320 the rows stack as a grid, so the table keeps its roles explicitly (D-117 (2)).
-    const th = 'px-6 py-3 text-left max-sm:px-4 max-sm:py-1';
+    // Layout: `.clist` in globals.css. Under 64rem the rows stack as a grid (five columns don't fit at 768), so the table
+    // keeps its roles explicitly (D-117 (2)).
     results = (
       <>
         <Card className={cn(loading && 'opacity-60')} aria-busy={loading || undefined}>
-          <table role="table" aria-labelledby="campaigns-caption" className="w-full border-collapse">
-            <thead role="rowgroup" className="max-sm:hidden">
-              <tr role="row" className="border-b border-border text-sm text-muted-foreground [&>th]:bg-muted [&>th:first-child]:rounded-tl-lg [&>th:last-child]:rounded-tr-lg">
-                <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
+          <table role="table" aria-labelledby="campaigns-caption" className="clist w-full border-collapse">
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-border text-sm text-muted-foreground">
+                <th role="columnheader" scope="col">
                   Name
                 </th>
-                <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
+                <th role="columnheader" scope="col">
                   Status
                 </th>
-                <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
+                <th role="columnheader" scope="col">
                   Created
                 </th>
-                <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
+                <th role="columnheader" scope="col">
                   Sent
                 </th>
-                <th role="columnheader" scope="col" className={th}>
+                <th role="columnheader" scope="col">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -265,9 +254,10 @@ export function CampaignsPage() {
                 <tr
                   role="row"
                   key={c.id}
-                  className="border-b border-border align-baseline last:border-b-0 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:py-3"
+                  className="border-b border-border last:border-b-0"
                 >
-                  <th role="rowheader" scope="row" className={cn(th, 'font-semibold sm:min-w-52')}>
+                  <th role="rowheader" scope="row">
+                    <CampaignStamp id={c.id} cancelled={c.status === 'sent'} />
                     <Link
                       to={`/campaigns/${c.id}`}
                       className="text-foreground underline decoration-input underline-offset-[0.2em] transition-colors duration-(--dur-micro) hover:text-primary hover:decoration-primary"
@@ -282,17 +272,17 @@ export function CampaignsPage() {
                       </span>
                     )}
                   </th>
-                  <td role="cell" className={cn(th, 'max-sm:col-start-2 max-sm:row-start-1')}>
+                  <td role="cell">
                     <StatusBadge status={c.status} problems={c.problems} stopping={c.stopping} />
                   </td>
-                  <td role="cell" className={cn(th, 'text-sm text-muted-foreground max-sm:col-span-2')}>
+                  <td role="cell" className="text-sm text-muted-foreground">
                     <Prefix>Created </Prefix>
                     {sgt(c.createdAt)}
                   </td>
-                  <td role="cell" className={cn(th, 'text-sm text-muted-foreground max-sm:col-span-2')}>
+                  <td role="cell" className="text-sm text-muted-foreground">
                     <SentCell c={c} />
                   </td>
-                  <td role="cell" className={cn(th, 'w-px text-right max-sm:col-span-2 max-sm:pt-1 max-sm:text-left')}>
+                  <td role="cell">
                     <CampaignActions campaign={c} onDeleted={(name) => onDeleted(name, data.items.length)} />
                   </td>
                 </tr>
@@ -333,60 +323,74 @@ export function CampaignsPage() {
     );
   }
 
-  return (
-    <Page title="Campaigns" action={!firstUse && createAction}>
-      {data && !firstUse && (
-        <form
-          role="search"
-          className="mb-4 grid gap-4 sm:grid-cols-[minmax(0,24rem)_minmax(0,14rem)_minmax(0,16rem)]"
-          onSubmit={(e) => (e.preventDefault(), update({ q: search }))}
-        >
-          <div>
-            <Label htmlFor="campaign-search" className="mb-1 text-sm font-normal text-muted-foreground">
-              Search by campaign name
-            </Label>
-            <Input id="campaign-search" type="search" ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <div>
-            <Label htmlFor="campaign-status" className="mb-1 text-sm font-normal text-muted-foreground">
-              Status
-            </Label>
-            <NativeSelect id="campaign-status" value={status} onChange={(e) => update({ status: e.target.value })}>
-              {FILTERS.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div>
-            <Label htmlFor="campaign-sort" className="mb-1 text-sm font-normal text-muted-foreground">
-              Sort by
-            </Label>
-            <NativeSelect id="campaign-sort" value={sort} onChange={(e) => update({ sort: e.target.value })}>
-              {CAMPAIGN_SORTS.map((s) => (
-                <option key={s} value={s}>
-                  {SORT_LABEL[s]}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        </form>
-      )}
+  const tools = data && !firstUse && (
+    <form
+      role="search"
+      className="grid gap-4 sm:grid-cols-[minmax(0,24rem)_minmax(0,14rem)_minmax(0,16rem)]"
+      onSubmit={(e) => (e.preventDefault(), update({ q: search }))}
+    >
+      <div>
+        <Label htmlFor="campaign-search" className="mb-1 text-sm font-normal">
+          Search by campaign name
+        </Label>
+        <Input id="campaign-search" type="search" ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
+      <div>
+        <Label htmlFor="campaign-status" className="mb-1 text-sm font-normal">
+          Status
+        </Label>
+        <NativeSelect id="campaign-status" value={status} onChange={(e) => update({ status: e.target.value })}>
+          {FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+      <div>
+        <Label htmlFor="campaign-sort" className="mb-1 text-sm font-normal">
+          Sort by
+        </Label>
+        <NativeSelect id="campaign-sort" value={sort} onChange={(e) => update({ sort: e.target.value })}>
+          {CAMPAIGN_SORTS.map((s) => (
+            <option key={s} value={s}>
+              {SORT_LABEL[s]}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+    </form>
+  );
+  const note = (
+    <>
       {deleted && (
-        <p role="status" tabIndex={-1} ref={deletedRef} className="mb-2 flex items-center gap-2 font-semibold text-success">
+        <p role="status" tabIndex={-1} ref={deletedRef} className="mb-2 flex items-center gap-2 font-semibold">
           <CheckIcon className="size-4" aria-hidden="true" />
           Deleted {deleted}.
         </p>
       )}
       {/* The status line stays one element, so it's heard; with no results it's the note (list.html #nomatch). */}
-      <div className={noMatch ? alertVariants({ variant: 'info' }) : 'mb-2'}>
+      <div className={noMatch ? alertVariants({ variant: 'info' }) : 'pb-2'}>
         {noMatch && <InfoIcon aria-hidden="true" />}
         <div className="col-start-2">
           {status_}
           {noMatch && clear}
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <Page
+      title="Campaigns"
+      action={!firstUse && createAction}
+      field="marigold"
+      full={!!firstUse}
+      tools={tools}
+      note={note}
+      // With no results there is no table to lean on, so he stands on the field's own edge (and goes when it's narrow).
+      postie={<i className={cn('postie', firstUse ? 'postie--parcel' : 'postie--lean', noMatch && '-bottom-10 max-[52rem]:hidden')} />}
+    >
       {results}
       <CreateCampaignDialog
         open={creating}

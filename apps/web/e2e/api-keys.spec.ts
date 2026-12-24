@@ -82,6 +82,12 @@ test('full: the list, its badges, Last used, the 30-day note, and the nav', asyn
   await expect(page.getByRole('button', { name: 'Edit contacts for Vaccination receipts' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete Old receipts integration' })).toBeVisible();
   await axe(page);
+  // The warning stops at least 16 px short of the postie, wherever they are side by side.
+  for (const width of [1920, 1280, 1216, 1215, 960, 959, 840, 832, 831, 768, 640, 639, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [a, p] = [(await page.locator('[data-slot=alert]').boundingBox())!, (await page.locator('.postie').boundingBox())!];
+    expect(Math.max(p.x - a.x - a.width, p.y - a.y - a.height), `${width}`).toBeGreaterThanOrEqual(16);
+  }
   await shot(page, 'full');
   await page.emulateMedia({ forcedColors: 'active' });
   await shot(page, 'full-forced');
@@ -201,6 +207,42 @@ test('the key shown once: copy, Done gated by the tick, Escape does nothing, the
   await expect(page.getByRole('button', { name: 'Create an API key' })).toBeFocused();
   await expect(page.getByRole('table', { name: 'Your API keys' }).getByRole('row')).toHaveCount(6);
   expect(await page.content(), 'the whole key is nowhere on the page after Done').not.toContain(KEY.slice(20));
+});
+
+// The empty page's layout goes as the first key arrives (S-170): the dialog showing that key must stay.
+test('the first key: shown once over the new list, then focus on the heading; deleting it brings the empty page back', async ({ page }) => {
+  await keysPage(page, []);
+  await page.getByRole('button', { name: 'Create an API key' }).click();
+  const form = page.getByRole('dialog', { name: 'Create an API key' });
+  await form.getByRole('textbox', { name: 'Label' }).fill('Clinic appointments system, production');
+  await form.getByRole('textbox', { name: 'Contacts' }).fill('it-ops@example.gov.sg');
+  await form.getByRole('button', { name: 'Create key' }).click();
+  const sheet = page.getByRole('alertdialog', { name: 'Copy your new API key' });
+  await expect(sheet.getByRole('textbox', { name: 'API key' })).toHaveValue(KEY);
+  await expect(sheet.getByRole('button', { name: 'Copy key' })).toBeFocused();
+  await sheet.getByRole('checkbox').check();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('table', { name: 'Your API keys' }).getByRole('row')).toHaveCount(2);
+  await expect(heading(page)).toBeFocused();
+
+  await page.getByRole('button', { name: /^Delete Clinic/ }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete key' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'No API keys yet' })).toBeVisible();
+  await expect(heading(page)).toBeFocused();
+});
+
+test('long labels and contacts never scroll the page sideways; at 768 the rows stack', async ({ page }) => {
+  await keysPage(page, [{ ...KEYS[0]!, label: 'Appointments '.repeat(5).trim(), notificationContacts: ['clinic.appointments.support.team@agency.example.gov.sg'] }, ...KEYS.slice(1)]);
+  await expect(page.getByRole('table', { name: 'Your API keys' }).getByRole('row')).toHaveCount(5);
+  for (const width of [1280, 1024, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}`).toBe(width);
+    const card = page.locator('[data-slot=card]');
+    expect(await card.evaluate((c) => c.scrollWidth - c.clientWidth), `the table fits its card at ${width}`).toBe(0);
+  }
+  await expect(page.getByRole('table', { name: 'Your API keys' }).getByRole('row')).toHaveCount(4); // no column heads
+  await expect(page.getByRole('button', { name: 'Delete Old receipts integration' })).toBeInViewport();
+  await axe(page);
 });
 
 test('copy failed: the key is selected and the page says how to copy it', async ({ page }) => {

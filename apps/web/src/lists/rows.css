@@ -1,0 +1,81 @@
+/* Mailing lists, one list and API keys on their field (ux/redesign/flourish/BUILD.md, S-170). Imported by those lazy
+   pages only, so none of it is in the home page's stylesheet. */
+@layer components {
+  /* The rows of `.clist` (globals.css) without its stamp: 64 px, and under 64rem each row stacks: the name, then its values
+     in two columns, or one under 40rem. */
+  .rows :is(th, td) { padding: 0.5rem 1rem; text-align: left; }
+  .rows thead th { background: var(--muted); font-weight: 400; }
+  .rows thead th:first-child { border-top-left-radius: 5px; }
+  .rows thead th:last-child { border-top-right-radius: 5px; }
+  .rows tbody th { min-width: 11rem; font-weight: 600; overflow-wrap: anywhere; }
+  .rows tbody tr { height: 4rem; }
+  .rows .num, .rows .acts { text-align: right; white-space: nowrap; }
+  .rows .acts > * { vertical-align: middle; }
+  .rows .mails { min-width: 11rem; overflow-wrap: anywhere; }
+  @media (64rem <= width < 80rem) {
+    .rows :is(th, td), .list-table :is(th, td):not(:first-child) { padding-inline: 0.625rem; }
+  }
+  @media (width >= 80rem) {
+    .rows :is(th, td) { padding-inline: 1.5rem; }
+  }
+  @media (width < 64rem) {
+    .rows thead { display: none; }
+    .rows tbody tr { display: grid; height: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: 0.75rem; }
+    .rows :is(th, td) { padding-block: 0.125rem; overflow-wrap: anywhere; }
+    .rows tbody th { grid-column: 1 / -1; }
+    .rows tbody th, .rows .mails { min-width: 0; }
+    .rows .num { text-align: left; }
+    /* A row's buttons: beside its name, then under everything when it's narrow. */
+    .rows tbody th:has(~ .acts) { grid-column: 1; }
+    .rows .acts { grid-area: 1 / 2; }
+  }
+  @media (width < 40rem) {
+    .rows .acts { text-align: left; }
+    .rows tbody tr { grid-template-columns: minmax(0, 1fr); }
+    .rows .acts { grid-area: auto; padding-top: 0.5rem; }
+  }
+
+  /* The postie at the card index, beside the search. Its size on an empty page is `.stock--full`'s. */
+  .postie--index { width: 15rem; }
+  /* API keys: the postie at an old computer. */
+  .postie--computer { aspect-ratio: 163 / 126; background: url("../assets/postie/computer.svg") center / contain no-repeat; }
+  @media (width >= 40rem) { .stock--full .postie--computer { max-width: 43%; } }
+  @media (52rem <= width < 76rem) { .stock:not(.stock--full) .postie--computer { right: 2rem; } }
+  /* It is wider than the other poses, so the warning beside it stops sooner. */
+  @media (width >= 52rem) { .stock--postie:has(> .postie--computer) > .stock__tools { padding-right: 13rem; } }
+  @media (width >= 76rem) { .stock--postie:has(> .postie--computer) > .stock__tools { padding-right: 18.5rem; } }
+  .lists-first h2 { max-width: 20ch; }
+
+  /* One list: who is on it on a sheet of card, and the facts beside it, both climbing onto the field. */
+  .list-cols { display: grid; align-items: start; gap: 1.5rem; }
+  .list-people { min-width: 0; padding: 0.5rem 1.5rem 1.5rem; }
+  .list-table { margin-inline: -1.5rem; overflow-x: auto; border-block: 1px solid var(--border); }
+  .list-table :is(th, td) { padding: 0.75rem 1rem; }
+  .list-table :is(th, td):first-child { padding-left: 1.5rem; }
+  .list-facts { display: grid; gap: 1.5rem; padding: 1.5rem; }
+  .list-facts > div { display: grid; align-content: start; justify-items: start; gap: 0.5rem; min-width: 0; }
+  .list-facts [data-variant="ghost"] { margin-left: -0.75rem; }
+  .list-page small { letter-spacing: normal; }
+  /* Flex, so "recipients" on a line of its own has its own line height, not the number's. */
+  .list-count { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }
+  .list-long { overflow-wrap: anywhere; }
+  @media (width >= 40rem) {
+    .list-table tbody th { min-width: 13rem; }
+    .list-table .list-long { min-width: 8rem; }
+    .list-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (width >= 64rem) {
+    .list-cols--two { grid-template-columns: minmax(0, 1fr) 19rem; }
+    .list-cols--two > .list-facts { grid-area: 1 / 2; grid-template-columns: minmax(0, 1fr); }
+    .list-cols--two > .list-people { grid-area: 1 / 1; }
+  }
+  @media (width < 40rem) {
+    /* The count needs the postie's room. */
+    .list-page .postie { display: none; }
+    .list-page .stock--postie > .stock__note { min-height: 0; padding-right: 0; }
+    .list-people { padding-inline: 1rem; }
+    .list-table { margin-inline: -1rem; }
+    .list-table tr { padding: 0.75rem 1rem; }
+    .list-table :is(th, td), .list-table :is(th, td):first-child { padding: 0; }
+  }
+}

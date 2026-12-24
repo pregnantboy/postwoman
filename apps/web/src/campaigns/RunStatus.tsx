@@ -1,25 +1,27 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { reportFilename, type CampaignRunStatus, type EmailPreview, type LastTest } from '@postwoman/contracts';
-import { ArrowLeftIcon, CircleCheckIcon, InfoIcon, OctagonPauseIcon, RefreshCwIcon, SendIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleCheckIcon, InfoIcon, OctagonPauseIcon, RefreshCwIcon, SendIcon, SquareIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { api, clock } from '../api.js';
 import { useSignedIn } from '../auth/RequireSession.js';
 import { useSiteLinks } from '../contact.js';
-import { PageHeading } from '../shell.js';
+import hold from '../assets/postie/hold.svg?url';
+import lean from '../assets/postie/lean.svg?url';
+import { COLUMN, type Field } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
-import { Ride } from './Ride.js';
+import { EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { Parked, Progress, Ride } from './Ride.js';
 import { RETENTION_WORDS } from './retention.js';
 import { dayWords } from './Singpass.js';
 import { Opened } from './Opened.js';
 import { Letter } from './Preview.js';
-import { TitleWithRename } from './RenameDialog.js';
 import { Retry } from './Retry.js';
 import { ResumeDialog, StopDialog, type ControlOutcome } from './RunControl.js';
 import type { LateNote } from './Scheduled.js';
+import { StatusField } from './StatusField.js';
 
 // The read-only page after Send (S-051 minimal status, D-098 (2), D-102; mockups/campaign-page.html 9a-9f,
 // components.md RunStatus, accessibility.md "Send and status"). Counts are the run status API's
@@ -68,6 +70,16 @@ export function lookOf(r: CampaignRunStatus) {
   if (phase === 'stopped') return { variant: 'warning' as const, Icon: SquareIcon, word: 'Stopped' };
   if (phase === 'halting' || phase === 'halted') return { variant: 'warning' as const, Icon: OctagonPauseIcon, word: 'Halted' };
   return r.problems ? { variant: 'warning' as const, Icon: TriangleAlertIcon, word: 'Sent with problems' } : { variant: 'success' as const, Icon: CircleCheckIcon, word: 'Sent' };
+}
+
+/**
+ * The field's colour (flourish/BUILD.md): coral until the run finishes, then green, or marigold with problems, since
+ * green would read as success (D-110 (3a)). Marigold too when nobody was left, as nothing was sent, and before the first
+ * answer, as the page loads on it.
+ */
+export function fieldOf(r: CampaignRunStatus | null): Field {
+  if (!r || (r.status === 'done' && (r.problems || phaseOf(r) === 'none'))) return 'marigold';
+  return r.status === 'done' ? 'green' : 'coral';
 }
 
 /**
@@ -248,6 +260,7 @@ export function RunStatusPage() {
     if (late) announce(late === 'cancel' ? 'Sending started before your cancel reached us.' : 'Sending started before your new time reached us.');
   }, [run, state, late, announce]);
   const held = phase !== null && HELD.has(phase);
+  const finished = phase === 'sent' || phase === 'none';
   const deleted = run?.report.deletedAt ?? null;
   const reportOk = !deleted && (phase === 'sent' || phase === 'stopped' || phase === 'halting' || phase === 'halted');
   const list = review?.listId != null;
@@ -307,155 +320,151 @@ export function RunStatusPage() {
 
   return (
     <>
-      <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
-        <ArrowLeftIcon className="size-4" aria-hidden="true" />
-        Back to campaigns
-      </Link>
-      <div className="mt-3 mb-6">
-        <TitleWithRename>
-          <PageHeading>{draft.name}</PageHeading>
-        </TitleWithRename>
-      </div>
-
-      {!run && !failedAt && <p className="mb-8 text-muted-foreground">Loading sending status…</p>}
-      {/* status.html: the postmarked envelope, the result, the counts and what was sent; the details on the right. */}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 space-y-8">
-          {(run || failedAt) && (
-            <section aria-label="What you sent">
-              <Envelope className="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-center">
-                <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo || draft.officerEmail} />
-                {phase === 'none' ? (
-                  <dl className="m-0 min-w-0">
-                    <dt className="text-sm text-ink-soft">To</dt>
-                    <dd className="m-0">
-                      <strong className="block text-5xl leading-none font-bold tracking-tight max-sm:text-4xl">Nobody</strong>{' '}
-                      <span className="mt-2 block border-t border-brand-kraft-rule pt-2 text-ink-soft">{review?.filename ? `${review.filename}, nobody left to send to` : 'Nobody left to send to'}</span>
-                    </dd>
-                  </dl>
-                ) : (
-                  <EnvelopeTo size="page" count={r && run.status !== 'materialising' ? r.total : (review?.counts.willReceive ?? 0)}>
-                    {/* No file name (the review didn't load): no "from" line rather than a placeholder. */}
-                    {review?.filename && (list ? `from the list ${review.filename}` : `from ${review.filename}`)}
-                  </EnvelopeTo>
-                )}
-                {run && look && (
-                  <Postmark tone={look.variant === 'warning' ? 'warn' : look.variant === 'success' ? 'ok' : 'live'} title={look.word}>
-                    {/* When: the start while Starting or Sending ("from" while Sending), the Stop or halt, or the finish once done. */}
-                    <span>
-                      {day(postmarkAt(run, phase!))}
-                      <br />
-                      {phase === 'sending' ? 'from ' : ''}
-                      {clock(Date.parse(postmarkAt(run, phase!)))} SGT
-                    </span>
-                  </Postmark>
-                )}
-              </Envelope>
+      <StatusField field={fieldOf(run)} held={finished}>
+        {!run && !failedAt && <p className="mt-6 text-muted-foreground">Loading sending status…</p>}
+        {(run || failedAt) && (
+          <section aria-label="What you sent" className="run__sent">
+            {/* Finished: a letter the postie holds up. He laughs only when all is well; else he leans on it (BUILD.md). */}
+            {finished && (phase === 'sent' && !run?.problems ? <img src={hold} alt="" className="run__postie" /> : <img src={lean} alt="" className="run__postie run__postie--lean" />)}
+            <div className={finished ? 'run__facts paper' : 'run__facts'}>
+              {phase === 'none' ? (
+                <dl className="m-0 min-w-0">
+                  <dt className="text-sm text-ink-soft">To</dt>
+                  <dd className="m-0">
+                    <strong className="run__count block font-bold">Nobody</strong>{' '}
+                    <span className="mt-1 block text-ink-soft">{review?.filename ? `${review.filename}, nobody left to send to` : 'Nobody left to send to'}</span>
+                  </dd>
+                </dl>
+              ) : (
+                <EnvelopeTo size="page" count={r && run.status !== 'materialising' ? r.total : (review?.counts.willReceive ?? 0)}>
+                  {/* No file name (the review didn't load): no "from" line rather than a placeholder. */}
+                  {review?.filename && (list ? `from the list ${review.filename}` : `from ${review.filename}`)}
+                </EnvelopeTo>
+              )}
+              <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo || draft.officerEmail} />
+              {run && look && (
+                <Postmark tone={look.variant === 'warning' ? 'warn' : look.variant === 'success' ? 'ok' : 'live'} title={look.word} campaignId={draft.id} cancelled={finished}>
+                  {/* When: the start while Starting or Sending ("from" while Sending), the Stop or halt, or the finish once done. */}
+                  <span>
+                    {day(postmarkAt(run, phase!))}
+                    <br />
+                    {phase === 'sending' ? 'from ' : ''}
+                    {clock(Date.parse(postmarkAt(run, phase!)))} SGT
+                  </span>
+                </Postmark>
+              )}
               {draft.singpass?.openUntil && (
                 // UX-73 `sent`: the last full day (D-184 (3)); the nightly job expires them the night after (ADR 0006 §7).
-                <p className="mt-3 mb-0">
+                <p className="run__until m-0 text-sm">
                   <strong>Can be opened until the end of {dayWords(draft.singpass.openUntil)}</strong>, {RETENTION_WORDS[draft.singpass.retentionDays]} after sending started. Then each message is deleted.
                 </p>
               )}
-            </section>
-          )}
-          {!run && failedAt && <SyncLine run={null} phase={null} failedAt={failedAt} refreshing={refreshing} refresh={() => refreshNow(true)} />}
+            </div>
+          </section>
+        )}
 
-          {run && r && (
-            <section aria-labelledby="run-h" className="space-y-2">
-              {late && (
-                <Alert variant="info" id="run-late" tabIndex={-1}>
-                  <InfoIcon aria-hidden="true" />
-                  <AlertDescription>
-                    <p>
-                      {late === 'cancel'
-                        ? "Sending started before your cancel reached us, so the schedule wasn't cancelled. You can stop sending once it's under way."
-                        : "Sending started before your new time reached us, so it's sending now. You can stop sending once it's under way."}
-                    </p>
-                  </AlertDescription>
-                </Alert>
-              )}
-              <h2 id="run-h" tabIndex={-1} className="text-sheet">
-                {heading(run)}
-              </h2>
-              {noReply && (
-                <Alert variant="info" id="run-noreply" tabIndex={-1}>
-                  <InfoIcon aria-hidden="true" />
-                  <AlertDescription>
-                    <p>We didn't hear back. Check the status below before trying again.</p>
-                  </AlertDescription>
-                </Alert>
-              )}
-              {phase === 'starting' && (
-                <>
-                  <p>Sending begins in a few seconds. You can leave this page.</p>
-                  {Date.parse(run.asOf) - Date.parse(run.startedAt) > SLOW_START_MS && (
-                    <p>
-                      This is taking longer than usual. You don't need to do anything, and nobody gets the email twice. If it's still starting at{' '}
-                      {clock(Date.parse(run.startedAt) + 15 * 60_000)} SGT, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
-                    </p>
-                  )}
-                </>
-              )}
-              {phase === 'sending' && (
-                <>
-                  {/* S-064: the postie rides the bar only while it's true: sending, the last refresh worked, no dialog over it. */}
-                  <Ride value={r.done} max={r.total} moving={!failedAt && dialog === null} label={`${n(r.done)} of ${n(r.total)} done`} />
-                  <p>You can leave this page. Sending carries on.</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-3">
-                    <Button type="button" variant="outline" onClick={() => open('stop')}>
-                      <SquareIcon aria-hidden="true" />
-                      Stop sending
-                    </Button>
-                  </div>
-                </>
-              )}
-              {phase === 'stopping' && <p>No new emails go out. Emails already handed over finish in a few seconds.</p>}
-              {(phase === 'halting' || phase === 'halted') && run.halt && (
-                <>
+        {run && r && (
+          <section aria-labelledby="run-h" className={held ? 'run__status run__status--parked' : 'run__status'}>
+            {late && (
+              <Alert variant="info" id="run-late" tabIndex={-1}>
+                <InfoIcon aria-hidden="true" />
+                <AlertDescription>
                   <p>
-                    {n(run.halt.hardBounces)} of the first {n(run.halt.sent)} emails bounced. That usually means old or mistyped addresses.
+                    {late === 'cancel'
+                      ? "Sending started before your cancel reached us, so the schedule wasn't cancelled. You can stop sending once it's under way."
+                      : "Sending started before your new time reached us, so it's sending now. You can stop sending once it's under way."}
                   </p>
-                  {!deleted && (
-                    <Alert variant="warning">
-                      <TriangleAlertIcon aria-hidden="true" />
-                      <AlertDescription>
-                        <p className="font-semibold">What to do next</p>
-                        <ol className="mt-1 list-decimal space-y-1 pl-5">
-                          <li>Download the report and filter Status for Bounced.</li>
-                          <li>If the rest of your file is right, resume. Bounced addresses are skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.</li>
-                        </ol>
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </>
-              )}
-              {reportOk && (
-                <>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-                    {phase === 'stopped' && resumeButton('default')}
-                    {download}
-                    {phase === 'sent' && <Retry run={run} onDone={settled} focusAfter={takeFocus} />}
-                    {(phase === 'halting' || phase === 'halted') && resumeButton('outline')}
-                  </div>
-                  {run.report.until && <p className="text-sm text-muted-foreground">Available until {day(run.report.until)}</p>}
-                  {downloading && (
-                    <p className="flex items-start gap-2 text-sm">
-                      <CircleCheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-                      <span>Downloading {downloading}. A large file can take a minute.</span>
-                    </p>
-                  )}
-                </>
-              )}
-              {deleted && (
-                <p className="text-sm text-muted-foreground">The report and recipient details were deleted on {day(deleted)}, 30 days after sending. The counts below stay.</p>
-              )}
-              {/* UX-75 9d: everyone sent, so the postie has stopped at the end of the full bar (the still). */}
-              {phase === 'sent' && r.sentTo === r.total && <Ride value={r.total} max={r.total} moving={false} label={`${n(r.total)} of ${n(r.total)} done`} />}
-              {phase === 'none' && <p>Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>}
-              <SyncLine run={run} phase={phase} failedAt={failedAt} refreshing={refreshing} refresh={() => refreshNow(true)} />
-            </section>
-          )}
+                </AlertDescription>
+              </Alert>
+            )}
+            <h2 id="run-h" tabIndex={-1} className={finished ? 'text-hero' : 'text-sheet'}>
+              {heading(run)}
+            </h2>
+            {noReply && (
+              <Alert variant="info" id="run-noreply" tabIndex={-1}>
+                <InfoIcon aria-hidden="true" />
+                <AlertDescription>
+                  <p>We didn't hear back. Check the status below before trying again.</p>
+                </AlertDescription>
+              </Alert>
+            )}
+            {phase === 'starting' && (
+              <>
+                <p>Sending begins in a few seconds. You can leave this page.</p>
+                {Date.parse(run.asOf) - Date.parse(run.startedAt) > SLOW_START_MS && (
+                  <p>
+                    This is taking longer than usual. You don't need to do anything, and nobody gets the email twice. If it's still starting at{' '}
+                    {clock(Date.parse(run.startedAt) + 15 * 60_000)} SGT, {contactUrl ? <a href={contactUrl}>contact us</a> : 'contact us'}.
+                  </p>
+                )}
+              </>
+            )}
+            {phase === 'starting' && <Ride value={0} max={r.total} />}
+            {/* S-064: the postie rides the bar only while it's true: sending, the last refresh worked, no dialog over it. */}
+            {phase === 'sending' && <Ride value={r.done} max={r.total} moving={!failedAt && dialog === null} label={`${n(r.done)} of ${n(r.total)} done`} />}
+            {phase === 'stopping' && <p>No new emails go out. Emails already handed over finish in a few seconds.</p>}
+            {(phase === 'halting' || phase === 'halted') && run.halt && (
+              <>
+                <p>
+                  {n(run.halt.hardBounces)} of the first {n(run.halt.sent)} emails bounced. That usually means old or mistyped addresses.
+                </p>
+                {!deleted && (
+                  <Alert variant="warning">
+                    <TriangleAlertIcon aria-hidden="true" />
+                    <AlertDescription>
+                      <p className="font-semibold">What to do next</p>
+                      <ol className="mt-1 list-decimal space-y-1 pl-5">
+                        <li>Download the report and filter Status for Bounced.</li>
+                        <li>If the rest of your file is right, resume. Bounced addresses are skipped. If not, leave this campaign stopped and send a new campaign with a corrected file.</li>
+                      </ol>
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </>
+            )}
+            {reportOk && (
+              <>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {phase === 'stopped' && resumeButton('default')}
+                  {download}
+                  {phase === 'sent' && <Retry run={run} onDone={settled} focusAfter={takeFocus} />}
+                  {(phase === 'halting' || phase === 'halted') && resumeButton('outline')}
+                </div>
+                {run.report.until && <p className="text-sm text-muted-foreground">Available until {day(run.report.until)}</p>}
+                {downloading && (
+                  <p className="flex items-start gap-2 text-sm">
+                    <CircleCheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">Downloading {downloading}. A large file can take a minute.</span>
+                  </p>
+                )}
+              </>
+            )}
+            {deleted && (
+              <p className="text-sm text-muted-foreground">The report and recipient details were deleted on {day(deleted)}, 30 days after sending. The counts below stay.</p>
+            )}
+            {phase === 'none' && <p>Everyone unsubscribed or bounced before sending started, so nothing was sent.</p>}
+            {held && <Parked />}
+          </section>
+        )}
+        {/* UX-75 9d: everyone sent, so the bar is full. The postie is off his bicycle and holds the letter. */}
+        {phase === 'sent' && r?.sentTo === r?.total && <Progress value={r!.total} max={r!.total} label={`${n(r!.total)} of ${n(r!.total)} done`} />}
+      </StatusField>
+
+      {/* On the paper under the field: what goes with the bar, the counts and what was sent; the details on the right. */}
+      <div className={`${COLUMN} grid items-start gap-8 pt-5 pb-16 lg:grid-cols-[minmax(0,1fr)_300px]`}>
+        <div className="min-w-0 space-y-8">
+          <div className="mb-4 space-y-2 empty:hidden">
+            {phase === 'sending' && (
+              <>
+                <p>You can leave this page. Sending carries on.</p>
+                <Button type="button" variant="outline" onClick={() => open('stop')}>
+                  <SquareIcon aria-hidden="true" />
+                  Stop sending
+                </Button>
+              </>
+            )}
+            <SyncLine run={run} phase={phase} failedAt={failedAt} refreshing={refreshing} refresh={() => refreshNow(true)} />
+          </div>
 
           {run && r && (phase === 'sending' || phase === 'sent' || held) && (
             <div className="space-y-4">
@@ -539,9 +548,9 @@ export function RunStatusPage() {
           <SentLetter deleted={!!deleted} />
         </div>
 
-        <aside aria-label="Details" className="space-y-4 lg:sticky lg:top-4">
+        <aside aria-label="Details" className="grid justify-items-start gap-4 lg:sticky lg:top-4">
           {run && (
-            <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft">
+            <dl className="m-0 grid w-full grid-cols-[6rem_minmax(0,1fr)] [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft">
               <dt>Started</dt>
               <dd>{dateTime(run.startedAt)} SGT</dd>
               {held && (

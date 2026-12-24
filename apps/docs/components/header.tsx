@@ -2,7 +2,7 @@
 import { useDocsLayout } from 'fumadocs-ui/layouts/docs';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { Mark } from '@/components/chrome';
+import { Logo } from '@/components/chrome';
 
 // slots.header, phones only (UX-73 docs/README.md §3): Fumadocs' header with a labelled Menu button instead of a bare
 // panel icon, and static rather than sticky (2.4.11).
@@ -25,12 +25,11 @@ export function PhoneHeader(props: ComponentProps<'header'>) {
   );
 }
 
-/** nav.title: the mark, Postman, a hairline, Guide. Links to the guide home. */
+/** nav.title: the logo, a hairline, Guide. Links to the guide home. */
 export function NavTitle(props: ComponentProps<'a'>) {
   return (
     <Link href="/" {...props} className="pw-title">
-      <Mark />
-      Postman
+      <Logo />
       <span className="pw-title__guide">Guide</span>
     </Link>
   );

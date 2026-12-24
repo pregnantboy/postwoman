@@ -166,8 +166,8 @@ describe('/unsubscribe (S-070)', () => {
     expect([sheet.status, sheet.headers.get('content-type'), sheet.headers.get('cache-control')]).toEqual([200, 'text/css; charset=utf-8', 'public, max-age=31536000, immutable']);
     const body = await sheet.text();
     expect(body).not.toMatch(/Bricolage|data:/); // system fonts; textures same-origin (D-147, img-src 'self')
-    for (const svg of ['fibre', 'grain']) {
-      expect(body).toContain(`/unsubscribe/${svg}.svg`);
+    for (const svg of ['fibre', 'grain', 'logo', 'logo-white']) {
+      expect(svg.startsWith('logo') ? html : body).toContain(`/unsubscribe/${svg}.svg`);
       const res = await fetch(`${base}/unsubscribe/${svg}.svg`);
       expect([res.status, res.headers.get('content-type'), res.headers.get('cache-control')]).toEqual([200, 'image/svg+xml', 'public, max-age=86400']);
     }

@@ -1,0 +1,10 @@
+# Checked false positives, by exact commit and line (pnpm secrets:scan). Anything new still fails the scan.
+# Known-answer vectors for the protected-email crypto, from made-up passwords.
+cf19bd541c658290e0c8b6ffc43dfb0843ae9cfc:packages/crypto-protected/src/index.test.ts:generic-api-key:12
+cf19bd541c658290e0c8b6ffc43dfb0843ae9cfc:packages/crypto-protected/src/index.test.ts:generic-api-key:17
+cf19bd541c658290e0c8b6ffc43dfb0843ae9cfc:packages/crypto-protected/src/index.test.ts:generic-api-key:22
+cf19bd541c658290e0c8b6ffc43dfb0843ae9cfc:packages/crypto-protected/src/index.test.ts:generic-api-key:57
+# A made-up sample API key, in the API keys mockup and its browser test.
+363609c26af53b18a34f3d2061a41699b4c2743f:apps/web/e2e/api-keys.spec.ts:generic-api-key:15
+a6810c72159b67ad868e09126d48f5d8f5f343e0:apps/web/e2e/api-keys.spec.ts:generic-api-key:14
+585fd02ce1d1217f24f04220c8eca1026337dc43:docs/rewrite/ux/redesign/envelope/_gen/api_keys.py:generic-api-key:12

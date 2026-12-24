@@ -19,7 +19,7 @@ async function serve(page: Page, state: PageState, extra: { sender?: string | nu
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.route('**/unsubscribe/page.css*', (r) => r.fulfill({ contentType: 'text/css', body: asset('page.css') }));
-  for (const svg of ['fibre', 'grain']) await page.route(`**/unsubscribe/${svg}.svg`, (r) => r.fulfill({ contentType: 'image/svg+xml', body: asset(`${svg}.svg`) }));
+  for (const svg of ['fibre', 'grain', 'logo', 'logo-white']) await page.route(`**/unsubscribe/${svg}.svg`, (r) => r.fulfill({ contentType: 'image/svg+xml', body: asset(`${svg}.svg`) }));
   const html = (s: PageState) =>
     renderPage({ state: s, url: '/unsubscribe?t=tok', sender: 'sender' in extra ? extra.sender : 'Ministry of Health', reason: extra.reason, other: extra.other, links, css: '/unsubscribe/page.css?v=1' });
   await page.route('**/unsubscribe?t=tok', (r) =>
@@ -35,6 +35,7 @@ for (const state of STATES) {
     const errors = await serve(page, state, { reason, other: state === 'reason-failed' ? 'You email me twice a week.' : '' });
     await expect(page.locator('body')).toHaveAttribute('data-state', state);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect.poll(() => page.getByRole('img', { name: 'Postman' }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
     await axe(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.screenshot({ path: `${dir}/fe104-unsubscribe-${state}-1280.png`, fullPage: true });

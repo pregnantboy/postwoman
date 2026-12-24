@@ -54,12 +54,12 @@
 .rte-body .tiptap > * + * {
   margin-top: 1rem;
 }
+/* The citizen email's heading weight and sizes (packages/templating theme, D-143), so the officer writes what is sent. */
 .rte-body h1,
 .rte-body h2,
 .rte-body h4 {
-  font-weight: 600;
+  font-weight: 700;
 }
-/* The citizen email's heading sizes (packages/templating theme, D-143), so the officer writes what is sent. */
 .rte-body h1 {
   font-size: 1.75rem;
 }

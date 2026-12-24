@@ -323,7 +323,7 @@ export function RecipientsLine() {
     const t = state.target;
     if (t.deleted) return <span>Nobody yet.</span>;
     return (
-      <span className="rounded-full bg-brand-kraft px-3 py-0.5 [box-decoration-break:clone]">
+      <span className="inline-block max-w-full rounded-2xl bg-(--stock-leaf) px-3 py-0.5 break-words">
         {review && (
           <>
             <strong className="tabular-nums">
@@ -438,7 +438,7 @@ function Count({ ready }: { ready: ImportSummary }) {
   const c = review.counts;
   // Left out is in the review, once per screen (UX-68).
   return (
-    <span className="rounded-full bg-brand-kraft px-3 py-0.5 [box-decoration-break:clone]">
+    <span className="inline-block max-w-full rounded-2xl bg-(--stock-leaf) px-3 py-0.5 break-words">
       <strong className="tabular-nums">
         {n(c.willReceive)} {c.willReceive === 1 ? 'recipient' : 'recipients'}
       </strong>{' '}

@@ -22,7 +22,7 @@ async function serve(page: Page, state: UnlockState) {
   await page.route('**/p/assets/postie-*.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: file(`unlock/${new URL(r.request().url()).pathname.split('/').at(-1)}`) }));
   await page.route('**/email/**', (r) => r.fulfill({ contentType: 'image/png', body: Buffer.alloc(0) }));
   // The page's paper textures, which the api serves for both page families (same origin in AWS).
-  for (const svg of ['fibre', 'grain']) await page.route(`**/unsubscribe/${svg}.svg`, (r) => r.fulfill({ contentType: 'image/svg+xml', body: file(`unsubscribe/${svg}.svg`) }));
+  for (const svg of ['fibre', 'grain', 'logo', 'logo-white']) await page.route(`**/unsubscribe/${svg}.svg`, (r) => r.fulfill({ contentType: 'image/svg+xml', body: file(`unsubscribe/${svg}.svg`) }));
   await page.route('**/p?id=x', (r) =>
     r.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': unlockCsp('https://files.example.gov.sg', 'https://id.singpass.gov.sg') }, body: renderUnlockPage({ state, id: 'x' }, assets) }),
   );
@@ -35,6 +35,7 @@ for (const state of STATES) {
     const errors = await serve(page, state);
     await expect(page.locator('body')).toHaveAttribute('data-state', state);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect.poll(() => page.getByRole('img', { name: 'Postman' }).evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
     expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
     for (const w of [1280, 320]) {
       await page.setViewportSize({ width: w, height: 900 });

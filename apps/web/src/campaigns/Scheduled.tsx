@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { CampaignScheduled, ScheduleCancelled } from '@postwoman/contracts';
-import { ArrowLeftIcon, CalendarClockIcon, CircleAlertIcon, XIcon } from 'lucide-react';
+import { CalendarClockIcon, CircleAlertIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { api, ApiError, serverNow } from '../api.js';
-import { PageHeading } from '../shell.js';
+import { COLUMN } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
+import { Parked, Ride } from './Ride.js';
 import { ControlSheet, Failed, Primary } from './RunControl.js';
 import { SentLetter } from './RunStatus.js';
 import { dateBounds, inWords, runAt, scheduleIso, sgtClock, sgtDateTime, sgtDay, sgtInputs, timeError, timeProblem } from './when.js';
-import { TitleWithRename } from './RenameDialog.js';
+import { StatusField } from './StatusField.js';
 
 // A scheduled campaign's page (S-054; status.html scheduled, scheduled-list, reschedule, reschedule-past, cancel-confirm,
 // cancel-failed; SA-60 §4, §6). It reads the campaign, not the run: no run exists until the start (L16). Once the time
@@ -65,61 +66,56 @@ export function ScheduledPage() {
 
   return (
     <>
-      <Link to="/campaigns" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
-        <ArrowLeftIcon className="size-4" aria-hidden="true" />
-        Back to campaigns
-      </Link>
-      <div className="mt-3 mb-6">
-        <TitleWithRename>
-          <PageHeading>{draft.name}</PageHeading>
-        </TitleWithRename>
-      </div>
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 space-y-8">
-          <section aria-label="What you're sending">
-            <Envelope className="lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-center">
-              <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo || draft.officerEmail} />
-              <EnvelopeTo size="page" count={review?.counts.willReceive ?? 0} unit={list ? 'now' : undefined}>
-                {/* No file name (the review didn't load): no "from" line rather than a placeholder (as b3d9cb40). */}
-                {review?.filename && (list ? `from the list ${review.filename}, counted again at the start` : `from ${review.filename}`)}
-              </EnvelopeTo>
-              <Postmark tone="live" title={due ? 'Starting' : 'Scheduled'}>
-                <span>
-                  {sgtDay(at)}
-                  <br />
-                  {sgtClock(at)} SGT
-                </span>
-              </Postmark>
-            </Envelope>
-          </section>
+      {/* The Sending layout (BUILD.md); no side details: the postmark and the heading already say when (UX-66). */}
+      <StatusField field="coral">
+        <section aria-label="What you're sending" className="run__sent">
+          <div className="run__facts">
+            <EnvelopeTo size="page" count={review?.counts.willReceive ?? 0} unit={list ? 'now' : undefined}>
+              {/* No file name (the review didn't load): no "from" line rather than a placeholder (as b3d9cb40). */}
+              {review?.filename && (list ? `from the list ${review.filename}, counted again at the start` : `from ${review.filename}`)}
+            </EnvelopeTo>
+            <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo || draft.officerEmail} />
+            <Postmark tone="live" title={due ? 'Starting' : 'Scheduled'} campaignId={draft.id}>
+              <span>
+                {sgtDay(at)}
+                <br />
+                {sgtClock(at)} SGT
+              </span>
+            </Postmark>
+          </div>
+        </section>
 
-          <section aria-labelledby="run-h" className="space-y-3">
-            <h2 id="run-h" ref={headingRef} tabIndex={-1} className="text-sheet">
-              {due ? 'Starting…' : `Scheduled for ${sgtDateTime(at)} SGT`}
-            </h2>
-            {due ? (
+        <section aria-labelledby="run-h" className={due ? 'run__status' : 'run__status run__status--parked'}>
+          <h2 id="run-h" ref={headingRef} tabIndex={-1} className="text-sheet">
+            {due ? 'Starting…' : `Scheduled for ${sgtDateTime(at)} SGT`}
+          </h2>
+          {due ? (
+            <>
               <p>Sending begins in a few seconds. You can leave this page.</p>
-            ) : (
-              <>
-                <p>To edit the email, cancel the schedule first.</p>
-                <div className="flex flex-wrap gap-3">
-                  <Button type="button" variant="outline" onClick={() => setDialog('reschedule')}>
-                    <CalendarClockIcon aria-hidden="true" />
-                    Change time
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
-                    <XIcon aria-hidden="true" />
-                    Cancel schedule
-                  </Button>
-                </div>
-              </>
-            )}
-          </section>
-
+              <Ride value={0} max={0} />
+            </>
+          ) : (
+            <>
+              <p>To edit the email, cancel the schedule first.</p>
+              <div className="flex flex-wrap gap-3">
+                <Button type="button" variant="outline" onClick={() => setDialog('reschedule')}>
+                  <CalendarClockIcon aria-hidden="true" />
+                  Change time
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setDialog('cancel')}>
+                  <XIcon aria-hidden="true" />
+                  Cancel schedule
+                </Button>
+              </div>
+              <Parked />
+            </>
+          )}
+        </section>
+      </StatusField>
+      <div className={`${COLUMN} pt-8 pb-16`}>
+        <div className="lg:mr-[332px]">
           <SentLetter deleted={false} title="What you're sending" />
         </div>
-
-        {/* No side details: the postmark and the heading already say when (UX-66). */}
       </div>
       <RescheduleDialog open={dialog === 'reschedule'} at={at} onClose={() => setDialog(null)} actions={actions} />
       <CancelDialog open={dialog === 'cancel'} at={at} onClose={() => setDialog(null)} actions={actions} />
