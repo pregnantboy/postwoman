@@ -1,8 +1,9 @@
 # The demo's image (S-166, D-226 (1), SA-72 §9.2 option 1). Vercel passes no variables into container builds (D-225),
-# so the image is built here, where CI already holds the BullMQ Pro token, and Vercel only pulls it. Dockerfile.vercel
-# pins the digest: once CI passes for the same commit, the pin job commits the new digest to main and Vercel deploys it
-# (D-231). Owner steps: docs/vercel-demo.md.
-# - Only the pin job can write to the repo, and it never sees the BullMQ Pro token. Its push starts no workflow.
+# so the image is built here, where CI already holds the BullMQ Pro token, and Vercel only pulls it. Once CI
+# passes for the same commit, the deploy job puts the new digest in a copy of Dockerfile.vercel and deploys that copy
+# (D-240). Nothing is committed. Owner steps: docs/vercel-demo.md.
+# - No job can write to the repo, and the deploy job never sees the BullMQ Pro token.
+# - To roll back, re-run the deploy job of an older run.
 # - Runs only on a push to main, in the demo-image environment, which accepts main only. The registry's OIDC policy
 #   also matches only refs/heads/main of this repo.
 # - The token is a BuildKit secret (the Dockerfile's id=npm_token), never a build arg: provenance records build args,
@@ -12,8 +13,8 @@ name: Demo image
 on:
   push:
     branches: [main]
-    # D-227 (3): docs commits and the digest pin build no image.
-    paths-ignore: ['docs/**', '**/*.md', 'Dockerfile.vercel']
+    # D-227 (3): docs commits build no image.
+    paths-ignore: ['docs/**', '**/*.md']
 
 permissions:
   contents: read
@@ -55,7 +56,7 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           # zstd, as the registry docs recommend.
           outputs: type=image,push=true,oci-mediatypes=true,compression=zstd,compression-level=3,force-compression=true
-      - name: Digest to pin
+      - name: Digest to deploy
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
@@ -65,16 +66,17 @@ jobs:
             echo
             echo "\`${IMAGE}@${DIGEST}\`"
             echo
-            echo "The pin job deploys it once CI passes. By hand: \`scripts/pin-demo-image.sh ${DIGEST}\`, then push (docs/vercel-demo.md)."
+            echo "The deploy job deploys it once CI passes (docs/vercel-demo.md)."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  pin:
+  deploy:
     needs: push
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       actions: read # CI's result
-      contents: write # the pin commit
+      contents: read
+      id-token: write # the Vercel login trades GitHub's OIDC token for a short-lived Vercel token
     steps:
       - name: Wait for CI on this commit
         env:
@@ -85,23 +87,40 @@ jobs:
             ci=$(gh run list --workflow ci.yml --event push --commit "$GITHUB_SHA" --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"') || ci=
             case "$ci" in
               "completed success") exit 0 ;;
-              completed*) echo "::error::CI: $ci. Not pinned. Fix CI and push, or re-run CI and then this job."; exit 1 ;;
+              completed*) echo "::error::CI: $ci. Not deployed. Fix CI and push, or re-run CI and then this job."; exit 1 ;;
             esac
             sleep 30
           done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main # the tip, which may be newer than this run's commit
-      # Vercel deploys a private repo's commit only if its author is in the Vercel team, so the author is the pushed
-      # commit's; the committer and the message say that the workflow made it.
-      - name: Pin the digest
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # Before the login, so the install never sees the Vercel token.
+      - run: npm install --global vercel@69.6.0
+      # Only these two files are uploaded: the image already holds the app.
+      - name: Put the digest in a copy of Dockerfile.vercel
         env:
           DIGEST: ${{ needs.push.outputs.digest }}
-          GIT_AUTHOR_NAME: ${{ github.event.head_commit.author.name }}
-          GIT_AUTHOR_EMAIL: ${{ github.event.head_commit.author.email }}
-          GIT_COMMITTER_NAME: github-actions[bot]
-          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
-          PIN_NOTE: Made automatically by the Demo image workflow, for ${{ github.sha }}.
         run: |
-          scripts/pin-demo-image.sh "$DIGEST"
-          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+          mkdir "$RUNNER_TEMP/deploy"
+          cp vercel.json "$RUNNER_TEMP/deploy/"
+          sed "s|@sha256:0\{64\}$|@$DIGEST|" Dockerfile.vercel > "$RUNNER_TEMP/deploy/Dockerfile.vercel"
+          grep -q "^FROM .*@$DIGEST$" "$RUNNER_TEMP/deploy/Dockerfile.vercel"
+      # No stored Vercel token. Its policy (postwoman-demo-deploy) allows only deploys of this project, from main. The
+      # token lasts 10 minutes, so this comes last.
+      - uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_TEAM_ID }}
+      - name: Deploy
+        env:
+          VERCEL_PROJECT_ID: prj_8bAQTdPX4yI43H1LHAXMXEOt5s0J # postwoman
+          DIGEST: ${{ needs.push.outputs.digest }}
+        run: |
+          url=$(vercel deploy --prod --yes --cwd "$RUNNER_TEMP/deploy" --meta "commit=$GITHUB_SHA")
+          {
+            echo "### Demo deployed"
+            echo
+            echo "Commit \`$GITHUB_SHA\`, image \`$DIGEST\`: $url"
+          } >> "$GITHUB_STEP_SUMMARY"
