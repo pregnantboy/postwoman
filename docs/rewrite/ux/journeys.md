@@ -754,9 +754,9 @@ because `accessibility.md` §4 asks for plain English: `login-input/LoginInput.t
 | Code already sent | Same address entered again while the resend wait runs: no new email is sent. Go to the code step and announce "We already sent a code to name@agency.gov.sg. Use that code, or ask for a new one when the wait ends." If the page no longer knows when that code expires (after a reload), the hint drops "It works until …" and doesn't show a made-up time |
 | Signed-in header | One button, "Sign out" (D-076 removed "Sign out everywhere"). If it fails: "We couldn't sign you out. Try again." |
 | After signing out | Notice above the form, focused like the others: "You've signed out." |
-| Masthead and footer | Masthead on sign-in (signed-out pages only, V-6). Footer on every page, following one.gov.sg (D-077): copy and order in `components.md` Footer and Masthead |
+| Masthead and footer | Masthead on sign-in (signed-out pages only, V-6). Footer on the landing page only (D-236), following one.gov.sg (D-077): copy and order in `components.md` Footer and Masthead |
 | "Stay signed in" fails | The dialog stays open with "We couldn't keep you signed in. Try again." (`role="alert"`); it closes only once the server has extended the session |
-| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postman. Check your connection and try again." with a "Try again" button, which gets focus. The footer shows here too (FE-23) |
+| Session check (signed-in pages) | While loading: nothing visible for the first second, then "Loading…" (status). If it fails without a 401: "We couldn't load Postman. Check your connection and try again." with a "Try again" button, which gets focus. No footer (D-236) |
 | Login after sign-out | Notice above the form. Idle: "You were signed out because you hadn't used Postman for 30 minutes. Your drafts are saved. Sign in to carry on." 12 hours: "You were signed out because sessions last 12 hours. Your drafts are saved. Sign in to carry on." Other 401: "You were signed out. Sign in to carry on." |
 
 Behaviour:
@@ -777,8 +777,8 @@ Behaviour:
   ticking text next to it is not a live region, but the button points to it with
   `aria-describedby`, so a screen reader hears why the button is dimmed. The wait comes from the
   server's answer, not a fixed 30 s in the browser.
-- "Contact us" means one configured contact URL, used both in error messages and in a footer link
-  on every page (3.2.6 consistent help). Legacy used `https://go.gov.sg/postman-contact-us`
+- "Contact us" means one configured contact URL, used in error messages and on the landing
+  page, in its bar and footer (D-236, D-239). No other page has the link outside an error. Legacy used `https://go.gov.sg/postman-contact-us`
   (`legacy/frontend/src/locales/en/messages.po:191-192`). It is the `CONTACT_URL` config value
   (D-058; Postwoman's URL waits on Q-029, and until then it may hold a `mailto:`). No `/contact` route.
 - No disabled-account state: MVP has no admin to turn an account off (D-052).

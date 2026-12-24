@@ -80,7 +80,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 3.2.1 / 3.2.2 On focus / on input | No surprise context changes | Choosing a list or toggling duplicates updates counts in place; it never navigates. Auto-save never moves focus. |
 | 3.2.3 Consistent navigation | Same order | Top nav identical on every signed-in page. |
 | 3.2.4 Consistent identification | Same names | "Will receive", "Send test", "Download delivery report" use the same words everywhere. |
-| **3.2.6 Consistent help** (new in 2.2) | Help in the same place | "Contact us" is in the footer of every page, in the same place, and goes to the one `CONTACT_URL` (D-058). Error messages that say "contact us" and the halted banner's "Get help" use the same URL. |
+| **3.2.6 Consistent help** (new in 2.2) | Help in the same place | The criterion covers help that repeats across pages, and asks that it keep its place. The Guide link is in the same place in the top bar of every signed-in page. "Contact us" is on the landing page, in its bar and footer, and on no other page of the web app (D-236, D-239). Error messages that say "contact us" use the same `CONTACT_URL` (D-058); they are part of the error, so they have no fixed place. |
 | 3.3.1 Error identification | Described in text | P-2: text errors linked to the field; the page-level error summary on Review. |
 | 3.3.2 Labels or instructions | Clear labels | Visible labels; hints for format ("Up to 5 email addresses. Only these addresses get the test.", one field per address). The CSV requirements (the `recipient` column and one column per message field) are stated before upload. |
 | 3.3.3 Error suggestion | Say how to fix | Every upload error states the fix (wireframe 02, frame 4). |
@@ -298,7 +298,7 @@ Citizens reach these from email clients on phones, often with large text setting
 | Build (every PR) | Automated axe checks in component tests and end-to-end tests of the three top journeys; lint rule against click handlers on non-interactive elements | fullstack-engineer |
 | Before MVP release | Manual keyboard-only run of journeys 1 to 3; screen reader runs (NVDA + Firefox or Chrome on Windows, VoiceOver + Safari on macOS and iOS), including the idle and 12-hour timeout dialogs (focus on the first button, title and text announced; jsdom can't check these); 200% and 400% zoom; 320 px reflow; Windows high-contrast mode | ux-designer + fullstack-engineer |
 | Before MVP release | Usability sessions with at least 2 officers who use assistive technology, if the agency network allows | ux-designer, product-manager |
-| Ongoing | Accessibility statement page and a route for reporting problems, linked from the footer | product-manager |
+| Ongoing | Accessibility statement page and a route for reporting problems. The footer it was to be linked from is on the landing page only (D-236); where signed-in officers find it is open | product-manager |
 
 Known risks to watch:
 - **Rich-text editor:** editors are the hardest part to make accessible. TipTap (D-042) passes

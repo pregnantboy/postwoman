@@ -1,0 +1,106 @@
+/* Hallmark · shape: app screen · genre: playful · theme: custom (by request: the Envelope system plus a paper-cut town)
+ * paper: #fffcf6 card on a plain ground per scene · accent: #1f2f5c navy, actions only · display: Bricolage Grotesque · body: Bricolage Grotesque
+ * nav: top bar · signature: the scene behind the title, one per job · texture: none, plain grounds · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E5 S4 R4 V5 · weakest: S, a scene costs height; the card overlaps it and compose keeps it thin */
+/* Hallmark · waive 80 · drawn scenes · the brand's own approved paper-cut art, waived by the owner's brief */
+:root {
+  --color-sky: #a9d9e8; --color-dusk: #f6ab72; --color-mint: #a9d6c0; --color-blush: #f2c9b4;
+  --color-grass: #cfe0a4; --color-tile: #f0d3bb; --color-wood: #e6bd8e; --color-sand: #efb98f;
+  --color-sage: #cfe6d6; --color-ember: #f0a070; --color-leaf: #4c8a4f; --color-terracotta: #cf6b45; --color-road: #8a8073; --color-cut: #b7ab97;
+  --pop: 1.5px 2px 0 var(--color-cut), 0 24px 34px -18px rgb(34 29 23 / 0.5);
+  --pose: 600ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+/* Plain ground, one per scene */
+body { background: var(--ground); }
+body::before, body::after { content: none; }
+.bar { background: var(--color-paper-2); border: 0; }
+.footer { border: 0; margin-top: 0; }
+.footer, .footer .built, .footer a { color: var(--color-ink-2); }
+main { padding-block: 0 var(--space-xl); }
+main:has(.scene--full) { padding: 0; }
+
+/* The scene: words on flat sky, the paper-cut town along the foot */
+/* Under 1280 px the art keeps its place from the left edge, so it never slides under the words; it crops at the right */
+.scene { --shift: max(0px, 640px - 50vw); position: relative; isolation: isolate; background: var(--sky); padding-block: var(--space-xl) var(--foot); }
+.scene::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art) calc(50% + var(--dx, 0px) + var(--shift)) 100% / var(--aw, 2000px) auto repeat-x; transform-origin: 50% 100%; }
+.scene h1 { font-size: var(--text-5xl); }
+.scene h1 + * { margin-top: var(--space-md); }
+.scene .container > :is(h1, h2, p) { max-width: 36rem; }
+.scene .btn--quiet { color: var(--color-ink); }
+.scene .back { color: var(--color-ink); margin: 0 0 var(--space-xs); display: inline-block; }
+.postie { position: absolute; z-index: -1; left: calc(50% + var(--x) + var(--shift)); bottom: var(--b); width: var(--w); }
+.postie img { width: 100%; }
+/* The card stands in front of the scene */
+.stage { position: relative; margin-top: calc(-1 * var(--space-xl)); }
+.stand { background: var(--color-paper-2); border-radius: var(--radius-card); box-shadow: var(--pop); padding: var(--space-lg); }
+.stand .table-card { margin-inline: calc(-1 * var(--space-lg)); border-width: 1px 0; border-radius: 0; }
+.side dt { color: var(--color-ink-2); }
+.stage .envelope { box-shadow: var(--pop); }
+.scene--full { display: grid; align-content: space-between; min-height: calc(100dvh - 8rem); gap: var(--space-xl); }
+.scene--full .stand { width: min(100%, 27rem); padding: var(--space-xl); }
+.scene--full h2 { font-size: var(--text-3xl); margin-bottom: var(--space-md); }
+
+.morning { --sky: var(--color-sky); --ground: var(--color-grass); --art: url("./art/morning.svg"); --foot: 98px; --x: 52px; --b: 44px; --w: 240px; }
+.nap { --sky: var(--color-sky); --ground: var(--color-grass); --art: url("./art/nap.svg"); --aw: 3200px; --foot: var(--space-xl); --x: 424px; --b: 30px; --w: 208px; }
+.boxes { --sky: var(--color-mint); --ground: var(--color-tile); --art: url("./art/letterboxes.svg"); --aw: 3100px; --dx: -44px; --foot: var(--space-xl); --x: 356px; --b: 24px; --w: 232px; }
+.desk-top { --sky: var(--color-blush); --ground: var(--color-wood); --art: url("./art/desk.svg"); --foot: 124px; --x: 168px; --b: 32px; --w: 82px; }
+.ride { --sky: var(--color-sky); --ground: var(--color-grass); --art: url("./art/route.svg"); --foot: 176px; }
+.dusk { --sky: var(--color-dusk); --ground: var(--color-sand); --art: url("./art/evening.svg"); --foot: 124px; --x: 144px; --b: 42px; --w: 116px; }
+.lost { --sky: var(--color-sky); --ground: var(--color-grass); --art: url("./art/lost.svg"); --foot: 280px; --x: 52px; --b: 44px; --w: 172px; }
+.lost h1 { font-size: 4.3rem; }
+.counter { --sky: var(--color-sky); --ground: var(--color-paper-2); --art: url("./art/shops.svg"); --aw: 2400px; --x: -466px; --b: 20px; --w: 190px; }
+.counter .so { padding-block: var(--space-xl); }
+.counter .card { border: 0; box-shadow: var(--pop); }
+.counter .card::before { background: var(--color-terracotta); }
+.counter .so__mark { justify-self: start; }
+
+/* Compose: the sheet's kraft edge becomes an airmail edge */
+.stage .letter { border: 0; box-shadow: var(--pop); }
+.letter::before { height: 8px; background: repeating-linear-gradient(-45deg, var(--color-terracotta) 0 14px, var(--color-paper-2) 14px 28px, var(--color-leaf) 28px 42px, var(--color-paper-2) 42px 56px); }
+/* Send: the pillar box in the sheet's head */
+.sheet { background: var(--color-paper-2); }
+.sheet > header.scene { --shift: 0px; --sky: var(--color-sky); --art: url("./art/post.svg"); --aw: 800px; --x: 6px; --b: 8px; --w: 118px; min-height: 150px; padding-top: var(--space-lg); }
+.sheet .envelope { box-shadow: 1.5px 2px 0 var(--color-cut); }
+/* Sending: the road is the progress bar */
+.ride .stage { margin-top: 0; } .desk-top .stage { margin-top: -28px; }
+.ride h1, .dusk h1 { font-size: var(--text-4xl); }
+.road { position: absolute; inset: auto 0 var(--space-lg); }
+.road .rider { position: relative; left: var(--p); width: 9.5rem; margin-bottom: calc(-1 * var(--space-3xs)); transform: translateX(-72%); }
+.road .lane { position: relative; }
+.road progress { display: block; height: 24px; border-radius: 12px; background: var(--color-road); box-shadow: 0 0 0 2px var(--color-paper-2), 0 6px 6px var(--color-shadow); }
+.road progress::-webkit-progress-bar { background: var(--color-road); }
+.road .lane::after { content: ""; position: absolute; inset: 11px 14px; height: 2px; background: repeating-linear-gradient(90deg, var(--color-paper-2) 0 18px, transparent 18px 34px); }
+.scene h2 { font-size: var(--text-2xl); }
+.ride h1 + h2, .dusk h1 + h2 { margin-top: var(--space-xs); }
+.stage .result { margin-block: var(--space-lg); overflow: hidden; }
+.stage .result .table-card { margin-bottom: calc(-1 * var(--space-lg)); border-bottom: 0; }
+/* Sent: the lights come on */
+.lights { position: absolute; inset: 0; z-index: -1; background: url("./art/lights.svg") calc(50% + var(--dx, 0px) + var(--shift)) 100% / var(--aw, 2000px) auto repeat-x; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene::before { animation: rise var(--pose) both; }
+  .postie { animation: hop 420ms 300ms var(--ease-out) both; }
+  .lights { animation: dawn 1400ms 700ms ease-in both; }
+  @keyframes rise { from { transform: perspective(900px) rotateX(70deg); } }
+  @keyframes hop { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes dawn { from { opacity: 0; } }
+}
+@media (max-width: 60rem) {
+  .scene { --shift: 0px; --aw: 1100px; --foot: 166px; padding-top: var(--space-lg); }
+  .scene h1 { font-size: var(--text-4xl); }
+  .stand { padding: var(--space-md); } .stand .table-card { margin-inline: calc(-1 * var(--space-md)); }
+  .scene--full .stand { padding: var(--space-lg); }
+  .morning { --dx: -40px; --x: -72px; --b: 42px; --w: 128px; }
+  .nap { --aw: 1300px; --dx: -130px; --x: 40px; --b: 10px; --w: 86px; }
+  .boxes { --aw: 1300px; --dx: -110px; --x: 62px; --b: 8px; --w: 96px; }
+  .desk-top { --dx: -110px; --foot: 104px; --x: 40px; --b: 22px; --w: 42px; }
+  .ride { --dx: -200px; --foot: 190px; }
+  .dusk { --dx: -130px; --x: -56px; --b: 42px; --w: 66px; }
+  .lost { --dx: -120px; --x: -60px; --b: 22px; --w: 90px; --foot: 260px; }
+  .counter { --aw: 1500px; --x: -150px; --b: 12px; --w: 104px; --foot: 0; }
+  .counter .so { min-height: 0; padding-block: var(--space-md) 152px; }
+  .scene--full:not(.lost) { --foot: 236px; min-height: 0; }
+  .road .rider { width: 7rem; }
+  .sheet > header.scene { --aw: 560px; --dx: -100px; --x: -8px; --b: 4px; --w: 84px; min-height: 170px; padding-bottom: 116px; }
+}
+@media (forced-colors: active) { .scene::before, .lights, .letter::before { forced-color-adjust: none; } }
