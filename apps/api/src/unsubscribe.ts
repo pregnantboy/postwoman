@@ -21,7 +21,7 @@ const anyQuery = z.looseObject({});
 const anyBody = z.unknown();
 const field = (body: unknown, key: string) => (body && typeof body === 'object' ? (body as Record<string, unknown>)[key] : undefined);
 
-// The page's stylesheet and paper textures (D-148): same-origin files, cacheable; the stylesheet's URL
+// The page's stylesheet, paper textures (D-148) and logo: same-origin files, cacheable; the stylesheet's URL
 // carries its content hash, so a deploy is picked up at once. From the mockup CSS, pruned to this page.
 const DIR = new URL('../public/unsubscribe/', import.meta.url);
 const ASSETS = Object.fromEntries(
@@ -30,6 +30,8 @@ const ASSETS = Object.fromEntries(
       ['page.css', 'text/css; charset=utf-8'],
       ['fibre.svg', 'image/svg+xml'],
       ['grain.svg', 'image/svg+xml'],
+      ['logo.svg', 'image/svg+xml'],
+      ['logo-white.svg', 'image/svg+xml'],
     ] as const
   ).map(([name, type]) => [name, { body: readFileSync(new URL(name, DIR)), type }]),
 );

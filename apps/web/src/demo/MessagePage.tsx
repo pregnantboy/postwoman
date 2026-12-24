@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { ArrowLeftIcon, CircleAlertIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
+import { CircleAlertIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import type { DemoMailDetail } from '@postwoman/contracts';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -15,8 +15,7 @@ import { DemoOnly, SourceText, StatusText, sentAtFull } from './InboxPage.js';
 // to the list. The email is drawn in the campaign preview's sandboxed frame, from its own document with its own CSP.
 
 const back = (
-  <Link to="/demo/inbox" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-3">
-    <ArrowLeftIcon className="size-4" aria-hidden="true" />
+  <Link to="/demo/inbox" className="text-sm font-medium text-primary underline underline-offset-3">
     Back to demo inbox
   </Link>
 );

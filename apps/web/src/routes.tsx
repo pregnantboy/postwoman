@@ -10,7 +10,7 @@ import { CampaignsPage } from './campaigns/CampaignsPage.js';
 import { CampaignLayout } from './campaigns/CampaignLayout.js';
 
 export { Page } from './shell.js';
-import { Page, PageHeading, PaperCard, Title } from './shell.js';
+import { COLUMN, Page, PageHeading, Title, Wordmark } from './shell.js';
 
 // The landing page is its own chunk, fetched only when someone signed out opens `/` (S-100, infra.md "Two budgets").
 const Landing = lazy(() => import('./landing/Landing.js'));
@@ -47,46 +47,45 @@ export function NotFound() {
     api<SignedIn>('GET', '/api/auth/session', undefined, { on401: 'throw' }).then(setWho, () => setWho(null));
   }, []);
   if (who === undefined) return <Title>Page not found · Postman</Title>;
-  const text = (
-    <p>
-      Check the address, or go to the <a href="/">home page</a>.
-    </p>
-  );
-  if (who) {
-    return (
-      <SignedInContext value={who}>
-        <Page title="Page not found">{text}</Page>
-      </SignedInContext>
-    );
-  }
+  // One scene for both shells (D-230 (4)): the words on its sky, the postie at the signpost (globals.css "Page not found").
   return (
-    <Page title="Page not found" heading={null}>
-      <PaperCard>
-        <PageHeading className="text-sheet">Page not found</PageHeading>
-        {text}
-      </PaperCard>
-    </Page>
+    <SignedInContext value={who}>
+      <Page title="Page not found" bare full>
+        <div className="lost__scene">
+          <div className={COLUMN}>
+            {!who && <Wordmark to="/login" className="logo mb-6" />}
+            <PageHeading className="text-hero">Page not found</PageHeading>
+            <p>
+              Check the address, or go to the <a href="/">home page</a>.
+            </p>
+          </div>
+        </div>
+      </Page>
+    </SignedInContext>
   );
 }
 
-/** A crash anywhere: the signed-out shell, with a way to try again (errors.html#error, D-135 (1)). */
+/** A crash anywhere: the signed-out shell, with a way to try again (D-135 (1)). Never lazy: it shows when a chunk fails to load. */
 function ErrorPage() {
   const error = useRouteError();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
   return (
-    <Page title="Something went wrong" heading={null}>
-      <PaperCard>
-        <PageHeading className="text-sheet">Something went wrong</PageHeading>
-        <Alert variant="danger">
-          <CircleAlertIcon aria-hidden="true" />
-          <AlertDescription role="alert">
-            Sorry, this page could not be shown. Try again, or go to the <a href="/">home page</a>.
-          </AlertDescription>
-        </Alert>
-        <Button type="button" className="justify-self-start" onClick={() => location.reload()}>
-          Try again
-        </Button>
-      </PaperCard>
+    <Page
+      title="Something went wrong"
+      field="sky"
+      full
+      before={<Wordmark to="/login" className="logo mb-3" />}
+      postie={<span aria-hidden="true" className="postie postie--lost" />}
+    >
+      <Alert variant="danger">
+        <CircleAlertIcon aria-hidden="true" />
+        <AlertDescription role="alert">
+          Sorry, this page could not be shown. Try again, or go to the <a href="/">home page</a>.
+        </AlertDescription>
+      </Alert>
+      <Button type="button" className="mt-2" onClick={() => location.reload()}>
+        Try again
+      </Button>
     </Page>
   );
 }

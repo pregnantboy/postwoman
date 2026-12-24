@@ -42,8 +42,9 @@ body { font-family: var(--font-sans); }
 .pw-masthead__panel p + p { margin-top: 4px; color: #555; font-size: 0.875rem; }
 @media (min-width: 40rem) { .pw-masthead__panel { grid-template-columns: 1fr 1fr; gap: 32px; } }
 
-/* Title: the mark, Postman, a hairline, Guide */
+/* Title: the logo, a hairline, Guide */
 .pw-title { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--pw-ink); font-weight: 700; font-size: 1.2rem; letter-spacing: -0.03em; text-decoration: none; }
+.pw-title__logo { width: auto; max-width: none; height: 28px; }
 .pw-title__guide { padding-left: 8px; border-left: 1px solid #8a7e6b; font-weight: 600; color: var(--pw-ink-2); }
 
 /* Sidebar: on the desk. Controls on kraft have muted borders (4.87:1; rule-2 would be 2.87:1, 1.4.11). */
@@ -62,7 +63,9 @@ body { font-family: var(--font-sans); }
 .pw-subnav { align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--pw-kraft-2); }
 .pw-iconbtn svg { width: 18px; height: 18px; flex: none; }
 .pw-subnav .pw-title { font-size: 1.05rem; gap: 6px; }
+.pw-subnav .pw-title__logo { height: 24px; }
 .pw-subnav .pw-title__guide { padding-left: 6px; }
+@media (width < 22rem) { .pw-subnav { gap: 6px; } .pw-subnav .pw-title__logo { height: 20px; } }
 .pw-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--pw-muted); border-radius: 6px; background: var(--pw-paper-2); color: var(--pw-ink); font-weight: 600; font-size: 0.875rem; }
 
 /* The page: a leaf of the book */
@@ -99,6 +102,7 @@ body { font-family: var(--font-sans); }
 @media (max-width: 47.99rem) { .pw-book__l, .pw-book__r { padding: 32px 16px; background: none; } }
 /* One column until 64rem: beside the sidebar, half the page is too narrow for the contents (UX-74). */
 @media (min-width: 48rem) and (max-width: 63.99rem) { .pw-book__l, .pw-book__r { padding: 40px 32px; background: none; } .pw-book__l { padding-bottom: 0; gap: 24px; } }
+.pw-book__l h1 { margin-bottom: 12px; }
 .pw-book__l p { max-width: 30ch; }
 .pw-book__contact { color: var(--pw-ink-2); }
 .pw-book a { color: var(--pw-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }

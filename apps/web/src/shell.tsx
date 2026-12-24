@@ -4,9 +4,10 @@ import { api } from './api.js';
 import { SignedInContext } from './auth/RequireSession.js';
 import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
-import { Footer, GuideLink } from './Footer.js';
 import { BuildingIcon, ChevronDownIcon, InfoIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import { useSiteLinks } from './contact.js';
+import logo from './assets/logo/logo.svg?url';
+import logoWhite from './assets/logo/logo-white.svg?url';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -18,31 +19,16 @@ import { cn } from '@/lib/utils';
 /** The page column (DESIGN.md Layout): max 1440 px, gutter 48 px, 24 px under 60rem, 16 px under 40rem. */
 export const COLUMN = 'mx-auto w-full max-w-[90rem] px-12 max-[60rem]:px-6 max-sm:px-4';
 
-/** The stamp mark (§1 Logo): decorative next to the wordmark; only on paper or card. */
-export function Mark({ height = 32 }: { height?: number }) {
+/** The logo: "Postman", its o in the postie's cap. The class sets the height: `logo` (globals.css) on
+ *  signed-out pages. Dark letters would vanish on a dark
+ *  forced-colours page (Windows high contrast), so the white file shows there. */
+export function Wordmark({ to, className }: { to: string; className?: string }) {
   return (
-    <svg width={(height * 56) / 40} height={height} viewBox="0 0 56 40" aria-hidden="true" focusable="false">
-      <rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a" />
-      <rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" strokeWidth="3" strokeDasharray="0 4.35" strokeLinecap="round" />
-      <path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" strokeWidth="2" strokeLinejoin="round" />
-      <path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" strokeWidth="2.5" />
-      <path
-        d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0"
-        fill="none"
-        stroke="#1f2f5c"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-export function Wordmark({ to, height, className }: { to: string; height: number; className?: string }) {
-  return (
-    <Link to={to} className={cn('inline-flex items-center gap-2 text-section font-bold tracking-[-0.03em] text-foreground no-underline', className)}>
-      <Mark height={height} />
-      Postman
+    <Link to={to} className={cn('inline-flex', className)}>
+      <picture className="contents">
+        <source srcSet={logoWhite} media="(forced-colors: active) and (prefers-color-scheme: dark)" />
+        <img src={logo} alt="Postman" width={156} height={28} className="h-full w-auto" />
+      </picture>
     </Link>
   );
 }
@@ -70,7 +56,7 @@ export function Masthead() {
   if (useSiteLinks().demo) return null;
   return (
     <header className="bg-[#f0f0f0] text-[0.8125rem] text-[#333]">
-      {/* The grey runs full width; the content sits in the body's and footer's column (D-080). */}
+      {/* The grey runs full width; the content sits in the body's column (D-080). */}
       <div className={COLUMN}>
         <div className="flex flex-wrap items-center gap-x-2 py-1">
           <span className="inline-flex items-center gap-2">
@@ -157,13 +143,21 @@ export function DemoBanner({ inbox = false }: { inbox?: boolean }) {
   );
 }
 
-// The current page's 2 px underline is a border, not a shadow, so forced colours keep it (1.4.1, UX-65). Only the
-// current link has one: forced colours would paint a transparent border on every link.
-const NAV =
-  'py-2 text-muted-foreground no-underline transition-colors duration-(--dur-micro) hover:text-foreground aria-[current=page]:border-b-2 aria-[current=page]:border-primary aria-[current=page]:pb-1.5 aria-[current=page]:text-foreground';
+/** The officer guide (S-101, UX-73 nav.html): a new tab, with the icon and the words saying so. Waits for its URL. */
+export function GuideLink({ className }: { className: string }) {
+  const { guideUrl } = useSiteLinks();
+  if (!guideUrl) return null;
+  return (
+    <a href={guideUrl} target="_blank" rel="noopener noreferrer" className={`${className} gap-1`}>
+      Guide
+      <SquareArrowOutUpRightIcon aria-hidden="true" className="size-3.5" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
 
 /** Top bar for signed-in pages (DESIGN.md Shell, V-7): on the paper, 56 px, not sticky (2.4.11). */
-function AppBar({ email }: { email: string }) {
+function AppBar({ email, ruled }: { email: string; ruled: boolean }) {
   const [error, setError] = useState('');
   // Ends this session only (D-076).
   const signOut = async () => {
@@ -177,27 +171,30 @@ function AppBar({ email }: { email: string }) {
     }
   };
   return (
-    <header className="border-b border-border">
+    // No rule above a field: the current tab runs into it.
+    <header className={cn(ruled && 'border-b border-border')}>
       {/* Wraps rather than scroll sideways if the bar ever runs out of room at 320 (1.4.10). */}
-      <div className={cn(COLUMN, 'flex min-h-14 flex-wrap items-center gap-x-10 max-sm:gap-x-4')}>
-        <Wordmark to="/campaigns" height={24} />
+      <div className={cn(COLUMN, 'flex min-h-14 flex-wrap items-center gap-x-4 max-sm:pt-2 xl:gap-x-10')}>
+        {/* Smaller under 22rem, so it shares the row with Guide and Sign out. */}
+        <Wordmark to="/campaigns" className="h-7 max-[22rem]:h-6" />
         {/* Under 40rem the nav takes its own row under the wordmark and Sign out (envelope app.css, UX-65). */}
-        <nav aria-label="Main" className="flex gap-6 max-sm:order-3 max-sm:basis-full">
-          {/* Current page, the campaign pages included: ink with a 2 px navy underline, not colour alone (1.4.1, V-7). */}
-          <NavLink to="/campaigns" className={NAV}>
+        <nav aria-label="Main" className="flex self-end max-sm:order-3 max-sm:basis-full">
+          {/* Current page, the campaign pages included: a folded tab in the area's colour (globals.css .tab). */}
+          <NavLink to="/campaigns" className="tab">
             Campaigns
           </NavLink>
-          <NavLink to="/lists" className={NAV}>
+          <NavLink to="/lists" className="tab">
             Mailing lists
           </NavLink>
-          <NavLink to="/settings/api-keys" className={NAV}>
+          <NavLink to="/settings/api-keys" className="tab">
             API keys
           </NavLink>
         </nav>
-        <div className="ml-auto flex items-center gap-6 whitespace-nowrap">
+        <div className="ml-auto flex items-center gap-6 whitespace-nowrap max-[22rem]:gap-4">
           {/* Another site, so beside Sign out rather than in the main nav (UX-73 nav.html). */}
           <GuideLink className="inline-flex min-h-8 items-center font-semibold text-ink-soft underline underline-offset-[0.2em] hover:text-primary" />
-          <span className="text-muted-foreground max-sm:hidden">{email}</span>
+          {/* Under 64rem the tabs, Guide and Sign out need the row. */}
+          <span className="text-muted-foreground max-lg:hidden">{email}</span>
           <Button variant="link" size="sm" type="button" onClick={() => void signOut()}>
             Sign out
           </Button>
@@ -209,24 +206,6 @@ function AppBar({ email }: { email: string }) {
         </p>
       )}
     </header>
-  );
-}
-
-/**
- * A signed-out page's card (DESIGN.md, D-133 (1)): card paper, a 1 px rule and the compose sheet's 6 px kraft
- * top edge; no flap, no shadow. Its children are spaced 16 px apart.
- */
-export function PaperCard({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        'relative grid gap-4 rounded-lg border border-border bg-card px-10 pt-10 pb-6 text-card-foreground max-sm:px-4 max-sm:pt-6 max-sm:pb-4',
-        'before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:rounded-t-[5px] before:bg-brand-kraft',
-        className,
-      )}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -244,60 +223,109 @@ export function PageHeading({ children, className, id }: { children: ReactNode; 
   );
 }
 
+/** The five card colours (globals.css): campaigns, mailing lists, API keys, sending, sent. */
+export type Field = 'marigold' | 'leaf' | 'sky' | 'coral' | 'green';
+
 /**
  * `title` goes in the browser tab ("<title> · Postwoman"); `heading` is the h1 if it differs
  * (null: the page renders its own PageHeading); `before` sits above the heading; `action` is the
- * page's one primary action, right of the heading.
+ * page's one primary action, beside the heading.
+ *
+ * `field` puts all of that on a full-width coloured field, with `tools` and `note` (the line just above the content)
+ * under it and `postie` (an `<img alt="" className="postie">`) standing where the content starts. The content climbs onto the
+ * field by `--over`, set in `className`. `full`: the field fills the screen and holds the content too (empty states).
+ * `bare`: `main` holds only the children, edge to edge.
  */
 export function Page({
   title,
   heading = title,
   before,
   action,
+  field,
+  full = false,
+  tools,
+  note,
+  postie,
+  bare = false,
+  className,
   children,
 }: {
   title: string;
   heading?: string | null;
   before?: ReactNode;
   action?: ReactNode;
-  children: ReactNode;
+  field?: Field;
+  full?: boolean;
+  tools?: ReactNode;
+  note?: ReactNode;
+  postie?: ReactNode;
+  bare?: boolean;
+  className?: string;
+  children?: ReactNode;
 }) {
   const signedIn = useContext(SignedInContext);
+  const { pathname } = useLocation();
   const head = heading !== null && (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <PageHeading>{heading}</PageHeading>
+    <div className={field ? 'flex flex-wrap items-center gap-x-10 gap-y-4' : 'mb-6 flex flex-wrap items-center justify-between gap-4'}>
+      <PageHeading className={field && 'text-hero'}>{heading}</PageHeading>
       {action}
     </div>
   );
+  let main;
+  if (bare) main = children;
+  else if (field) {
+    // `note` keeps its place in the tree when `full` changes, so a focused line in it keeps focus.
+    main = (
+      <>
+        <div className={cn('stock', full && 'stock--full')}>
+          <div className={cn(COLUMN, 'stock__in', !full && postie && 'stock--postie')}>
+            {before}
+            {head}
+            {tools && <div className="stock__tools mt-6">{tools}</div>}
+            {note && <div className="stock__note">{note}</div>}
+            {full && children}
+            {postie}
+          </div>
+        </div>
+        {!full && <div className={cn(COLUMN, 'stock__body pb-16')}>{children}</div>}
+      </>
+    );
+  } else if (signedIn) {
+    main = (
+      <div className={cn(COLUMN, 'pt-6 pb-16')}>
+        {before}
+        {head}
+        {children}
+      </div>
+    );
+  } else {
+    // Signed-out pages: one centred column, 28 rem, with the logo on top (§6), centred under
+    // the masthead (D-081). min-h, not h: a short window scrolls rather than clipping.
+    main = (
+      <div className="flex min-h-full flex-col items-center justify-center px-4 py-4">
+        <Wordmark to="/login" className="logo mb-6" />
+        <div className="w-full max-w-[28rem]">
+          {head}
+          {children}
+        </div>
+      </div>
+    );
+  }
   return (
-    // Signed out: the footer sits at the window's foot and the sign-in page fits a laptop screen (D-080).
-    <div className={cn(!signedIn && 'grid min-h-dvh grid-rows-[auto_1fr_auto]')}>
+    // Signed out, and with `full`, the page is at least the window's height and `main` takes what the bar leaves.
+    <div
+      data-field={field ?? (pathname.startsWith('/lists') ? 'leaf' : pathname.startsWith('/settings') ? 'sky' : 'marigold')}
+      className={cn(full ? 'flex min-h-dvh flex-col [&>main]:flex [&>main]:flex-1' : !signedIn && 'grid min-h-dvh grid-rows-[auto_1fr]', className)}
+    >
       <Title>{`${title} · Postman`}</Title>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
       <DemoBanner inbox={!!signedIn} />
-      {signedIn ? <AppBar email={signedIn.user.email} /> : <Masthead />}
+      {signedIn ? <AppBar email={signedIn.user.email} ruled={!field} /> : <Masthead />}
       <main id="main" tabIndex={-1}>
-        {signedIn ? (
-          <div className={cn(COLUMN, 'pt-6 pb-16')}>
-            {before}
-            {head}
-            {children}
-          </div>
-        ) : (
-          // Signed-out pages: one centred column, 28 rem, with the logo on top (§6), centred between
-          // masthead and footer (D-081). min-h, not h: a short window scrolls rather than clipping.
-          <div className="flex min-h-full flex-col items-center justify-center px-4 py-4">
-            <Wordmark to="/login" height={32} className="mb-6 text-[1.44rem]" />
-            <div className="w-full max-w-[28rem]">
-              {head}
-              {children}
-            </div>
-          </div>
-        )}
+        {main}
       </main>
-      <Footer compact={!signedIn} />
     </div>
   );
 }

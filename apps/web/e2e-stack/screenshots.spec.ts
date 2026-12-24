@@ -60,6 +60,11 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   test.setTimeout(240_000);
   mkdirSync(dir, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
+  // The footer is the landing page's only.
+  await page.goto('/');
+  await focusShot(page, page.getByRole('contentinfo').getByRole('link', { name: 'Contact us' }), 'link');
+  await focusShot(page, page.getByRole('link', { name: 'Built by Open Government Products' }), 'footer-logo-link');
+  await footerShots(page, 'landing');
   await page.goto('/login?reason=idle');
   await expect(page.locator('[data-slot="alert"]')).toBeFocused();
   await page.screenshot({ path: `${dir}/focus-notice.png` });
@@ -68,9 +73,6 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await focusShot(page, page.getByRole('textbox', { name: 'Email address' }), 'input');
   await focusShot(page, page.getByRole('button', { name: 'Get code' }), 'button');
   await focusShot(page, page.getByRole('button', { name: 'How to identify' }), 'masthead-toggle');
-  await focusShot(page, page.getByRole('link', { name: 'Contact us' }), 'link');
-  await focusShot(page, page.getByRole('link', { name: 'Built by Open Government Products' }), 'footer-logo-link');
-  await footerShots(page, 'signed-out');
   await page.getByRole('button', { name: 'How to identify' }).click();
   await capture(page, '00-masthead-open');
   await page.getByRole('button', { name: 'How to identify' }).click();
@@ -88,7 +90,6 @@ test('sign-in, list, create, message, review, conflict, timeout', async ({ page,
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { level: 2, name: 'No campaigns yet' }).waitFor();
   await capture(page, '04-campaigns-first-use');
-  await footerShots(page, 'signed-in');
   await focusShot(page, page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }), 'top-nav-link');
   await focusShot(page, page.getByRole('button', { name: 'Sign out', exact: true }), 'ghost-button');
 

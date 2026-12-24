@@ -1,21 +1,17 @@
 import { OgpLogo } from '@/components/ogp-logo';
 
-// The guide's chrome in Envelope (UX-73 docs/README.md): a copy of the app's mark, masthead and footer, because the docs
+// The guide's chrome in Envelope (UX-73 docs/README.md): a copy of the app's logo, masthead and footer, because the docs
 // build imports nothing from apps/web (infra.md §1.2). Keep in step with apps/web/src/shell.tsx and Footer.tsx.
 
 export const CONTACT_URL = 'https://go.gov.sg/postman-contact-us';
 
-/** The stamp mark (DESIGN.md §1 Logo), decorative beside the name. */
-export function Mark({ height = 24 }: { height?: number }) {
+/** The logo (apps/web/src/shell.tsx Wordmark, without its link); the white file on a dark forced-colours page. */
+export function Logo() {
   return (
-    <svg width={(height * 56) / 40} height={height} viewBox="0 0 56 40" aria-hidden="true" focusable="false">
-      <rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a" />
-      <rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" strokeWidth="3" strokeDasharray="0 4.35" strokeLinecap="round" />
-      <path d="M9 15h14v11H9z" fill="none" stroke="#fffcf6" strokeWidth="2" strokeLinejoin="round" />
-      <path d="m9 15 7 6 7-6" fill="none" stroke="#fffcf6" strokeWidth="2" strokeLinejoin="round" />
-      <circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" strokeWidth="2.5" />
-      <path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <picture>
+      <source srcSet="/logo-white.svg" media="(forced-colors: active) and (prefers-color-scheme: dark)" />
+      <img src="/logo.svg" alt="Postman" width={156} height={28} className="pw-title__logo" />
+    </picture>
   );
 }
 

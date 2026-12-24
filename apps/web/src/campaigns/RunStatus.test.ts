@@ -1,6 +1,6 @@
 import type { CampaignRunStatus, RunCounts } from '@postwoman/contracts';
 import { describe, expect, it } from 'vitest';
-import { changeSaid, lastTestLine, lookOf, phaseOf, rows } from './RunStatus.js';
+import { changeSaid, fieldOf, lastTestLine, lookOf, phaseOf, rows } from './RunStatus.js';
 
 const zero: RunCounts = { accepted: 0, delivered: 0, opened: 0, bounced: 0, complained: 0, rejected: 0, failed: 0, unsent: 0, skippedBlacklisted: 0, skippedUnsubscribed: 0, invalid: 0, unconfirmed: 0 };
 const run = (status: CampaignRunStatus['status'], recipientCount: number, counts: Partial<RunCounts>): CampaignRunStatus => {
@@ -28,6 +28,15 @@ describe('status rows (D-102 (7) as amended by D-155 (3))', () => {
   it('drop "Waiting to send" once Sent', () => {
     expect(rows(run('done', 2, { delivered: 2 })).table.map(([label]) => label)).not.toContain('Waiting to send');
   });
+});
+
+it('fieldOf: green once sent, marigold with problems, nobody left or before the first answer, else coral (S-169)', () => {
+  const done = run('done', 2, { delivered: 2 });
+  expect(fieldOf(null)).toBe('marigold');
+  expect(fieldOf(done)).toBe('green');
+  expect(fieldOf({ ...done, problems: true })).toBe('marigold');
+  expect(fieldOf(run('done', 2, { skippedUnsubscribed: 2 }))).toBe('marigold');
+  for (const s of ['running', 'stopping', 'stopped', 'halted'] as const) expect(fieldOf(run(s, 2, {}))).toBe('coral');
 });
 
 describe('changeSaid: the status region speaks on state changes only (UX-34)', () => {

@@ -76,7 +76,7 @@ const schema = z.object({
   // Postwoman's public origin, no trailing slash: email images (the crest under /email/) and the test
   // unsubscribe link point here (P-11, D-087). S-070 uses it for real unsubscribe links.
   APP_ORIGIN: z.url({ protocol: /^https?$/ }).transform((u) => u.replace(/\/+$/, '')).default('http://localhost:3000'),
-  // The one "Contact us" target: error copy and the footer on every page (D-058; Q-029 open).
+  // The one "Contact us" target: error copy, and the footer of the landing page (D-236) and the citizen pages (D-058; Q-029 open).
   // Rendered as hrefs, so https (or mailto) only: no javascript: and the like (SA).
   CONTACT_URL: z.url({ protocol: /^(https|mailto)$/ }).default('mailto:support@postwoman.localhost'),
   // Footer legal pages (D-077): legacy's until Postwoman has its own (legacy/frontend/src/locales/en/messages.po:259-268).
