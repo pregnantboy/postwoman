@@ -2,6 +2,7 @@
 # Pins the demo's image (S-166, D-226 (2)): rewrites the FROM line in Dockerfile.vercel and commits only that file.
 # Usage: scripts/pin-demo-image.sh sha256:<64 hex>   (the digest from the Demo image workflow's summary)
 # A full reference (…/postwoman-app@sha256:<hex>) works too. Push the commit yourself; Vercel deploys it.
+# demo-image.yml runs this after each green build on main (D-231). PIN_NOTE, if set, becomes the commit's body.
 set -eu
 IMAGE=vcr.vercel.com/core-products-ogp/postwoman/postwoman-app
 hex=${1:-}
@@ -21,6 +22,6 @@ if git diff --quiet -- "$file"; then
   echo "$file already pins sha256:$hex"
   exit 0
 fi
-git commit -q -m "build: pin the demo image to sha256:$(printf %.12s "$hex") (S-166)" -- "$file"
+git commit -q -m "build: pin the demo image to sha256:$(printf %.12s "$hex") (S-166)" ${PIN_NOTE:+-m "$PIN_NOTE"} -- "$file"
 git log -1 --format='%h %s'
 echo "Now push this commit to main. Vercel deploys it."

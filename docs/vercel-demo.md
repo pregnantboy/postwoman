@@ -4,7 +4,8 @@ A copy of Postwoman on Vercel that testers can try. It sends no real email, hold
 Production stays on AWS.
 
 - Design: `docs/rewrite/notes/system-architect-demo-vercel.md` (SA-72), and §9.2 option 1 for the image build.
-- Decisions: D-212, D-214 to D-220, and D-223 to D-226 in `docs/rewrite/decisions.md`. D-226 has the final rulings.
+- Decisions: D-212, D-214 to D-220, D-223 to D-226 and D-231 in `docs/rewrite/decisions.md`. D-226 has the final
+  rulings, except that the workflow now pins the image itself (D-231).
 - The owner sets up every account and runs every deploy. Agents write the code and this page. They never deploy and
   never hold the credentials.
 
@@ -32,17 +33,19 @@ token is never stored in Vercel.**
 
 The files in this repo:
 - `.github/workflows/demo-image.yml`: runs on every push to `main`. It builds the image, pushes it, and prints its
-  digest (its unique ID, `sha256:…`) in the run's summary. It never changes the repo.
+  digest (its unique ID, `sha256:…`) in the run's summary. When CI passes for the same commit, its `pin` job commits
+  the new digest to `main`.
 - `Dockerfile.vercel`: one line, `FROM …/postwoman-app@sha256:<digest>`. Vercel deploys whichever image this line names.
   Until the first image exists, it names a placeholder digest of all zeros, and every Vercel build fails. That is
   expected.
 - `scripts/pin-demo-image.sh`: changes the digest in `Dockerfile.vercel` and makes one commit.
 - `vercel.json`: the Container preset, region `sin1`, deploys only `main`, and the worker Daemon.
 
-So a release has two steps: a push to `main` builds a new image, then you pin its digest. A push that doesn't change
-the pin redeploys the same image as before.
+So a push to `main` is a release: the image is built, CI passes, the `pin` job commits the digest, and Vercel deploys it.
+If CI fails, nothing is pinned and the demo stays as it was. Your own push also redeploys the image that is already
+pinned, before the new one is ready.
 
-A push that changes only `docs/`, Markdown files or `Dockerfile.vercel` builds no image. So your pin commit doesn't start
+A push that changes only `docs/`, Markdown files or `Dockerfile.vercel` builds no image. So a pin commit doesn't start
 a **Demo image** run, and neither does a docs-only push.
 
 What `DEMO_MODE` changes:
@@ -115,6 +118,9 @@ If V1-a fails at **Log in**: check `VERCEL_TEAM_ID` and the policy's claims (ste
 401 from `npm.taskforce.sh`: check the environment secret.
 
 ### 5. Pin the image and deploy
+
+The `pin` job does this when CI passes. Vercel deploys its commit only if the commit's author is in the Vercel team, so
+the job reuses the author of the commit you pushed. To pin by hand:
 
 1. Copy the digest from the run's summary (`sha256:…`).
 2. From an up-to-date checkout of `main`:
@@ -282,7 +288,7 @@ The production address is open to anyone with the link. There is no sign-in gate
 3. **GitHub:** keep Vercel's GitHub app limited to this repo (GitHub Settings, Applications, Vercel, Configure, "Only
    select repositories").
 
-`main` has no branch protection: you push the digest pin straight to `main` (D-227).
+`main` has no branch protection: the `pin` job, or you, push the digest pin straight to `main` (D-227, D-231).
 
 | Check | Pass when |
 |---|---|
@@ -300,9 +306,12 @@ Send the results to the PM.
 
 ## Releasing a new version
 
-1. Push to `main` as usual. The **Demo image** workflow builds a new image.
-2. Pin its digest with `scripts/pin-demo-image.sh sha256:<digest>` and push.
-3. Now and then, delete old images in the `postwoman-app` repository (`vercel vcr tag ls postwoman-app` lists them), so
+1. Push to `main` as usual. The **Demo image** workflow builds a new image and pins it once CI passes.
+2. Run `git pull` before your next commit, because the pin is a new commit on `main`.
+3. If the `pin` job failed because CI failed, fix CI and push. If CI failed by chance, re-run CI, then re-run the job.
+4. To go back to an older image, run `scripts/pin-demo-image.sh sha256:<older digest>` and push. The next push that
+   builds an image replaces it. Re-running an old **Demo image** run also puts that old version back.
+5. Now and then, delete old images in the `postwoman-app` repository (`vercel vcr tag ls postwoman-app` lists them), so
    copies of the licensed package don't pile up. Keep the pinned one.
 
 ## When the demo ends

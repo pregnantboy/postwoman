@@ -22,7 +22,7 @@ describe('Vercel demo files (S-166)', () => {
     expect(read('Dockerfile.vercel')).not.toContain('NPM_TASKFORCESH_TOKEN');
   });
 
-  it('demo-image.yml: on push to main only, in the demo-image environment; the token only as a BuildKit secret; never writes to the repo', () => {
+  it('demo-image.yml: on push to main only, in the demo-image environment; the token only as a BuildKit secret; only the pin job writes to the repo, after CI passes', () => {
     const wf = read('.github/workflows/demo-image.yml');
     const code = wf
       .split('\n')
@@ -42,12 +42,21 @@ describe('Vercel demo files (S-166)', () => {
     expect(code).toContain('          file: Dockerfile\n');
     expect(code).toContain(`      IMAGE: ${IMAGE}\n`);
     expect(code).toContain('          platforms: linux/amd64\n');
-    // Read-only to the repo: the only write permission is the OIDC token; no git writes; checkout keeps no credentials.
-    expect(code.match(/: write/g)).toEqual([': write']);
-    expect(code).toMatch(/^ {6}id-token: write/m);
-    expect(code).toMatch(/^ {6}contents: read$/m);
-    expect(code).not.toMatch(/git (push|commit|tag)|contents: write/);
-    expect(code).toContain('persist-credentials: false');
+    // The build job, which holds the token, is read-only to the repo: its only write permission is the OIDC token; no git
+    // writes; checkout keeps no credentials.
+    const [build, pinJob, ...rest] = code.slice(code.indexOf('\njobs:')).split(/^ {2}(?:push|pin):\n {4}/m).slice(1);
+    expect(rest).toEqual([]);
+    expect(build!.match(/: write/g)).toEqual([': write']);
+    expect(build).toMatch(/^ {6}id-token: write/m);
+    expect(build).toMatch(/^ {6}contents: read$/m);
+    expect(build).not.toMatch(/git (push|commit|tag)/);
+    expect(build).toContain('persist-credentials: false');
+    // The pin job (D-231): no secret and no environment; waits for the build and CI, then commits with the pin script.
+    expect(pinJob).toMatch(/^needs: push\n/);
+    expect(pinJob).not.toMatch(/secrets\.|environment:|id-token/);
+    expect(pinJob!.match(/^ {6}\S+: write/gm)).toEqual(['      contents: write']);
+    expect(pinJob!.indexOf('--workflow ci.yml')).toBeGreaterThan(0);
+    expect(pinJob!.indexOf('--workflow ci.yml')).toBeLessThan(pinJob!.indexOf('scripts/pin-demo-image.sh "$DIGEST"'));
     // Every action pinned to a commit.
     const uses = [...code.matchAll(/uses: (\S+)/g)].map((m) => m[1]!);
     expect(uses.length).toBeGreaterThanOrEqual(4);
