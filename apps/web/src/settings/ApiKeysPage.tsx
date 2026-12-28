@@ -12,15 +12,20 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { api, ApiError } from '../api.js';
+import computer from '../assets/postie/computer.svg?url';
+import { api, ApiError, kept } from '../api.js';
 import '../lists/rows.css';
 import { Page } from '../shell.js';
+import { load } from '../warm.js';
 import { day, expiringSoon, expiry, lastUsed, lastUsedSentence, parseContacts } from './keyText.js';
 
 // S-080 API keys page (FE-121): docs/rewrite/ux/redesign/envelope/api-keys.html (UX-64, trimmed in UX-68, D-157), on the
 // SA-61 §3.2 routes. Legacy: legacy/frontend/src/components/dashboard/settings/api-key/ApiKey.tsx, CreateUpdateModal.tsx,
 // CopyModal.tsx. On the sky field (S-170; ux/redesign/flourish/BUILD.md): not drawn, so c/list.html's layout.
 // The whole key lives only in the copy-once dialog's state and is dropped on Done (L19): no cache, no store.
+
+/** Drawn on this page (rows.css); warm.ts gets it with the chunk. */
+export const art = [computer];
 
 type Dialog = { kind: 'create' } | { kind: 'edit'; key: ApiKey } | { kind: 'created'; key: CreatedApiKey } | { kind: 'delete'; key: ApiKey } | null;
 
@@ -33,7 +38,7 @@ const ROTATE = 'Create a new key, switch your system to it, then delete the old 
 const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground lg:hidden">{children} </span>;
 
 function ApiKeysPage() {
-  const [keys, setKeys] = useState<ApiKey[] | null>(null);
+  const [keys, setKeys] = useState(() => (kept.get('/api/api-keys') as ApiKey[] | undefined) ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -42,7 +47,7 @@ function ApiKeysPage() {
   useEffect(() => {
     let live = true;
     setFailed(false);
-    api<ApiKey[]>('GET', '/api/api-keys').then(
+    load<ApiKey[]>('/api/api-keys').then(
       (k) => live && setKeys(k),
       () => live && setFailed(true),
     );

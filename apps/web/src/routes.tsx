@@ -8,6 +8,7 @@ import { LoginPage } from './auth/LoginPage.js';
 import { RequireSession, SignedInContext, type SignedIn } from './auth/RequireSession.js';
 import { CampaignsPage } from './campaigns/CampaignsPage.js';
 import { CampaignLayout } from './campaigns/CampaignLayout.js';
+import { arrived } from './warm.js';
 
 export { Page } from './shell.js';
 import { COLUMN, Page, PageHeading, Title, Wordmark } from './shell.js';
@@ -101,12 +102,13 @@ export const routes: RouteObject[] = [
       {
         element: <RequireSession />,
         children: [
-          { path: 'campaigns', element: <CampaignsPage /> },
+          // The three tabs' loaders only wait for a tab already on its way (warm.ts); search and filter changes never run them.
+          { path: 'campaigns', element: <CampaignsPage />, loader: arrived('/campaigns'), shouldRevalidate: () => false },
           // S-080: its own chunk, so `/` loads only the nav link (D-153 (5), IE-55). Not /api-keys: that starts with /api,
           // which the dev and preview proxy (vite.config.ts) and anything else matching the api prefix would take.
-          { path: 'settings/api-keys', lazy: () => import('./settings/ApiKeysPage.js') },
+          { path: 'settings/api-keys', loader: arrived('/settings/api-keys'), shouldRevalidate: () => false, lazy: () => import('./settings/ApiKeysPage.js') },
           // Mailing lists (S-042): lazy, nothing on the home page (IE-55).
-          { path: 'lists', lazy: () => import('./lists/ListsPage.js') },
+          { path: 'lists', loader: arrived('/lists'), shouldRevalidate: () => false, lazy: () => import('./lists/ListsPage.js') },
           { path: 'lists/:listId', lazy: () => import('./lists/ListPage.js') },
           // The demo's shared inbox (S-163): lazy, and its api exists only under DEMO_MODE.
           { path: 'demo/inbox', lazy: () => import('./demo/InboxPage.js') },

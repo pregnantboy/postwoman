@@ -71,6 +71,15 @@ export function signOutReason(now = Date.now()): SignOutReason | undefined {
   return 'other';
 }
 
+/**
+ * The last answer to each page's own GET, so the page can show it at once on the next visit and refresh behind it
+ * (warm.ts). Memory only: signing out and a 401 load a new document, which drops it.
+ */
+export const kept = new Map<string, unknown>();
+// Making or deleting something changes which rows there are, so an old answer could show a deleted row or an empty page.
+const changesRows = (method: string, path: string) =>
+  method === 'DELETE' || (method === 'POST' && /^\/api\/(campaigns|lists|api-keys)(\/\d+\/duplicate)?$/.test(path));
+
 export async function api<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, { on401 = 'login' } = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== 'GET') headers['x-postwoman-csrf'] = '1';
@@ -92,6 +101,7 @@ export async function api<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'DELETE'
     const err = (await res.json().catch(() => null)) as ApiErrorBody | null;
     throw new ApiError(res.status, err ?? { code: 'internal_server', message: res.statusText });
   }
+  if (changesRows(method, path)) kept.clear();
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 

@@ -164,7 +164,7 @@ function DraftPage() {
               <RecipientsLine />
             </FieldRow>
             {/* Subject, Preview text, the toolbar and the body: one landing named Message (DESIGN.md, D-123). */}
-            <div id="sec-message" tabIndex={-1} role="group" aria-label="Message" className="focus:outline-2 focus:-outline-offset-2 focus:outline-ring">
+            <div id="sec-message" tabIndex={-1} role="group" aria-label="Message" className="outline-none">
               <MessageFields fixes={fixes('message')} />
             </div>
           </div>
