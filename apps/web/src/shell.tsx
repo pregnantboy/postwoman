@@ -6,6 +6,7 @@ import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { BuildingIcon, ChevronDownIcon, InfoIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import { useSiteLinks } from './contact.js';
+import { warm, type Tab } from './warm.js';
 import logo from './assets/logo/logo.svg?url';
 import logoWhite from './assets/logo/logo-white.svg?url';
 import { Button } from '@/components/ui/button';
@@ -156,6 +157,16 @@ export function GuideLink({ className }: { className: string }) {
   );
 }
 
+/** A tab in the bar. Pointing at it, focusing it or a click starts getting its page ready (warm.ts). */
+function TabLink({ to, children }: { to: Tab; children: string }) {
+  const start = () => warm(to);
+  return (
+    <NavLink to={to} className="tab" onPointerEnter={start} onFocus={start} onClick={start}>
+      {children}
+    </NavLink>
+  );
+}
+
 /** Top bar for signed-in pages (DESIGN.md Shell, V-7): on the paper, 56 px, not sticky (2.4.11). */
 function AppBar({ email, ruled }: { email: string; ruled: boolean }) {
   const [error, setError] = useState('');
@@ -180,15 +191,9 @@ function AppBar({ email, ruled }: { email: string; ruled: boolean }) {
         {/* Under 40rem the nav takes its own row under the wordmark and Sign out (envelope app.css, UX-65). */}
         <nav aria-label="Main" className="flex self-end max-sm:order-3 max-sm:basis-full">
           {/* Current page, the campaign pages included: a folded tab in the area's colour (globals.css .tab). */}
-          <NavLink to="/campaigns" className="tab">
-            Campaigns
-          </NavLink>
-          <NavLink to="/lists" className="tab">
-            Mailing lists
-          </NavLink>
-          <NavLink to="/settings/api-keys" className="tab">
-            API keys
-          </NavLink>
+          <TabLink to="/campaigns">Campaigns</TabLink>
+          <TabLink to="/lists">Mailing lists</TabLink>
+          <TabLink to="/settings/api-keys">API keys</TabLink>
         </nav>
         <div className="ml-auto flex items-center gap-6 whitespace-nowrap max-[22rem]:gap-4">
           {/* Another site, so beside Sign out rather than in the main nav (UX-73 nav.html). */}

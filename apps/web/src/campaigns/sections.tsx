@@ -7,7 +7,7 @@ import { SECTION_NAMES, type Blocker, type Section } from './blockers.js';
 // One header field of the compose window (campaign-v4.html `.hf`, DESIGN.md Compose window): the label
 // left, the value, and the field's actions right, each in the same place on every row. The row is the
 // section's focus landing (`#sec-<section>`, tabindex -1) for an unavailable Send and the send dialog's
-// 8g. Its fix notes (a missing field, nobody to send to) sit under the value with ids of their own.
+// 8g; it has no ring, since a click anywhere in the row focuses it too. Its fix notes (a missing field, nobody to send to) sit under the value with ids of their own.
 
 /** The 2 px navy outline on the leading row's action (DESIGN.md Buttons, "Next"). */
 export const NEXT = 'border-2 border-primary text-primary hover:bg-accent';
@@ -34,7 +34,7 @@ export function FieldRow({
       id={`sec-${section}`}
       tabIndex={-1}
       aria-labelledby={`sec-${section}-h`}
-      className={cn('border-b border-border focus:outline-2 focus:-outline-offset-2 focus:outline-ring', className)}
+      className={cn('border-b border-border outline-none', className)}
     >
       <div className="grid min-h-14 grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-10 py-3 max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-y-1 max-sm:px-4">
         {/* The leading row: its label navy 600 and "Next" under it, no tint (D-130 (2)). */}
