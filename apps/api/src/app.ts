@@ -16,7 +16,6 @@ import { sendRoutes } from './send.js';
 import { transactionalRoutes } from './transactional.js';
 import { serveSpa } from './spa.js';
 import { unsubscribeRoutes } from './unsubscribe.js';
-import { unlockRoutes, type UnlockDeps } from './unlock/routes.js';
 import { middleware, noBody, noParams, noQuery, publicAccess, route } from './route.js';
 
 // Legacy sets this well above the 1 MB transactional body cap so oversize bodies fail validation
@@ -38,7 +37,6 @@ export function createApp({
   files,
   jobs,
   spa,
-  unlock,
   routes,
 }: {
   logger: Logger;
@@ -49,8 +47,6 @@ export function createApp({
   jobs?: JobsQueue;
   spa?: { dir: string; uploadsOrigin?: string; filesUploadOrigin?: string };
   routes?: (app: Express) => void;
-  /** The citizen Singpass routes (S-146): the unlock service's own app, or the api's locally (UNLOCK_IN_API). */
-  unlock?: UnlockDeps;
 }): Express {
   const app = express();
   // req.ip is the client, not the ALB, so per-IP limits and audit IPs are real (SA F6).
@@ -109,7 +105,7 @@ export function createApp({
     apiKeyRoutes(app, auth);
     transactionalRoutes(app, { db: auth.db, redis: auth.redis, mailer: auth.mailer, allowlist: auth.config.RECIPIENT_ALLOWLIST });
     campaignRoutes(app, auth);
-    runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs, singpass: auth.config.SINGPASS_VERIFIED_EMAIL });
+    runRoutes(app, { db: auth.db, dbRead: auth.dbRead, jobs });
     if (uploads && jobs) recipientRoutes(app, { db: auth.db, uploads, jobs });
     if (jobs) sendRoutes(app, { db: auth.db, jobs, allowlist: auth.config.RECIPIENT_ALLOWLIST, origins: { files: auth.config.FILES_PUBLIC_ORIGIN, app: auth.config.APP_ORIGIN } });
     if (files) fileRoutes(app, { db: auth.db, redis: auth.redis, files, origins: { files: auth.config.FILES_PUBLIC_ORIGIN, app: auth.config.APP_ORIGIN } });
@@ -121,7 +117,6 @@ export function createApp({
       demo: auth.config.DEMO_MODE,
     });
   }
-  if (unlock) unlockRoutes(app, unlock);
   routes?.(app);
   // Last before the 404, so no API path can fall through to index.html.
   if (spa) app.use(...serveSpa(spa.dir, { demo: auth?.config.DEMO_MODE }));

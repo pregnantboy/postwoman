@@ -152,6 +152,10 @@ export function createFakeSes(options: FakeSesOptions = {}): {
     json(res, 404, { message: 'Not found' });
   });
 
+  // Never close an idle connection: Node's default (5 s) can close one just as the sender reuses it, and that
+  // ECONNRESET is an ambiguous send, so the email is left `unconfirmed`.
+  server.keepAliveTimeout = 0;
+
   function sendEmail(body: SendEmailRequest, res: ServerResponse) {
     const message = storedMessage(body);
     if (!message) {

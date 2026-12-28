@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const T0 = Date.parse('2026-10-30T10:56:00+08:00');
 const iso = (ms: number) => new Date(ms).toISOString();
 const row = (id: number, name: string, status: CampaignListItem['status'], over: Partial<CampaignListItem> = {}): CampaignListItem => ({
-  id, name, kind: 'standard', status, createdAt: iso(T0 - id * 86_400_000), sentAt: status === 'draft' ? null : iso(T0), scheduledAt: null,
+  id, name, status, createdAt: iso(T0 - id * 86_400_000), sentAt: status === 'draft' ? null : iso(T0), scheduledAt: null,
   finishedAt: status === 'sent' ? iso(T0 + 600_000) : null, problems: status === 'sent' ? false : null, stopping: false, ...over,
 });
 const ROWS = [
@@ -20,7 +20,7 @@ const ROWS = [
   row(4, 'Flu jab reminder, Nov 2026', 'scheduled', { sentAt: null, scheduledAt: iso(T0 + 86_400_000) }),
   row(5, 'Polling station change', 'stopped', { stopping: true }),
   row(6, 'Library card renewal', 'stopped'),
-  row(7, 'Payslip, Nov 2026', 'draft', { kind: 'singpass' }),
+  row(7, 'Payslip, Nov 2026', 'draft'),
 ];
 
 async function axe(page: Page) {
@@ -66,7 +66,7 @@ async function list(page: Page) {
   );
   await page.route(/\/api\/campaigns\/\d+\/duplicate$/, (r) => {
     state.dupBody = r.request().postDataJSON();
-    return r.fulfill({ status: 201, json: { id: 42, name: (state.dupBody as { name: string }).name, kind: 'standard', version: 1 } });
+    return r.fulfill({ status: 201, json: { id: 42, name: (state.dupBody as { name: string }).name, version: 1 } });
   });
   await page.goto('/campaigns');
   await expect(page.getByRole('rowheader', { name: 'Flu jab reminder, Oct 2026' })).toBeVisible();
@@ -134,14 +134,12 @@ test('Duplicate: "Copy of …", what is and isn’t copied, then the copy opens 
   expect(state.dupBody).toEqual({ name: 'Term letter, Jan' });
 });
 
-test('Duplicate a Singpass-verified campaign says the private message isn’t copied', async ({ page }) => {
+test('The last row’s menu isn’t cut off, and focus returns to it after the Duplicate dialog', async ({ page }) => {
   await list(page);
   await menuFor(page, 'Payslip, Nov 2026').click();
   await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   const dialog = page.getByRole('dialog', { name: 'Duplicate campaign' });
-  await expect(dialog).toContainText('and that it’s Singpass-verified');
-  await expect(dialog).toContainText('Recipients and the private message. Write the private message again in the copy, and upload the file again.');
-  await shot(page, 'dup-singpass');
+  await expect(dialog).toContainText('Recipients, schedule and test');
   await page.keyboard.press('Escape');
   await expect(menuFor(page, 'Payslip, Nov 2026')).toBeFocused();
   // The last row's menu isn't cut off by the table's card.

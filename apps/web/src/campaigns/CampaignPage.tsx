@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { CircleCheckIcon, EyeIcon, SendIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,10 +18,7 @@ import { PreviewTestDialog } from './TestDialog.js';
 import { ReviewPanel } from './ReviewPanel.js';
 import { RecipientsActions, RecipientsLine, UploadDialog } from './UploadDialog.js';
 import { FieldRow, focusSection } from './sections.js';
-import { ExpiryRow, SingpassTag } from './Singpass.js';
 import './campaign.css';
-// The private message sheet carries the editor and the templating code: loaded when opened (UX-73).
-const PrivateMessageDialog = lazy(() => import('./PrivateMessageDialog.js').then((m) => ({ default: m.PrivateMessageDialog })));
 import { focusMessageField, MessageFields } from './MessageView.js';
 
 // The campaign page as the v4 compose window (D-118..D-120, D-123; ux/redesign/envelope/campaign-v4.html,
@@ -102,7 +99,6 @@ function DraftPage() {
               <p className="rotate-3 cursor-default border-4 border-dotted border-card bg-card bg-clip-padding px-3 py-0.5 text-sm font-bold outline outline-1 -outline-offset-[7px] outline-input select-none">
                 <span className="sr-only">Status: </span>Draft
               </p>
-              {draft.kind === 'singpass' && <SingpassTag />}
             </div>
             <div className="row-start-2 flex flex-wrap items-center gap-2 max-sm:row-start-auto">
               <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
@@ -167,7 +163,6 @@ function DraftPage() {
             <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions next={next === 'to'} />}>
               <RecipientsLine />
             </FieldRow>
-            <ExpiryRow />
             {/* Subject, Preview text, the toolbar and the body: one landing named Message (DESIGN.md, D-123). */}
             <div id="sec-message" tabIndex={-1} role="group" aria-label="Message" className="outline-none">
               <MessageFields fixes={fixes('message')} />
@@ -180,11 +175,6 @@ function DraftPage() {
       <RenameDialog open={renaming} onClose={() => setRenaming(false)} />
       <PreviewTestDialog open={hash === '#preview'} onClose={close} fields={fields} />
       <UploadDialog open={hash === '#upload'} onClose={close} />
-      {draft.kind === 'singpass' && hash === '#private' && (
-        <Suspense fallback={null}>
-          <PrivateMessageDialog open onClose={close} />
-        </Suspense>
-      )}
       <ReviewPanel open={hash === '#review'} onClose={close} />
       <SendDialog open={sending} onClose={() => setSending(false)} />
     </>

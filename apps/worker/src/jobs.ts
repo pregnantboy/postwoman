@@ -1,6 +1,6 @@
 import { WorkerPro, type JobPro } from '@taskforcesh/bullmq-pro';
 import type { Logger } from 'pino';
-import { campaigns, delivery, JOBS_QUEUE, lists, notifications, recipients, singpass, transactional, type JobsQueue, type Redis } from '@postwoman/core';
+import { campaigns, delivery, JOBS_QUEUE, lists, notifications, recipients, transactional, type JobsQueue, type Redis } from '@postwoman/core';
 import { metric } from './metrics.js';
 
 /**
@@ -57,9 +57,6 @@ export function createJobsWorker({
         // Transactional API bodies too (S-082, SA-61 §4.10, L27); addresses stay (D-155 (4) Q-A3).
         const bodies = await transactional.redactBodies(reconcile.db);
         if (bodies) logger.info({ transactional: bodies }, 'transactional subjects and bodies deleted after 30 days');
-        // Singpass-verified messages past their expiry become tombstones; tombstones go a year later (S-148, ADR 0006 §7).
-        const messages = await singpass.expireMessages(reconcile.db);
-        if (messages.expired || messages.deleted) logger.info(messages, 'singpass messages expired and tombstones deleted');
         const expired = await lists.expireUploads(reconcile.db);
         if (expired) logger.info({ uploads: expired }, 'list uploads nobody saved, failed after 7 days');
         return metric(logger, 'worker-jobs', 'job_heartbeat', 1, { job: 'redaction' });

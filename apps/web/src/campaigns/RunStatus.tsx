@@ -14,9 +14,6 @@ import { COLUMN, type Field } from '../shell.js';
 import { useDraft } from './CampaignLayout.js';
 import { EnvelopeFrom, EnvelopeTo, Postmark } from './Envelope.js';
 import { Parked, Progress, Ride } from './Ride.js';
-import { RETENTION_WORDS } from './retention.js';
-import { dayWords } from './Singpass.js';
-import { Opened } from './Opened.js';
 import { Letter } from './Preview.js';
 import { Retry } from './Retry.js';
 import { ResumeDialog, StopDialog, type ControlOutcome } from './RunControl.js';
@@ -353,12 +350,6 @@ export function RunStatusPage() {
                   </span>
                 </Postmark>
               )}
-              {draft.singpass?.openUntil && (
-                // UX-73 `sent`: the last full day (D-184 (3)); the nightly job expires them the night after (ADR 0006 §7).
-                <p className="run__until m-0 text-sm">
-                  <strong>Can be opened until the end of {dayWords(draft.singpass.openUntil)}</strong>, {RETENTION_WORDS[draft.singpass.retentionDays]} after sending started. Then each message is deleted.
-                </p>
-              )}
             </div>
           </section>
         )}
@@ -544,7 +535,6 @@ export function RunStatusPage() {
             </div>
           )}
 
-          {draft.kind === 'singpass' && run && phase !== 'starting' && <Opened sending={phase === 'sending'} />}
           <SentLetter deleted={!!deleted} />
         </div>
 

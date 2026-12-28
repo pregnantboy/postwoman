@@ -18,7 +18,7 @@ function serve({ demo }: { demo: boolean }) {
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     calls.push(`${init.method} ${path}`);
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
-    if (path === '/api/auth/config') return json({ contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: true, singpassVerifiedEmail: false, demo });
+    if (path === '/api/auth/config') return json({ contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: true, demo });
     if (path === '/api/auth/otp') return json({ email: EMAIL, expiresAt: Date.now() + 600_000, resendAfterSeconds: 30 });
     if (path.startsWith('/api/demo/otp')) return json({ code: CODE });
     return new Response(JSON.stringify({ code: 'not_found', message: 'Not found' }), { status: 404, headers: { 'content-type': 'application/json' } });

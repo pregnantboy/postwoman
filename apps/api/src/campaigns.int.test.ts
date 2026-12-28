@@ -29,7 +29,7 @@ beforeAll(async () => {
   db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
   redis = createRedis(r.url);
   [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), SINGPASS_VERIFIED_EMAIL: 'true' });
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
   server = createApp({
     logger: pino({ level: 'silent' }),
     auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => undefined } },
@@ -61,42 +61,13 @@ async function as(userId: number) {
 }
 const list = async (call: Awaited<ReturnType<typeof as>>, query = '') => (await (await call('GET', `/api/campaigns${query}`)).json()) as CampaignListPage;
 
-describe('Singpass-verified email switched off (S-158)', () => {
-  it('the type is refused, its routes are 404, the site config says off; a standard campaign is made as before', async () => {
-    const off = createApp({
-      logger: pino({ level: 'silent' }),
-      auth: { db: db.db, dbRead: db.dbRead, redis, config: loadConfig({ DATABASE_URL: pgc.url('server_user') }), mailer: { send: async () => undefined } },
-    }).listen(0);
-    try {
-      const { id: session } = await identity.createSession(redis, a);
-      const at = `http://127.0.0.1:${(off.address() as AddressInfo).port}`;
-      const call = (method: string, path: string, body?: unknown) =>
-        fetch(`${at}${path}`, { method, headers: { cookie: `${SESSION_COOKIE}=${session}`, 'x-postwoman-csrf': '1', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-      expect(((await (await call('GET', '/api/auth/config')).json()) as { singpassVerifiedEmail: boolean }).singpassVerifiedEmail).toBe(false);
-      expect((await call('POST', '/api/campaigns', { name: 'Pay', kind: 'singpass' })).status).toBe(400);
-      const made = (await (await call('POST', '/api/campaigns', { name: 'Pay', kind: 'standard' })).json()) as { id: number; kind: string };
-      expect(made.kind).toBe('standard');
-      // Existing Singpass-verified data stays as it is; only the routes go.
-      const [{ id: old }] = await q(`INSERT INTO campaigns (owner_user_id, name, kind, singpass_retention_days) VALUES ($1, 'Old', 'singpass', 365) RETURNING id`, [a]);
-      for (const [method, path, body] of [
-        ['PUT', `/api/campaigns/${old}/singpass-retention`, { retentionDays: 30 }],
-        ['GET', `/api/campaigns/${old}/opens`],
-        ['GET', `/api/campaigns/${old}/opens.csv`],
-      ] as const) expect((await call(method, path, body)).status, path).toBe(404);
-      expect(await q(`SELECT kind, singpass_retention_days FROM campaigns WHERE id = $1`, [old])).toEqual([{ kind: 'singpass', singpass_retention_days: 365 }]);
-    } finally {
-      off.close();
-    }
-  });
-});
-
 describe('create campaign (S-021)', () => {
   it('creates a draft with an empty template (reply-to the officer) and an audit row', async () => {
     const call = await as(a);
-    const res = await call('POST', '/api/campaigns', { name: '  Flu jab reminder  ', kind: 'standard' });
+    const res = await call('POST', '/api/campaigns', { name: '  Flu jab reminder  ' });
     expect(res.status).toBe(201);
     const created = (await res.json()) as { id: number };
-    expect(created).toEqual({ id: expect.any(Number), name: 'Flu jab reminder', kind: 'standard', version: 1 });
+    expect(created).toEqual({ id: expect.any(Number), name: 'Flu jab reminder', version: 1 });
     expect(await q(`SELECT owner_user_id, status, target_type FROM campaigns WHERE id = $1`, [created.id])).toEqual([
       { owner_user_id: String(a), status: 'draft', target_type: 'import' },
     ]);
@@ -104,41 +75,15 @@ describe('create campaign (S-021)', () => {
       { reply_to: 'a@moh.gov.sg', subject: null, body_html: null },
     ]);
     expect(await q(`SELECT actor_user_id, action, details FROM audit_log WHERE resource_id = $1`, [String(created.id)])).toEqual([
-      { actor_user_id: String(a), action: 'campaign.created', details: { kind: 'standard' } },
+      { actor_user_id: String(a), action: 'campaign.created', details: null },
     ]);
   });
 
-  it('S-144: creates a Singpass-verified draft with its expiry (1 year if none); the draft carries it; it changes until sending starts', async () => {
-    const call = await as(a);
-    const one = (await (await call('POST', '/api/campaigns', { name: 'Pay', kind: 'singpass' })).json()) as { id: number; kind: string };
-    expect(one.kind).toBe('singpass');
-    const two = (await (await call('POST', '/api/campaigns', { name: 'Pay 2', kind: 'singpass', singpassRetentionDays: 90 })).json()) as { id: number };
-    const draft = async (id: number) => ((await (await call('GET', `/api/campaigns/${id}`)).json()) as { singpass: unknown }).singpass;
-    expect(await draft(one.id)).toEqual({ retentionDays: 365, openUntil: null });
-    expect(await draft(two.id)).toEqual({ retentionDays: 90, openUntil: null });
-    expect((await call('PUT', `/api/campaigns/${one.id}/singpass-retention`, { retentionDays: 30 })).status).toBe(200);
-    expect(await draft(one.id)).toEqual({ retentionDays: 30, openUntil: null });
-    expect((await call('PUT', `/api/campaigns/${one.id}/singpass-retention`, { retentionDays: 31 })).status).toBe(400);
-    // Fixed once sending starts; the last full SGT day shows from then.
-    await q(`UPDATE campaigns SET status = 'sent', sent_at = '2026-11-24T02:00:00Z' WHERE id = $1`, [one.id]);
-    expect((await call('PUT', `/api/campaigns/${one.id}/singpass-retention`, { retentionDays: 90 })).status).toBe(409);
-    expect(await draft(one.id)).toEqual({ retentionDays: 30, openUntil: '2026-12-24' });
-    const standard = (await (await call('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as { id: number };
-    expect(await draft(standard.id)).toBeNull();
-    expect((await call('PUT', `/api/campaigns/${standard.id}/singpass-retention`, { retentionDays: 30 })).status).toBe(400);
-    expect((await (await as(b))('PUT', `/api/campaigns/${two.id}/singpass-retention`, { retentionDays: 30 })).status).toBe(404);
-    expect((await q(`SELECT details FROM audit_log WHERE action = 'campaign.singpass_retention_set' ORDER BY id`)).map((r) => r.details)).toEqual([{ retentionDays: 30 }]);
-  });
-
   it.each<[Record<string, string>, string]>([
-    [{ name: '   ', kind: 'standard' }, 'empty name'],
-    [{ name: 'x'.repeat(101), kind: 'standard' }, '101 characters'],
-    [{ name: 'ok', kind: 'sms' }, 'unknown kind'],
-    [{ name: 'ok', kind: 'protected' }, 'the removed password kind (D-177)'],
-    [{ name: 'ok', kind: 'standard', singpassRetentionDays: 365 } as unknown as Record<string, string>, 'an expiry on a standard campaign'],
-    [{ name: 'ok', kind: 'singpass', singpassRetentionDays: 60 } as unknown as Record<string, string>, 'an expiry not in D-186'],
-    [{ name: 'ok', kind: 'standard', status: 'sent' }, 'extra key'],
-    [{ name: 'a\u0000b', kind: 'standard' }, 'a NUL character'],
+    [{ name: '   ' }, 'empty name'],
+    [{ name: 'x'.repeat(101) }, '101 characters'],
+    [{ name: 'ok', status: 'sent' }, 'extra key'],
+    [{ name: 'a\u0000b' }, 'a NUL character'],
   ])('refuses %j (%s)', async (body) => {
     const call = await as(a);
     expect((await call('POST', '/api/campaigns', body)).status).toBe(400);
@@ -149,7 +94,7 @@ describe('create campaign (S-021)', () => {
     await su.query(`REVOKE INSERT ON audit_log FROM server_user`);
     try {
       const call = await as(a);
-      expect((await call('POST', '/api/campaigns', { name: 'doomed', kind: 'standard' })).status).toBe(500);
+      expect((await call('POST', '/api/campaigns', { name: 'doomed' })).status).toBe(500);
       expect(await q(`SELECT count(*)::int AS n FROM campaigns WHERE name = 'doomed'`)).toEqual([{ n: 0 }]);
       expect(await q(`SELECT count(*)::int AS n FROM email_templates`)).toEqual([{ n: 0 }]);
     } finally {
@@ -186,7 +131,7 @@ describe('campaign list (S-020)', () => {
     const page = await list(await as(a));
     expect(names(page)).toEqual(['Flu jab reminder, Oct', 'flu results', 'Dengue alert 100%_off', 'Flu clinic change', 'Flu jab reminder, Sep']);
     expect(page).toMatchObject({ total: 5, page: 1, pageSize: 10 });
-    expect(page.items[0]).toEqual({ id: expect.any(Number), name: 'Flu jab reminder, Oct', kind: 'standard', status: 'draft', createdAt: expect.any(String), sentAt: null, scheduledAt: null, finishedAt: null, problems: null, stopping: false });
+    expect(page.items[0]).toEqual({ id: expect.any(Number), name: 'Flu jab reminder, Oct', status: 'draft', createdAt: expect.any(String), sentAt: null, scheduledAt: null, finishedAt: null, problems: null, stopping: false });
     expect(names(await list(await as(b)))).toEqual(["B's flu campaign"]);
   });
 
@@ -278,7 +223,7 @@ describe('campaign list (S-020)', () => {
 describe('draft load and message save (S-030, S-023 server side)', () => {
   async function draft(owner = a) {
     const call = await as(owner);
-    const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft', kind: 'standard' })).json()) as { id: number };
+    const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft' })).json()) as { id: number };
     return { call, id };
   }
 
@@ -287,13 +232,12 @@ describe('draft load and message save (S-030, S-023 server side)', () => {
     const res = await call('GET', `/api/campaigns/${id}`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      id, name: 'Draft', kind: 'standard', status: 'draft', version: 1, updatedAt: expect.any(String), scheduledAt: null, bccMe: false,
+      id, name: 'Draft', status: 'draft', version: 1, updatedAt: expect.any(String), scheduledAt: null, bccMe: false,
       message: { fromName: null, subject: null, previewText: null, bodyHtml: null, replyTo: 'a@moh.gov.sg' },
       sender: { address: 'donotreply@postwoman.localhost', via: 'via Postman' },
       filesOrigin: 'http://localhost:8333/attachments',
       officerEmail: 'a@moh.gov.sg',
       lastTest: { status: 'none', sentAt: null, to: [], rowNo: null }, // FE-38, P-15
-      singpass: null,
     });
     const other = await as(b);
     expect((await other('GET', `/api/campaigns/${id}`)).status).toBe(404);
@@ -396,7 +340,7 @@ describe('S-033 allowed image hosts: save keeps, test blocks', () => {
   const img = (src: string) => `<p>Dear {{name}}</p><img src="${src}" alt="Poster">`;
   async function save(bodyHtml: string) {
     const call = await as(a);
-    const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft', kind: 'standard' })).json()) as { id: number };
+    const { id } = (await (await call('POST', '/api/campaigns', { name: 'Draft' })).json()) as { id: number };
     const res = await call('PUT', `/api/campaigns/${id}/message`, { version: 1, bodyHtml });
     return { call, id, res };
   }

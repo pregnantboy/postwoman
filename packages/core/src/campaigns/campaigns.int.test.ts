@@ -27,8 +27,8 @@ describe('a soft-deleted campaign (S-022 groundwork)', () => {
   it('is a 404 on every owner action, the same as a missing id', async () => {
     const [{ id }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg') RETURNING id`);
     const owner = { id: Number(id), email: 'a@moh.gov.sg' };
-    const live = await campaigns.createCampaign(app.db, { owner, name: 'Flu', kind: 'standard', ip: null });
-    const gone = await campaigns.createCampaign(app.db, { owner, name: 'Flu', kind: 'standard', ip: null });
+    const live = await campaigns.createCampaign(app.db, { owner, name: 'Flu', ip: null });
+    const gone = await campaigns.createCampaign(app.db, { owner, name: 'Flu', ip: null });
     await q(`UPDATE campaigns SET deleted_at = now() WHERE id = $1`, [gone.id]);
 
     expect(await campaigns.ownsCampaign(app.db, live.id, owner.id)).toBe(true);
@@ -79,7 +79,7 @@ describe('a soft-deleted campaign (S-022 groundwork)', () => {
       const listId = (await lists.createList(app.db, { ownerId: owner.id, name: `L${i}`, ip: null })).id;
       await q(`INSERT INTO mailing_list_members (list_id, recipient_normalised, params) VALUES ($1, 'x@example.com', '{"recipient":"x@example.com"}')`, [listId]);
       await q(`UPDATE mailing_lists SET member_count = 1, columns = '{recipient}' WHERE id = $1`, [listId]);
-      const c = await campaigns.createCampaign(app.db, { owner, name: 'Race', kind: 'standard', ip: null });
+      const c = await campaigns.createCampaign(app.db, { owner, name: 'Race', ip: null });
       await q(`UPDATE email_templates SET from_name = 'MOH', subject = 'Hi', body_html = '<p>Hi</p>' WHERE campaign_id = $1`, [c.id]);
       await lists.setTarget(app.db, { campaignId: c.id, ownerId: owner.id, ip: null, target: { type: 'list', listId } });
       const [{ version }] = await q(`SELECT version FROM campaigns WHERE id = $1`, [c.id]);

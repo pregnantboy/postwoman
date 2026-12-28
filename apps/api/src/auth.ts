@@ -85,8 +85,6 @@ export function authRoutes(app: Express, deps: AuthDeps) {
         guideUrl: config.GUIDE_URL, // the landing page's Guide link (S-100)
         // The send dialog's "Test environment" notice (D-102 (4)): true unless the allowlist is unset or `*`.
         recipientAllowlist: config.RECIPIENT_ALLOWLIST !== null,
-        // Whether officers can choose Singpass-verified email (S-158, D-211).
-        singpassVerifiedEmail: config.SINGPASS_VERIFIED_EMAIL,
         // The demo's screens: banner, inbox, the sign-in code (S-160, S-163).
         demo: config.DEMO_MODE,
       }),

@@ -86,7 +86,7 @@ const read = async (res: Response) => (await res.json()) as Body;
 const BODY = '<p>Dear {{name}}, your code is ready.</p>';
 /** A draft with a message; returns its id and version. */
 async function draft(api: Awaited<ReturnType<typeof as>>, message: Record<string, string | null> = {}) {
-  const { id } = await read(await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' }));
+  const { id } = await read(await api('POST', '/api/campaigns', { name: 'Flu' }));
   const saved = await read(
     await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Hello {{name}}', bodyHtml: BODY, ...message }),
   );
@@ -473,79 +473,6 @@ describe('POST /api/campaigns/:id/test-send (S-050)', () => {
 
 // S-033 (D-134 (1), (2)): test-send checks the stored body, including one saved before the check
 // (stored here with SQL), and the renderer removes any foreign image a row value adds (row R).
-/** A Singpass-verified draft (ADR 0006): made standard and switched with SQL, since the create route refuses it until S-144. */
-async function singpass(api: Awaited<ReturnType<typeof as>>) {
-  const created = await read(await api('POST', '/api/campaigns', { name: 'Pay', kind: 'standard' }));
-  await q(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = $1`, [created.id]);
-  return created;
-}
-
-describe('M8: a Singpass-verified test sent while a new file became ready is stale (SA-66 §8, ADR 0006 §8)', () => {
-  it.each([
-    ['no new file: current', false, 'current'],
-    ['a new file flipped ready mid-send: changed', true, 'changed'],
-  ])('%s', async (_, flip, status) => {
-    const api = await as(a);
-    const { id } = await singpass(api);
-    const { version } = await read(await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'For {{recipient}}', bodyHtml: '<p>{{protectedlink}}</p>' }));
-    const first = await readyFile(id, ['recipient', 'protectedlink']);
-    if (flip) {
-      duringSend = async () => {
-        await q(`UPDATE imports SET status = 'superseded' WHERE id = $1`, [first]);
-        await q(`INSERT INTO imports (campaign_id, s3_key, filename, status, columns) VALUES ($1, 'k2', 'b.csv', 'ready', '{recipient,protectedlink}')`, [id]);
-      };
-    }
-    expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'] })).status).toBe(200);
-    expect(((await (await api('GET', `/api/campaigns/${id}`)).json()) as CampaignDraft).lastTest.status).toBe(status);
-  });
-});
-
-describe('S-147: a Singpass-verified test and preview link to the fixed /p/test page (ADR 0006 §8, D-184)', () => {
-  it('fills {{protectedlink}} with APP_ORIGIN/p/test, never the row\'s own link; a standard campaign keeps the row value', async () => {
-    const api = await as(a);
-    const { id } = await singpass(api);
-    const { version } = await read(await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'For {{recipient}}', bodyHtml: '<p><a href="{{protectedlink}}">Open</a></p>' }));
-    const importId = await readyFile(id, ['recipient', 'protectedlink']);
-    await q(`UPDATE import_rows SET params = '{"protectedlink":"https://pw.example.gov.sg/p?id=8f14e45f-ceea-467a-9575-1b2c3d4e5f60"}' WHERE import_id = $1`, [importId]);
-    mail.length = 0;
-    expect((await testSend(api, id, { version, to: ['a@moh.gov.sg'] })).status).toBe(200);
-    expect(mail[0]!.html).toContain('href="https://pw.example.gov.sg/p/test"');
-    expect(mail[0]!.html + mail[0]!.text).not.toContain('8f14e45f');
-    const preview = (await (await api('GET', `/api/campaigns/${id}/preview`)).json()) as { html: string };
-    expect(preview.html).toContain('href="https://pw.example.gov.sg/p/test"');
-    expect(preview.html).not.toContain('8f14e45f');
-  });
-});
-
-describe('M6: the kind is fixed at create (SA-66 §3.1)', () => {
-  it('no route takes kind: the message, name and BCC saves refuse it, and the campaign stays Singpass-verified', async () => {
-    const api = await as(a);
-    const { id } = await singpass(api);
-    expect((await api('PUT', `/api/campaigns/${id}/message`, { version: 1, kind: 'standard' })).status).toBe(400);
-    expect((await api('PUT', `/api/campaigns/${id}/name`, { name: 'Pay 2', kind: 'standard' })).status).toBe(400);
-    expect((await api('PUT', `/api/campaigns/${id}/bcc`, { bccMe: true, kind: 'standard' })).status).toBe(400);
-    expect(await q(`SELECT kind FROM campaigns WHERE id = $1`, [id])).toEqual([{ kind: 'singpass' }]);
-  });
-});
-
-describe('M7: a Singpass-verified campaign takes only {{recipient}} and {{protectedlink}} (SA-66 §3.2, ADR 0006 §1)', () => {
-  it('blocks without the link and for any other field, fallbacks included; not also field_missing', async () => {
-    const api = await as(a);
-    const { id } = await singpass(api);
-    const { version } = await read(
-      await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'MOM', subject: 'Hello {{name}}', previewText: '{{clinic|there}}', bodyHtml: '<p>Your payslip</p>' }),
-    );
-    await readyFile(id, ['recipient', 'protectedlink']);
-    const res = await testSend(api, id, { version, to: ['a@moh.gov.sg'] });
-    expect(res.status).toBe(409);
-    expect(((await res.json()) as { blockers: unknown[] }).blockers).toEqual([
-      { code: 'protected_link_missing' },
-      { code: 'protected_field_not_allowed', field: 'name' },
-      { code: 'protected_field_not_allowed', field: 'clinic' },
-    ]);
-  });
-});
-
 describe('D-160 (2): a fallback in a link address is kept on save and blocks', () => {
   it('saves {{field|x}} in an href as typed, then refuses the test with the fallback and where', async () => {
     const api = await as(a);

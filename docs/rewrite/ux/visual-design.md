@@ -34,7 +34,7 @@ Mockups (open in a browser; they use CDN fonts and Tailwind for layout, mockup o
 | V-3 | Type | Inter for everything except headings; Fraunces for headings 20 px and up. |
 | V-4 | Density | Comfortable: 16 px body, 40 px controls, 48 px table rows, 44 px consequential buttons. |
 | V-5 | Radius | 8 px (`--radius: 0.5rem`); badges are pills. |
-| V-6 | Masthead | The gov.sg masthead shows **only on signed-out pages**: sign-in and the citizen unsubscribe and protected-email pages. Signed-in pages have none. |
+| V-6 | Masthead | The gov.sg masthead shows **only on signed-out pages**: sign-in and the citizen unsubscribe page. Signed-in pages have none. |
 | V-7 | Layout | Top navigation, centred content. No sidebar. Current nav item: bold with a 3 px navy underline (as the app does today), not a pill. |
 | V-8 | Sign-in tagline | Keep "Email citizens, safely and at scale. For Singapore public officers." under the sign-in card (new copy, see Follow-ups). |
 
@@ -79,7 +79,7 @@ Replaced by D-238 (2026-12-24). The red stamp with the navy postmark is gone.
   | App top bar | 28 px; 24 px under 352 px wide |
   | Landing page | 36 px; 28 px under 416 px, 24 px under 368 px |
   | Sign-in and the signed-out error pages | 44 px |
-  | Citizen pages (unsubscribe, unlock) | 32 px |
+  | Citizen page (unsubscribe) | 32 px |
   | Officer guide | 28 px; 24 px in the phone header, 20 px there under 352 px |
 
 - **Rules:** the image's alt text is "Postman". It sits on paper, kraft, marigold or sky. Don't recolour it. Citizen emails
@@ -139,8 +139,6 @@ Every badge is icon + word (WCAG 1.4.1). States from `components.md` StatusBanne
 | Success | Sent | check-circle |
 | Warning | Sent with failures, Needs attention | triangle-alert |
 | Danger | Halted | pause-circle |
-
-Campaign type isn't a badge: "Password-protected email" is plain text with a lock icon.
 
 ---
 

@@ -68,15 +68,6 @@ export async function redact(db: DbWriter, now: () => Date = () => new Date()): 
       }
     }
     const imports = (await db.execute(sql`SELECT id FROM imports WHERE campaign_id = ${campaignId}`)).rows as { id: string }[];
-    // A deleted draft never sent, so its Singpass messages back no link: they go too, before the rows they join (ADR 0006
-    // §7). A sent campaign's stay for their links until they expire (singpass/expiry.ts).
-    if (!first && (await db.execute(sql`SELECT 1 FROM campaigns WHERE id = ${campaignId} AND status = 'draft'`)).rows.length) {
-      for (;;) {
-        const { rowCount } = await db.execute(sql`
-          DELETE FROM singpass_messages WHERE id IN (SELECT id FROM singpass_messages WHERE campaign_id = ${campaignId} LIMIT ${BATCH})`);
-        if (!rowCount) break;
-      }
-    }
     for (const imp of imports) {
       for (;;) {
         const { rowCount } = await db.execute(sql`

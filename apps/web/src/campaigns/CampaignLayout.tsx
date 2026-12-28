@@ -155,7 +155,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
   const readOnly = save.state.kind === 'conflict';
   const recipients = useRecipients(draft.id);
   // Field syntax the server would refuse, checked in the browser (SA-29), for the Message flag.
-  const { problem: templateProblem, fields: messageFields, attributeFallback, protectedProblems } = useTemplateCheck(message);
+  const { problem: templateProblem, fields: messageFields, attributeFallback } = useTemplateCheck(message);
   // Uploaded files in the body and what's known of each, so Send waits for a check and flags a failed one (S-138, S-036).
   const filesVersion = useFilesVersion();
   const files = useMemo(() => filesIn(message.bodyHtml ?? '').map((f) => ({ label: f.label, ...fileEntry(f.id) })), [message.bodyHtml, filesVersion]);
@@ -229,7 +229,7 @@ function Draft({ initial }: { initial: CampaignDraft }) {
     edit,
     leave,
     readOnly,
-    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, protectedProblems: draft.kind === 'singpass' ? protectedProblems : null, files }),
+    blockers: blockersFor({ message, recipients, lastTest: draft.lastTest, templateProblem, messageFields, attributeFallback, files }),
     touched,
     editorKey,
     recipients,

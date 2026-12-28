@@ -381,7 +381,7 @@ test.describe('the recipients step (recipients.html, campaign-v4.html #list-read
     await page.route('/api/campaigns/7', (r) =>
       r.fulfill({
         json: {
-          id: 7, name: 'Flu jab reminder, Dec 2026', kind: 'standard', status: 'draft', version: 2, updatedAt: T, scheduledAt: null,
+          id: 7, name: 'Flu jab reminder, Dec 2026', status: 'draft', version: 2, updatedAt: T, scheduledAt: null,
           message: { fromName: 'Ministry of Health', subject: 'Your flu jab, {{name}}', previewText: null, bodyHtml: '<p>Dear {{name}}, see you at {{clinic}} on {{date}}.</p>', replyTo: null },
           sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'tan_ah_kow@agency.gov.sg',
           lastTest: { status: 'none', sentAt: null, to: [], rowNo: null },

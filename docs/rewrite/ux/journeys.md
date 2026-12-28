@@ -33,8 +33,8 @@ These come from the costliest legacy mistakes (UX-1 §4) and apply to every jour
    so. Errors are always shown (#13, #14).
 3. **Catch mistakes at the earliest step.** Recipients are checked when they are uploaded. Missing
    personalisation fields show up while writing, not after sending (#3, #12, D-008).
-4. **Nothing is lost by accident.** Drafts save themselves (F-14). Where content can't be stored
-   (protected email Message B), the app blocks accidental navigation and says why (#7).
+4. **Nothing is lost by accident.** Drafts save themselves (F-14). Where something isn't
+   saved yet, the app asks before leaving the page.
 5. **A way back from every mistake that is still in progress.** A sending campaign can be stopped
    (D-022). A scheduled one can be cancelled.
 6. **Plain language, Singapore time.** All times are shown in SGT and labelled (#19). No jargon
@@ -112,8 +112,8 @@ state; it opens from the nav bar even mid-draft (#25).
 
 **New:**
 - Dialog: Campaign name (required, 1 to 100 characters after trimming spaces, D-065; legacy
-  allowed 255, `legacy/backend/src/core/routes/campaign.routes.ts:31`; inline error) and Type radio cards:
-  Email, Password-protected email. The note "You can't change this later" stays for the type.
+  allowed 255, `legacy/backend/src/core/routes/campaign.routes.ts:31`; inline error).
+  There is one kind of campaign, email, so the dialog asks for nothing else.
 - While creating, the button reads "Creating…" and is `aria-disabled` (not `disabled`, which
   drops focus; same rule as J13). Server errors show inside the dialog and keep what was typed.
 - Copy: dialog title "Create a campaign". Name hint "Only you see this. For example "Flu jab
@@ -449,55 +449,10 @@ now? Yes / Cancel" (`schedule-campaign.tsx:261-282`), the generic pattern D-009 
 
 **Fixes:** #1, #14, #15, #19. **Implements:** F-44, F-46, F-93, D-009.
 
-### J6. Password-protected email (no wireframe)
+### J6. Removed
 
-> **Superseded (D-177, 2026-11-24).** Password-protected email is dropped. It is replaced by Singpass-verified email (ADR 0006,
-> S-144, S-146), designed in `redesign/envelope/singpass.html` and `singpass-open.html` (UX-73 in `redesign/envelope/README.md`).
-> The journey below is kept for history.
-
-**Legacy:** `create/email/ProtectedEmailRecipients.tsx`. Message A (the email, must include
-`{{protectedlink}}`) and Message B (the content behind the password). Message B is encrypted in the
-browser and never stored; it's lost on refresh or going back (#7, lines 163-166).
-
-**New:**
-- Same flow as J2 to J5, with a "Protected content" step after Message. The step says up front:
-  "For security, Postman never stores this content. It only exists in this browser tab until
-  you upload recipients."
-- **Auto-save does not cover Message B.** That is deliberate (F-28 security). To prevent
-  accidental loss:
-  - leaving the page, closing the tab or switching steps while Message B has unsaved text asks
-    for confirmation ("You'll lose the protected content");
-  - encryption runs on "Encrypt and upload", after which the content is safe in its encrypted
-    form and the warning goes away;
-  - Message A and everything else auto-save normally.
-- Recipients CSV needs `recipient` and `password`. Review shows rows missing a password as
-  invalid. Protected campaigns use a one-off CSV only; mailing lists never hold passwords, because
-  a stored password list would be a high-value secret the server must never see (D-024).
-- **Password guidance** (D-023), shown inline on the protected-recipients step before upload, and
-  repeated as review warnings:
-  - "Passwords must be at least 8 characters." Shorter passwords make the row invalid.
-  - "Don't use only an NRIC number or a date of birth. They're easy to guess." Rows whose password
-    looks like only an NRIC or only a date get a warning count ("120 passwords look like a date of
-    birth only"), with a download of those rows.
-  - "Send the password by a different channel than this email, for example SMS from your own
-    system or a letter." The Message A hint no longer suggests telling citizens the password rule
-    in the email.
-  - This replaces the legacy Message A placeholder, which suggested "birthday (DDMMYYYY) followed
-    by the last 4 characters of your NRIC" (`create/email/EmailTemplate.tsx:87-88`).
-- Test send unlocks with a chosen recipient's password; the success message says which row.
-- Citizen unlock page (`components/protected/Protected.tsx`) is rebuilt with the same behaviour
-  (Postwoman links only; legacy `/p/1` links are out of scope, D-045). New lockout (D-023): after 5 wrong passwords the
-  message locks for 15 minutes. The page says so plainly before and after:
-  - after the 2nd wrong try: "That password didn't work. You have 3 more tries before this message is
-    locked for 15 minutes."
-  - when locked: "This message is locked for 15 minutes because the password was entered wrongly
-    5 times. You can try again at 3:42 pm. If you've lost your password, contact the sender:
-    {agency}."
-  - The time is shown as a clock time (SGT), not a live countdown, so nothing changes on screen
-    while the citizen waits.
-  - The separate per-IP limit (S-072) shows a friendly "Too many requests" page, not a raw 429.
-
-**Fixes:** #7. **Implements:** F-28, F-33, D-023, D-024.
+Private messages (password-protected, then Singpass-verified email) were dropped from the product (D-177, D-241). The number
+isn't reused.
 
 ### J7. Track delivery and export the report (wireframed in 03)
 
@@ -608,7 +563,7 @@ Wireframe 04 (`wireframes/04-campaign-list.html`) has every state and the rules.
 | Error | "We couldn't load your campaigns. Check your connection and try again." Button "Try again" (`role="alert"`, focus not moved) |
 | Controls | "Search by campaign name" (search field, runs 300 ms after typing stops, as legacy `Campaigns.tsx:307-311`). "Status": All statuses, Needs attention, Draft, Scheduled, Sending, Sent, Stopped, Halted. "Sort by": Newest created first (default), Oldest created first, Most recently sent first, Least recently sent first |
 | Summary (polite status) | "Showing 1 to 10 of 23 campaigns", plus ' matching "flu"' and " with status Sent" when used. Singular "1 campaign" |
-| Columns | Name (link), Type ("Email" / "Password-protected email"), Status (word badge; Halted and Stopped add "Needs attention"), Created, Sent ("Scheduled for Mon 19 Oct, 9:00 am", or a dash read as "Not sent"). Times in SGT, "Sun 18 Oct 2026, 10:42 am" |
+| Columns | Name (link), Status (word badge; Halted and Stopped add "Needs attention"), Created, Sent ("Scheduled for Mon 19 Oct, 9:00 am", or a dash read as "Not sent"). Times in SGT, "Sun 18 Oct 2026, 10:42 am" |
 | Paging | 10 per page (legacy `Campaigns.tsx:65`). "Previous page", "Page 1 of 3", "Next page". After paging, focus goes to the summary line |
 | No results | 'No campaigns match "dengue" with status Sent.' Button "Clear search and filters" (keeps sort, focus to the search field). Replaces legacy "Sorry, no matches found" (`Campaigns.tsx:587-610`) |
 
@@ -868,7 +823,7 @@ Dependencies raised in FE-3, both resolved in `architecture.md` v3 (review log):
 | #4 row-1-only preview | J3, J5 |
 | #5 silent truncation | dropped with demos (D-012) |
 | #6 Excel conversion | J3 (error copy); `.xlsx` fast follow (D-022) |
-| #7 Message B loss | J6 |
+| #7 Message B loss | dropped with protected email (D-241) |
 | #8 confusing test send | J4 |
 | #9 no total SMS cost | dropped with SMS (D-015) |
 | #10 send rate lost on schedule | dropped with SMS (D-015) |
@@ -902,7 +857,6 @@ Dependencies raised in FE-3, both resolved in `architecture.md` v3 (review log):
 | J3 Recipients | S-040, S-041, S-043, S-042 (save as list), S-053 (suppression counts), S-063 (blacklist) |
 | J4 Test | S-050 |
 | J5 Review, send, schedule | S-023 (blockers), S-051, S-054 |
-| J6 Protected email | S-037, S-044, S-072 |
 | J7 Track and report | S-061, S-062, S-055 (stop/resume), S-056 (retry), S-057 (halt), S-058 (completion email), S-060 |
 | J8 Campaign list | S-020, S-022, S-101 |
 | J9 From addresses (post-MVP, D-052) | S-090, S-091 (admin), S-124 (in-app request form) |

@@ -328,15 +328,13 @@ describe('delete (SA-59 §8)', () => {
 });
 
 describe('list campaigns: target and snapshot (SA-59 §7)', () => {
-  it('target: drafts only, own lists only, never protected; back to the CSV clears the list', async () => {
+  it('target: drafts only, own lists only; back to the CSV clears the list', async () => {
     const id = await newList();
     const [{ id: c }] = await q(`INSERT INTO campaigns (owner_user_id, name) VALUES ($1, 'Flu') RETURNING id`, [owner]);
-    const [{ id: p }] = await q(`INSERT INTO campaigns (owner_user_id, name, kind, singpass_retention_days) VALUES ($1, 'Secret', 'singpass', 365) RETURNING id`, [owner]);
     const set = (campaignId: number, target: Parameters<typeof lists.setTarget>[1]['target'], who = owner) => lists.setTarget(app.db, { campaignId, ownerId: who, ip: null, target });
     await set(Number(c), { type: 'list', listId: id });
     expect(await lists.targetOf(app.db, Number(c))).toEqual({ type: 'list', listId: id, name: 'Flu jab reminders', memberCount: 0, deleted: false, columns: [] });
     await expect(set(Number(c), { type: 'list', listId: id }, owner + 999)).rejects.toMatchObject({ status: 404 });
-    await expect(set(Number(p), { type: 'list', listId: id })).rejects.toMatchObject({ status: 400, code: 'list_not_allowed' });
     await set(Number(c), { type: 'import' });
     expect((await q(`SELECT target_type, mailing_list_id FROM campaigns WHERE id = $1`, [c]))[0]).toEqual({ target_type: 'import', mailing_list_id: null });
     await q(`UPDATE campaigns SET status = 'sent' WHERE id = $1`, [c]);

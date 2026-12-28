@@ -117,20 +117,6 @@ describe('section flags', () => {
     );
   });
 
-  it("a Singpass-verified message flags Message for a missing {{protectedlink}} and each other field, not also To (SA-66 §3.2, UX-73)", () => {
-    const out = blockersFor({
-      message: written,
-      recipients: { state: state(imp('ready')), review: review(3) },
-      lastTest: test('current'),
-      messageFields: ['name'],
-      protectedProblems: { linkMissing: true, notAllowed: ['name'] },
-    }).map((b) => [b.section, b.text]);
-    expect(out).toEqual([
-      ['message', "Add {{protectedlink}} to the message. It's the link people open to log in with Singpass and see their message."],
-      ['message', "{{name}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{name}} in the private message."],
-    ]);
-  });
-
   it("a fallback in a link or image source flags Message, as the server's fallback_in_attribute (D-160 (2))", () => {
     const at = (attributeFallback: BlockerInput['attributeFallback']) =>
       blockersFor({ message: written, recipients: checked, lastTest: test('current'), attributeFallback }).map((b) => [b.section, b.kind, b.field, b.text]);

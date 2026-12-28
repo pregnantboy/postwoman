@@ -22,7 +22,6 @@
   .run .stock .paper { --ink-soft: #3a3229; }
   .run__facts { display: grid; gap: 1rem 3rem; margin-top: 1rem; }
   .run__count { font-size: clamp(4rem, 9vw, 7rem); line-height: 1; letter-spacing: -0.055em; }
-  .run__until { max-width: 46rem; }
   .run__status { position: relative; display: grid; justify-items: start; gap: 0.5rem; margin-top: 1.25rem; }
   .run__status > :is(p, [data-slot="alert"]) { max-width: 46rem; }
   .run__bar { display: block; width: 100%; height: 14px; appearance: none; border: 0; background: var(--card); }
@@ -52,7 +51,6 @@
   }
   @media (width >= 64rem) {
     .run__facts { grid-template-columns: auto minmax(0, 1fr) auto; }
-    .run__until { grid-column: 1 / -1; }
     .ride { --w: 19rem; }
     .ride__pause { position: absolute; top: 0; right: 0; }
     .rider-art { height: 12rem; }

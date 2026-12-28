@@ -12,7 +12,7 @@ first screenshots.
 - The rules under "Fixed in every direction" in `.hallmark/flourish-handoff/designer-brief.md` still apply: contrast,
   320 px, reduced motion, one filled primary, art decorative and never under text.
 - Real app behaviour, copy, focus handling, roles and every existing state stay. The mockups lack things the app has
-  (demo banner, Guide link, Singpass rows, error notes, loading): keep them all and give them a sensible place.
+  (demo banner, Guide link, error notes, loading): keep them all and give them a sensible place.
 - From C: flat paper ground with no texture; one coloured field per area with its cut edge (`.stock`); the tab cut from
   the field colour in the bar; the big postie; the button flap on hover. Not from B: the navy bar, the airmail stripes,
   the pale blue ground, the album holes.
@@ -43,7 +43,7 @@ first screenshots.
 | Something went wrong | Not drawn. C's `notfound.html` layout on the sky field with `c/art/lost.svg`, keeping today's text and button (proposed) |
 | Landing | C, with its copy. The hero letter carries a real stamp from the set (proposed). The owner approved the copy on 2026-12-24. No cycling arrival |
 
-Left out: citizen emails, the unsubscribe and unlock pages, and the demo inbox. They must look unchanged or, where they
+Left out: citizen emails, the unsubscribe page, and the demo inbox. They must look unchanged or, where they
 share the shell, still look right.
 
 ## Budgets (measured by `apps/web/e2e/editor.spec.ts`, never the vite log)

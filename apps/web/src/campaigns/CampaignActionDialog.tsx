@@ -32,7 +32,6 @@ function DuplicateDialog({ campaign, onClose }: { campaign: CampaignListItem; on
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const singpass = campaign.kind === 'singpass';
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -78,11 +77,9 @@ function DuplicateDialog({ campaign, onClose }: { campaign: CampaignListItem; on
           </Field>
           <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
             <dt className="font-semibold">Copied</dt>
-            <dd className="text-ink-soft">Sender, subject, preview text and message{singpass && ', and that it’s Singpass-verified'}</dd>
+            <dd className="text-ink-soft">Sender, subject, preview text and message</dd>
             <dt className="font-semibold">Not copied</dt>
-            <dd className="text-ink-soft">
-              {singpass ? 'Recipients and the private message. Write the private message again in the copy, and upload the file again.' : 'Recipients, schedule and test'}
-            </dd>
+            <dd className="text-ink-soft">Recipients, schedule and test</dd>
           </dl>
           {failed && (
             <Alert variant="danger">

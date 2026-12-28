@@ -3,8 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { pino } from 'pino';
 import { createDb, createFileUploads, createJobsQueue, createRedis, createSesMailer, createUploads, loadConfig, s3CredentialSource } from '@postwoman/core';
 import { createApp } from './app.js';
-import { unlockDeps } from './unlock/deps.js';
-import { startSelfTest } from './unlock/selftest.js';
 
 const config = loadConfig(process.env, 'api');
 const logger = pino({ level: config.LOG_LEVEL });
@@ -25,10 +23,7 @@ const spa = existsSync(`${dir}/index.html`) ? { dir, uploadsOrigin, filesUploadO
 // In production a missing build would pass health checks and 404 on every page (SA-27), so refuse to start.
 if (!spa && config.NODE_ENV === 'production') throw new Error(`No web build at ${dir}`);
 if (!spa) logger.warn({ dir }, 'no web build, serving the api only');
-// Locally only (refused in production): the api serves unlock's routes too, as the ALB sends them to unlock in AWS (S-146).
-const unlock = config.UNLOCK_IN_API && config.SINGPASS_VERIFIED_EMAIL ? unlockDeps(config, db, redis) : undefined; // not without E14 (S-158)
-if (unlock) await startSelfTest(unlock.kms, config.KMS_CANARY_BLOB, logger);
-const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, files, jobs, spa, unlock });
+const app = createApp({ logger, auth: { db, dbRead, redis, mailer: createSesMailer(config, redis), config }, uploads, files, jobs, spa });
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT }, 'api listening');
 });

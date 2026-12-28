@@ -162,13 +162,6 @@ export function previewParams(fields: string[], row: { recipient: string; params
 }
 
 /**
- * A Singpass-verified campaign's {{protectedlink}} in a test or the preview is the fixed `/p/test` page (S-147, ADR 0006
- * §8): the officer can't open a citizen's message, and never sees a real link id (D-184). Other kinds are unchanged.
- */
-export const withTestLink = (kind: string, params: Record<string, string>, appOrigin: string): Record<string, string> =>
-  kind === 'singpass' ? { ...params, protectedlink: `${appOrigin}/p/test` } : params;
-
-/**
  * The live preview (P-17, S4): the stored draft rendered with the real theme for one row, read on the
  * writer. A field the file lacks, or every field with no file, shows as a {{name}} chip. A template
  * that doesn't parse is a 409 `template_invalid` (the page says why). The caller has checked ownership.
@@ -183,7 +176,7 @@ export async function previewEmail(
   // Once sent, a row the send wrote; before, the CSV's row or a list campaign's member (campaignSource). A missing rowNo is a 404.
   const sent = await sentRow(deps.db, input);
   const row = sent === undefined ? await rowFor(deps.db, input) : sent;
-  const params = withTestLink(draft.kind, previewParams(await messageFields(deps.db, input.campaignId), row), deps.appOrigin);
+  const params = previewParams(await messageFields(deps.db, input.campaignId), row);
   const themed = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   // An uploaded image that isn't ready yet is its name in a box, not a broken image (UX-72): its URL is 403 until clean.
   let html = themed.html;
@@ -258,7 +251,7 @@ export async function sendTest(
   await takeTestSends(deps.redis, input.owner.id, addresses.length);
 
   // The row's own address fills {{recipient}}; the test goes only to `addresses`.
-  const params = withTestLink(draft.kind, row ? { ...row.params, recipient: row.recipient } : {}, deps.appOrigin);
+  const params = row ? { ...row.params, recipient: row.recipient } : {};
   const themed = themedFor(draft.message, params, deps.appOrigin, undefined, undefined, deps.filesOrigin);
   const sent: string[] = [];
   const failed: TestSendResult['failed'] = [];
@@ -287,18 +280,10 @@ export async function sendTest(
   const hash = messageHash(draft.message, input.owner.email);
   const sentAt = new Date();
   await withTx(db, async (tx) => {
-    // A Singpass-verified campaign's Message B is its file (SA-66 §8, M8; ADR 0006 §8): if another import became ready while the test was
-    // sent, the test showed the old one, so it's stored stale. The flip lock first (D-152 order), so no flip lands
-    // between this read and the write.
-    await recipients.lockCampaignImports(tx, input.campaignId);
-    const [now] = (await tx.execute(sql`
-      SELECT c.kind, (SELECT i.id FROM imports i WHERE i.campaign_id = c.id AND i.status = 'ready') AS ready_id
-      FROM campaigns c WHERE c.id = ${input.campaignId}`)).rows as { kind: string; ready_id: string | null }[];
-    const stale = now?.kind === 'singpass' && Number(now.ready_id) !== row?.importId;
     // The hash gates send (P-7); the rest is what Review shows (P-15).
     await tx
       .update(campaigns)
-      .set({ lastTestSentHash: stale ? 'stale:import' : hash, lastTestSentAt: sentAt, lastTestTo: sent, lastTestRowNo: row?.rowNo ?? null })
+      .set({ lastTestSentHash: hash, lastTestSentAt: sentAt, lastTestTo: sent, lastTestRowNo: row?.rowNo ?? null })
       .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.ownerUserId, input.owner.id), isNull(campaigns.deletedAt)));
     // Exactly these keys (P-8): never the subject, body, sender name, params or the rendered email.
     await admin.audit(tx, {

@@ -12,7 +12,7 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `vite build && vite build -c vite.unlock.config.ts --logLevel warn && vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `vite build && vite preview --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     // Compiles in the /editor test harness (routes.tsx); the default build has none.

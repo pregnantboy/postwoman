@@ -24,8 +24,6 @@ x-server-env: &server-env
   DATABASE_URL: postgres://server_user:server_user@postgres:5432/postwoman
   DATABASE_READ_URL: postgres://server_user:server_user@postgres:5432/postwoman
   DB_OPTIONS: -c statement_timeout=30s -c lock_timeout=10s -c idle_in_transaction_session_timeout=60s -c transaction_timeout=60s
-  # Singpass-verified email (S-158) is on locally, with the fake KMS and fake Singpass; production starts with it off (D-211).
-  SINGPASS_VERIFIED_EMAIL: 'true'
   # Links in mail and file URLs point at host ports the browser reaches.
   APP_ORIGIN: http://localhost:${API_HOST_PORT:-47101}
   FILES_PUBLIC_ORIGIN: http://localhost:${S3_HOST_PORT:-47107}/attachments
@@ -47,8 +45,6 @@ x-jobs-env: &jobs-env
   # attachments bucket and puts GuardDuty-shaped results on ElasticMQ, and the same consumer reads them.
   SCANNER: fake
   SCAN_RESULTS_QUEUE_URL: http://sqs:9324/000000000000/scan-results
-  # Singpass-verified imports (S-145): the fake KMS (S-152, ADR 0006 §9a); the access key id is the caller's role there.
-  KMS_ENDPOINT: http://kms:8007
 
 x-worker-depends: &worker-depends
   redis: { condition: service_healthy }
@@ -56,7 +52,6 @@ x-worker-depends: &worker-depends
   s3-init: { condition: service_completed_successfully }
   ses: { condition: service_healthy }
   sqs: { condition: service_healthy }
-  kms: { condition: service_healthy }
 
 services:
   postgres:
@@ -140,40 +135,6 @@ services:
       interval: 2s
       retries: 30
 
-  # Fake Singpass (S-142, ADR 0006 §9): a FAPI 2.0 provider shaped like Singpass Login (PAR, PKCE, DPoP,
-  # private_key_jwt, JWE ID token with sub_attributes.identity_number). Its login page is a form where you type the
-  # NRIC or FIN to log in as. oidc-provider is a dev dependency, so this runs from the build-stage image.
-  # The issuer must be one address for both the browser and the relying party: localhost on the host port suits a
-  # relying party on the host; the api reaches it through SINGPASS_FETCH_REWRITE. Register the client by setting FAKE_SINGPASS_CLIENT_JWKS_URI (see packages/testkit/src/fake-singpass-main.ts).
-  fake-singpass:
-    build:
-      context: .
-      target: build
-      secrets: [npm_token]
-    image: postwoman-web-dev
-    command: ['node', 'packages/testkit/dist/fake-singpass-main.js']
-    environment:
-      FAKE_SINGPASS_ISSUER: http://localhost:${SINGPASS_HOST_PORT:-47105}
-      # The local unlock (the api, UNLOCK_IN_API) as the registered client; its keys are made at each api start.
-      FAKE_SINGPASS_CLIENT_JWKS_URI: http://api:3000/.well-known/jwks.json
-      FAKE_SINGPASS_REDIRECT_URIS: http://localhost:${API_HOST_PORT:-47101}/p/callback
-    ports: ['127.0.0.1:${SINGPASS_HOST_PORT:-47105}:8006']
-    healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:8006/.well-known/openid-configuration').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-      interval: 2s
-      retries: 30
-
-  # Fake KMS (S-152, ADR 0006 §9a): GenerateDataKey, Decrypt and GenerateMac over the KMS JSON protocol, with §5's role
-  # table (the SigV4 access key id is the role), the key policy's context rules and error hooks (/hooks/*, /calls).
-  kms:
-    <<: *app
-    command: ['node', 'packages/testkit/dist/fake-kms-main.js']
-    ports: ['127.0.0.1:${KMS_HOST_PORT:-47106}:8007']
-    healthcheck:
-      test: ['CMD', 'node', '-e', "fetch('http://localhost:8007/calls').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-      interval: 2s
-      retries: 30
-
   migrate:
     <<: *app
     command: ['sh', '-c', 'node packages/core/dist/db/migrate.js && node packages/core/dist/db/seed.js']
@@ -197,19 +158,11 @@ services:
       # CSV uploads (infra.md §1.1): presigned URLs are signed for the host the browser reaches.
       S3_ENDPOINT: http://s3:8333
       S3_PRESIGN_ENDPOINT: http://localhost:${S3_HOST_PORT:-47107}
-      # Locally the api also serves unlock's /p routes (S-146; refused in production, where the ALB sends them to unlock),
-      # with the fake KMS as `unlock` and the fake Singpass, which the browser knows as localhost:$SINGPASS_HOST_PORT.
-      UNLOCK_IN_API: 'true'
-      KMS_ENDPOINT: http://kms:8007
-      SINGPASS_ISSUER: http://localhost:${SINGPASS_HOST_PORT:-47105}
-      SINGPASS_FETCH_REWRITE: http://localhost:${SINGPASS_HOST_PORT:-47105}=http://fake-singpass:8006
     ports: ['127.0.0.1:${API_HOST_PORT:-47101}:3000']
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       ses: { condition: service_healthy }
-      kms: { condition: service_healthy }
-      fake-singpass: { condition: service_healthy }
       s3-init: { condition: service_completed_successfully } # one-shots need a dependent, or `up --wait` fails
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

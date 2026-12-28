@@ -423,20 +423,19 @@ export async function targetOf(db: DbWriter | Tx, campaignId: number): Promise<R
 
 /**
  * Points a draft at its own CSV or at one of the officer's lists (SA-59 §7): an absolute write with no
- * version bump, like keep_duplicates. The CSV import stays, so switching back needs no re-upload. A
- * Singpass-verified campaign takes a CSV only (D-024). The caller has checked the campaign's ownership.
+ * version bump, like keep_duplicates. The CSV import stays, so switching back needs no re-upload. The
+ * caller has checked the campaign's ownership.
  */
 export async function setTarget(
   db: DbWriter,
   input: { campaignId: number; ownerId: number; ip: string | null; target: { type: 'import' } | { type: 'list'; listId: number } },
 ): Promise<void> {
   await withTx(db, async (tx) => {
-    const c = await one<{ status: string; kind: string }>(tx, sql`SELECT status, kind FROM campaigns WHERE id = ${input.campaignId} FOR NO KEY UPDATE`);
+    const c = await one<{ status: string }>(tx, sql`SELECT status FROM campaigns WHERE id = ${input.campaignId} FOR NO KEY UPDATE`);
     if (!c) throw new AppError(404, 'not_found', 'Not found');
     if (c.status !== 'draft') throw new AppError(409, 'not_editable', 'Only drafts can be edited');
     const t = input.target;
     if (t.type === 'list') {
-      if (c.kind === 'singpass') throw new AppError(400, 'list_not_allowed', 'Singpass-verified campaigns take a CSV file only');
       // Another officer's list is the same 404 as a missing one (L8).
       if (!(await recipients.ownsList(tx as unknown as DbWriter, t.listId, input.ownerId))) throw new AppError(404, 'not_found', 'Not found');
     }

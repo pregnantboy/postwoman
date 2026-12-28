@@ -885,8 +885,7 @@ body; then, outside the card, the footer in muted 13 px centred ("Sent by <sende
 sentence, Unsubscribe in navy 600, "Built by Open Government Products"). No logos, no letterhead, no web fonts.
 - **Fonts (D-115 (4), headings D-232):** one stack, `Inter, -apple-system, … Arial, sans-serif`. Body at 16/24; headings at
   700, 28/34, 23/30 and 19/26 px with 28 px above and 12 below. No web font loads, so citizens see their system sans; Outlook
-  desktop forces Arial. Singpass private messages (the unlock page and the officer's preview, `theme/letter.ts`) use the same
-  heading rule. The editor shows headings at 700 and the same sizes in the app's font (`editor.css`).
+  desktop forces Arial. The editor shows headings at 700 and the same sizes in the app's font (`editor.css`).
 - **Tables:** stored tables keep their inline legacy blue (`#b5c4ff`); the theme's `<style>` sets every body table's
   border colour to `#e2d8c6 !important`, header cells on paper deep at 600, cell paragraphs without margins, and a
   default 1 px border so pasted tables without borders keep their grid. Where a client drops `<style>`, the blue shows.
@@ -902,7 +901,7 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 |---|---|---|
 | 1 | Send summary in hint colour; no Replies go to or Last test; weightless irreversibility line | Fixed: the sheet's facts in ink, described by `aria-describedby`; the envelope's count largest; Replies go to and Last test present; the line in 600 beside Send (FE-69) |
 | 2 | "Sent" looks like success with problems | Fixed: the warning "Sent with problems" postmark and list chip per D-110 (3a); below the threshold "Sent" with the problem sentence (D-111 (6)); complaints named (FE-70) |
-| 3 | Unbuilt "Password-protected email" selectable | Ruled out: hidden until J6 (D-110 (3b)) |
+| 3 | Unbuilt "Password-protected email" selectable | Ruled out: hidden (D-110 (3b)), then dropped (D-241) |
 | 4 | Two "Send a test", dead Schedule, pencil on the Draft badge | Fixed: one Send a test in the Test part; Schedule hidden until S-054 (D-110 (3b)); the stamp has no pencil |
 | 5 | Preview and test don't share a row; "Send test" stays primary after success | Fixed: the Test part names the previewed row and the dialog opens on it; Done becomes primary after success (FE-68) |
 | m | No SGT on Saved and Draft created | Fixed: every time says SGT |

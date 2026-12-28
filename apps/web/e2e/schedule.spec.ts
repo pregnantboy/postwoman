@@ -45,7 +45,7 @@ async function campaign(page: Page, status: 'draft' | 'scheduled' | 'sending', s
     state.gets++;
     return r.fulfill({
       json: {
-        id: 7, name: 'Flu jab reminder, Oct 2026', kind: 'standard', status: state.status, version: 2, updatedAt: iso(T0), scheduledAt: state.scheduledAt && iso(state.scheduledAt),
+        id: 7, name: 'Flu jab reminder, Oct 2026', status: state.status, version: 2, updatedAt: iso(T0), scheduledAt: state.scheduledAt && iso(state.scheduledAt),
         message: { fromName: 'Ministry of Health', subject: 'Your free flu jab is ready', previewText: null, bodyHtml: '<p>Dear Tan Ah Kow,</p>', replyTo: null },
         sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'officer@example.gov.sg',
         lastTest: { status: 'current', sentAt: iso(T0 - 600_000), to: ['officer@example.gov.sg'], rowNo: 2 },

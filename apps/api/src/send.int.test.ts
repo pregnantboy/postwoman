@@ -75,7 +75,7 @@ const read = async (res: Response) => (await res.json()) as Record<string, unkno
 
 /** A draft with a message, a checked file (row 2 invalid, rows 3 and 4 get it) and, unless `tested` is false, a test. */
 async function ready(api: Api, { tested = true, rows = true } = {}) {
-  const { id } = (await read(await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' }))) as { id: number };
+  const { id } = (await read(await api('POST', '/api/campaigns', { name: 'Flu' }))) as { id: number };
   const saved = await read(await api('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Hello {{name}}', bodyHtml: '<p>Dear {{name}}</p>' }));
   const version = saved.version as number;
   const importId = rows ? await file(id) : null;
@@ -177,7 +177,7 @@ describe('POST /api/campaigns/:id/send (S-052a)', () => {
       return (body.blockers as { code: string }[]).map((x) => x.code);
     };
     // No file, even though this message has no fields (a test needs none, D-086; a send does).
-    const { id: plain } = (await read(await api('POST', '/api/campaigns', { name: 'P', kind: 'standard' }))) as { id: number };
+    const { id: plain } = (await read(await api('POST', '/api/campaigns', { name: 'P' }))) as { id: number };
     await api('PUT', `/api/campaigns/${plain}/message`, { version: 1, fromName: 'MOH', subject: 'Hi', bodyHtml: '<p>No fields</p>' });
     expect((await api('POST', `/api/campaigns/${plain}/test-send`, { version: 2, to: ['a@moh.gov.sg'] })).status).toBe(200);
     expect(await blockers(plain, 2)).toEqual(['recipients_needed']);

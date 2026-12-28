@@ -8,7 +8,6 @@ import {
   IMAGE_HOSTS,
   MESSAGE_BODY_MAX,
   PREVIEW_TEXT_MAX,
-  SINGPASS_RETENTION_DAYS,
   TEST_SEND_MAX_ADDRESSES,
   type CampaignDraft,
   type CampaignListPage,
@@ -30,19 +29,8 @@ const signedIn: AccessPolicy = (_i, req) => !!req.user;
 // D-065: name 1 to 100 characters after trimming (legacy allowed 255, campaign.routes.ts:31).
 // Postgres text can't hold NUL, so it's a 400 rather than a 500 (SA-20).
 const noNul = (s: string) => !s.includes('\u0000');
-const retentionDays = z.union(SINGPASS_RETENTION_DAYS.map((d) => z.literal(d)) as [z.ZodLiteral<30>, z.ZodLiteral<90>, z.ZodLiteral<365>, z.ZodLiteral<730>]);
 const campaignName = z.string().trim().min(1).max(CAMPAIGN_NAME_MAX).refine(noNul, 'Campaign names cannot contain NUL characters');
-// With Singpass-verified email off (S-158), `singpass` isn't a type at all: a 400 like any unknown value.
-const createBody = (singpass: boolean) =>
-  z
-    .strictObject({
-      name: campaignName,
-      // The type is fixed at create (SA-66 §3.1); a Singpass-verified one has an expiry choice, 1 year if none (D-186).
-      kind: z.enum(singpass ? ['standard', 'singpass'] : ['standard']),
-      singpassRetentionDays: retentionDays.optional(),
-    })
-    .refine((b) => b.kind === 'singpass' || b.singpassRetentionDays === undefined, 'Only Singpass-verified campaigns have an expiry');
-const retentionBody = z.strictObject({ retentionDays });
+const createBody = z.strictObject({ name: campaignName });
 const listQuery = z.strictObject({
   q: z.string().max(200).refine(noNul).optional(),
   status: z.enum([...CAMPAIGN_STATUSES, 'attention']).optional(),
@@ -96,7 +84,7 @@ export function campaignRoutes(
 ) {
   route(app, {
     method: 'post', path: '/api/campaigns', auth: 'session', access: signedIn,
-    params: noParams, query: noQuery, body: createBody(config.SINGPASS_VERIFIED_EMAIL),
+    params: noParams, query: noQuery, body: createBody,
     handler: async ({ body }, req, res) => {
       const created: CreatedCampaign = await campaigns.createCampaign(db, { owner: req.user!, ...body, ip: req.ip ?? null });
       res.status(201).json(created);
@@ -177,17 +165,6 @@ export function campaignRoutes(
     params: idParam('campaignId'), query: noQuery, body: bccBody,
     handler: async ({ params, body }, req, res) => {
       await campaigns.setBccMe(db, { id: params.campaignId, ownerId: req.user!.id, bccMe: body.bccMe });
-      res.json(body);
-    },
-  });
-
-  // How long a Singpass-verified campaign's messages can be opened, until sending starts (ADR 0006 §7); audited. Not
-  // registered with E14 off (S-158), so a 404.
-  if (config.SINGPASS_VERIFIED_EMAIL) route(app, {
-    method: 'put', path: '/api/campaigns/:campaignId/singpass-retention', auth: 'session', access: ownCampaign,
-    params: idParam('campaignId'), query: noQuery, body: retentionBody,
-    handler: async ({ params, body }, req, res) => {
-      await campaigns.setSingpassRetention(db, { id: params.campaignId, ownerId: req.user!.id, retentionDays: body.retentionDays, ip: req.ip ?? null });
       res.json(body);
     },
   });

@@ -55,7 +55,7 @@ async function as(userId: number) {
 describe('PUT /api/campaigns/:id/name (D-096)', () => {
   it('renames a draft under the version check, bumps the version, audits, and the draft shows it', async () => {
     const api = await as(a);
-    const { id, version } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as { id: number; version: number };
+    const { id, version } = (await (await api('POST', '/api/campaigns', { name: 'Flu' })).json()) as { id: number; version: number };
     const res = await api('PUT', `/api/campaigns/${id}/name`, { version, name: '  Flu jab reminder, Oct 2026  ' });
     expect(res.status).toBe(200);
     const renamed = (await res.json()) as RenamedCampaign;
@@ -71,7 +71,7 @@ describe('PUT /api/campaigns/:id/name (D-096)', () => {
 
   it('a stale version is a conflict; names follow the create rule; only the owner; any state but deleted (D-164 Q-A6)', async () => {
     const api = await as(a);
-    const { id, version } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as { id: number; version: number };
+    const { id, version } = (await (await api('POST', '/api/campaigns', { name: 'Flu' })).json()) as { id: number; version: number };
     const stale = await api('PUT', `/api/campaigns/${id}/name`, { version: version + 5, name: 'New' });
     expect([stale.status, ((await stale.json()) as { code: string }).code]).toEqual([409, 'version_conflict']);
     for (const name of ['   ', 'x'.repeat(101), 'a\u0000b']) expect((await api('PUT', `/api/campaigns/${id}/name`, { version, name })).status).toBe(400);

@@ -1,6 +1,6 @@
 import { fileFix, getFilesOrigin, type Known } from '../editor/file-status.js';
 import type { TemplateProblem } from './templateCheck.js';
-import { attributeFallbackFix, imageSrcProblem, protectedFieldFix, protectedLinkFix, normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
+import { attributeFallbackFix, imageSrcProblem, normaliseEmail, SENDER_NAME_PATTERN, type CampaignMessage, type LastTest, type RecipientsReview, type RecipientsState } from '@postwoman/contracts';
 
 // Things that stop a send (J5, D-067: drafts save anything, problems block sending), as the campaign
 // page's section flags (D-090, D-093, D-095; mockups/campaign-page.html "Notes for the build"). Each one
@@ -36,8 +36,6 @@ export interface BlockerInput {
   messageFields?: string[];
   /** The body's first {{field|x}} in a link or image source (useTemplateCheck, D-160 (2)). */
   attributeFallback?: { fallback: string; place: 'link' | 'image'; label: string } | null;
-  /** For a Singpass-verified campaign only: its Message A rules (useTemplateCheck, SA-66 §3.2). */
-  protectedProblems?: { linkMissing: boolean; notAllowed: string[] } | null;
   /** Uploaded images and attachments in the body (file-status.ts filesIn), with what this tab knows of each (S-138, S-036). */
   files?: { label: string; status: Known; name?: string }[];
 }
@@ -59,10 +57,8 @@ export const imageProblemOf = (html: string) =>
  */
 const WHERE: Record<string, string> = { subject: ' (in the subject)', previewText: ' (in the preview text)', bodyHtml: ' (in the message)', unknown: '' };
 
-export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields, attributeFallback, protectedProblems, files = [] }: BlockerInput): Blocker[] {
-  // A field a Singpass-verified message can't use is that blocker only, not also a missing column (as the server).
-  const fields = protectedProblems ? messageFields?.filter((f) => !protectedProblems.notAllowed.includes(f)) : messageFields;
-  const out: Blocker[] = [...recipientBlockers(recipients, fields)];
+export function blockersFor({ message, recipients, lastTest, templateProblem, messageFields, attributeFallback, files = [] }: BlockerInput): Blocker[] {
+  const out: Blocker[] = [...recipientBlockers(recipients, messageFields)];
   const fromName = message.fromName?.trim() ?? '';
   if (!fromName) out.push({ text: 'Add a sender name', section: 'from', kind: 'todo', field: 'fromName' });
   else if (!SENDER_NAME_PATTERN.test(fromName)) {
@@ -81,9 +77,6 @@ export function blockersFor({ message, recipients, lastTest, templateProblem, me
     const text = fileFix(f.status, f.status === 'not_found' ? f.label : f.name || f.label);
     if (text) out.push({ text, section: 'message', kind: f.status === 'pending' || f.status === 'uploading' ? 'busy' : 'fix', field: 'bodyHtml' });
   }
-  // The server's protected_link_missing and protected_field_not_allowed (SA-66 §3.2; UX-71 a-missing, a-field).
-  if (protectedProblems?.linkMissing) out.push({ text: protectedLinkFix, section: 'message', kind: 'fix', field: 'bodyHtml' });
-  for (const f of protectedProblems?.notAllowed ?? []) out.push({ text: protectedFieldFix(f), section: 'message', kind: 'fix' });
   // The server's fallback_in_attribute: fallbacks work in text only (D-160 (2)).
   if (attributeFallback) out.push({ text: attributeFallbackFix(attributeFallback.fallback, attributeFallback.place, attributeFallback.label), section: 'message', kind: 'fix', field: 'bodyHtml' });
   // The same check as the server's template_invalid (core campaigns/test-send.ts), on subject, preview text and body.

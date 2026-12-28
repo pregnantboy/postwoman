@@ -18,7 +18,7 @@ const apiMemory = async () => 1024 * Number((await promisify(execFile)('docker',
 test('a 1M-row report streams every row once, in order, in bounded api memory (S-062)', async ({ page, baseURL }) => {
   test.setTimeout(10 * 60_000);
   await signIn(page);
-  const res = await page.request.post('/api/campaigns', { data: { name: 'Report 1M', kind: 'standard' }, headers: { 'x-postwoman-csrf': '1' } });
+  const res = await page.request.post('/api/campaigns', { data: { name: 'Report 1M' }, headers: { 'x-postwoman-csrf': '1' } });
   const { id } = (await res.json()) as { id: number };
   // Every tenth row bounced hard, every hundredth skipped, and 1,000 unsubscribed from this campaign.
   sql(`

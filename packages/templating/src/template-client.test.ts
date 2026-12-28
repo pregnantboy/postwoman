@@ -35,13 +35,3 @@ describe('parseTemplate (legacy variables)', () => {
     expect(() => client.parseTemplate(t)).toThrow(TemplateError);
   });
 });
-
-describe('protectedFieldProblems (SA-66 §3.2, M7)', () => {
-  it('needs {{protectedlink}} in the body; only recipient and protectedlink anywhere, fallbacks included', async () => {
-    const { protectedFieldProblems } = await import('./index.js');
-    expect(protectedFieldProblems({ subject: 'For {{recipient}}', bodyHtml: '<p>Open {{protectedlink}}</p>' })).toEqual({ linkMissing: false, notAllowed: [] });
-    expect(protectedFieldProblems({ subject: '{{protectedlink}}', bodyHtml: '<p>Hi</p>' })).toEqual({ linkMissing: true, notAllowed: [] });
-    expect(protectedFieldProblems({ previewText: '{{name|there}}', bodyHtml: '{{protectedlink}} {{NRIC}}' })).toEqual({ linkMissing: false, notAllowed: ['name', 'nric'] });
-    expect(protectedFieldProblems({ bodyHtml: '{{bad' })).toBeNull();
-  });
-});

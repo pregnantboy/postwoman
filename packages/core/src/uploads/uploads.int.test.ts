@@ -59,7 +59,7 @@ beforeEach(async () => {
   const email = `o${++n}@moh.gov.sg`;
   const [{ id }] = await q(`INSERT INTO users (email) VALUES ($1) RETURNING id`, [email]);
   owner = { id: Number(id), email };
-  campaignId = (await campaigns.createCampaign(app.db, { owner, name: 'Flu', kind: 'standard', ip: null })).id;
+  campaignId = (await campaigns.createCampaign(app.db, { owner, name: 'Flu', ip: null })).id;
 });
 
 describe('presign (SA-67 §3, M14, M19, M20)', () => {
@@ -250,7 +250,7 @@ describe('downloads and blockers (SA-67 §6, §7, M16, M17)', () => {
     await q(`UPDATE files SET status = 'infected' WHERE id = $1`, [att.fileId]);
     // Another officer's campaign pasting the same links: not_found, no name.
     const [{ id: other }] = await q(`INSERT INTO users (email) VALUES ($1) RETURNING id`, [`x${n}@moh.gov.sg`]);
-    const theirs = (await campaigns.createCampaign(app.db, { owner: { id: Number(other), email: 'x' }, name: 'X', kind: 'standard', ip: null })).id;
+    const theirs = (await campaigns.createCampaign(app.db, { owner: { id: Number(other), email: 'x' }, name: 'X', ip: null })).id;
     expect(await uploads.fileBlockers(app.db, theirs, body, origins)).toEqual([
       { code: 'file_unusable', fileId: img.fileId, reason: 'not_found' },
       { code: 'file_unusable', fileId: att.fileId, reason: 'not_found' },

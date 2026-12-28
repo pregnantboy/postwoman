@@ -53,7 +53,7 @@ What `DEMO_MODE` changes:
   demo data: `demo@example.gov.sg`, a list of 3 people and a draft campaign.
 - Uploads get a fake virus scan.
 
-`DEMO_MODE` refuses to start on AWS, without Vercel's `VERCEL_REGION`, or with Singpass-verified email on.
+`DEMO_MODE` refuses to start on AWS or without Vercel's `VERCEL_REGION`.
 
 ## You need
 
@@ -220,13 +220,11 @@ app refuses to connect to Neon.
 Set these in the Vercel project, for Production. Vercel has no per-Daemon variables: every variable reaches both the
 Function (F) and the worker Daemon (D). The Where column only says which one reads it. The Daemon's own `DB_OPTIONS`,
 `DB_POOL_MAX` and `DB_READ_POOL_MAX` are set in its command in `vercel.json`, so set those three once, with the api's
-values below. Don't set any `KMS_…` or
-`SINGPASS_…` variable, and don't set `NPM_TASKFORCESH_TOKEN`.
+values below. Don't set `NPM_TASKFORCESH_TOKEN`.
 
 | Variable | Where | Value |
 |---|---|---|
 | `DEMO_MODE` | F, D | `true` |
-| `SINGPASS_VERIFIED_EMAIL` | F, D | leave unset |
 | `PORT` | F | `3000` |
 | `DATABASE_URL`, `DATABASE_READ_URL` | F, D | `postgres://server_user:<password>@<direct host>/<db>`, no `?` part, the same URL twice |
 | `MIGRATOR_DATABASE_URL` | D | the same, as `migrator_user`. The api can see it too (shared variables) but never reads it. Accepted for the demo (D-228): the data is fake and wiped nightly, and production keeps each service's variables apart |

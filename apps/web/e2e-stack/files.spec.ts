@@ -13,7 +13,7 @@ test('uploads: signed type and length are enforced by S3; scans take images and 
     async ({ png, eicar }) => {
       const api = (method: string, path: string, body?: unknown) =>
         fetch(path, { method, headers: { 'content-type': 'application/json', 'x-postwoman-csrf': '1' }, body: body === undefined ? undefined : JSON.stringify(body) });
-      const { id } = await (await api('POST', '/api/campaigns', { name: 'Files e2e', kind: 'standard' })).json();
+      const { id } = await (await api('POST', '/api/campaigns', { name: 'Files e2e' })).json();
       const presign = async (kind: string, filename: string, bytes: BlobPart, contentType: string) => {
         const blob = new Blob([bytes]);
         const up = await (await api('POST', `/api/campaigns/${id}/files`, { kind, filename, size: blob.size, contentType })).json();

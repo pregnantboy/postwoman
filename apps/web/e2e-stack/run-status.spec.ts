@@ -16,7 +16,7 @@ const sql = (text: string) =>
 /** A draft with a message and a checked 3-row file, sent: campaign `sending`, run `materialising`. */
 async function sentCampaign(page: Page, name: string) {
   const call = (method: 'POST' | 'PUT', path: string, data: unknown) => page.request.fetch(path, { method, data, headers: { 'x-postwoman-csrf': '1' } });
-  const { id } = (await (await call('POST', '/api/campaigns', { name, kind: 'standard' })).json()) as { id: number };
+  const { id } = (await (await call('POST', '/api/campaigns', { name })).json()) as { id: number };
   await call('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Your flu jab, {{name}}', bodyHtml: '<p>Dear {{name}}</p>' });
   const runId = sql(`
     WITH i AS (INSERT INTO imports (campaign_id, s3_key, filename, status, columns, row_count)

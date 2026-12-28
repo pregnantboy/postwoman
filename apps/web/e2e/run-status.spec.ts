@@ -19,7 +19,7 @@ async function sending(page: Page) {
   await page.route('/api/campaigns/7', (r) =>
     r.fulfill({
       json: {
-        id: 7, name: 'Flu jab reminder', kind: 'standard', status: 'sending', version: 2, updatedAt: iso(T0),
+        id: 7, name: 'Flu jab reminder', status: 'sending', version: 2, updatedAt: iso(T0),
         message: { fromName: 'Ministry of Health', subject: 'Your flu jab', previewText: null, bodyHtml: '<p>Hello</p>', replyTo: null },
         sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'tan_ah_kow@agency.gov.sg',
         lastTest: { status: 'none', sentAt: null, to: [], rowNo: null },

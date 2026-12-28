@@ -1,4 +1,3 @@
-import { execSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './signin.js';
@@ -6,8 +5,6 @@ import { signIn } from './signin.js';
 // S-020 list and S-021 create through the real stack (J1, J8, wireframe 04).
 const axe = async (page: Page) =>
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([]);
-const sql = (text: string) =>
-  execSync('docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -qtA -U postgres -d postwoman', { cwd: '../..', input: text }).toString().trim();
 const dir = 'ux-review';
 /** 1280×720 and 320 shots of the list (FE-74); nothing scrolls sideways at 320. */
 async function shots(page: Page, name: string) {
@@ -30,10 +27,6 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Create a campaign' });
   await expect(dialog).toBeVisible();
-  // The type, fixed at create (S-144, UX-73 `create`): standard by default, or Singpass-verified; no password type (D-177).
-  await expect(dialog.getByRole('radio', { name: /Standard email/ })).toBeChecked();
-  await expect(dialog.getByRole('radio', { name: /Singpass-verified email/ })).not.toBeChecked();
-  await expect(dialog.getByText('Password-protected email')).toHaveCount(0);
   await axe(page);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -52,12 +45,9 @@ test('first use, create a campaign, find it in the list', async ({ page }) => {
   await expect(page).toHaveURL(/\/campaigns\/\d+$/);
   await expect(page).toHaveTitle('Flu jab reminder, Oct 2026 · Postman');
   await expect(page.getByRole('heading', { level: 1, name: 'Flu jab reminder, Oct 2026' })).toBeFocused();
-  // A Singpass-verified campaign is labelled in the list (F2); made with SQL until S-144.
-  sql(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = ${new URL(page.url()).pathname.split('/')[2]}`);
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Campaigns' }).click();
   const row = page.getByRole('row', { name: /Flu jab reminder, Oct 2026/ });
-  await expect(row).toContainText('Singpass-verified email');
   await expect(row).toContainText('Draft');
   await expect(row).toContainText('Not sent');
   await expect(row.getByRole('cell').nth(1)).toHaveText(/^\w{3} \d{1,2} \w{3} \d{4}, \d{1,2}:\d{2} [ap]m SGT$/, { useInnerText: true }); // every time says SGT
