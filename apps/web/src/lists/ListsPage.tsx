@@ -10,8 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import index from '../assets/postie/index.svg?url';
-import { api } from '../api.js';
+import { api, kept } from '../api.js';
 import { Page } from '../shell.js';
+import { load } from '../warm.js';
 import { n, NameDialog, sgtTime, usedByText } from './common.js';
 import './rows.css';
 
@@ -19,13 +20,16 @@ import './rows.css';
 // (S-170; ux/redesign/flourish/BUILD.md: c/lists-empty.html, and c/list.html's layout for the rows). A lazy
 // route (IE-55): nothing here is imported by the home page. Officer-owned lists only (Q-008a).
 
+/** Drawn on this page; warm.ts gets it with the chunk. */
+export const art = [index];
+
 /** "Recipients 4,812" where the rows stack under 64rem and there are no column heads (D-117 (2)). */
 const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground lg:hidden">{children}</span>;
 
 export function ListsPage() {
   const navigate = useNavigate();
   const deleted = (useLocation().state as { deleted?: string } | null)?.deleted;
-  const [lists, setLists] = useState<ListSummary[] | null>(null);
+  const [lists, setLists] = useState(() => (kept.get('/api/lists') as ListSummary[] | undefined) ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [q, setQ] = useState('');
@@ -36,7 +40,7 @@ export function ListsPage() {
   useEffect(() => {
     let live = true;
     setFailed(false);
-    api<ListSummary[]>('GET', '/api/lists').then(
+    load<ListSummary[]>('/api/lists').then(
       (l) => live && setLists(l),
       () => live && setFailed(true),
     );
@@ -198,7 +202,7 @@ export function ListsPage() {
       full={firstUse}
       tools={tools}
       note={note}
-      postie={<img src={index} alt="" className={cn('postie', !firstUse && 'postie--index')} />}
+      postie={<img src={index} alt="" decoding="sync" className={cn('postie', !firstUse && 'postie--index')} />}
     >
       {body}
       <NameDialog

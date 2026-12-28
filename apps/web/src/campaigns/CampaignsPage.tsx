@@ -16,7 +16,8 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { api } from '../api.js';
+import { kept } from '../api.js';
+import { load } from '../warm.js';
 import { Page } from '../shell.js';
 import { CampaignActions } from './CampaignActions.js';
 import { CampaignStamp } from './CampaignStamp.js';
@@ -75,10 +76,16 @@ export function CampaignsPage() {
   const sort = (CAMPAIGN_SORTS as readonly string[]).includes(params.get('sort') ?? '') ? (params.get('sort') as CampaignSort) : 'created_desc';
   const page = Math.max(1, Number(params.get('page')) || 1);
 
-  const [data, setData] = useState<CampaignListPage | null>(null);
+  const query = new URLSearchParams({ sort, page: String(page) });
+  if (q.trim()) query.set('q', q.trim());
+  if (status) query.set('status', status);
+  const path = `/api/campaigns?${query}`;
+  const [data, setData] = useState(() => (kept.get(path) as CampaignListPage | undefined) ?? null);
+  // The request `data` answers: the rows dim only while they belong to another search, sort or page, not on a refresh.
+  const [shownPath, setShownPath] = useState(path);
   // Whether `data` was fetched with a search or filter: "first use" is judged on the data's own query,
   // so clearing filters doesn't flash the first-use screen (and drop focus) before the new list arrives.
-  const [dataFiltered, setDataFiltered] = useState(false);
+  const [dataFiltered, setDataFiltered] = useState(!!q.trim() || !!status);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [slow, setSlow] = useState(false);
@@ -102,12 +109,9 @@ export function CampaignsPage() {
     setSlow(false);
     // "Loading campaigns…" only after a second (wireframe 04, same rule as J13).
     const t = setTimeout(() => live && setSlow(true), 1000);
-    const query = new URLSearchParams({ sort, page: String(page) });
-    if (q.trim()) query.set('q', q.trim());
-    if (status) query.set('status', status);
-    api<CampaignListPage>('GET', `/api/campaigns?${query}`)
+    load<CampaignListPage>(path)
       .then(
-        (d) => live && (setData(d), setDataFiltered(!!q.trim() || !!status), setFailed(false)),
+        (d) => live && (setData(d), setShownPath(path), setDataFiltered(!!q.trim() || !!status), setFailed(false)),
         () => live && setFailed(true),
       )
       .finally(() => {
@@ -228,7 +232,7 @@ export function CampaignsPage() {
     // keeps its roles explicitly (D-117 (2)).
     results = (
       <>
-        <Card className={cn(loading && 'opacity-60')} aria-busy={loading || undefined}>
+        <Card className={cn(loading && shownPath !== path && 'opacity-60')} aria-busy={loading || undefined}>
           <table role="table" aria-labelledby="campaigns-caption" className="clist w-full border-collapse">
             <thead role="rowgroup">
               <tr role="row" className="border-b border-border text-sm text-muted-foreground">
