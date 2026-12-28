@@ -8,16 +8,20 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { api, ApiError } from '../api.js';
 import { FieldChip } from '../campaigns/Envelope.js';
+import { useSiteLinks } from '../contact.js';
 import { checkFile, rowError } from '../recipients/upload.js';
 import { UploadZone } from '../recipients/UploadZone.js';
 import { n } from './common.js';
 import { pastedLines, pasteFile, uploadToList, waitForCheck } from './listUpload.js';
+import { SAMPLE_PROBLEMS, SAMPLE_SIZES, sampleFile, sampleRecipients, sampleTag, type SampleRecipient, type SampleSize } from './sampleRecipients.js';
 
 // Add, Replace all or Remove recipients (S-042; lists.html #add..#diff-remove, UX-68 copy; SA-59 §6, D-155 (1)).
 // The file or paste is checked first, and nothing changes until the officer saves from the counted summary.
 // Saving hands over to the list page, which shows the apply until it ends (lists.html #applying).
 
 const TITLE: Record<ListApplyMode, string> = { add: 'Add recipients', replace: 'Replace all recipients', remove: 'Remove recipients' };
+type How = 'file' | 'paste' | 'sample';
+const HOW: Record<How, string> = { file: 'Upload a CSV file', paste: 'Paste email addresses', sample: 'Use sample recipients' };
 type Step =
   | { kind: 'choose'; problem?: { title: string; body: ReactNode } }
   | { kind: 'checking'; filename: string; rows: number }
@@ -40,8 +44,14 @@ export function ChangeDialog({
   onApplying: (importId: number, mode: ListApplyMode) => void;
 }) {
   const [step, setStep] = useState<Step>({ kind: 'choose' });
-  const [how, setHow] = useState<'file' | 'paste'>(mode === 'remove' ? 'paste' : 'file');
+  const [how, setHow] = useState<How>(mode === 'remove' ? 'paste' : 'file');
   const [text, setText] = useState('');
+  // The demo's made-up recipients, for Add only: Replace and Remove act on people already on the list.
+  const ways: How[] = useSiteLinks().demo && mode === 'add' ? ['file', 'paste', 'sample'] : ['file', 'paste'];
+  const [size, setSize] = useState<SampleSize>(10);
+  const [problems, setProblems] = useState(true);
+  const [tag] = useState(sampleTag);
+  const sample = how === 'sample' ? sampleRecipients(size, problems, tag) : [];
   const [saveError, setSaveError] = useState('');
   const last = useRef<{ file: File; pasted: number | null } | null>(null);
   const run = useRef({ stopped: false });
@@ -134,19 +144,21 @@ export function ChangeDialog({
               {mode !== 'remove' && (
                 <fieldset className="flex flex-wrap gap-2">
                   <legend className="sr-only">How to {mode === 'add' ? 'add' : 'replace'} recipients</legend>
-                  {(['file', 'paste'] as const).map((h) => (
+                  {ways.map((h) => (
                     <label
                       key={h}
                       className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input px-4 font-semibold has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-primary"
                     >
                       <input type="radio" name="how" className="accent-primary" checked={how === h} onChange={() => setHow(h)} />
-                      {h === 'file' ? 'Upload a CSV file' : 'Paste email addresses'}
+                      {HOW[h]}
                     </label>
                   ))}
                 </fieldset>
               )}
               {step.problem && <Problem title={step.problem.title} body={step.problem.body} />}
-              {how === 'file' ? (
+              {how === 'sample' ? (
+                <SampleOptions rows={sample} size={size} setSize={setSize} problems={problems} setProblems={setProblems} />
+              ) : how === 'file' ? (
                 <>
                   {mode !== 'remove' && (
                     <p>
@@ -224,6 +236,13 @@ export function ChangeDialog({
         </Button>
       );
     }
+    if (step.kind === 'choose' && how === 'sample') {
+      return (
+        <Button type="button" size="lg" onClick={() => void check(sampleFile(sample), null)}>
+          Check {n(size)} recipients
+        </Button>
+      );
+    }
     if (step.kind !== 'diff') return null;
     if (step.changed) {
       return (
@@ -264,6 +283,80 @@ export function ChangeDialog({
       </>
     );
   }
+}
+
+/** The demo's third way to add: how many, whether some fail, and the first rows. */
+function SampleOptions({
+  rows,
+  size,
+  setSize,
+  problems,
+  setProblems,
+}: {
+  rows: SampleRecipient[];
+  size: SampleSize;
+  setSize: (s: SampleSize) => void;
+  problems: boolean;
+  setProblems: (p: boolean) => void;
+}) {
+  const { bounces, complaints } = SAMPLE_PROBLEMS[size];
+  const shown = rows.slice(0, 3);
+  return (
+    <div className="grid gap-4">
+      <p>Made-up people for testing. No real email is sent.</p>
+      <fieldset>
+        <legend className="font-semibold">How many?</legend>
+        <div className="flex flex-wrap gap-x-6">
+          {SAMPLE_SIZES.map((s) => (
+            <label key={s} className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+              <input type="radio" name="sample-size" className="size-5 accent-primary" checked={size === s} onChange={() => setSize(s)} />
+              {n(s)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+        <input
+          id="sample-problems"
+          type="checkbox"
+          className="mt-0.5 size-5 accent-primary"
+          aria-describedby="sample-problems-hint"
+          checked={problems}
+          onChange={(e) => setProblems(e.target.checked)}
+        />
+        <label htmlFor="sample-problems" className="font-semibold">
+          Include some bounces and spam complaints
+        </label>
+        <p id="sample-problems-hint" className="col-start-2 text-sm text-muted-foreground">
+          {problems ? `${n(bounces)} will bounce. ${n(complaints)} will report spam.` : 'Every email will be delivered.'}
+        </p>
+      </div>
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">The first {shown.length} sample recipients</caption>
+          <thead className="border-b border-border bg-muted text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-normal">
+                recipient
+              </th>
+              <th scope="col" className="px-4 py-2 font-normal">
+                name
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.recipient} className="border-b border-border align-top">
+                <td className="px-4 py-2 [overflow-wrap:anywhere]">{r.recipient}</td>
+                <td className="px-4 py-2">{r.name}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="px-4 py-2 text-sm text-muted-foreground">and {n(rows.length - shown.length)} more</p>
+      </div>
+    </div>
+  );
 }
 
 function Problem({ title, body }: { title: string; body: ReactNode }) {

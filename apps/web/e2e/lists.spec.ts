@@ -218,6 +218,43 @@ test.describe('a list (lists.html #detail)', () => {
     await check(page, 'saved');
   });
 
+  test('the demo adds sample recipients through the same check; elsewhere the choice is not there', async ({ page }) => {
+    const state = await listPage(page);
+    await page.goto('/lists/1');
+    await page.getByRole('button', { name: 'Add recipients' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Add recipients' });
+    await expect(dialog.getByRole('radio', { name: 'Paste email addresses' })).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: 'Use sample recipients' })).toHaveCount(0);
+
+    await page.route('/api/auth/config', (r) => r.fulfill({ json: { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', recipientAllowlist: true, demo: true } }));
+    let uploaded = '';
+    await page.route('/s3-upload/**', (r) => ((uploaded = r.request().postData() ?? ''), r.fulfill({ status: 200, body: '' })));
+    await page.reload();
+    await page.getByRole('button', { name: 'Replace all recipients' }).click();
+    await expect(page.getByRole('radio', { name: 'Paste email addresses' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Use sample recipients' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Add recipients' }).first().click();
+    await dialog.getByRole('radio', { name: 'Use sample recipients' }).check();
+    await expect(dialog).toContainText('1 will bounce. 1 will report spam.');
+    await expect(dialog.getByRole('table', { name: 'The first 3 sample recipients' })).toContainText('@simulator.amazonses.com');
+    await check(page, 'add-sample');
+    await dialog.getByRole('radio', { name: '100', exact: true }).check();
+    await expect(dialog).toContainText('2 will bounce. 1 will report spam.');
+    await dialog.getByRole('checkbox', { name: 'Include some bounces and spam complaints' }).uncheck();
+    await expect(dialog).toContainText('Every email will be delivered.');
+
+    state.imports = [ready({ filename: 'sample-recipients.csv', rowCount: 100, diff: { ...DIFF, new: 100, changed: 0, invalid: 0, duplicate: 0, unsubscribed: 0 } })];
+    await dialog.getByRole('button', { name: 'Check 100 recipients' }).click();
+    await expect(dialog).toContainText('From sample-recipients.csv, 100 rows');
+    await expect(dialog.getByRole('button', { name: 'Add 100 recipients' })).toBeVisible();
+    const rows = uploaded.trimEnd().split('\r\n');
+    expect(rows).toHaveLength(101);
+    expect(rows[0]).toBe('recipient,name');
+    expect(rows.slice(1).every((l) => /@example\.gov\.sg,\w+ \w+$/.test(l))).toBe(true);
+  });
+
   test('replace with a file: the removal is named before saving; a list that changed asks to check again', async ({ page }) => {
     const state = await listPage(page);
     state.imports = [ready({ filename: 'flu-nov.csv', rowCount: 5000, diff: { ...DIFF, new: 350, changed: 4600, notInFile: 192, newColumns: ['ward'], droppedColumns: ['date'], resultReplace: 4950 } })];
@@ -307,7 +344,7 @@ test.describe('the recipients step (recipients.html, campaign-v4.html #list-read
     await page.route('/api/campaigns/7', (r) =>
       r.fulfill({
         json: {
-          id: 7, name: 'Flu jab reminder, Dec 2026', kind: 'standard', status: 'draft', version: 2, updatedAt: T, scheduledAt: null,
+          id: 7, name: 'Flu jab reminder, Dec 2026', status: 'draft', version: 2, updatedAt: T, scheduledAt: null,
           message: { fromName: 'Ministry of Health', subject: 'Your flu jab, {{name}}', previewText: null, bodyHtml: '<p>Dear {{name}}, see you at {{clinic}} on {{date}}.</p>', replyTo: null },
           sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'tan_ah_kow@agency.gov.sg',
           lastTest: { status: 'none', sentAt: null, to: [], rowNo: null },
