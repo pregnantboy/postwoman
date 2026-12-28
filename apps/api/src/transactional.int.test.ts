@@ -360,7 +360,8 @@ describe('POST /v1/transactional/email/send (S-082 contract, SA-61 §4.8)', () =
   it('#17b the per-officer recipient cap: 30/s, burst 50, the same 429 and no row (SA-61 §4.7)', async () => {
     const many = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}@agency.gov.sg`);
     expect((await send({ ...VALID, cc: many('c', 49) })).status).toBe(201); // 50 recipients: the whole burst
-    const capped = await send(VALID);
+    // A full burst again, about 1.7 s of refill: one recipient is due after 33 ms, which a slow first send outlasts.
+    const capped = await send({ ...VALID, cc: many('c', 49) });
     expect(capped.status).toBe(429);
     expect(await json(capped)).toStrictEqual({ code: 'rate_limit', message: 'Too many requests. Please try again later.' });
     expect(await rows()).toHaveLength(1);
