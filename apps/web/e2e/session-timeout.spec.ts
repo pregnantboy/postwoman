@@ -109,13 +109,13 @@ test('at the idle limit the page goes to sign-in with the reason, keeping the pa
   );
 });
 
-test('a failed session check: the alert, "Try again" focused, the footer, and a retry that loads the page', async ({ page }) => {
+test('a failed session check: the alert, "Try again" focused, no footer, and a retry that loads the page', async ({ page }) => {
   await page.route('/api/auth/session', (r) => r.fulfill({ status: 503, json: {} }));
   await page.route('/api/campaigns?*', (r) => r.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 20 } }));
   await page.goto('/campaigns');
   await expect(page.getByRole('alert')).toHaveText("We couldn't load Postman. Check your connection and try again.");
   await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
-  await expect(page.getByRole('contentinfo')).toBeVisible();
+  await expect(page.getByRole('contentinfo')).toHaveCount(0); // landing only
   await axe(page);
   await page.unroute('/api/auth/session');
   await page.route('/api/auth/session', (r) => r.fulfill({ json: { user: { id: 1, email: 'tan_ah_kow@agency.gov.sg' } } }));

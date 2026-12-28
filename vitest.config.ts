@@ -11,6 +11,10 @@ const alias = [
   { find: /^@\/(.*)$/, replacement: fileURLToPath(new URL('./apps/web/src/$1', import.meta.url)) },
 ];
 
+// The AWS SDK reads its region from here, as it does in the deployed tasks; without it, tests that build a client pass
+// only on a machine with an AWS config. Endpoints are always local fakes.
+const env = { AWS_REGION: 'ap-southeast-1' };
+
 export default defineConfig({
   test: {
     projects: [
@@ -18,6 +22,7 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: 'unit',
+          env,
           include: ['{apps,packages,eslint-rules}/**/*.test.{ts,tsx}'],
           exclude: ['**/*.int.test.ts', '**/node_modules/**', '**/dist/**'],
         },
@@ -26,6 +31,7 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: 'int',
+          env,
           include: ['{apps,packages}/**/*.int.test.ts'],
           exclude: ['**/node_modules/**', '**/dist/**'],
           testTimeout: 120_000,

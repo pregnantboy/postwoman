@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError } from '../api.js';
 import { useSiteLinks } from '../contact.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, Stamp } from './Envelope.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, SHEET_BODY, Stamp } from './Envelope.js';
 import { ControlSheet, facts, Failed, Primary, type ControlOutcome } from './RunControl.js';
 
 // Retry failed emails after Sent (S-056; UX-72 status.html retry-confirm, retry-unconfirmed, retry-failed, unconf-only,
@@ -102,36 +102,37 @@ export function Retry({ run, onDone, focusAfter }: { run: CampaignRunStatus; onD
           </Primary>
         }
       >
-        <div id="retry-sum" className="space-y-4">
-          <Envelope>
+        <div id="retry-sum">
+          <Envelope campaignId={draft.id} stamp={<Stamp small="now">Starts</Stamp>}>
             <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo?.trim() || draft.officerEmail} />
             <EnvelopeTo count={count}>
               {onlyUnconfirmed ? 'Unconfirmed emails' : also ? `Emails that failed, and ${n(unconfirmed)} unconfirmed` : 'Emails that failed'}
             </EnvelopeTo>
-            <Stamp small="now">Starts</Stamp>
           </Envelope>
-          {onlyUnconfirmed ? (
-            <p className="flex items-start gap-2 font-semibold">
-              <TriangleAlertIcon className="mt-1 size-4 shrink-0 text-warning" aria-hidden="true" />
-              These emails may have arrived, so some people could get it twice.
-            </p>
-          ) : (
-            unconfirmed > 0 && (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3">
-                <input type="checkbox" id="retry-unconf" className="mt-1 size-5 accent-primary" aria-describedby="retry-unconf-d" checked={also} onChange={(e) => setAlso(e.target.checked)} />
-                <label htmlFor="retry-unconf" className="font-semibold">
-                  Also retry {emails(unconfirmed, 'unconfirmed')}
-                </label>
-                <p id="retry-unconf-d" className="col-start-2 m-0 text-sm text-ink-soft">
-                  They may have arrived, so these people could get it twice.
-                </p>
-              </div>
-            )
-          )}
-          <dl className={facts}>
-            <dt>Not sent again</dt>
-            <dd>Delivered, bounced, reported as spam, and refused by the email service</dd>
-          </dl>
+          <div className={SHEET_BODY}>
+            {onlyUnconfirmed ? (
+              <p className="flex items-start gap-2 font-semibold">
+                <TriangleAlertIcon className="mt-1 size-4 shrink-0 text-warning" aria-hidden="true" />
+                These emails may have arrived, so some people could get it twice.
+              </p>
+            ) : (
+              unconfirmed > 0 && (
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3">
+                  <input type="checkbox" id="retry-unconf" className="mt-1 size-5 accent-primary" aria-describedby="retry-unconf-d" checked={also} onChange={(e) => setAlso(e.target.checked)} />
+                  <label htmlFor="retry-unconf" className="font-semibold">
+                    Also retry {emails(unconfirmed, 'unconfirmed')}
+                  </label>
+                  <p id="retry-unconf-d" className="col-start-2 m-0 text-sm text-ink-soft">
+                    They may have arrived, so these people could get it twice.
+                  </p>
+                </div>
+              )
+            )}
+            <dl className={facts}>
+              <dt>Not sent again</dt>
+              <dd>Delivered, bounced, reported as spam, and refused by the email service</dd>
+            </dl>
+          </div>
         </div>
       </ControlSheet>
     </>

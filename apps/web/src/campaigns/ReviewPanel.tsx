@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { api } from '../api.js';
 import { FieldChecks, FindRecipients, InvalidRows, leftOutCount } from '../recipients/Review.js';
 import { useDraft } from './CampaignLayout.js';
+import { COUNT, COUNT_LINE, Envelope } from './Envelope.js';
 import { useTemplateCheck } from './templateCheck.js';
 
 // The review panel at #review (D-118 (3); recipients.html #review*, DESIGN.md "Review panel"): the whole
@@ -107,23 +108,27 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
     ];
     body = (
       <div className="space-y-8">
-        <div className="rounded-lg bg-brand-kraft p-5 shadow-envelope">
-          <p className="text-sm font-semibold">Will receive</p>
-          <p className="text-count font-bold tabular-nums">
-            {n(counts.willReceive)} <small className="text-xl font-semibold">{counts.willReceive === 1 ? 'recipient' : 'recipients'}</small>
-          </p>
-          <p>
-            {list ? (
-              <>
-                from the mailing list <Link to={`/lists/${list.listId}`}>{list.name}</Link>
-              </>
-            ) : (
-              <>from {review.filename}</>
-            )}{' '}
-            <Button asChild variant="link" className="h-auto p-0 align-baseline">
-              <Link to={{ hash: 'upload' }}>Change recipients</Link>
-            </Button>
-          </p>
+        <div className="rv__count">
+          <Envelope campaignId={draft.id}>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">Will receive</p>
+              <p className={`${COUNT_LINE} ${COUNT.sheet}`}>
+                {n(counts.willReceive)} <small className="text-xl font-semibold tracking-tight">{counts.willReceive === 1 ? 'recipient' : 'recipients'}</small>
+              </p>
+              <p>
+                {list ? (
+                  <>
+                    from the mailing list <Link to={`/lists/${list.listId}`}>{list.name}</Link>
+                  </>
+                ) : (
+                  <>from {review.filename}</>
+                )}{' '}
+                <Button asChild variant="link" className="h-auto p-0 align-baseline">
+                  <Link to={{ hash: 'upload' }}>Change recipients</Link>
+                </Button>
+              </p>
+            </div>
+          </Envelope>
         </div>
 
         <section aria-labelledby="rv-left" className="space-y-3">
@@ -201,7 +206,7 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
       <DialogContent
         aria-labelledby="rv-title"
         // A right-hand drawer, full height; full screen under 40rem (DESIGN.md "Review panel").
-        className="top-0 right-0 left-auto grid h-dvh max-h-dvh w-[min(100%,50rem)] max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none p-0 sm:max-w-none"
+        className="send top-0 right-0 left-auto grid h-dvh max-h-dvh w-[min(100%,50rem)] max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none p-0 sm:max-w-none"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           toMessage.current = false;
@@ -216,7 +221,7 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
         <p className="sr-only" role="status">
           <span key={said.n}>{said.text}</span>
         </p>
-        <header className="flex items-center justify-between gap-4 border-b border-border px-8 pt-6 pb-4 max-sm:px-4">
+        <header className="send__top relative flex items-center justify-between gap-4 pt-6 pb-4">
           <DialogTitle id="rv-title" tabIndex={-1} className="focus:outline-none">
             Recipients
           </DialogTitle>
@@ -225,8 +230,8 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
             Close
           </Button>
         </header>
-        <div className="min-h-0 overflow-y-auto px-8 py-6 max-sm:px-4">{body}</div>
-        <footer className="border-t border-border px-8 py-4 max-sm:px-4">
+        <div className="min-h-0 overflow-y-auto bg-background px-8 py-6 max-sm:px-4">{body}</div>
+        <footer className="border-t bg-card border-border px-8 py-4 max-sm:px-4">
           <Button type="button" onClick={onClose}>
             Done
           </Button>

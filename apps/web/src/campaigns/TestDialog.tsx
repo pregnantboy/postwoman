@@ -289,7 +289,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
 
         {/* DOM order picker, test, letter (D-123 R4); wide, the letter sits left across both rows. */}
         <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_20rem] md:grid-rows-[auto_1fr] md:[grid-template-areas:'picker_test'_'letter_test']">
-          <section aria-labelledby="pv-h" className={`grid content-start gap-3 bg-muted px-6 max-sm:px-4 md:[grid-area:picker] ${picking ? 'pt-5' : ''}`}>
+          <section aria-labelledby="pv-h" className={`grid content-start gap-3 bg-muted px-6 max-sm:px-4 md:[grid-area:picker] ${picking ? 'pt-5 max-md:pb-5' : ''}`}>
             <h3 id="pv-h" className="sr-only">
               Preview
             </h3>
@@ -432,7 +432,7 @@ export function PreviewTestDialog({ open, onClose, fields }: { open: boolean; on
             </form>
           </section>
 
-          <div className="bg-muted px-6 pt-1 pb-6 max-sm:px-4 md:[grid-area:letter]">
+          <div className="bg-muted px-6 pt-4 pb-6 max-sm:px-4 md:[grid-area:letter]">
             {empty ? (
               <p className="grid min-h-[18rem] place-items-center rounded-lg border border-border bg-background p-4 text-center text-muted-foreground">
                 Your email will appear here as citizens will see it, once you write a subject and message.
@@ -679,7 +679,7 @@ function RecipientPicker({
         <Input
           id="pt-find"
           type="search"
-          placeholder="Row number or email address"
+          placeholder="Row number or email"
           className="min-w-0 flex-[1_1_14rem]"
           value={q}
           aria-disabled={stopped || undefined}

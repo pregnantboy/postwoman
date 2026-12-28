@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError } from '../api.js';
 import { useSiteLinks } from '../contact.js';
 import { useDraft } from './CampaignLayout.js';
-import { Envelope, EnvelopeFrom, EnvelopeTo, Stamp } from './Envelope.js';
+import { CampaignStamp } from './CampaignStamp.js';
+import { Envelope, EnvelopeFrom, EnvelopeTo, SHEET_BODY, Stamp } from './Envelope.js';
 
 // The Stop and Resume sheets (S-055; the schedule's Change time and Cancel use the same sheet, Scheduled.tsx; status.html stop-confirm, stop-failed, resume-confirm, resume-failed; UX-58,
 // D-148). Like the send sheet: an alertdialog, the safe choice focused first, every answer shown. An error answer
@@ -62,10 +63,11 @@ export function ControlSheet({
   children: ReactNode;
 }) {
   const safeRef = useRef<HTMLButtonElement>(null);
+  const { draft } = useDraft();
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
       <AlertDialogContent
-        className={`flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 ${wide ? 'data-[size=default]:sm:max-w-[50rem]' : 'data-[size=default]:sm:max-w-[34rem]'}`}
+        className={`send flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 ${wide ? 'data-[size=default]:sm:max-w-[50rem]' : 'data-[size=default]:sm:max-w-[34rem]'}`}
         aria-describedby={describedBy}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
@@ -80,13 +82,26 @@ export function ControlSheet({
           requestAnimationFrame(() => document.getElementById(id)?.focus());
         }}
       >
-        <AlertDialogTitle className="px-8 pt-6 pb-4 text-sheet text-balance max-sm:px-4">{title}</AlertDialogTitle>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-8 pb-6 max-sm:px-4">
-          {error}
-          {children}
+        <div className="send__top send__title relative pt-5 pb-3">
+          <AlertDialogTitle className="text-sheet text-balance">{title}</AlertDialogTitle>
+          <CampaignStamp id={draft.id} />
+        </div>
+        {/* 2.1.1: when it scrolls it takes focus, as it may hold nothing else that does. ponytail: measured on render, not on a
+            resize; a ResizeObserver if that matters. */}
+        <div ref={(el) => void (el && (el.scrollHeight > el.clientHeight ? el.setAttribute('tabindex', '0') : el.removeAttribute('tabindex')))} className="min-h-0 flex-1 overflow-y-auto bg-background pb-6 focus-visible:-outline-offset-4">
+          <div className="send__top pt-1 pb-3 empty:hidden">{error}</div>
+          {/* `wide`: the children bring their own envelope. Otherwise the coral ends under the title. */}
+          {wide ? (
+            children
+          ) : (
+            <>
+              <div className="send__top send__env" />
+              <div className={SHEET_BODY}>{children}</div>
+            </>
+          )}
         </div>
         {/* As the send sheet: under 640 px stacked full width, the line, the primary, then the safe choice. */}
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-border bg-card px-8 py-4 max-sm:flex-col max-sm:items-stretch max-sm:px-4">
+        <div className="flex items-center gap-x-8 gap-y-3 border-t border-border bg-card px-8 py-4 max-sm:flex-col max-sm:items-stretch max-sm:px-4">
           <Button ref={safeRef} type="button" variant="outline" size="lg" className="max-sm:order-3" unavailable={busy} aria-disabled={busy || undefined} onClick={() => !busy && onClose()}>
             {safe}
           </Button>
@@ -135,7 +150,7 @@ export const Failed = ({ alertRef, title, children }: { alertRef: Ref<HTMLDivEle
   </Alert>
 );
 
-export const facts = 'm-0 grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0';
+export const facts = 'grid grid-cols-[8rem_minmax(0,1fr)] max-sm:grid-cols-1 [&>dd]:m-0 [&>dd]:border-b [&>dd]:border-border [&>dd]:py-2 [&>dt]:border-b [&>dt]:border-border [&>dt]:py-2 [&>dt]:text-ink-soft max-sm:[&>dt]:border-0 max-sm:[&>dt]:pb-0';
 
 /** "Stop sending?" (stop-confirm, stop-failed). */
 export function StopDialog({
@@ -185,8 +200,7 @@ export function StopDialog({
           {n(sentSoFar)} of {n(total)}
         </dd>
       </dl>
-      {/* mt: the facts list's m-0 cancels the body's space-y gap (UX-59). */}
-      <p id="stop-d" className="mt-3">
+      <p id="stop-d">
         Emails already sent can't be taken back. The rest are held until you resume.
       </p>
     </ControlSheet>
@@ -238,13 +252,12 @@ export function ResumeDialog({
         </Primary>
       }
     >
-      <div id="resume-sum" className="space-y-4">
-        <Envelope>
+      <div id="resume-sum">
+        <Envelope campaignId={draft.id} stamp={<Stamp small="now">Starts</Stamp>}>
           <EnvelopeFrom from={`${message.fromName} ${draft.sender.via}`} replyTo={message.replyTo?.trim() || draft.officerEmail} />
           <EnvelopeTo count={count}>Everyone not sent yet, and emails that failed</EnvelopeTo>
-          <Stamp small="now">Starts</Stamp>
         </Envelope>
-        <dl className={facts}>
+        <dl className={`${facts} mx-8 mt-9 max-sm:mx-4`}>
           <dt>Campaign</dt>
           <dd className="break-words">{draft.name}</dd>
           <dt>Left out</dt>

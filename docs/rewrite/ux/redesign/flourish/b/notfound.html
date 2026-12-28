@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found - Postman</title>
+<meta name="description" content="Flourish mockup, direction B, Stamp album: Page not found.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../envelope/app.css">
+<style>
+  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .so { display: grid; place-items: center; min-height: calc(100dvh - 28px - 64px); padding: var(--space-lg) var(--space-md); }
+  .so__col { width: min(100%, 28rem); display: grid; gap: var(--space-md); }
+  .so__mark { justify-self: center; font-size: var(--text-xl); }
+  .so__mark .mark { width: 45px; height: 32px; }
+  /* Card paper with the compose sheet's 6 px kraft edge (D-133 (1)); a rule, no shadow */
+  .card { position: relative; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); padding: var(--space-xl) var(--space-xl) var(--space-lg); }
+  .card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-kraft); }
+  .card h1 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+  .so .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .card { padding: var(--space-lg) var(--space-md) var(--space-md); } }
+  main:has(.so:not([hidden])) { padding: 0; }
+  .signed-in { padding-block: var(--space-lg) var(--space-2xl); }
+  .signed-in > div { display: grid; gap: var(--space-md); justify-items: start; max-width: 40rem; }
+  .signed-in h1 { font-size: var(--text-3xl); }
+  .back { color: var(--color-muted); }
+  .card { display: grid; gap: var(--space-md); justify-items: start; }
+  .note--error .icon { color: var(--color-bad); }
+  .note > div { display: grid; gap: var(--space-sm); justify-items: start; }
+  .rts { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; min-height: 27rem; max-width: 62rem; margin: var(--space-lg) auto 0; padding: var(--space-xl); border-width: 14px; }
+  .rts__say { align-self: center; display: grid; gap: var(--space-md); padding-left: var(--space-xl); }
+  .rts h1 { font-size: var(--text-6xl); line-height: 0.95; }
+  .rts__art { position: relative; width: 24rem; }
+  .rts__art > * { position: absolute; }
+  @media (max-width: 60rem) { .rts { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); padding: var(--space-lg) var(--space-md); } .rts__say { padding: 0; } .rts h1 { font-size: var(--text-4xl); } .rts__art { width: 100%; height: 12rem; } .rts__art .hand { display: none; } .rts__art .guy { right: auto !important; left: 0; }  }
+</style>
+<link rel="stylesheet" href="b.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="bar">
+  <div class="container">
+    <a class="wordmark" href="list.html"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"></rect><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"></rect><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"></path><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"></circle><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"></path></svg>Postman</a>
+    <nav aria-label="Main"><a href="list.html" aria-current="page">Campaigns</a></nav>
+    <div class="who"><span>officer@example.gov.sg</span><a class="link" href="#">Sign out</a></div>
+  </div>
+</header>
+<main id="main">
+<div class="container">
+  <div class="air rts">
+    <div class="rts__say"><h1>Page not found</h1><p>Check the address, or go to the <a class="link" href="#">home page</a>.</p></div>
+    <div class="rts__art" aria-hidden="true">
+      <img class="big" src="art/stamp-kite.svg" alt="" width="122" height="142" style="width: 118px; right: 0; top: 0; transform: rotate(5deg)">
+      <img src="art/cancel.svg" alt="" width="240" height="115" class="mark-c" style="right: 26px; top: 24px; width: 216px; transform: rotate(-7deg)">
+      <img class="hand" src="art/hand.svg" alt="" width="220" height="110" style="left: -20px; bottom: 20px; width: 224px">
+      <img class="guy" src="../../envelope/mascot/round-2/c/poses/puzzled.svg" alt="" width="200" height="250" style="right: -20px; bottom: -34px; width: 168px">
+    </div>
+  </div>
+</div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+</body>
+</html>

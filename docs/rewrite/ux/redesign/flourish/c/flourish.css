@@ -1,0 +1,162 @@
+/* Hallmark · shape: app screen · theme: custom, DESIGN.md (locked) plus coloured card stock · signature: one colour field per area, cut like an envelope, with the pop-up postie on its edge · posture: full palette, one field a screen · contrast: pass, ink or card on every field · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V5 · weakest: E, the field costs height above the table; the title and tools live in it so none is wasted */
+/* Hallmark · waive 80 · owner brief 2026-12-24 and D-175 · the postie and props are the brand's own approved drawn art */
+:root {
+  --stock-marigold: #f0b13a; --stock-leaf: #9dbb66; --stock-sky: #9cc5dc; --stock-coral: #ee8a66; --stock-green: #1c5a3d;
+  --field: var(--stock-marigold); --field-ink: var(--color-ink);
+  --shadow-held: rgb(0 0 0 / 0.3);
+  --text-hero: clamp(2.6rem, 6vw, 4.75rem); --text-giant: clamp(4rem, 9vw, 7rem);
+}
+[data-area="lists"] { --field: var(--stock-leaf); }
+[data-area="keys"] { --field: var(--stock-sky); }
+[data-area="sending"] { --field: var(--stock-coral); }
+[data-area="sent"] { --field: var(--stock-green); --field-ink: var(--color-paper-2); }
+
+body, .sheet-perch { --cut: color-mix(in srgb, var(--field) 70%, black); }
+
+/* Clean ground: no texture */
+body::before, body::after { display: none; }
+
+/* The field: a flat sheet of coloured card, a tone-on-tone envelope in it, a crisp cut edge. --flap folds its foot to a point */
+main:has(.stock), main.stock { padding-top: 0; }
+.stock { position: relative; z-index: 0; background: var(--field) url("art/field.svg") no-repeat right -4rem top / 40rem auto; color: var(--field-ink); padding-block: var(--space-lg) var(--field-foot, var(--space-xl)); box-shadow: 0 4px 0 var(--cut); }
+.stock--flap { box-shadow: none; }
+.stock--flap::before, .stock--flap::after { content: ""; position: absolute; z-index: -1; inset: calc(100% - 1px) 0 auto; height: 4.5rem; background: var(--field); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.stock--flap::before { background: var(--cut); transform: translateY(5px); }
+.stock ~ * { position: relative; z-index: 1; }
+.stock h1 { font-size: var(--text-hero); line-height: 1; letter-spacing: -0.045em; font-weight: 700; }
+.stock :is(.back, .rename, label, .cap, .lbl, dt, .muted, .sync, .sync .icon, .result p, .side dt), .over .cap { color: var(--field-ink); }
+.stock .envelope dd, .stock .envelope p { color: inherit; }
+.stock :is(.input, .select, .btn:not(.btn--primary, .btn--quiet)) { border-color: var(--color-ink); }
+[data-area="sent"] :is(.stock, [aria-current]):focus-visible, [data-area="sent"] .stock :focus-visible { outline-color: var(--color-paper-2); }
+
+/* The current place is a tab cut from the page's own colour, its corner folded down */
+.bar { border: 0; }
+.bar .container { align-items: stretch; }
+.bar .container > * { align-self: center; }
+.bar nav { align-self: flex-end; gap: 0; }
+.bar nav a { position: relative; padding: var(--space-sm) var(--space-md); }
+.bar nav a[aria-current] { padding-right: var(--space-lg); background: var(--field); color: var(--field-ink); font-weight: 600; box-shadow: none; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); }
+.bar nav a[aria-current]::after { content: ""; position: absolute; top: 0; right: 0; border: 7px solid var(--cut); border-top-color: transparent; border-right-color: transparent; }
+.bar nav a[aria-current]:focus-visible { outline-offset: -4px; }
+.bar nav a:not([aria-current]):hover { color: var(--color-ink); text-decoration: underline; }
+
+/* The one filled button is an envelope: its flap lifts and a letter shows */
+.btn--primary { isolation: isolate; }
+.btn--primary::before { content: ""; position: absolute; z-index: -1; inset: auto 0 100%; width: 6.5rem; height: 1.3rem; margin-inline: auto; background: url("art/letter-up.svg") bottom / 100% 100% no-repeat; transform: scaleY(0); transform-origin: bottom; transition: transform var(--dur-short) var(--ease-out); }
+.btn--primary:not([aria-disabled="true"], :disabled):is(:hover, :focus-visible)::before { transform: none; }
+
+/* A letter's corner slides out of the row under the pointer or the focus */
+.tbl tbody th { position: relative; }
+.tbl tbody th:has(.link)::before { content: ""; position: absolute; left: 0; top: calc(50% - 11px); width: 18px; height: 22px; background: url("art/corner.svg") right / auto 100% no-repeat; transform: translateX(-100%); transition: transform var(--dur-short) var(--ease-out); }
+.tbl tbody tr:is(:hover, :focus-within) th::before { transform: none; }
+
+/* The postie. He stands on an edge; the element he stands on is .perch */
+.perch { position: relative; }
+.postie { position: absolute; pointer-events: none; max-width: none; }
+.table-card { box-shadow: 0 3px 0 var(--color-kraft-2); }
+
+/* List */
+.stock--list { --field-foot: 6rem; background-size: 27rem auto; }
+.stock--list .page-head { justify-content: flex-start; gap: var(--space-md) var(--space-xl); }
+.stock--list .tools { margin: 0; padding-right: 17rem; }
+.over { margin-top: -4.5rem; }
+.over .cap { min-height: 2rem; margin: 0; }
+.postie--lean { right: 1.5rem; bottom: 100%; width: 16.5rem; margin-bottom: -2.05rem; }
+
+/* Empty and not found: the whole screen is the field */
+.stock--full { --field-foot: 0; min-height: calc(100dvh - 10rem); display: grid; padding-top: 0; }
+.stage { position: relative; display: grid; align-content: center; justify-items: start; gap: var(--space-lg); padding-block: var(--space-xl) var(--space-2xl); padding-right: 46%; }
+.stage h2 { font-size: var(--text-3xl); max-width: 16ch; line-height: 1.1; }
+.stage p { font-size: var(--text-lg); }
+.stock .link { color: var(--field-ink); }
+.stage .postie { right: 1rem; bottom: 0; height: min(41rem, 96%); width: auto; }
+.stock--full + .footer { margin-top: var(--space-2xs); border: 0; }
+
+/* Compose */
+.stock--desk { --field-foot: 15rem; }
+.desk { width: min(100%, 60rem); margin: -13.75rem auto 0; display: block; }
+.letter::before { display: none; }
+.pill { background: var(--stock-leaf); }
+.postie--peek { left: calc(100% - 26px); top: 7.5rem; width: 14.9rem; }
+
+/* Send sheet: a coral block, the postie sitting on its top edge */
+.sheet-perch { position: relative; width: min(100%, 50rem); margin-top: 9.5rem; --field: var(--stock-coral); }
+.sheet-perch .sheet { width: 100%; }
+.postie--sit { z-index: 1; right: 2.5rem; bottom: calc(100% - 4.1rem); width: 9.5rem; }
+.sheet-perch .sheet > header { background: var(--field); padding-block: var(--space-md) 0; }
+.sheet-perch .sheet__body { padding-top: 0; }
+.sheet-perch .envelope { position: relative; margin-inline: calc(-1 * var(--space-xl)); padding: var(--space-xs) var(--space-xl) var(--space-sm); background: var(--field); border-radius: 0; border: 0; box-shadow: none; }
+.sheet-perch .envelope::before, .sheet-perch .envelope::after { content: ""; position: absolute; inset: calc(100% - 1px) 0 auto; height: 2rem; background: var(--cut); clip-path: polygon(0 0, 100% 0, 50% 100%); transform: translateY(3px); }
+.sheet-perch .envelope::after { background: var(--field); transform: none; }
+.sheet-perch .envelope :is(dt, dd, p) { color: var(--color-ink); border: 0; padding: 0; }
+.sheet-perch .envelope__to p { margin: 0; }
+.sheet-perch .envelope .stamp { color: var(--color-ink); background-color: var(--color-paper-2); border-color: var(--color-paper-2); margin-top: var(--space-lg); }
+.sheet-perch .envelope__to .count { font-size: 4.4rem; }
+.sheet-perch .when { margin-top: var(--space-lg); }
+
+/* Status: the count is a poster, the road is the field's own edge */
+.stock .envelope { background: none; box-shadow: none; padding: 0; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-lg) var(--space-2xl); }
+.stock .envelope__to { grid-column: 1; }
+.stock .envelope__from { grid-column: 2; grid-row: 1; margin: 0; align-self: end; }
+.stock .envelope__to .count { font-size: var(--text-giant); letter-spacing: -0.055em; }
+.stock .envelope__to p { border: 0; margin: 0; padding: 0; }
+.stock .head { margin-bottom: var(--space-sm); }
+.stock .head h1 { font-size: var(--text-3xl); letter-spacing: -0.03em; }
+.postmark { width: 9.5rem; height: 9.5rem; padding: 0; }
+.postmark strong { font-size: var(--text-xl); }
+.postmark--live { background: var(--color-paper-2); }
+.stock--road { --field-foot: 0; }
+.stock--road .result { margin: var(--space-md) 0 0; }
+.stock--road .result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.stock--road .ride__ctl { margin: 0; }
+.stock--road .run { flex: 0 0 100%; padding: 0; }
+.stock--road .track { height: 14rem; }
+.stock--road .rider { width: 21rem; bottom: -13px; transform: translateX(-68%); }
+.stock--road progress { display: block; height: 14px; border-radius: 0; background: var(--color-paper-2); }
+.stock--road progress::-webkit-progress-bar { background: var(--color-paper-2); }
+.below { padding-top: var(--space-lg); }
+.below .result { margin-top: 0; }
+
+/* Sent: the postie holds the summary up as one giant letter */
+.stock--sent { --field-foot: 4.5rem; }
+.sent { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 37rem); gap: var(--space-xl) var(--space-2xl); }
+.sent > :first-child { display: grid; align-content: space-between; }
+.sent h2 { font-size: var(--text-hero); line-height: 0.98; letter-spacing: -0.045em; font-weight: 700; margin-block: var(--space-sm) var(--space-lg); }
+.sent .result { margin: 0; }
+.held { margin-top: 13.5rem; }
+.held .envelope { position: relative; background: var(--color-paper-2); color: var(--color-ink); padding: var(--space-xl); border-radius: 2px; box-shadow: 2px 5px 0 var(--color-kraft-2), 14px 22px 26px var(--shadow-held); grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-lg); transform: rotate(-1.5deg); }
+.stock .held .envelope :is(dt, .lbl) { color: var(--color-muted); }
+.held .envelope__to { grid-column: 1 / -1; }
+.held .envelope__from { grid-column: 1; grid-row: 2; }
+.held .postmark { grid-column: 2; grid-row: 2; }
+.postie--hold { left: 50%; bottom: 100%; width: 20rem; margin: 0 0 -1.95rem -7rem; transform: rotate(-1.5deg); }
+.postie--feet { z-index: -1; left: 50%; top: calc(100% - 1.1rem); width: 11.5rem; margin-left: -3rem; }
+
+/* Sign in: half paper, half card stock */
+.so2 { padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); min-height: calc(100dvh - 28px); }
+.so2__form { display: grid; align-content: center; justify-items: center; padding: var(--space-xl) var(--space-lg); }
+.so2__form > * { width: min(100%, 25rem); }
+.so2 .card { padding: 0; border: 0; background: none; }
+.so2 .card::before { display: none; }
+.so2 .card h1 { font-size: var(--text-hero); letter-spacing: -0.045em; font-weight: 700; margin-block: var(--space-xl) var(--space-xs); }
+.so2 .so__mark { justify-self: center; }
+.so2__art { padding: 0; box-shadow: -4px 0 0 var(--cut); overflow: clip; }
+.so2__art .postie { right: 0; bottom: 0; width: 94%; height: auto; }
+
+@media (max-width: 79.9rem) { .postie--peek { display: none; } }
+@media (max-width: 76rem) { .postie--lean { width: 11rem; right: 0; } .stock--list .tools { padding-right: 12rem; } }
+@media (max-width: 64rem) { .sent { grid-template-columns: minmax(0, 1fr); } .stock .envelope { grid-template-columns: minmax(0, 1fr); } .stock .envelope > * { grid-column: 1 !important; grid-row: auto !important; } }
+@media (max-width: 52rem) {
+  .bar .container { gap: var(--space-md); } .bar .who span { display: none; } .sheet-perch .envelope__to .count { font-size: 3.4rem; }
+  .stock { background-image: none; } .stock--full { min-height: 0; }
+  .stock--list { --field-foot: 11rem; } .stock--list .tools { padding: 0; } .over { margin-top: -10rem; } .over .cap { display: grid; align-items: end; min-height: 10rem; padding: 0 9.5rem var(--space-xs) 0; } .postie--lean { width: 9rem; right: 0; margin-bottom: 0; bottom: auto; top: 0.4rem; }
+  .stage { padding-right: 0; align-content: start; padding-block: var(--space-lg) 0; } .stage .postie { position: static; justify-self: center; height: auto; width: min(100%, 20rem); margin-top: var(--space-md); }
+  .sheet-perch { margin-top: 7.5rem; } .postie--sit { width: 7rem; right: 0.5rem; bottom: calc(100% - 3rem); }
+  .stock--road .track { height: 9rem; } .stock--road .rider { width: 13rem; transform: translateX(-52%); bottom: -8px; }
+  .held { margin-top: 9.5rem; } .held .envelope { padding: var(--space-xl) var(--space-md) var(--space-md); } .stock .held .count { font-size: 3.2rem; } .postie--hold { width: 14rem; margin: 0 0 -1.35rem -7rem; } .postie--feet { width: 8rem; margin-left: calc(-1 * var(--space-2xl)); top: calc(100% - 0.8rem); }
+  .so2 { grid-template-columns: minmax(0, 1fr); align-content: start; } .so2__art { order: -1; height: 13rem; box-shadow: 0 4px 0 var(--cut); } .so2__art .postie { width: 15rem; right: 0.5rem; }
+  .so2__form { align-content: start; padding-top: var(--space-lg); } .so2 .card h1 { margin-top: var(--space-md); }
+}
+@media (max-width: 40rem) { .bar .container { padding-bottom: 0; } .bar nav a { padding: var(--space-xs); } .bar nav a[aria-current] { padding-right: var(--space-md); } .sheet-perch .envelope { margin-inline: calc(-1 * var(--space-md)); padding-inline: var(--space-md); } .sheet-perch .sheet .title { padding-right: 6.5rem; } }
+@media (forced-colors: active) { .stock { background-image: none; } .btn--primary::before { display: none; } }

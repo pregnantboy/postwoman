@@ -1,6 +1,6 @@
 ---
-name: Postman, Envelope
-description: The officer app for emailing citizens. Each campaign is an envelope on warm, rough paper.
+name: Postman, Colour-block post office
+description: The officer app for emailing citizens. Flat warm paper, one field of coloured card per area, illustrated stamps and a paper postie.
 colors:
   paper: "#f6f1e7"
   card: "#fffcf6"
@@ -28,6 +28,11 @@ colors:
   danger-rule: "#f1bfb6"
   success: "#1d5b34"
   success-soft: "#e6f2e8"
+  field-marigold: "#f0b13a"
+  field-leaf: "#9dbb66"
+  field-sky: "#9cc5dc"
+  field-coral: "#ee8a66"
+  field-green: "#1c5a3d"
 typography:
   title:
     fontFamily: "Bricolage Grotesque Variable, ui-sans-serif, system-ui, sans-serif"
@@ -71,12 +76,6 @@ typography:
     fontWeight: 600
     lineHeight: 1.1
     letterSpacing: "-0.025em"
-  wordmark:
-    fontFamily: "Bricolage Grotesque Variable, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.44rem"
-    fontWeight: 700
-    lineHeight: 1
-    letterSpacing: "-0.03em"
 rounded:
   field: "4px"
   card: "6px"
@@ -97,7 +96,7 @@ components:
     rounded: "{rounded.pill}"
     height: "48px"
     padding: "0 24px"
-  button-primary-hover:
+  button-primary-active:
     backgroundColor: "{colors.navy-deep}"
   button-primary-unavailable:
     backgroundColor: "{colors.paper-deep}"
@@ -116,11 +115,16 @@ components:
     rounded: "{rounded.pill}"
     height: "32px"
     padding: "0 12px"
-  envelope:
-    backgroundColor: "{colors.kraft}"
+  field:
+    backgroundColor: "{colors.field-marigold}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.card}"
-    padding: "24px 40px 40px"
+  field-sent:
+    backgroundColor: "{colors.field-green}"
+    textColor: "{colors.card}"
+  tab-current:
+    backgroundColor: "{colors.field-marigold}"
+    textColor: "{colors.ink}"
+    padding: "12px 24px 16px 16px"
   letter:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
@@ -128,14 +132,14 @@ components:
   stamp:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
-    width: "96px"
-    height: "112px"
+    width: "84px"
+    height: "92px"
   postmark-problems:
     backgroundColor: "{colors.warning-soft}"
     textColor: "{colors.warning}"
     size: "132px"
   postmark-sending:
-    backgroundColor: "{colors.navy-soft}"
+    backgroundColor: "{colors.card}"
     textColor: "{colors.navy}"
     size: "132px"
   tag-recommended:
@@ -156,35 +160,40 @@ components:
     rounded: "{rounded.card}"
 ---
 
-# Design System: Postman, Envelope
+# Design System: Postman, Colour-block post office
 
-Status: **approved direction** (D-114, human 2026-10-30), replacing the interim file and the Postmark composition
-(D-071). The colours are Postmark's, unchanged. Product truth: `PRODUCT.md`. Decisions: `docs/rewrite/decisions.md`.
-Reference screens: `docs/rewrite/ux/redesign/round-3/envelope/` (the round-3 record) and the full state set in
-`docs/rewrite/ux/redesign/envelope/` (UX-43; sign-in, editor, errors and the citizen email added in S-132, UX-52/53). Critique: `.impeccable/critique/2026-10-30T07-28-40Z__envelope.md`
-(34/40, up from 26/40).
+Status: **the owner's pick, built** (D-230, 2026-12-24), on top of Envelope (D-114). Product truth: `PRODUCT.md`.
+Decisions: `docs/rewrite/decisions.md`. Build contract: `docs/rewrite/ux/redesign/flourish/BUILD.md` (its last section
+wins). Mockups: `flourish/c/` for every screen, `flourish/b/` for the stamps, `flourish/a/notfound.html`. The full state
+set and its copy are still `docs/rewrite/ux/redesign/envelope/`; only its look is out of date. Points marked (Q-036) wait
+for the owner.
+
+**Not in the new look:** citizen emails and the unsubscribe page stay as built (Q-035), except the email headings' font
+(D-232) and the logo on the unsubscribe page (D-238).
 
 ## Overview
 
-**North star: a letter you post with care, laid out like a form you already know** (D-118, D-120). The campaign page
+**North star: a letter you post with care, laid out like a form you already know** (D-118, D-120). Each area of the app
+is a field of coloured card, the campaign is a letter lying on it, and the postie stands at its edge. The campaign page
 is a compose window on one sheet of letter paper: the title bar with "Preview and test" and Send at the top right,
 then the header fields From, To, Subject and Preview text, then the toolbar and the message itself. Every header field
-has its label on the left and its actions on the right. The Envelope theme lives in materials, never in the layout:
+has its label on the left and its actions on the right.
 
 | Material | Is |
 |---|---|
-| Rough warm paper, the Postmark palette, Bricolage | the ground and voice of every screen |
-| The perforated stamp beside the title | the campaign's status (Draft); read-only |
-| The compose window as one sheet of card paper, with a kraft edge | the campaign being written |
-| The email preview as a sheet of paper (in Preview and test) | what citizens will read, for a named row |
-| The envelope in the send sheet | the summary of who it's from and who it goes to, with the count set largest |
-| The postmark, after sending | the outcome (Sending, Sent, Sent with problems) with date and SGT time |
+| Flat warm paper, Bricolage | the ground and voice of every screen |
+| A field of coloured card with a cut edge | the area, or a run's stage: marigold campaigns, leaf mailing lists, sky API keys, coral sending, green sent |
+| The folded tab in the bar | the current page, cut from the field's card |
+| The illustrated stamp | the campaign's own picture, the same one everywhere; postmarked once it has finished sending |
+| The Draft badge beside the title | the campaign's status; read-only |
+| Card paper | whatever the officer reads or fills in: the compose window, tables, the held letter |
+| The postmark | the outcome (Sending, Sent, Sent with problems) with date and SGT time |
+| The postie | company, never information |
 
-Nothing interactive lives inside an illustration (D-118).
+Nothing interactive lives inside an illustration (D-118), and art never sits under text.
 
-It is an Operate surface: the world lends palette, type, density and one signature object (the envelope). The
-navigation, controls, dialogs and tables are standard ones. Warm, rough paper is the ground. The type is one friendly
-grotesk. Navy is the one action colour.
+It is an Operate surface: the colour, stamps and postie sit around the work. The navigation, controls, dialogs and tables
+are standard ones. The type is one friendly grotesk. Navy is the one action colour.
 
 **Key characteristics:** the count is the loudest thing on every screen that leads to sending. Send is the only
 filled button (D-108). Every irreversible step names its object and size. Every time says SGT. Status is never colour
@@ -192,23 +201,39 @@ alone: it is always a word, and an icon where it warns.
 
 ## Colors
 
-Postmark's palette, unchanged (`apps/web/src/styles/globals.css` today). Strategy: restrained, plus the kraft
-envelope as a committed surface.
+Values live in `apps/web/src/styles/globals.css`. Strategy: neutral paper and card, one navy for actions, and one
+committed field colour per screen.
+
+### Fields
+
+| Field | Hex | Cut edge | Ink / card / navy on it | Screens |
+|---|---|---|---|---|
+| **Marigold** | `#f0b13a` | `#a87c29` | 8.80 / 1.85 / 6.83 | the landing page's bar and hero, campaign list, compose, campaign not found and load error, Sent with problems (Q-036), Nobody left to send to, a run's page before its first answer |
+| **Leaf** | `#9dbb66` | `#6e8347` | 7.75 / 2.11 / 6.01 | mailing lists, one list; also the To pill |
+| **Sky** | `#9cc5dc` | `#6d8a9a` | 9.10 / 1.79 / 7.06 | API keys, Something went wrong (Q-036), session check failed |
+| **Coral** | `#ee8a66` | `#a76147` | 6.74 / 2.42 / 5.23 | the top of the send, Stop, Resume, Retry, Change time, Cancel and Review sheets; Scheduled, Starting, Sending, Stopping, Stopped, Halted (Q-036) |
+| **Green** | `#1c5a3d` | `#143f2b` | 2.05 / 7.95 / 1.59 | Sent |
+
+- Text on a field is ink, on green it is card. Muted text and input borders take the same colour (`--field-ink`); there is
+  no grey on a field. `.paper` on card inside a field restores the ordinary colours.
+- **No navy on green** (1.59): use an outline button there. The focus ring on green is card.
+- **No danger or warning text on a field** (danger is 3.99 at best): put it in a note.
+- The colour never carries the status alone. The heading and postmark say it.
 
 ### Primary
-- **Navy** `#1f2f5c` (hover `#142045`): the one filled button (Send), links, the focus ring, field chips, the
-  Recommended tag, the info note and the Sending postmark. Never used for decoration.
+- **Navy** `#1f2f5c` (`#142045` when darkened: pressed, busy, link hover; `#101b40` for the edge under a raised button): the one filled button (Send), links, the focus ring, field chips, the
+  Recommended tag, the info note and the Sending postmark. Art may use navy; controls have no other action colour.
 
 ### Neutral
-- **Paper** `#f6f1e7`: the page ground, under the rough-paper texture.
-- **Card** `#fffcf6`: the letter, tables, dialogs, inputs and secondary buttons.
-- **Paper deep** `#efe8da`: table heads, unavailable buttons, the progress track's ground.
-- **Kraft** `#ead9bc` with **kraft rule** `#dfc9a4`: the envelope only. Kraft rule draws the decorative lines between
-  the address block's lines (it is not a UI boundary, so it is exempt from 1.4.11).
+- **Paper** `#f6f1e7`: the page ground, flat.
+- **Card** `#fffcf6`: the letter, tables, dialogs, inputs, secondary buttons and the progress track (dark green on Sent).
+- **Paper deep** `#efe8da`: table heads and unavailable buttons.
+- **Kraft** `#ead9bc` with **kraft rule** `#dfc9a4`: art, and the held letter's thin edge. No app surface is
+  kraft; the unsubscribe page and the officer guide still have theirs.
 - **Ink** `#221d17`, **ink soft** `#3a3229`, **muted** `#645a4c`: text. Muted is for labels and help, never for a
   fact the officer must check.
 - **Rule** `#e2d8c6`: dividers. **Rule strong** `#8a7e6b`: input and secondary button borders (3:1 or better).
-- **Stamp red** `#c8402a`: the logo mark only. Never a status, never an error.
+- **Stamp red** `#c8402a`: art only, so it has no token in `globals.css`. Never a status, never an error.
 
 ### State
 - **Warning** `#854d0e` on `#fdf2d8` (rule `#f0d58f`): "Sent with problems", problem rows, the warning icon.
@@ -217,19 +242,16 @@ envelope as a committed surface.
 - **Success** `#1d5b34` on `#e6f2e8`: the list's "Sent" chip and a clean Sent postmark (9d).
 
 ### Mascot and landing art (D-175, D-176)
-The pop-up postie (`docs/rewrite/ux/redesign/envelope/mascot/round-2/c/`) and the landing scenes around it
-(`.../landing/round-4/`) are decoration: they never carry text, state or a control, so these colours have no contrast
-duty.
+The postie, the stamps, the page-not-found scene and the landing scenes are decoration: they never carry text, state or a
+control, so their colours have no contrast duty and stay in the SVG files. The postie's own (D-176):
 - **Kraft deep** `#c8b48e`: the shaded face of kraft. The postie's shorts and satchel flap, the scenes' ground.
 - **Bark** `#7a5a3c`: the satchel strap.
 - **Blush** `#e7a487`: cheeks and tongue.
-- **Cream** `#f4ead6`: the landing world's page only. Not in the pose files, and not an app surface.
-- The art also uses ink, ink soft, kraft, kraft rule, card, navy, navy deep and stamp red.
+- **Cream** `#f4ead6`: the casing of the old computer on API keys. Not an app surface.
 
 **Cut-face rule.** A piece of paper's visible thickness (its cut face) is 70 % of its own colour, per channel, drawn
 offset `1.3, 1.7` under the piece. For example, kraft `#ead9bc` has the cut face `#a39783`. These faces are derived, not
-tokens: the generator computes them, and a landing scene writes them out where it needs one
-(`box-shadow: 1.3px 1.7px 0 <cut face>`).
+tokens. A field's cut edge is the same rule: `--cut`, 70 % of the field, as a 4 px hard shadow along its foot.
 
 ### Contrast pairs (WCAG 2.x, computed)
 
@@ -237,7 +259,6 @@ tokens: the generator computes them, and a landing scene writes them out where i
 |---|---|---|
 | ink on paper / card / kraft | 14.85 / 16.33 / 12.06 | all text |
 | muted on paper / card / kraft / paper deep | 6.00 / 6.60 / 4.87 / 5.54 | labels, help |
-| muted on the darkest textured paper (rendered, 1st percentile `#e6dfd3`) | 5.10 | worst case under the texture |
 | card on navy | 12.66 | Send label |
 | navy on paper / navy soft / kraft | 11.52 / 10.96 / 9.36 | links, chips, focus ring |
 | warning on warning soft / paper | 6.16 / 6.09 | problems |
@@ -249,56 +270,18 @@ tokens: the generator computes them, and a landing scene writes them out where i
 ### Named rules
 - **One action colour.** Navy fills exactly one button per screen: Send, or the step that stands in its place
   (Try again, Send test, Done). Everything else is outlined on card.
-- **Kraft is the envelope.** No other surface uses kraft, so the envelope always reads as the campaign. The mascot and
-  the landing scenes are paper art, not surfaces, and are the one exception (D-176). Their kraft never holds a control
-  or app content.
-- **Stamp red stays a stamp.** In the art it marks stamps on letters and the satchel's button only.
+- **One field per screen.** It sits at the top and content climbs onto it. The coral top of a sheet is the one second
+  field, because the sheet covers the page.
+- **One stamp per campaign.** Same picture everywhere, never used for anything but a campaign, the
+  sign-in sheet and the letter in the landing page's hero (Q-036).
 
-### Tailwind v4 variables
+### Tokens in code
 
-Keep the shadcn names the code already uses and change only values and additions (FE-61). In `globals.css`, `:root`
-holds the colours and texture opacities. Radius, shadows, motion and type live in `@theme` as literal values, with no
-`:root` copies under the same names:
-
-```css
-:root {
-  --background: #f6f1e7; --foreground: #221d17;
-  --card: #fffcf6; --card-foreground: #221d17; --popover: #fffcf6; --popover-foreground: #221d17;
-  --primary: #1f2f5c; --primary-hover: #142045; --primary-foreground: #fffcf6;
-  --secondary: #efe8da; --secondary-foreground: #221d17;
-  --muted: #efe8da; --muted-foreground: #645a4c;
-  --accent: #e8ecf5; --accent-foreground: #1f2f5c;
-  --destructive: #a12a1c; --destructive-foreground: #fffcf6;
-  --border: #e2d8c6; --input: #8a7e6b; --ring: #1f2f5c;
-  --success: #1d5b34; --success-muted: #e6f2e8; --success-border: #b9dcc2;
-  --warning: #854d0e; --warning-muted: #fdf2d8; --warning-border: #f0d58f;
-  --danger: #a12a1c;  --danger-muted: #fbe9e6;  --danger-border: #f1bfb6;
-  --brand-kraft: #ead9bc; --brand-kraft-rule: #dfc9a4; --brand-stamp: #c8402a;
-  --ink-soft: #3a3229;
-  --texture-fibre: 0.12; --texture-speck: 0.08;
-  /* mascot and landing art only (D-176): never a surface, text or state */
-  --brand-kraft-deep: #c8b48e; --brand-bark: #7a5a3c; --brand-blush: #e7a487; --brand-cream: #f4ead6;
-}
-@theme inline {
-  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-sans);
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;  /* system only, no font file (IE-31) */
-  --color-brand-kraft: var(--brand-kraft); --color-brand-kraft-rule: var(--brand-kraft-rule);
-  --color-ink-soft: var(--ink-soft);
-  --text-count: 3.583rem; --text-count--line-height: 1; --text-count--letter-spacing: -0.04em;
-  /* Radius: explicit values replace the --radius multipliers. Pills (buttons, tags) use rounded-full. */
-  --radius-sm: 4px;   /* fields, field chips */
-  --radius-lg: 6px;   /* cards, envelope, letter, notes, dialogs */
-  /* Shadows: literal here only */
-  --shadow-envelope: 0 18px 40px -18px rgb(34 29 23 / 0.16), 0 2px 4px -2px rgb(34 29 23 / 0.16);
-  --shadow-letter: 0 2px 6px -3px rgb(34 29 23 / 0.16);
-  --shadow-sheet: 0 30px 60px -20px rgb(34 29 23 / 0.16);
-  /* Motion: our own easing name, so Tailwind's built-in ease-out stays as it is */
-  --ease-paper: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-micro: 120ms; --dur-short: 220ms;
-  /* the existing --color-* mappings stay as they are */
-}
-```
+`globals.css` is the source: `:root` holds the colours (`--stock-*` are the fields), `@theme` holds type, radius, shadows
+and easing. Keep the shadcn names (FE-61). `[data-field]` on the page root sets `--field`, `--field-ink` and `--cut`.
+Campaign and run styles are in `campaigns/campaign.css`, lists and API keys in `lists/rows.css`, each loaded with its lazy
+pages. Art loads as files, never inlined into JS or CSS; on the home page it is a CSS background, so its file names stay out
+of the home JS.
 
 ## Typography
 
@@ -324,23 +307,37 @@ It replaces Inter and Fraunces (D-114 keeps it unless the human says otherwise).
 
 | Role | Size | Weight | Use |
 |---|---|---|---|
-| Count | 3.583rem (2.488rem in the sheet, 2.986rem on status) | 700, -0.04em | the To count on the envelope, "4,812 recipients" |
-| Title | 2.074rem | 600, -0.025em | the page h1 (campaign name), the status headline |
-| Sheet title | 1.728rem | 600 | "Send this campaign?", every dialog title, the sign-in card's h1 |
+| Hero | `clamp(2.6rem, 6vw, 4.75rem)`, line height 1 | 700, -0.045em | the h1 on a field (Campaigns, a list's name, Page not found), "Sent to 4,812 of 4,812", the sign-in h1 (smaller in a short window) |
+| Run count | `clamp(4rem, 9vw, 7rem)`; `clamp(3.4rem, 7vw, 5.5rem)` on the held letter | 700, -0.055em | the To count on a run's page |
+| Send count | 4.4rem, 3.4rem under 64rem | 700 | the To count in the send, Resume and Retry sheets, "Will receive" in Review |
+| Count | 3.583rem | 700, -0.04em | one list's count |
+| Title | 2.074rem | 600, -0.025em | the campaign's name, the line under the h1 on an empty page |
+| Sheet title | 1.728rem | 600 | every dialog title, a run's headline until it has finished |
 | Section | 1.2rem | 600 | Test, Send, the letter's subject line |
 | Body | 1rem / 1.55 | 400 | everything else, never smaller in running text |
 | Label | 0.875rem | 400, muted | dt labels (From, To, Subject), help, "Saved at 10:51 am SGT" |
 | Small | 0.75rem | 400 | the stamp's second line, the Recommended tag, toolbar tooltips, "Loading editor…" |
-| Wordmark | 1.44rem (signed-out pages; 1.2rem in the top bar) | 700, -0.03em | "Postman" beside the mark |
 
-Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2) with no fluid type.
+Labels are sentence case, never tracked capitals. Only the hero, the run
+count and the landing page's headings are fluid. Everything from Count down is fixed (ratio 1.2).
 
 ## Layout
 
-- **Container:** max 1440 px, gutter 48 px (24 px under 60rem, 16 px under 40rem).
+- **Container:** max 1440 px, gutter 48 px (24 px under 60rem, 16 px under 40rem). A field runs the window's full width and
+  its content keeps to the container.
+- **Page on a field** (`Page` in `shell.tsx`): the h1 with the page's action beside it, then tools (search, filters), then
+  the note line, all on the field. The content below climbs onto it by `--over` (2.5rem; 15rem on the campaign page, 1.5rem
+  on a run's page). The postie stands on the content's top edge at the right, 16.5rem wide, 11rem under 76rem, 9rem under
+  52rem; tools and note keep clear of him.
+- **Back link:** underlined text above the h1 ("Back to campaigns", "Back to mailing lists"), with no icon.
+- **Empty and error page:** the field fills the screen, words at the left, a big postie at the right with his foot on the cut
+  edge. Under 40rem he goes below the words.
+- **List rows:** 64 px. The campaign list has the stamp left of the name (40 px wide). Under 64rem each row stacks and the
+  head row goes; the row's actions stay at its right until 40rem.
 - **Campaign page (D-119, D-120; `ux/redesign/envelope/campaign-v4.html`, every state):** one sheet, max 60rem,
-  centred, on the textured page; a 6 px kraft strip along its top edge. Back link above it. Inside, top to bottom:
-  - **Title bar:** a two-column grid. Left: the title and the stamp badge (row 1), then the saved line and Rename
+  centred, climbing onto the marigold field, with the back link above it. From 80rem the campaign's stamp (7rem) sits off the
+  sheet's top right corner and the postie peeks from behind its right edge; narrower, both go (Q-036). Inside, top to bottom:
+  - **Title bar:** a two-column grid. Left: the title and the Draft badge (row 1), then the saved line and Rename
     (row 2). Right, spanning both rows: "Preview and test" then Send, side by side; under them Send's reason in ink 600
     when Send is unavailable (`#send-why`, first because it blocks, D-130), then the test line (D-123: "No test sent
     yet. Recommended.", "Changed since your last test (10:42 am SGT)", or "Tested 10:53 am SGT, row 2" in success;
@@ -350,7 +347,7 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
   - **Toolbar** on paper, then the **message body** on card paper, min 18rem high, then "Changes save as you type."
   - Banners that concern the whole draft (load error, conflict and its "Your unsaved changes" card) sit above the
     sheet at the same width.
-  - Under 40rem: the title bar stacks (title, stamp, saved line and Rename, then the two buttons, then the lines);
+  - Under 40rem: the title bar stacks (title, badge, saved line and Rename, then the two buttons, then the lines);
     each header field stacks label, value, actions; the toolbar wraps; nothing scrolls sideways.
 - **Preview and test** (`preview-test.html`, hash `#preview`, D-119): a dialog, the letter preview of one row with
   the row picker (Previous, Next, "Row 2, tan.ah.kow@example.com", find by row or address; no "of N", the total is the
@@ -373,75 +370,82 @@ Labels are sentence case, never tracked capitals. The scale is fixed (ratio 1.2)
 - **Upload dialog:** max 34rem, centred, with a max height, a scrolling body and a pinned footer.
 - **Review panel:** a right-hand drawer, max 50rem wide and full height at 1280, full screen under 40rem, with a
   scrolling body and a pinned footer holding Done.
-- **Send sheet:** max 50rem, centred, with internal scroll. The footer stacks under 40rem: the irreversibility line, then
+- **Send sheet:** max 50rem, centred, with internal scroll. Its look is under Components. The footer stacks under 40rem: the irreversibility line, then
   Send (full width), then Go back (D-117 (6)). Send is the top button. The title wraps rather than clips. The test
   dialog keeps its max height at every width: its body scrolls and its footer stays pinned.
-- **Status page:** `minmax(0, 1fr) 300px`. Left: the postmarked envelope (from, to and postmark in one row), the
-  headline, the counts, "Not sent to", "What each status means" and "What you sent" (the email for a named row). One
-  sr-only `role="status"` paragraph carries the live announcements. Right: the times only (Started, Stopped or Halted,
-  and Updated while the run is live; UX-68). Under 60rem the postmark moves under the address block. Under 40rem the
-  counts table keeps status and count on one line.
+- **Run page, moving or paused** (Scheduled to Halted): a coral field with the back link, the name and Rename, then To with
+  the run count, From, and the postmark with the stamp; then the headline (`#run-h`), any note and its actions. The field's
+  foot is the road: see Progress. Under 40rem all of it is one column.
+- **Run page, finished** (Sent, Sent with problems, Nobody left): the outcome in hero type at the left, and at the right a
+  letter of card paper, tilted -1.5°, that the postie holds up, with To, From, the postmark and the cancelled stamp. His
+  head and hands show at the letter's top edge and nothing shows below it (D-233). Under
+  64rem the outcome comes first, then the letter. On Sent the first results row shows at 1280x800.
+- **Below the field**, on paper: `minmax(0, 1fr) 300px`. Left: "You can leave this page", Stop sending and the update line,
+  the counts, "Not sent to", "What each status means" and "What you sent" (the email for a named row). Right: the times only
+  (UX-68). One column under 64rem. One sr-only `role="status"` paragraph carries the live announcements.
 - **320 px:** nothing scrolls sideways. Button labels stay on one line, except a full-width sheet button whose label
-  is longer than the sheet (Schedule for 4,812 recipients), which wraps inside it (FE-111). The count may drop to
-  2.488rem. Every sheet stays inside the window and its body scrolls (FE-117).
-- **Rhythm:** more space above a heading than below it. Parts of the envelope are separated by 24 px.
+  is longer than the sheet (Schedule for 4,812 recipients), which wraps inside it (FE-111). Every sheet stays inside the window and its body scrolls (FE-117).
+- **Rhythm:** more space above a heading than below it.
 
 ## Elevation & Depth
 
-Depth is paper on paper:
+Depth is cut paper on paper:
 
 | Level | Surface | Shadow |
 |---|---|---|
-| 0 | the textured page | none |
+| 0 | the page; a field | none; a 4 px hard shadow in `--cut` along its foot |
 | 1 | the letter, tables, cards | `--shadow-letter` or a 1px `--border` (never both) |
-| 2 | the envelope | `--shadow-envelope`, plus the transparent forced-colours border |
+| 2 | the held letter | a hard kraft-rule edge plus a soft drop |
 | 3 | the send sheet and dialogs over `rgb(34 29 23 / 0.45)` | `--shadow-sheet`, plus the transparent forced-colours border |
 
-**Rough paper (texture, CSS only).** Two fixed, full-screen pseudo-elements on `body`, `pointer-events: none`,
-`z-index: -1`, never animated:
-- a fibre mottle: an SVG `feTurbulence` (fractalNoise, `baseFrequency 0.011 0.05`, 4 octaves) tinted warm brown, as a
-  420 px tile at `--texture-fibre` (0.12);
-- fine specks: `feTurbulence` at `0.85` with an alpha cut, as a 200 px tile at `--texture-speck` (0.08).
+The page and the fields are flat: no texture. A field's only pattern is a faint postmark at its right (`field.svg`), hidden
+under 52rem.
 
-Both are `data:` URIs in `globals.css` (about 0.6 kB together). `img-src 'self' data:` already allows them, so there
-is no request and no CSP change. The texture lives only on the page ground. Cards, the letter, dialogs and tables
-are smooth, so running text never sits on grain. Exact code: the `body::before` and `body::after` rules in
-`docs/rewrite/ux/redesign/envelope/app.css` and nothing else from the mockups (D-115 (5)); their tokens, fonts and
-links are not for porting. Under `forced-colors: active` both layers are hidden.
-
-**Forced colours (FE-61 (7)).** The envelope, the letter and both dialogs (send sheet, test dialog) carry
-`border: 1px solid transparent`. It is invisible normally, and in forced-colors mode it becomes a system-colour
-edge, so these surfaces don't vanish when their shadows and fills are dropped.
+**Forced colours (FE-61 (7)).** Every dialog and sheet carries `border: 1px solid transparent`. It is invisible normally, and in forced-colors mode it becomes a system-colour
+edge, so these surfaces don't vanish when their shadows and fills are dropped. The held letter gets a 1 px line. The
+field's pattern and the button's cut edge are off, the current tab gets a 2 px underline, and the progress bar uses system colours.
 
 ## Shapes
 
-- Cards, envelope, letter, notes, dialogs: 6 px (`rounded-lg`). Fields and field chips: 4 px (`rounded-sm`). Buttons and
+- Cards, compose window, notes, dialogs: 6 px (`rounded-lg`). The held letter: 2 px. Fields and field chips: 4 px (`rounded-sm`). Buttons and
   tags: pill (`rounded-full`).
-- **Stamp:** 96×112 px, card paper with a perforated edge (a 6 px dotted border in the stamp's own colour, background
-  clipped to the padding box) and a 1 px inner frame in rule strong. It is rotated 2°. Read-only.
-- **Postmark:** a 132 px circle with a 3 px double border, rotated -8°, with three wavy cancellation lines to its left
-  (inline SVG, `aria-hidden`). Read-only.
-- **Logo mark:** the existing stamp mark (`shell.tsx` `Mark`), 34×24 px in the top bar.
+- **Tab:** square, with a 14 px corner cut off the top right and folded down in `--cut`.
+- **Illustrated stamp** (`CampaignStamp`, `.stamp`): 122:142, every size from its width, tilted -4°, -1° or 2° by the id.
+- **"Starts" stamp** (`Stamp` in `Envelope.tsx`): 84×92 px, a 6 px dotted edge and a 1 px inner frame, tilted 2°, card,
+  on the send, Resume and Retry sheets. Hidden under 40rem.
+- **Postmark:** a 132 px circle with a 3 px double border, rotated -8°, beside the campaign's stamp. Once the run has
+  finished, its wavy lines run on across the stamp. Read-only.
+- **Logo (D-238):** the word "Postman", its o in the postie's cap, in ink and navy. One image, `Wordmark` in `shell.tsx`;
+  `logo-white.svg` replaces it only in forced colours with a dark page. Heights: 28 px in the top bar (24 under 22rem);
+  36 px on the landing page (28 under 26rem, 24 under 23rem); 44 px on sign-in and the signed-out error pages; 32 px on the
+  citizen pages; 28 px in the guide (24 in its phone header, 20 there under 22rem).
+- **Favicon (D-238):** the mark alone, the postie looking out of a marigold card. `public/favicon.svg` and a 32 px PNG; the
+  citizen pages use the same files, the guide has its own copies.
 
 ## Components
 
 Every interactive component has eight states: default, hover, `:focus-visible` (2 px navy ring, 2 px offset,
-instant), active (1 px down), unavailable, loading, error and success where they apply.
+instant), active (1 px below rest), unavailable, loading, error and success where they apply.
 
 ### Shell, masthead and footer
-- **Top bar:** on the paper, 56 px, 1 px rule below. The mark and "Postman", the links Campaigns, Mailing lists and
-  API keys (current page: a 2 px navy bottom border on that link only, also on `/campaigns/:id`, V-7; a border, not a
-  shadow, so forced colours keep it, FE-121), and at the right **Guide**, the officer's email and "Sign out". Under
-  40rem the email hides, the mark, Guide and Sign out share row 1 and the links move to row 2.
+- **Top bar:** on the paper, 56 px, with a 1 px rule below only when no field follows. The logo, the tabs
+  Campaigns, Mailing lists and API keys, and at the right **Guide**, the officer's email and "Sign out". Under 64rem the
+  email hides. Under 40rem the logo, Guide and Sign out share row 1 and the tabs move to row 2; the bar also wraps to two rows a
+  little above that. Items sit 16 px apart, 40 px from 80rem. There is no Contact us link in it (D-239).
+- **Folded tab:** the current page's link (also on `/campaigns/:id`) is a tab in the field's colour, 600, its corner folded
+  down, running into the field below. A run's page recolours it to coral or green. The others are muted text, underlined on
+  hover. Page not found has no current tab.
 - **Guide link (S-101, D-207):** ink-2 600, underlined, a 14 px external-link icon and hidden "(opens in a new tab)".
-  It opens a new tab in the top bar and the footer (first link), the one footer link that does. It is a link, never a
-  nav tab. The landing's Guide link stays same-tab.
+  It opens a new tab in the signed-in top bar and the landing page's footer (first link), the one footer link that does. It
+  is a link, never a nav tab. The Guide link in the landing page's bar stays same-tab. Sign-in and the signed-out error pages
+  have none.
 - **Masthead:** the gov.sg masthead appears only on signed-out and citizen-facing pages, above everything (V-6,
   D-077). It is never on the officer's signed-in screens. Its greys (`#f0f0f0`, `#333`, `#555`) and 0.8125rem text are
   gov.sg's spec, not ours (`shell.tsx`), and stay outside the palette.
-- **Footer:** on the paper below the content, 1 px rule above, muted 0.875rem: Contact us, Terms of Use, Privacy
-  Policy, Report Vulnerability, and "Built by" the OGP logo (D-077, `Footer.tsx`). Links are underlined in muted and
-  turn navy on hover.
+- **Footer:** on the landing page and no other page of the web app, signed in or out (D-236, `Footer.tsx`). On the paper,
+  muted 0.875rem: Guide, Contact us, Terms of Use, Privacy Policy, Report Vulnerability, and "Built by" the OGP logo (D-077).
+  Links are underlined in muted and turn navy on hover. Citizen pages and emails keep their own footers.
+- **Contact us** elsewhere: only inside the error texts that name it, always to `CONTACT_URL`.
 
 ### Buttons
 - **Primary** (navy, pill): on the campaign page, Send, 40 px, labelled "Send" with the paper-plane icon and no
@@ -450,7 +454,12 @@ instant), active (1 px down), unavailable, loading, error and success where they
   ring on `:focus` (not only `:focus-visible`), described by its reason ("To send: add recipients, a sender name and a
   message." or "Tick the box to continue."). **Loading:** a spinner plus "Starting…" or "Sending test…", both buttons
   `aria-disabled`.
-- **Secondary** (card, 1 px rule strong, 40 px): Go back, Refresh now, Choose file.
+- **Cut-card hover (D-237, `.btn-cut` in `globals.css`):** an available primary rises 2 px like a piece of card and shows a
+  crisp 4 px edge in `#101b40` with a small soft shadow (150 ms, ease-out). Pressed, it sinks to 1 px below rest and darkens
+  to navy-deep (60 ms). The Send plane moves 1.5 px up and right and a plus makes a quarter turn; other icons stay still.
+  Keyboard focus shows only the ring, with no lift; if the pointer is over it too, it darkens. Unavailable and loading
+  buttons don't move. Reduced motion: nothing moves, a 3 px edge shows on hover and the press darkens.
+- **Secondary** (card, 1 px rule strong, field ink on a field, 40 px): Go back, Refresh now, Choose file.
 - **Header field actions** (small, 32 px with a 44 px hit area, right-aligned, left-aligned under 40rem): Upload
   recipients, Review, Upload a different file, Cancel upload, Keep flu-oct.csv, Add sender, Edit sender. **Next:** the
   leading field's button gets a 2 px navy outline and navy text, never a fill, and its label turns navy 600 with "Next"
@@ -463,6 +472,27 @@ instant), active (1 px down), unavailable, loading, error and success where they
   pressable; the link variant has no border (`border-0`), so it doesn't draw a box. Busy buttons keep the ordinary
   focus ring.
 
+### Stamps and posties
+- **Stamps:** chess, ferry, hdb, hornbill, kite, kopi, kueh, mrt, orchid, otter, raintree, tiffin (`src/assets/stamps/`).
+  `stampFor(id)` picks one from the campaign's id; nothing is stored, and stamps repeat. It shows in the list, on the compose
+  page, on every coral sheet and on every run page.
+- **Cancelled** (postmark lines across it) only when the run has finished: Sent, Sent with problems, Nobody left. Never for
+  Scheduled, Sending, Stopped or Halted.
+- **Postie poses** (`src/assets/postie/`), the same character throughout (D-171, D-175):
+
+| Pose | Where |
+|---|---|
+| lean | campaign list, one list, Sent with problems, Nobody left |
+| computer | API keys (rows and empty): he types at an old CRT computer (D-234) |
+| parcel; index | no campaigns yet; mailing lists (rows and empty) |
+| peek; sit | behind the compose window; on the send sheet's top edge |
+| ride-loop, and its still twin | Sending; every run that isn't moving |
+| hold | Sent, and only when all is well: he laughs; head and hands only |
+| hero; lost; puzzled | the sign-in stamp; Something went wrong and session check failed; Page not found |
+
+- All of it is decorative: `alt=""` or `aria-hidden`, no pointer events. Only ride-loop moves in the app (D-198 to D-200), with
+  Pause and a still twin through `<picture>`. The landing page's own art is under Landing page. When room runs out the art shrinks or goes before the words or controls do.
+
 ### Compose window (D-119, D-120; UX-46)
 Every state below is drawn in `campaign-v4.html#<state>` with renders in `shots/campaign-v4-<state>-{1280,320}.jpg`.
 
@@ -471,7 +501,7 @@ Every state below is drawn in `campaign-v4.html#<state>` with renders in `shots/
 | Field | Empty | Done | Other states |
 |---|---|---|---|
 | From | "No sender yet." with Add sender (Next once To is done) | "**Ministry of Health via Postman** Replies go to …" with Edit sender | Editing in place (`from-edit`): Sender name with the live "Recipients see: …", Replies go to, Save (filled, the only explicit Save, D-095) and Cancel; the row's actions hide while it edits. Error above the field (`from-error`). Leaving with unsaved changes asks "Leave without saving?" (`leave`) |
-| To | "Nobody yet." with Choose recipients (Next) | the kraft pill "**4,812 recipients** from flu-oct.csv" or "**4,782 recipients** from the list Flu jab reminders" (`list-ready`, S-043), with Review and Change recipients | `uploading` (file, size, 60%, progress, "Keep this page open until the upload finishes.", Cancel upload); `checking` ("Checking rows… N checked so far." as `role="status"`, with Upload a different file); the six `to-error-*` (the error as `role="alert"` with id `to-flag-<state>`, `tabindex="-1"`, with Upload a different file outlined); `flagged` (pill plus "Message uses {{clinic}}, which isn't in your recipients."); `nobody`; `newer-checking`; `newer-failed` (Keep flu-oct.csv and Upload a different file) |
+| To | "Nobody yet." with Choose recipients (Next) | the leaf pill "**4,812 recipients** from flu-oct.csv" or "**4,782 recipients** from the list Flu jab reminders" (`list-ready`, S-043), with Review and Change recipients | `uploading` (file, size, 60%, progress, "Keep this page open until the upload finishes.", Cancel upload); `checking` ("Checking rows… N checked so far." as `role="status"`, with Upload a different file); the six `to-error-*` (the error as `role="alert"` with id `to-flag-<state>`, `tabindex="-1"`, with Upload a different file outlined); `flagged` (pill plus "Message uses {{clinic}}, which isn't in your recipients."); `nobody`; `newer-checking`; `newer-failed` (Keep flu-oct.csv and Upload a different file) |
 | Subject | empty input | the subject as plain text, fields typed as `{{name}}` | `message-malformed`: the field error above the input, `aria-invalid`, focus landing `#msg-flag-subject` |
 | Preview text | "(optional)" under the label; empty input with its hint | the text | none of its own; a malformed field here uses the same error as Subject with "(in the preview text)" |
 
@@ -529,7 +559,7 @@ existing `RichTextEditor` and `useDraftSave`, restyled; their behaviour is uncha
 - **No text** (`body-empty`): a body with only an image or blank lines shows "Your message has no text we can send. Add
   some text." above the body (`#msg-flag-body`, the body's `aria-describedby`). Send: "To send: add a message."
 - **Headings in the body** match the citizen email's sizes (D-143): Large, Medium and Small heading are 1.75rem,
-  1.4375rem and 1.1875rem (28, 23 and 19 px) at 600, in the app family; Preview and test shows the email's own face.
+  1.4375rem and 1.1875rem (28, 23 and 19 px) at 700 (D-232), in the app family; Preview and test shows the email's own face.
 - **Image from outside the allow-list** (`image-flagged`, S-033, D-134, D-139): saving never refuses it. The image is
   drawn in the body as a dashed danger box (danger text on danger soft, 1.5 px dashed danger edge, circle-alert icon),
   "Image from evil.example", or "Image without a web address" for `data:` and relative sources, so the browser never
@@ -583,16 +613,32 @@ with the primary on top. Fields: label 600, hint muted, the error above the inpu
 - **Table:** Rows and Columns (1 to 20, "Enter a number from 1 to 20."), "First row is a header row".
 
 ### Sign-in (`/login`; UX-52, FE-84; `ux/redesign/envelope/signin.html`)
-The signed-out shell: masthead, the wordmark (1.44rem) over one 28rem column, the compact footer. The card is card
-paper, a 1 px rule, no shadow, with the compose sheet's 6 px kraft strip along its top (D-133 (1)); kraft is otherwise
-the envelope's. The h1 ("Sign in", "Check your email") is sheet-title size. One primary at a time, full width at 48 px:
+Two halves under the masthead (none in the demo). Left, on bare paper: one 28rem column, centred, with the logo, the h1
+in hero type ("Sign in", "Check your email") and the form. Right: a sheet of the 12 stamps tilted -7°, with the postie in one
+large stamp on top. Under 60rem the sheet is a 13rem band above the form. The art has no size of its own, so the form sets the
+height and nothing scrolls at the D-080 sizes; the h1 shrinks in a short window. One primary at a time, full width at 48 px:
 Get code, then Sign in; busy it stays navy with a spinner and "Sending code…" or "Signing in…", `aria-disabled`.
 Errors sit above the input (`role="alert"`, focus moves to the field) and are cleared when the next request starts
 (D-138). The code input is 600, spaced 0.2em, never forced to capitals. Under the primary: "Resend code" (small
 secondary; unavailable with "You can ask for a new code in 23 s" during the wait) and "Use a different email" (link).
 The resent and already-sent lines show visibly above the field, through one live region (D-135 (1)). Times say SGT.
-The four signed-out notices are the info note above the card, focused on arrival. The tagline sits under the card in
-muted.
+The four signed-out notices are the info note above the h1, focused on arrival. There is no tagline (D-156), no Guide link
+and no footer (D-236).
+
+### Landing page (`/`, signed out; S-171, D-235; `ux/redesign/flourish/c/landing.html`)
+Full-width bands of coloured card, one capability and one big object each (`landing/Landing.tsx`, `landing.css`, art in
+`assets/landing/`). The copy is the owner's approved text. A signed-in officer at `/` goes to Campaigns.
+- **Bar:** marigold, at least 64 px, under the masthead: the logo, then Guide and Contact us, underlined, 600.
+- **Hero:** marigold, filling the window below the bar up to 52rem. The h1 is `clamp(2.8rem, 7.2vw, 6.2rem)`, 700, -0.055em, at
+  most 8ch wide; then one line, the email input and Get code, the page's one primary. The email goes on to `/login`, which
+  sends the code. The error sits above the input on a small card-paper label, because danger on marigold is under 4.5:1.
+- **Waving postie:** at the hero's right foot, holding a letter with the kite stamp (Q-036). He waves twice, then stands
+  still. Reduced motion gets `hero-still.svg` through `<picture>`.
+- **Bands:** sky (two sample letters), leaf (sorting rack), coral (the postie on his bicycle), green (letter boxes). Each h2 is
+  `clamp(2.4rem, 5vw, 4.4rem)`, 700. The sky band's foot folds down to a point over the leaf band. The art and the letters
+  are decoration.
+- **Under 60rem:** one column, words before art, the postie below the form, the button under the input.
+- **Foot:** the footer, on paper. The styles and script load with the landing chunk only.
 
 ### Officer guide (`apps/docs`; S-103, UX-73, UX-74; `ux/redesign/envelope/docs/`)
 The target once the UX-74 fixes are in:
@@ -604,19 +650,24 @@ The target once the UX-74 fixes are in:
 
 ### Error and not-found pages (UX-52, FE-84; `ux/redesign/envelope/errors.html`)
 - **Not found:** h1 "Page not found", "Check the address, or go to the home page." A signed-in officer gets the
-  signed-in shell (soft session check, no redirect on 401, D-135 (3)); anyone else gets the signed-out shell with the
-  sign-in card.
-- **Something went wrong** (a route crash): the signed-out card with the danger note and a primary Try again.
-- **Campaign not found:** signed-in shell, Back to campaigns, the h1, the sentence and a secondary "Go to campaigns".
-- **Campaign load error:** Back to campaigns, then the danger note with a small Try again (as `campaign-v4.html#load-error`);
+  signed-in shell (soft session check, no redirect on 401, D-135 (3)); anyone else gets the logo, under the masthead
+  except in the demo. The words sit on plain sky at the top left; along the foot is the town with a signpost and the puzzled
+  postie, down to the window's foot. Its sky and grass (`#a9d9e8`, `#cfe0a4`) are this scene's only.
+- **Something went wrong** (a route crash): the full sky field, the danger note, a primary Try again and the lost postie
+  (Q-036).
+- **Campaign not found:** the marigold field without art (Q-036), Back to campaigns, the h1, the sentence and a secondary "Go to campaigns".
+- **Campaign load error:** the marigold field, Back to campaigns, then the danger note with a small Try again (as `campaign-v4.html#load-error`);
   the h1 "Campaign" is visually hidden.
-- **Session check failed:** the signed-out card with no masthead (the session is unknown), the danger note and a
-  primary Try again; the compact footer.
+- **Session check failed:** the same look as Something went wrong (sky field, lost postie), with no masthead or top bar
+  (the session is unknown). The logo, the danger note and a primary Try again, focused; the h1 "Postman" is visually
+  hidden.
+- None of these pages has a footer (D-236).
 
 ### Citizen unsubscribe page (`/unsubscribe?t=`; S-070, UX-57, FE-104, D-147, D-148; `ux/redesign/envelope/unsubscribe.html`)
-Plain HTML from the api, no JS, one stylesheet and the paper texture as same-origin files under `/unsubscribe/`, system
-fonts (no web font). The signed-out shell: the gov.sg masthead with "How to identify" as a `<details>`, the wordmark as
-text (not a link), one 28rem card with the kraft edge, the tagline "Postman is how Singapore government agencies email
+Plain HTML from the api, no JS, one stylesheet and the paper texture (kept here only, Q-035) as
+same-origin files under `/unsubscribe/`, system
+fonts (no web font). The signed-out shell: the gov.sg masthead with "How to identify" as a `<details>`, the logo
+(not a link, 32 px, D-238), one 28rem card with the kraft edge, the tagline "Postman is how Singapore government agencies email
 the public.", the footer. GET never unsubscribes; every action is a form POST with a hidden `action`, answered by the
 next state as a full page with its own `<title>`. States: landing (one primary Unsubscribe), unsubscribed and already
 (tick and h1, the scope sentence, the optional reason form with Send reason as the primary, then "Unsubscribed by
@@ -644,7 +695,7 @@ when the officer has any lists (D-155), otherwise "None yet. Create a list". Uns
 ### Review panel (`/campaigns/:id#review`)
 Opened by Review. A `role="dialog"` right-hand drawer titled "Recipients", with Close at the top and Done pinned at the
 bottom. Its body (UX-68: label and number, meanings on demand):
-- The count block: "Will receive", the count, "from <file>" or "from the mailing list <list>", and Change recipients.
+- The count block, coral and running on from the coral title bar: the campaign's stamp, "Will receive", the count, "from <file>" or "from the mailing list <list>", and Change recipients.
 - "Left out (N)": rows of label, action and number (Invalid addresses with View; Repeated, Unsubscribed and Bounced or
   spam before with Download (CSV)); zero rows show 0. A list campaign shows only Unsubscribed from this list and
   Bounced or spam before, and the info line "Sends to whoever is on the list when sending starts." beside them
@@ -658,8 +709,8 @@ bottom. Its body (UX-68: label and number, meanings on demand):
 Table rows stack under 40rem with visible prefixes; a sideways-scrolling table card is a labelled, focusable region.
 **Focus:** opens on the heading; Tab stays inside; Escape, Close and Done return focus to Review; Back closes it.
 
-### Stamp (status)
-A small perforated badge beside the title: Draft. It never takes focus or hover, and has `cursor: default`. Screen readers get a "Status: "
+### Draft badge and status chips
+A small framed badge beside the title: Draft. It never takes focus or hover, and has `cursor: default`. Screen readers get a "Status: "
 prefix. In the campaign list the same statuses are **chips**: Draft (paper deep, ink), Sending (navy soft, navy),
 Scheduled (navy soft, navy, no icon; its Sent cell reads "Starts <date, time> SGT"), Sent (success soft, success,
 check icon), Sent with problems (warning soft, warning, warning icon). The chip is one shared component (FE-70). The
@@ -668,15 +719,15 @@ list's status filter offers Scheduled (S-054).
 ### Postmark (outcome)
 Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (warning) "Sent with problems, 30 Oct
 2026, 11:04 am SGT". Sent (success) for 9d and for 9e below the D-110 (3a) threshold (D-111 (6)). Starting (navy)
-"Starting". Scheduled (navy) "Scheduled, <date>, <time> SGT" (S-054). Nobody left (9f) uses Sent. Stopping (navy) "Stopping, <date>, <time>"; Stopped and Halted (warning)
+"Starting". Scheduled (navy) "Scheduled, <date>, <time> SGT" (S-054). Nobody left (9f) uses Sent, on the marigold field. Stopping (navy) "Stopping, <date>, <time>"; Stopped and Halted (warning)
 "Stopped" or "Halted" with the stop time (UX-58, FE-98).
 
 ### Stop, Resume, Halted and the report (S-055, S-057, S-062; UX-58, FE-98; `ux/redesign/envelope/status.html`)
-- **Stop sending:** a secondary button with the square icon under the progress line, only while Sending (never while
+- **Stop sending:** a secondary button with the square icon on the paper under the field, only while Sending (never while
   Starting). It opens an alertdialog sheet: "Stop sending?", the campaign and "Sent so far", what Stop holds and that
   Resume exists; Keep sending, then the primary Stop sending. Then Stopping (no Resume), then Stopped: "Stopped: sent
   to N of M" (the same sent count as "Sent to"), Resume sending as the primary, Download report secondary.
-- **Resume:** the send sheet's envelope with the count of everyone not sent yet and emails that failed; Left out
+- **Resume:** the send sheet's coral top with the count of everyone not sent yet and emails that failed; Left out
   (already sent, unconfirmed) and Skipped (unsubscribed, bounced or reported spam since sending started) as facts;
   "Emails already sent can't be taken back. You can stop again."
 - **Halted:** shown at once; "Halted: too many emails bounced", the reason with the run's numbers, and a warning note
@@ -718,9 +769,9 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
 ### Mailing lists (`/lists`, `/lists/:id`; S-042, UX-62, FE-116; `lists.html`)
 - **Index:** the campaign list's anatomy: h1 and "Create a list", Search by list name, a table of Name, Recipients,
   Unsubscribed, Last updated and Used by ("Scheduled: <campaign>", "Sending: <campaign>", "1 draft", "Not in use").
-  Empty: the blank envelope, "Save people you email often as a list" and Create a list. Create asks only for the name.
+  Empty: the full leaf field and the card-index postie, "Save people you email often as a list" and Create a list. Create asks only for the name.
 - **A list:** h1 with Rename; Add recipients (primary), Replace all recipients (upload icon) and Remove recipients
-  (minus icon). The envelope's To block: "On this list", the count, "27 unsubscribed". Tabs Recipients and
+  (minus icon). On the field: "On this list", the count, "27 unsubscribed" (no postie under 40rem). On two cards below: Tabs Recipients and
   Unsubscribed (the second with "Campaigns to this list skip them, even if a later upload includes them."), Find a
   recipient (exact address), Previous and Next pages (keyset, no page numbers). The side: Columns (chips), Used by,
   Recent campaigns, Created, Updated, and a quiet danger "Delete list". Under 1024 px the side comes before the members.
@@ -732,7 +783,7 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
   ("Add 120 recipients", "Remove 192 and add 350", "Remove 3 recipients"); Replace adds "192 people will be removed
   from the list." beside it (SA-65). Nothing changes until Save.
 - **Applying:** the sheet closes and the list shows "Saving your changes to this list… A large list can take a minute."
-  with the three change buttons hidden, also after a reload. list_changed: "This list changed after your file was
+  with the three change buttons hidden, also after a reload. list_changed, as a danger note: "This list changed after your file was
   checked. Nothing was saved." with Check the file again.
 - **Delete:** an alertdialog: "This deletes the list and its N recipients. You can't undo this." and the draft line;
   Keep the list and a danger Delete list. Blocked by a scheduled or sending campaign: "You can't delete this list yet",
@@ -744,7 +795,8 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
   months."; a warning note naming any key that expires within 30 days with the rotation steps; a table of Label, Key
   (`pw_…` and the last 5, mono), Expiry (chip: plain "Expires <date>", warning "Expires in N days", danger "Expired
   <date>"), Last used ("Never", minute-grained), Contacts, and Edit with a quiet Delete that turns danger on hover and
-  focus (UX-66). Empty: the blank envelope, "No API keys yet" and the button.
+  focus (UX-66). The postie types at an old CRT
+  computer, beside the rows and on the empty page (D-234). Empty: the full sky field and the postie, "No API keys yet" and the button.
 - **Create:** Label ("Name the system and where it runs.", max 255) and Contacts ("Who looks after the system. One per
   line, up to 10.").
 - **The key, shown once:** an alertdialog with no close; Escape and the backdrop do nothing. "This is the only time
@@ -755,7 +807,6 @@ Sending (navy) "Sending, 30 Oct 2026, from 10:56 am SGT". Sent with problems (wa
 - **Delete:** names the key and its last use; "A system using this key stops being able to send email as soon as you
   delete it. You can't undo this." (SA-65); Keep the key and a danger Delete key.
 
-
 ### Preview sheet (in Preview and test)
 The email preview drawn as a sheet of paper inside the Preview and test dialog: card paper, a 1 px rule, a slight
 shadow. Below the row picker are the sender, the subject and the email (the sandboxed frame, titled "Email preview for
@@ -764,12 +815,19 @@ no preview beside the compose window (D-119).
 
 ### Send sheet (dialog)
 An alert dialog, `role="alertdialog"`, focus on Go back when it opens, backdrop clicks ignored. Order: title, error
-(if any, `tabindex="-1"`, takes focus), the envelope (From, Replies go to, To with the count and the file or list, a
-"Starts now" or "Starts <date> <time>" stamp), "When to send" (see Scheduled campaign), then a dl of Campaign, Subject
+(if any, `tabindex="-1"`, takes focus), the summary (From, Replies go to, To with the count and the file or list, a
+"Starts now" or "Starts <date> <time>" stamp, the campaign's stamp), "When to send" (see Scheduled campaign), then a dl of Campaign, Subject
 and Last test (the time only, UX-68), then the D-106 note and checkbox when there's no current test,
 then a footer with Go back, "Emails already sent can't be taken back. You can stop the rest." (D-148) (600, ink) and Send. The
 summary is described with `aria-describedby` on the list and the note, never inside `AlertDialogDescription` (Known
-issue 1). Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` §2.
+issue 1). Title, error and summary are one coral block
+that folds down to a point over the paper below, like an envelope's flap. The postie sits on the sheet's top edge only in the
+plain "now" state and from 640x768. Under 40rem the campaign's stamp moves beside the title. Every 8a-8m state keeps the copy in `docs/rewrite/notes/fullstack-engineer-2-redesign-states.md` §2.
+
+**The same look on the other sheets** (`.send` in `campaign.css`): Resume and Retry have the full coral block with From, To
+and both stamps. Stop, Change time and Cancel schedule have no From and To, so the coral ends under the title and any error,
+and the campaign's stamp stays beside the title at every width. Review is described above. No postie on any of them.
+Preview and test and Choose recipients stay plain card.
 
 ### Preview and test dialog
 Replaces the test dialog (D-119). Same sheet shape: card, `--shadow-sheet`, body scrolls; there is no pinned footer
@@ -789,7 +847,8 @@ Card with 1 px rule rows. The head row sits on paper deep in muted 400. Row head
 right-aligned in tabular figures. Problem rows (bounced, reported as spam, failed, unconfirmed, when non-zero) have a
 warning-soft background and a warning icon before the status word. Zero rows stay, in muted. Total comes last.
 Meanings are never a column: one "What each status means" or "What these mean" disclosure under the table (UX-68).
-Under 40rem rows stack.
+List rows stack under 64rem (see Layout); other tables under 40rem. In a list's recipients table ordinary words stay
+whole; only an address, or a value with 25 or more characters and no space, may break.
 
 ### Inputs
 Card fill, 1 px rule strong, 4 px radius, 40 px high (the same height as the button beside it). Focus: navy ring,
@@ -800,15 +859,20 @@ the border width never changes. Invalid: danger border plus the message above th
 Fill rule (`--border`, `#e2d8c6`), 4 px radius, no shimmer. Paper deep is too close to the page ground to read.
 
 ### Progress
-Native `<progress>` labelled "Sending progress", 8 px, rule track, navy value, rounded. No animation of the value
-beyond the browser's.
+Native `<progress>` labelled "Sending progress", 14 px, square, card track, navy value, sitting on the field's cut edge across
+the container. While sending, the postie rides at the value's leading edge; he decorates the bar and never replaces it. The
+bar shows only for Sending and a clean Sent; Starting has the rider alone, and Scheduled, Stopping, Stopped and Halted
+park him at the right. On Sent the full bar is card inside a
+dark green track (`--cut`, 3 px all round), because navy does not show on green and the track shows where full is.
 
 ### Motion
 CSS only: `transform` and `opacity`, plus colour transitions (background, border and text colour) on controls
-(D-115 (4)). `--dur-micro` 120 ms for hover and press, `--dur-short` 220 ms for the sheet entering (opacity plus 8 px
+(D-115 (4)), and the primary button's edge, a `box-shadow` with its own 150 ms and 60 ms (D-237). `--dur-micro` 120 ms for hover and press, `--dur-short` 220 ms for the sheet entering (opacity plus 8 px
 rise), `--ease-paper`. Under `prefers-reduced-motion: reduce` every transition is 0.01 ms
 at the token level. Counts and progress never animate. No transition delays a focus move the tests pin (Go back on
-open, the alert on failure, `#run-h` after Send). No blur and no animated texture.
+open, the alert on failure, `#run-h` after Send). No blur.
+Three additions: the primary button's cut-card hover (D-237, Buttons), the rider, whose `left` eases over `--dur-short` as the
+value changes (D-230), and the landing page's waving postie (D-235).
 
 ## Citizen email (S-034, UX-53, D-136; `packages/templating/src/theme/index.ts`)
 
@@ -819,9 +883,9 @@ the body's first 200 characters cut at a space, D-091) and its zero-width spacer
 `/email/sg-crest-red-32.png`, "Singapore Government emails are sent from .gov.sg addresses", on gov.sg grey); the
 body; then, outside the card, the footer in muted 13 px centred ("Sent by <sender> via Postman, …", the confidentiality
 sentence, Unsubscribe in navy 600, "Built by Open Government Products"). No logos, no letterhead, no web fonts.
-- **Fonts (D-115 (4), unchanged):** body `Inter, -apple-system, … Arial` at 16/24; headings `Fraunces, Georgia, …`
-  at 600, 28/34, 23/30 and 19/26 px with 28 px above and 12 below. Neither web font loads, so citizens see the system
-  sans and Georgia headings; Outlook desktop forces Arial.
+- **Fonts (D-115 (4), headings D-232):** one stack, `Inter, -apple-system, … Arial, sans-serif`. Body at 16/24; headings at
+  700, 28/34, 23/30 and 19/26 px with 28 px above and 12 below. No web font loads, so citizens see their system sans; Outlook
+  desktop forces Arial. The editor shows headings at 700 and the same sizes in the app's font (`editor.css`).
 - **Tables:** stored tables keep their inline legacy blue (`#b5c4ff`); the theme's `<style>` sets every body table's
   border colour to `#e2d8c6 !important`, header cells on paper deep at 600, cell paragraphs without margins, and a
   default 1 px border so pasted tables without borders keep their grid. Where a client drops `<style>`, the blue shows.
@@ -841,7 +905,7 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 | 4 | Two "Send a test", dead Schedule, pencil on the Draft badge | Fixed: one Send a test in the Test part; Schedule hidden until S-054 (D-110 (3b)); the stamp has no pencil |
 | 5 | Preview and test don't share a row; "Send test" stays primary after success | Fixed: the Test part names the previewed row and the dialog opens on it; Done becomes primary after success (FE-68) |
 | m | No SGT on Saved and Draft created | Fixed: every time says SGT |
-| m | Nav underline lost on `/campaigns/:id` | Fixed: navy underline on Campaigns everywhere |
+| m | Nav underline lost on `/campaigns/:id` | Fixed: the folded tab marks Campaigns on every campaign page |
 | m | Raw `{{clinic}}` in What you sent | Fixed: field chips |
 | m | Dangling middot | Fixed: no middot-joined strings anywhere |
 | m | Feedback link low weight | Fixed: a small button |
@@ -858,8 +922,9 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 ### Do:
 - **Do** set the receiving count as the largest type in the send sheet and on the status page, and in bold in the To row.
 - **Do** give every header field the same anatomy: label left, value, actions in the same right-hand spot.
-- **Do** show the stamp and postmark as text with a "Status: " prefix for screen readers.
-- **Do** keep running text on smooth card paper. The rough texture is for the page ground only.
+- **Do** show the Draft badge and postmark as text with a "Status: " prefix for screen readers.
+- **Do** keep forms, tables and long text on card or paper. A field holds the heading, tools, short facts and actions.
+- **Do** give each campaign its one stamp, and cancel it only when the run has finished.
 - **Do** say "SGT" after every time and name the file or list with every count.
 - **Do** say each fact once per screen, numbers as label and value, errors in one sentence with the fix, and empty
   states as one line and the button (D-156, UX-68). Keep visible only short format hints and the sentences that guard
@@ -867,8 +932,11 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 
 ### Don't:
 - **Don't** fill any button but the one primary with navy, and never make Test look like a warning (D-106 (5)).
-- **Don't** make the stamp or postmark interactive, dashed or hoverable. They are statuses.
-- **Don't** put controls inside an illustration, and don't use kraft outside the envelope (send sheet, status page) or stamp red outside the logo mark.
+- **Don't** make a stamp, the Draft badge or the postmark interactive, dashed or hoverable. They are statuses.
+- **Don't** put controls inside an illustration, put text over art, or use kraft as a new surface.
+- **Don't** put navy on green, or red or amber text straight on a field.
+- **Don't** let the postie laugh at a problem, or let art push a control out of view.
 - **Don't** add a second font family or any mono font file. Use system mono if code ever needs one.
-- **Don't** animate counts or the texture. Animate only `transform` and `opacity`, plus colour on controls.
+- **Don't** animate counts. Animate only `transform` and `opacity`, plus colour on controls and the primary button's edge
+  (and the rider's `left`).
 - **Don't** show the gov.sg masthead on signed-in officer screens.

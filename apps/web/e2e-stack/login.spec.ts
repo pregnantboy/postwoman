@@ -61,6 +61,13 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
   await axe(page);
 
+  await expect(page.getByRole('contentinfo')).toHaveCount(0); // the footer is the landing page's only
+
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.locator('[data-slot="alert"]', { hasText: "You've signed out." })).toBeFocused();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Email citizens, safely and at scale.' })).toBeVisible();
+
   // Footer (D-077): these links, in this order, then "Built by" the OGP logo.
   const footer = page.getByRole('contentinfo');
   await expect(footer.getByRole('navigation', { name: 'Footer' }).getByRole('link')).toHaveText(['Contact us', 'Terms of Use', 'Privacy Policy', 'Report Vulnerability']);
@@ -69,11 +76,6 @@ test('sign in with an emailed code, land on the page asked for, sign out', async
   await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', 'https://go.gov.sg/postman-privacy');
   await expect(footer.getByRole('link', { name: 'Report Vulnerability' })).toHaveAttribute('href', 'https://www.tech.gov.sg/report-vulnerability/');
   await expect(footer.getByRole('link', { name: 'Built by Open Government Products' })).toHaveAttribute('href', 'https://open.gov.sg');
-
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.locator('[data-slot="alert"]', { hasText: "You've signed out." })).toBeFocused();
-  await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Email citizens, safely and at scale.' })).toBeVisible();
 });
 
 test('S-100: the landing page sign-in sends the code and signs in to the campaign list', async ({ page }) => {

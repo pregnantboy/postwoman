@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email citizens, safely and at scale - Postman</title>
+<meta name="description" content="Pop-up town: the paper-cut street runs down the page, from writing to checking to delivery, and ends at the estate in the evening.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../envelope/app.css">
+<style>
+  /* gov.sg masthead colours: gov.sg's spec, not ours (shell.tsx:69) */
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .lbar .container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-lg); min-height: 64px; }
+  .lbar nav { display: flex; gap: var(--space-lg); font-size: var(--text-sm); font-weight: 600; }
+  .lbar nav a { color: var(--color-ink); text-underline-offset: 0.25em; }
+  .lbar nav a:hover { color: var(--color-accent); }
+  .go { display: grid; gap: var(--space-xs); max-width: 34rem; }
+  .go label { font-weight: 600; }
+  .go__row { display: flex; gap: var(--space-xs); }
+  .go__row .input { flex: 1; min-width: 0; min-height: 48px; }
+  .go__row .btn { flex: none; }
+  .input::placeholder { color: var(--color-muted); }
+  .footer { margin-top: 0; }
+  @media (max-width: 40rem) { .go__row { flex-direction: column; } .go__row .btn { width: 100%; } }
+</style>
+<link rel="stylesheet" href="./flourish.css">
+<link rel="stylesheet" href="./landing.css">
+</head>
+<body style="--ground: var(--color-paper-2)">
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+<header class="lbar">
+  <div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"/></svg>Postman</a>
+    <nav aria-label="Main"><a href="#">Guide</a><a href="#">Contact us</a></nav>
+  </div>
+</header>
+<main id="main">
+  <section class="scene street" aria-labelledby="h">
+    <div class="container">
+      <h1 id="h">Email citizens, safely and at scale.</h1>
+      <p class="sub">For Singapore public officers.</p>
+      <form class="go" novalidate aria-label="Sign in">
+        <label for="ea">Sign in with your .gov.sg email</label>
+        <div class="go__row"><input class="input" id="ea" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
+      </form>
+    </div>
+    <picture class="postie"><source srcset="../../envelope/mascot/round-2/c/poses/arrive.svg" media="(prefers-reduced-motion: no-preference)"><img src="../../envelope/mascot/round-2/c/poses/arrive-still.svg" alt="" width="380" height="214"></picture>
+  </section>
+
+  <section class="scene room write" aria-labelledby="w">
+    <div class="container">
+      <div class="room__say"><h2 id="w">Write it once, personal to everyone</h2>
+        <p>Put a field where each person’s details go. Postman fills it in from your recipients file.</p></div>
+      <div class="pair">
+        <div class="stand"><p class="pair__h"><span>Subject</span><strong>Your free flu jab is ready, <span class="field">{{name}}</span></strong></p>
+          <div class="pair__b"><p>Dear <span class="field">{{name}}</span>,</p><p>Your free flu jab is ready. Your appointment is at <span class="field">{{clinic}}</span> on <span class="field">{{date}}</span>.</p></div></div>
+        <div class="stand"><p class="pair__h"><span>To</span><strong>Tan Ah Kow</strong></p>
+          <div class="pair__b"><p>Dear Tan Ah Kow,</p><p>Your free flu jab is ready. Your appointment is at Bukit Batok Polyclinic on 24 Oct 2026, 10:00 am.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene room sort" aria-labelledby="s">
+    <div class="container">
+      <div class="room__say"><h2 id="s">Every address checked first</h2>
+        <p>See who will get your email, and who won’t, before you send.</p></div>
+      <div class="stand"><table class="tbl"><caption>Example: flu-oct.csv</caption><tbody><tr><th scope="row">Will receive</th><td class="n">4,812</td></tr><tr><th scope="row">Invalid addresses</th><td class="n">312</td></tr><tr><th scope="row">Repeated addresses removed</th><td class="n">48</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="scene room arrive" aria-labelledby="a">
+    <div class="container">
+      <div class="room__say"><h2 id="a">Know what arrived</h2>
+        <p>Watch the count as it sends. Stop at any time.</p></div>
+      <div class="stand"><table class="tbl"><caption>Example: 1,250 of 4,812 done</caption><tbody><tr><th scope="row">Delivered</th><td class="n">1,180</td></tr><tr><th scope="row">Waiting for a result</th><td class="n">62</td></tr><tr><th scope="row">Bounced</th><td class="n">6</td></tr><tr><th scope="row">Unconfirmed</th><td class="n">2</td></tr><tr><th scope="row">Waiting to send</th><td class="n">3,562</td></tr></tbody></table></div>
+    </div>
+    <picture class="postie"><source srcset="../../envelope/mascot/round-2/c/poses/carry.svg" media="(prefers-reduced-motion: no-preference)"><img src="../../envelope/mascot/round-2/c/poses/carry-still.svg" alt="" width="160" height="200"></picture>
+  </section>
+
+  <div class="scene town"><div class="container"><p>Postman is free for agencies.</p></div></div>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+</body>
+</html>

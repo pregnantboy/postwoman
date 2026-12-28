@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email citizens, safely and at scale - Postman</title>
+<meta name="description" content="Flourish mockup, direction B, Stamp album: Email citizens, safely and at scale.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../envelope/app.css">
+<style>
+  :root { --gov-masthead: #f0f0f0; --gov-masthead-ink: #333; }
+  .masthead { background: var(--gov-masthead); color: var(--gov-masthead-ink); font-size: 0.8125rem; }
+  .masthead .container { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); min-height: 28px; }
+  .masthead__id { display: inline-flex; align-items: center; gap: var(--space-xs); }
+  .masthead__id img { width: 16px; height: 16px; }
+  .masthead__how { min-height: 24px; border: 0; background: none; padding: 0; color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; font-size: inherit; }
+  .bar nav { margin-left: auto; } .bar .container { flex-wrap: nowrap; } .bar .container nav { order: 0; flex-basis: auto; }
+  main { padding: var(--space-lg) 0 0; }
+  /* Hero: the page's front is one airmail envelope, stamped top right */
+  .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 39rem; border-width: 16px; }
+  .hero__say { align-self: center; display: grid; gap: var(--space-lg); padding: var(--space-xl) 0 var(--space-xl) var(--space-2xl); }
+  .hero h1 { font-size: clamp(2.75rem, 5.4vw, 5rem); line-height: 0.94; letter-spacing: -0.04em; }
+  .sub { font-size: var(--text-xl); color: var(--color-ink-2); }
+  .go { display: grid; gap: var(--space-xs); } .go label { font-weight: 600; }
+  .go__row { display: flex; gap: var(--space-xs); } .go__row .input { flex: 1; min-width: 0; min-height: 48px; } .input::placeholder { color: var(--color-muted); }
+  .hero__art { position: relative; } .hero__art > * { position: absolute; }
+  .s1 { width: 23.5rem; right: 3.5rem; top: 1.5rem; transform: rotate(3deg); }
+  .s2 { width: 10rem; left: -0.5rem; top: 2rem; transform: rotate(-11deg); } .s3 { width: 8.5rem; right: -2.25rem; top: 5.5rem; transform: rotate(13deg); }
+  .s4 { width: 17rem; left: 0; top: 8.5rem; transform: rotate(-9deg); }
+  .ride { left: -3rem; right: -1.5rem; bottom: 0; } .ride img { width: 100%; }
+  /* Album pages */
+  .pg { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-2xl); align-items: center; padding-block: var(--space-3xl); }
+  .pg h2, .steps h2, .also h2 { font-size: clamp(2.25rem, 4vw, 3.5rem); line-height: 1; letter-spacing: -0.035em; max-width: 14ch; }
+  .pg p { margin-top: var(--space-md); font-size: var(--text-lg); color: var(--color-ink-2); }
+  .shot { position: relative; padding: var(--space-lg); background: var(--color-paper-2); box-shadow: var(--shadow-card); transform: rotate(-1.2deg); }
+  .shot::after { content: ""; position: absolute; inset: 12px; pointer-events: none; --k: var(--color-accent); background: linear-gradient(135deg, var(--k) 28px, transparent 28.5px), linear-gradient(225deg, var(--k) 28px, transparent 28.5px), linear-gradient(315deg, var(--k) 28px, transparent 28.5px), linear-gradient(45deg, var(--k) 28px, transparent 28.5px); }
+  .shot > img { width: 100%; border: var(--rule-hair) solid var(--color-rule); }
+  .shot + .big, .pg__pic > .big { position: absolute; }
+  .pg__pic { position: relative; }
+  .steps { background: var(--color-mustard); padding-block: var(--space-3xl); }
+  .steps ol { list-style: none; margin: var(--space-2xl) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xl); }
+  .steps li > img { width: 13rem; margin-bottom: var(--space-lg); }
+  .steps h3, .also h3 { font-size: var(--text-xl); margin-bottom: var(--space-xs); }
+  .steps p { max-width: 30ch; }
+  .night { background: var(--color-accent); color: var(--color-paper-2); } .night .pg { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } .night p { color: var(--color-on-navy); } .night .shot { transform: rotate(1.2deg); } .night .shot::after { --k: var(--color-stamp); }
+  .edge { height: 12px; background: var(--stripe); }
+  .also { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: var(--space-2xl); align-items: end; padding-block: var(--space-3xl) var(--space-2xl); }
+  .also ul { list-style: none; margin: var(--space-xl) 0 0; padding: 0; display: grid; gap: var(--space-lg); }
+  .also li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--space-lg); align-items: center; }
+  .also li img { width: 5.5rem; }
+  .footer { margin-top: 0; }
+  @media (max-width: 60rem) {
+    .hero, .pg, .night .pg, .also { grid-template-columns: minmax(0, 1fr); } .pg, .also { padding-block: var(--space-2xl); gap: var(--space-xl); }
+    .hero { border-width: 10px; } .hero__say { padding: var(--space-lg) var(--space-md) 0; gap: var(--space-md); }
+    .hero__art { height: 21rem; overflow: clip; } .s1 { width: 13rem; right: 1rem; top: 1rem; } .s2 { width: 6rem; left: 0.5rem; top: 1.5rem; } .s3 { display: none; } .s4 { width: 9rem; left: 0.5rem; top: 5rem; } .ride { left: -4rem; right: 0; }
+    .steps { padding-block: var(--space-2xl); } .steps ol { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); margin-top: var(--space-xl); } .steps li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); column-gap: var(--space-md); align-content: start; } .steps li > img { width: 6rem; grid-row: 1 / span 2; } .steps li h3 { align-self: end; }
+    .night .pg > div:last-child { order: -1; } .shot { padding: var(--space-md); } .also > img { display: none; }
+    .pg__pic > .big { width: 5.5rem !important; left: -8px !important; bottom: -36px !important; }
+  }
+  @media (max-width: 40rem) { .go__row { flex-direction: column; } }
+</style>
+<link rel="stylesheet" href="b.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="masthead">
+  <div class="container"><span class="masthead__id"><img src="../../../../../../apps/web/public/email/sg-crest-red-32.png" width="16" height="16" alt="">A Singapore Government Agency Website</span>
+    <button class="masthead__how" type="button" aria-expanded="false" aria-controls="masthead-panel">How to identify <span aria-hidden="true">▾</span></button></div>
+</header>
+<header class="bar"><div class="container">
+    <a class="wordmark" href="#"><svg class="mark" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" style="fill: var(--color-stamp)"></rect><rect x="3" y="6" width="26" height="30" rx="1" fill="none" style="stroke: var(--color-paper)" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"></rect><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" style="stroke: var(--color-paper-2)" stroke-width="2" stroke-linejoin="round"></path><circle cx="31" cy="15" r="10" fill="none" style="stroke: var(--color-accent)" stroke-width="2.5"></circle><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" style="stroke: var(--color-accent)" stroke-width="2" stroke-linecap="round"></path></svg>Postman</a>
+    <nav aria-label="Main"><a href="#">Guide</a><a href="#">Contact us</a></nav>
+</div></header>
+<main id="main">
+  <div class="container"><section class="air hero" aria-labelledby="hero-h">
+    <div class="hero__say">
+      <h1 id="hero-h">Email citizens, safely and at scale.</h1>
+      <p class="sub">For Singapore public officers.</p>
+      <form class="go" novalidate aria-label="Sign in">
+        <label for="ea">Sign in with your .gov.sg email</label>
+        <div class="go__row"><input class="input" id="ea" type="email" autocomplete="email" placeholder="name@agency.gov.sg"><button class="btn btn--primary btn--lg" type="submit">Get code</button></div>
+      </form>
+    </div>
+    <div class="hero__art" aria-hidden="true">
+      <img class="big s3" src="art/stamp-hornbill.svg" alt="" width="122" height="142">
+      <img class="big s1" src="art/stamp-street.svg" alt="" width="302" height="322">
+      <img class="big s2" src="art/stamp-orchid.svg" alt="" width="122" height="142">
+      <img class="s4" src="art/cancel.svg" alt="" width="150" height="72">
+      <div class="ride"><picture><source srcset="../../envelope/mascot/round-2/c/poses/arrive.svg" media="(prefers-reduced-motion: no-preference)"><img src="../../envelope/mascot/round-2/c/poses/arrive-still.svg" alt="" width="380" style=""></picture></div>
+    </div>
+  </section></div>
+
+  <section class="container pg" aria-labelledby="w-h">
+    <div><h2 id="w-h">Write it once. Everyone gets their own.</h2><p>Put a field like {{name}} or {{date}} in your message. Postman fills it in from your recipients file.</p></div>
+    <div class="pg__pic"><div class="shot"><img src="art/screen-compose.jpg" alt="The campaign page: sender, recipients, subject, and a message with name, clinic and date fields." width="1000" height="560" loading="lazy"></div><img class="big" src="art/stamp-kopi.svg" alt="" width="122" height="142" style="width: 128px; left: -44px; bottom: -44px; transform: rotate(-8deg)"></div>
+  </section>
+
+  <section class="steps" aria-labelledby="s-h"><div class="container">
+    <h2 id="s-h">Checked before it goes.</h2>
+    <ol>
+      <li><img class="big " src="art/stamp-otter.svg" alt="" width="122" height="142"><h3>Your recipients</h3><p>Invalid, repeated and unsubscribed addresses are found when you upload the file.</p></li>
+      <li><img class="big " src="art/stamp-kite.svg" alt="" width="122" height="142"><h3>A test to you</h3><p>Send yourself the email first, filled in with a real row.</p></li>
+      <li><img class="big " src="art/stamp-ferry.svg" alt="" width="122" height="142"><h3>The summary</h3><p>See who it’s from, who it goes to and how many, before anything is sent.</p></li>
+    </ol>
+  </div></section>
+
+  <div class="edge" aria-hidden="true"></div>
+  <section class="night" aria-labelledby="r-h"><div class="container pg">
+    <div class="pg__pic"><div class="shot"><img src="art/screen-sent.jpg" alt="The status page of a sent campaign, with its postmark and how many recipients it was sent to." width="1000" height="560" loading="lazy"></div></div>
+    <div><h2 id="r-h">Then see what arrived.</h2><p>Follow every send as it goes: delivered, waiting, bounced. Stop it if something is wrong, and resume when it’s right.</p></div>
+  </div></section>
+  <div class="edge" aria-hidden="true"></div>
+
+  <section class="container also" aria-labelledby="a-h">
+    <div><h2 id="a-h">For the sends you do often.</h2>
+    <ul>
+      <li><img class="big " src="art/stamp-hdb.svg" alt="" width="122" height="142"><div><h3>Mailing lists</h3><p>Save people you email often as a list.</p></div></li>
+      <li><img class="big " src="art/stamp-mrt.svg" alt="" width="122" height="142"><div><h3>Scheduling</h3><p>Choose the day and time a campaign starts, in Singapore time.</p></div></li>
+      <li><img class="big " src="art/stamp-tiffin.svg" alt="" width="122" height="142"><div><h3>Email API</h3><p>Send emails from your own system with an API key.</p></div></li>
+    </ul></div>
+    <img src="../../envelope/mascot/round-2/c/poses/send-still.svg" alt="" width="240" style="width: 320px; max-width: none; margin-left: -60px">
+  </section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <a href="#">Contact us</a><a href="#">Terms of Use</a><a href="#">Privacy Policy</a><a href="#">Report Vulnerability</a>
+    <span class="built">Built by Open Government Products</span>
+  </div>
+</footer>
+</body>
+</html>

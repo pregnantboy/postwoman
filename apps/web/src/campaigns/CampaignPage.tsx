@@ -4,9 +4,11 @@ import { CircleCheckIcon, EyeIcon, SendIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { clock } from '../api.js';
+import peek from '../assets/postie/peek.svg?url';
 import { PageHeading } from '../shell.js';
 import { SECTIONS, sectionStatus, sendReason, type Section } from './blockers.js';
 import { lastSaved, SaveIndicator, useDraft, type ReturnState } from './CampaignLayout.js';
+import { CampaignStamp } from './CampaignStamp.js';
 import { FromSection } from './FromSection.js';
 import { RunStatusPage } from './RunStatus.js';
 import { ScheduledPage } from './Scheduled.js';
@@ -16,6 +18,7 @@ import { PreviewTestDialog } from './TestDialog.js';
 import { ReviewPanel } from './ReviewPanel.js';
 import { RecipientsActions, RecipientsLine, UploadDialog } from './UploadDialog.js';
 import { FieldRow, focusSection } from './sections.js';
+import './campaign.css';
 import { focusMessageField, MessageFields } from './MessageView.js';
 
 // The campaign page as the v4 compose window (D-118..D-120, D-123; ux/redesign/envelope/campaign-v4.html,
@@ -81,88 +84,93 @@ function DraftPage() {
           Load the latest version first.
         </p>
       )}
-      <article
-        aria-labelledby="camp-h"
-        className="relative mx-auto max-w-[60rem] rounded-[3px] border border-border bg-card shadow-[0_18px_40px_-22px_rgb(34_29_23/0.16),0_1px_2px_rgb(34_29_23/0.16)] before:absolute before:inset-x-0 before:top-0 before:h-1.5 before:rounded-t-[3px] before:bg-brand-kraft"
-      >
-        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-10 pt-6 pb-4 max-sm:grid-cols-[minmax(0,1fr)] max-sm:px-4">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-            <PageHeading className="text-sheet" id="camp-h">
-              {draft.name}
-            </PageHeading>
-            <p className="rotate-3 cursor-default border-4 border-dotted border-card bg-card bg-clip-padding px-3 py-0.5 text-sm font-bold outline outline-1 -outline-offset-[7px] outline-input select-none">
-              <span className="sr-only">Status: </span>Draft
-            </p>
-          </div>
-          <div className="row-start-2 flex flex-wrap items-center gap-2 max-sm:row-start-auto">
-            <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="Rename campaign"
-              unavailable={readOnly}
-              aria-disabled={readOnly || undefined}
-              aria-describedby={readOnly ? 'ro-why' : undefined}
-              onClick={() => !readOnly && setRenaming(true)}
-            >
-              Rename
-            </Button>
-          </div>
-          <div className="col-start-2 row-span-2 row-start-1 grid justify-items-end gap-1 self-start text-right max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-items-start max-sm:text-left">
-            <div className="flex flex-wrap justify-end gap-2 max-sm:justify-start">
+      {/* The postie looks round the sheet's edge, the campaign's stamp above him. Both go under 1280 px (campaign.css). */}
+      <div className="desk">
+        <img src={peek} alt="" className="desk__postie" />
+        <article
+          aria-labelledby="camp-h"
+          className="relative rounded-[3px] border border-border bg-card shadow-[0_18px_40px_-22px_rgb(34_29_23/0.16),0_1px_2px_rgb(34_29_23/0.16)]"
+        >
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-10 pt-6 pb-4 max-sm:grid-cols-[minmax(0,1fr)] max-sm:px-4">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+              <PageHeading className="text-sheet" id="camp-h">
+                {draft.name}
+              </PageHeading>
+              <p className="rotate-3 cursor-default border-4 border-dotted border-card bg-card bg-clip-padding px-3 py-0.5 text-sm font-bold outline outline-1 -outline-offset-[7px] outline-input select-none">
+                <span className="sr-only">Status: </span>Draft
+              </p>
+            </div>
+            <div className="row-start-2 flex flex-wrap items-center gap-2 max-sm:row-start-auto">
+              <SaveIndicator state={saveState} retry={retrySave} idle={lastSaved(draft)} />
               <Button
                 type="button"
-                variant="outline"
-                // Only a conflict makes it unavailable; the dialog gates the test itself (D-124 (3), D-122 (3)).
+                variant="ghost"
+                size="sm"
+                aria-label="Rename campaign"
                 unavailable={readOnly}
                 aria-disabled={readOnly || undefined}
-                aria-describedby={readOnly ? 'ro-why' : 'test-line'}
-                onClick={() => !readOnly && open('preview')}
+                aria-describedby={readOnly ? 'ro-why' : undefined}
+                onClick={() => !readOnly && setRenaming(true)}
               >
-                <EyeIcon aria-hidden="true" />
-                Preview and test
+                Rename
               </Button>
-              {!known ? (
-                <Skeleton aria-hidden="true" className="h-10 w-24 rounded-full" />
-              ) : whyNoSend ? (
-                <Button type="button" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
-                  <SendIcon aria-hidden="true" />
-                  Send
+            </div>
+            <div className="col-start-2 row-span-2 row-start-1 grid justify-items-end gap-1 self-start text-right max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:justify-items-start max-sm:text-left">
+              <div className="flex flex-wrap justify-end gap-2 max-sm:justify-start">
+                <Button
+                  type="button"
+                  variant="outline"
+                  // Only a conflict makes it unavailable; the dialog gates the test itself (D-124 (3), D-122 (3)).
+                  unavailable={readOnly}
+                  aria-disabled={readOnly || undefined}
+                  aria-describedby={readOnly ? 'ro-why' : 'test-line'}
+                  onClick={() => !readOnly && open('preview')}
+                >
+                  <EyeIcon aria-hidden="true" />
+                  Preview and test
                 </Button>
-              ) : (
-                <Button type="button" aria-describedby="send-hint" onClick={() => setSending(true)}>
-                  <SendIcon aria-hidden="true" />
-                  Send
-                </Button>
+                {!known ? (
+                  <Skeleton aria-hidden="true" className="h-10 w-24 rounded-full" />
+                ) : whyNoSend ? (
+                  <Button type="button" unavailable aria-disabled="true" aria-describedby="send-why" onClick={() => focusOpen(firstOpen())}>
+                    <SendIcon aria-hidden="true" />
+                    Send
+                  </Button>
+                ) : (
+                  <Button type="button" aria-describedby="send-hint" onClick={() => setSending(true)}>
+                    <SendIcon aria-hidden="true" />
+                    Send
+                  </Button>
+                )}
+              </div>
+              {/* The Send reason first, then the test line (D-130 (1)). */}
+              {known && whyNoSend && (
+                <p id="send-why" className="max-w-[22rem] text-sm font-semibold">
+                  {whyNoSend}
+                </p>
+              )}
+              <TestLine />
+              {known && !whyNoSend && (
+                <p id="send-hint" className="sr-only">
+                  You'll see a summary before anything is sent.
+                </p>
               )}
             </div>
-            {/* The Send reason first, then the test line (D-130 (1)). */}
-            {known && whyNoSend && (
-              <p id="send-why" className="max-w-[22rem] text-sm font-semibold">
-                {whyNoSend}
-              </p>
-            )}
-            <TestLine />
-            {known && !whyNoSend && (
-              <p id="send-hint" className="sr-only">
-                You'll see a summary before anything is sent.
-              </p>
-            )}
-          </div>
-        </header>
+          </header>
 
-        <div className="border-t border-border">
-          <FromSection next={next === 'from'} fixes={fixes('from')} open={from.open} focus={from.focus} onOpenChange={(open, focus) => setFrom({ open, focus })} />
-          <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions next={next === 'to'} />}>
-            <RecipientsLine />
-          </FieldRow>
-          {/* Subject, Preview text, the toolbar and the body: one landing named Message (DESIGN.md, D-123). */}
-          <div id="sec-message" tabIndex={-1} role="group" aria-label="Message" className="focus:outline-2 focus:-outline-offset-2 focus:outline-ring">
-            <MessageFields fixes={fixes('message')} />
+          <div className="border-t border-border">
+            <FromSection next={next === 'from'} fixes={fixes('from')} open={from.open} focus={from.focus} onOpenChange={(open, focus) => setFrom({ open, focus })} />
+            <FieldRow section="to" next={next === 'to'} fixes={toFixes} actions={readOnly ? undefined : <RecipientsActions next={next === 'to'} />}>
+              <RecipientsLine />
+            </FieldRow>
+            {/* Subject, Preview text, the toolbar and the body: one landing named Message (DESIGN.md, D-123). */}
+            <div id="sec-message" tabIndex={-1} role="group" aria-label="Message" className="focus:outline-2 focus:-outline-offset-2 focus:outline-ring">
+              <MessageFields fixes={fixes('message')} />
+            </div>
           </div>
-        </div>
-      </article>
+        </article>
+        <CampaignStamp id={draft.id} />
+      </div>
 
       <RenameDialog open={renaming} onClose={() => setRenaming(false)} />
       <PreviewTestDialog open={hash === '#preview'} onClose={close} fields={fields} />

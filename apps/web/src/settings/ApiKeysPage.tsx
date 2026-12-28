@@ -13,13 +13,14 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { api, ApiError } from '../api.js';
-import { BlankEnvelope } from '../campaigns/CampaignsPage.js';
+import '../lists/rows.css';
 import { Page } from '../shell.js';
 import { day, expiringSoon, expiry, lastUsed, lastUsedSentence, parseContacts } from './keyText.js';
 
 // S-080 API keys page (FE-121): docs/rewrite/ux/redesign/envelope/api-keys.html (UX-64, trimmed in UX-68, D-157), on the
 // SA-61 §3.2 routes. Legacy: legacy/frontend/src/components/dashboard/settings/api-key/ApiKey.tsx, CreateUpdateModal.tsx,
-// CopyModal.tsx. The whole key lives only in the copy-once dialog's state and is dropped on Done (L19): no cache, no store.
+// CopyModal.tsx. On the sky field (S-170; ux/redesign/flourish/BUILD.md): not drawn, so c/list.html's layout.
+// The whole key lives only in the copy-once dialog's state and is dropped on Done (L19): no cache, no store.
 
 type Dialog = { kind: 'create' } | { kind: 'edit'; key: ApiKey } | { kind: 'created'; key: CreatedApiKey } | { kind: 'delete'; key: ApiKey } | null;
 
@@ -28,8 +29,8 @@ const textarea =
 const BADGE = { bad: 'danger', warn: 'warning', plain: 'neutral' } as const;
 /** "Create a new key, switch your system to it, then delete the old one." for keys expiring within 30 days. */
 const ROTATE = 'Create a new key, switch your system to it, then delete the old one.';
-/** At 320 the table stacks, so each value gets its column's name (as the campaign list, D-117 (2)). */
-const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground sm:hidden">{children} </span>;
+/** Under 64rem the table stacks, so each value gets its column's name (as the campaign list, D-117 (2)). */
+const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground lg:hidden">{children} </span>;
 
 function ApiKeysPage() {
   const [keys, setKeys] = useState<ApiKey[] | null>(null);
@@ -89,127 +90,138 @@ function ApiKeysPage() {
     );
   } else if (empty) {
     body = (
-      <section aria-labelledby="first-h" className="mt-10 grid max-w-[60rem] items-center gap-16 md:grid-cols-[22rem_minmax(0,1fr)] max-md:gap-4">
-        <BlankEnvelope />
-        <div>
-          <h2 id="first-h" className="mb-6 text-sheet">
-            No API keys yet
-          </h2>
-          {createButton}
-        </div>
+      <section aria-labelledby="first-h">
+        <h2 id="first-h" className="mb-6 text-title">
+          No API keys yet
+        </h2>
+        {createButton}
       </section>
     );
   } else {
-    const cell = 'px-6 py-3 text-left align-top max-sm:px-4 max-sm:py-1';
     body = (
-      <>
-        {!keys && (
-          <p role="status" className="mb-1 text-sm text-muted-foreground">
-            Loading your API keys…
-          </p>
-        )}
-        {soon.length > 0 && (
-          <Alert variant="warning" className="mb-4">
-            <TriangleAlertIcon aria-hidden="true" />
-            <AlertDescription>
-              <p>
-                {soon.length === 1 ? `1 key ${expiry(soon[0]!.validUntil).text.replace('Expires', 'expires')}: ` : `${soon.length} keys expire within 30 days: `}
-                {soon.map((k, i) => (
-                  <span key={k.id}>
-                    {i > 0 && ', '}
-                    <strong>{k.label}</strong>
-                  </span>
-                ))}
-                . {ROTATE}
-              </p>
-            </AlertDescription>
-          </Alert>
-        )}
-        <Card className="overflow-x-auto">
-          <table role="table" aria-label="Your API keys" className="w-full border-collapse">
-            <thead role="rowgroup" className="max-sm:hidden">
-              <tr role="row" className="border-b border-border bg-muted text-sm text-muted-foreground">
-                {['Label', 'Key', 'Expiry', 'Last used', 'Contacts'].map((h) => (
-                  <th key={h} role="columnheader" scope="col" className={cn(cell, 'font-normal')}>
-                    {h}
-                  </th>
-                ))}
-                <th role="columnheader" scope="col" className={cell}>
-                  <span className="sr-only">Actions</span>
+      <Card>
+        <table role="table" aria-label="Your API keys" className="rows w-full border-collapse">
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border text-sm text-muted-foreground">
+              {['Label', 'Key', 'Expiry', 'Last used', 'Contacts'].map((h) => (
+                <th key={h} role="columnheader" scope="col">
+                  {h}
                 </th>
-              </tr>
-            </thead>
-            {keys ? (
-              <tbody role="rowgroup">
-                {keys.map((k) => {
-                  const e = expiry(k.validUntil);
-                  return (
-                    <tr role="row" key={k.id} className="border-b border-border text-sm last:border-b-0 max-sm:grid max-sm:grid-cols-1 max-sm:py-3">
-                      <th role="rowheader" scope="row" className={cn(cell, 'text-base font-semibold break-words sm:min-w-40')}>
-                        {k.label}
-                      </th>
-                      <td role="cell" className={cell}>
-                        <Prefix>Key</Prefix>
-                        <code className="font-mono whitespace-nowrap">pw_…{k.lastFive}</code>
-                      </td>
-                      <td role="cell" className={cell}>
-                        <Prefix>Expiry</Prefix>
-                        <Badge variant={BADGE[e.tone]}>
-                          {e.tone !== 'plain' && <TriangleAlertIcon aria-hidden="true" />}
-                          {e.text}
-                        </Badge>
-                      </td>
-                      <td role="cell" className={cn(cell, 'text-muted-foreground')}>
-                        <Prefix>Last used</Prefix>
-                        {lastUsed(k.lastUsedAt)}
-                      </td>
-                      <td role="cell" className={cn(cell, 'sm:whitespace-nowrap max-sm:[overflow-wrap:anywhere]')}>
-                        <Prefix>Contacts</Prefix>
-                        {k.notificationContacts.map((c, i) => (
-                          <span key={c} className="sm:block">
-                            {i > 0 && <span className="sm:hidden">, </span>}
-                            {c}
-                          </span>
-                        ))}
-                      </td>
-                      <td role="cell" className={cn(cell, 'text-right whitespace-nowrap max-sm:pt-2 max-sm:text-left')}>
-                        <Button type="button" variant="outline" size="sm" onClick={(ev) => open({ kind: 'edit', key: k }, ev.currentTarget)}>
-                          Edit<span className="sr-only"> contacts for {k.label}</span>
-                        </Button>
-                        {/* Quiet until hovered or focused, so a calm list doesn't look alarming (UX-66); ghost keeps its text in forced colours. */}
-                        <Button type="button" variant="ghost" size="sm" className="ml-2 hover:text-danger focus-visible:text-danger" onClick={(ev) => open({ kind: 'delete', key: k }, ev.currentTarget)}>
-                          <Trash2Icon aria-hidden="true" />
-                          Delete<span className="sr-only"> {k.label}</span>
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            ) : (
-              <tbody aria-hidden="true">
-                {Array.from({ length: 3 }, (_, i) => (
-                  <tr key={i} className="border-b border-border last:border-b-0">
-                    {[70, 40, 50, 50, 60].map((w, j) => (
-                      <td key={j} className={cell}>
-                        <Skeleton className="h-4" style={{ width: `${w}%` }} />
-                      </td>
-                    ))}
-                    <td className={cell} />
+              ))}
+              <th role="columnheader" scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          {keys ? (
+            <tbody role="rowgroup">
+              {keys.map((k) => {
+                const e = expiry(k.validUntil);
+                return (
+                  <tr role="row" key={k.id} className="border-b border-border text-sm last:border-b-0">
+                    <th role="rowheader" scope="row" className="text-base">
+                      {k.label}
+                    </th>
+                    <td role="cell">
+                      <Prefix>Key</Prefix>
+                      <code className="font-mono whitespace-nowrap">pw_…{k.lastFive}</code>
+                    </td>
+                    <td role="cell">
+                      <Prefix>Expiry</Prefix>
+                      <Badge variant={BADGE[e.tone]}>
+                        {e.tone !== 'plain' && <TriangleAlertIcon aria-hidden="true" />}
+                        {e.text}
+                      </Badge>
+                    </td>
+                    <td role="cell" className="text-muted-foreground">
+                      <Prefix>Last used</Prefix>
+                      {lastUsed(k.lastUsedAt)}
+                    </td>
+                    <td role="cell" className="mails">
+                      <Prefix>Contacts</Prefix>
+                      {k.notificationContacts.map((c, i) => (
+                        <span key={c} className="lg:block">
+                          {i > 0 && <span className="lg:hidden">, </span>}
+                          {c}
+                        </span>
+                      ))}
+                    </td>
+                    <td role="cell" className="acts">
+                      <Button type="button" variant="outline" size="sm" onClick={(ev) => open({ kind: 'edit', key: k }, ev.currentTarget)}>
+                        Edit<span className="sr-only"> contacts for {k.label}</span>
+                      </Button>
+                      {/* Quiet until hovered or focused, so a calm list doesn't look alarming (UX-66); ghost keeps its text in forced colours. */}
+                      <Button type="button" variant="ghost" size="sm" className="ml-2 hover:text-danger focus-visible:text-danger" onClick={(ev) => open({ kind: 'delete', key: k }, ev.currentTarget)}>
+                        <Trash2Icon aria-hidden="true" />
+                        Delete<span className="sr-only"> {k.label}</span>
+                      </Button>
+                    </td>
                   </tr>
-                ))}
-              </tbody>
-            )}
-          </table>
-        </Card>
-      </>
+                );
+              })}
+            </tbody>
+          ) : (
+            <tbody aria-hidden="true">
+              {Array.from({ length: 3 }, (_, i) => (
+                <tr key={i} className="border-b border-border last:border-b-0">
+                  {[70, 40, 50, 50, 60].map((w, j) => (
+                    <td key={j}>
+                      <Skeleton className="h-4" style={{ width: `${w}%` }} />
+                    </td>
+                  ))}
+                  <td />
+                </tr>
+              ))}
+            </tbody>
+          )}
+        </table>
+      </Card>
     );
   }
 
   return (
-    <Page title="API keys" action={!empty && createButton}>
-      <p className="-mt-2 mb-6 max-w-[72ch] text-ink-soft">Keys let your agency's systems send email through Postman. Each works for 6 months.</p>
-      {body}
+    <>
+      <Page
+        title="API keys"
+        action={!empty && createButton}
+        field="sky"
+        full={empty}
+        tools={
+          <>
+            <p className="max-w-[72ch]">Keys let your agency's systems send email through Postman. Each works for 6 months.</p>
+            {soon.length > 0 && (
+              <Alert variant="warning" className="mt-4">
+                <TriangleAlertIcon aria-hidden="true" />
+                <AlertDescription>
+                  <p>
+                    {soon.length === 1 ? `1 key ${expiry(soon[0]!.validUntil).text.replace('Expires', 'expires')}: ` : `${soon.length} keys expire within 30 days: `}
+                    {soon.map((k, i) => (
+                      <span key={k.id}>
+                        {i > 0 && ', '}
+                        <strong>{k.label}</strong>
+                      </span>
+                    ))}
+                    . {ROTATE}
+                  </p>
+                </AlertDescription>
+              </Alert>
+            )}
+          </>
+        }
+        note={
+          <>
+            {!failed && !keys && (
+              <p role="status" className="pb-2 text-sm">
+                Loading your API keys…
+              </p>
+            )}
+          </>
+        }
+        postie={<i className="postie postie--computer" />}
+      >
+        {body}
+      </Page>
+      {/* Beside the page, not in it: `full` moves the page's content, which would remount an open dialog (first key made, last one deleted). */}
       <KeyForm
         dialog={dialog?.kind === 'create' || dialog?.kind === 'edit' ? dialog : null}
         onClose={close}
@@ -235,7 +247,7 @@ function ApiKeysPage() {
           }}
         />
       )}
-    </Page>
+    </>
   );
 }
 

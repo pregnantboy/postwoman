@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, clock, safeNext, toLocal, type LoginNotice } from '../api.js';
 import { useSiteLinks } from '../contact.js';
-import { Page, PageHeading, PaperCard } from '../shell.js';
+import { STAMPS } from '../campaigns/CampaignStamp.js';
+import { Page, PageHeading, Wordmark } from '../shell.js';
 import { forgetTestAddresses } from '../campaigns/testAddresses.js';
 
 // Copy and behaviour: docs/rewrite/ux/journeys.md J13 (D-054 (4)-(5), D-058). Error cases follow
@@ -256,97 +257,108 @@ export function LoginPage() {
 
   // One tree for both steps, so the live region stays mounted when the step changes and its text is heard.
   return (
-    <Page title={onEmail ? 'Sign in' : codeTitle} heading={null}>
-      {onEmail && noticeText && (
-        // Focused on arrival so it is read first (J13); the ring wraps the whole note.
-        <Alert className="mb-4" role="region" aria-label="Signed out" tabIndex={-1} ref={noticeRef}>
-          <InfoIcon aria-hidden="true" />
-          <AlertDescription>{noticeText}</AlertDescription>
-        </Alert>
-      )}
-      <form noValidate onSubmit={onEmail ? submitEmail : submitCode}>
-        <PaperCard>
-          <PageHeading className="text-sheet">{onEmail ? 'Sign in' : codeTitle}</PageHeading>
-          <p id="login-status" role="status" className={cn(status.shown && status.text ? 'grid grid-cols-[16px_minmax(0,1fr)] gap-2 text-sm text-ink-soft' : 'sr-only')}>
-            {status.shown && status.text && <InfoIcon className="mt-0.5 size-4 text-primary" aria-hidden="true" />}
-            <span>{status.text}</span>
-          </p>
-          {onEmail ? (
-            <>
-              <Field
-                id="email"
-                label="Email address"
-                hint={demo ? 'Use any name at example.gov.sg, for example tan.mei@example.gov.sg. Mail to it lands in the demo inbox.' : 'Your .gov.sg email, for example name@agency.gov.sg'}
-                error={error}
-                errorKey={errorKey}
-                alert
-              >
-                <Input id="email" ref={emailRef} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...fieldAria('email')} />
-              </Field>
-              <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
-            </>
-          ) : (
-            <>
-              <Field
-                id="code"
-                label="Code"
-                // After a reload the page may not know the expiry; then it says nothing rather than guess.
-                hint={`${demo ? 'No email is sent in the demo. Your code is above.' : `We sent an 8-character code to ${email}.`}${expiresAt ? ` It works until ${sgt(expiresAt)}.` : ''}`}
-                error={error}
-                errorKey={errorKey}
-                alert
-              >
-                <Input
+    <Page title={onEmail ? 'Sign in' : codeTitle} bare>
+      <div className="signin">
+        <div className="signin__form">
+          <Wordmark to="/login" className="logo mb-2" />
+          {onEmail && noticeText && (
+            // Focused on arrival so it is read first (J13); the ring wraps the whole note.
+            <Alert role="region" aria-label="Signed out" tabIndex={-1} ref={noticeRef}>
+              <InfoIcon aria-hidden="true" />
+              <AlertDescription>{noticeText}</AlertDescription>
+            </Alert>
+          )}
+          <form className="grid gap-4" noValidate onSubmit={onEmail ? submitEmail : submitCode}>
+            <PageHeading className="text-hero">{onEmail ? 'Sign in' : codeTitle}</PageHeading>
+            <p id="login-status" role="status" className={cn(status.shown && status.text ? 'grid grid-cols-[16px_minmax(0,1fr)] gap-2 text-sm text-ink-soft' : 'sr-only')}>
+              {status.shown && status.text && <InfoIcon className="mt-0.5 size-4 text-primary" aria-hidden="true" />}
+              <span>{status.text}</span>
+            </p>
+            {onEmail ? (
+              <>
+                <Field
+                  id="email"
+                  label="Email address"
+                  hint={demo ? 'Use any name at example.gov.sg, for example tan.mei@example.gov.sg. Mail to it lands in the demo inbox.' : 'Your .gov.sg email, for example name@agency.gov.sg'}
+                  error={error}
+                  errorKey={errorKey}
+                  alert
+                >
+                  <Input id="email" ref={emailRef} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} {...fieldAria('email')} />
+                </Field>
+                <Submit busy={sending} label="Get code" busyLabel="Sending code…" />
+              </>
+            ) : (
+              <>
+                <Field
                   id="code"
-                  ref={codeRef}
-                  type="text"
-                  autoComplete="one-time-code"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  // Not forced to capitals: the client and server both compare upper-cased (D-135 (1)).
-                  className="text-section font-semibold tracking-[0.2em]"
-                  {...fieldAria('code')}
-                />
-              </Field>
-              <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  label="Code"
+                  // After a reload the page may not know the expiry; then it says nothing rather than guess.
+                  hint={`${demo ? 'No email is sent in the demo. Your code is above.' : `We sent an 8-character code to ${email}.`}${expiresAt ? ` It works until ${sgt(expiresAt)}.` : ''}`}
+                  error={error}
+                  errorKey={errorKey}
+                  alert
+                >
+                  <Input
+                    id="code"
+                    ref={codeRef}
+                    type="text"
+                    autoComplete="one-time-code"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    // Not forced to capitals: the client and server both compare upper-cased (D-135 (1)).
+                    className="text-section font-semibold tracking-[0.2em]"
+                    {...fieldAria('code')}
+                  />
+                </Field>
+                <Submit busy={signingIn} label="Sign in" busyLabel="Signing in…" />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    unavailable={resendBlocked}
+                    aria-disabled={resendBlocked || undefined}
+                    aria-describedby={wait > 0 ? 'resend-wait' : undefined}
+                    onClick={() => !resendBlocked && void sendCode(email, true)}
+                  >
+                    Resend code
+                  </Button>
+                  {wait > 0 && (
+                    <span id="resend-wait" className="text-muted-foreground">
+                      You can ask for a new code in {wait} s
+                    </span>
+                  )}
+                </div>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="link"
                   size="sm"
-                  unavailable={resendBlocked}
-                  aria-disabled={resendBlocked || undefined}
-                  aria-describedby={wait > 0 ? 'resend-wait' : undefined}
-                  onClick={() => !resendBlocked && void sendCode(email, true)}
+                  className="justify-self-start"
+                  onClick={() => {
+                    setError(null);
+                    setStatus({ text: '', shown: false });
+                    setStep('email');
+                    focusOn('email');
+                  }}
                 >
-                  Resend code
+                  Use a different email
                 </Button>
-                {wait > 0 && (
-                  <span id="resend-wait" className="text-muted-foreground">
-                    You can ask for a new code in {wait} s
-                  </span>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="justify-self-start"
-                onClick={() => {
-                  setError(null);
-                  setStatus({ text: '', shown: false });
-                  setStep('email');
-                  focusOn('email');
-                }}
-              >
-                Use a different email
-              </Button>
-            </>
-          )}
-        </PaperCard>
-      </form>
+              </>
+            )}
+          </form>
+        </div>
+        {/* B's sheet of stamps under the postie's own large one: globals.css "Sign in". */}
+        <div aria-hidden="true" className="signin__art">
+          <div>
+            {[...STAMPS, ...STAMPS, ...STAMPS].map((s, i) => (
+              <span key={i} className="stamp" data-stamp={s} />
+            ))}
+          </div>
+        </div>
+      </div>
     </Page>
   );
 }

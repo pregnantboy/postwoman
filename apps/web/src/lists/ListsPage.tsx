@@ -9,15 +9,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import index from '../assets/postie/index.svg?url';
 import { api } from '../api.js';
-import { Mark, Page } from '../shell.js';
+import { Page } from '../shell.js';
 import { n, NameDialog, sgtTime, usedByText } from './common.js';
+import './rows.css';
 
-// Mailing lists, the index (S-042; ux/redesign/envelope/lists.html #full..#create-busy, UX-68 copy). A lazy
+// Mailing lists, the index (S-042; ux/redesign/envelope/lists.html #full..#create-busy, UX-68 copy), on the leaf field
+// (S-170; ux/redesign/flourish/BUILD.md: c/lists-empty.html, and c/list.html's layout for the rows). A lazy
 // route (IE-55): nothing here is imported by the home page. Officer-owned lists only (Q-008a).
 
-/** "Recipients 4,812" where the rows stack at 320 and there are no column heads (D-117 (2)). */
-const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground sm:hidden">{children}</span>;
+/** "Recipients 4,812" where the rows stack under 64rem and there are no column heads (D-117 (2)). */
+const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground lg:hidden">{children}</span>;
 
 export function ListsPage() {
   const navigate = useNavigate();
@@ -58,7 +61,7 @@ export function ListsPage() {
   const firstUse = lists?.length === 0;
   const term = q.trim().toLowerCase();
   const shown = lists?.filter((l) => l.name.toLowerCase().includes(term)) ?? [];
-  const th = 'px-6 py-3 text-left max-sm:px-4 max-sm:py-1';
+  const noMatch = !!lists && !firstUse && !shown.length;
 
   let body;
   if (failed) {
@@ -75,122 +78,128 @@ export function ListsPage() {
     );
   } else if (!lists) {
     body = (
-      <>
-        <p className="mb-2 text-sm text-muted-foreground" role="status">
-          Loading your lists…
-        </p>
-        <Card aria-hidden="true" className="grid gap-4 p-6">
-          {Array.from({ length: 5 }, (_, i) => (
-            <Skeleton key={i} className="h-4" />
-          ))}
-        </Card>
-      </>
+      <Card aria-hidden="true" className="grid gap-4 p-6">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-4" />
+        ))}
+      </Card>
     );
   } else if (firstUse) {
     body = (
-      <section aria-labelledby="first-h" className="mt-10 grid max-w-[60rem] items-center gap-16 md:grid-cols-[22rem_minmax(0,1fr)] max-md:gap-4">
-        <div aria-hidden="true" className="grid h-56 justify-items-end rounded-lg bg-brand-kraft p-4 shadow-envelope max-sm:h-36">
-          <div className="grid h-28 w-24 rotate-[4deg] place-items-center border-[6px] border-dotted border-card bg-card bg-clip-padding outline outline-1 -outline-offset-[12px] outline-input">
-            <Mark height={40} />
-          </div>
-        </div>
-        <div>
-          <h2 id="first-h" className="mb-6 text-sheet">
-            Save people you email often as a list
-          </h2>
-          {create}
-        </div>
+      <section aria-labelledby="first-h" className="lists-first">
+        <h2 id="first-h" className="mb-6 text-title">
+          Save people you email often as a list
+        </h2>
+        {create}
       </section>
+    );
+  } else if (noMatch) {
+    body = (
+      <Alert variant="info" role="status">
+        <InfoIcon aria-hidden="true" />
+        <AlertDescription>
+          <p>No lists match “{q.trim()}”.</p>
+          <Button type="button" variant="link" className="mt-1 font-semibold" onClick={() => (setQ(''), searchRef.current?.focus())}>
+            Clear search
+          </Button>
+        </AlertDescription>
+      </Alert>
     );
   } else {
     body = (
-      <>
-        <form role="search" className="mb-4 max-w-[24rem]" onSubmit={(e) => e.preventDefault()}>
-          <Label htmlFor="list-search" className="mb-1 text-sm font-normal text-muted-foreground">
-            Search by list name
-          </Label>
-          <Input id="list-search" type="search" ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} />
-        </form>
-        {shown.length ? (
-          <p id="lists-caption" className="mb-2 text-sm text-muted-foreground" role="status">
-            {n(shown.length)} {shown.length === 1 ? 'list' : 'lists'}
-          </p>
-        ) : (
-          <Alert variant="info" role="status">
-            <InfoIcon aria-hidden="true" />
-            <AlertDescription>
-              <p>No lists match “{q.trim()}”.</p>
-              <Button type="button" variant="link" className="mt-1 font-semibold" onClick={() => (setQ(''), searchRef.current?.focus())}>
-                Clear search
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-        {shown.length > 0 && (
-          <Card className="overflow-hidden">
-            {/* Explicit roles: at 320 the rows stack as a grid, which drops the table semantics otherwise (D-117 (2)). */}
-            <table role="table" aria-labelledby="lists-caption" className="w-full border-collapse">
-              <thead role="rowgroup" className="max-sm:hidden">
-                <tr role="row" className="border-b border-border bg-muted text-sm text-muted-foreground">
-                  <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
-                    Name
-                  </th>
-                  <th role="columnheader" scope="col" className={cn(th, 'text-right font-normal')}>
-                    Recipients
-                  </th>
-                  <th role="columnheader" scope="col" className={cn(th, 'text-right font-normal')}>
-                    Unsubscribed
-                  </th>
-                  <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
-                    Last updated
-                  </th>
-                  <th role="columnheader" scope="col" className={cn(th, 'font-normal')}>
-                    Used by
-                  </th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup">
-                {shown.map((l) => (
-                  <tr role="row" key={l.id} className="border-b border-border align-baseline text-sm last:border-b-0 max-sm:grid max-sm:py-3">
-                    <th role="rowheader" scope="row" className={cn(th, 'text-base font-semibold [overflow-wrap:anywhere]')}>
-                      <Link to={`/lists/${l.id}`} className="text-foreground underline decoration-input underline-offset-[0.2em] hover:text-primary hover:decoration-primary">
-                        {l.name}
-                      </Link>
-                    </th>
-                    <td role="cell" className={cn(th, 'text-right tabular-nums max-sm:text-left')}>
-                      <Prefix>Recipients </Prefix>
-                      {n(l.memberCount)}
-                    </td>
-                    <td role="cell" className={cn(th, 'text-right tabular-nums max-sm:text-left')}>
-                      <Prefix>Unsubscribed </Prefix>
-                      {n(l.unsubscribedCount)}
-                    </td>
-                    <td role="cell" className={cn(th, 'text-muted-foreground')}>
-                      <Prefix>Updated </Prefix>
-                      {sgtTime(l.updatedAt)}
-                    </td>
-                    <td role="cell" className={cn(th, 'text-muted-foreground')}>
-                      <Prefix>Used by </Prefix>
-                      {usedByText(l.usedBy)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        )}
-      </>
+      <Card>
+        {/* Explicit roles: under 64rem the rows stack as a grid, which drops the table semantics otherwise (D-117 (2)). */}
+        <table role="table" aria-labelledby="lists-caption" className="rows w-full border-collapse">
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border text-sm text-muted-foreground">
+              <th role="columnheader" scope="col">
+                Name
+              </th>
+              <th role="columnheader" scope="col" className="num">
+                Recipients
+              </th>
+              <th role="columnheader" scope="col" className="num">
+                Unsubscribed
+              </th>
+              <th role="columnheader" scope="col">
+                Last updated
+              </th>
+              <th role="columnheader" scope="col">
+                Used by
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {shown.map((l) => (
+              <tr role="row" key={l.id} className="border-b border-border text-sm last:border-b-0">
+                <th role="rowheader" scope="row" className="text-base">
+                  <Link to={`/lists/${l.id}`} className="text-foreground underline decoration-input underline-offset-[0.2em] hover:text-primary hover:decoration-primary">
+                    {l.name}
+                  </Link>
+                </th>
+                <td role="cell" className="num">
+                  <Prefix>Recipients </Prefix>
+                  {n(l.memberCount)}
+                </td>
+                <td role="cell" className="num">
+                  <Prefix>Unsubscribed </Prefix>
+                  {n(l.unsubscribedCount)}
+                </td>
+                <td role="cell" className="text-muted-foreground">
+                  <Prefix>Updated </Prefix>
+                  {sgtTime(l.updatedAt)}
+                </td>
+                <td role="cell" className="text-muted-foreground">
+                  <Prefix>Used by </Prefix>
+                  {usedByText(l.usedBy)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
     );
   }
 
-  return (
-    <Page title="Mailing lists" action={lists && !firstUse && create}>
+  const tools = lists && !firstUse && !failed && (
+    <form role="search" className="max-w-[24rem]" onSubmit={(e) => e.preventDefault()}>
+      <Label htmlFor="list-search" className="mb-1 text-sm font-normal">
+        Search by list name
+      </Label>
+      <Input id="list-search" type="search" ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} />
+    </form>
+  );
+  const note = (
+    <>
       {deleted && (
-        <p role="status" className="mb-4 flex items-center gap-2 font-semibold">
-          <CircleCheckIcon className="size-4 text-success" aria-hidden="true" />
+        <p role="status" className="mb-2 flex items-center gap-2 font-semibold">
+          <CircleCheckIcon className="size-4 shrink-0" aria-hidden="true" />
           Deleted {deleted}.
         </p>
       )}
+      {!failed && !lists && (
+        <p className="pb-2 text-sm" role="status">
+          Loading your lists…
+        </p>
+      )}
+      {!failed && shown.length > 0 && (
+        <p id="lists-caption" className="pb-2 text-sm" role="status">
+          {n(shown.length)} {shown.length === 1 ? 'list' : 'lists'}
+        </p>
+      )}
+    </>
+  );
+
+  return (
+    <Page
+      title="Mailing lists"
+      action={lists && !firstUse && create}
+      field="leaf"
+      full={firstUse}
+      tools={tools}
+      note={note}
+      postie={<img src={index} alt="" className={cn('postie', !firstUse && 'postie--index')} />}
+    >
       {body}
       <NameDialog
         open={creating}

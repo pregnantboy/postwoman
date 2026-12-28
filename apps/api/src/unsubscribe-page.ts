@@ -61,9 +61,9 @@ const ERROR_ICON =
 const TICK = '<svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 const INFO_ICON =
   '<svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7v4.5M8 4.5v1.2" stroke="currentColor" stroke-width="1.4"/></svg>';
-// The stamp mark as the app draws it (apps/web/src/shell.tsx Mark): presentation attributes, no style="".
-const MARK =
-  '<svg class="mark" width="45" height="32" viewBox="0 0 56 40" aria-hidden="true"><rect x="3" y="6" width="26" height="30" rx="1" fill="#c8402a"/><rect x="3" y="6" width="26" height="30" rx="1" fill="none" stroke="#f6f1e7" stroke-width="3" stroke-dasharray="0 4.35" stroke-linecap="round"/><path d="M9 15h14v11H9z m0 0 7 6 7-6" fill="none" stroke="#fffcf6" stroke-width="2" stroke-linejoin="round"/><circle cx="31" cy="15" r="10" fill="none" stroke="#1f2f5c" stroke-width="2.5"/><path d="M43 10c2-1.6 4 1.6 6 0s4 1.6 6 0M43 15c2-1.6 4 1.6 6 0s4 1.6 6 0M43 20c2-1.6 4 1.6 6 0s4 1.6 6 0" fill="none" stroke="#1f2f5c" stroke-width="2" stroke-linecap="round"/></svg>';
+// The logo as the app shows it (apps/web/src/shell.tsx Wordmark). Served for both page families, as the textures are.
+const LOGO =
+  '<picture><source srcset="/unsubscribe/logo-white.svg" media="(forced-colors: active) and (prefers-color-scheme: dark)"><img src="/unsubscribe/logo.svg" alt="Postman" width="179" height="32"></picture>';
 
 const errorNote = (text: string) => `<div class="note note--error" role="alert">${ERROR_ICON}<p>${text}</p></div>`;
 const done = (h1: string) => `<div class="done"><span class="tick">${TICK}</span><h1>${h1}</h1></div>`;
@@ -199,6 +199,8 @@ export function renderPage(m: PageModel): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${m.demo ? 'Demo · ' : ''}${TITLES[m.state]} - Postman</title>
+<link rel="icon" href="/favicon.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="stylesheet" href="${escape(m.css)}">
 </head>
 <body data-state="${escape(m.state)}">
@@ -206,7 +208,7 @@ export function renderPage(m: PageModel): string {
 ${m.demo ? DEMO_NOTICE : MASTHEAD}
 <main id="main" class="so">
 <div class="so__col">
-<p class="wordmark so__mark">${MARK}Postman</p>
+<p class="so__mark">${LOGO}</p>
 ${card(m)}
 <p class="tagline muted">Postman is how Singapore government agencies email the public.</p>
 </div>

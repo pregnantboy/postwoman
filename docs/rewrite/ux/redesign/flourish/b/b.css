@@ -1,0 +1,102 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: custom (locked system DESIGN.md) · signature: every campaign has its own stamp, cancelled once sent · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E5 S5 R4 V5 · weakest: R, stamps are loud; they stay in one slot per row and never under text */
+/* Hallmark · waive 80 · drawn illustration: the brand's own approved art (owner request, 2026-12-24) · waive 49b · campaign names are the officer's own text and wrap */
+:root {
+  /* Airmail paper replaces beige paper: ground, quiet fill and rules turn cool; the cream card stays */
+  --color-paper: #e4edf3; --color-paper-3: #edf3f7; --color-rule: #ccd9e2; --color-rule-2: #73808d; --color-muted: #4e5866;
+  --color-mustard: #e3a72f; --color-teal: #23768c; --color-on-navy: #d5deea;
+  --stripe: repeating-linear-gradient(-60deg, var(--color-accent) 0 14px, var(--color-paper-2) 14px 22px, var(--color-stamp) 22px 36px, var(--color-paper-2) 36px 44px);
+  --fold: rgb(34 29 23 / 0.09);
+  --perf: linear-gradient(black 0 0) 50% / calc(100% - 10px) calc(100% - 10px) no-repeat, radial-gradient(circle, transparent 3px, black 3.4px) -5px -5px / 10px 10px;
+  --cast: drop-shadow(2px 4px 4px rgb(34 29 23 / 0.28));
+}
+body::before, body::after { content: none; }
+
+/* Shell: navy bar, airmail edge */
+.bar { background: linear-gradient(var(--color-paper-2) 0 0) 0 calc(100% - 8px) / 100% 2px no-repeat, var(--stripe) 0 100% / 100% 8px no-repeat, var(--color-accent); color: var(--color-paper-2); border: 0; padding-bottom: var(--space-sm); }
+.bar .mark { --color-accent: var(--color-paper-2); --color-paper: var(--color-accent-hover); }
+.bar nav a, .bar .who { color: var(--color-on-navy); }
+.bar nav a:hover, .bar .link, .bar .link:hover, .bar nav a[aria-current] { color: var(--color-paper-2); }
+.bar nav a[aria-current] { font-weight: 600; box-shadow: inset 0 -3px 0 var(--color-mustard); }
+.bar :focus-visible { outline-color: var(--color-paper-2); }
+
+/* Stamps: art files, set like something stuck on by hand */
+.st { position: relative; flex: none; display: inline-block; width: 48px; transform: rotate(var(--r, -2deg)); transition: transform var(--dur-short) var(--ease-out); }
+.st--sent::after { content: ""; position: absolute; left: -34px; top: 14px; width: 92px; height: 44px; background: url(art/cancel.svg) 0 0 / contain no-repeat; transform: rotate(-8deg); }
+.big { filter: var(--cast); }
+
+/* Airmail edge for the envelope and the letter */
+.envelope, .letter:not(.sent-preview), .air { border: 10px solid transparent; border-radius: var(--radius-card); background: linear-gradient(var(--color-paper-2) 0 0) padding-box, var(--stripe) border-box; box-shadow: var(--shadow-card); }
+.letter::before, .card::before { content: none; }
+
+/* List: an album leaf */
+.leaf { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xl); margin-bottom: var(--space-sm); }
+.leaf h1 { font-size: var(--text-5xl); margin-bottom: var(--space-md); }
+.pile { position: relative; flex: none; width: 520px; height: 148px; }
+.pile > * { position: absolute; }
+.table-card.album { padding-left: 32px; background: linear-gradient(var(--color-paper-2) 0 0) 0 0 / 32px 44px no-repeat, radial-gradient(circle at 18px 36px, var(--color-paper) 6px, var(--color-rule) 6.5px 7.5px, transparent 8px) 0 47px / 32px 72px repeat-y, var(--color-paper-2); box-shadow: var(--shadow-card); }
+.album thead th { background: none; }
+.album td, .album th { vertical-align: middle; padding-inline: var(--space-sm); }
+.album tbody tr { height: 72px; }
+.album tbody th { position: relative; padding-left: 108px; }
+.album thead th:first-child { padding-left: 108px; }
+.album .st { position: absolute; left: 40px; top: 8px; }
+.album tbody tr:nth-child(2n) { --r: 2deg; } .album tbody tr:nth-child(3n) { --r: -1deg; }
+.album tbody tr:hover .st { transform: rotate(0) scale(1.08); }
+
+/* Compose: the stamp hangs off the letter's corner, clear of the controls */
+.hang { position: absolute; right: -110px; top: -24px; width: 118px; transform: rotate(4deg); filter: var(--cast); }
+
+/* The franking corner: ring first dashed, inked once sent */
+.frank { position: relative; display: flex; align-items: center; gap: var(--space-sm); }
+.frank img { transform: rotate(2deg); }
+.ring { position: relative; flex: none; display: grid; place-content: center; width: 8.5rem; aspect-ratio: 1; border: 2px dashed var(--color-rule-2); border-radius: 50%; text-align: center; font-size: var(--text-xs); line-height: 1.35; color: var(--color-ink-2); transform: rotate(-7deg); }
+.ring strong { display: block; font-size: var(--text-lg); line-height: 1.2; color: var(--color-accent); }
+.ring--ink { z-index: 1; width: 10rem; border: 4px solid var(--color-accent); outline: 1.5px solid var(--color-accent); outline-offset: -11px; color: var(--color-accent); font-size: var(--text-sm); }
+.ring--ink strong { font-size: var(--text-2xl); }
+.ring--ink::after { content: ""; position: absolute; left: calc(100% + 2px); top: 28%; width: 172px; height: 92px; background: url(art/waves.svg) 0 0 / contain no-repeat; }
+.split .envelope { grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-xs) var(--space-lg); gap: var(--space-2xs) var(--space-lg); align-items: center; }
+.split .envelope__from { grid-column: 1; grid-row: 1; } .split .envelope__to { grid-column: 1; grid-row: 2; justify-self: start; min-width: 0; }
+.split .frank { grid-column: 2; grid-row: 1 / span 2; }
+.envelope__to .count, .sheet .envelope__to .count { font-size: var(--text-6xl); white-space: nowrap; }
+.sheet .envelope { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-lg); }
+.sheet:has(.frank) { width: min(100%, 56rem); }
+.sheet .ring { width: 5.5rem; }
+
+/* Sending: a coil strip he rides along */
+.strip { filter: var(--cast); }
+.result { margin-top: var(--space-md); }
+.track { height: 130px; padding: var(--space-xs); background: var(--color-paper-2); mask: var(--perf); }
+.track::before { content: ""; display: block; height: 100%; background: url(art/road.svg) 0 100% / auto 100% repeat-x; }
+.run .rider { bottom: var(--space-xs); width: 9rem; }
+.run .ride__ctl { position: absolute; right: 0; top: 100%; margin: var(--space-xs) 0 0; }
+
+/* Empty states: an open album */
+.book { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: 25rem; border-radius: var(--radius-card); background: linear-gradient(90deg, transparent calc(41.67% - 2.5rem), var(--fold) 41.67%, transparent calc(41.67% + 2.5rem)), var(--color-paper-2); box-shadow: 0 2px 0 var(--color-rule), 0 5px 0 var(--color-paper-2), 0 7px 0 var(--color-rule), 0 11px 0 var(--color-accent), var(--shadow-card); }
+.book__say { align-self: center; display: grid; justify-items: start; gap: var(--space-lg); padding: var(--space-xl); }
+.book h1, .book h2 { font-size: var(--text-4xl); line-height: 1; }
+.book__art { position: relative; overflow: clip; min-height: 20rem; }
+.mounts { display: grid; grid-template-columns: repeat(4, minmax(0, 5.75rem)); place-content: center; gap: var(--space-lg); height: 100%; padding: var(--space-lg); }
+
+@media (max-width: 77rem) { .letter__title { position: relative; padding-right: 72px; } .hang { right: 0; top: -4px; width: 56px; } }
+@media (max-width: 75rem) { .split { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (max-width: 60rem) { .pile, .bar .who span { display: none; } }
+@media (max-width: 40rem) {
+  .leaf h1 { font-size: var(--text-4xl); }
+  .table-card.album { padding-left: 0; background: var(--color-paper-2); }
+  .album tbody tr { height: auto; padding-block: var(--space-xs); }
+  .album tbody tr > *, .album tbody td:nth-of-type(1) { grid-column: 1 / -1; grid-row: auto; padding-left: 84px; }
+  .album .st { left: 16px; } .album .st--sent::after { left: -14px; width: 76px; }
+  .split .envelope, .sheet .envelope { grid-template-columns: minmax(0, 1fr); padding: var(--space-md); }
+  .split .frank, .sheet .frank { grid-column: 1; grid-row: auto; } .sheet .frank .ring { display: none; }
+  .frank img { width: 84px; height: auto; } .ring, .ring--ink { width: 8.25rem; } .ring--ink { font-size: var(--text-xs); } .ring--ink::after { width: 118px; }
+  .envelope__to .count, .sheet .envelope__to .count { font-size: var(--text-5xl); } .count small { display: block; }
+  .letter:not(.sent-preview) { border-width: 6px; } .tool__row a .icon { display: none; }
+  .run .ride__ctl { position: static; }
+  .book { grid-template-columns: minmax(0, 1fr); min-height: 0; background: var(--color-paper-2); } .book__say { padding: var(--space-lg) var(--space-md); }
+  .mounts { grid-template-columns: repeat(3, minmax(0, 5rem)); gap: var(--space-md); } .mounts > :nth-child(n+7), .mounts ~ [src*=tongs] { display: none; } .book__art { min-height: 14rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ring--ink { animation: land 340ms 350ms cubic-bezier(0.5, 0, 0.75, 0) both; }
+  @keyframes land { from { transform: scale(1.9) rotate(9deg); opacity: 0; } 60% { opacity: 1; } }
+}

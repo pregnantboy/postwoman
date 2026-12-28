@@ -1,40 +1,43 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-30T08:00:00Z",
-  "title": "Design System: Postman, Envelope",
+  "generatedAt": "2026-12-24T00:00:00Z",
+  "title": "Design System: Postman, Colour-block post office",
   "extensions": {
     "colorMeta": {
       "navy": { "role": "primary", "displayName": "Navy", "canonical": "#1f2f5c" },
       "paper": { "role": "neutral", "displayName": "Warm paper", "canonical": "#f6f1e7" },
-      "kraft": { "role": "tertiary", "displayName": "Kraft envelope", "canonical": "#ead9bc" }
+      "field-marigold": { "role": "secondary", "displayName": "Field: campaigns", "canonical": "#f0b13a" },
+      "field-leaf": { "role": "secondary", "displayName": "Field: mailing lists", "canonical": "#9dbb66" },
+      "field-sky": { "role": "secondary", "displayName": "Field: API keys", "canonical": "#9cc5dc" },
+      "field-coral": { "role": "secondary", "displayName": "Field: sending", "canonical": "#ee8a66" },
+      "field-green": { "role": "secondary", "displayName": "Field: sent", "canonical": "#1c5a3d" },
+      "kraft": { "role": "tertiary", "displayName": "Kraft, art only", "canonical": "#ead9bc" }
     },
     "typographyMeta": {
-      "count": { "displayName": "Count", "purpose": "The receiving count on the envelope, the sheet and the status page." },
-      "title": { "displayName": "Title", "purpose": "Page h1 and the status headline." }
+      "count": { "displayName": "Count", "purpose": "One list's count. The sheets and run pages set theirs larger." },
+      "title": { "displayName": "Title", "purpose": "The campaign's name on its sheet, the second line of an empty page." }
     },
     "shadows": [
-      { "name": "envelope", "value": "0 18px 40px -18px rgb(34 29 23 / 0.16), 0 2px 4px -2px rgb(34 29 23 / 0.16)", "purpose": "The envelope only." },
       { "name": "letter", "value": "0 2px 6px -3px rgb(34 29 23 / 0.16)", "purpose": "The letter and cards." },
       { "name": "sheet", "value": "0 30px 60px -20px rgb(34 29 23 / 0.16)", "purpose": "Dialogs over the scrim." }
     ],
     "motion": [
-      { "name": "dur-micro", "value": "120ms", "purpose": "Hover and press." },
+      { "name": "dur-micro", "value": "120ms", "purpose": "Hover and press, except the primary button (150ms, press 60ms)." },
       { "name": "dur-short", "value": "220ms", "purpose": "Sheet enter: opacity and an 8px rise." },
-      { "name": "ease-out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "All state transitions." }
+      { "name": "ease-paper", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "All state transitions." }
     ],
-    "breakpoints": [ { "name": "stack", "value": "60rem" }, { "name": "phone", "value": "40rem" } ],
-    "texture": { "fibre": "feTurbulence fractalNoise 0.011 0.05, 4 octaves, 420px tile, opacity 0.12", "speck": "feTurbulence 0.85 alpha-cut, 200px tile, opacity 0.08", "scope": "page ground only, hidden in forced colors" }
+    "breakpoints": [ { "name": "rows-stack", "value": "64rem" }, { "name": "stack", "value": "60rem" }, { "name": "phone", "value": "40rem" } ]
   },
   "components": [
-    { "name": "Envelope", "kind": "custom", "refersTo": "envelope", "description": "The campaign: return address (From, Replies go to), address block (To count and file), stamp (status).", "html": "<section class=\"envelope\"><dl><dt>From</dt><dd>Ministry of Health via Postman</dd></dl><p class=\"stamp\">Draft<small>not sent</small></p><div class=\"to\"><span>To</span><strong>4,812 <small>recipients</small></strong><p>from flu-oct.csv</p></div></section>", "css": ".envelope{background:#ead9bc;border-radius:6px;padding:24px 40px 40px;display:grid;grid-template-columns:1fr auto;gap:24px 40px;box-shadow:0 18px 40px -18px rgb(34 29 23/.16)}.envelope .to{grid-column:1/-1;justify-self:center}.envelope strong{font-size:3.583rem;font-weight:700;letter-spacing:-.04em}.stamp{width:96px;min-height:112px;display:grid;place-items:center;background:#fffcf6;background-clip:padding-box;border:6px dotted #fffcf6;outline:1px solid #8a7e6b;outline-offset:-12px;transform:rotate(2deg);font-weight:700;text-align:center}.stamp small{display:block;font-size:.75rem;font-weight:400;color:#645a4c}" },
-    { "name": "Primary Button", "kind": "button", "refersTo": "button-primary", "description": "Send, the one navy fill per screen.", "html": "<button class=\"ds-primary\">Send to 4,812 recipients</button>", "css": ".ds-primary{background:#1f2f5c;color:#fffcf6;border:0;border-radius:999px;min-height:48px;padding:0 24px;font-weight:600}.ds-primary:hover{background:#142045}" }
+    { "name": "Field", "kind": "custom", "refersTo": "field", "description": "The page's block of coloured card with a cut edge. It holds the h1, its action and tools; content climbs onto it.", "html": "<header class=\"ds-field\"><h1>Campaigns</h1></header>", "css": ".ds-field{background:#f0b13a;color:#221d17;padding:24px 48px 40px;box-shadow:0 4px 0 #a87c29}.ds-field h1{margin:0;font-size:clamp(2.6rem,6vw,4.75rem);font-weight:700;letter-spacing:-.045em;line-height:1}" },
+    { "name": "Primary Button", "kind": "button", "refersTo": "button-primary", "description": "Send, the one navy fill per screen. On hover it rises like cut card (D-237); keyboard focus shows only the ring.", "html": "<button class=\"ds-primary\">Send to 4,812 recipients</button>", "css": ".ds-primary{background:#1f2f5c;color:#fffcf6;border:0;border-radius:999px;min-height:48px;padding:0 24px;font-weight:600;transition:background-color 150ms ease-out,translate 150ms ease-out,box-shadow 150ms ease-out}.ds-primary:hover:not(:focus-visible,:active){translate:0 -2px;box-shadow:0 4px 0 #101b40,0 7px 6px -2px rgb(34 29 23/.35)}.ds-primary:active{translate:0 1px;background:#142045;box-shadow:0 1px 0 #101b40;transition-duration:60ms}@media (prefers-reduced-motion:reduce){.ds-primary:hover:not(:focus-visible,:active){translate:none;box-shadow:0 3px 0 #101b40}.ds-primary:active{translate:none;box-shadow:none}}" }
   ],
   "narrative": {
-    "northStar": "The campaign is an envelope",
-    "overview": "An officer addresses the envelope, puts the letter in, checks the stamp and posts it. Every mark on the envelope is a send fact. Postmark's warm palette on rough paper, one friendly grotesk, navy as the one action colour.",
-    "keyCharacteristics": ["Count is the loudest type", "Send is the only filled button", "Stamp and postmark are read-only status", "Rough paper on the page ground only"],
-    "rules": [ { "name": "One action colour", "body": "Navy fills exactly one button per screen.", "section": "colors" }, { "name": "Kraft is the envelope", "body": "No other surface uses kraft.", "section": "colors" } ],
+    "northStar": "A letter you post with care, laid out like a form you already know",
+    "overview": "Each area is a field of coloured card on flat warm paper. The campaign is a letter lying on it, with its own illustrated stamp, and a paper postie stands at the edge. One friendly grotesk, navy as the one action colour.",
+    "keyCharacteristics": ["Count is the loudest type", "Send is the only filled button", "One field colour per area or run stage", "One stamp per campaign, cancelled only when it has finished", "Badge and postmark are read-only status"],
+    "rules": [ { "name": "One action colour", "body": "Navy fills exactly one button per screen, and never sits on the green field.", "section": "colors" }, { "name": "One field per screen", "body": "The coral top of a sheet is the one second field.", "section": "colors" } ],
     "dos": ["Do set the receiving count largest", "Do say SGT after every time"],
-    "donts": ["Don't make the stamp interactive", "Don't put running text on the texture"]
+    "donts": ["Don't make a stamp or postmark interactive", "Don't put text over art", "Don't put red or amber text straight on a field"]
   }
 }

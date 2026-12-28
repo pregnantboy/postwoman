@@ -1,0 +1,122 @@
+/* The campaign page, the send sheet and a run's page (ux/redesign/flourish/BUILD.md; from c/flourish.css). Loaded with
+   them, not on the home page. Same layer as globals.css's `.stock`, so a utility on an element still wins. */
+@layer components {
+  /* A run's page draws its own field, so the bar's tab takes that field's colour here. */
+  [data-field]:has(> main [data-field="coral"]) { --field: var(--stock-coral); }
+  [data-field]:has(> main [data-field="green"]) { --field: var(--stock-green); --field-ink: var(--card); }
+  [data-field]:has(> main [data-field="green"]) .tab[aria-current="page"]:focus-visible { outline-color: var(--card); }
+  /* The unsaved changes kept from a conflict, when the campaign turned out to be sent: the page has no gutter then. */
+  main > :has(> [aria-labelledby="unsaved-title"]) { padding: 1.5rem 1rem 0; }
+
+  /* Compose. `clip`: the postie runs past a 1280 px window's edge. */
+  .desk { position: relative; max-width: 60rem; margin-inline: auto; }
+  .desk__postie, .desk > .stamp { display: none; }
+  @media (width >= 80rem) {
+    main:has(.desk) { overflow-x: clip; }
+    .desk__postie { display: block; position: absolute; left: calc(100% - 26px); top: 7.5rem; width: 14.9rem; max-width: none; pointer-events: none; }
+    .desk > .stamp { display: block; position: absolute; left: calc(100% - 1.25rem); top: -1.5rem; width: 7rem; }
+  }
+
+  /* A run: the count is a poster, and the field's own edge is the road. */
+  .run .stock { --over: 1.5rem; --ink-soft: var(--field-ink); background-size: 40rem auto; }
+  .run .stock .paper { --ink-soft: #3a3229; }
+  .run__facts { display: grid; gap: 1rem 3rem; margin-top: 1rem; }
+  .run__count { font-size: clamp(4rem, 9vw, 7rem); line-height: 1; letter-spacing: -0.055em; }
+  .run__status { position: relative; display: grid; justify-items: start; gap: 0.5rem; margin-top: 1.25rem; }
+  .run__status > :is(p, [data-slot="alert"]) { max-width: 46rem; }
+  .run__bar { display: block; width: 100%; height: 14px; appearance: none; border: 0; background: var(--card); }
+  .run__bar::-webkit-progress-bar { background: var(--card); }
+  .run__bar::-webkit-progress-value { background: var(--bar, var(--primary)); }
+  .run__bar::-moz-progress-bar { background: var(--bar, var(--primary)); }
+  /* The bar, or the wheels, sit on the cut edge. */
+  .run .stock:has(.ride, .run__status--parked, .run__bar) { padding-bottom: 0; }
+
+  .frank { display: flex; align-items: center; gap: 0.75rem; }
+  .frank .stamp { width: 6rem; }
+  /* The postmark's lines run on from its ring across the stamp. */
+  .frank .stamp[data-cancelled]::after { left: -32%; top: 22%; width: 150%; aspect-ratio: 180 / 96; background-image: url("../assets/stamps/waves.svg"); }
+
+  .ride { --w: 13rem; width: 100%; }
+  .ride__pause { display: flex; justify-content: flex-end; }
+  .rider-art { position: relative; height: 9rem; }
+  /* The wheels meet the edge at 68% of the drawing, the bicycle fills 28% either side of that. */
+  .rider { position: absolute; bottom: -8px; left: clamp(var(--w) * 0.28, var(--at), 100% - var(--w) * 0.28); width: var(--w); transform: translateX(-68%); transition: left var(--dur-short); }
+  .rider-art:last-child .rider { bottom: 0; }
+  .rider img { display: block; width: 100%; height: auto; }
+  .run__parked { justify-self: end; width: 13rem; height: auto; margin-bottom: -4px; pointer-events: none; }
+
+  @media (40rem <= width < 64rem) {
+    .run:not(.run--held) .run__facts:has(.frank) { grid-template-columns: minmax(0, 1fr) auto; }
+    .run:not(.run--held) .frank { grid-area: 1 / 2 / span 2; align-self: start; }
+  }
+  @media (width >= 64rem) {
+    .run__facts { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .ride { --w: 19rem; }
+    .ride__pause { position: absolute; top: 0; right: 0; }
+    .rider-art { height: 12rem; }
+    .rider { bottom: -12px; }
+    .run__status--parked { min-height: 11.5rem; padding: 0 19rem 1.5rem 0; align-content: start; }
+    .run__parked { position: absolute; right: 0; bottom: 0; width: 17rem; }
+  }
+
+  /* Finished: the words at the left, the letter the postie holds up at the right. Narrow: one column, the outcome first. */
+  .run--held .run__sent { position: relative; order: 1; width: min(100%, 37rem); margin: 10.75rem auto 2rem; }
+  /* Full, and navy doesn't show on green: white in a dark groove, whose edge says where full is. */
+  .run--held .run__bar { order: 2; height: 16px; border: 3px solid var(--cut); --card: var(--cut); --bar: var(--field-ink); }
+  .run--held .run__facts { position: relative; margin: 0; row-gap: 0.75rem; padding: 1.5rem 1.5rem 1rem; border-radius: 2px; background: var(--card); box-shadow: 2px 5px 0 var(--brand-kraft-rule), 14px 22px 26px rgb(0 0 0 / 0.3); rotate: -1.5deg; }
+  .run--held .run__count { font-size: clamp(3.4rem, 7vw, 5.5rem); }
+  .run--held .frank { justify-self: end; }
+  .run__postie { position: absolute; left: 50%; max-width: none; pointer-events: none; z-index: 1; bottom: calc(100% - 1.35rem); width: auto; height: 11.1rem; translate: -50%; mask-image: linear-gradient(#000 94%, transparent); }
+  /* His arms rest on the letter's edge: cut along them, so his body stays behind it. */
+  .run__postie--lean { mask-image: none; clip-path: polygon(0 0, 100% 0, 100% 84%, 82% 91%, 77.5% 94%, 59.5% 96.6%, 57.4% 98.4%, 54.5% 99.5%, 51% 99%, 48.5% 99.6%, 45.8% 99.5%, 43.4% 98.3%, 42% 96.6%, 25% 94.8%, 21% 93%, 0 92%); }
+  @media (width >= 64rem) {
+    .run--held .stock__in { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 37rem); column-gap: 3rem; }
+    .run--held .run__sent { grid-area: 1 / 2 / 3 / 3; width: auto; margin-block: 7.7rem 2rem; }
+    .run--held .run__status { grid-area: 2 / 1; align-content: end; margin-bottom: 1.5rem; }
+    .run--held .run__bar { grid-area: 3 / 1 / 4 / 3; }
+    .run--held .run__facts { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 2rem; }
+    .run--held .run__facts > dl:first-of-type { grid-column: 1 / -1; }
+  }
+
+  /* The send sheet, and the others in its look (RunControl.tsx, ReviewPanel.tsx): a coral block that folds down to a
+     point. On the send sheet the postie sits on its top edge when there is room. */
+  .send { --field: var(--stock-coral); --cut: color-mix(in srgb, var(--field) 70%, black); }
+  .send__top { padding-inline: 2rem; background: var(--field); box-shadow: 0 1px 0 var(--field); }
+  .send__env { position: relative; display: grid; align-items: end; gap: 1rem 1.5rem; padding-bottom: 0.75rem; --ink-soft: var(--foreground); --accent: var(--card); }
+  .send__env::before, .send__env::after { content: ""; position: absolute; inset: calc(100% - 1px) 0 auto; height: 1.75rem; background: var(--cut); clip-path: polygon(0 0, 100% 0, 50% 100%); translate: 0 3px; }
+  .send__env::after { background: var(--field); translate: none; }
+  .send__env .frank .stamp { width: 5rem; }
+  /* On a phone the "Starts" stamp is hidden (Envelope.tsx), so the campaign's own sits by the title. */
+  .send__title { flex-shrink: 0; } /* the body scrolls; the title keeps its space */
+  .send:not(:has(.frank)) .send__title { min-height: 5rem; } /* the stamp's height, where it stays by the title */
+  .send__title .stamp { position: absolute; top: 1rem; right: 1rem; width: 3rem; }
+  .send__postie { display: none; position: absolute; z-index: 1; right: 2.5rem; bottom: calc(100% - 2.75rem); width: 6.5rem; max-width: none; pointer-events: none; }
+  @media (width >= 40rem) and (height >= 48rem) {
+    .send[data-plain] { margin-top: 3.25rem; max-height: calc(100dvh - 9.5rem) !important; } /* over the sheet's own utility */
+    .send[data-plain] .send__postie { display: block; }
+  }
+  @media (width >= 40rem) { .send:has(.frank) .send__title .stamp { display: none; } }
+  @media (width >= 48rem) {
+    .send__env { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+  }
+  @media (width < 40rem) {
+    .send__top { padding-inline: 1rem; }
+    .send__title { min-height: 5rem; padding-right: 5rem; }
+    .send__env .frank { display: none; }
+  }
+  /* Review: the count straight under the drawer's coral title bar, edge to edge. Its stamp stays on a phone too. */
+  .rv__count { margin: -1.5rem -2rem 3.25rem !important; } /* over the drawer's space-y */
+  .rv__count .send__env { grid-template-columns: minmax(0, 1fr) auto; }
+  .rv__count .frank { display: flex; }
+  @media (width < 40rem) {
+    .rv__count { margin-inline: -1rem !important; }
+    .rv__count .frank .stamp { width: 3rem; }
+  }
+  /* Forced colours drop the fills: system colours for the bar, and a line round the letter. */
+  @media (forced-colors: active) {
+    .run .run__bar { forced-color-adjust: none; --card: Canvas; --bar: CanvasText; border: 1px solid CanvasText; }
+    .run--held .run__facts { border: 1px solid; }
+    /* The plate the browser puts behind the count would cover the label above it. */
+    :is(.send__env, .run__facts) dt, .rv__count p:first-child { position: relative; z-index: 1; }
+  }
+}

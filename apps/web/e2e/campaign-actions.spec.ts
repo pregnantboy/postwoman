@@ -215,3 +215,43 @@ test('Deleting the only row on a later page goes back a page', async ({ page }) 
   await expect(page.getByRole('status').filter({ hasText: 'Deleted Last one.' })).toBeFocused();
   await expect(page.getByRole('rowheader', { name: 'Flu jab reminder, Oct 2026', exact: true })).toBeVisible();
 });
+
+// ux/redesign/flourish/BUILD.md: C's fault at 768 (a clipped row menu, a sideways scroll), the stamps, the button's cut edge.
+test('at 768 the last row’s menu fits, with no sideways scroll; only sent campaigns have a cancelled stamp', async ({ page }) => {
+  await list(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await menuFor(page, 'Payslip, Nov 2026').click();
+  const box = (await page.getByRole('menu').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(768);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768);
+  await expect(page.locator('.stamp')).toHaveCount(ROWS.length);
+  await expect(page.locator('.stamp[data-cancelled]')).toHaveCount(1);
+  await axe(page);
+});
+
+test('the primary button rises off its cut edge on hover, sinks when pressed, and stays put on focus, reduced motion and forced colours', async ({ page }) => {
+  await list(page);
+  const create = page.getByRole('button', { name: 'Create campaign' });
+  const look = () => create.evaluate((el) => [getComputedStyle(el).translate, getComputedStyle(el).boxShadow !== 'none'].join());
+  const box = (await create.boundingBox())!;
+  expect(await look()).toBe('none,false');
+  // On the last row of pixels: the button rises, and the pointer is still on it.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 0.5);
+  await expect.poll(look).toBe('0px -2px,true');
+  expect(await create.evaluate((el) => el.matches(':hover'))).toBe(true);
+  await page.mouse.down();
+  await expect.poll(look).toBe('0px 1px,true');
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await expect.poll(look).toBe('none,false');
+  await page.getByRole('link', { name: 'API keys' }).focus();
+  while (!(await create.evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+  await create.hover();
+  expect(await look()).toBe('none,false');
+  await create.evaluate((el) => el.blur());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(look).toBe('0px,true');
+  await page.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' });
+  await expect.poll(look).toBe('none,false');
+});

@@ -124,13 +124,13 @@ test("a failed poll keeps the numbers and the 5 s pace; Refresh polls at once an
 });
 
 // S-064 (UX-75, D-198): the postie rides the bar only while sending is moving; it can be paused (WCAG 2.2.2), and
-// reduced motion, a failed refresh and Sent all show the still drawing.
+// reduced motion and a failed refresh show the still drawing. Once Sent, he holds up the letter instead (S-169).
 const rider = (page: Page) => page.locator('.rider-art img');
 const shown = (page: Page) => rider(page).evaluate((img: HTMLImageElement) => img.currentSrc.split('/').pop()!);
 const MOVING = /^ride-loop-[\w-]+\.svg$/;
 const STILL = /^ride-loop-still-[\w-]+\.svg$/;
 
-test('S-064: the loop rides while Sending; Pause swaps in the still, keeps focus and lasts the session; Sent is still', async ({ page }) => {
+test('S-064: the loop rides while Sending; Pause swaps in the still, keeps focus and lasts the session; Sent has no rider', async ({ page }) => {
   const { run, polls } = await sending(page);
   await expect.poll(() => shown(page)).toMatch(MOVING);
   const toggle = page.getByRole('button', { name: 'Pause animation' });
@@ -150,9 +150,9 @@ test('S-064: the loop rides while Sending; Pause swaps in the still, keeps focus
   run.finishedAt = iso(T0 + 10_000);
   await after(page, polls, 5_000, polls.length + 1);
   await expect(page.getByRole('heading', { level: 2, name: 'Sent to 3 of 3' })).toBeVisible();
-  await expect.poll(() => shown(page)).toMatch(STILL);
+  await expect(rider(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /animation$/ })).toHaveCount(0);
-  // At the end of a full bar the drawing stays inside the page at 320 px.
+  // The tilted letter stays inside the page at 320 px.
   await page.setViewportSize({ width: 320, height: 800 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
@@ -174,6 +174,19 @@ test("S-064: a failed refresh stops the loop until a refresh works (9c)", async 
   run.fail = false;
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect.poll(() => shown(page)).toMatch(MOVING);
+});
+
+test('S-169: the stamp is cancelled only once Sent, and the first result shows at 1280x800', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { run, polls } = await sending(page);
+  const stamp = page.locator('.frank .stamp');
+  await expect(stamp).toBeVisible();
+  await expect(stamp).not.toHaveAttribute('data-cancelled');
+  run.status = 'done';
+  run.finishedAt = iso(T0 + 10_000);
+  await after(page, polls, 5_000, 2);
+  await expect(stamp).toHaveAttribute('data-cancelled');
+  await expect(page.getByRole('rowheader', { name: 'Delivered' })).toBeInViewport({ ratio: 1 });
 });
 
 test('the envelope drops its "from" line when the file name is unknown, and names the file when it is', async ({ page }) => {
