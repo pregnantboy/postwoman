@@ -98,8 +98,6 @@ inside the containers are the usual ones (`postgres:5432`, `redis:6379`, `api:30
 | `POSTGRES_HOST_PORT` | 47102 | Postgres |
 | `REDIS_HOST_PORT` | 47103 | Redis |
 | `SES_HOST_PORT` | 47104 | fake SES and mail sink |
-| `SINGPASS_HOST_PORT` | 47105 | fake Singpass |
-| `KMS_HOST_PORT` | 47106 | fake KMS |
 | `S3_HOST_PORT` | 47107 | SeaweedFS S3 |
 | `SQS_HOST_PORT` | 47108 | ElasticMQ |
 | `SQS_UI_HOST_PORT` | 47109 | ElasticMQ UI |

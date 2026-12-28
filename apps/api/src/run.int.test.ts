@@ -31,7 +31,7 @@ beforeAll(async () => {
   db = createDb({ DATABASE_URL: pgc.url('server_user'), DATABASE_READ_URL: pgc.url('server_user'), DB_POOL_MAX: 2, DB_READ_POOL_MAX: 1 });
   redis = createRedis(r.url);
   [{ id: a }, { id: b }] = await q(`INSERT INTO users (email) VALUES ('a@moh.gov.sg'), ('b@moh.gov.sg') RETURNING id`);
-  const config = loadConfig({ DATABASE_URL: pgc.url('server_user'), SINGPASS_VERIFIED_EMAIL: 'true' }); // the opens routes (S-158)
+  const config = loadConfig({ DATABASE_URL: pgc.url('server_user') });
   server = createApp({ logger: pino({ level: 'silent' }), auth: { db: db.db, dbRead: db.dbRead, redis, config, mailer: { send: async () => {} } }, jobs }).listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -208,23 +208,4 @@ it('report.csv past one page (K20, SA-58 G2): 20,001 rows with gaps in their row
   );
   const lines = (await (await (await as(a))(`/api/campaigns/${campaignId}/report.csv`)).text()).split('\r\n').slice(1, -1);
   expect(lines.map((l) => Number(l.split(',')[0]))).toEqual(Array.from({ length: n }, (_, i) => 2 * (i + 1)));
-});
-
-it('S-151: /opens and opens.csv are the owner\'s, Singpass-verified only; the download is email, opened and time, audited', async () => {
-  const { campaignId, runId } = await sentCampaign(a, { status: 'done', recipientCount: 1, finished: true });
-  expect((await (await as(a))(`/api/campaigns/${campaignId}/opens`)).status).toBe(404); // standard
-  await q(`UPDATE campaigns SET kind = 'singpass', singpass_retention_days = 365 WHERE id = $1`, [campaignId]);
-  const [{ import_id: imp }] = await q(`SELECT import_id FROM campaign_runs WHERE id = $1`, [runId]);
-  await q(`INSERT INTO import_rows (import_id, row_no, recipient_normalised, params) VALUES ($1, 2, 'ann@example.com', '{"recipient":"ann@example.com"}')`, [imp]);
-  await q(`INSERT INTO deliveries (campaign_id, first_run_id, active_run_id, chunk_no, import_row_no, recipient, status, queued_at) VALUES ($1, $2, $2, 0, 2, 'ann@example.com', 'accepted', now())`, [campaignId, runId]);
-  await q(`INSERT INTO singpass_messages (link_id, campaign_id, import_id, row_no, id_mac, mac_key, ciphertext, wrapped_key, first_opened_at)
-    VALUES (gen_random_uuid(), $1, $2, 2, decode(repeat('07', 32), 'hex'), 1, '\\x01', '\\x02', '2026-11-25T00:14:00Z')`, [campaignId, imp]);
-  await q(`INSERT INTO campaign_stats_shards (campaign_id, shard, accepted) VALUES ($1, 0, 1)`, [campaignId]);
-  const page = await (await as(a))(`/api/campaigns/${campaignId}/opens?filter=opened`);
-  expect(page.status).toBe(200);
-  expect(await page.json()).toMatchObject({ opened: 1, sent: 1, list: { counts: { everyone: 1, opened: 1, notOpened: 0 }, rows: [{ rowNo: 2, email: 'ann@example.com' }] } });
-  expect((await (await as(b))(`/api/campaigns/${campaignId}/opens`)).status).toBe(404);
-  const csv = await (await as(a))(`/api/campaigns/${campaignId}/opens.csv`);
-  expect(await csv.text()).toBe('email,opened,first_opened_sgt\r\nann@example.com,yes,2026-11-25 08:14\r\n');
-  expect(await q(`SELECT details FROM audit_log WHERE action = 'campaign.opens_exported'`)).toEqual([{ details: { filter: 'everyone' } }]);
 });

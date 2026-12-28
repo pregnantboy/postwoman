@@ -1,6 +1,7 @@
 # ADR 0006: Singpass-verified email replaces password-protected email
 
-- Status: **accepted** (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-151 (S-150 the additive Singpass migration; S-149 the password removal; S-151 opened status, D-188).
+- Status: **withdrawn** (2026-12-28, D-241): the feature was removed before it was deployed. The code, tables, `unlock` service and key accounts below no longer exist. Kept as the record of the design.
+- Earlier status: accepted (2026-11-24; D-182, D-186), cross-reviewed with infra-expert (bottom of this file). No code approved yet. B2 set aside by the human (D-187): no fallback, D-177 stands. Backlog: E14, S-139..S-151 (S-150 the additive Singpass migration; S-149 the password removal; S-151 opened status, D-188).
 - Owner: system-architect. Reviewer: infra-expert. Builds: fullstack-engineer, after the human approves code work (D-177).
 - Related: D-177, D-178, D-179, D-180 (supersede D-023, D-024; D-049 revisited in §7), D-045, D-054, D-147 (1), D-165, D-209, D-211, D-213, D-215, D-217;
   `notes/product-manager-singpass-protected.md` (PM plan); `notes/system-architect-wave3-protected.md` (SA-66, the password design

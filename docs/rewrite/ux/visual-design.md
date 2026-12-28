@@ -34,7 +34,7 @@ Mockups (open in a browser; they use CDN fonts and Tailwind for layout, mockup o
 | V-3 | Type | Inter for everything except headings; Fraunces for headings 20 px and up. |
 | V-4 | Density | Comfortable: 16 px body, 40 px controls, 48 px table rows, 44 px consequential buttons. |
 | V-5 | Radius | 8 px (`--radius: 0.5rem`); badges are pills. |
-| V-6 | Masthead | The gov.sg masthead shows **only on signed-out pages**: sign-in and the citizen unsubscribe and protected-email pages. Signed-in pages have none. |
+| V-6 | Masthead | The gov.sg masthead shows **only on signed-out pages**: sign-in and the citizen unsubscribe page. Signed-in pages have none. |
 | V-7 | Layout | Top navigation, centred content. No sidebar. Current nav item: bold with a 3 px navy underline (as the app does today), not a pill. |
 | V-8 | Sign-in tagline | Keep "Email citizens, safely and at scale. For Singapore public officers." under the sign-in card (new copy, see Follow-ups). |
 
@@ -129,8 +129,6 @@ Every badge is icon + word (WCAG 1.4.1). States from `components.md` StatusBanne
 | Success | Sent | check-circle |
 | Warning | Sent with failures, Needs attention | triangle-alert |
 | Danger | Halted | pause-circle |
-
-Campaign type isn't a badge: "Password-protected email" is plain text with a lock icon.
 
 ---
 

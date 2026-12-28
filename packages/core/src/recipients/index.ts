@@ -25,15 +25,9 @@ export async function ownsList(db: DbWriter, id: number, userId: number): Promis
 // One-off CSV uploads (S-040) live under their campaign, so the import step can tell from the key
 // alone that it belongs to the campaign in the (owner-checked) path. Legacy signed a bare uuid key
 // into a JWT instead (legacy/backend/src/core/services/upload.service.ts:44-62).
-// A Singpass-verified campaign's file holds NRICs in clear, so it goes under its own `singpass/` prefix, which has a 1-day
-// lifecycle backstop and GetObject for worker-jobs only (ADR 0006 §2, infra.md §1.6 d).
-const UPLOAD_KEY = /^(campaigns|singpass)\/(\d+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.csv$/;
-const prefixFor = (kind: string) => (kind === 'singpass' ? 'singpass' : 'campaigns');
-export const newUploadKey = (campaignId: number, kind = 'standard') => `${prefixFor(kind)}/${campaignId}/${randomUUID()}.csv`;
-export const isUploadKeyFor = (key: string, campaignId: number, kind = 'standard') => {
-  const m = UPLOAD_KEY.exec(key);
-  return m?.[1] === prefixFor(kind) && m[2] === String(campaignId);
-};
+const UPLOAD_KEY = /^campaigns\/(\d+)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.csv$/;
+export const newUploadKey = (campaignId: number) => `campaigns/${campaignId}/${randomUUID()}.csv`;
+export const isUploadKeyFor = (key: string, campaignId: number) => UPLOAD_KEY.exec(key)?.[1] === String(campaignId);
 
 /**
  * Records an uploaded CSV as a `processing` import of the campaign and audits it; `jobs:import`

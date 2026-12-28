@@ -19,7 +19,7 @@ const MAIL = [
 async function demo(page: Page, { signedIn = false, demo: on = true } = {}) {
   await page.route('/api/**', (r) => r.fulfill({ status: 404, json: { code: 'not_found', message: 'Not found' } }));
   await page.route('/api/auth/config', (r) =>
-    r.fulfill({ json: { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: true, singpassVerifiedEmail: false, demo: on } }),
+    r.fulfill({ json: { contactUrl: '', termsUrl: '', privacyUrl: '', feedbackUrl: '', guideUrl: '', recipientAllowlist: true, demo: on } }),
   );
   await page.route('/api/auth/session', (r) =>
     signedIn

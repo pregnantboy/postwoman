@@ -33,12 +33,10 @@ export type TestBlockerCode =
   | 'recipients_checking' // a newer file is still being checked (SA-23 P-14)
   | 'field_missing' // a message field isn't a column in the file (D-083)
   | 'no_receiving_rows' // the message has fields and no row can receive the email
-  | 'list_missing' // the campaign's mailing list was deleted (SA-59 §8)
-  | 'protected_link_missing' // a Singpass-verified campaign's body has no {{protectedlink}} (SA-66 §3.2, ADR 0006 §1)
-  | 'protected_field_not_allowed'; // a Singpass-verified campaign's message uses a field other than recipient or protectedlink (SA-66 §3.2)
+  | 'list_missing'; // the campaign's mailing list was deleted (SA-59 §8)
 export interface TestBlocker {
   code: TestBlockerCode;
-  /** For field_missing and protected_field_not_allowed. */
+  /** For field_missing. */
   field?: string;
   /** For image_host_not_allowed: the first foreign image's host; absent if it isn't a web address. */
   host?: string;
@@ -54,10 +52,6 @@ export interface TestBlocker {
 /** fallback_in_attribute's fix in saved content, for the page's blocker lists (D-160 (2), UX-72 README (c)). */
 export const attributeFallbackFix = (fallback: string, place: 'link' | 'image', label = '') =>
   `Fallbacks work in text only. Remove “${fallback}” from ${label ? `the ${place} “${label}”` : `this ${place}`}.`;
-/** A Singpass-verified campaign's Message A fixes, for the page's blocker lists (UX-73 a-missing, a-field). */
-export const protectedLinkFix = "Add {{protectedlink}} to the message. It's the link people open to log in with Singpass and see their message.";
-export const protectedFieldFix = (field: string) =>
-  `{{${field}}} can't be used here, only {{recipient}} and {{protectedlink}}. Put {{${field}}} in the private message.`;
 /** 409 when the test is blocked. */
 export interface TestBlockedBody {
   code: 'test_blocked';

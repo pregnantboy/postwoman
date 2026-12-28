@@ -239,8 +239,8 @@ Unsubscribe link: Open the unsubscribe page (opens in a new tab)
 +-------------------------------------------------------------+
 ```
 
-- The email renders in the **existing** sandboxed frame from `apps/web/src/campaigns/Preview.tsx`, with `frameCsp` as
-  in `PrivateMessageDialog.tsx:160-161`. Not a new iframe. Drawn as the Preview sheet (card paper, 1 px rule).
+- The email renders in the **existing** sandboxed frame from `apps/web/src/campaigns/Preview.tsx`, with
+  `frameCsp` from `apps/api/src/demo.ts`. Not a new iframe. Drawn as the Preview sheet (card paper, 1 px rule).
 - Frame title: `Email: <subject>`, for example "Email: Your flu jab is due".
 - Links inside a `sandbox=""` frame can't open pages, so the message's `List-Unsubscribe` link appears beside the frame
   as a normal link, "Open the unsubscribe page", opening in a new tab with the hidden "(opens in a new tab)" as the

@@ -35,7 +35,7 @@ test('BCC me: the From row checkbox saves at once and says so when it can’t (S
   await page.route('/api/campaigns/7', (r) =>
     r.fulfill({
       json: {
-        id: 7, name: 'Flu jab reminder, Oct 2026', kind: 'standard', status: 'draft', version: 2, updatedAt: iso(T0), scheduledAt: null, bccMe: false, filesOrigin: 'http://files.test',
+        id: 7, name: 'Flu jab reminder, Oct 2026', status: 'draft', version: 2, updatedAt: iso(T0), scheduledAt: null, bccMe: false, filesOrigin: 'http://files.test',
         message: { fromName: 'Ministry of Health', subject: 'Your free flu jab is ready', previewText: null, bodyHtml: '<p>Dear Tan Ah Kow,</p>', replyTo: null },
         sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'officer@example.gov.sg',
         lastTest: { status: 'none', sentAt: null, to: [], rowNo: null },

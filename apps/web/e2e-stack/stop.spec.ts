@@ -25,7 +25,7 @@ async function sending(page: Page, n: number) {
     expect(res.status(), `${method} ${path}`).toBeLessThan(300);
     return res.json() as Promise<Record<string, unknown>>;
   };
-  const { id } = (await call('POST', '/api/campaigns', { name: `Stop ${n}`, kind: 'standard' })) as { id: number };
+  const { id } = (await call('POST', '/api/campaigns', { name: `Stop ${n}` })) as { id: number };
   await call('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Stop test', bodyHtml: '<p>Hello</p>' });
   sql(`
     WITH i AS (INSERT INTO imports (campaign_id, s3_key, filename, status, columns, row_count)

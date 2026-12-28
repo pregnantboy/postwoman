@@ -9,6 +9,10 @@ server.listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 afterAll(() => server.close());
 
+it('never times out an idle connection, so a sender cannot reuse one as it closes', () => {
+  expect(server.keepAliveTimeout).toBe(0);
+});
+
 it('accepts SES v2 SendEmail from the AWS SDK with an endpoint override, then lists it', async () => {
   const ses = new SESv2Client({
     region: 'ap-southeast-1',

@@ -31,9 +31,7 @@ const uploadBody = z.strictObject({
 });
 const importBody = z.strictObject({ key: z.string().max(200), filename });
 
-const DOWNLOAD_NAMES = { invalid: 'invalid', duplicate: 'repeated', unsubscribed: 'unsubscribed', blacklisted: 'bounced-or-spam', empty: 'empty', not_sent: 'not-sent' } as const;
-/** not_sent's reason for each row that isn't invalid, in the Singpass review's words (UX-73 `review`). */
-const STATUS_TEXT = { duplicate: 'Repeated (same email and NRIC or FIN)', unsubscribed: 'Unsubscribed', blacklisted: 'An earlier email to this address bounced or was marked as spam' } as const;
+const DOWNLOAD_NAMES = { invalid: 'invalid', duplicate: 'repeated', unsubscribed: 'unsubscribed', blacklisted: 'bounced-or-spam', empty: 'empty' } as const;
 const downloadQuery = z.strictObject({ kind: z.enum(DOWNLOAD_KINDS), field: z.string().min(1).max(200).optional() }).refine((q) => (q.kind === 'empty') === !!q.field, 'field goes with kind=empty only');
 const rowNo = z.coerce.number().int().min(1).max(10_000_000);
 const rowsQuery = z
@@ -49,7 +47,7 @@ const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const targetBody = z.union([z.strictObject({ type: z.literal('import') }), z.strictObject({ type: z.literal('list'), listId: id })]);
 
 /** The download's reason column, in the words the review shows. */
-const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns', invalid_nric: "The NRIC or FIN isn't in the right format", message_too_large: 'The message is over 256 KB once filled in' } as const;
+const REASON_TEXT = { invalid_email: 'Not a valid email address', missing_recipient: 'No email address', field_count: 'Wrong number of columns' } as const;
 
 /** Recipients change only on drafts (legacy canEditCampaign, campaign.middleware.ts:28-44). */
 async function requireDraft(db: DbWriter, campaignId: number, ownerId: number) {
@@ -80,10 +78,10 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'post', path: '/api/campaigns/:campaignId/upload', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: uploadBody,
     handler: async ({ params, body }, req, res) => {
-      const { kind } = await requireDraft(db, params.campaignId, req.user!.id);
+      await requireDraft(db, params.campaignId, req.user!.id);
       // An empty file has no rows, which is the J3 error the officer sees, not the size one (D-082).
       if (body.size === 0) throw new AppError(400, 'empty_file', 'Your file has no rows');
-      const key = recipients.newUploadKey(params.campaignId, kind);
+      const key = recipients.newUploadKey(params.campaignId);
       const { url, expiresAt } = await uploads.presignPut(key, body.size);
       res.json({ url, key, expiresAt: expiresAt.toISOString() } satisfies UploadUrl);
     },
@@ -95,8 +93,8 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
     method: 'post', path: '/api/campaigns/:campaignId/imports', auth: 'session', access: ownCampaign,
     params: idParam('campaignId'), query: noQuery, body: importBody,
     handler: async ({ params, body }, req, res) => {
-      const { kind } = await requireDraft(db, params.campaignId, req.user!.id);
-      if (!recipients.isUploadKeyFor(body.key, params.campaignId, kind)) throw new AppError(400, 'invalid_upload', 'Upload the file again');
+      await requireDraft(db, params.campaignId, req.user!.id);
+      if (!recipients.isUploadKeyFor(body.key, params.campaignId)) throw new AppError(400, 'invalid_upload', 'Upload the file again');
       const started: StartedImport = await recipients.startCampaignImport(db, {
         campaignId: params.campaignId,
         actorUserId: req.user!.id,
@@ -151,9 +149,7 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       const base = found.filename.replace(/\.csv$/i, '').replace(/[^\w.-]+/g, '-');
       const name = `${base}-${DOWNLOAD_NAMES[query.kind]}${query.field ? `-${query.field.replace(/[^\w.-]+/g, '-')}` : ''}.csv`;
       res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
-      const reason = query.kind === 'invalid' || query.kind === 'not_sent';
-      const why = (r: { status: string; reason?: keyof typeof REASON_TEXT | null }) =>
-        r.status === 'invalid' || query.kind === 'invalid' ? REASON_TEXT[r.reason ?? 'invalid_email'] : (STATUS_TEXT[r.status as keyof typeof STATUS_TEXT] ?? '');
+      const reason = query.kind === 'invalid';
       const line = (cells: string[]) => cells.map(recipients.csvCell).join(',') + '\r\n';
       res.write(line(['row', ...found.columns, ...(reason ? ['reason'] : [])]));
       // A cancelled download closes the socket: stop reading pages then, and never wait on a drain that won't come.
@@ -161,7 +157,7 @@ export function recipientRoutes(app: Express, { db, uploads, jobs }: { db: DbWri
       res.once('close', () => (closed = true));
       for await (const page of found.pages) {
         if (closed) break;
-        const chunk = page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), ...(reason ? [why(r)] : [])])).join('');
+        const chunk = page.map((r) => line([String(r.rowNo), ...found.columns.map((c) => r.params[c] ?? ''), ...(reason ? [REASON_TEXT[r.reason ?? 'invalid_email']] : [])])).join('');
         if (!res.write(chunk)) {
           await new Promise((resolve) => {
             res.once('drain', resolve);

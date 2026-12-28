@@ -10,7 +10,7 @@ test('a browser uploads a CSV with a presigned PUT and starts the import', async
   const result = await page.evaluate(async () => {
     const api = (path: string, body: unknown) =>
       fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-postwoman-csrf': '1' }, body: JSON.stringify(body) });
-    const { id } = await (await api('/api/campaigns', { name: 'Upload e2e', kind: 'standard' })).json();
+    const { id } = await (await api('/api/campaigns', { name: 'Upload e2e' })).json();
     const file = new File(['recipient,name\nann@example.com,Ann\n'], 'Flu list.csv', { type: 'application/vnd.ms-excel' });
     const presign = await api(`/api/campaigns/${id}/upload`, { filename: file.name, size: file.size });
     const { url, key } = await presign.json();

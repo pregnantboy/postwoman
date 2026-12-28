@@ -10,7 +10,7 @@ const sql = (text: string) =>
 test('an unavailable Send focuses the message field to fix (A1, D-123 (3))', async ({ page }) => {
   await signIn(page);
   const call = (method: 'POST' | 'PUT', path: string, data: unknown) => page.request.fetch(path, { method, data, headers: { 'x-postwoman-csrf': '1' } });
-  const { id } = (await (await call('POST', '/api/campaigns', { name: 'Focus the fix', kind: 'standard' })).json()) as { id: number };
+  const { id } = (await (await call('POST', '/api/campaigns', { name: 'Focus the fix' })).json()) as { id: number };
   await call('PUT', `/api/campaigns/${id}/message`, { version: 1, fromName: 'Ministry of Health', subject: 'Hello {{name}', bodyHtml: '<p>Dear {{name}}</p>' });
   // A checked file, so To and From are done and only the message is left.
   sql(`WITH i AS (INSERT INTO imports (campaign_id, s3_key, filename, status, columns, row_count)

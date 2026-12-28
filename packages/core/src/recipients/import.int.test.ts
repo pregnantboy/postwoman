@@ -274,4 +274,3 @@ describe('enqueueImport (R3, D-084 (6))', () => {
     }
   });
 });
-// Singpass-verified imports: packages/core/src/singpass/import.int.test.ts (S-145).

@@ -15,8 +15,6 @@ export default defineConfig({
     alias: {
       '@/': fileURLToPath(new URL('./src/', import.meta.url)),
       '@postwoman/contracts': fileURLToPath(new URL('../../packages/contracts/src/index.ts', import.meta.url)),
-      // The subpath first: an alias matches as a prefix.
-      '@postwoman/templating/unlock': fileURLToPath(new URL('../../packages/templating/src/unlock.ts', import.meta.url)),
       '@postwoman/templating': fileURLToPath(new URL('../../packages/templating/src/index.ts', import.meta.url)),
     },
   },
@@ -30,8 +28,7 @@ export default defineConfig({
     strictPort: true,
     // /unsubscribe: the citizen page and one-click POST are the api's (D-147 (1)), so fake-inbox links work on the dev port.
     // /a: file download links (S-036, `APP_ORIGIN/a/<id>`), so they reach the api rather than the SPA fallback.
-    // /p and /.well-known: the citizen's Singpass pages, which the api serves locally (S-146, UNLOCK_IN_API).
-    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/', '^/p(/|\\?|$)', '/.well-known/'].map((path) => [path, process.env.API_PROXY_TARGET ?? `http://localhost:${ports.api}`])),
+    proxy: Object.fromEntries(['/api', '/unsubscribe', '/a/'].map((path) => [path, process.env.API_PROXY_TARGET ?? `http://localhost:${ports.api}`])),
     watch: { ignored: ['**/test-results*/**', '**/playwright-report/**', '**/ux-review/**', '**/storybook-static/**'] },
   },
 });

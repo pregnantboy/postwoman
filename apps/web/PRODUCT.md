@@ -16,8 +16,8 @@ rather than engineers. They send email campaigns to citizens from a recipients f
 times a month, often under time pressure. A wrong send is public and can't be taken back, so the
 job is to get the right message to the right people, once, and know it arrived.
 
-Secondary audiences: citizens who receive the emails (they see the email, the unsubscribe page
-and protected-message pages, never the app); agency developers who send transactional email
+Secondary audiences: citizens who receive the emails (they see the email and the unsubscribe
+page, never the app); agency developers who send transactional email
 through the API (S-080..S-083).
 
 ## Product Purpose
@@ -60,7 +60,7 @@ upload, and the real delivery state is shown, never an optimistic one.
   scheduling in Singapore time, live progress counts, API keys and the transactional email API (no
   attachments yet, S-090). Copy follows "say it once" (D-156): each fact once per screen, warnings only
   next to actions that can't be undone.
-- Planned (backlog): password-protected email (S-072, wave 3), documentation site (S-103),
+- Planned (backlog): documentation site (S-103),
   analytics (S-104).
 - Images in a message load only from file.go.gov.sg, file.for.sg, file.for.edu.sg, postman.gov.sg
   or api.postman.gov.sg over https (S-033, D-134). A draft with any other image still saves; test

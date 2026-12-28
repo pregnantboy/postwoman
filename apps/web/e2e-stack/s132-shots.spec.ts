@@ -29,7 +29,7 @@ async function shoot(page: Page, name: string) {
 
 async function draft(page: Page, bodyHtml: string) {
   const call = (method: 'POST' | 'PUT', path: string, data: unknown) => page.request.fetch(path, { method, data, headers: { 'x-postwoman-csrf': '1' } });
-  const { id } = (await (await call('POST', '/api/campaigns', { name: 'Flu jab reminder, Oct 2026', kind: 'standard' })).json()) as { id: number };
+  const { id } = (await (await call('POST', '/api/campaigns', { name: 'Flu jab reminder, Oct 2026' })).json()) as { id: number };
   await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'Your free flu jab is ready, {{name}}', bodyHtml });
   return id;
 }

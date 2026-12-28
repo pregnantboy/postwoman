@@ -7,7 +7,7 @@ import { signIn } from './signin.js';
 
 async function draft(page: Page, bodyHtml: string) {
   const call = (method: 'POST' | 'PUT', path: string, data: unknown) => page.request.fetch(path, { method, data, headers: { 'x-postwoman-csrf': '1' } });
-  const { id } = (await (await call('POST', '/api/campaigns', { name: `Fallback ${Date.now()}`, kind: 'standard' })).json()) as { id: number };
+  const { id } = (await (await call('POST', '/api/campaigns', { name: `Fallback ${Date.now()}` })).json()) as { id: number };
   await call('PUT', `/api/campaigns/${id}/message`, { version: 1, subject: 'Hello', bodyHtml });
   return id;
 }

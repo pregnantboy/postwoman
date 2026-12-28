@@ -10,14 +10,9 @@
     }
   },
   "devDependencies": {
-    "@aws-sdk/client-kms": "^3.1175.0",
     "@aws-sdk/client-sesv2": "^3.1152.0",
     "@testcontainers/postgresql": "^12.2.1",
-    "@types/oidc-provider": "^9.13.1",
     "@types/pg": "^8.23.1",
-    "jose": "^6.2.18",
-    "oidc-provider": "^9.15.1",
-    "openid-client": "^6.9.1",
     "testcontainers": "^12.2.1"
   },
   "dependencies": {

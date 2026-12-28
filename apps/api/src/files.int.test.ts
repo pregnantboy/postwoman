@@ -64,7 +64,7 @@ const png = { kind: 'image', filename: 'crest.png', size: 1000, contentType: 'im
 describe('POST /api/campaigns/:id/files and GET /api/files/:id (SA-67 §3)', () => {
   it('presigns for the owner’s draft; the owner polls it; another officer gets 404 on both', async () => {
     const api = await as(a);
-    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as CreatedCampaign;
+    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu' })).json()) as CreatedCampaign;
     const res = await api('POST', `/api/campaigns/${id}/files`, png);
     expect(res.status).toBe(201);
     const up = (await res.json()) as FileUpload;
@@ -83,7 +83,7 @@ describe('POST /api/campaigns/:id/files and GET /api/files/:id (SA-67 §3)', () 
 
   it('the draft carries FILES_PUBLIC_ORIGIN; the app and preview CSPs allow it for images', async () => {
     const api = await as(a);
-    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as CreatedCampaign;
+    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu' })).json()) as CreatedCampaign;
     const res = await api('GET', `/api/campaigns/${id}`);
     expect(((await res.json()) as CampaignDraft).filesOrigin).toBe(FILES);
     expect(res.headers.get('content-security-policy')?.split(';').find((d) => d.startsWith('img-src'))).toContain(` ${FILES}/`);
@@ -95,7 +95,7 @@ describe('POST /api/campaigns/:id/files and GET /api/files/:id (SA-67 §3)', () 
 describe('GET /a/:id (SA-67 §6, M16)', () => {
   it('a ready attachment is a no-store 302 to an octet-stream download; pending 404; refused 410; no session needed', async () => {
     const api = await as(a);
-    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as CreatedCampaign;
+    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu' })).json()) as CreatedCampaign;
     const up = (await (await api('POST', `/api/campaigns/${id}/files`, { kind: 'attachment', filename: 'Form 1.pdf', size: 10, contentType: 'application/pdf' })).json()) as FileUpload;
     expect(up.publicUrl).toBe(`http://localhost:3000/a/${up.fileId}`);
     const get = () => fetch(`${base}/a/${up.fileId}`, { redirect: 'manual' });
@@ -116,7 +116,7 @@ describe('GET /a/:id (SA-67 §6, M16)', () => {
 describe('test send blockers (SA-67 §7, M17)', () => {
   it('blocks a test while an uploaded image is being checked; a ready one passes and isn’t taken for a foreign host', async () => {
     const api = await as(a);
-    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu', kind: 'standard' })).json()) as CreatedCampaign;
+    const { id } = (await (await api('POST', '/api/campaigns', { name: 'Flu' })).json()) as CreatedCampaign;
     const up = (await (await api('POST', `/api/campaigns/${id}/files`, png)).json()) as FileUpload;
     const { version } = (await (await api('PUT', `/api/campaigns/${id}/message`, {
       version: 1, fromName: 'MOH', subject: 'Hi', bodyHtml: `<p>Hello</p><p><img src="${up.publicUrl}" alt="Crest"></p>`,

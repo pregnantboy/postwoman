@@ -182,12 +182,12 @@ const DEMO_NOTICE = `<section class="demo" aria-label="Demo notice">
 <div class="container">${INFO_ICON}<p><span class="demo__tag">Demo</span>This is not the real Postman. No email is sent, and all data is wiped every night at 3:00 am SGT.</p></div>
 </section>`;
 
-/** The citizen page shell (masthead, wordmark, footer) around one card; unlock's Singpass pages use it too (S-146). */
-export function shell(p: { title: string; state: string; css: string; links: PageModel['links']; card: string; tagline?: boolean; script?: string; wide?: boolean; demo?: boolean }): string {
+/** One state as a full page: masthead, wordmark and footer around one card. */
+export function renderPage(m: PageModel): string {
   const links = [
-    ['Contact us', p.links.contact],
-    ['Terms of Use', p.links.terms],
-    ['Privacy Policy', p.links.privacy],
+    ['Contact us', m.links.contact],
+    ['Terms of Use', m.links.terms],
+    ['Privacy Policy', m.links.privacy],
     ['Report Vulnerability', 'https://www.tech.gov.sg/report-vulnerability/'],
   ]
     .map(([label, href]) => `<a href="${escape(href!)}">${label}</a>`)
@@ -198,17 +198,17 @@ export function shell(p: { title: string; state: string; css: string; links: Pag
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${p.demo ? 'Demo · ' : ''}${p.title} - Postman</title>
-<link rel="stylesheet" href="${escape(p.css)}">
-${p.script ? `<script type="module" src="${escape(p.script)}"></script>\n` : ''}</head>
-<body data-state="${escape(p.state)}">
+<title>${m.demo ? 'Demo · ' : ''}${TITLES[m.state]} - Postman</title>
+<link rel="stylesheet" href="${escape(m.css)}">
+</head>
+<body data-state="${escape(m.state)}">
 <a class="skip" href="#main">Skip to main content</a>
-${p.demo ? DEMO_NOTICE : MASTHEAD}
+${m.demo ? DEMO_NOTICE : MASTHEAD}
 <main id="main" class="so">
-<div class="so__col${p.wide ? ' so__col--wide' : ''}">
+<div class="so__col">
 <p class="wordmark so__mark">${MARK}Postman</p>
-${p.card}
-${p.tagline === false ? '' : '<p class="tagline muted">Postman is how Singapore government agencies email the public.</p>'}
+${card(m)}
+<p class="tagline muted">Postman is how Singapore government agencies email the public.</p>
 </div>
 </main>
 <footer class="footer">
@@ -217,9 +217,4 @@ ${p.tagline === false ? '' : '<p class="tagline muted">Postman is how Singapore 
 </body>
 </html>
 `;
-}
-
-/** One state as a full page. */
-export function renderPage(m: PageModel): string {
-  return shell({ title: TITLES[m.state], state: m.state, css: m.css, links: m.links, card: card(m), demo: m.demo });
 }

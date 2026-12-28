@@ -93,20 +93,13 @@
 <!-- Frame 1. Replaces legacy create/create-modal/CreateModal.tsx. Implements F-11. Fixes UX-1 #22, #25. -->
 <section class="frame" id="f1" aria-labelledby="f1h">
   <h2 id="f1h">1. Create campaign dialog: empty, then error</h2>
-  <p class="note">Opens from "Create campaign" on the list or the nav. Initial focus on Campaign name. Escape or Cancel closes. Email only (D-015): the only choice left is plain or password-protected.</p>
+  <p class="note">Opens from "Create campaign" on the list or the nav. Initial focus on Campaign name. Escape or Cancel closes. Email only (D-015), so there is no type to choose.</p>
   <div class="screen">
     <div class="dialog" role="dialog" aria-labelledby="f1t" aria-modal="true">
       <h3 id="f1t">Create a campaign</h3>
       <label for="f1n">Campaign name</label>
       <p class="hint" id="f1nh">Only you see this. For example "Flu jab reminder, Oct 2026".</p>
       <input id="f1n" aria-describedby="f1nh">
-      <fieldset style="border:0;padding:0;margin-top:12px">
-        <legend><strong>Type</strong> <span class="hint">You can't change this later.</span></legend>
-        <div class="radio-cards">
-          <label class="sel"><input type="radio" name="f1c" checked style="width:auto"> Email<br><span class="hint">Most campaigns</span></label>
-          <label><input type="radio" name="f1c" style="width:auto"> Password-protected email<br><span class="hint">Sensitive content, unlocked with a password per recipient</span></label>
-        </div>
-      </fieldset>
       <div class="row"><button class="primary">Create campaign</button><button>Cancel</button></div>
     </div>
 

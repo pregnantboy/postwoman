@@ -45,7 +45,7 @@ async function page7(page: Page, run: CampaignRunStatus, status: 'sent' | 'stopp
   await page.route('/api/campaigns/7', (r) =>
     r.fulfill({
       json: {
-        id: 7, name: 'School term letter', kind: 'standard', status, version: 4, updatedAt: iso(T0), scheduledAt: null, bccMe: false, filesOrigin: 'http://files.test',
+        id: 7, name: 'School term letter', status, version: 4, updatedAt: iso(T0), scheduledAt: null, bccMe: false, filesOrigin: 'http://files.test',
         message: { fromName: 'Ministry of Education', subject: 'Term letter', previewText: null, bodyHtml: '<p>Dear parent,</p>', replyTo: null },
         sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'officer@example.gov.sg',
         lastTest: { status: 'current', sentAt: iso(T0 - 7_200_000), to: [], rowNo: 2 },

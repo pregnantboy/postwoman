@@ -37,7 +37,7 @@ describe('a list campaign (S-043)', () => {
       `INSERT INTO suppressions (scope_type, scope_id, recipient_normalised, via) VALUES ('list', $1, 'list-unsub@example.com', 'link'), ('officer', $2, 'officer-unsub@example.com', 'link')`,
       [listId, owner.id],
     );
-    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Flu', kind: 'standard', ip: null });
+    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Flu', ip: null });
     await q(`UPDATE email_templates SET from_name = 'MOH', subject = 'Hi {{name}}', body_html = '<p>Dear {{name}}</p>', params = '{name}' WHERE campaign_id = $1`, [campaignId]);
     await lists.setTarget(app.db, { campaignId, ownerId: owner.id, ip: null, target: { type: 'list', listId } });
 
@@ -87,7 +87,7 @@ describe('a list campaign (S-043)', () => {
     const [{ id: ownerId }] = await q(`INSERT INTO users (email) VALUES ('b@moh.gov.sg') RETURNING id`);
     const owner = { id: Number(ownerId), email: 'b@moh.gov.sg' };
     const listId = (await lists.createList(app.db, { ownerId: owner.id, name: 'Gone', ip: null })).id;
-    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Flu', kind: 'standard', ip: null });
+    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Flu', ip: null });
     await q(`UPDATE email_templates SET from_name = 'MOH', subject = 'Hi', body_html = '<p>Hi</p>' WHERE campaign_id = $1`, [campaignId]);
     await lists.setTarget(app.db, { campaignId, ownerId: owner.id, ip: null, target: { type: 'list', listId } });
     await q(`UPDATE mailing_lists SET deleted_at = now() WHERE id = $1`, [listId]);
@@ -103,7 +103,7 @@ describe('a list campaign (S-043)', () => {
     const owner = { id: Number(ownerId), email: 'c@moh.gov.sg' };
     const listId = (await lists.createList(app.db, { ownerId: owner.id, name: 'Due', ip: null })).id;
     await q(`INSERT INTO mailing_list_members (list_id, recipient_normalised) VALUES ($1, 'a@example.com')`, [listId]);
-    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Due', kind: 'standard', ip: null });
+    const { id: campaignId } = await campaigns.createCampaign(app.db, { owner, name: 'Due', ip: null });
     await q(`UPDATE campaigns SET target_type = 'list', mailing_list_id = $2, status = 'scheduled', scheduled_at = now() - interval '1 second' WHERE id = $1`, [campaignId, listId]);
     // While scheduled, delete is refused outright.
     await expect(lists.deleteList(app.db, { listId, ownerId: owner.id, ip: null })).rejects.toMatchObject({ code: 'list_in_use' });

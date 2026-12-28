@@ -16,7 +16,7 @@ ds = lambda *s: f' data-show="{" ".join(s)}"'
 TREE = [
     ('Get started', [('sign-in', 'Sign in'), ('create-a-campaign', 'Create a campaign'), ('manage-campaigns', 'Rename, duplicate or delete a campaign')]),
     ('Write', [('write-your-message', 'Write your message'), ('fields', 'Personalise with fields'), ('add-an-image', 'Add an image'),
-               ('attach-a-file', 'Attach a file'), ('singpass-verified-email', 'Singpass-verified email')]),
+               ('attach-a-file', 'Attach a file')]),
     ('Recipients', [('recipients-file', 'Your recipients file'), ('left-out', "Who won’t get your email"), ('mailing-lists', 'Mailing lists')]),
     ('Send', [('send-a-test', 'Send a test'), ('send', 'Send your campaign'), ('schedule', 'Schedule a send'), ('status', 'Sending status and report'),
               ('stop-and-resume', 'Stop and resume sending'), ('bounces-and-unsubscribes', 'Bounces, spam and unsubscribes')]),

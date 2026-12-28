@@ -75,9 +75,7 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
     const emptyOf = (f: string) => (list ? (review.fields.find((x) => x.field === f)?.empty ?? 0) : (imp?.emptyCounts[f] ?? 0));
     const fields: FieldCheck[] = current && columns ? current.map((field) => ({ field, found: columns.includes(field), empty: emptyOf(field) })) : review.fields;
     const leftOut = leftOutCount(counts, keep);
-    // A Singpass-verified review has one download for every row not sent (D-184 (1)), not one per reason.
-    const singpass = draft.kind === 'singpass';
-    const csv = (kind: DownloadKind) => (singpass ? null : <a href={download(kind)}>Download (CSV)</a>);
+    const csv = (kind: DownloadKind) => <a href={download(kind)}>Download (CSV)</a>;
     // Label, action, number (UX-68): what each means is under "What these mean".
     const rows: [label: string, count: number, extra: ReactNode][] = [
       ...(list
@@ -100,12 +98,8 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
       ...(list
         ? []
         : ([
-            singpass
-              ? ['Invalid addresses', 'Not valid email addresses, or an NRIC or FIN not in the right format. Fix them in your file and upload again, or send without them.']
-              : ['Invalid addresses', 'Not valid email addresses. Fix them in your file and upload it again, or send without them.'],
-            singpass
-              ? ['Repeated addresses', 'The same email and NRIC or FIN on more than one row. Each person gets one email, unless you keep repeated addresses.']
-              : ['Repeated addresses', 'Each person gets one email, unless you keep repeated addresses.'],
+            ['Invalid addresses', 'Not valid email addresses. Fix them in your file and upload it again, or send without them.'],
+            ['Repeated addresses', 'Each person gets one email, unless you keep repeated addresses.'],
           ] as [string, string][])),
       ['Unsubscribed', list ? 'They unsubscribed from this list.' : 'They unsubscribed from an email you sent before.'],
       ['Bounced or spam before', 'An earlier government email to them bounced or was reported as spam.'],
@@ -127,7 +121,7 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
               <>from {review.filename}</>
             )}{' '}
             <Button asChild variant="link" className="h-auto p-0 align-baseline">
-              <Link to={{ hash: singpass ? 'private' : 'upload' }}>{singpass ? 'Upload again' : 'Change recipients'}</Link>
+              <Link to={{ hash: 'upload' }}>Change recipients</Link>
             </Button>
           </p>
         </div>
@@ -157,12 +151,6 @@ export function ReviewPanel({ open, onClose }: { open: boolean; onClose: () => v
               </tbody>
             </table>
           </div>
-          {singpass && leftOut > 0 && (
-            <p className="m-0">
-              <a href={download('not_sent')}>Download the {n(leftOut)} {leftOut === 1 ? 'row' : 'rows'} (CSV)</a>
-              <span className="block text-sm text-muted-foreground">Row number, email and reason only. No NRICs, FINs or messages.</span>
-            </p>
-          )}
           {showInvalid && counts.invalid > 0 && <InvalidRows id="invalid-rows" rows={review.invalidRows} total={counts.invalid} href={download('invalid')} />}
           {list && (
             <p className="flex items-start gap-2 rounded-lg bg-accent px-4 py-3 text-primary">

@@ -1,8 +1,7 @@
 # Accessibility: meeting WCAG 2.2 AA (UX-5)
 
 Owner: ux-designer. Status: draft.
-Target: **WCAG 2.2 Level AA** for every officer page and both citizen pages (unsubscribe,
-protected email). Inputs: `components.md` (patterns P-1 to P-10), the three wireframes,
+Target: **WCAG 2.2 Level AA** for every officer page and the citizen unsubscribe page. Inputs: `components.md` (patterns P-1 to P-10), the three wireframes,
 `legacy-screen-audit.md` §4.5.
 
 Legacy citations are written as full paths from the repo root (`legacy/...`).
@@ -86,7 +85,7 @@ listed (for example audio or video) don't apply to Postwoman's UI.
 | 3.3.3 Error suggestion | Say how to fix | Every upload error states the fix (wireframe 02, frame 4). |
 | 3.3.4 Error prevention (legal, financial, data) | Reversible, checked or confirmed | Sending to citizens can't be undone. Review step + confirm dialog with the full summary (D-009), cancel schedule, stop sending (D-022). Deletes are confirmed and named. |
 | **3.3.7 Redundant entry** (new in 2.2) | Don't make people re-enter | The test send address is prefilled with the officer's email and remembered per officer. Recipients uploaded once can be saved as a mailing list and reused. Re-uploading a fixed file keeps the list name and settings. |
-| **3.3.8 Accessible authentication (minimum)** (new in 2.2) | No cognitive test to sign in | Email OTP: the field allows paste and `autocomplete="one-time-code"`; no CAPTCHA puzzles. Citizen protected-email page: password field allows paste and password managers, so the citizen can paste the password they received by the separate channel (D-023) rather than retype it. |
+| **3.3.8 Accessible authentication (minimum)** (new in 2.2) | No cognitive test to sign in | Email OTP: the field allows paste and `autocomplete="one-time-code"`; no CAPTCHA puzzles. |
 
 ### Robust
 
@@ -261,13 +260,6 @@ Citizens reach these from email clients on phones, often with large text setting
 - **Unsubscribe:** one heading naming the sender and list, one button. The reason is optional and
   asked after unsubscribing (journeys.md J11). Works at 320 px and 400% zoom. No JavaScript
   needed for the core action (a form POST), so it works in locked-down browsers.
-- **Protected email:** labelled password field, Show password toggle,
-  errors in text ("That password didn't work. You have 3 more tries before this message is
-  locked for 15 minutes."). The lockout (5 tries, 15 minutes, D-023) is stated as a clock time
-  in SGT, not a countdown. A lockout isn't a limit on how long the citizen has to act, so 2.2.1
-  doesn't apply, but the time must still be stated plainly.
-  Decrypted content is rendered with the editor's semantic HTML (headings, lists, tables with
-  headers).
 - **Emails themselves** (F-24, S-034, `mockups/email.html`): the email theme uses real text (not
   images of text), `lang="en"`, `role="article"` with `aria-roledescription="email"` labelled by
   the subject, layout tables with `role="presentation"`, logical heading order, a decorative

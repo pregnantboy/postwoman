@@ -45,7 +45,7 @@ async function page7(page: Page, run: CampaignRunStatus) {
   await page.route('/api/campaigns/7', (r) =>
     r.fulfill({
       json: {
-        id: 7, name: 'Flu jab reminder, Oct 2026', kind: 'standard', status: 'sending', version: 2, updatedAt: iso(T0),
+        id: 7, name: 'Flu jab reminder, Oct 2026', status: 'sending', version: 2, updatedAt: iso(T0),
         message: { fromName: 'Ministry of Health', subject: 'Your free flu jab is ready', previewText: null, bodyHtml: '<p>Dear Tan Ah Kow,</p>', replyTo: null },
         sender: { address: 'info@mail.postman.gov.sg', via: 'via Postman' }, officerEmail: 'officer@example.gov.sg',
         lastTest: { status: 'none', sentAt: null, to: [], rowNo: null },

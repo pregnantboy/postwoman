@@ -55,33 +55,8 @@ describe('loadConfig', () => {
     ['worker-send', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, FILES_PUBLIC_ORIGIN'],
     ['worker-jobs', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, MAIL_FROM, RECIPIENT_ALLOWLIST, SES_CONFIGURATION_SET_TRACKING, SES_CONFIGURATION_SET_NO_TRACKING, APP_ORIGIN, GUIDE_URL, UNSUBSCRIBE_TOKEN_KEYS, SES_EVENTS_QUEUE_URL, SCAN_RESULTS_QUEUE_URL, FILES_PUBLIC_ORIGIN'],
     ['migrate', 'DB_SSL_ROOT_CERT, DB_OPTIONS'],
-    ['unlock', 'DB_SSL_ROOT_CERT, DB_OPTIONS, REDIS_URL, APP_ORIGIN, CONTACT_URL, TERMS_URL, PRIVACY_URL, TRUST_PROXY_HOPS, SINGPASS_VERIFIED_EMAIL, SINGPASS_ISSUER, SINGPASS_CLIENT_ID, SINGPASS_CLIENT_JWKS, SINGPASS_ENV, KMS_CANARY_BLOB, CITIZEN_SESSION_KEY, FILES_PUBLIC_ORIGIN'],
   ] as const)('production %s needs only its own keys: %s', (service, keys) => {
     expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL }, service)).toThrow(`Invalid config: ${keys}`);
-  });
-
-  it('production unlock refuses the fake KMS, the fake Singpass rewrite and local keys; the api refuses serving unlock (S-146)', () => {
-    const unlock = {
-      NODE_ENV: 'production', DATABASE_URL, DB_SSL_ROOT_CERT: '/ca.pem', DB_OPTIONS: '-c statement_timeout=30s', REDIS_URL: 'rediss://app:pw@r:6379',
-      APP_ORIGIN: 'https://postman.gov.sg', CONTACT_URL: 'https://go.gov.sg/postman-contact-us', TERMS_URL: 'https://go.gov.sg/t', PRIVACY_URL: 'https://go.gov.sg/p', TRUST_PROXY_HOPS: '1',
-      KMS_MSG_KEY_ARN: 'arn:aws:kms:ap-southeast-1:444455556666:alias/pw-prod-msg', KMS_MAC_KEYS: '1=arn:aws:kms:ap-southeast-1:444455556666:alias/pw-prod-nric-mac',
-      SINGPASS_ISSUER: 'https://id.singpass.gov.sg/fapi', SINGPASS_CLIENT_ID: 'abc', SINGPASS_CLIENT_JWKS: '{"keys":[]}', SINGPASS_ENV: 'production',
-      CITIZEN_SESSION_KEY: Buffer.alloc(32, 9).toString('base64'), FILES_PUBLIC_ORIGIN: 'https://files.postman.gov.sg', KMS_CANARY_BLOB: 'AQID',
-      SINGPASS_VERIFIED_EMAIL: 'true',
-    };
-    expect(loadConfig(unlock, 'unlock').SINGPASS_ENV).toBe('production');
-    // unlock exists only for Singpass-verified email (S-158).
-    expect(() => loadConfig({ ...unlock, SINGPASS_VERIFIED_EMAIL: 'false' }, 'unlock')).toThrow(/^Invalid config: SINGPASS_VERIFIED_EMAIL$/);
-    for (const [key, value] of [
-      ['KMS_ENDPOINT', 'http://kms:8007'],
-      ['KMS_MSG_KEY_ARN', 'arn:aws:kms:ap-southeast-1:000000000000:alias/pw-local-msg'],
-      ['KMS_MAC_KEYS', '1=arn:aws:kms:ap-southeast-1:000000000000:alias/pw-local-nric-mac'],
-      ['SINGPASS_FETCH_REWRITE', 'http://localhost:8006=http://fake-singpass:8006'],
-      ['SINGPASS_ISSUER', 'http://localhost:8006'],
-    ] as const) {
-      expect(() => loadConfig({ ...unlock, [key]: value }, 'unlock'), key).toThrow(`Invalid config: ${key}`);
-    }
-    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL, UNLOCK_IN_API: 'true' }, 'api')).toThrow(/UNLOCK_IN_API/);
   });
 
   it('production worker and migrate boot without the api-only keys', () => {
@@ -100,26 +75,11 @@ describe('loadConfig', () => {
       UNSUBSCRIBE_TOKEN_KEYS: KEYS, // every campaign email's link (S-070)
       SCAN_RESULTS_QUEUE_URL: 'https://sqs.ap-southeast-1.amazonaws.com/111122223333/scan-results', // D-163
       FILES_PUBLIC_ORIGIN: 'https://files.postwoman.postman.gov.sg',
-      // Singpass-verified imports (ADR 0006 §5): the key account's ARNs, never the fake KMS's.
-      KMS_MSG_KEY_ARN: 'arn:aws:kms:ap-southeast-1:444455556666:alias/pw-staging-msg',
-      KMS_MAC_KEYS: '1=arn:aws:kms:ap-southeast-1:444455556666:alias/pw-staging-nric-mac',
     };
     // The fake scanner is local only (infra.md §1.5 item 4).
     expect(() => loadConfig({ ...worker, SCANNER: 'fake' }, 'worker-jobs')).toThrow('Invalid config: SCANNER');
     // ElasticMQ is local only (IE-25).
     expect(() => loadConfig({ ...worker, SQS_ENDPOINT: 'http://sqs:9324' }, 'worker-jobs')).toThrow('Invalid config: SQS_ENDPOINT');
-    // worker-send never reaches KMS: it starts without the key ARNs (SA-73 P0-2, D-217). worker-jobs and a local `all`
-    // (both roles) need them only with Singpass-verified email on (S-158).
-    const noKeys: Record<string, string> = { ...worker };
-    delete noKeys.KMS_MSG_KEY_ARN;
-    delete noKeys.KMS_MAC_KEYS;
-    expect(loadConfig(noKeys, 'worker-send').KMS_MSG_KEY_ARN).toMatch(/:000000000000:/);
-    expect(loadConfig(noKeys, 'worker-jobs').SINGPASS_VERIFIED_EMAIL).toBe(false);
-    const on = { ...noKeys, SINGPASS_VERIFIED_EMAIL: 'true' };
-    expect(loadConfig(on, 'worker-send').SINGPASS_VERIFIED_EMAIL).toBe(true);
-    expect(() => loadConfig(on, 'worker-jobs')).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
-    expect(() => loadConfig(on, ['worker-send', 'worker-jobs'])).toThrow(/^Invalid config: KMS_MSG_KEY_ARN, KMS_MAC_KEYS$/);
-    expect(loadConfig({ ...worker, SINGPASS_VERIFIED_EMAIL: 'true' }, 'worker-jobs').SINGPASS_VERIFIED_EMAIL).toBe(true);
     expect(loadConfig(worker, ['worker-send', 'worker-jobs'])).toMatchObject({ REDIS_URL: 'rediss://app:pw@r:6379', RECIPIENT_ALLOWLIST: { exact: [], domains: ['simulator.amazonses.com'] } });
   });
 
@@ -180,8 +140,6 @@ describe('loadConfig', () => {
     }
     // Nor the fake SES (D-082).
     expect(() => loadConfig({ ...prod, SES_ENDPOINT: 'http://ses:8005' })).toThrow('Invalid config: SES_ENDPOINT');
-    // Nor the fake KMS (ADR 0006 §9a).
-    expect(() => loadConfig({ ...prod, KMS_ENDPOINT: 'http://kms:8007' })).toThrow('Invalid config: KMS_ENDPOINT');
   });
 
   // D-101 (1): required in every AWS environment, `*` is everyone (null), unset locally is everyone.
@@ -238,7 +196,7 @@ describe('DEMO_MODE (S-160)', () => {
   };
   const services = ['api', 'worker-send', 'worker-jobs'] as const;
 
-  it('the demo env from SA-72 §7 starts every demo service, with no KMS or Singpass settings', () => {
+  it('the demo env from SA-72 §7 starts every demo service', () => {
     for (const s of services) expect(loadConfig(demo, s).DEMO_MODE, s).toBe(true);
     expect(loadConfig(demo, ['worker-send', 'worker-jobs']).SCANNER).toBe('fake');
     expect(loadConfig({ ...demo, DATABASE_URL }, 'migrate').DEMO_MODE).toBe(true);
@@ -284,7 +242,7 @@ describe('DEMO_MODE (S-160)', () => {
     expect(() => loadConfig({ DATABASE_URL, MIGRATOR_DATABASE_URL: `${MIGRATOR_DATABASE_URL}?sslmode=disable` })).toThrow(/^Invalid config: MIGRATOR_DATABASE_URL$/);
   });
 
-  it('refuses on ECS, without VERCEL_REGION, or with Singpass-verified email on, in development too', () => {
+  it('refuses on ECS or without VERCEL_REGION, in development too', () => {
     for (const NODE_ENV of ['production', 'development']) {
       const base = { ...demo, NODE_ENV };
       expect(() => loadConfig({ ...base, ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc' }, 'api')).toThrow(/^Invalid config: ECS_CONTAINER_METADATA_URI_V4$/);
@@ -294,9 +252,8 @@ describe('DEMO_MODE (S-160)', () => {
       const railway: Record<string, string> = { ...base, RAILWAY_REPLICA_REGION: 'asia-southeast1-eqsg3a' };
       delete railway.VERCEL_REGION;
       expect(() => loadConfig(railway, 'api')).toThrow(/^Invalid config: VERCEL_REGION$/);
-      expect(() => loadConfig({ ...base, SINGPASS_VERIFIED_EMAIL: 'true' }, 'api')).toThrow(/^Invalid config: SINGPASS_VERIFIED_EMAIL$/);
     }
     // Off, none of the guards applies: production on ECS is the normal case.
-    expect(loadConfig({ DATABASE_URL, ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc', SINGPASS_VERIFIED_EMAIL: 'true' }).DEMO_MODE).toBe(false);
+    expect(loadConfig({ DATABASE_URL, ECS_CONTAINER_METADATA_URI_V4: 'http://169.254.170.2/v4/abc' }).DEMO_MODE).toBe(false);
   });
 });

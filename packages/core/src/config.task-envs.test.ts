@@ -19,7 +19,6 @@ const contract = JSON.parse(readFileSync(new URL('../fixtures/ecs-task-envs.json
 function servicesOf(command: string[]): Service[] {
   const [, script, ...args] = command;
   if (!command.length || script === 'apps/api/dist/main.js') return ['api'];
-  if (script === 'apps/api/dist/unlock-main.js') return ['unlock'];
   if (script === 'packages/core/dist/db/migrate.js') return ['migrate'];
   if (script === 'apps/worker/dist/main.js') {
     const role = args.find((a) => a.startsWith('--role='))?.slice('--role='.length) ?? 'all';
@@ -37,8 +36,6 @@ const SECRETS: Record<string, string> = {
   REDIS_URL: 'rediss://app:pw@redis.example:6379',
   UNSUBSCRIBE_TOKEN_KEYS: `1:${KEY32}`,
   OTP_HMAC_KEY: 'x'.repeat(32),
-  SINGPASS_CLIENT_JWKS: '{"keys":[]}',
-  CITIZEN_SESSION_KEY: KEY32,
 };
 
 
@@ -57,9 +54,7 @@ describe(`ECS task envs (${contract.source})`, () => {
   const tasks = Object.entries(contract.stacks).flatMap(([stack, byTask]) => Object.entries(byTask).map(([name, task]) => ({ stack, name, task })));
 
   it('lists every stack and task', () => {
-    // prod-singpass: prod with singpassVerifiedEmail on, the only stack with unlock (infra-expert, FE-150).
-    expect(Object.keys(contract.stacks).sort()).toEqual(['dev', 'prod', 'prod-singpass', 'staging']);
-    expect(Object.keys(contract.stacks['prod-singpass']!)).toContain('unlock');
+    expect(Object.keys(contract.stacks).sort()).toEqual(['dev', 'prod', 'staging']);
     for (const byTask of Object.values(contract.stacks)) expect(Object.keys(byTask)).toEqual(expect.arrayContaining(['api', 'worker-send', 'worker-jobs', 'migrate']));
   });
 
@@ -68,16 +63,6 @@ describe(`ECS task envs (${contract.source})`, () => {
     expect(missing, 'secrets with no dummy value in this test').toEqual([]);
     const env = { NODE_ENV: 'production', ...task.env, ...Object.fromEntries(task.secrets.map((s) => [s, SECRETS[s]!])) };
     expect(refused(env, servicesOf(task.command))).toEqual([]);
-  });
-
-  // S-158: the app's switch matches the stack's. A stack with unlock has Singpass-verified email on, so the officer app and
-  // worker-jobs must have it on too; a stack without unlock has it off everywhere.
-  it.each(Object.entries(contract.stacks))('%s: SINGPASS_VERIFIED_EMAIL is the same on every task, and on only with unlock', (_stack, byTask) => {
-    const on = 'unlock' in byTask;
-    for (const [name, task] of Object.entries(byTask)) {
-      if (name === 'migrate') continue; // migrate reads no feature switch
-      expect(task.env.SINGPASS_VERIFIED_EMAIL === 'true', name).toBe(on);
-    }
   });
 
   // SA-72 §5.1: the demo's switch is never set in AWS (infra.md §13; postwoman-infra has the same test).

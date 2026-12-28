@@ -837,7 +837,7 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 |---|---|---|
 | 1 | Send summary in hint colour; no Replies go to or Last test; weightless irreversibility line | Fixed: the sheet's facts in ink, described by `aria-describedby`; the envelope's count largest; Replies go to and Last test present; the line in 600 beside Send (FE-69) |
 | 2 | "Sent" looks like success with problems | Fixed: the warning "Sent with problems" postmark and list chip per D-110 (3a); below the threshold "Sent" with the problem sentence (D-111 (6)); complaints named (FE-70) |
-| 3 | Unbuilt "Password-protected email" selectable | Ruled out: hidden until J6 (D-110 (3b)) |
+| 3 | Unbuilt "Password-protected email" selectable | Ruled out: hidden (D-110 (3b)), then dropped (D-241) |
 | 4 | Two "Send a test", dead Schedule, pencil on the Draft badge | Fixed: one Send a test in the Test part; Schedule hidden until S-054 (D-110 (3b)); the stamp has no pencil |
 | 5 | Preview and test don't share a row; "Send test" stays primary after success | Fixed: the Test part names the previewed row and the dialog opens on it; Done becomes primary after success (FE-68) |
 | m | No SGT on Saved and Draft created | Fixed: every time says SGT |
