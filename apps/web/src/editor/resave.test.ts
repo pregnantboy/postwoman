@@ -58,7 +58,7 @@ describe('re-save is stable (A7)', () => {
       // ...and took out nothing that matters (same elements, attributes, text and styles).
       expect(canonical(once)).toBe(canonical(unsanitised(html)));
       expect(words(once)).toBe(words(html));
-    });
+    }, 20_000); // the 20x20 table takes 3 to 5 s on a CI runner
   }
 });
 

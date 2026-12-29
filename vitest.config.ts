@@ -33,6 +33,7 @@ export default defineConfig({
           name: 'int',
           env,
           include: ['{apps,packages}/**/*.int.test.ts'],
+          globalSetup: ['./packages/testkit/src/build-postgres.ts'],
           exclude: ['**/node_modules/**', '**/dist/**'],
           testTimeout: 120_000,
           hookTimeout: 120_000,
