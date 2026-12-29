@@ -490,8 +490,10 @@ instant), active (1 px below rest), unavailable, loading, error and success wher
 | hold | Sent, and only when all is well: he laughs; head and hands only |
 | hero; lost; puzzled | the sign-in stamp; Something went wrong and session check failed; Page not found |
 
-- All of it is decorative: `alt=""` or `aria-hidden`, no pointer events. Only ride-loop moves in the app (D-198 to D-200), with
+- All of it is decorative: `alt=""` or `aria-hidden`, no pointer events. Only ride-loop loops in the app (D-198 to D-200), with
   Pause and a still twin through `<picture>`. The landing page's own art is under Landing page. When room runs out the art shrinks or goes before the words or controls do.
+- **Poses on a tab** (lean, parcel, index, computer) change from one to the next (Motion). Draw a new one on the shared
+  figure: the same body, head and arm joints, in the same units. `move.test.ts` checks this.
 
 ### Compose window (D-119, D-120; UX-46)
 Every state below is drawn in `campaign-v4.html#<state>` with renders in `shots/campaign-v4-<state>-{1280,320}.jpg`.
@@ -866,13 +868,23 @@ park him at the right. On Sent the full bar is card inside a
 dark green track (`--cut`, 3 px all round), because navy does not show on green and the track shows where full is.
 
 ### Motion
-CSS only: `transform` and `opacity`, plus colour transitions (background, border and text colour) on controls
+CSS only, except the postie's change of pose (below): `transform` and `opacity`, plus colour transitions (background, border and text colour) on controls
 (D-115 (4)), and the primary button's edge, a `box-shadow` with its own 150 ms and 60 ms (D-237). `--dur-micro` 120 ms for hover and press, `--dur-short` 220 ms for the sheet entering (opacity plus 8 px
 rise), `--ease-paper`. Under `prefers-reduced-motion: reduce` every transition is 0.01 ms
 at the token level. Counts and progress never animate. No transition delays a focus move the tests pin (Go back on
 open, the alert on failure, `#run-h` after Send). No blur.
-Three additions: the primary button's cut-card hover (D-237, Buttons), the rider, whose `left` eases over `--dur-short` as the
-value changes (D-230), and the landing page's waving postie (D-235).
+Four additions: the primary button's cut-card hover (D-237, Buttons), the rider, whose `left` eases over `--dur-short` as the
+value changes (D-230), the landing page's waving postie (D-235), and the postie's change of pose between tabs.
+
+**Change of pose** (`src/postie/`). Between Campaigns, Mailing lists and API keys the postie moves to the next tab's
+drawing over 500 ms. This is longer than `--dur-short` and driven by script, because the parts of two drawings slide
+into each other.
+- His head turns and his arms swing. The furniture (drawer, computer, parcel) slides behind the field's edge.
+- Where the two places share no edge (a full empty page to or from one with rows, or a phone), he ducks and pops up
+  instead, also 500 ms in total.
+- Reduced motion: he doesn't move. He is simply there in the new pose.
+- It never holds up the page. If the drawings aren't ready he is simply there, and a tab waits no longer than the
+  400 ms cap in `warm.ts`.
 
 ## Citizen email (S-034, UX-53, D-136; `packages/templating/src/theme/index.ts`)
 
@@ -938,5 +950,5 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 - **Don't** let the postie laugh at a problem, or let art push a control out of view.
 - **Don't** add a second font family or any mono font file. Use system mono if code ever needs one.
 - **Don't** animate counts. Animate only `transform` and `opacity`, plus colour on controls and the primary button's edge
-  (and the rider's `left`).
+  (and the rider's `left`, and the postie's shapes as he changes pose).
 - **Don't** show the gov.sg masthead on signed-in officer screens.

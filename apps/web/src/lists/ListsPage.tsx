@@ -21,7 +21,7 @@ import './rows.css';
 // route (IE-55): nothing here is imported by the home page. Officer-owned lists only (Q-008a).
 
 /** Drawn on this page; warm.ts gets it with the chunk. */
-export const art = [index];
+export const art = { index };
 
 /** "Recipients 4,812" where the rows stack under 64rem and there are no column heads (D-117 (2)). */
 const Prefix = ({ children }: { children: string }) => <span className="text-muted-foreground lg:hidden">{children}</span>;
@@ -202,7 +202,8 @@ export function ListsPage() {
       full={firstUse}
       tools={tools}
       note={note}
-      postie={<img src={index} alt="" decoding="sync" className={cn('postie', !firstUse && 'postie--index')} />}
+      // Its size is known before it loads, so the postie's move has a place to go to.
+      postie={<img src={index} width={234} height={228} alt="" decoding="sync" data-pose="index" className={cn('postie', !firstUse && 'postie--index')} />}
     >
       {body}
       <NameDialog

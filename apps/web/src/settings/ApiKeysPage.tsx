@@ -25,7 +25,7 @@ import { day, expiringSoon, expiry, lastUsed, lastUsedSentence, parseContacts } 
 // The whole key lives only in the copy-once dialog's state and is dropped on Done (L19): no cache, no store.
 
 /** Drawn on this page (rows.css); warm.ts gets it with the chunk. */
-export const art = [computer];
+export const art = { computer };
 
 type Dialog = { kind: 'create' } | { kind: 'edit'; key: ApiKey } | { kind: 'created'; key: CreatedApiKey } | { kind: 'delete'; key: ApiKey } | null;
 
@@ -222,7 +222,7 @@ function ApiKeysPage() {
             )}
           </>
         }
-        postie={<i className="postie postie--computer" />}
+        postie={<i data-pose="computer" className="postie postie--computer" />}
       >
         {body}
       </Page>
