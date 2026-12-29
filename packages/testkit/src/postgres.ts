@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { GenericContainer } from 'testcontainers';
 import pg from 'pg';
 import type { TestCerts } from './tls.js';
 
-const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
-const IMAGE = 'postwoman-postgres:test';
+export const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
+export const IMAGE = 'postwoman-postgres:test';
 
 export interface TestPostgres {
   container: StartedPostgreSqlContainer;
@@ -22,10 +21,10 @@ export interface TestPostgres {
 /**
  * Postgres 17 + pg_partman from docker/postgres (the compose image), set up exactly as compose
  * does it, as the superuser: local-users.sql, then the pg-partman.sql the human runs in AWS (D-050).
+ * The image is built once per run, by build-postgres.ts.
  * With `tls`, the server accepts TLS connections only, as Aurora with `rds.force_ssl=1` does (S-007).
  */
 export async function startPostgres({ tls }: { tls?: TestCerts } = {}): Promise<TestPostgres> {
-  await GenericContainer.fromDockerfile(repo('docker/postgres')).build(IMAGE, { deleteOnExit: false });
   let builder = new PostgreSqlContainer(IMAGE).withDatabase('postwoman').withUsername('postgres').withPassword('postgres');
   if (tls) {
     builder = builder

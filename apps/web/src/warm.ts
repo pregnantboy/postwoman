@@ -35,13 +35,20 @@ const TABS = {
 };
 export type Tab = keyof typeof TABS;
 
+/** The tab's pictures, and the postie's move to them from the tab we're on. */
+async function drawings(tab: Tab) {
+  const [{ art }, here, { ready }] = await Promise.all([TABS[tab].art(), TABS[location.pathname as Tab]?.art(), import('./postie/move.js')]);
+  await Promise.all(Object.values(art).map(picture));
+  await ready({ ...here?.art, ...art });
+}
+
 const coming = new Map<Tab, Promise<unknown>>();
 
 /** Get a tab ready. A failure is left to the page, which asks again and shows its own error. */
 export function warm(tab: Tab): void {
   if (coming.has(tab)) return;
-  const { data, art } = TABS[tab];
-  const all = Promise.allSettled([art().then((m) => Promise.all(m.art.map(picture))), kept.has(data) ? null : load(data)]);
+  const { data } = TABS[tab];
+  const all = Promise.allSettled([drawings(tab), kept.has(data) ? null : load(data)]);
   coming.set(tab, all);
   void all.then(() => coming.delete(tab));
 }

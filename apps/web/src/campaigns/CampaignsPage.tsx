@@ -386,7 +386,7 @@ export function CampaignsPage() {
       tools={tools}
       note={note}
       // With no results there is no table to lean on, so he stands on the field's own edge (and goes when it's narrow).
-      postie={<i className={cn('postie', firstUse ? 'postie--parcel' : 'postie--lean', noMatch && '-bottom-10 max-[52rem]:hidden')} />}
+      postie={<i data-pose={firstUse ? 'parcel' : 'lean'} className={cn('postie', firstUse ? 'postie--parcel' : 'postie--lean', noMatch && '-bottom-10 max-[52rem]:hidden')} />}
     >
       {results}
       <CreateCampaignDialog

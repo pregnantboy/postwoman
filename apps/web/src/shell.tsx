@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { api } from './api.js';
 import { SignedInContext } from './auth/RequireSession.js';
@@ -6,6 +6,7 @@ import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { BuildingIcon, ChevronDownIcon, InfoIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import { useSiteLinks } from './contact.js';
+import { arrive, leave, settle } from './postie/stage.js';
 import { warm, type Tab } from './warm.js';
 import logo from './assets/logo/logo.svg?url';
 import logoWhite from './assets/logo/logo-white.svg?url';
@@ -237,7 +238,8 @@ export type Field = 'marigold' | 'leaf' | 'sky' | 'coral' | 'green';
  * page's one primary action, beside the heading.
  *
  * `field` puts all of that on a full-width coloured field, with `tools` and `note` (the line just above the content)
- * under it and `postie` (an `<img alt="" className="postie">`) standing where the content starts. The content climbs onto the
+ * under it and `postie` (an `<img alt="" className="postie">`) standing where the content starts; with a `data-pose` he
+ * moves from one page's pose to the next (postie/). The content climbs onto the
  * field by `--over`, set in `className`. `full`: the field fills the screen and holds the content too (empty states).
  * `bare`: `main` holds only the children, edge to edge.
  */
@@ -270,6 +272,18 @@ export function Page({
 }) {
   const signedIn = useContext(SignedInContext);
   const { pathname } = useLocation();
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const page = root.current!;
+    arrive(page);
+    return () => leave(page);
+  }, []);
+  // The answer came and he stands elsewhere now.
+  const wasFull = useRef(full);
+  useLayoutEffect(() => {
+    if (wasFull.current !== full) settle();
+    wasFull.current = full;
+  }, [full]);
   const head = heading !== null && (
     <div className={field ? 'flex flex-wrap items-center gap-x-10 gap-y-4' : 'mb-6 flex flex-wrap items-center justify-between gap-4'}>
       <PageHeading className={field && 'text-hero'}>{heading}</PageHeading>
@@ -319,6 +333,7 @@ export function Page({
   return (
     // Signed out, and with `full`, the page is at least the window's height and `main` takes what the bar leaves.
     <div
+      ref={root}
       data-field={field ?? (pathname.startsWith('/lists') ? 'leaf' : pathname.startsWith('/settings') ? 'sky' : 'marigold')}
       className={cn(full ? 'flex min-h-dvh flex-col [&>main]:flex [&>main]:flex-1' : !signedIn && 'grid min-h-dvh grid-rows-[auto_1fr]', className)}
     >

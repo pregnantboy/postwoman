@@ -137,3 +137,64 @@ test('a campaign section takes focus without a ring, by click or by keyboard', a
   await page.locator('#sec-message').evaluate((e: HTMLElement) => e.focus());
   expect(await page.locator('#sec-message').evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('none');
 });
+
+// The postie changes pose between tabs (src/postie/move.ts).
+const moving = (page: Page) => page.locator('[data-postie-move]');
+/** Counts the overlays ever added, and what they were. */
+const watchMoves = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { moves: string[] };
+    w.moves = [];
+    new MutationObserver((all) => {
+      for (const m of all) for (const n of m.addedNodes) if (n instanceof Element && n.hasAttribute('data-postie-move')) w.moves.push(n.tagName.toLowerCase());
+    }).observe(document.body, { childList: true });
+  });
+const moves = (page: Page) => page.evaluate(() => (window as unknown as { moves: string[] }).moves);
+const still = async (page: Page) => {
+  await expect(moving(page)).toHaveCount(0);
+  await expect(page.locator('[data-pose]')).toBeVisible();
+};
+
+test('between two pages alike the postie changes pose; between a full and a small one he ducks', async ({ page }) => {
+  await app(page, { lists: [] });
+  await page.goto('/campaigns');
+  await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
+  await watchMoves(page);
+  await tab(page, 'Mailing lists').click();
+  await expect(page.locator('[data-pose="index"]')).toBeAttached();
+  await still(page);
+  expect(await moves(page)).toEqual(['svg']);
+  await tab(page, 'API keys').click();
+  await expect(page.locator('[data-pose="computer"]')).toBeAttached();
+  await still(page);
+  await page.goBack();
+  await expect(page.locator('[data-pose="index"]')).toBeAttached();
+  await still(page);
+  expect(await moves(page)).toEqual(['svg', 'svg', 'svg']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a full page to rows: he ducks, and quick clicks leave nothing behind', async ({ page }) => {
+  await app(page);
+  await page.goto('/campaigns');
+  await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
+  await watchMoves(page);
+  await tab(page, 'Mailing lists').click();
+  await expect(page.getByRole('row', { name: /Flu jab reminders/ })).toBeVisible();
+  await still(page);
+  expect(await moves(page)).toEqual(['div', 'div']);
+  for (const name of ['API keys', 'Campaigns', 'Mailing lists', 'Campaigns', 'API keys']) await tab(page, name).click();
+  await expect(page.getByRole('heading', { name: 'No API keys yet' })).toBeVisible();
+  await still(page);
+});
+
+test('with reduced motion the postie does not move', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await app(page, { lists: [] });
+  await page.goto('/campaigns');
+  await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
+  await watchMoves(page);
+  await tab(page, 'Mailing lists').click();
+  await expect(page.locator('[data-pose="index"]')).toBeVisible();
+  expect(await moves(page)).toEqual([]);
+});
