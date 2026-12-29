@@ -155,37 +155,77 @@ const still = async (page: Page) => {
   await expect(page.locator('[data-pose]')).toBeVisible();
 };
 
-test('between two pages alike the postie changes pose; between a full and a small one he ducks', async ({ page }) => {
-  await app(page, { lists: [] });
-  await page.goto('/campaigns');
-  await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
-  await watchMoves(page);
-  await tab(page, 'Mailing lists').click();
-  await expect(page.locator('[data-pose="index"]')).toBeAttached();
-  await still(page);
-  expect(await moves(page)).toEqual(['svg']);
-  await tab(page, 'API keys').click();
-  await expect(page.locator('[data-pose="computer"]')).toBeAttached();
-  await still(page);
-  await page.goBack();
-  await expect(page.locator('[data-pose="index"]')).toBeAttached();
-  await still(page);
-  expect(await moves(page)).toEqual(['svg', 'svg', 'svg']);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
+/** The picture's height on every frame of the next move: he must never be gone, or jump. */
+const watchHim = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { him: { y: number; seen: boolean }[] };
+    w.him = [];
+    const look = () => {
+      const moving_ = document.querySelector('[data-postie-move] > g');
+      const m = moving_ && new DOMMatrix(getComputedStyle(moving_).transform);
+      const still_ = document.querySelector<HTMLElement>('[data-pose]');
+      const r = still_?.getBoundingClientRect();
+      w.him.push({ y: m ? m.f : r!.bottom + scrollY, seen: !!m || (!!still_ && getComputedStyle(still_).visibility === 'visible') });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+const him = (page: Page) => page.evaluate(() => (window as unknown as { him: { y: number; seen: boolean }[] }).him);
 
-test('a full page to rows: he ducks, and quick clicks leave nothing behind', async ({ page }) => {
+for (const [name, lists] of [['two full pages', []], ['a full page and rows', [LIST]]] as const) {
+  test(`the postie goes from one place to the other in one move: ${name}`, async ({ page }) => {
+    await app(page, { lists: [...lists] });
+    await page.goto('/campaigns');
+    await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
+    await watchMoves(page);
+    await watchHim(page);
+    await tab(page, 'Mailing lists').click();
+    await expect(page.locator('[data-pose="index"]')).toBeAttached();
+    await still(page);
+    expect(await moves(page)).toEqual(['svg']);
+    await page.goBack();
+    await expect(page.locator('[data-pose="parcel"]')).toBeAttached();
+    await still(page);
+    expect(await moves(page)).toEqual(['svg', 'svg']);
+    const seen = await him(page);
+    expect(seen.every((f) => f.seen)).toBe(true);
+    // Down the page or up it, never past either place and back.
+    const turns = seen.map((f, i) => (i ? Math.sign(Math.round(f.y - seen[i - 1]!.y)) : 0)).filter((d, i, all) => d && d !== all.slice(0, i).findLast(Boolean));
+    expect(turns.length).toBeLessThanOrEqual(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test('clicked back half way, he turns round where he is; quick clicks leave nothing behind', async ({ page }) => {
   await app(page);
   await page.goto('/campaigns');
   await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
-  await watchMoves(page);
   await tab(page, 'Mailing lists').click();
-  await expect(page.getByRole('row', { name: /Flu jab reminders/ })).toBeVisible();
+  await expect(page.locator('[data-pose="index"]')).toBeAttached();
   await still(page);
-  expect(await moves(page)).toEqual(['div', 'div']);
+  await watchMoves(page);
+  await tab(page, 'Campaigns').click();
+  await expect(moving(page)).toHaveCount(1);
+  await tab(page, 'Mailing lists').click();
+  await expect(page.locator('[data-pose="index"]')).toBeAttached();
+  await still(page);
+  expect(await moves(page)).toEqual(['svg']); // the same move, the other way
   for (const name of ['API keys', 'Campaigns', 'Mailing lists', 'Campaigns', 'API keys']) await tab(page, name).click();
   await expect(page.getByRole('heading', { name: 'No API keys yet' })).toBeVisible();
   await still(page);
+});
+
+test('when a slow answer changes the layout, he goes on to his new place', async ({ page }) => {
+  const state = await app(page, { lists: [] });
+  await page.goto('/campaigns');
+  await expect(page.getByRole('heading', { name: 'No campaigns yet' })).toBeVisible();
+  state.delay = 900;
+  await watchMoves(page);
+  await tab(page, 'Mailing lists').click();
+  await expect(page.getByText('Loading your lists…')).toBeVisible();
+  await expect(page.getByText('Save people you email often as a list')).toBeVisible();
+  await still(page);
+  expect(await moves(page)).toEqual(['svg', 'svg']);
 });
 
 test('with reduced motion the postie does not move', async ({ page }) => {

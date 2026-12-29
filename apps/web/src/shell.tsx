@@ -6,7 +6,7 @@ import { forgetTestAddresses } from './campaigns/testAddresses.js';
 import { clearStoredDrafts } from './campaigns/useDraftSave.js';
 import { BuildingIcon, ChevronDownIcon, InfoIcon, LockIcon, SquareArrowOutUpRightIcon } from 'lucide-react';
 import { useSiteLinks } from './contact.js';
-import { arrive, leave, settle } from './postie/stage.js';
+import { arrive, follow, leave } from './postie/stage.js';
 import { warm, type Tab } from './warm.js';
 import logo from './assets/logo/logo.svg?url';
 import logoWhite from './assets/logo/logo-white.svg?url';
@@ -278,12 +278,11 @@ export function Page({
     arrive(page);
     return () => leave(page);
   }, []);
-  // The answer came and he stands elsewhere now.
   const wasFull = useRef(full);
   useLayoutEffect(() => {
-    if (wasFull.current !== full) settle();
+    follow(root.current!, wasFull.current !== full);
     wasFull.current = full;
-  }, [full]);
+  });
   const head = heading !== null && (
     <div className={field ? 'flex flex-wrap items-center gap-x-10 gap-y-4' : 'mb-6 flex flex-wrap items-center justify-between gap-4'}>
       <PageHeading className={field && 'text-hero'}>{heading}</PageHeading>

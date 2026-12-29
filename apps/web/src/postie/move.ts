@@ -1,16 +1,17 @@
-import { setMover, type Pose, type Spot } from './stage.js';
+import { setMover, type Move, type Pose, type Spot } from './stage.js';
 
-// The postie going from one tab's drawing to the next. Every pose is drawn on the same figure (same body, head and arm
-// joints, in the same units), so a finished drawing comes apart into parts and the numbers between two of them can slide:
-// his head turns, his arms swing, and the furniture goes down or comes up behind the field's edge. The drawings stay
-// files; this reads the ones warm.ts already got. Its own chunk, never in the home JS.
+// The postie going from one tab's drawing to the next, in one go. Every pose is drawn on the same figure (same body, head
+// and arm joints, in the same units), so a finished drawing comes apart into parts and the numbers between two of them can
+// slide: his head turns and his arms swing while he travels and changes size, and the furniture shrinks into his foot or
+// grows from it. The box and the drawer are both boxes he stands in, so one turns into the other. The drawings
+// stay files; this reads the ones warm.ts already got. Its own chunk, never in the home JS.
 
 const MOVE_MS = 500;
+/** How much faster he goes when he is already wanted elsewhere. */
+const HURRY = 3;
 const NS = 'http://www.w3.org/2000/svg';
 
-/** How far down its furniture goes to be out of sight, as a part of the drawing's height. */
-const SINK: Record<Pose, number> = { lean: 0, parcel: 0.56, index: 0.56, computer: 0.86 };
-/** He stands behind these; at the computer he sits in front of the machine and behind the keyboard. */
+/** He stands in these; at the computer he sits in front of the machine and behind the keyboard. */
 const inBox = (pose: Pose) => pose === 'parcel' || pose === 'index';
 
 export interface Parts {
@@ -101,12 +102,17 @@ const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 const NUMBER = /-?\d*\.?\d+/g;
 
+/** A part's flat colour. */
+const rgb = (e: Element) => /^#(..)(..)(..)$/.exec(e.getAttribute('fill') ?? '')?.slice(1).map((c) => parseInt(c, 16));
+
 /** Sets one frame: `t` is eased, `time` isn't. */
 type Frame = (t: number, time: number) => void;
 
 /** One part on its way from `a` to `b`: numbers slide where the two are drawn alike, and what only one has fades. */
 export function between(a: Element, b: Element, frames: Frame[]): Element {
   const out = b.cloneNode(false) as Element;
+  const [dye, dyed] = [rgb(a), rgb(b)];
+  if (dye && dyed) frames.push((t) => out.setAttribute('fill', `rgb(${dye.map((c, i) => Math.round(lerp(c, dyed[i]!, t))).join(' ')})`));
   for (const name of ['d', 'transform', 'cx', 'cy']) {
     const x = a.getAttribute(name);
     const y = b.getAttribute(name);
@@ -138,72 +144,108 @@ export function between(a: Element, b: Element, frames: Frame[]): Element {
   return out;
 }
 
-/** The drawing's own units on the page: `x`, `y` is where its (0, 0) falls. It sits at the middle of its box's foot. */
-function place({ box }: Spot, { viewBox: [vx, vy, vw, vh] }: Parts) {
+/** The drawing on the page: the scale of its units, where its x = 0 falls, and its foot. It sits at the middle of its box's foot. */
+function place({ box, edge }: Spot, { viewBox: [vx, , vw, vh] }: Parts) {
   const scale = Math.min(box.width / vw, box.height / vh);
-  const left = box.left + (box.width - vw * scale) / 2;
-  const top = box.top + box.height - vh * scale;
-  return { scale, left, top, width: vw * scale, height: vh * scale, x: left - vx * scale, y: top - vy * scale };
+  return { scale, x: box.left + (box.width - vw * scale) / 2 - vx * scale, foot: box.top + box.height, edge };
 }
-type Place = ReturnType<typeof place>;
+const footOf = ({ viewBox: [, vy, , vh] }: Parts) => vy + vh;
 
-/** Decoration laid over the page, under any dialog. */
-function overlay<E extends HTMLElement | SVGElement>(el: E, left: number, top: number, width: number, height: number): E {
-  el.setAttribute('aria-hidden', 'true');
-  el.setAttribute('data-postie-move', '');
-  Object.assign(el.style, { position: 'absolute', left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, pointerEvents: 'none', zIndex: '5' });
-  document.body.append(el);
-  return el;
+/** The parts of the box and the drawer, for turning one into the other. */
+export function boxOf(pose: Pose, { back, front }: Parts) {
+  const at = pose === 'parcel' ? 0 : front.length - 5; // the drawer's folders come before its front
+  const [face, shade] = front.slice(at, at + 2) as [Element, Element];
+  const rest = front.slice(at + 2);
+  return {
+    face,
+    shade,
+    /** Its opening, in the drawing's units. */
+    rim: pose === 'parcel' ? 128 : 140,
+    /** Half its width, about the figure's middle. */
+    half: pose === 'parcel' ? 86 : 102,
+    folders: front.slice(0, at),
+    /** The parcel's: what folds away at the rim. */
+    lid: pose === 'parcel' ? { back, front: rest.slice(0, 2) } : { back: [], front: [] },
+    print: pose === 'parcel' ? rest.slice(2) : rest,
+  };
 }
 
-function changePose(from: Spot, to: Spot, a: Parts, b: Parts, done: () => void) {
-  const A = place(from, a);
-  const B = place(to, b);
+/** The whole move as one picture and the frames that draw it. Everything is in the figure's units, from his foot up. */
+export function scene(from: Pose, to: Pose, a: Parts, b: Parts) {
   const frames: Frame[] = [];
   const world = group();
-  const put = (e: Element) => {
-    world.append(e);
-    return e;
-  };
-
-  const furniture = (els: Element[], P: Place, pose: Pose, leaving: boolean) => {
-    if (!els.length) return;
-    const g = put(group(...copies(els)));
-    const sink = SINK[pose] * P.height;
-    frames.push((t) => g.setAttribute('transform', `translate(${P.x} ${P.y + (leaving ? t : 1 - t) * sink}) scale(${P.scale})`));
-  };
-  const fronts = (which: (pose: Pose) => boolean) => {
-    if (which(from.pose)) furniture(a.front, A, from.pose, true);
-    if (which(to.pose)) furniture(b.front, B, to.pose, false);
-  };
-  // From box to box he goes down with one and comes up with the other.
-  const dip = inBox(from.pose) && inBox(to.pose) ? 0.3 * B.height : 0;
-  const ofHim = (e: Element) => {
-    const g = put(group(e));
-    frames.push((t) => {
-      const y = lerp(A.y + a.drop * A.scale, B.y + b.drop * B.scale, t) + Math.sin(t * Math.PI) * dip;
-      g.setAttribute('transform', `translate(${lerp(A.x, B.x, t)} ${y}) scale(${lerp(A.scale, B.scale, t)})`);
-    });
+  const [footA, footB] = [footOf(a), footOf(b)];
+  const put = (els: Element[]) => {
+    const g = group(...els);
+    if (els.length) world.append(g);
     return g;
   };
 
-  furniture(a.back, A, from.pose, true);
-  furniture(b.back, B, to.pose, false);
+  // Grows from his foot, or shrinks into it.
+  const grow = (els: Element[], foot: number, open: (t: number) => number) => {
+    if (!els.length) return;
+    const g = put(copies(els));
+    frames.push((t) => g.setAttribute('transform', `translate(80 0) scale(${open(t).toFixed(4)}) translate(-80 ${-foot})`));
+  };
+  const furniture = (which: (pose: Pose) => boolean, layer: 'back' | 'front') => {
+    if (which(from)) grow(a[layer], footA, (t) => (from === to ? 1 : 1 - t));
+    if (which(to) && from !== to) grow(b[layer], footB, (t) => t);
+  };
+  const ofHim = (e: Element) => {
+    const g = put([e]);
+    frames.push((t) => g.setAttribute('transform', `translate(0 ${lerp(a.drop - footA, b.drop - footB, t)})`));
+    return g;
+  };
+  const fade = (g: Element, shown: (t: number) => number) => frames.push((t) => g.setAttribute('opacity', String(clamp(shown(t)))));
+
+  // From box to box the front changes shape and colour, the lid folds in at the rim, and the folders come up from inside.
+  const boxes = from !== to && inBox(from) && inBox(to) && { a: boxOf(from, a), b: boxOf(to, b) };
+  const lid = (layer: 'back' | 'front') => {
+    if (!boxes) return;
+    const { a: x, b: y } = boxes;
+    const parcel = from === 'parcel' ? x : y;
+    const g = put(copies(parcel.lid[layer]));
+    frames.push((t) => {
+      const rim = lerp(x.rim - footA, y.rim - footB, t);
+      const open = clamp((from === 'parcel' ? 1 - t : t) * 1.6 - 0.6);
+      g.setAttribute('transform', `translate(0 ${rim}) scale(1 ${open.toFixed(4)}) translate(0 ${-parcel.rim})`);
+    });
+  };
+
+  if (boxes) lid('back');
+  else furniture(() => true, 'back');
   const head = group(between(a.head, b.head, frames));
-  const nod = to.pose === 'lean' ? -5 : 5;
+  const nod = from === to ? 0 : to === 'lean' ? -5 : 5;
   frames.push((_, time) => head.setAttribute('transform', `rotate(${Math.sin(time * Math.PI) * nod} 80 92)`));
   const trunk = group(...copies(b.body), head);
   frames.push((t) => trunk.setAttribute('transform', `rotate(${lerp(a.tilt, b.tilt, t)} 80 140)`));
   const him = ofHim(trunk);
-  fronts((pose) => !inBox(pose));
+  if (!boxes) furniture((pose) => !inBox(pose), 'front');
   const left = ofHim(between(a.left, b.left, frames));
-  fronts(inBox);
+  if (boxes) {
+    const { a: x, b: y } = boxes;
+    const drawer = from === 'index' ? x : y;
+    const folders = put(copies(drawer.folders));
+    frames.push((t) => {
+      const out = clamp((from === 'index' ? 1 - t : t) * 1.6 - 0.6);
+      folders.setAttribute('transform', `translate(80 ${lerp(x.rim - footA, y.rim - footB, t) - drawer.rim + (1 - out) * 37}) scale(${lerp(x.half, y.half, t) / drawer.half} 1) translate(-80 0)`);
+      folders.setAttribute('visibility', out ? 'visible' : 'hidden');
+    });
+    const face = put([between(x.face, y.face, frames), between(x.shade, y.shade, frames)]);
+    frames.push((t) => face.setAttribute('transform', `translate(0 ${-lerp(footA, footB, t)})`));
+    for (const [box, foot, shown] of [[x, footA, (t: number) => 1 - t * 2.5], [y, footB, (t: number) => t * 2.5 - 1.5]] as const) {
+      const g = put(copies(box.print));
+      g.setAttribute('transform', `translate(0 ${-foot})`);
+      fade(g, shown);
+    }
+    lid('front');
+  } else furniture(inBox, 'front');
   ofHim(between(a.right, b.right, frames));
-  for (const [parts, P, shown] of [[a, A, (t: number) => 1 - t * 6], [b, B, (t: number) => t * 6 - 5]] as const) {
-    if (!parts.hand) continue;
-    const g = put(group(...copies([parts.hand])));
-    g.setAttribute('transform', `translate(${P.x} ${P.y}) scale(${P.scale})`);
-    frames.push((t) => g.setAttribute('opacity', String(clamp(shown(t)))));
+  for (const [parts, foot, shown] of [[a, footA, (t: number) => 1 - t * 6], [b, footB, (t: number) => t * 6 - 5]] as const) {
+    if (!parts.hand || (from === to && shown(0) < 0)) continue;
+    const g = put(copies([parts.hand]));
+    g.setAttribute('transform', `translate(0 ${-foot})`);
+    if (from !== to) fade(g, shown);
   }
 
   // Leaning, his left hand is over his right; in the parcel that arm is behind him. The order swaps half way.
@@ -212,71 +254,66 @@ function changePose(from: Spot, to: Spot, a: Parts, b: Parts, done: () => void) 
   const order = { index: usual, computer: usual, lean: [...rest, left], parcel: rest.flatMap((e) => (e === him ? [left, him] : [e])) };
   let now = usual;
   frames.push((t) => {
-    const want = order[t < 0.5 ? from.pose : to.pose];
+    const want = order[t < 0.5 ? from : to];
     if (want !== now) world.append(...want);
     now = want;
   });
+  return { world, frames };
+}
 
-  // One canvas over both places, cut along the edge he stands behind. The pad leaves room for the shadows.
-  const pad = 40;
-  const x = Math.min(A.left, B.left) - pad;
-  const y = Math.min(A.top, B.top) - pad;
-  // No wider than the window, so a drawing near its side doesn't make the page scroll.
-  const width = Math.min(Math.max(A.left + A.width, B.left + B.width) + pad, document.documentElement.clientWidth) - x;
-  const height = Math.max(from.edge, to.edge) - y;
+function start(from: Spot, to: Spot, a: Parts, b: Parts, done: () => void): Move {
+  const A = place(from, a);
+  const B = place(to, b);
+  const { world, frames } = scene(from.pose, to.pose, a, b);
+
+  // Laid over the page, under any dialog. No wider than the window, so it doesn't make the page scroll.
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', `${x} ${y} ${width} ${height}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('data-postie-move', '');
+  const width = document.documentElement.clientWidth;
+  const height = Math.max(A.edge, B.edge);
+  Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', width: `${width}px`, height: `${height}px`, overflow: 'hidden', pointerEvents: 'none', zIndex: '5' });
   svg.append(...copies([...a.defs, ...b.defs]), world);
+
+  // What he stands behind hides his foot. On the way from one edge to another there is nothing there, so all of him shows.
+  const slack = Math.abs(A.edge - B.edge) < 2 ? 0 : 80;
   const draw = (time: number) => {
     const t = ease(time);
+    world.setAttribute('transform', `translate(${lerp(A.x, B.x, t)} ${lerp(A.foot, B.foot, t)}) scale(${lerp(A.scale, B.scale, t)})`);
+    svg.style.clipPath = `inset(0 0 ${Math.max(0, height - lerp(A.edge, B.edge, t) - Math.sin(time * Math.PI) * slack)}px 0)`;
     for (const frame of frames) frame(t, time);
   };
   draw(0);
-  overlay(svg, x, y, width, height);
+  document.body.append(svg);
 
-  let id = 0;
-  let start: number | undefined;
+  let time = 0;
+  let speed = 1 / MOVE_MS;
+  let last: number | undefined;
+  let over = false;
   const end = () => {
+    if (over) return;
+    over = true;
     cancelAnimationFrame(id);
     svg.remove();
     done();
   };
   const step = (at: number) => {
-    start ??= at;
-    const time = (at - start) / MOVE_MS;
-    if (time >= 1) return end();
-    draw(time);
+    time += (at - (last ?? at)) * speed;
+    last = at;
+    if (speed > 0 ? time >= 1 : time <= 0) return end();
+    draw(clamp(time));
     id = requestAnimationFrame(step);
   };
-  id = requestAnimationFrame(step);
-  return end;
-}
-
-/** Where the two places share no edge (a full empty page, a phone) he goes down in one and comes up in the other. */
-function duck(from: Spot, to: Spot, a: Parts, b: Parts, done: () => void) {
-  const make = (spot: Spot, parts: Parts) => {
-    const P = place(spot, parts);
-    const window_ = overlay(document.createElement('div'), P.left, P.top, P.width, spot.edge - P.top);
-    window_.style.overflow = 'hidden';
-    const svg = parts.svg.cloneNode(true) as SVGElement;
-    Object.assign(svg.style, { display: 'block', width: `${P.width}px`, height: `${P.height}px`, maxWidth: 'none' });
-    window_.append(svg);
-    return { window_, svg };
+  let id = requestAnimationFrame(step);
+  return {
+    end,
+    turn: () => {
+      speed = -Math.sign(speed) / MOVE_MS;
+    },
+    hurry: () => {
+      speed = (Math.sign(speed) * HURRY) / MOVE_MS;
+    },
   };
-  const old = make(from, a);
-  const next = make(to, b);
-  const up = { transform: 'none' };
-  const down = { transform: 'translateY(105%)' };
-  old.svg.animate([up, down], { duration: MOVE_MS * 0.4, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'both' });
-  const last = next.svg.animate([down, up], { duration: MOVE_MS * 0.6, delay: MOVE_MS * 0.4, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' });
-  const end = () => {
-    last.onfinish = null;
-    old.window_.remove();
-    next.window_.remove();
-    done();
-  };
-  last.onfinish = end;
-  return end;
 }
 
 const drawings = new Map<Pose, Parts>();
@@ -292,20 +329,8 @@ export async function ready(art: Partial<Record<Pose, string>>) {
   );
 }
 
-setMover((from, to) => {
+setMover((from, to, done) => {
   const a = drawings.get(from.pose);
   const b = drawings.get(to.pose);
-  if (!a || !b) return;
-  const { el } = to;
-  el.style.visibility = 'hidden';
-  let over = false;
-  const done = () => {
-    if (over) return;
-    over = true;
-    removeEventListener('resize', end);
-    el.style.visibility = '';
-  };
-  const end = (Math.abs(from.edge - to.edge) < 2 && from.pose !== to.pose ? changePose : duck)(from, to, a, b, done);
-  addEventListener('resize', end);
-  return end;
+  return a && b && start(from, to, a, b, done);
 });

@@ -877,11 +877,13 @@ Four additions: the primary button's cut-card hover (D-237, Buttons), the rider,
 value changes (D-230), the landing page's waving postie (D-235), and the postie's change of pose between tabs.
 
 **Change of pose** (`src/postie/`). Between Campaigns, Mailing lists and API keys the postie moves to the next tab's
-drawing over 500 ms. This is longer than `--dur-short` and driven by script, because the parts of two drawings slide
+drawing in one continuous move of 500 ms, whatever the two places. This is longer than `--dur-short` and driven by script, because the parts of two drawings slide
 into each other.
-- His head turns and his arms swing. The furniture (drawer, computer, parcel) slides behind the field's edge.
-- Where the two places share no edge (a full empty page to or from one with rows, or a phone), he ducks and pops up
-  instead, also 500 ms in total.
+- He goes straight there. His size, head and arms change on the way. He is never hidden or cut off half way.
+- Furniture shrinks into his foot or grows from it. Between the parcel and the drawer, the box itself changes shape and
+  colour, the lid folds in and the folders come up from inside.
+- Clicked back half way, he turns round where he is. Wanted at a third place, he finishes three times faster and goes on.
+  If a slow answer changes the page between its full and usual layout, he goes on to his new place.
 - Reduced motion: he doesn't move. He is simply there in the new pose.
 - It never holds up the page. If the drawings aren't ready he is simply there, and a tab waits no longer than the
   400 ms cap in `warm.ts`.
@@ -950,5 +952,5 @@ Every issue from the 2026-10-30 critique (`.impeccable/critique/2026-10-30T03-33
 - **Don't** let the postie laugh at a problem, or let art push a control out of view.
 - **Don't** add a second font family or any mono font file. Use system mono if code ever needs one.
 - **Don't** animate counts. Animate only `transform` and `opacity`, plus colour on controls and the primary button's edge
-  (and the rider's `left`, and the postie's shapes as he changes pose).
+  (and the rider's `left`, and the postie's shapes and colours as he changes pose).
 - **Don't** show the gov.sg masthead on signed-in officer screens.
